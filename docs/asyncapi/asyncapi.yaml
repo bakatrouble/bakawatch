@@ -23,6 +23,8 @@ channels:
         $ref: '#/components/messages/roomPasswordClear'
       roomDefaultRoleSet:
         $ref: '#/components/messages/roomDefaultRoleSet'
+      roomYoutubeIframeSet:
+        $ref: '#/components/messages/roomYoutubeIframeSet'
       participantRoleUpdate:
         $ref: '#/components/messages/participantRoleUpdate'
       playbackPlay:
@@ -145,6 +147,13 @@ operations:
       $ref: '#/channels/roomChannel'
     messages:
       - $ref: '#/channels/roomChannel/messages/roomDefaultRoleSet'
+  sendRoomYoutubeIframeSet:
+    action: send
+    summary: "room:youtube-iframe:set envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomYoutubeIframeSet'
   sendParticipantRoleUpdate:
     action: send
     summary: "participant:role:update envelope (C2S)"
@@ -478,6 +487,12 @@ components:
       summary: "Owner-only default-role set (§2.4).\n\n`owner` is rejected as a default; success fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
       payload:
         $ref: './schemas/room-default-role-set.json'
+    roomYoutubeIframeSet:
+      name: room:youtube-iframe:set
+      title: "room:youtube-iframe:set envelope (C2S)"
+      summary: "Owner-only YouTube IFrame override set (SYNC-115).\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`."
+      payload:
+        $ref: './schemas/room-youtube-iframe-set.json'
     participantRoleUpdate:
       name: participant:role:update
       title: "participant:role:update envelope (C2S)"

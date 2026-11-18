@@ -132,6 +132,16 @@ pub fn set_participant_role(
     Ok(())
 }
 
+/// Set the per-room YouTube IFrame override (SYNC-115): `Some(on/off)`
+/// pins the room, `None` clears back to the `YOUTUBE_IFRAME_DEFAULT`
+/// server setting. See the module docs for the authorization boundary.
+/// Admission is untouched (this is not an admission change); callers still
+/// fan out `room:snapshot` so clients learn the effective value.
+pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: i64) {
+    state.youtube_iframe = enabled;
+    state.updated_at = now_ms;
+}
+
 /// Check `given` against the stored PHC hash with the crate's constant-time
 /// verify. Returns `false` when no password is set or the hash does not
 /// parse. Callers gate on `join_password_enabled` first: a room with the
@@ -222,6 +232,28 @@ mod tests {
         assert_eq!(s.room_security.join_password_salt, None);
         // With the password cleared the room admits everyone; nothing verifies.
         assert!(!verify_join_password(&s, "s3cret"));
+    }
+
+    #[test]
+    fn youtube_iframe_set_and_clear() {
+        let mut s = sample_state();
+        assert_eq!(s.youtube_iframe, None);
+        set_youtube_iframe(&mut s, Some(true), 100);
+        assert_eq!(s.youtube_iframe, Some(true));
+        assert_eq!(s.updated_at, 100);
+        set_youtube_iframe(&mut s, Some(false), 200);
+        assert_eq!(s.youtube_iframe, Some(false));
+        set_youtube_iframe(&mut s, None, 300);
+        assert_eq!(s.youtube_iframe, None);
+        assert_eq!(s.updated_at, 300);
+    }
+
+    #[test]
+    fn youtube_iframe_leaves_admission_alone() {
+        let mut s = sample_state();
+        let version = s.room_security.admission_version;
+        set_youtube_iframe(&mut s, Some(true), 100);
+        assert_eq!(s.room_security.admission_version, version);
     }
 
     #[test]

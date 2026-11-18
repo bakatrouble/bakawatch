@@ -22,6 +22,7 @@ const MESSAGES = [
   { key: "roomPasswordSet", name: "room:password:set", file: "room-password-set.json", action: "send" },
   { key: "roomPasswordClear", name: "room:password:clear", file: "room-password-clear.json", action: "send" },
   { key: "roomDefaultRoleSet", name: "room:default-role:set", file: "room-default-role-set.json", action: "send" },
+  { key: "roomYoutubeIframeSet", name: "room:youtube-iframe:set", file: "room-youtube-iframe-set.json", action: "send" },
   { key: "participantRoleUpdate", name: "participant:role:update", file: "participant-role-update.json", action: "send" },
   { key: "playbackPlay", name: "playback:play", file: "playback-play.json", action: "send" },
   { key: "playbackPause", name: "playback:pause", file: "playback-pause.json", action: "send" },

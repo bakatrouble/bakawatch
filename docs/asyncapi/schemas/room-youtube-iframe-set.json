@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Owner-only YouTube IFrame override set (SYNC-115).\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`.",
+  "properties": {
+    "enabled": {
+      "description": "Pin the room on/off, or clear back to the server default when null.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "room:youtube-iframe:set",
+      "description": "Message name, fixed to `room:youtube-iframe:set`."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "room:youtube-iframe:set envelope (C2S)",
+  "type": "object"
+}

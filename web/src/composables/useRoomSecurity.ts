@@ -9,6 +9,9 @@ import { parseRoomErrorText, unwrapPayload } from './usePlaylist'
 
 export type DefaultJoinRole = 'guest' | 'moderator'
 
+// SYNC-115: per-room YouTube IFrame override. Null means "server default".
+export type YoutubeIframeOverride = boolean | null
+
 export interface RoomSecurity {
   joinPasswordEnabled: boolean
   joinPasswordUpdatedAt: string | null
@@ -56,6 +59,9 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
   const security = ref<RoomSecurity>({ ...defaultRoomSecurity })
   const settingsError = ref('')
   const settingsPending = ref(false)
+  // SYNC-115: effective IFrame value + raw override from room:snapshot.
+  const youtubeIframe = ref(false)
+  const youtubeIframeOverride = ref<YoutubeIframeOverride>(null)
 
   function send(type: string, fields: Record<string, unknown>): boolean {
     return socket.send({ type, roomId: getRoomId(), ...fields })
@@ -65,6 +71,14 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     const partial = extractRoomSecurity(message)
     if (Object.keys(partial).length > 0) {
       security.value = { ...security.value, ...partial }
+    }
+    // SYNC-115: snapshot-only fields (admission frames carry no change).
+    const frame = unwrapPayload(message)
+    if (typeof frame.youtubeIframe === 'boolean') {
+      youtubeIframe.value = frame.youtubeIframe
+    }
+    if (frame.youtubeIframeOverride === null || typeof frame.youtubeIframeOverride === 'boolean') {
+      youtubeIframeOverride.value = frame.youtubeIframeOverride
     }
   }
 
@@ -144,13 +158,31 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     return true
   }
 
+  // room:youtube-iframe:set {enabled} (SYNC-115): true/false pins the
+  // room, null clears back to the server default. Null must ride as an
+  // explicit field (not an omitted one) so the server clears the override.
+  function setYoutubeIframe(enabled: YoutubeIframeOverride): boolean {
+    if (enabled === youtubeIframeOverride.value) {
+      return false
+    }
+    markPending()
+    if (!send('room:youtube-iframe:set', { enabled })) {
+      markOffline()
+      return false
+    }
+    return true
+  }
+
   return {
     security,
     settingsError,
     settingsPending,
+    youtubeIframe,
+    youtubeIframeOverride,
     setPassword,
     clearPassword,
     setDefaultRole,
+    setYoutubeIframe,
     dispose,
   }
 }

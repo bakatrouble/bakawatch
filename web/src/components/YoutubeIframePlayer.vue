@@ -1,0 +1,399 @@
+// YouTube IFrame player (SYNC-115): official IFrame Player API instead of // the proxy/HLS path.
+Chromeless (controls=0, our bar covers the standard // features); the top strip stays clear for
+YouTube branding, title and // links. State changes map to the same local-* emits as the HLS player
+so // sync logic does not fork. No mouseover/touch handlers: the control bar // is the only
+interactive layer.
+<script setup lang="ts">
+  import { onMounted, onUnmounted, ref, watch } from 'vue'
+  import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
+  import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
+  import { YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from '../player/youtube'
+  import {
+    type CaptionTrackInfo,
+    loadYouTubeApi,
+    readAvailableRates,
+    readCaptions,
+    readClock,
+    readPlayerState,
+    readVolume,
+    setCaptionTrack,
+    type YTPlayer,
+  } from '../player/youtube-api'
+  import { logPlayerTransition } from '../telemetry/events'
+  import YoutubeControls from './YoutubeControls.vue'
+
+  const props = defineProps<{
+    videoId: string
+    playbackRate: number
+    remoteSeeker?: string | null
+  }>()
+
+  const emit = defineEmits<{
+    (e: 'ready'): void
+    (e: 'local-play'): void
+    (e: 'local-pause'): void
+    (e: 'local-seek', positionSec: number): void
+    (e: 'presence-change'): void
+    (e: 'seek-preview', active: boolean, targetMs: number | null): void
+  }>()
+
+  const boxRef = ref<HTMLDivElement | null>(null)
+  const mountRef = ref<HTMLDivElement | null>(null)
+  let player: YTPlayer | null = null
+  let suppressUntil = 0
+  let buffering = false
+  let mediaError: string | null = null
+  let lastPreviewSentAt = 0
+  let seekEndTimer: number | null = null
+  let pollTimer: number | null = null
+
+  const SEEK_PREVIEW_THROTTLE_MS = 200
+  const SEEK_END_DEBOUNCE_MS = 250
+  const POLL_MS = 500
+
+  // Control-bar state, polled from the player on a timer.
+  const playing = ref(false)
+  const currentSec = ref(0)
+  const durationSec = ref(0)
+  const volume = ref(100)
+  const muted = ref(false)
+  const rate = ref(1)
+  const availableRates = ref<number[]>([0.25, 0.5, 1, 1.5, 2])
+  const captionTracks = ref<CaptionTrackInfo[]>([])
+  const captionSelected = ref<string | null>(null)
+  const isFullscreen = ref(false)
+
+  function applyRoomRate(): void {
+    if (player && Number.isFinite(props.playbackRate) && props.playbackRate > 0) {
+      try {
+        player.setPlaybackRate(props.playbackRate)
+        rate.value = props.playbackRate
+      } catch {
+        // Default rate stands; sync actions converge it.
+      }
+    }
+  }
+
+  function pollPlayer(): void {
+    if (!player) {
+      return
+    }
+    const clock = readClock(player)
+    if (clock) {
+      currentSec.value = clock.timeSec
+    }
+    try {
+      const duration = player.getDuration()
+      if (Number.isFinite(duration) && duration > 0) {
+        durationSec.value = duration
+      }
+    } catch {
+      // Not ready yet; next tick retries.
+    }
+    const snapshot = readVolume(player)
+    if (snapshot) {
+      volume.value = snapshot.volume
+      muted.value = snapshot.muted
+    }
+    const rates = readAvailableRates(player)
+    if (rates) {
+      availableRates.value = rates
+    }
+  }
+
+  function refreshCaptions(): void {
+    const snapshot = readCaptions(player)
+    captionTracks.value = snapshot.tracks
+    captionSelected.value = snapshot.selected
+  }
+
+  function onStateChange(data: unknown): void {
+    const state = typeof data === 'number' ? data : YOUTUBE_PLAYER_STATE.unstarted
+    playing.value = state === YOUTUBE_PLAYER_STATE.playing
+    buffering = state === YOUTUBE_PLAYER_STATE.buffering
+    const syncEvent = youtubeStateToSyncEvent(state)
+    if (syncEvent !== null) {
+      if (Date.now() >= suppressUntil) {
+        if (syncEvent === 'local-play') {
+          emit('local-play')
+        } else {
+          emit('local-pause')
+        }
+      }
+      logPlayerTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value)
+    }
+    emit('presence-change')
+  }
+
+  function scheduleSeekEnd(): void {
+    if (seekEndTimer !== null) {
+      window.clearTimeout(seekEndTimer)
+    }
+    seekEndTimer = window.setTimeout(() => {
+      seekEndTimer = null
+      lastPreviewSentAt = 0
+      emit('seek-preview', false, null)
+    }, SEEK_END_DEBOUNCE_MS)
+  }
+
+  function onScrub(targetSec: number): void {
+    const now = Date.now()
+    if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
+      return
+    }
+    lastPreviewSentAt = now
+    emit('seek-preview', true, Math.max(0, Math.round(targetSec * 1000)))
+  }
+
+  function onSeekCommit(targetSec: number): void {
+    if (!player) {
+      return
+    }
+    try {
+      player.seekTo(Math.max(0, targetSec), true)
+    } catch {
+      return
+    }
+    if (Date.now() >= suppressUntil) {
+      emit('local-seek', Math.max(0, targetSec))
+    }
+    emit('presence-change')
+    scheduleSeekEnd()
+  }
+
+  function setPlaying(want: boolean): void {
+    try {
+      if (want) {
+        player?.playVideo()
+      } else {
+        player?.pauseVideo()
+      }
+    } catch {
+      // Provider mid-rebuild; the next room:control tick retries.
+    }
+  }
+
+  function onVolume(level: number): void {
+    if (!player) {
+      return
+    }
+    try {
+      player.setVolume(level)
+      if (level > 0 && player.isMuted()) {
+        player.unMute()
+      }
+      pollPlayer()
+    } catch {
+      // Next poll converges.
+    }
+  }
+
+  function onToggleMute(): void {
+    if (!player) {
+      return
+    }
+    try {
+      if (player.isMuted()) {
+        player.unMute()
+      } else {
+        player.mute()
+      }
+      pollPlayer()
+    } catch {
+      // Next poll converges.
+    }
+  }
+
+  function onCaptionChange(code: string | null): void {
+    if (setCaptionTrack(player, code)) {
+      captionSelected.value = code
+    }
+  }
+
+  function onToggleFullscreen(): void {
+    const box = boxRef.value
+    if (!box) {
+      return
+    }
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen()
+      } else {
+        void box.requestFullscreen()
+      }
+    } catch {
+      // Fullscreen unavailable; the inline player keeps working.
+    }
+  }
+
+  function onFullscreenChange(): void {
+    isFullscreen.value = document.fullscreenElement === boxRef.value
+  }
+
+  function applyActions(actions: SyncAction[]): void {
+    if (!player) {
+      return
+    }
+    suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
+    for (const action of actions) {
+      try {
+        if (action.kind === 'play') {
+          player.playVideo()
+        } else if (action.kind === 'pause') {
+          player.pauseVideo()
+        } else if (action.kind === 'seek') {
+          player.seekTo(Math.max(0, action.targetSec), true)
+        } else if (action.kind === 'set-rate') {
+          player.setPlaybackRate(action.rate)
+        }
+      } catch {
+        // Provider mid-rebuild; the next room:control tick retries.
+      }
+    }
+  }
+
+  function getLocalState(): LocalPlayback | null {
+    const clock = readClock(player)
+    if (!clock) {
+      return null
+    }
+    return {
+      paused: readPlayerState(player) !== YOUTUBE_PLAYER_STATE.playing,
+      currentTimeSec: clock.timeSec,
+      playbackRate: clock.rate,
+    }
+  }
+
+  function getPresenceState(): PresenceSnapshot | null {
+    const clock = readClock(player)
+    if (!clock) {
+      return null
+    }
+    return {
+      paused: readPlayerState(player) !== YOUTUBE_PLAYER_STATE.playing,
+      loading: buffering,
+      error: mediaError,
+      currentTimeMs: Math.max(0, Math.round(clock.timeSec * 1000)),
+    }
+  }
+
+  function getMediaElement(): HTMLVideoElement | null {
+    return null
+  }
+
+  watch(
+    () => props.videoId,
+    (next, prev) => {
+      if (next !== prev && player && next !== '') {
+        suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
+        try {
+          player.cueVideoById(next)
+          mediaError = null
+          applyRoomRate()
+        } catch {
+          // The next snapshot rebuilds the player.
+        }
+      }
+    },
+  )
+
+  onMounted(() => {
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    pollTimer = window.setInterval(pollPlayer, POLL_MS)
+    if (!mountRef.value) {
+      return
+    }
+    void loadYouTubeApi()
+      .then((api) => {
+        if (!mountRef.value) {
+          return
+        }
+        player = new api.Player(mountRef.value, {
+          videoId: props.videoId,
+          // Chromeless: our bar covers the standard features. modestbranding
+          // is deprecated (no effect, left unset); origin is the documented
+          // anti-hijack measure; rel=0 keeps endscreens on-channel.
+          playerVars: { controls: 0, playsinline: 1, rel: 0, origin: window.location.origin },
+          events: {
+            onReady: () => {
+              applyRoomRate()
+              pollPlayer()
+              refreshCaptions()
+              emit('ready')
+            },
+            onStateChange: (event) => onStateChange(event.data),
+            onPlaybackRateChange: (event) => {
+              if (typeof event.data === 'number' && event.data > 0) rate.value = event.data
+            },
+            onApiChange: () => refreshCaptions(),
+            onError: (event) => {
+              buffering = false
+              mediaError =
+                typeof event.data === 'number' ? `youtube error ${event.data}` : 'youtube error'
+              logPlayerTransition('error', currentSec.value, 0)
+              emit('presence-change')
+            },
+          },
+        })
+      })
+      .catch(() => {
+        mediaError = 'youtube api failed to load'
+        emit('presence-change')
+      })
+  })
+
+  onUnmounted(() => {
+    document.removeEventListener('fullscreenchange', onFullscreenChange)
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer)
+      pollTimer = null
+    }
+    if (seekEndTimer !== null) {
+      window.clearTimeout(seekEndTimer)
+      seekEndTimer = null
+    }
+    try {
+      player?.destroy()
+    } catch {
+      // Already gone.
+    }
+    player = null
+  })
+
+  defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
+</script>
+
+<template>
+  <div ref="boxRef" class="relative h-full min-h-0 w-full overflow-hidden bg-black">
+    <div ref="mountRef" class="absolute inset-0 [&_iframe]:h-full [&_iframe]:w-full" />
+    <div class="pointer-events-none absolute inset-0 flex flex-col justify-end">
+      <p
+        v-if="props.remoteSeeker"
+        class="pointer-events-none mx-2 mb-1 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white"
+      >
+        {{ props.remoteSeeker }}
+      </p>
+      <youtube-controls
+        :playing="playing"
+        :current-sec="currentSec"
+        :duration-sec="durationSec"
+        :volume="volume"
+        :muted="muted"
+        :playback-rate="rate"
+        :available-rates="availableRates"
+        :caption-tracks="captionTracks"
+        :caption-selected="captionSelected"
+        :is-fullscreen="isFullscreen"
+        @play="setPlaying(true)"
+        @pause="setPlaying(false)"
+        @scrub="onScrub"
+        @seek="onSeekCommit"
+        @volume="onVolume"
+        @toggle-mute="onToggleMute"
+        @rate="player?.setPlaybackRate($event)"
+        @caption="onCaptionChange"
+        @toggle-fullscreen="onToggleFullscreen"
+      />
+    </div>
+  </div>
+</template>

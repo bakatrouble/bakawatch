@@ -17,8 +17,8 @@ use super::super::state::{Role, RoomState};
 /// Kept because the old client accepted both names; new code emits the
 /// `room:snapshot` form and this alias only where a legacy surface needs it.
 #[must_use]
-pub fn state_event(state: &RoomState) -> Value {
-    let mut event = super::snapshot::build_snapshot_value(state);
+pub fn state_event(state: &RoomState, youtube_iframe_default: bool) -> Value {
+    let mut event = super::snapshot::build_snapshot_value(state, youtube_iframe_default);
     event["type"] = json!("room:state");
     event
 }
@@ -107,8 +107,8 @@ mod tests {
     #[test]
     fn state_alias_matches_snapshot_payload() {
         let state = sample_state();
-        let alias = state_event(&state);
-        let snapshot = super::super::snapshot::build_snapshot_value(&state);
+        let alias = state_event(&state, false);
+        let snapshot = super::super::snapshot::build_snapshot_value(&state, false);
         assert_eq!(alias["type"], "room:state");
         assert_eq!(alias["payload"], snapshot["payload"]);
         assert_eq!(alias["roomId"], "room-1");

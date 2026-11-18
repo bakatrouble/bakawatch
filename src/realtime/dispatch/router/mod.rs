@@ -47,7 +47,8 @@ pub enum HandlerId {
     /// A T24 playlist import (see [`crate::realtime::playlist_import`]).
     PlaylistImport,
     /// A room-security op: `room:password:set`, `room:password:clear`,
-    /// `room:default-role:set`, `participant:role:update` (see
+    /// `room:default-role:set`, `room:youtube-iframe:set`,
+    /// `participant:role:update` (see
     /// [`crate::realtime::room_security`]). Owner-only (see
     /// [`crate::realtime::gate`]); the transport applies the mutation,
     /// persists, and fans out `room:snapshot` plus
@@ -96,7 +97,8 @@ pub enum RouteOutcome {
     /// the WS bucket above still applies.
     Signal,
     /// Run a room-security op (`room:password:set`, `room:password:clear`,
-    /// `room:default-role:set`, `participant:role:update`): the transport
+    /// `room:default-role:set`, `room:youtube-iframe:set`,
+    /// `participant:role:update`): the transport
     /// loads the room, applies the mutation (nacking `invalid_payload` on bad
     /// input, `target_not_in_room` for a non-participant role target, and
     /// `cannot_change_owner` for the owner's own entry), persists, and fans
@@ -156,6 +158,7 @@ impl Router {
             "room:password:set",
             "room:password:clear",
             "room:default-role:set",
+            "room:youtube-iframe:set",
             "participant:role:update",
         ] {
             handlers.insert(msg_type.to_owned(), HandlerId::RoomSecurity);

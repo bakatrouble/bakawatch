@@ -1,7 +1,8 @@
 //! Room-security mutations over WS (`PLAN.md` §2.3, §2.4).
 //!
 //! C2S `room:password:set {password}`, `room:password:clear {}`,
-//! `room:default-role:set {role}`, and `participant:role:update
+//! `room:default-role:set {role}`, `room:youtube-iframe:set {enabled?}`,
+//! and `participant:role:update
 //! {userId, role}` are owner-only (gated in
 //! [`crate::realtime::gate`] before this handler runs; the handler re-checks
 //! the caller's role below). The handler applies
@@ -29,6 +30,7 @@ use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::state::{Role, RoomState, now_ms};
 use crate::realtime::{
     ParticipantRoleError, clear_join_password, set_default_role, set_participant_role,
+    set_youtube_iframe,
 };
 
 /// `room:error` code when the role target is not a participant.
@@ -70,6 +72,17 @@ async fn apply_security_op(
                 .and_then(|v| serde_json::from_value(v).map_err(|_| "invalid_payload"))?;
             set_default_role(state, role, now).map_err(|_| "invalid_payload")
         }
+        "room:youtube-iframe:set" => {
+            // `enabled: true/false` pins the room; absent or null clears
+            // back to the `YOUTUBE_IFRAME_DEFAULT` server setting.
+            let enabled = match payload.get("enabled") {
+                None | Some(Value::Null) => None,
+                Some(Value::Bool(on)) => Some(*on),
+                Some(_) => return Err("invalid_payload"),
+            };
+            set_youtube_iframe(state, enabled, now);
+            Ok(())
+        }
         "participant:role:update" => {
             let target_id = payload
                 .get("userId")
@@ -91,11 +104,15 @@ async fn apply_security_op(
     }
 }
 
-/// Fan out the post-change snapshot plus the admission notice.
+/// Fan out the post-change snapshot plus the admission notice. The
+/// snapshot carries the effective YouTube IFrame value (resolved against
+/// the server default); the admission notice version only moves for
+/// admission changes (passwords, default role).
 fn publish_security_changed(state: &WsState, room: &str, room_state: &RoomState) {
-    state
-        .fanout()
-        .publish(FanoutEvent::room(room, build_snapshot_value(room_state)));
+    state.fanout().publish(FanoutEvent::room(
+        room,
+        build_snapshot_value(room_state, state.serve_config().youtube_iframe_default),
+    ));
     state
         .fanout()
         .publish(FanoutEvent::room(room, admission_changed_event(room_state)));
@@ -109,7 +126,8 @@ async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> 
 }
 
 /// Run a `room:password:set`, `room:password:clear`,
-/// `room:default-role:set`, or `participant:role:update` command: apply,
+/// `room:default-role:set`, `room:youtube-iframe:set`, or
+/// `participant:role:update` command: apply,
 /// persist, and fan out `room:snapshot` + `room:admission:changed` to the
 /// room.
 pub async fn handle_room_security(
@@ -354,6 +372,132 @@ mod tests {
         assert_eq!(changed.len(), 1, "exactly one admission notice");
         assert_eq!(changed[0]["payload"]["admissionVersion"], before + 1);
         assert_eq!(changed[0]["payload"]["defaultJoinRole"], "moderator");
+    }
+
+    #[tokio::test]
+    async fn youtube_iframe_set_updates_snapshot_effective() {
+        use crate::realtime::state::youtube_iframe_effective;
+
+        let state = WsState::new();
+        seed_room(&state).await;
+        let (out_tx, _out_rx) = mpsc::channel(16);
+        let mut sock = owner_sock();
+
+        let ok = dispatch_inbound_envelope(
+            &state,
+            &out_tx,
+            &mut sock,
+            &None,
+            envelope(
+                "room:youtube-iframe:set",
+                json!({"roomId": "room-1", "enabled": true}),
+            ),
+        )
+        .await;
+        assert!(ok);
+        if let RoomBackend::Fake(fake) = state.backend() {
+            let guard = fake.lock().await;
+            let room = guard.rooms.get("room-1").expect("room");
+            assert_eq!(room.youtube_iframe, Some(true));
+            assert!(youtube_iframe_effective(room, false));
+        } else {
+            panic!("tests run on the fake backend");
+        }
+        // Clearing (absent `enabled`) falls back to the server default, and
+        // the snapshot fan-out carries both the effective value and the
+        // override.
+        let mut rx = state.subscribe();
+        let ok = dispatch_inbound_envelope(
+            &state,
+            &out_tx,
+            &mut sock,
+            &None,
+            envelope("room:youtube-iframe:set", json!({"roomId": "room-1"})),
+        )
+        .await;
+        assert!(ok);
+        if let RoomBackend::Fake(fake) = state.backend() {
+            let guard = fake.lock().await;
+            let room = guard.rooms.get("room-1").expect("room");
+            assert_eq!(room.youtube_iframe, None);
+            assert!(!youtube_iframe_effective(room, false));
+        } else {
+            panic!("tests run on the fake backend");
+        }
+        let events = drain(&mut rx);
+        let snapshot = events
+            .iter()
+            .map(|e| &e.value)
+            .find(|v| v["type"].as_str() == Some("room:snapshot"))
+            .expect("snapshot fan-out");
+        assert_eq!(snapshot["payload"]["youtubeIframe"], false);
+        assert!(snapshot["payload"]["youtubeIframeOverride"].is_null());
+    }
+
+    #[tokio::test]
+    async fn youtube_iframe_set_rejects_bad_enabled() {
+        let state = WsState::new();
+        seed_room(&state).await;
+        let (out_tx, mut out_rx) = mpsc::channel(16);
+        let mut sock = owner_sock();
+
+        let ok = dispatch_inbound_envelope(
+            &state,
+            &out_tx,
+            &mut sock,
+            &None,
+            envelope(
+                "room:youtube-iframe:set",
+                json!({"roomId": "room-1", "enabled": "yes"}),
+            ),
+        )
+        .await;
+        assert!(ok, "the nack itself sends fine");
+        let reply = out_rx.try_recv().expect("sender gets the nack");
+        let text = reply.to_text().expect("text frame");
+        let event: Value = serde_json::from_str(text).expect("error event");
+        assert_eq!(event["type"], "room:error");
+        assert_eq!(event["payload"]["code"], "invalid_payload");
+    }
+
+    #[tokio::test]
+    async fn youtube_iframe_set_by_non_owner_emits_nothing() {
+        let state = WsState::new();
+        seed_room(&state).await;
+        let mut rx = state.subscribe();
+        let (out_tx, mut out_rx) = mpsc::channel(16);
+        let mut sock = guest_sock();
+
+        let ok = dispatch_inbound_envelope(
+            &state,
+            &out_tx,
+            &mut sock,
+            &None,
+            envelope(
+                "room:youtube-iframe:set",
+                json!({"roomId": "room-1", "enabled": true}),
+            ),
+        )
+        .await;
+        assert!(ok, "the nack itself sends fine");
+        assert!(
+            drain(&mut rx).is_empty(),
+            "rejected change fans out nothing"
+        );
+        let reply = out_rx.try_recv().expect("sender gets the nack");
+        let text = reply.to_text().expect("text frame");
+        let event: Value = serde_json::from_str(text).expect("error event");
+        assert_eq!(event["type"], "room:error");
+        assert_eq!(event["payload"]["code"], "unauthorized");
+        if let RoomBackend::Fake(fake) = state.backend() {
+            let guard = fake.lock().await;
+            assert_eq!(
+                guard.rooms.get("room-1").expect("room").youtube_iframe,
+                None
+            );
+        } else {
+            panic!("tests run on the fake backend");
+        }
     }
 
     #[tokio::test]

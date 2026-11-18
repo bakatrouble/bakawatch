@@ -57,7 +57,17 @@ pub async fn handle_join_live(
     let room_key = requested.unwrap_or_default();
     if !room_key.is_empty() {
         match store.get_room_state(room_key).await {
-            Ok(Some(_)) => return join_room(store, room_key, &parsed, &caller, now_ms).await,
+            Ok(Some(_)) => {
+                return join_room(
+                    store,
+                    room_key,
+                    &parsed,
+                    &caller,
+                    config.youtube_iframe_default,
+                    now_ms,
+                )
+                .await;
+            }
             Ok(None) => {}
             Err(_) => return vec![internal_error()],
         }
@@ -80,7 +90,15 @@ pub async fn handle_join_live(
         }
         Err(_) => return vec![internal_error()],
     };
-    join_room(store, &created.slug, &parsed, &caller, now_ms).await
+    join_room(
+        store,
+        &created.slug,
+        &parsed,
+        &caller,
+        config.youtube_iframe_default,
+        now_ms,
+    )
+    .await
 }
 
 /// Verify-or-store the anonymous identity, gate on the room password, add
@@ -90,6 +108,7 @@ async fn join_room(
     room_id: &str,
     payload: &JoinPayload,
     caller: &Caller,
+    youtube_iframe_default: bool,
     now_ms: i64,
 ) -> Vec<Value> {
     if let Caller::Anonymous {
@@ -143,7 +162,7 @@ async fn join_room(
         Err(_) => return vec![internal_error()],
     };
     vec![
-        build_snapshot_value(&state),
+        build_snapshot_value(&state, youtube_iframe_default),
         capabilities_event(room_id, caller.user_id(), role),
         control_event(&state),
     ]

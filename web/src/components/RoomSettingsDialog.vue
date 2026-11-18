@@ -31,7 +31,7 @@ section did.
       <ui-dialog-header>
         <ui-dialog-title>Room settings</ui-dialog-title>
         <ui-dialog-description>
-          Join password and default join role for this room.
+          Join password, default join role, and YouTube player for this room.
         </ui-dialog-description>
       </ui-dialog-header>
       <room-settings :controller="props.controller" />

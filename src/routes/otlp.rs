@@ -82,6 +82,7 @@ mod tests {
             ytdlp_timeout_ms: 30_000,
             youtube_force_ytdlp: false,
             youtube_caption_enrich: false,
+            youtube_iframe_default: false,
             room_participants_limit: 100,
             room_playlist_limit: 50,
             room_action_log_limit: 500,

@@ -20,9 +20,9 @@ use bakasync::ws_schema::{
     PlaylistRetryMessage, PlaylistSelectMessage, PresenceBatchMessage, PreviewResultMessage,
     RoomControlMessage, RoomDefaultRoleSetMessage, RoomDeleteMessage, RoomDeletedMessage,
     RoomErrorMessage, RoomJoinMessage, RoomJoinRejectedMessage, RoomPasswordClearMessage,
-    RoomPasswordSetMessage, RoomSnapshotMessage, RoomStateMessage, SeekPreviewMessage,
-    SessionCapabilitiesMessage, SessionClockMessage, ViewerMediaPreferencesMessage,
-    ViewerRemintMessage, WebrtcSignalLegacyMessage,
+    RoomPasswordSetMessage, RoomSnapshotMessage, RoomStateMessage, RoomYoutubeIframeSetMessage,
+    SeekPreviewMessage, SessionCapabilitiesMessage, SessionClockMessage,
+    ViewerMediaPreferencesMessage, ViewerRemintMessage, WebrtcSignalLegacyMessage,
 };
 use std::path::PathBuf;
 
@@ -30,7 +30,7 @@ fn main() {
     let dir: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/asyncapi/schemas");
     std::fs::create_dir_all(&dir).expect("create schemas dir");
     // (file stem, schema, fixed `type` value, display title)
-    let cases: [(&str, schemars::Schema, &str, &str); 48] = [
+    let cases: [(&str, schemars::Schema, &str, &str); 49] = [
         (
             "room-join",
             schemars::schema_for!(RoomJoinMessage),
@@ -66,6 +66,12 @@ fn main() {
             schemars::schema_for!(ParticipantRoleUpdateMessage),
             "participant:role:update",
             "participant:role:update envelope (C2S)",
+        ),
+        (
+            "room-youtube-iframe-set",
+            schemars::schema_for!(RoomYoutubeIframeSetMessage),
+            "room:youtube-iframe:set",
+            "room:youtube-iframe:set envelope (C2S)",
         ),
         (
             "playback-play",

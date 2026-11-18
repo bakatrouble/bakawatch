@@ -9,16 +9,17 @@
 
 use serde_json::{Value, json};
 
-use super::super::{actionlog, room_security, state::RoomState};
+use super::super::{actionlog, room_security, state::RoomState, state::youtube_iframe_effective};
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///
 /// Shape: `{type: "room:snapshot", roomId, payload: {...}}`. The payload
-/// carries the public security view (no hash/salt) and the action log
-/// newest-first. Unknown future state fields ride along via the normal
-/// struct serialization of the whitelisted fields below.
+/// carries the public security view (no hash/salt), the effective YouTube
+/// IFrame value (room override over `youtube_iframe_default`, SYNC-115),
+/// and the action log newest-first. Unknown future state fields ride along
+/// via the normal struct serialization of the whitelisted fields below.
 #[must_use]
-pub fn build_snapshot_value(state: &RoomState) -> Value {
+pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
     json!({
         "type": "room:snapshot",
         "roomId": state.room_id,
@@ -31,6 +32,8 @@ pub fn build_snapshot_value(state: &RoomState) -> Value {
             "participants": state.participants,
             "actionLog": actionlog::action_log_newest_first(state),
             "roomSecurity": room_security::public_projection(state),
+            "youtubeIframe": youtube_iframe_effective(state, youtube_iframe_default),
+            "youtubeIframeOverride": state.youtube_iframe,
             "updatedAt": state.updated_at,
             "generation": state.generation,
             "structuralRevision": state.structural_revision,
@@ -48,7 +51,7 @@ mod tests {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         super::super::super::room_security::set_join_password(&mut s, "s3cret-password", 101)
             .expect("set password");
-        let text = serde_json::to_string(&build_snapshot_value(&s)).expect("serialize");
+        let text = serde_json::to_string(&build_snapshot_value(&s, false)).expect("serialize");
         for leaked in ["joinPasswordHash", "joinPasswordSalt"] {
             assert!(!text.contains(leaked), "secret leaked: {leaked}");
         }
@@ -66,7 +69,7 @@ mod tests {
                 500,
             );
         }
-        let snap = build_snapshot_value(&s);
+        let snap = build_snapshot_value(&s, false);
         let actions: Vec<&str> = snap["payload"]["actionLog"]
             .as_array()
             .expect("actionLog array")
@@ -74,5 +77,20 @@ mod tests {
             .map(|e| e["action"].as_str().expect("action str"))
             .collect();
         assert_eq!(actions, vec!["e2", "e1", "e0"]);
+    }
+
+    #[test]
+    fn snapshot_carries_effective_youtube_iframe() {
+        use super::super::super::room_security::set_youtube_iframe;
+        let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
+        // No override: the server default shines through.
+        let snap = build_snapshot_value(&s, true);
+        assert_eq!(snap["payload"]["youtubeIframe"], true);
+        assert!(snap["payload"]["youtubeIframeOverride"].is_null());
+        // An override wins over the default either way.
+        set_youtube_iframe(&mut s, Some(false), 101);
+        let snap = build_snapshot_value(&s, true);
+        assert_eq!(snap["payload"]["youtubeIframe"], false);
+        assert_eq!(snap["payload"]["youtubeIframeOverride"], false);
     }
 }

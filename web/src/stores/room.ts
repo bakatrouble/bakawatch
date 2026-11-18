@@ -119,6 +119,10 @@ export const useRoomStore = defineStore('room', () => {
 
   const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value))
   const roomRate = computed(() => playback.value?.playbackRate ?? 1)
+  // SYNC-115: effective IFrame flag (room override over the server
+  // default) and the raw per-room override from the latest snapshot.
+  const youtubeIframe = ref(false)
+  const youtubeIframeOverride = ref<boolean | null>(null)
 
   function applyToPlayer(player: RoomPlayerApi | null): void {
     const roomState = playback.value
@@ -143,6 +147,8 @@ export const useRoomStore = defineStore('room', () => {
     snapshotItems.value = null
     currentIndex.value = 0
     playback.value = null
+    youtubeIframe.value = false
+    youtubeIframeOverride.value = null
     presenceCount.value = 0
     presenceLines.value = []
     presenceEntries.value = []
@@ -201,6 +207,12 @@ export const useRoomStore = defineStore('room', () => {
     snapshotItems.value = items
     seekerNames.value = snapshotDisplayNames(frame)
     participantInfo.value = readParticipants(frame)
+    if (typeof frame.youtubeIframe === 'boolean') {
+      youtubeIframe.value = frame.youtubeIframe
+    }
+    if (frame.youtubeIframeOverride === null || typeof frame.youtubeIframeOverride === 'boolean') {
+      youtubeIframeOverride.value = frame.youtubeIframeOverride
+    }
     const index = readCurrentIndex(frame)
     if (index !== null && index < items.length) {
       currentIndex.value = index
@@ -290,6 +302,8 @@ export const useRoomStore = defineStore('room', () => {
     presenceUsers,
     isHls,
     roomRate,
+    youtubeIframe,
+    youtubeIframeOverride,
     applyToPlayer,
     resetRoom,
     ensureRoom,

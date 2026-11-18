@@ -55,7 +55,7 @@ pub use presence::{
 pub use room_security::{
     ParticipantRoleError, RoomSecurityError, RoomSecurityPublic, clear_join_password,
     public_projection, set_default_role, set_join_password, set_participant_role,
-    verify_join_password,
+    set_youtube_iframe, verify_join_password,
 };
 pub use state::{
     ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, Playback, PlaylistItem, Role,

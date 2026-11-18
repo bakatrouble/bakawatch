@@ -31,10 +31,12 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
     match msg_type {
         // Owner-only security ops (§2.4). `room:delete` over WS is
         // owner-only too: the admin path is `DELETE /api/rooms/{id}` (§2.10),
-        // so a moderator must never delete through the socket.
+        // so a moderator must never delete through the socket. SYNC-115 adds
+        // `room:youtube-iframe:set` to the same owner-only class.
         "room:password:set"
         | "room:password:clear"
         | "room:default-role:set"
+        | "room:youtube-iframe:set"
         | "participant:role:update"
         | "room:delete" => Some(OpClass::ManageSecurity),
         // Playback state.
@@ -152,6 +154,7 @@ mod tests {
             "room:password:set",
             "room:password:clear",
             "room:default-role:set",
+            "room:youtube-iframe:set",
             "participant:role:update",
         ] {
             assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
@@ -251,6 +254,7 @@ mod tests {
             "room:password:set",
             "room:password:clear",
             "room:default-role:set",
+            "room:youtube-iframe:set",
             "participant:role:update",
             "room:delete",
         ];

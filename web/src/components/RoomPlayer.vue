@@ -7,10 +7,12 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   import { HlsVideo } from 'videojs-vue/media/hls'
   import type { VideoMediaComponent, VideoPlayerHandle } from 'videojs-vue/video/default'
   import { VideoPlayer } from 'videojs-vue/video/default'
-  import { computed, onUnmounted, ref } from 'vue'
+  import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
+  import { extractYouTubeVideoId } from '../player/youtube'
   import { logPlayerTransition } from '../telemetry/events'
+  import YoutubeIframePlayer from './YoutubeIframePlayer.vue'
 
   export interface RoomPlayerApi {
     applyActions: (actions: SyncAction[]) => void
@@ -24,6 +26,9 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     useHls: boolean
     playbackRate: number
     remoteSeeker?: string | null
+    // SYNC-115: effective room flag + original item URL for detection.
+    youtubeIframe?: boolean
+    sourceUrl?: string
   }>()
 
   const emit = defineEmits<{
@@ -36,6 +41,29 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   }>()
 
   const player = ref<VideoPlayerHandle | null>(null)
+  const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer')
+  // SYNC-115: IFrame path only when the room asks for it and the item is
+  // a YouTube URL (detected on the original source URL, not the proxied
+  // playable URL). Everything else renders exactly as before.
+  const youtubeVideoId = computed(() =>
+    props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
+  )
+  // The active child: the IFrame player when chosen, else the HLS one.
+  const activePlayer = computed<RoomPlayerApi | null>(() => {
+    if (youtubeVideoId.value !== null) {
+      return youtubePlayer.value
+    }
+    const handle = player.value
+    if (!handle) {
+      return null
+    }
+    return {
+      applyActions: (actions: SyncAction[]) => applyToHandle(handle, actions),
+      getLocalState: () => localStateOf(handle),
+      getPresenceState: () => presenceStateOf(handle),
+      getMediaElement: () => mediaElementOf(handle),
+    }
+  })
   let suppressUntil = 0
   // Buffering and error state for the presence heartbeat (plain fields: the
   // reporter polls them, nothing renders from them here).
@@ -172,11 +200,7 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
       : `code ${error.code}`
   }
 
-  function applyActions(actions: SyncAction[]): void {
-    const handle = player.value
-    if (!handle) {
-      return
-    }
+  function applyToHandle(handle: VideoPlayerHandle, actions: SyncAction[]): void {
     suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
     for (const action of actions) {
       try {
@@ -208,8 +232,8 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     }
   }
 
-  function getLocalState(): LocalPlayback | null {
-    const media = player.value?.media
+  function localStateOf(handle: VideoPlayerHandle): LocalPlayback | null {
+    const media = handle.media
     if (!media) {
       return null
     }
@@ -224,8 +248,8 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     }
   }
 
-  function getPresenceState(): PresenceSnapshot | null {
-    const media = player.value?.media
+  function presenceStateOf(handle: VideoPlayerHandle): PresenceSnapshot | null {
+    const media = handle.media
     if (!media) {
       return null
     }
@@ -241,8 +265,41 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     }
   }
 
+  function mediaElementOf(handle: VideoPlayerHandle): HTMLVideoElement | null {
+    const media = handle.media as unknown as HTMLVideoElement | null
+    return media instanceof HTMLVideoElement ? media : null
+  }
+
+  // RoomPlayerApi: delegates to the active child (IFrame or HLS).
+  function applyActions(actions: SyncAction[]): void {
+    const active = activePlayer.value
+    if (!active) {
+      return
+    }
+    if (youtubeVideoId.value !== null) {
+      active.applyActions(actions)
+      return
+    }
+    const handle = player.value
+    if (handle) {
+      applyToHandle(handle, actions)
+    }
+  }
+
+  function getLocalState(): LocalPlayback | null {
+    return activePlayer.value?.getLocalState() ?? null
+  }
+
+  function getPresenceState(): PresenceSnapshot | null {
+    return activePlayer.value?.getPresenceState() ?? null
+  }
+
   function getMediaElement(): HTMLVideoElement | null {
-    return mediaElement()
+    if (youtubeVideoId.value !== null) {
+      return null
+    }
+    const handle = player.value
+    return handle ? mediaElementOf(handle) : null
   }
 
   onUnmounted(() => {
@@ -259,7 +316,21 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   <div
     class="relative h-full min-h-0 w-full overflow-hidden bg-black [&_video]:h-full [&_video]:w-full [&_video]:object-contain"
   >
+    <youtube-iframe-player
+      v-if="youtubeVideoId !== null"
+      ref="youtubePlayer"
+      :video-id="youtubeVideoId"
+      :playback-rate="props.playbackRate"
+      :remote-seeker="props.remoteSeeker"
+      @ready="$emit('ready')"
+      @local-play="$emit('local-play')"
+      @local-pause="$emit('local-pause')"
+      @local-seek="$emit('local-seek', $event)"
+      @presence-change="$emit('presence-change')"
+      @seek-preview="(active, target) => $emit('seek-preview', active, target)"
+    />
     <video-player
+      v-else
       :src="props.src"
       :media="mediaComponent"
       :playback-rate="props.playbackRate"

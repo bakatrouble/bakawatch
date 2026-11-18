@@ -63,9 +63,10 @@ pub(super) async fn handle_playlist(
             ) {
                 Ok(_) => {
                     tracing::debug!(msg_type = %envelope.msg_type, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
-                    state
-                        .fanout()
-                        .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+                    state.fanout().publish(FanoutEvent::room(
+                        &room,
+                        build_snapshot_value(room_state, serve.youtube_iframe_default),
+                    ));
                     guard.commit_fake_write(&room);
                     true
                 }
@@ -268,9 +269,10 @@ pub(super) async fn handle_playlist_import(
             if !send_values(out_tx, &[playlist_import::import_result_event(&outcome)]).await {
                 return false;
             }
-            state
-                .fanout()
-                .publish(FanoutEvent::room(&room, build_snapshot_value(&room_state)));
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(&room_state, serve.youtube_iframe_default),
+            ));
             true
         }
         RoomBackend::Disabled => send_values(out_tx, &[error_event("internal", None)]).await,

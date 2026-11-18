@@ -140,6 +140,32 @@ pub struct RoomDefaultRoleSetMessage {
     pub role: RoomRole,
 }
 
+/// Owner-only YouTube IFrame override set (SYNC-115).
+///
+/// `true`/`false` pins the room to the IFrame player or the proxy/HLS path;
+/// `null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`
+/// server setting. Success persists and fans out `room:snapshot` (which
+/// carries the effective value) plus `room:admission:changed`.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomYoutubeIframeSetMessage {
+    /// Message name, fixed to `room:youtube-iframe:set`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Pin the room on/off, or clear back to the server default when null.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+}
+
 /// Owner-only participant role change (§2.4).
 ///
 /// Success persists the new role on the participant entry and fans out

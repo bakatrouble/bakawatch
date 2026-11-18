@@ -13,7 +13,11 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     SelectTrigger as UiSelectTrigger,
     SelectValue as UiSelectValue,
   } from '@/components/ui/select'
-  import type { DefaultJoinRole, RoomSecurityController } from '../composables/useRoomSecurity'
+  import type {
+    DefaultJoinRole,
+    RoomSecurityController,
+    YoutubeIframeOverride,
+  } from '../composables/useRoomSecurity'
 
   const props = defineProps<{ controller: RoomSecurityController }>()
 
@@ -22,6 +26,9 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
   const settingsPending = computed(() => props.controller.settingsPending.value)
   const password = ref('')
   const roleDraft = ref<DefaultJoinRole>(security.value.defaultJoinRole)
+  const youtubeDraft = ref<'on' | 'off' | 'default'>(
+    toYoutubeDraft(props.controller.youtubeIframeOverride.value),
+  )
 
   watch(
     () => security.value.defaultJoinRole,
@@ -29,6 +36,17 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
       roleDraft.value = role
     },
   )
+
+  watch(
+    () => props.controller.youtubeIframeOverride.value,
+    (override) => {
+      youtubeDraft.value = toYoutubeDraft(override)
+    },
+  )
+
+  function toYoutubeDraft(override: YoutubeIframeOverride): 'on' | 'off' | 'default' {
+    return override === true ? 'on' : override === false ? 'off' : 'default'
+  }
 
   function onSetPassword(): void {
     if (props.controller.setPassword(password.value)) {
@@ -44,6 +62,13 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     if (value === 'guest' || value === 'moderator') {
       roleDraft.value = value
       props.controller.setDefaultRole(value)
+    }
+  }
+
+  function onYoutubeSelect(value: unknown): void {
+    if (value === 'on' || value === 'off' || value === 'default') {
+      youtubeDraft.value = value
+      props.controller.setYoutubeIframe(value === 'on' ? true : value === 'off' ? false : null)
     }
   }
 
@@ -102,6 +127,23 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
         <ui-select-content>
           <ui-select-item value="guest">guest</ui-select-item>
           <ui-select-item value="moderator">moderator</ui-select-item>
+        </ui-select-content>
+      </ui-select>
+    </div>
+    <div class="mb-2 flex items-center gap-2">
+      <span class="text-xs text-muted-foreground" id="youtube-iframe-label">YouTube player</span>
+      <ui-select
+        :model-value="youtubeDraft"
+        :disabled="settingsPending"
+        @update:model-value="onYoutubeSelect"
+      >
+        <ui-select-trigger class="w-36" aria-labelledby="youtube-iframe-label">
+          <ui-select-value placeholder="YouTube player" />
+        </ui-select-trigger>
+        <ui-select-content>
+          <ui-select-item value="on">IFrame player</ui-select-item>
+          <ui-select-item value="off">Proxy / HLS</ui-select-item>
+          <ui-select-item value="default">Server default</ui-select-item>
         </ui-select-content>
       </ui-select>
     </div>

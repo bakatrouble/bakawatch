@@ -124,7 +124,14 @@ pub fn handle_join_fake(
     // Existing rooms always join (§2.8); compare on the trimmed id.
     let room_key = requested.unwrap_or_default();
     if !room_key.is_empty() && store.rooms.contains_key(room_key) {
-        return join_existing(store, room_key, &parsed, &caller, now_ms);
+        return join_existing(
+            store,
+            room_key,
+            &parsed,
+            &caller,
+            config.youtube_iframe_default,
+            now_ms,
+        );
     }
     match decide(&caller, requested, false, config) {
         Admission::Join => {
@@ -140,7 +147,14 @@ pub fn handle_join_fake(
                 },
                 SlugMode::Custom(slug) => slug,
             };
-            create_and_join(store, &slug, &parsed, &caller, now_ms)
+            create_and_join(
+                store,
+                &slug,
+                &parsed,
+                &caller,
+                config.youtube_iframe_default,
+                now_ms,
+            )
         }
     }
 }
@@ -164,6 +178,7 @@ fn join_existing(
     room_id: &str,
     payload: &JoinPayload,
     caller: &Caller,
+    youtube_iframe_default: bool,
     now_ms: i64,
 ) -> Vec<Value> {
     if let Caller::Anonymous { user_secret, .. } = caller
@@ -191,7 +206,7 @@ fn join_existing(
     participant.username = payload.username.clone();
     participant.avatar_style = payload.avatar_style.clone();
     add_participant(state, caller.user_id(), participant, now_ms);
-    let snapshot = build_snapshot_value(state);
+    let snapshot = build_snapshot_value(state, youtube_iframe_default);
     let capabilities = capabilities_event(room_id, caller.user_id(), role);
     let control = control_event(state);
     // Participant insert is a write: publish so pub/sub caches stay fresh.
@@ -205,6 +220,7 @@ fn create_and_join(
     slug: &str,
     payload: &JoinPayload,
     caller: &Caller,
+    youtube_iframe_default: bool,
     now_ms: i64,
 ) -> Vec<Value> {
     let state = create_room_state(slug, caller.user_id(), caller.owner_kind(), now_ms);
@@ -212,7 +228,7 @@ fn create_and_join(
     if let Caller::Anonymous { user_secret, .. } = caller {
         let _ = store.check_or_store_identity(slug, caller.user_id(), user_secret);
     }
-    join_existing(store, slug, payload, caller, now_ms)
+    join_existing(store, slug, payload, caller, youtube_iframe_default, now_ms)
 }
 
 #[cfg(test)]

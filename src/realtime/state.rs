@@ -195,6 +195,11 @@ pub struct RoomState {
     pub owner_updated_at: i64,
     /// Who created the room (audit); stable across ownership transfers.
     pub creator: Creator,
+    /// Per-room YouTube IFrame override (SYNC-115): `Some(on/off)` pins the
+    /// room, `None` falls back to the `YOUTUBE_IFRAME_DEFAULT` server
+    /// setting. Absent in older records (`serde(default)` backfills `None`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub youtube_iframe: Option<bool>,
     pub playlist: Vec<PlaylistItem>,
     pub current_index: usize,
     pub playback: Playback,
@@ -208,6 +213,14 @@ pub struct RoomState {
     /// every [`room_state_update`](super::store::room_state_update) write.
     #[serde(default)]
     pub revision: u64,
+}
+
+/// Effective YouTube IFrame playback for a room (SYNC-115): the per-room
+/// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
+/// setting applies.
+#[must_use]
+pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
+    state.youtube_iframe.unwrap_or(default)
 }
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
@@ -236,6 +249,7 @@ pub fn create_room_state(
             id: owner_id.to_owned(),
             kind: owner_kind,
         },
+        youtube_iframe: None,
         playlist: Vec::new(),
         current_index: 0,
         playback: Playback {
@@ -305,6 +319,18 @@ mod tests {
         assert!(s.playlist.is_empty());
         assert!(s.participants.is_empty());
         assert!(s.action_log.is_empty());
+        assert_eq!(s.youtube_iframe, None, "override unset by default");
+    }
+
+    #[test]
+    fn youtube_iframe_effective_prefers_override() {
+        let mut s = sample_state();
+        assert!(!youtube_iframe_effective(&s, false));
+        assert!(youtube_iframe_effective(&s, true));
+        s.youtube_iframe = Some(true);
+        assert!(youtube_iframe_effective(&s, false));
+        s.youtube_iframe = Some(false);
+        assert!(!youtube_iframe_effective(&s, true));
     }
 
     #[test]
@@ -327,6 +353,32 @@ mod tests {
         assert_eq!(removed.map(|p| p.role), Some(Role::Owner));
         assert_eq!(s.owner_id, "owner-1", "presence must not move ownership");
         assert_eq!(remove_participant(&mut s, "nobody", 15), None);
+    }
+
+    #[test]
+    fn old_records_without_youtube_iframe_still_parse() {
+        // Pre-SYNC-115 Valkey JSON has no youtubeIframe field.
+        let json = serde_json::json!({
+            "roomId": "room-1",
+            "ownerId": "owner-1",
+            "ownerKind": "user",
+            "ownerUpdatedAt": 1,
+            "creator": {"id": "owner-1", "kind": "user"},
+            "playlist": [],
+            "currentIndex": 0,
+            "playback": {"paused": true, "playbackRate": 1.0, "timelineAnchorMs": 0,
+                "serverNowMs": 0, "videoLoop": "off", "playlistLoop": "off"},
+            "participants": {},
+            "actionLog": [],
+            "roomSecurity": {"joinPasswordEnabled": false, "admissionVersion": 1,
+                "defaultJoinRole": "guest"},
+            "updatedAt": 1,
+            "generation": 1,
+            "structuralRevision": 1,
+            "revision": 0,
+        });
+        let state: RoomState = serde_json::from_value(json).expect("old record parses");
+        assert_eq!(state.youtube_iframe, None);
     }
 
     #[test]
@@ -353,6 +405,7 @@ mod tests {
         // Secret material serializes only when present (server-side Valkey
         // JSON); populate it here so the name assertions below hold.
         s.room_security.join_password_enabled = true;
+        s.youtube_iframe = Some(true);
         s.room_security.join_password_updated_at = Some(45);
         s.room_security.join_password_hash = Some("$argon2id$v=19$test".to_owned());
         s.room_security.join_password_salt = Some("dGVzdA".to_owned());
@@ -384,6 +437,7 @@ mod tests {
             "defaultJoinRole",
             "joinPasswordHash",
             "joinPasswordSalt",
+            "youtubeIframe",
             "updatedAt",
             "generation",
             "structuralRevision",

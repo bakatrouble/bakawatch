@@ -119,6 +119,7 @@
     currentSrc,
     isHls,
     roomRate,
+    youtubeIframe,
     presenceUsers,
     seekPreviewText,
     onSnapshot,
@@ -236,9 +237,7 @@
     socket.on('presence:batch', onPresence)
     socket.on('session:capabilities', onCapabilities)
     socket.on('session:clock', onClock)
-    socket.on('room:deleted', () => {
-      void handleRoomDeleted()
-    })
+    socket.on('room:deleted', () => void handleRoomDeleted())
     socket.on('room:error', onRoomError)
     socket.on('room:join:rejected', onJoinRejected)
     void (async () => {
@@ -264,9 +263,7 @@
     })()
   })
 
-  onBeforeUnmount(() => {
-    socket.close()
-  })
+  onBeforeUnmount(() => socket.close())
 
   defineExpose({ handleRoomDeleted })
 </script>
@@ -317,6 +314,8 @@
               :src="playerSrc"
               :use-hls="isHls"
               :playback-rate="roomRate"
+              :youtube-iframe="youtubeIframe"
+              :source-url="currentItem?.sourceUrl ?? ''"
               :remote-seeker="seekPreviewText"
               @ready="onPlayerReady"
               @local-play="sendPlayback('playback:play')"

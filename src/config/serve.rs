@@ -53,6 +53,15 @@ pub struct ServeConfig {
         value_parser = parse_bool_strict)]
     pub youtube_caption_enrich: bool,
 
+    /// Global default for YouTube IFrame playback (SYNC-115): when true,
+    /// rooms play YouTube items through the official IFrame Player API
+    /// instead of the proxy/HLS path. A per-room `youtubeIframe` override
+    /// (owner-set over WS) wins when present; the effective value rides in
+    /// `room:snapshot`.
+    #[arg(long, env = "YOUTUBE_IFRAME_DEFAULT", default_value = "false", default_missing_value = "true", num_args = 0..=1,
+        value_parser = parse_bool_strict)]
+    pub youtube_iframe_default: bool,
+
     #[arg(long, env = "ROOM_PARTICIPANTS_LIMIT", default_value = "100",
         value_parser = clap::value_parser!(u32).range(1..=100))]
     pub room_participants_limit: u32,
@@ -212,7 +221,7 @@ impl ServeConfig {
     pub fn summary(&self) -> String {
         format!(
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
-             ytdlp_timeout_ms={} youtube_force_ytdlp={} youtube_caption_enrich={} \
+             ytdlp_timeout_ms={} youtube_force_ytdlp={} youtube_caption_enrich={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} \
              proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
@@ -224,6 +233,7 @@ impl ServeConfig {
             self.ytdlp_timeout_ms,
             self.youtube_force_ytdlp,
             self.youtube_caption_enrich,
+            self.youtube_iframe_default,
             self.room_participants_limit,
             self.room_playlist_limit,
             self.room_action_log_limit,

@@ -248,9 +248,9 @@ pub async fn handle_playlist_live(
         "playlist command"
     );
     match outcome {
-        SyncOutcome::Done => vec![build_snapshot_value(&state)],
+        SyncOutcome::Done => vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
         SyncOutcome::Resolve { item_id, .. } => {
-            let mut events = vec![build_snapshot_value(&state)];
+            let mut events = vec![build_snapshot_value(&state, serve.youtube_iframe_default)];
             // Single-flight through the N02 resolve lease: a concurrent
             // select (or add/retry) of the same item takes the lease instead
             // of running a second resolve.
@@ -275,7 +275,7 @@ pub async fn handle_playlist_live(
             .await;
             match outcome {
                 super::playlist_first_play::ResolveOnce::Applied(saved) => {
-                    events.push(build_snapshot_value(&saved));
+                    events.push(build_snapshot_value(&saved, serve.youtube_iframe_default));
                 }
                 super::playlist_first_play::ResolveOnce::Skipped => {}
                 super::playlist_first_play::ResolveOnce::Failed => {

@@ -166,9 +166,10 @@ pub(super) async fn handle_local_ready(
             if let Some(room_state) = guard.rooms.get_mut(&room)
                 && playlist_local::apply_local_ready(room_state, &media_id, &ctx)
             {
-                state
-                    .fanout()
-                    .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+                state.fanout().publish(FanoutEvent::room(
+                    &room,
+                    build_snapshot_value(room_state, serve.youtube_iframe_default),
+                ));
                 guard.commit_fake_write(&room);
             }
         }
@@ -178,9 +179,10 @@ pub(super) async fn handle_local_ready(
                     if store.put_room_state(&room_state).await.is_err() {
                         return send_values(out_tx, &[error_event("internal", None)]).await;
                     }
-                    state
-                        .fanout()
-                        .publish(FanoutEvent::room(&room, build_snapshot_value(&room_state)));
+                    state.fanout().publish(FanoutEvent::room(
+                        &room,
+                        build_snapshot_value(&room_state, serve.youtube_iframe_default),
+                    ));
                 }
             }
             Ok(None) => {}
@@ -263,6 +265,7 @@ pub(super) async fn handle_abr_publish(
         }
     }
     let now = now_ms();
+    let youtube_iframe_default = state.serve_config().youtube_iframe_default;
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
@@ -271,9 +274,10 @@ pub(super) async fn handle_abr_publish(
             };
             room_state.structural_revision = room_state.structural_revision.saturating_add(1);
             room_state.updated_at = now;
-            state
-                .fanout()
-                .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(room_state, youtube_iframe_default),
+            ));
             guard.commit_fake_write(&room);
         }
         RoomBackend::Live(store) => {
@@ -289,9 +293,10 @@ pub(super) async fn handle_abr_publish(
             if store.put_room_state(&room_state).await.is_err() {
                 return send_values(out_tx, &[error_event("internal", None)]).await;
             }
-            state
-                .fanout()
-                .publish(FanoutEvent::room(&room, build_snapshot_value(&room_state)));
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(&room_state, youtube_iframe_default),
+            ));
         }
         RoomBackend::Disabled => {
             return send_values(out_tx, &[error_event("internal", None)]).await;

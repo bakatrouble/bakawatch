@@ -128,6 +128,43 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
         ),
         RouteOutcome::RoomSecurity
     );
+    assert_eq!(
+        router.route(
+            "room:youtube-iframe:set",
+            None,
+            SessionKind::Room,
+            Role::Owner
+        ),
+        RouteOutcome::RoomSecurity
+    );
+}
+
+#[test]
+fn youtube_iframe_set_is_owner_only_security() {
+    let router = Router::new();
+    assert_eq!(
+        router.handler_for("room:youtube-iframe:set"),
+        Some(HandlerId::RoomSecurity)
+    );
+    // Guests and moderators never reach the handler.
+    for role in [Role::Guest, Role::Moderator] {
+        let RouteOutcome::Reply(denied) =
+            router.route("room:youtube-iframe:set", None, SessionKind::Room, role)
+        else {
+            panic!("{role:?} must not pass the security gate");
+        };
+        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
+    }
+    // Owners route to the security handler.
+    assert_eq!(
+        router.route(
+            "room:youtube-iframe:set",
+            None,
+            SessionKind::Room,
+            Role::Owner
+        ),
+        RouteOutcome::RoomSecurity
+    );
 }
 
 #[test]

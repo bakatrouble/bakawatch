@@ -170,7 +170,7 @@ fn full_import_adds_everything_resolving_with_preview_id() {
     assert_eq!(event["skipped"].as_array().unwrap().len(), 0);
     assert_eq!(event["failed"].as_array().unwrap().len(), 0);
 
-    let snapshot = build_snapshot_value(&s);
+    let snapshot = build_snapshot_value(&s, false);
     assert_eq!(snapshot["payload"]["playlist"].as_array().unwrap().len(), 3);
 }
 
