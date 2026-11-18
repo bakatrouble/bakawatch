@@ -5,8 +5,8 @@ sends playlist:import with the preview id and the selected entry ids; // Cancel 
 import's dismiss) clears the section via // controller.clearPreview. Results arrive on the
 controller via the W03 // client subscription.
 <script setup lang="ts">
+  import UButton from '@nuxt/ui/components/Button.vue'
   import { computed, ref, watch } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
   import { selectableEntryIds, toggleSelected } from '../composables/playlistImport'
   import type { PlaylistController } from '../composables/usePlaylist'
 
@@ -72,9 +72,15 @@ controller via the W03 // client subscription.
         >.
       </p>
       <div class="flex items-center gap-2">
-        <ui-button type="button" variant="secondary" size="sm" @click="selectAllEntries">
+        <u-button
+          type="button"
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          @click="selectAllEntries"
+        >
           Select all
-        </ui-button>
+        </u-button>
         <span class="text-xs text-muted-foreground">{{ selected.length }} selected</span>
       </div>
       <ul v-if="entries.length > 0" class="max-h-48 space-y-1 overflow-y-auto">
@@ -107,17 +113,17 @@ controller via the W03 // client subscription.
         {{ importResult.failed.length }}.
       </p>
       <div class="flex justify-end gap-2">
-        <ui-button type="button" variant="secondary" size="sm" @click="onCancel">
+        <u-button type="button" color="neutral" variant="subtle" size="sm" @click="onCancel">
           Cancel
-        </ui-button>
-        <ui-button
+        </u-button>
+        <u-button
           type="button"
           size="sm"
           :disabled="selected.length === 0 || importPending"
           @click="onImport"
         >
           {{ importPending ? 'Importing…' : `Import (${selected.length})` }}
-        </ui-button>
+        </u-button>
       </div>
     </template>
   </section>

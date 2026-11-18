@@ -1,14 +1,8 @@
 <script setup lang="ts">
+  import UBadge from '@nuxt/ui/components/Badge.vue'
+  import UModal from '@nuxt/ui/components/Modal.vue'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
-  import { Badge as UiBadge } from '@/components/ui/badge'
-  import {
-    Dialog as UiDialog,
-    DialogContent as UiDialogContent,
-    DialogDescription as UiDialogDescription,
-    DialogHeader as UiDialogHeader,
-    DialogTitle as UiDialogTitle,
-  } from '@/components/ui/dialog'
   import { useMyRoomsStore } from '../stores/my-rooms'
 
   const props = defineProps<{ open: boolean }>()
@@ -36,12 +30,13 @@
 </script>
 
 <template>
-  <ui-dialog :open="isOpen" @update:open="onOpenChange">
-    <ui-dialog-content aria-label="my rooms">
-      <ui-dialog-header>
-        <ui-dialog-title>My rooms</ui-dialog-title>
-        <ui-dialog-description> Every room your account owns, newest first. </ui-dialog-description>
-      </ui-dialog-header>
+  <u-modal
+    :open="isOpen"
+    title="My rooms"
+    description="Every room your account owns, newest first."
+    @update:open="onOpenChange"
+  >
+    <template #body>
       <p v-if="loading" class="py-4 text-center text-sm text-muted-foreground">Loading rooms…</p>
       <p v-else-if="error !== null" class="py-4 text-center text-sm text-destructive">
         {{ error }}
@@ -62,10 +57,10 @@
                 {{ formatDate(room.createdAt) }} · {{ room.defaultJoinRole }}
               </span>
             </span>
-            <ui-badge v-if="room.hasPassword" variant="secondary">Protected</ui-badge>
+            <u-badge v-if="room.hasPassword" color="neutral" variant="subtle">Protected</u-badge>
           </router-link>
         </li>
       </ul>
-    </ui-dialog-content>
-  </ui-dialog>
+    </template>
+  </u-modal>
 </template>

@@ -1,8 +1,7 @@
 // Global auth dialog: one modal hosting the login and register forms with // a link to switch //
 mode. Mounted once in App.vue; opened from the header or // the /login + /register routes. Success
-// closes the dialog and stays put. // // Nuxt UI pilot (SYNC-127): the dialog shell is UModal (Nuxt
-UI). The // login form inside is Nuxt UI; // the register form stays shadcn-vue. Nuxt UI // is
-isolated to this file, LoginForm.vue (and UApp in // App.vue).
+// closes the dialog and stays put. // // Nuxt UI: the dialog shell is UModal; both forms use Nuxt
+UI components (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp in // App.vue).
 <script setup lang="ts">
   import UModal from '@nuxt/ui/components/Modal.vue'
   import { storeToRefs } from 'pinia'

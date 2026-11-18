@@ -3,9 +3,9 @@ or invalid_password. Emits the typed password so // the page can resend room:joi
 set. The password lives // in a local ref only and is cleared on submit: never stored, never in //
 localStorage, never in the URL.
 <script setup lang="ts">
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
   import { ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
-  import { Input as UiInput } from '@/components/ui/input'
 
   const props = defineProps<{ invalid: boolean }>()
 
@@ -32,13 +32,13 @@ localStorage, never in the URL.
     <p class="text-center text-sm text-gray-300">
       {{ props.invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
     </p>
-    <ui-input
+    <u-input
       v-model="password"
       type="password"
       placeholder="Room password"
       aria-label="room password"
       autocomplete="current-password"
     />
-    <ui-button type="submit" :disabled="password === ''"> Join room </ui-button>
+    <u-button type="submit" :disabled="password === ''"> Join room </u-button>
   </form>
 </template>

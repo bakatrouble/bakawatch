@@ -2,10 +2,10 @@
 inside AuthModal. On success the parent decides what // happens next (page navigates, modal closes);
 the session refresh lives here.
 <script setup lang="ts">
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
   import * as v from 'valibot'
   import { computed, ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
-  import { Input as UiInput } from '@/components/ui/input'
   import { api } from '../api'
   import { useRegisterMutation } from '../api/mutations'
   import { useSession } from '../composables/useSession'
@@ -68,7 +68,7 @@ the session refresh lives here.
     <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
       <label class="flex flex-col gap-1.5 text-sm font-medium" :for="usernameId">
         Username (3–32 chars, letters/digits/_ . -)
-        <ui-input
+        <u-input
           v-model="username"
           class="rounded-xl border-border bg-black/40"
           :id="usernameId"
@@ -78,7 +78,7 @@ the session refresh lives here.
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium" :for="passwordId">
         Password (min {{ PASSWORD_MIN_LENGTH }} chars)
-        <ui-input
+        <u-input
           v-model="password"
           class="rounded-xl border-border bg-black/40"
           :id="passwordId"
@@ -86,9 +86,9 @@ the session refresh lives here.
           autocomplete="new-password"
         />
       </label>
-      <ui-button class="mt-1 w-full" type="submit" :disabled="busy">
+      <u-button class="mt-1 w-full" type="submit" :disabled="busy">
         {{ busy ? 'Registering…' : 'Register' }}
-      </ui-button>
+      </u-button>
     </form>
     <p v-if="error !== ''" class="mt-3 text-center text-sm text-red-400">{{ error }}</p>
     <div class="my-4 flex items-center gap-2 text-xs text-muted-foreground">
@@ -96,8 +96,15 @@ the session refresh lives here.
       or
       <span class="h-px flex-1 bg-border" />
     </div>
-    <ui-button class="w-full" variant="secondary" type="button" :disabled="busy" @click="onOidc">
+    <u-button
+      class="w-full"
+      color="neutral"
+      variant="subtle"
+      type="button"
+      :disabled="busy"
+      @click="onOidc"
+    >
       Continue with OIDC
-    </ui-button>
+    </u-button>
   </div>
 </template>

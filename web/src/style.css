@@ -4,7 +4,6 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 @import "tw-animate-css";
-@import "shadcn-vue/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 

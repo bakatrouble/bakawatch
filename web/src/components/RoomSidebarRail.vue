@@ -1,7 +1,7 @@
 // Collapsed room-sidebar rail: expand control plus playlist/logs tab icons.
 <script setup lang="ts">
   import { ListVideoIcon, PanelRightOpenIcon, ScrollTextIcon } from '@lucide/vue'
-  import { Button as UiButton } from './ui/button'
+  import UButton from '@nuxt/ui/components/Button.vue'
 
   const props = defineProps<{ panelTab: 'playlist' | 'logs' }>()
 
@@ -13,37 +13,43 @@
 
 <template>
   <div class="flex items-center gap-1 p-2 lg:flex-col">
-    <ui-button
+    <u-button
       type="button"
+      color="neutral"
       variant="ghost"
-      size="icon-sm"
+      square
+      size="sm"
       aria-label="Show panel"
       title="Show panel"
       @click="emit('expand')"
     >
       <panel-right-open-icon class="size-4" aria-hidden="true" />
-    </ui-button>
-    <ui-button
+    </u-button>
+    <u-button
       type="button"
+      color="neutral"
       variant="ghost"
-      size="icon-sm"
+      square
+      size="sm"
       aria-label="Show playlist"
       title="Playlist"
       :aria-pressed="props.panelTab === 'playlist'"
       @click="emit('select-tab', 'playlist')"
     >
       <list-video-icon class="size-4" aria-hidden="true" />
-    </ui-button>
-    <ui-button
+    </u-button>
+    <u-button
       type="button"
+      color="neutral"
       variant="ghost"
-      size="icon-sm"
+      square
+      size="sm"
       aria-label="Show logs"
       title="Logs"
       :aria-pressed="props.panelTab === 'logs'"
       @click="emit('select-tab', 'logs')"
     >
       <scroll-text-icon class="size-4" aria-hidden="true" />
-    </ui-button>
+    </u-button>
   </div>
 </template>

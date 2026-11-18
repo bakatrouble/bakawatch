@@ -2,11 +2,11 @@
 // media tester, custom slug field for logged-in // users (§2.8).
 <script setup lang="ts">
   import { Dices, Play } from '@lucide/vue'
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
   import * as v from 'valibot'
   import { onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import { Button as UiButton } from '@/components/ui/button'
-  import { Input as UiInput } from '@/components/ui/input'
   import MediaTester from '../components/MediaTester.vue'
   import { useSession } from '../composables/useSession'
 
@@ -94,27 +94,28 @@
         class="flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg"
         @submit.prevent="onPasteLink"
       >
-        <ui-input
+        <u-input
           v-model="pasteLink"
           class="min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none"
           type="text"
           placeholder="room-name-here"
           aria-label="room link"
         />
-        <ui-button
+        <u-button
+          color="neutral"
           variant="ghost"
-          size="icon"
+          square
           type="button"
           aria-label="random room"
           title="Random room"
           @click="onRandomRoom"
         >
           <dices class="size-4" />
-        </ui-button>
-        <ui-button type="submit">
+        </u-button>
+        <u-button type="submit">
           <play class="size-4" />
           Go
-        </ui-button>
+        </u-button>
       </form>
       <p class="mt-2 text-center text-sm text-muted-foreground">
         Type a room name to create or join — or paste a room link.
@@ -125,14 +126,14 @@
         class="mx-auto mt-3 flex max-w-md gap-2"
         @submit.prevent="onCustomSlug"
       >
-        <ui-input
+        <u-input
           v-model="customSlug"
           class="min-w-0 flex-1 rounded-xl border-border bg-black/40 px-3"
           type="text"
           placeholder="Custom slug (logged in)"
           aria-label="custom slug"
         />
-        <ui-button variant="secondary" type="submit">Create</ui-button>
+        <u-button color="neutral" variant="subtle" type="submit">Create</u-button>
       </form>
     </section>
     <section class="mt-16 flex flex-col items-center" aria-label="media compatibility check">

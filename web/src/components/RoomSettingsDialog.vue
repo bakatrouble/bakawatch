@@ -2,15 +2,8 @@
 button. Rendered only for the owner (the room page // gates it with v-if), like the old inline
 section did.
 <script setup lang="ts">
-  import { Button as UiButton } from '@/components/ui/button'
-  import {
-    Dialog as UiDialog,
-    DialogContent as UiDialogContent,
-    DialogDescription as UiDialogDescription,
-    DialogFooter as UiDialogFooter,
-    DialogHeader as UiDialogHeader,
-    DialogTitle as UiDialogTitle,
-  } from '@/components/ui/dialog'
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UModal from '@nuxt/ui/components/Modal.vue'
   import type { RoomSecurityController } from '../composables/useRoomSecurity'
   import RoomSettings from './RoomSettings.vue'
 
@@ -30,18 +23,20 @@ section did.
 </script>
 
 <template>
-  <ui-dialog :open="props.open" @update:open="onOpenChange">
-    <ui-dialog-content class="max-h-[80vh] overflow-y-auto sm:max-w-lg" aria-label="room settings">
-      <ui-dialog-header>
-        <ui-dialog-title>Room settings</ui-dialog-title>
-        <ui-dialog-description>
-          Join password, default join role, and YouTube player for this room.
-        </ui-dialog-description>
-      </ui-dialog-header>
+  <u-modal
+    :open="props.open"
+    title="Room settings"
+    description="Join password, default join role, and YouTube player for this room."
+    :ui="{ content: 'max-h-[80vh] overflow-y-auto sm:max-w-lg' }"
+    @update:open="onOpenChange"
+  >
+    <template #body>
       <room-settings :controller="props.controller" :is-owner="props.isOwner ?? true" />
-      <ui-dialog-footer>
-        <ui-button type="button" variant="secondary" @click="emit('close')"> Done </ui-button>
-      </ui-dialog-footer>
-    </ui-dialog-content>
-  </ui-dialog>
+    </template>
+    <template #footer>
+      <u-button type="button" color="neutral" variant="subtle" @click="emit('close')">
+        Done
+      </u-button>
+    </template>
+  </u-modal>
 </template>

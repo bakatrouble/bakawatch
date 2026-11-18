@@ -1,9 +1,9 @@
 // Media tester block for the landing page: URL input + pre-flight check // via POST //
 /api/media/check (real client, src/api/http/).
 <script setup lang="ts">
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
   import { ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
-  import { Input as UiInput } from '@/components/ui/input'
   import type { MediaCheckResult } from '../api'
   import { useCheckMediaMutation } from '../api/mutations'
 
@@ -33,16 +33,16 @@
       class="flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg"
       @submit.prevent="onCheck"
     >
-      <ui-input
+      <u-input
         v-model="url"
         class="min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none"
         type="url"
         placeholder="https://…"
         aria-label="media url"
       />
-      <ui-button variant="secondary" type="submit" :disabled="busy">
+      <u-button color="neutral" variant="subtle" type="submit" :disabled="busy">
         {{ busy ? 'Checking…' : 'Check' }}
-      </ui-button>
+      </u-button>
     </form>
     <p class="mt-2 text-center text-sm text-muted-foreground">
       Paste a media URL to check if it can play and sync here.

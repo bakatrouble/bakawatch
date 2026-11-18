@@ -2,17 +2,11 @@
 and the read-only admission fields. Rendered // only for the owner (the room page gates it with
 v-if); all sends go // through the useRoomSecurity controller prop, like PlaylistPanel does.
 <script setup lang="ts">
+  import UBadge from '@nuxt/ui/components/Badge.vue'
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
+  import USelect from '@nuxt/ui/components/Select.vue'
   import { computed, ref, watch } from 'vue'
-  import { Badge as UiBadge } from '@/components/ui/badge'
-  import { Button as UiButton } from '@/components/ui/button'
-  import { Input as UiInput } from '@/components/ui/input'
-  import {
-    Select as UiSelect,
-    SelectContent as UiSelectContent,
-    SelectItem as UiSelectItem,
-    SelectTrigger as UiSelectTrigger,
-    SelectValue as UiSelectValue,
-  } from '@/components/ui/select'
   import type {
     DefaultJoinRole,
     RoomSecurityController,
@@ -51,6 +45,17 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     return override === true ? 'on' : override === false ? 'off' : 'default'
   }
 
+  const roleItems = [
+    { label: 'guest', value: 'guest' },
+    { label: 'moderator', value: 'moderator' },
+  ]
+
+  const youtubeItems = [
+    { label: 'IFrame player', value: 'on' },
+    { label: 'Proxy / HLS', value: 'off' },
+    { label: 'Server default', value: 'default' },
+  ]
+
   function onSetPassword(): void {
     if (props.controller.setPassword(password.value)) {
       password.value = ''
@@ -88,67 +93,62 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
   <section class="flex flex-col gap-2" aria-label="room security">
     <div class="mb-2 flex items-center justify-between gap-2">
       <h2 class="text-sm font-semibold">Room security</h2>
-      <ui-badge :variant="security.joinPasswordEnabled ? 'default' : 'secondary'">
+      <u-badge
+        :color="security.joinPasswordEnabled ? undefined : 'neutral'"
+        :variant="security.joinPasswordEnabled ? undefined : 'subtle'"
+      >
         {{ security.joinPasswordEnabled ? 'Password on' : 'No password' }}
-      </ui-badge>
+      </u-badge>
     </div>
     <p v-if="isOwner" class="mb-2 text-xs text-muted-foreground">
       Only the owner can change these. Guests join with the password when one is set.
     </p>
     <div v-if="isOwner" class="mb-2 flex gap-2">
-      <ui-input
+      <u-input
         v-model="password"
         type="password"
         placeholder="New join password"
         aria-label="new join password"
         :disabled="settingsPending"
       />
-      <ui-button type="button" :disabled="password === ''" @click="onSetPassword">
+      <u-button type="button" :disabled="password === ''" @click="onSetPassword">
         Set password
-      </ui-button>
-      <ui-button
+      </u-button>
+      <u-button
         type="button"
+        color="neutral"
         variant="outline"
         :disabled="!security.joinPasswordEnabled"
         @click="onClearPassword"
       >
         Clear
-      </ui-button>
+      </u-button>
     </div>
     <div v-if="isOwner" class="mb-2 flex items-center gap-2">
       <span class="text-xs text-muted-foreground" id="default-join-role-label"
         >Default join role</span
       >
-      <ui-select
+      <u-select
         :model-value="roleDraft"
+        :items="roleItems"
+        class="w-36"
+        placeholder="Default join role"
+        aria-labelledby="default-join-role-label"
         :disabled="settingsPending"
         @update:model-value="onRoleSelect"
-      >
-        <ui-select-trigger class="w-36" aria-labelledby="default-join-role-label">
-          <ui-select-value placeholder="Default join role" />
-        </ui-select-trigger>
-        <ui-select-content>
-          <ui-select-item value="guest">guest</ui-select-item>
-          <ui-select-item value="moderator">moderator</ui-select-item>
-        </ui-select-content>
-      </ui-select>
+      />
     </div>
     <div class="mb-2 flex items-center gap-2">
       <span class="text-xs text-muted-foreground" id="youtube-iframe-label">YouTube player</span>
-      <ui-select
+      <u-select
         :model-value="youtubeDraft"
+        :items="youtubeItems"
+        class="w-36"
+        placeholder="YouTube player"
+        aria-labelledby="youtube-iframe-label"
         :disabled="settingsPending"
         @update:model-value="onYoutubeSelect"
-      >
-        <ui-select-trigger class="w-36" aria-labelledby="youtube-iframe-label">
-          <ui-select-value placeholder="YouTube player" />
-        </ui-select-trigger>
-        <ui-select-content>
-          <ui-select-item value="on">IFrame player</ui-select-item>
-          <ui-select-item value="off">Proxy / HLS</ui-select-item>
-          <ui-select-item value="default">Server default</ui-select-item>
-        </ui-select-content>
-      </ui-select>
+      />
     </div>
     <p class="text-xs text-muted-foreground">
       Admission version {{ security.admissionVersion }} • password updated

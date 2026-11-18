@@ -2,8 +2,8 @@
 /api/admin/rooms, paged until total) and the delete action // (DELETE /api/rooms/ { id}) hit the
 real backend.
 <script setup lang="ts">
+  import UButton from '@nuxt/ui/components/Button.vue'
   import { computed, ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
   import { type AdminRoomRow, ApiError } from '../api'
   import { useDeleteRoomMutation } from '../api/mutations'
   import { useAdminRoomsQuery } from '../api/queries'
@@ -72,9 +72,7 @@ real backend.
         class="flex items-center gap-2 rounded-xl border border-border bg-black/40 px-3 py-2"
       >
         <span class="flex-1">{{ room.slug }} ({{ room.participantCount }} participants)</span>
-        <ui-button variant="destructive" size="sm" type="button" @click="pending = room">
-          Delete
-        </ui-button>
+        <u-button color="error" size="sm" type="button" @click="pending = room"> Delete </u-button>
       </li>
     </ul>
     <p v-if="rooms.length === 0" class="mt-3 text-sm text-muted-foreground">No rooms.</p>

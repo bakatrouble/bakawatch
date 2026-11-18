@@ -19,15 +19,10 @@ the useLocalShare controller prop.
     RotateCcwIcon,
     Trash2Icon,
   } from '@lucide/vue'
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
   import { computed, ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
-  import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-  } from '@/components/ui/dropdown-menu'
-  import { Input as UiInput } from '@/components/ui/input'
   import { isPlaylistLink } from '../composables/playlistImport'
   import type { LocalShareController } from '../composables/useLocalShare'
   import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist'
@@ -64,6 +59,14 @@ the useLocalShare controller prop.
       props.controller.preview.value !== null ||
       props.controller.previewError.value !== '',
   )
+
+  const shareMenuItems = computed(() => [
+    {
+      label: abrBusy.value ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)',
+      disabled: abrBusy.value,
+      onSelect: onShareAbr,
+    },
+  ])
 
   function onAdd(): void {
     // Playlist links preview inline; single links keep the direct add path.
@@ -142,52 +145,52 @@ the useLocalShare controller prop.
 <template>
   <section class="flex min-h-0 flex-col gap-2" aria-label="playlist">
     <form v-if="props.canMutate" class="flex flex-col gap-2" @submit.prevent="onAdd">
-      <ui-input
+      <u-input
         v-model="addUrl"
         class="w-full"
         type="url"
         placeholder="Media URL"
         aria-label="media url"
       />
-      <ui-button class="w-full" type="submit" size="sm" :disabled="addUrl.trim() === ''">
+      <u-button class="w-full" type="submit" size="sm" :disabled="addUrl.trim() === ''">
         <plus-icon class="size-4" aria-hidden="true" />
         Add Media
-      </ui-button>
+      </u-button>
       <playlist-import-inline v-if="importActive" :controller="props.controller" />
       <div class="flex items-center gap-2">
         <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
           <legend class="sr-only">Share local media</legend>
-          <ui-button
+          <u-button
             class="min-w-0 flex-1 rounded-r-none"
             type="button"
-            variant="secondary"
+            color="neutral"
+            variant="subtle"
             size="sm"
             :disabled="shareBusy || !props.share"
             @click="onShare"
           >
             <file-up-icon class="size-4" aria-hidden="true" />
             {{ shareBusy ? 'Sharing…' : 'Share Local File' }}
-          </ui-button>
-          <dropdown-menu>
-            <dropdown-menu-trigger as-child>
-              <ui-button
-                class="-ml-px rounded-l-none"
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                aria-label="More share options"
-                title="More share options"
-                :disabled="!props.share || abrBusy"
-              >
-                <ellipsis-icon class="size-4" aria-hidden="true" />
-              </ui-button>
-            </dropdown-menu-trigger>
-            <dropdown-menu-content align="end">
-              <dropdown-menu-item :disabled="abrBusy" @select="onShareAbr">
-                {{ abrBusy ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)' }}
-              </dropdown-menu-item>
-            </dropdown-menu-content>
-          </dropdown-menu>
+          </u-button>
+          <u-dropdown-menu
+            :items="shareMenuItems"
+            :content="{ align: 'end' }"
+            :disabled="!props.share || abrBusy"
+          >
+            <u-button
+              class="-ml-px rounded-l-none"
+              type="button"
+              color="neutral"
+              variant="subtle"
+              square
+              size="sm"
+              aria-label="More share options"
+              title="More share options"
+              :disabled="!props.share || abrBusy"
+            >
+              <ellipsis-icon class="size-4" aria-hidden="true" />
+            </u-button>
+          </u-dropdown-menu>
         </fieldset>
       </div>
     </form>
@@ -201,15 +204,16 @@ the useLocalShare controller prop.
             {{ candidate.filename }}
           </li>
         </ul>
-        <ui-button
+        <u-button
           type="button"
+          color="neutral"
           variant="outline"
           size="sm"
           :disabled="regrantBusy"
           @click="onRegrant"
         >
           {{ regrantBusy ? 'Re-granting…' : 'Re-grant file access' }}
-        </ui-button>
+        </u-button>
       </div>
       <p v-else-if="restoreMessage !== ''" class="text-xs text-amber-300" role="status">
         {{ restoreMessage }}
@@ -234,7 +238,7 @@ the useLocalShare controller prop.
               class="size-3.5 shrink-0 text-primary"
               aria-hidden="true"
             />
-            <ui-button
+            <u-button
               v-if="props.canMutate"
               class="h-auto min-w-0 flex-1 justify-start truncate p-0 text-left text-sm font-medium"
               variant="link"
@@ -243,7 +247,7 @@ the useLocalShare controller prop.
               @click="props.controller.selectIndex(index)"
             >
               {{ item.name }}
-            </ui-button>
+            </u-button>
             <span v-else class="min-w-0 flex-1 truncate text-sm font-medium" :title="item.name">
               {{ item.name }}
             </span>
@@ -291,83 +295,89 @@ the useLocalShare controller prop.
             class="mt-1.5 flex gap-1.5"
             @submit.prevent="saveRename(item.id)"
           >
-            <ui-input
+            <u-input
               v-model="draftName"
               class="h-7 min-w-0 flex-1 text-sm"
               type="text"
               aria-label="new name"
             />
-            <ui-button class="h-7 px-2 text-xs" type="submit" size="sm">Save</ui-button>
-            <ui-button
+            <u-button class="h-7 px-2 text-xs" type="submit" size="sm">Save</u-button>
+            <u-button
               class="h-7 px-2 text-xs"
               type="button"
-              variant="secondary"
+              color="neutral"
+              variant="subtle"
               size="sm"
               @click="cancelRename"
             >
               Cancel
-            </ui-button>
+            </u-button>
           </form>
         </div>
         <div v-if="props.canMutate" class="flex shrink-0 flex-col gap-0.5">
-          <ui-button
+          <u-button
             class="size-6 text-muted-foreground hover:text-foreground"
             type="button"
+            color="neutral"
             variant="ghost"
-            size="icon"
+            square
             aria-label="move up"
             title="Move up"
             :disabled="index === 0"
             @click="props.controller.moveItem(index, index - 1)"
           >
             <chevron-up-icon class="size-3.5" aria-hidden="true" />
-          </ui-button>
-          <ui-button
+          </u-button>
+          <u-button
             class="size-6 text-muted-foreground hover:text-foreground"
             type="button"
+            color="neutral"
             variant="ghost"
-            size="icon"
+            square
             aria-label="move down"
             title="Move down"
             :disabled="index === props.items.length - 1"
             @click="props.controller.moveItem(index, index + 1)"
           >
             <chevron-down-icon class="size-3.5" aria-hidden="true" />
-          </ui-button>
-          <ui-button
+          </u-button>
+          <u-button
             v-if="item.ingestStatus === 'error'"
             class="size-6 text-muted-foreground hover:text-foreground"
             type="button"
+            color="neutral"
             variant="ghost"
-            size="icon"
+            square
             aria-label="retry"
             title="Retry"
             @click="props.controller.retryItem(item.id)"
           >
             <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
-          </ui-button>
-          <ui-button
+          </u-button>
+          <u-button
             class="size-6 text-muted-foreground hover:text-foreground"
             type="button"
+            color="neutral"
             variant="ghost"
-            size="icon"
+            square
             aria-label="rename"
             title="Rename"
             @click="startRename(item)"
           >
             <pencil-icon class="size-3.5" aria-hidden="true" />
-          </ui-button>
-          <ui-button
-            class="size-6 text-destructive hover:text-destructive"
+          </u-button>
+          <u-button
+            class="size-6"
             type="button"
+            color="error"
             variant="ghost"
-            size="icon"
+            square
             aria-label="remove"
             title="Remove"
             @click="props.controller.removeItem(item.id)"
           >
             <trash2-icon class="size-3.5" aria-hidden="true" />
-          </ui-button>
+          </u-button>
         </div>
       </li>
     </ul>

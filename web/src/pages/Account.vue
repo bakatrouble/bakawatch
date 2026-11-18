@@ -2,9 +2,9 @@
 /api/auth/oidc/link), add or change password (real // POST /api/account/password), logout (real POST
 /api/auth/logout).
 <script setup lang="ts">
+  import UButton from '@nuxt/ui/components/Button.vue'
   import { computed, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import { Button as UiButton } from '@/components/ui/button'
   import { api } from '../api'
   import { useLogoutMutation, useUnlinkOidcMutation } from '../api/mutations'
   import PasswordForm from '../components/PasswordForm.vue'
@@ -87,13 +87,15 @@
         Login methods: {{ session.loginMethods.join(', ') || 'none' }}
       </p>
       <div class="mt-4 flex flex-wrap gap-2">
-        <ui-button variant="secondary" type="button" :disabled="busy" @click="onLink">
+        <u-button color="neutral" variant="subtle" type="button" :disabled="busy" @click="onLink">
           Link OIDC
-        </ui-button>
-        <ui-button variant="secondary" type="button" :disabled="busy" @click="onUnlink">
+        </u-button>
+        <u-button color="neutral" variant="subtle" type="button" :disabled="busy" @click="onUnlink">
           Unlink OIDC
-        </ui-button>
-        <ui-button variant="secondary" type="button" @click="onLogout">Log out</ui-button>
+        </u-button>
+        <u-button color="neutral" variant="subtle" type="button" @click="onLogout"
+          >Log out</u-button
+        >
       </div>
     </section>
     <password-form v-if="showPasswordForm" :has-password="session.hasPassword" @saved="fetchMe" />

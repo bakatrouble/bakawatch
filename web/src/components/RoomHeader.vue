@@ -14,8 +14,8 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     SettingsIcon,
     Trash2Icon,
   } from '@lucide/vue'
+  import UButton from '@nuxt/ui/components/Button.vue'
   import { ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
   import ControlQrDialog from './ControlQrDialog.vue'
 
   const props = defineProps<{
@@ -56,11 +56,11 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     <h1 class="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
       Room {{ props.slug }}
     </h1>
-    <ui-button type="button" variant="outline" size="sm" @click="copyRoomLink">
+    <u-button type="button" color="neutral" variant="outline" size="sm" @click="copyRoomLink">
       <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
       <check-icon v-else class="size-3.5" aria-hidden="true" />
       {{ copied ? 'Copied' : 'Copy room link' }}
-    </ui-button>
+    </u-button>
     <div class="flex items-center gap-1.5">
       <control-qr-dialog v-if="props.canMutate" :room-id="props.roomId" />
       <router-link
@@ -70,21 +70,25 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
         <code-xml-icon class="size-3.5" aria-hidden="true" />
         Embeds
       </router-link>
-      <ui-button
+      <u-button
         v-if="props.canSettings"
         type="button"
+        color="neutral"
         variant="outline"
-        size="icon-sm"
+        square
+        size="sm"
         aria-label="Settings"
         title="Settings"
         @click="emit('settings-click')"
       >
         <settings-icon class="size-4" aria-hidden="true" />
-      </ui-button>
-      <ui-button
+      </u-button>
+      <u-button
         type="button"
+        color="neutral"
         variant="outline"
-        size="icon-sm"
+        square
+        size="sm"
         :aria-label="props.panelOpen ? 'Hide panel' : 'Show panel'"
         :title="props.panelOpen ? 'Hide panel' : 'Show panel'"
         :aria-pressed="props.panelOpen"
@@ -92,39 +96,41 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
       >
         <panel-right-close-icon v-if="props.panelOpen" class="size-4" aria-hidden="true" />
         <panel-right-open-icon v-else class="size-4" aria-hidden="true" />
-      </ui-button>
+      </u-button>
       <div class="flex items-center gap-0.5 rounded-lg border border-border p-0.5">
-        <ui-button
+        <u-button
           type="button"
-          :variant="props.panelTab === 'playlist' ? 'secondary' : 'ghost'"
+          color="neutral"
+          :variant="props.panelTab === 'playlist' ? 'subtle' : 'ghost'"
           size="sm"
           :aria-pressed="props.panelTab === 'playlist'"
           @click="emit('update:tab', 'playlist')"
         >
           <list-video-icon class="size-3.5" aria-hidden="true" />
           Playlist
-        </ui-button>
-        <ui-button
+        </u-button>
+        <u-button
           type="button"
-          :variant="props.panelTab === 'logs' ? 'secondary' : 'ghost'"
+          color="neutral"
+          :variant="props.panelTab === 'logs' ? 'subtle' : 'ghost'"
           size="sm"
           :aria-pressed="props.panelTab === 'logs'"
           @click="emit('update:tab', 'logs')"
         >
           <scroll-text-icon class="size-3.5" aria-hidden="true" />
           Logs
-        </ui-button>
+        </u-button>
       </div>
-      <ui-button
+      <u-button
         v-if="props.canDelete"
         type="button"
-        variant="destructive"
+        color="error"
         size="sm"
         @click="emit('delete-click')"
       >
         <trash2-icon class="size-3.5" aria-hidden="true" />
         Delete room
-      </ui-button>
+      </u-button>
     </div>
   </div>
 </template>

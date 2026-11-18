@@ -43,7 +43,7 @@
       }
     },
     {
-      "includes": ["src/pages/**/*.vue", "src/components/ui/**/*.vue"],
+      "includes": ["src/pages/**/*.vue"],
       "linter": {
         "rules": {
           "style": {
