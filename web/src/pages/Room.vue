@@ -338,10 +338,15 @@
           </p>
         </div>
         <aside
-          v-if="!sidebarCollapsed"
-          class="flex max-h-72 min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card lg:max-h-none lg:w-[22rem]"
+          class="flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width,max-height,opacity] duration-200 motion-reduce:transition-none lg:max-h-none"
+          :class="
+            sidebarCollapsed
+              ? 'max-h-0 border-0 opacity-0 lg:w-0'
+              : 'max-h-72 opacity-100 lg:w-[22rem]'
+          "
+          :inert="sidebarCollapsed"
         >
-          <div class="flex min-h-0 flex-1 flex-col gap-2 p-3">
+          <div class="flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-[22rem] lg:shrink-0">
             <room-sidebar-tabs :panel-tab="panelTab" @update:tab="panelTab = $event" />
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <playlist-panel
