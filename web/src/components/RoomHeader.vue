@@ -12,7 +12,8 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     Trash2Icon,
   } from '@lucide/vue'
   import UButton from '@nuxt/ui/components/Button.vue'
-  import { computed, ref } from 'vue'
+  import { type ComponentPublicInstance, computed, nextTick, ref } from 'vue'
+  import { useCopiedFlag } from '../composables/useCopiedFlag'
   import EmbedsPopover from './EmbedsPopover.vue'
 
   const props = defineProps<{
@@ -32,7 +33,8 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     (e: 'toggle-panel'): void
   }>()
 
-  const copied = ref(false)
+  const { copied, set: setCopied } = useCopiedFlag()
+  const copyButton = ref<ComponentPublicInstance | null>(null)
   const playbackLabel = computed(() => {
     if (props.paused === null) {
       return 'Idle'
@@ -40,12 +42,44 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     return props.paused ? 'Paused' : 'Playing'
   })
 
+  // Switches the label and animates the button width from the old size to
+  // the new one (the labels differ in length).
+  function changeCopied(next: boolean): void {
+    const el = copyButton.value?.$el as HTMLElement | undefined
+    const from = el?.offsetWidth ?? 0
+    setCopied(next)
+    void nextTick(() => {
+      if (el === undefined || from === 0) {
+        return
+      }
+      el.style.width = 'auto'
+      const to = el.offsetWidth
+      if (to === from) {
+        el.style.width = ''
+        return
+      }
+      el.style.transition = 'none'
+      el.style.width = `${from}px`
+      void el.offsetWidth
+      el.style.transition = 'width 200ms ease'
+      el.style.width = `${to}px`
+      el.addEventListener(
+        'transitionend',
+        () => {
+          el.style.width = ''
+          el.style.transition = ''
+        },
+        { once: true },
+      )
+    })
+  }
+
   async function copyRoomLink(): Promise<void> {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/room/${props.slug}`)
-      copied.value = true
+      changeCopied(true)
     } catch {
-      copied.value = false
+      changeCopied(false)
     }
   }
 </script>
@@ -57,7 +91,14 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     </router-link>
     <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
     <h1 class="min-w-0 truncate text-sm font-semibold text-foreground">Room {{ props.slug }}</h1>
-    <u-button type="button" color="neutral" variant="outline" size="sm" @click="copyRoomLink">
+    <u-button
+      ref="copyButton"
+      type="button"
+      color="neutral"
+      variant="outline"
+      size="sm"
+      @click="copyRoomLink"
+    >
       <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
       <check-icon v-else class="size-3.5" aria-hidden="true" />
       {{ copied ? 'Copied' : 'Copy room link' }}

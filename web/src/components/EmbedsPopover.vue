@@ -7,12 +7,13 @@
   import QrCode from 'qrcode.vue'
   import { computed, ref } from 'vue'
   import { controlUrlFor } from '../composables/controlUrl'
+  import { useCopiedFlag } from '../composables/useCopiedFlag'
   import { useSession } from '../composables/useSession'
 
   const props = defineProps<{ roomId: string; canMutate: boolean }>()
 
   const { session } = useSession()
-  const copied = ref(false)
+  const { copied, set: setCopied } = useCopiedFlag()
   const copyFailed = ref(false)
 
   const playerUrl = computed(() => `${window.location.origin}/room/${props.roomId}/player`)
@@ -24,9 +25,9 @@
     copyFailed.value = false
     try {
       await navigator.clipboard.writeText(controlUrl.value)
-      copied.value = true
+      setCopied(true)
     } catch {
-      copied.value = false
+      setCopied(false)
       copyFailed.value = true
     }
   }
