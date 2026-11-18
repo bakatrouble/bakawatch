@@ -8,11 +8,6 @@
 //! success is `204` with no body. Admin deletions of someone else's room
 //! write to `audit:admin` (see [`crate::realtime::delete`]).
 
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -167,6 +162,3 @@ where
         .route("/api/rooms/{id}", delete(delete_room_handler::<S, A>))
         .with_state(state)
 }
-
-#[cfg(test)]
-mod tests;

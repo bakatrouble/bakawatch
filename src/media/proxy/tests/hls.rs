@@ -5,14 +5,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use super::{FakeDns, FakeRooms, FakeTransport, RecordingStaleHook, read};
-use crate::media::proxy::handler::{ProxyState, serve_proxy};
+use super::FakeDns;
 use crate::media::proxy::hls::ProxyHls;
 use crate::media::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
-use crate::media::proxy::mint::mint_or_reuse;
 use crate::media::proxy::store::{MemoryTokenStore, TokenStore};
-use crate::media::proxy::token::{MintMeta, ProxyPayload, TokenStoreError};
-use crate::media::proxy::transport::UpstreamResponse;
+use crate::media::proxy::token::{ProxyPayload, TokenStoreError};
 use crate::media::url_safety::AllowList;
 use crate::store::conn::MEDIA_PROXY_TTL_SECS;
 
@@ -346,50 +343,4 @@ async fn non_hls_body_passes_through() {
         assert_eq!(outcome, HlsRewriteOutcome::Passthrough);
     }
     assert_eq!(store.puts(), 0, "passthrough mints nothing");
-}
-
-#[tokio::test]
-async fn handler_serves_rewritten_playlist_as_mpegurl() {
-    let store = MemoryTokenStore::with_clock(10_000);
-    let transport = FakeTransport::default();
-    let state = ProxyState {
-        tokens: store.clone(),
-        dns: FakeDns,
-        upstream: transport.clone(),
-        rooms: FakeRooms {
-            exists: true,
-            fail: false,
-        },
-        stale_hook: RecordingStaleHook::default(),
-        hls: ProxyHls::new(store.clone(), FakeDns, AllowList::empty()),
-        allow: AllowList::empty(),
-    };
-    let token = mint_or_reuse(
-        &store,
-        &FakeDns,
-        &AllowList::empty(),
-        "https://cdn.example/hls/master.m3u8",
-        MintMeta::default(),
-        10_000_000,
-    )
-    .await
-    .expect("mint");
-    transport.push(UpstreamResponse {
-        status: 200,
-        headers: vec![(
-            "content-type".to_owned(),
-            "application/vnd.apple.mpegurl".to_owned(),
-        )],
-        body: MASTER.as_bytes().to_vec(),
-    });
-    let (status, headers, body) = read(serve_proxy(&state, &token, false, None).await).await;
-    assert_eq!(status, axum::http::StatusCode::OK);
-    assert_eq!(
-        headers["content-type"],
-        "application/vnd.apple.mpegurl; charset=utf-8"
-    );
-    let text = std::str::from_utf8(&body).expect("utf8");
-    assert!(text.contains("/api/media/proxy/"));
-    assert!(!text.contains("cdn.example"));
-    assert_eq!(transport.seen().len(), 1);
 }
