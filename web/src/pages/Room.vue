@@ -8,6 +8,7 @@
   import JoinPasswordPrompt from '../components/JoinPasswordPrompt.vue'
   import PlaylistPanel from '../components/PlaylistPanel.vue'
   import RoomActionLog from '../components/RoomActionLog.vue'
+  import RoomFooter from '../components/RoomFooter.vue'
   import RoomHeader from '../components/RoomHeader.vue'
   import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
   import RoomPlayer from '../components/RoomPlayer.vue'
@@ -16,6 +17,7 @@
   import RoomSidebarRail from '../components/RoomSidebarRail.vue'
   import { useJoinPassword } from '../composables/useJoinPassword'
   import { useLocalShare } from '../composables/useLocalShare'
+  import { useLocalSourceRetry } from '../composables/useLocalSourceRetry'
   import {
     type PlaylistSnapshotItem,
     parseRoomErrorText,
@@ -25,6 +27,7 @@
   import { usePresenceReporter } from '../composables/usePresenceReporter'
   import { useRoomDelete } from '../composables/useRoomDelete'
   import { useRoomFeed } from '../composables/useRoomFeed'
+  import { useRoomPlayback } from '../composables/useRoomPlayback'
   import { useRoomSecurity } from '../composables/useRoomSecurity'
   import { useSession } from '../composables/useSession'
   import { useSidebarCollapsed } from '../composables/useSidebarCollapsed'
@@ -32,7 +35,6 @@
   import { observeServerNowMs } from '../player/server-clock'
   import { toRoomRole } from '../player/sync'
   import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
-  import { logSeekPreview } from '../telemetry/events'
 
   const route = useRoute()
   const router = useRouter()
@@ -157,6 +159,13 @@
     canSend: () => canMutate.value,
   })
   const playerSrc = computed(() => preferredSrc.value ?? currentSrc.value)
+  // SYNC-120: a 403 on the local source remints the viewer capability once
+  // per source load; the rotated token rebuilds the URL for the retry.
+  useLocalSourceRetry(
+    socket,
+    () => roomId.value,
+    () => playerSrc.value,
+  )
 
   function handleSnapshot(message: WireMessage): void {
     onJoinSnapshotSeen()
@@ -197,33 +206,14 @@
     }
   }
 
-  function sendPlayback(
-    type: 'playback:play' | 'playback:pause' | 'playback:seek',
-    positionMs?: number,
-  ): void {
-    if (!canMutate.value) {
-      return
-    }
-    const field = type === 'playback:seek' ? 'targetMs' : 'currentTimeMs'
-    socket.send({
-      type,
-      roomId: roomId.value,
-      ...(positionMs !== undefined ? { [field]: positionMs } : {}),
-    })
-  }
-
-  function sendSeekPreview(active: boolean, targetMs: number | null): void {
-    if (!canMutate.value || !connected.value || !snapshotSeen.value) {
-      return
-    }
-    logSeekPreview(active, targetMs)
-    socket.send({
-      type: 'seek:preview',
-      roomId: roomId.value,
-      active,
-      ...(active && targetMs !== null ? { targetMs } : {}),
-    })
-  }
+  // Playback/seek-preview senders live in useRoomPlayback (same behaviour).
+  const { sendPlayback, sendSeekPreview } = useRoomPlayback({
+    socket,
+    getRoomId: () => roomId.value,
+    canSend: () => canMutate.value,
+    isConnected: () => connected.value,
+    isSnapshotSeen: () => snapshotSeen.value,
+  })
 
   function onPlayerReady(): void {
     feedOnPlayerReady()
@@ -389,16 +379,7 @@
         @close="confirmDelete = false"
         @confirm="onConfirmDelete"
       />
-      <footer
-        class="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
-      >
-        <p>&copy; 2026 bakasync</p>
-        <nav class="flex items-center gap-3" aria-label="legal">
-          <router-link to="/imprint" class="hover:text-foreground">Imprint</router-link>
-          <router-link to="/privacy" class="hover:text-foreground">Privacy</router-link>
-          <router-link to="/terms" class="hover:text-foreground">Terms</router-link>
-        </nav>
-      </footer>
+      <room-footer />
     </template>
     <p v-else class="text-sm text-muted-foreground">Loading room…</p>
   </div>

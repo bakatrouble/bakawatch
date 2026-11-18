@@ -14,6 +14,7 @@ RoomPlayer maps upward.
     type PinnableLevelList,
     pinQualityLevel,
   } from '../../player/videojs-choices'
+  import { useVideoJsControls } from './useVideoJsControls'
   import { ensurePickerComponents } from './videojs-menus'
 
   export interface VideoJsPlayerApi {
@@ -220,93 +221,21 @@ RoomPlayer maps upward.
     return mimeType ? { src, type: mimeType } : { src }
   }
 
-  function play(): void {
-    if (!player) {
-      return
-    }
-    try {
-      const result = player.play()
-      if (result && typeof (result as Promise<void>).catch === 'function') {
-        ;(result as Promise<void>).catch((error: unknown) => {
-          if ((error as { name?: string } | null)?.name === 'NotAllowedError' && player) {
-            player.muted(true)
-            emit('autoplay-blocked')
-            try {
-              const retry = player.play()
-              if (retry && typeof (retry as Promise<void>).catch === 'function') {
-                ;(retry as Promise<void>).catch(() => {})
-              }
-            } catch {
-              // The room shows a play prompt; the next tick retries.
-            }
-          }
-        })
-      }
-    } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
-    }
-  }
-
-  function pause(): void {
-    try {
-      player?.pause()
-    } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
-    }
-  }
-
-  function seek(targetSec: number): void {
-    if (!player) {
-      return
-    }
-    try {
-      player.currentTime(Math.max(0, targetSec))
-    } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
-    }
-  }
-
-  function setPlaybackRate(rate: number): void {
-    if (!player || !Number.isFinite(rate) || rate <= 0) {
-      return
-    }
-    try {
-      player.playbackRate(rate)
-    } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
-    }
-  }
-
-  function paused(): boolean {
-    try {
-      return player?.paused() ?? true
-    } catch {
-      return true
-    }
-  }
-
-  function currentTimeSec(): number {
-    try {
-      const time = Number(player?.currentTime())
-      return Number.isFinite(time) ? time : 0
-    } catch {
-      return 0
-    }
-  }
-
-  function playbackRateValue(): number {
-    try {
-      const rate = Number(player?.playbackRate())
-      return Number.isFinite(rate) && rate > 0 ? rate : 1
-    } catch {
-      return 1
-    }
-  }
-
-  function getMediaElement(): HTMLVideoElement | null {
-    const tech = player?.el()?.querySelector('video')
-    return tech instanceof HTMLVideoElement ? tech : null
-  }
+  // Play/pause/seek/rate primitives live in useVideoJsControls (same
+  // exposed handle); the component keeps mount/dispose ownership here.
+  const {
+    play,
+    pause,
+    seek,
+    setPlaybackRate,
+    paused,
+    currentTimeSec,
+    playbackRateValue,
+    getMediaElement,
+  } = useVideoJsControls(
+    () => player,
+    () => emit('autoplay-blocked'),
+  )
 
   onMounted(() => {
     if (!videoRef.value) {
