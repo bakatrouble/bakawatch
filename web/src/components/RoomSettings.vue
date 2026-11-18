@@ -19,7 +19,10 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     YoutubeIframeOverride,
   } from '../composables/useRoomSecurity'
 
-  const props = defineProps<{ controller: RoomSecurityController }>()
+  const props = withDefaults(
+    defineProps<{ controller: RoomSecurityController; isOwner?: boolean }>(),
+    { isOwner: true },
+  )
 
   const security = computed(() => props.controller.security.value)
   const settingsError = computed(() => props.controller.settingsError.value)
@@ -89,10 +92,10 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
         {{ security.joinPasswordEnabled ? 'Password on' : 'No password' }}
       </ui-badge>
     </div>
-    <p class="mb-2 text-xs text-muted-foreground">
+    <p v-if="isOwner" class="mb-2 text-xs text-muted-foreground">
       Only the owner can change these. Guests join with the password when one is set.
     </p>
-    <div class="mb-2 flex gap-2">
+    <div v-if="isOwner" class="mb-2 flex gap-2">
       <ui-input
         v-model="password"
         type="password"
@@ -112,7 +115,7 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
         Clear
       </ui-button>
     </div>
-    <div class="mb-2 flex items-center gap-2">
+    <div v-if="isOwner" class="mb-2 flex items-center gap-2">
       <span class="text-xs text-muted-foreground" id="default-join-role-label"
         >Default join role</span
       >

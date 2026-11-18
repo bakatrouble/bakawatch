@@ -490,7 +490,7 @@ components:
     roomYoutubeIframeSet:
       name: room:youtube-iframe:set
       title: "room:youtube-iframe:set envelope (C2S)"
-      summary: "Owner-only YouTube IFrame override set (SYNC-115).\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`."
+      summary: "YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`."
       payload:
         $ref: './schemas/room-youtube-iframe-set.json'
     participantRoleUpdate:

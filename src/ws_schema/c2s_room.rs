@@ -140,7 +140,7 @@ pub struct RoomDefaultRoleSetMessage {
     pub role: RoomRole,
 }
 
-/// Owner-only YouTube IFrame override set (SYNC-115).
+/// YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.
 ///
 /// `true`/`false` pins the room to the IFrame player or the proxy/HLS path;
 /// `null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`

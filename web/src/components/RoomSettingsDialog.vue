@@ -14,7 +14,11 @@ section did.
   import type { RoomSecurityController } from '../composables/useRoomSecurity'
   import RoomSettings from './RoomSettings.vue'
 
-  const props = defineProps<{ controller: RoomSecurityController; open: boolean }>()
+  const props = defineProps<{
+    controller: RoomSecurityController
+    open: boolean
+    isOwner?: boolean
+  }>()
 
   const emit = defineEmits<{ close: [] }>()
 
@@ -34,7 +38,7 @@ section did.
           Join password, default join role, and YouTube player for this room.
         </ui-dialog-description>
       </ui-dialog-header>
-      <room-settings :controller="props.controller" />
+      <room-settings :controller="props.controller" :is-owner="props.isOwner ?? true" />
       <ui-dialog-footer>
         <ui-button type="button" variant="secondary" @click="emit('close')"> Done </ui-button>
       </ui-dialog-footer>

@@ -432,3 +432,41 @@ fn playlist_types_route_to_playlist_for_mutators() {
         assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
     }
 }
+
+#[test]
+fn site_admin_may_set_youtube_iframe_in_any_room() {
+    let router = Router::new();
+    // A site admin who is a guest in the room reaches the security handler.
+    assert_eq!(
+        router.route_as(
+            "room:youtube-iframe:set",
+            None,
+            SessionKind::Room,
+            Role::Guest,
+            true
+        ),
+        RouteOutcome::RoomSecurity
+    );
+    // The admin grant covers only the YouTube setting: default role stays owner-only.
+    let RouteOutcome::Reply(denied) = router.route_as(
+        "room:default-role:set",
+        None,
+        SessionKind::Room,
+        Role::Guest,
+        true,
+    ) else {
+        panic!("site admin must not change the default join role as a guest");
+    };
+    assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
+    // A non-admin guest is still refused.
+    let RouteOutcome::Reply(denied) = router.route_as(
+        "room:youtube-iframe:set",
+        None,
+        SessionKind::Room,
+        Role::Guest,
+        false,
+    ) else {
+        panic!("non-admin guest must not set the YouTube setting");
+    };
+    assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
+}

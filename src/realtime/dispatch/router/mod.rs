@@ -205,6 +205,20 @@ impl Router {
         session_kind: SessionKind,
         role: Role,
     ) -> RouteOutcome {
+        self.route_as(msg_type, key, session_kind, role, false)
+    }
+
+    /// [`Router::route`] with the account's site-admin status. A site admin
+    /// may send `room:youtube-iframe:set` in any room (room settings, not
+    /// membership rights); every other type still follows the room role.
+    pub fn route_as(
+        &self,
+        msg_type: &str,
+        key: Option<&RoomUser>,
+        session_kind: SessionKind,
+        role: Role,
+        site_admin: bool,
+    ) -> RouteOutcome {
         if let (Some(kind), Some(key)) = (rate_limit_kind_for(msg_type), key) {
             let check = self.limits.check(kind, key);
             if !check.allowed {
@@ -214,7 +228,8 @@ impl Router {
                 return RouteOutcome::Reply(vec![error_event(RATE_LIMITED_CODE, Some(retry_ms))]);
             }
         }
-        if !gate::authorize(session_kind, role, msg_type) {
+        let admin_setting = site_admin && msg_type == "room:youtube-iframe:set";
+        if !admin_setting && !gate::authorize(session_kind, role, msg_type) {
             return RouteOutcome::Reply(vec![error_event(UNAUTHORIZED_CODE, None)]);
         }
         match self.handler_for(msg_type) {

@@ -135,6 +135,7 @@ pub async fn handle_room_security(
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
     envelope: &InboundEnvelope,
+    site_admin: bool,
 ) -> bool {
     let room = envelope
         .fields
@@ -150,7 +151,10 @@ pub async fn handle_room_security(
     // Defense in depth: the dispatch gate already restricts these ops to
     // the owner, but the handler re-checks the caller's room role so a
     // direct call can never mutate.
-    if sock.role != Role::Owner {
+    // The YouTube iframe setting is also open to site admins (room settings,
+    // not room membership); everything else in this handler is owner-only.
+    let admin_setting = site_admin && envelope.msg_type == "room:youtube-iframe:set";
+    if sock.role != Role::Owner && !admin_setting {
         return nack(out_tx, crate::realtime::gate::UNAUTHORIZED_CODE).await;
     }
     let payload = envelope.payload();

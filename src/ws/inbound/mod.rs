@@ -27,6 +27,7 @@ use tokio::sync::mpsc;
 
 use super::{SocketId, WsState};
 use crate::ratelimit::keys::RoomUser;
+use crate::realtime::admission::{Caller, SiteRole};
 use crate::realtime::dispatch::join::SessionKind;
 use crate::realtime::dispatch::router::RouteOutcome;
 use crate::realtime::state::Role;
@@ -206,11 +207,22 @@ pub async fn dispatch_inbound_envelope(
         _ => None,
     };
     let started = std::time::Instant::now();
-    let (ok, outcome) = match state.router().route(
+    // Site admins may set the YouTube iframe option in any room; resolved only
+    // for that message type so ordinary traffic never reads the account store.
+    let site_admin = envelope.msg_type == "room:youtube-iframe:set"
+        && matches!(
+            state.account_caller(session).await,
+            Some(Caller::Account {
+                site_role: SiteRole::Admin,
+                ..
+            })
+        );
+    let (ok, outcome) = match state.router().route_as(
         &envelope.msg_type,
         key.as_ref(),
         sock.session_kind,
         sock.role,
+        site_admin,
     ) {
         RouteOutcome::Reply(events) => {
             let code = events
@@ -257,7 +269,7 @@ pub async fn dispatch_inbound_envelope(
             "viewer_preferences".to_owned(),
         ),
         RouteOutcome::RoomSecurity => (
-            super::security::handle_room_security(state, out_tx, sock, &envelope).await,
+            super::security::handle_room_security(state, out_tx, sock, &envelope, site_admin).await,
             "room_security".to_owned(),
         ),
     };

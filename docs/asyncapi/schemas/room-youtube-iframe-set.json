@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Owner-only YouTube IFrame override set (SYNC-115).\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`.",
+  "description": "YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`.",
   "properties": {
     "enabled": {
       "description": "Pin the room on/off, or clear back to the server default when null.",

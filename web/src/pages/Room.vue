@@ -62,6 +62,10 @@
   )
 
   const isOwner = computed(() => role.value === 'owner')
+  // Site admins may open room settings (only the YouTube setting is theirs).
+  const canSettings = computed(
+    () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
+  )
   const canDelete = computed(
     () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
   )
@@ -277,7 +281,7 @@
       :room-id="roomId"
       :can-delete="canDelete"
       :can-mutate="canMutate"
-      :can-settings="role === 'owner'"
+      :can-settings="canSettings"
       :panel-open="panelOpen"
       :panel-tab="panelTab"
       @delete-click="openDeleteDialog"
@@ -369,8 +373,9 @@
       </div>
       <room-presence class="max-h-36 shrink-0 overflow-y-auto sm:max-h-44" :users="presenceUsers" />
       <room-settings-dialog
-        v-if="role === 'owner'"
+        v-if="canSettings"
         :controller="security"
+        :is-owner="isOwner"
         :open="settingsOpen"
         @close="settingsOpen = false"
       />
