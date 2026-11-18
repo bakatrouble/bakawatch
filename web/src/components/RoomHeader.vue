@@ -5,7 +5,6 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
 <script setup lang="ts">
   import {
     CheckIcon,
-    CodeXmlIcon,
     CopyIcon,
     PanelRightCloseIcon,
     PanelRightOpenIcon,
@@ -14,7 +13,7 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
   } from '@lucide/vue'
   import UButton from '@nuxt/ui/components/Button.vue'
   import { ref } from 'vue'
-  import ControlQrDialog from './ControlQrDialog.vue'
+  import EmbedsPopover from './EmbedsPopover.vue'
 
   const props = defineProps<{
     slug: string
@@ -58,14 +57,7 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
       {{ copied ? 'Copied' : 'Copy room link' }}
     </u-button>
     <div class="flex items-center gap-1.5">
-      <control-qr-dialog v-if="props.canMutate" :room-id="props.roomId" />
-      <router-link
-        :to="{ name: 'embed', params: { id: props.roomId } }"
-        class="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2.5 text-[0.8rem] font-medium text-foreground hover:bg-muted"
-      >
-        <code-xml-icon class="size-3.5" aria-hidden="true" />
-        Embeds
-      </router-link>
+      <embeds-popover :room-id="props.roomId" :can-mutate="props.canMutate" />
       <u-button
         v-if="props.canSettings"
         type="button"
