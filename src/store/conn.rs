@@ -55,6 +55,9 @@ impl Store {
         }
         let client = redis::Client::open(url)?;
         let conn = redis::aio::ConnectionManager::new(client).await?;
+        // Credentials stay out: only the host is logged; the manager
+        // reconnects automatically on drops (no hook) and probes surface it.
+        tracing::info!("valkey connected");
         Ok(Self { conn })
     }
 

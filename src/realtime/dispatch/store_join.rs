@@ -65,8 +65,17 @@ pub async fn handle_join_live(
     // Missing room: creation path. A claim race that loses to a concurrent
     // creator returns the winner's record (`created: false`) and joins it.
     let created = match create_room(store, &caller, requested, config).await {
-        Ok(created) => created,
+        Ok(created) => {
+            tracing::debug!(
+                outcome = if created.created { "created" } else { "joined" },
+                room = %crate::telemetry::redact("roomId", &created.slug),
+                admission_version = created.state.room_security.admission_version,
+                "room admission"
+            );
+            created
+        }
         Err(crate::realtime::admission::AdmissionError::Rejected(reason)) => {
+            tracing::debug!(outcome = "rejected", reason = %reason.reason(), "room admission");
             return vec![rejected_event(reason.into(), requested)];
         }
         Err(_) => return vec![internal_error()],

@@ -49,6 +49,7 @@ pub(super) async fn handle_playback(
                 return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
             }
             let control = playback::control_event(room_state, now);
+            tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
             state.fanout().publish(FanoutEvent::room(&room, control));
             true
         }
@@ -71,6 +72,7 @@ pub(super) async fn handle_playback(
                 &room,
                 playback::control_event(&room_state, now),
             ));
+            tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
             true
         }
         RoomBackend::Disabled => send_values(out_tx, &[error_event("internal", None)]).await,

@@ -241,6 +241,12 @@ pub async fn handle_playlist_live(
         Err(RoomStateUpdateError::NotFound) => return vec![error_event("room_not_found", None)],
         Err(_) => return vec![error_event("internal", None)],
     };
+    tracing::debug!(
+        msg_type = %msg_type,
+        room = %crate::telemetry::redact("roomId", room_id),
+        revision = state.revision,
+        "playlist command"
+    );
     match outcome {
         SyncOutcome::Done => vec![build_snapshot_value(&state)],
         SyncOutcome::Resolve { item_id, .. } => {

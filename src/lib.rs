@@ -13,6 +13,7 @@ pub mod ratelimit;
 pub mod realtime;
 pub mod routes;
 pub mod store;
+pub mod telemetry;
 pub mod web;
 pub mod ws;
 pub mod ws_schema;

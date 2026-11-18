@@ -149,6 +149,7 @@ where
             }
         }
         let rewritten = rewrite_body(text, &base, &map, &blocked);
+        tracing::debug!(minted = map.len(), blocked = blocked.len(), "hls rewrite");
         self.cache.lock().expect("hls cache lock").put(
             key,
             rewritten.clone().into_bytes(),

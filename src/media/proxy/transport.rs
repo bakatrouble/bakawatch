@@ -120,6 +120,9 @@ impl Default for ReqwestUpstream {
 
 impl UpstreamTransport for ReqwestUpstream {
     async fn fetch(&self, request: UpstreamRequest) -> Result<UpstreamResponse, UpstreamError> {
+        // Host only: the URL carries token-bound media paths.
+        let span = tracing::info_span!("proxy.fetch", upstream_host = %crate::telemetry::redact("url", &request.url), head = request.head);
+        let _guard = span.enter();
         let mut builder = if request.head {
             self.client.head(&request.url)
         } else {
@@ -152,6 +155,7 @@ impl UpstreamTransport for ReqwestUpstream {
             .await
             .map_err(|e| UpstreamError::Fetch(e.to_string()))?
             .to_vec();
+        tracing::debug!(status = status, bytes = body.len(), "proxy fetch");
         Ok(UpstreamResponse {
             status,
             headers,

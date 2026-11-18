@@ -1,7 +1,6 @@
 use std::net::SocketAddr;
 
 use clap::Parser;
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use bakasync::config::{AdminCommand, Cli, Commands, ServeConfig};
 
@@ -10,16 +9,12 @@ async fn main() {
     // Load `.env` before parsing configuration (no-op when the file is absent).
     let _ = dotenvy::dotenv();
 
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "bakasync=info,tower_http=info".into()),
-        )
-        .with(tracing_subscriber::fmt::layer())
-        .init();
-
     // clap exits non-zero itself on parse errors (exit code 2).
     let cli = Cli::parse();
+    // Telemetry owns the subscriber (base fmt output always; OTel layers only
+    // when OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once, before any
+    // log line. The guard flushes the batch exporters on shutdown.
+    let _telemetry = bakasync::telemetry::init(&cli.serve);
     let Cli { command, serve } = cli;
     match command {
         Some(Commands::Admin { cmd }) => {
@@ -257,11 +252,24 @@ async fn run_serve(mut config: ServeConfig) {
         }
         None => tracing::warn!("auth routes disabled: valkey unavailable at startup"),
     };
+    // OTLP browser proxy (SYNC-100): same-origin POST /api/otlp/v1/* to the
+    // collector. Mounted only when the endpoint is set; otherwise 404.
+    match bakasync::routes::otlp::router(&config) {
+        Some(otlp) => {
+            app = app.merge(otlp);
+        }
+        None => tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset"),
+    }
     // Web frontend (SPA): merged LAST so every API route above keeps
     // priority. Release serves the embedded `web/dist` bundle; debug
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
     // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
     app = app.merge(bakasync::web::spa_router());
+    // One `http.server` span per request (method, route template, status).
+    // Layered last so it covers every route above.
+    app = app.layer(axum::middleware::from_fn(
+        bakasync::telemetry::http_span_middleware,
+    ));
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     tracing::info!(%addr, "listening");
 

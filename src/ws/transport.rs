@@ -19,6 +19,7 @@ use futures_util::{SinkExt, StreamExt};
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot};
 use tower_sessions::Session;
+use tracing::Instrument as _;
 
 use super::{
     MaybeSession, RequestIdDedupe, WsState, clock_message,
@@ -97,6 +98,11 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
     let mut dedupe = RequestIdDedupe::new(config.dedupe_cap);
     let (close_tx, close_rx) = oneshot::channel::<CloseFrame>();
     let mut sock = SocketState::new(state.registry().alloc_socket());
+    tracing::info!(
+        socket_id = sock.id,
+        has_session = session.is_some(),
+        "ws connected"
+    );
 
     let writer = tokio::spawn(async move {
         while let Some(msg) = out_rx.recv().await {
@@ -135,10 +141,14 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                             };
                             // Duplicate requestIds are silently ignored: no
                             // ack, no dispatch. Kept simple per T08; no cached
-                            // ack is stored.
+                            // ack is stored. The span carries the message type
+                            // only, never the payload.
+                            let ws_span =
+                                crate::telemetry::ws_message_span(&envelope.msg_type);
                             if fresh && !dispatch_inbound_envelope(
                                 &state, &out_tx, &mut sock, &session, envelope,
                             )
+                            .instrument(ws_span)
                             .await
                             {
                                 break (
@@ -154,7 +164,11 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // provider read. Malformed frames are dropped inside
                         // the handler (documented in relay); only a full
                         // outbound queue closes the socket.
-                        if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data).await
+                        if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data)
+                            .instrument(crate::telemetry::ws_message_span(
+                                "local-media:chunk",
+                            ))
+                            .await
                         {
                             break (
                                 close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
@@ -254,6 +268,12 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
     };
 
     state.registry().leave_all(sock.id).await;
+    tracing::info!(
+        socket_id = sock.id,
+        close_code = reason.code,
+        rooms = sock.rooms.len(),
+        "ws disconnected"
+    );
     let _ = close_tx.send(reason);
     drop(out_tx);
     let _ = writer.await;
@@ -270,5 +290,85 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
             }
         })
         .await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use tracing_subscriber::layer::{Context, SubscriberExt as _};
+
+    /// Captures span fields and recorded values for span-shape assertions.
+    #[derive(Clone, Default)]
+    struct FieldProbe {
+        seen: Arc<Mutex<Vec<(String, String)>>>,
+    }
+
+    struct ProbeVisitor {
+        seen: Arc<Mutex<Vec<(String, String)>>>,
+    }
+
+    impl tracing::field::Visit for ProbeVisitor {
+        fn record_debug(&mut self, f: &tracing::field::Field, v: &dyn std::fmt::Debug) {
+            self.seen
+                .lock()
+                .expect("probe")
+                .push((f.name().to_owned(), format!("{v:?}")));
+        }
+        fn record_str(&mut self, f: &tracing::field::Field, v: &str) {
+            self.seen
+                .lock()
+                .expect("probe")
+                .push((f.name().to_owned(), v.to_owned()));
+        }
+    }
+
+    impl<S> tracing_subscriber::Layer<S> for FieldProbe
+    where
+        S: tracing::Subscriber,
+    {
+        fn on_new_span(
+            &self,
+            attrs: &tracing::span::Attributes<'_>,
+            _id: &tracing::span::Id,
+            _ctx: Context<'_, S>,
+        ) {
+            attrs.record(&mut ProbeVisitor {
+                seen: self.seen.clone(),
+            });
+        }
+
+        fn on_record(
+            &self,
+            _id: &tracing::span::Id,
+            values: &tracing::span::Record<'_>,
+            _ctx: Context<'_, S>,
+        ) {
+            values.record(&mut ProbeVisitor {
+                seen: self.seen.clone(),
+            });
+        }
+    }
+
+    #[test]
+    fn ws_message_span_carries_type_and_outcome() {
+        let probe = FieldProbe::default();
+        let seen = probe.seen.clone();
+        let subscriber = tracing_subscriber::registry().with(probe);
+        tracing::subscriber::with_default(subscriber, || {
+            let span = crate::telemetry::ws_message_span("room:join");
+            span.record("ws_outcome", "ok");
+        });
+        let seen = seen.lock().expect("probe");
+        assert!(
+            seen.iter()
+                .any(|(k, v)| k == "ws_message_type" && v == "room:join"),
+            "{seen:?}"
+        );
+        assert!(
+            seen.iter().any(|(k, v)| k == "ws_outcome" && v == "ok"),
+            "{seen:?}"
+        );
     }
 }

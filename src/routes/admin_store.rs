@@ -282,18 +282,19 @@ pub async fn revoke_all_sessions<A: AdminBackend, T: SessionStore>(
     sessions: &T,
     uid: &str,
 ) -> Result<(), Box<axum::response::Response>> {
-    if backend
+    if let Some(revoked) = backend
         .revoke_sessions_fast(uid)
         .await
         .map_err(|_| Box::new(internal_error()))?
-        .is_some()
     {
+        tracing::info!(outcome = "revoked", user = %crate::telemetry::redact("userId", uid), revoked = revoked, "sessions revoked");
         return Ok(());
     }
     let live = backend
         .live_session_ids(uid)
         .await
         .map_err(|_| Box::new(internal_error()))?;
+    let mut revoked: u64 = 0;
     for sid in live {
         if let Ok(id) = sid.parse::<Id>()
             && sessions.delete(&id).await.is_err()
@@ -304,7 +305,9 @@ pub async fn revoke_all_sessions<A: AdminBackend, T: SessionStore>(
             .forget_session(uid, &sid)
             .await
             .map_err(|_| Box::new(internal_error()))?;
+        revoked = revoked.saturating_add(1);
     }
+    tracing::info!(outcome = "revoked", user = %crate::telemetry::redact("userId", uid), revoked = revoked, "sessions revoked");
     Ok(())
 }
 

@@ -149,6 +149,8 @@ where
     CasFut: Future<Output = Result<CasOutcome, RoomStoreError>>,
     M: FnMut(&mut RoomState) -> Result<T, E>,
 {
+    let cas_span = tracing::info_span!("room.cas", attempts = tracing::field::Empty);
+    let _cas_guard = cas_span.enter();
     let mut conflicts = 0;
     loop {
         let current = load().await?.ok_or(RoomStateUpdateError::NotFound)?;
@@ -161,7 +163,10 @@ where
             CasOutcome::Missing => return Err(RoomStateUpdateError::NotFound),
             CasOutcome::Conflict(_) => {
                 conflicts += 1;
+                cas_span.record("attempts", conflicts);
+                tracing::debug!(attempt = conflicts, "room cas conflict, retrying");
                 if conflicts >= ROOM_STATE_CAS_MAX_ATTEMPTS {
+                    tracing::warn!(attempts = conflicts, "room cas retries exhausted");
                     return Err(RoomStateUpdateError::Conflict);
                 }
             }

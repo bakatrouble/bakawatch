@@ -108,6 +108,23 @@ pub struct ServeConfig {
     #[arg(long, env = "ALLOW_ANONYMOUS", default_value = "true", default_missing_value = "true", num_args = 0..=1,
         value_parser = parse_bool_strict)]
     pub allow_anonymous: bool,
+
+    /// OTLP/HTTP collector base URL (SYNC-100). Telemetry is OFF when unset
+    /// or empty: no exporter, no panic, no network. Example:
+    /// `http://alloy:4318`.
+    #[arg(long, env = "OTEL_EXPORTER_OTLP_ENDPOINT")]
+    pub otel_exporter_otlp_endpoint: Option<String>,
+
+    /// `service.name` resource attribute for exported telemetry.
+    #[arg(long, env = "OTEL_SERVICE_NAME", default_value = "bakasync")]
+    pub otel_service_name: String,
+
+    /// Log filter (tracing `EnvFilter` syntax, default `info`). Applied to
+    /// both stdout and the OTel log/span layers. Verbose backend tracing:
+    /// `info,bakasync=debug` (decision points), `info,bakasync=trace`
+    /// (also per-frame relay ticks, off by default).
+    #[arg(long, env = "BAKASYNC_LOG", default_value = "info")]
+    pub log_filter: String,
 }
 
 impl ServeConfig {
@@ -137,6 +154,43 @@ impl ServeConfig {
         .all(|v| v.is_some_and(|s| !s.trim().is_empty()))
     }
 
+    /// OTLP collector base URL, trimmed. `None` when unset or blank:
+    /// telemetry stays OFF (no exporter, no network).
+    #[must_use]
+    pub fn otlp_endpoint(&self) -> Option<String> {
+        self.otel_exporter_otlp_endpoint
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+    }
+
+    /// Telemetry is enabled only when a collector endpoint is configured.
+    #[must_use]
+    pub fn otlp_enabled(&self) -> bool {
+        self.otlp_endpoint().is_some()
+    }
+
+    /// Log filter as configured (`BAKASYNC_LOG`, default `info`).
+    #[must_use]
+    pub fn log_directive(&self) -> &str {
+        let directive = self.log_filter.trim();
+        if directive.is_empty() {
+            "info"
+        } else {
+            directive
+        }
+    }
+
+    /// Parse [`Self::log_directive`] as a tracing `EnvFilter`, falling back
+    /// to `info` on syntax errors (fail-open logging, never a startup panic).
+    #[must_use]
+    pub fn parse_log_filter(&self) -> tracing_subscriber::EnvFilter {
+        self.log_directive()
+            .parse()
+            .unwrap_or_else(|_| "info".into())
+    }
+
     /// `VALKEY_URL` with any `user:pass@` credentials redacted.
     #[must_use]
     pub fn redacted_valkey_url(&self) -> String {
@@ -162,7 +216,7 @@ impl ServeConfig {
              ytdlp_timeout_ms={} youtube_force_ytdlp={} youtube_caption_enrich={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} \
              proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
-             oidc_enabled={} local_auth_enabled={} allow_anonymous={}",
+             oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
             self.port,
             self.redacted_valkey_url(),
             self.public_domain,
@@ -183,6 +237,9 @@ impl ServeConfig {
             self.oidc_enabled(),
             self.local_auth_enabled,
             self.allow_anonymous,
+            self.otlp_enabled(),
+            self.otel_service_name,
+            self.log_directive(),
         )
     }
 

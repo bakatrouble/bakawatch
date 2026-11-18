@@ -28,7 +28,7 @@ use self::paired_hls::{PairedHls, pick_paired_hls};
 use self::stream_plan::plan;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::url_safety::{AllowList, assert_public_http_url_resolved_with_allowlist};
-use crate::media::ytdlp::{VideoInfo, YtDlp, YtDlpError};
+use crate::media::ytdlp::{VideoInfo, YtDlp};
 
 /// How the source is expected to play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
@@ -141,9 +141,22 @@ impl Extractor for YtDlp {
         url: &str,
         format_args: &[String],
     ) -> Result<VideoInfo, ExtractFailure> {
-        self.fetch_video_info(url, format_args)
-            .await
-            .map_err(|e: YtDlpError| ExtractFailure(e.to_string()))
+        let span = tracing::info_span!("ytdlp.extract", media_host = %crate::telemetry::redact("mediaUrl", url));
+        let _guard = span.enter();
+        match self.fetch_video_info(url, format_args).await {
+            Ok(info) => {
+                tracing::debug!(
+                    outcome = "ok",
+                    formats = info.formats.len(),
+                    "ytdlp extract"
+                );
+                Ok(info)
+            }
+            Err(e) => {
+                tracing::debug!(outcome = "failed", "ytdlp extract");
+                Err(ExtractFailure(e.to_string()))
+            }
+        }
     }
 }
 
@@ -288,6 +301,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     let native = can_play_natively(&shaped);
     let use_native_fast_path = native && !input.force_ytdlp;
     if use_native_fast_path {
+        tracing::debug!(branch = "native", media_host = %crate::telemetry::redact("url", input.url), "media resolve");
         let stream = MediaStream {
             id: "default".to_owned(),
             src: shaped.clone(),

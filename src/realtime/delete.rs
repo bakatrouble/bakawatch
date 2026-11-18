@@ -177,6 +177,12 @@ pub async fn delete_room<S: DeleteStore>(
             .await
             .map_err(|err| DeleteError::Store(store_error(&err)))?;
     }
+    tracing::info!(
+        room = %crate::telemetry::redact("roomId", room_id),
+        actor = %crate::telemetry::redact("userId", actor.user_id()),
+        admin = admin,
+        "room deleted"
+    );
     Ok(DeleteOutcome::Deleted)
 }
 

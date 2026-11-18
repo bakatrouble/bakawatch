@@ -60,6 +60,10 @@ pub(super) async fn handle_room_delete(
                 .fanout()
                 .publish(FanoutEvent::room(&room, room_deleted_event(&room)));
             state.registry().remove_room(&room).await;
+            tracing::info!(
+                room = %crate::telemetry::redact("roomId", &room),
+                "room deleted"
+            );
             true
         }
         Err(err) => send_values(out_tx, &[error_event(err.code(), None)]).await,
@@ -124,6 +128,13 @@ pub(super) async fn handle_join(
         return false;
     }
     let Some(room) = room_id else {
+        // Join rejected: the direct reply already carries the reason.
+        if let Some(reason) = direct.iter().find_map(|event| {
+            (event["type"].as_str() == Some("room:join:rejected"))
+                .then(|| event["payload"]["reason"].as_str().unwrap_or("unknown"))
+        }) {
+            tracing::debug!(outcome = "rejected", reason = %reason, "room join");
+        }
         return true;
     };
     // Remember the gate context for later mutations: the joined surface and
@@ -155,6 +166,13 @@ pub(super) async fn handle_join(
     }
     sock.rooms.insert(room.clone());
     state.registry().join(&room, sock.id).await;
+    tracing::debug!(
+        outcome = "joined",
+        room = %crate::telemetry::redact("roomId", &room),
+        session_kind = ?sock.session_kind,
+        role = ?sock.role,
+        "room join"
+    );
     super::super::ticker::ensure_started(&room, state.clone());
     if let Some(control) = control {
         state.fanout().publish(FanoutEvent::room(&room, control));

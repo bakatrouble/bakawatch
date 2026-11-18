@@ -143,7 +143,7 @@ where
         &state.dns,
         &state.allow,
     ) {
-        tracing::warn!(token = %token, reason = %ssrf, "media proxy blocked upstream");
+        tracing::warn!(reason = %ssrf, "media proxy blocked upstream");
         return error(StatusCode::FORBIDDEN, "Forbidden upstream", head_only);
     }
 
@@ -172,7 +172,7 @@ where
     // served (S09 guard against mint-layer regressions).
     if let Some(body) = payload.playlist_body.as_deref() {
         if super::mint::synthetic_body_has_raw_uri(body) {
-            tracing::warn!(token = %token, "media proxy refused synthetic body with raw URI");
+            tracing::warn!("media proxy refused synthetic body with raw URI");
             return error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "proxy_body_invalid",
@@ -201,7 +201,7 @@ where
     let mut response = match state.upstream.fetch(upstream_request).await {
         Ok(response) => response,
         Err(e) => {
-            tracing::warn!(token = %token, error = %e, "media proxy upstream fetch failed");
+            tracing::warn!(error = %e, "media proxy upstream fetch failed");
             return error(
                 StatusCode::BAD_GATEWAY,
                 "Failed to fetch upstream media",
@@ -238,7 +238,7 @@ where
             &state.dns,
             &state.allow,
         ) {
-            tracing::warn!(token = %token, reason = %ssrf, "media proxy blocked redirect");
+            tracing::warn!(reason = %ssrf, "media proxy blocked redirect");
             return error(StatusCode::FORBIDDEN, "Forbidden redirect", head_only);
         }
         target = redirected;
@@ -255,7 +255,7 @@ where
         response = match state.upstream.fetch(follow).await {
             Ok(response) => response,
             Err(e) => {
-                tracing::warn!(token = %token, error = %e, "media proxy redirect fetch failed");
+                tracing::warn!(error = %e, "media proxy redirect fetch failed");
                 return error(
                     StatusCode::BAD_GATEWAY,
                     "Failed to fetch upstream media",
@@ -307,6 +307,11 @@ where
         return body_response(StatusCode::OK, headers, Some(body));
     }
 
+    tracing::debug!(
+        status = response.status,
+        bytes = response.body.len(),
+        "media proxy serve"
+    );
     let status = StatusCode::from_u16(response.status).unwrap_or(StatusCode::BAD_GATEWAY);
     let headers = passthrough_headers(&response.headers, range.as_deref());
     body_response(status, headers, (!head_only).then_some(response.body))

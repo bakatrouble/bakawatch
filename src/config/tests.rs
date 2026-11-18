@@ -323,3 +323,32 @@ fn summary_never_leaks_secrets() {
     assert!(!summary.contains("u:p"), "{summary}");
     assert_eq!(cfg.redacted_valkey_url(), "redis://***@valkey:6379");
 }
+
+#[test]
+fn log_filter_defaults_to_info_and_parses_both_forms() {
+    let cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
+    assert_eq!(cfg.log_directive(), "info");
+    // Both documented forms parse as EnvFilters (no panic, no error).
+    let _ = cfg.parse_log_filter();
+    let verbose = serve_cfg(&[
+        "--valkey-url",
+        VALKEY_URL,
+        "--log-filter",
+        "info,bakasync=debug",
+    ]);
+    assert_eq!(verbose.log_directive(), "info,bakasync=debug");
+    let _ = verbose.parse_log_filter();
+    let trace = serve_cfg(&[
+        "--valkey-url",
+        VALKEY_URL,
+        "--log-filter",
+        "info,bakasync=trace",
+    ]);
+    let _ = trace.parse_log_filter();
+    // Blank falls back to info; garbage falls back instead of panicking.
+    let mut blank = serve_cfg(&["--valkey-url", VALKEY_URL]);
+    blank.log_filter = "   ".to_owned();
+    assert_eq!(blank.log_directive(), "info");
+    blank.log_filter = "[[[not a filter".to_owned();
+    let _ = blank.parse_log_filter();
+}

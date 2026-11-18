@@ -194,15 +194,19 @@ where
         Err(_) => return internal_error(),
     };
     match outcome {
-        RegisterOutcome::NameTaken => err(
-            StatusCode::CONFLICT,
-            "username_taken",
-            "username is already taken",
-        ),
+        RegisterOutcome::NameTaken => {
+            tracing::debug!(outcome = "username_taken", user = %crate::telemetry::redact("username", &body.username), "auth register");
+            err(
+                StatusCode::CONFLICT,
+                "username_taken",
+                "username is already taken",
+            )
+        }
         RegisterOutcome::Created { uid } => {
             if sessions::login_session(&session, &uid).await.is_err() {
                 return internal_error();
             }
+            tracing::info!(outcome = "created", user = %crate::telemetry::redact("username", &body.username), "auth register");
             ok(
                 StatusCode::CREATED,
                 json!(AuthUser {
@@ -260,6 +264,7 @@ where
                     .parse()
                     .unwrap_or_else(|_| header::HeaderValue::from_static("60")),
             );
+            tracing::debug!(outcome = "throttled", retry_after_secs = decision.retry_after_secs, user = %crate::telemetry::redact("username", &body.username), "auth login");
             return (
                 StatusCode::TOO_MANY_REQUESTS,
                 headers,
@@ -276,12 +281,14 @@ where
         Err(_) => return internal_error(),
         Ok(None) => {
             record_failure(&state.accounts, &ip, &body.username).await;
+            tracing::debug!(outcome = "invalid_credentials", user = %crate::telemetry::redact("username", &body.username), "auth login");
             return uniform_denial();
         }
         Ok(Some(account)) => account,
     };
     if account.disabled {
         record_failure(&state.accounts, &ip, &body.username).await;
+        tracing::debug!(outcome = "account_disabled", user = %crate::telemetry::redact("username", &body.username), "auth login");
         return err(
             StatusCode::FORBIDDEN,
             "account_disabled",
@@ -290,12 +297,14 @@ where
     }
     if account.password_hash.is_empty() {
         record_failure(&state.accounts, &ip, &body.username).await;
+        tracing::debug!(outcome = "invalid_credentials", user = %crate::telemetry::redact("username", &body.username), "auth login");
         return uniform_denial();
     }
     match verify_account_password_async(&body.password, &account.password_hash).await {
         Ok(true) => {}
         Ok(false) => {
             record_failure(&state.accounts, &ip, &body.username).await;
+            tracing::debug!(outcome = "invalid_credentials", user = %crate::telemetry::redact("username", &body.username), "auth login");
             return uniform_denial();
         }
         // Blocking failure: fail closed with 500, never a denial-shaped
@@ -308,6 +317,7 @@ where
     {
         return internal_error();
     }
+    tracing::info!(outcome = "ok", user = %crate::telemetry::redact("username", &account.username), "auth login");
     ok(
         StatusCode::OK,
         json!(AuthUser {
@@ -343,6 +353,7 @@ where
     if sessions::destroy_session(&session).await.is_err() {
         return internal_error();
     }
+    tracing::info!("auth logout");
     ok(StatusCode::OK, json!({ "ok": true }))
 }
 

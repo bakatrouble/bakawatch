@@ -38,6 +38,12 @@ m3u8-rs = "=6.0.1"
 utoipa = "=6.0.0"
 rust-embed = "8.14.0"
 axum-vite-spa-bundle = "1.0.1"
+tracing-opentelemetry = "0.34.0"
+opentelemetry = "0.33.1"
+opentelemetry_sdk = "0.33.1"
+opentelemetry-otlp = { version = "0.33.1", features = ["reqwest-client"] }
+axum-reverse-proxy = "2.4.0"
+rustls = "0.23"
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }

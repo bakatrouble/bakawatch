@@ -205,36 +205,72 @@ pub async fn dispatch_inbound_envelope(
         (Some(room), Some(user)) => Some(RoomUser::new(room, user)),
         _ => None,
     };
-    match state.router().route(
+    let started = std::time::Instant::now();
+    let (ok, outcome) = match state.router().route(
         &envelope.msg_type,
         key.as_ref(),
         sock.session_kind,
         sock.role,
     ) {
-        RouteOutcome::Reply(events) => send_values(out_tx, &events).await,
-        RouteOutcome::Join => handle_join(state, out_tx, sock, session, &envelope).await,
-        RouteOutcome::Playback(op) => handle_playback(state, out_tx, sock, &envelope, op).await,
-        RouteOutcome::Playlist => handle_playlist(state, out_tx, sock, &envelope).await,
-        RouteOutcome::PlaylistPreview => {
-            handle_playlist_preview(state, out_tx, sock, &envelope).await
+        RouteOutcome::Reply(events) => {
+            let code = events
+                .first()
+                .and_then(|event| event["payload"]["code"].as_str())
+                .unwrap_or("reply")
+                .to_owned();
+            (send_values(out_tx, &events).await, code)
         }
-        RouteOutcome::PlaylistImport => {
-            handle_playlist_import(state, out_tx, sock, &envelope).await
-        }
-        RouteOutcome::Signal => {
-            super::signal::handle_webrtc_signal(state, out_tx, sock, &envelope).await
-        }
-        RouteOutcome::ParticipantUpdate => {
-            handle_participant_update(state, out_tx, sock, &envelope).await
-        }
-        RouteOutcome::SeekPreview => handle_seek_preview(state, out_tx, sock, &envelope).await,
-        RouteOutcome::ViewerPreferences => {
-            handle_viewer_preferences(state, out_tx, sock, &envelope).await
-        }
-        RouteOutcome::RoomSecurity => {
-            super::security::handle_room_security(state, out_tx, sock, &envelope).await
-        }
-    }
+        RouteOutcome::Join => (
+            handle_join(state, out_tx, sock, session, &envelope).await,
+            "join".to_owned(),
+        ),
+        RouteOutcome::Playback(op) => (
+            handle_playback(state, out_tx, sock, &envelope, op).await,
+            "playback".to_owned(),
+        ),
+        RouteOutcome::Playlist => (
+            handle_playlist(state, out_tx, sock, &envelope).await,
+            "playlist".to_owned(),
+        ),
+        RouteOutcome::PlaylistPreview => (
+            handle_playlist_preview(state, out_tx, sock, &envelope).await,
+            "playlist_preview".to_owned(),
+        ),
+        RouteOutcome::PlaylistImport => (
+            handle_playlist_import(state, out_tx, sock, &envelope).await,
+            "playlist_import".to_owned(),
+        ),
+        RouteOutcome::Signal => (
+            super::signal::handle_webrtc_signal(state, out_tx, sock, &envelope).await,
+            "signal".to_owned(),
+        ),
+        RouteOutcome::ParticipantUpdate => (
+            handle_participant_update(state, out_tx, sock, &envelope).await,
+            "participant_update".to_owned(),
+        ),
+        RouteOutcome::SeekPreview => (
+            handle_seek_preview(state, out_tx, sock, &envelope).await,
+            "seek_preview".to_owned(),
+        ),
+        RouteOutcome::ViewerPreferences => (
+            handle_viewer_preferences(state, out_tx, sock, &envelope).await,
+            "viewer_preferences".to_owned(),
+        ),
+        RouteOutcome::RoomSecurity => (
+            super::security::handle_room_security(state, out_tx, sock, &envelope).await,
+            "room_security".to_owned(),
+        ),
+    };
+    tracing::Span::current().record("ws_outcome", &outcome);
+    tracing::debug!(
+        msg_type = %envelope.msg_type,
+        outcome = %outcome,
+        elapsed_ms = started.elapsed().as_millis(),
+        room = ?room.as_deref().map(|id| crate::telemetry::redact("roomId", id)),
+        user = ?user.as_deref().map(|id| crate::telemetry::redact("userId", id)),
+        "ws dispatch"
+    );
+    ok
 }
 
 #[cfg(test)]

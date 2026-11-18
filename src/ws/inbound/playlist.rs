@@ -62,6 +62,7 @@ pub(super) async fn handle_playlist(
                 &allow,
             ) {
                 Ok(_) => {
+                    tracing::debug!(msg_type = %envelope.msg_type, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
                     state
                         .fanout()
                         .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));

@@ -206,6 +206,8 @@ impl Router {
             let check = self.limits.check(kind, key);
             if !check.allowed {
                 let retry_ms = check.retry_after.as_millis().min(u128::from(u64::MAX)) as u64;
+                // Bucket name + backoff only: the key holds room/user ids.
+                tracing::debug!(bucket = ?kind, retry_after_ms = retry_ms, "ws rate limited");
                 return RouteOutcome::Reply(vec![error_event(RATE_LIMITED_CODE, Some(retry_ms))]);
             }
         }

@@ -185,6 +185,7 @@ impl SessionStore for ValkeySessionStore {
                 .await
                 .map_err(backend_error)?;
             if claimed == 1 {
+                tracing::debug!("session created");
                 return Ok(());
             }
             record.id = Id::default();
@@ -225,6 +226,7 @@ impl SessionStore for ValkeySessionStore {
         let record: Record = serde_json::from_str(&json).map_err(backend_error)?;
         if record.expiry_date <= OffsetDateTime::now_utc() {
             let _ = self.store.del(&key).await;
+            tracing::debug!("session expired");
             return Ok(None);
         }
         Ok(Some(record))
@@ -240,6 +242,7 @@ impl SessionStore for ValkeySessionStore {
             .eval(SESSION_DELETE_SCRIPT, &[key.as_str()], &[sid.as_str()])
             .await
             .map_err(backend_error)?;
+        tracing::debug!("session deleted");
         Ok(())
     }
 }

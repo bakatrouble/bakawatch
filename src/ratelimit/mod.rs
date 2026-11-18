@@ -17,10 +17,10 @@ pub mod throttle;
 pub mod ws;
 
 pub use http::{
-    KeyedRateLimitLayer, MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, PLAYLIST_PREVIEW_BURST,
-    PLAYLIST_PREVIEW_PER_MINUTE, PROXY_IP_BURST, PROXY_IP_PER_MINUTE, PROXY_TOKEN_BURST,
-    PROXY_TOKEN_PER_MINUTE, keyed_limit, media_check_limit, playlist_preview_limit, proxy_ip_limit,
-    proxy_token_limit,
+    KeyedRateLimitLayer, MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, OTLP_IP_BURST,
+    OTLP_IP_PER_MINUTE, PLAYLIST_PREVIEW_BURST, PLAYLIST_PREVIEW_PER_MINUTE, PROXY_IP_BURST,
+    PROXY_IP_PER_MINUTE, PROXY_TOKEN_BURST, PROXY_TOKEN_PER_MINUTE, keyed_limit, media_check_limit,
+    otlp_ip_limit, playlist_preview_limit, proxy_ip_limit, proxy_token_limit,
 };
 pub use keys::{ClientIpExtractor, ProxyTokenExtractor, RoomUser, SessionUserExtractor};
 pub use metrics::{

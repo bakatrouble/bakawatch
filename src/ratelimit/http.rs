@@ -26,6 +26,10 @@ pub const PROXY_TOKEN_BURST: u32 = 120;
 pub const MEDIA_CHECK_PER_MINUTE: u32 = 10;
 /// Burst for the media-check limit (one minute of quota).
 pub const MEDIA_CHECK_BURST: u32 = 10;
+/// Sustained rate for `POST /api/otlp/v1/*` (browser telemetry), per client IP.
+pub const OTLP_IP_PER_MINUTE: u32 = 120;
+/// Burst for the OTLP proxy per-IP limit (one minute of quota).
+pub const OTLP_IP_BURST: u32 = 120;
 /// Sustained rate for playlist preview, per user. PLAN §2.7 gives no number;
 /// 30/min is a chosen default, documented here so it can be tuned.
 pub const PLAYLIST_PREVIEW_PER_MINUTE: u32 = 30;
@@ -88,6 +92,13 @@ pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
         ClientIpExtractor::new(),
     )
     .expect("media-check constants are nonzero")
+}
+
+/// OTLP browser proxy limit: 120/min per IP (browsers flush every few
+/// seconds per tab; same order as the media-proxy token limit).
+pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
+    keyed_limit(OTLP_IP_PER_MINUTE, OTLP_IP_BURST, ClientIpExtractor::new())
+        .expect("otlp IP constants are nonzero")
 }
 
 /// Playlist-preview limit: 30/min per user (PLAN §2.7; number chosen here).
