@@ -38,6 +38,7 @@
             My rooms
           </button>
           <button
+            v-if="!isLoggedIn"
             class="rounded px-2 py-1 text-muted-foreground hover:text-foreground"
             type="button"
             @click="authModal.openLogin()"
@@ -45,6 +46,7 @@
             Log in
           </button>
           <button
+            v-if="!isLoggedIn"
             class="rounded px-2 py-1 text-muted-foreground hover:text-foreground"
             type="button"
             @click="authModal.openRegister()"
