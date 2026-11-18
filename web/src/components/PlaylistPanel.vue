@@ -145,17 +145,25 @@ the useLocalShare controller prop.
 <template>
   <section class="flex min-h-0 flex-col gap-2" aria-label="playlist">
     <form v-if="props.canMutate" class="flex flex-col gap-2" @submit.prevent="onAdd">
-      <u-input
-        v-model="addUrl"
-        class="w-full"
-        type="url"
-        placeholder="Media URL"
-        aria-label="media url"
-      />
-      <u-button class="w-full" type="submit" size="sm" :disabled="addUrl.trim() === ''">
-        <plus-icon class="size-4" aria-hidden="true" />
-        Add Media
-      </u-button>
+      <div class="flex items-center">
+        <u-input
+          v-model="addUrl"
+          class="min-w-0 flex-1"
+          :ui="{ base: 'rounded-r-none' }"
+          type="url"
+          placeholder="Media URL"
+          aria-label="media url"
+        />
+        <u-button
+          class="-ml-px rounded-l-none"
+          type="submit"
+          size="sm"
+          :disabled="addUrl.trim() === ''"
+        >
+          <plus-icon class="size-4" aria-hidden="true" />
+          Add Media
+        </u-button>
+      </div>
       <playlist-import-inline v-if="importActive" :controller="props.controller" />
       <div class="flex items-center gap-2">
         <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
