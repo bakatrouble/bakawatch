@@ -246,31 +246,26 @@ export interface PickedLocalFile {
   handle: FsFileHandle | null
 }
 
-interface PendingPick {
-  resolve: (file: File | null) => void
-  resolveMany: (files: File[]) => void
+// The page-mounted LocalFilePicker registers its open function here. The
+// composables reach the input through it, so no <input> is created ad hoc.
+export type FileInputOpen = (accept: string, multiple: boolean) => Promise<File[]>
+
+let openFileInput: FileInputOpen | null = null
+
+export function registerFileInput(open: FileInputOpen): () => void {
+  openFileInput = open
+  return () => {
+    if (openFileInput === open) {
+      openFileInput = null
+    }
+  }
 }
 
 function pickViaInput(accept: string, multiple: boolean): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = accept
-    input.multiple = multiple
-    input.hidden = true
-    const pending: PendingPick = {
-      resolve: () => undefined,
-      resolveMany: resolve,
-    }
-    const done = (files: File[]): void => {
-      input.remove()
-      pending.resolveMany(files)
-    }
-    input.onchange = () => done(Array.from(input.files ?? []))
-    input.oncancel = () => done([])
-    document.body.append(input)
-    input.click()
-  })
+  if (openFileInput === null) {
+    return Promise.resolve([])
+  }
+  return openFileInput(accept, multiple)
 }
 
 const PICKER_ACCEPT = [{ description: 'Video or audio', accept: { 'video/*': [], 'audio/*': [] } }]

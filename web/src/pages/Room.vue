@@ -6,6 +6,7 @@
   import type { RoomRole } from '../api/ws-types'
   import DeleteRoomDialog from '../components/DeleteRoomDialog.vue'
   import JoinPasswordPrompt from '../components/JoinPasswordPrompt.vue'
+  import LocalFilePicker from '../components/LocalFilePicker.vue'
   import PlaylistPanel from '../components/PlaylistPanel.vue'
   import RoomActionLog from '../components/RoomActionLog.vue'
   import RoomFooter from '../components/RoomFooter.vue'
@@ -267,6 +268,7 @@
 
 <template>
   <div class="flex h-dvh min-h-0 w-full flex-col gap-3 p-3 sm:p-4">
+    <local-file-picker />
     <room-header
       v-if="room"
       class="shrink-0"
