@@ -15,6 +15,7 @@
   import RoomPresence from '../components/RoomPresence.vue'
   import RoomSettingsDialog from '../components/RoomSettingsDialog.vue'
   import RoomSidebarRail from '../components/RoomSidebarRail.vue'
+  import RoomSidebarTabs from '../components/RoomSidebarTabs.vue'
   import { useJoinPassword } from '../composables/useJoinPassword'
   import { useLocalShare } from '../composables/useLocalShare'
   import { useLocalSourceRetry } from '../composables/useLocalSourceRetry'
@@ -277,11 +278,9 @@
       :can-mutate="canMutate"
       :can-settings="canSettings"
       :panel-open="panelOpen"
-      :panel-tab="panelTab"
       @delete-click="openDeleteDialog"
       @settings-click="settingsOpen = true"
       @toggle-panel="toggleSidebar"
-      @update:tab="panelTab = $event"
     />
     <div class="shrink-0 space-y-1">
       <p v-if="error !== ''" class="text-sm text-destructive">{{ error }}</p>
@@ -350,20 +349,26 @@
             @expand="toggleSidebar"
             @select-tab="railTab"
           />
-          <div v-else class="min-h-0 flex-1 overflow-y-auto p-3">
-            <playlist-panel
-              v-if="panelTab === 'playlist'"
-              :items="panelItems"
-              :can-mutate="canMutate"
-              :current-index="currentIndex"
-              :controller="playlist"
-              :share="localShare"
+          <div v-else class="flex min-h-0 flex-1 flex-col gap-2 p-3">
+            <room-sidebar-tabs :panel-tab="panelTab" @update:tab="panelTab = $event" />
+            <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <playlist-panel
+                v-if="panelTab === 'playlist'"
+                :items="panelItems"
+                :can-mutate="canMutate"
+                :current-index="currentIndex"
+                :controller="playlist"
+                :share="localShare"
+              />
+              <room-action-log v-else :socket="socket" :default-open="true" />
+            </div>
+            <room-presence
+              class="max-h-40 shrink-0 overflow-y-auto border-t border-border pt-2"
+              :users="presenceUsers"
             />
-            <room-action-log v-else :socket="socket" :default-open="true" />
           </div>
         </aside>
       </div>
-      <room-presence class="max-h-36 shrink-0 overflow-y-auto sm:max-h-44" :users="presenceUsers" />
       <room-settings-dialog
         v-if="canSettings"
         :controller="security"

@@ -7,10 +7,8 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     CheckIcon,
     CodeXmlIcon,
     CopyIcon,
-    ListVideoIcon,
     PanelRightCloseIcon,
     PanelRightOpenIcon,
-    ScrollTextIcon,
     SettingsIcon,
     Trash2Icon,
   } from '@lucide/vue'
@@ -25,14 +23,12 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     canMutate: boolean
     canSettings: boolean
     panelOpen: boolean
-    panelTab: 'playlist' | 'logs'
   }>()
 
   const emit = defineEmits<{
     (e: 'delete-click'): void
     (e: 'settings-click'): void
     (e: 'toggle-panel'): void
-    (e: 'update:tab', value: 'playlist' | 'logs'): void
   }>()
 
   const copied = ref(false)
@@ -97,30 +93,6 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
         <panel-right-close-icon v-if="props.panelOpen" class="size-4" aria-hidden="true" />
         <panel-right-open-icon v-else class="size-4" aria-hidden="true" />
       </u-button>
-      <div class="flex items-center gap-0.5 rounded-lg border border-border p-0.5">
-        <u-button
-          type="button"
-          color="neutral"
-          :variant="props.panelTab === 'playlist' ? 'subtle' : 'ghost'"
-          size="sm"
-          :aria-pressed="props.panelTab === 'playlist'"
-          @click="emit('update:tab', 'playlist')"
-        >
-          <list-video-icon class="size-3.5" aria-hidden="true" />
-          Playlist
-        </u-button>
-        <u-button
-          type="button"
-          color="neutral"
-          :variant="props.panelTab === 'logs' ? 'subtle' : 'ghost'"
-          size="sm"
-          :aria-pressed="props.panelTab === 'logs'"
-          @click="emit('update:tab', 'logs')"
-        >
-          <scroll-text-icon class="size-3.5" aria-hidden="true" />
-          Logs
-        </u-button>
-      </div>
       <u-button
         v-if="props.canDelete"
         type="button"
