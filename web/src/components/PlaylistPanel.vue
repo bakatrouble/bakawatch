@@ -138,11 +138,11 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
         placeholder="Media URL"
         aria-label="media url"
       />
+      <ui-button class="w-full" type="submit" size="sm" :disabled="addUrl.trim() === ''">
+        <plus-icon class="size-4" aria-hidden="true" />
+        Add Media
+      </ui-button>
       <div class="flex items-center gap-2">
-        <ui-button class="flex-1" type="submit" size="sm" :disabled="addUrl.trim() === ''">
-          <plus-icon class="size-4" aria-hidden="true" />
-          Add Media
-        </ui-button>
         <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
           <legend class="sr-only">Share local media</legend>
           <ui-button
