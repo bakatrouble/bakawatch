@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Owner-only room deletion over WS (T25, §2.10).\n\nThe caller proves ownership from the last `room:join`; success fans out\n`room:deleted` and the transport closes member sockets.",
+  "properties": {
+    "confirm": {
+      "description": "Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "room:delete",
+      "description": "Message name, fixed to `room:delete`."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "room:delete envelope (C2S)",
+  "type": "object"
+}

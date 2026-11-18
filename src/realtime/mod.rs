@@ -1,0 +1,68 @@
+//! Room state: the persisted per-room record (`PLAN.md` §2.4, §4).
+//!
+//! The [`RoomState`] JSON in `room:{id}:state` carries the persisted owner
+//! (`ownerId` + `ownerKind`), the playlist, playback anchor, participants,
+//! bounded action log, and room security block. Wire names are camelCase.
+//!
+//! Ownership is never derived from presence: only
+//! [`ownership::transfer_ownership`] changes it, updating the owner fields
+//! and appending the action-log entry in one mutation.
+
+pub mod actionlog;
+pub mod admission;
+pub mod argon;
+pub mod delete;
+#[cfg(test)]
+pub mod delete_fake;
+pub mod delete_store;
+pub mod dispatch;
+pub mod gate;
+pub mod identity;
+pub mod ownership;
+pub mod playback;
+pub mod playlist_cmd;
+pub mod playlist_first_play;
+pub mod playlist_import;
+pub mod playlist_live;
+pub mod playlist_local;
+pub mod playlist_mint;
+pub mod playlist_preview;
+pub mod playlist_reclaim;
+pub mod presence;
+pub mod room_security;
+pub mod slugs;
+pub mod state;
+pub mod store;
+
+pub use actionlog::{
+    ActionLogSnapshotEntry, TransferReason, action_log_limit, action_log_newest_first,
+    append_with_limit, persisted_newest_first, record_ownership_transfer, snapshot_entry,
+    transfer_entry_with_reason, transfer_payload,
+};
+pub use ownership::{
+    OwnerKindResolver, prune_successor, transfer_ownership, transfer_ownership_on_prune,
+};
+pub use playback::{
+    MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
+    apply_loop_playlist, apply_loop_video, apply_op, apply_pause, apply_play, apply_rate,
+    apply_seek, control_event as playback_control_event, parse_current_time_ms, parse_loop_mode,
+    parse_rate, parse_target_ms,
+};
+pub use presence::{
+    MAX_VIEWER_PREFERENCES, PresenceError, PresenceFields, SeekPreview, ViewerMediaPreference,
+    apply_participant_update, apply_seek_preview, apply_viewer_preferences, presence_entry,
+};
+pub use room_security::{
+    ParticipantRoleError, RoomSecurityError, RoomSecurityPublic, clear_join_password,
+    public_projection, set_default_role, set_join_password, set_participant_role,
+    verify_join_password,
+};
+pub use state::{
+    ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, Playback, PlaylistItem, Role,
+    RoomSecurity, RoomState, add_participant, append_action_log, create_room_state, now_ms,
+    remove_participant,
+};
+pub use store::{
+    CasOutcome, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, RoomStoreError,
+    StoreOwnerKindResolver, room_state_update, room_state_update_with,
+};

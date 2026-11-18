@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Join rejection (PLAN §2.3 plus the §2.8 addition).\n\nReasons: `password_required`, `invalid_password`, `create_forbidden`,\n`slug_taken`, `slug_invalid`, `custom_slug_requires_login`,\n`rate_limited`, `identity_mismatch`.",
+  "properties": {
+    "payload": {
+      "description": "`{reason, roomId}` — `roomId` is null when no room was resolved."
+    },
+    "type": {
+      "const": "room:join:rejected",
+      "description": "Message name, fixed to `room:join:rejected`."
+    }
+  },
+  "required": [
+    "type",
+    "payload"
+  ],
+  "title": "room:join:rejected envelope (S2C)",
+  "type": "object"
+}

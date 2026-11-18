@@ -1,0 +1,142 @@
+//! Flat C2S playback commands (T11, PLAN §2.3).
+//!
+//! Owner or moderator only (§2.4); guests are nacked before the handler runs.
+//! Success answers nothing directly — the sender learns the new state through
+//! the fanned-out `room:control`, like every other member.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Loop scope mode. Wire strings match the old app's `loopModeSchema`.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum LoopMode {
+    /// No looping.
+    Off,
+    /// Loop the current item once, then stop.
+    Once,
+    /// Loop forever.
+    Always,
+}
+
+/// Unpause / start playback (T11). `currentTimeMs` is advisory only.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackPlayMessage {
+    /// Message name, fixed to `playback:play`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Advisory client playhead in ms, `0..=86400000`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_time_ms: Option<f64>,
+}
+
+/// Pause playback (T11). `currentTimeMs` is advisory only.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackPauseMessage {
+    /// Message name, fixed to `playback:pause`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Advisory client playhead in ms, `0..=86400000`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_time_ms: Option<f64>,
+}
+
+/// Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackSeekMessage {
+    /// Message name, fixed to `playback:seek`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Seek target in ms, `0..=86400000`; clamped to the item duration.
+    pub target_ms: f64,
+}
+
+/// Change the playback rate (T11). Out-of-range rates are rejected.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackRateMessage {
+    /// Message name, fixed to `playback:rate`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// New rate, `0.25..=3.0`.
+    pub playback_rate: f64,
+}
+
+/// Set the video (single-item) loop mode (T11).
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackLoopVideoMessage {
+    /// Message name, fixed to `playback:loop:video`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Loop mode: `off` / `once` / `always`.
+    pub mode: LoopMode,
+}
+
+/// Set the playlist loop mode (T11).
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackLoopPlaylistMessage {
+    /// Message name, fixed to `playback:loop:playlist`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Loop mode: `off` / `once` / `always`.
+    pub mode: LoopMode,
+}

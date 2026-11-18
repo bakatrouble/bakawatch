@@ -1,0 +1,158 @@
+// Owner room security (PLAN §2.4): join password set/clear, default join
+// role, and the public roomSecurity state. The room page owns one instance
+// (subscriptions register on the W03 client there, like usePlaylist) and
+// passes it to RoomSettings. Admission changes merge into the local state;
+// server rejections surface inline and through the page's room:error line.
+import { onUnmounted, ref } from 'vue'
+import type { RoomSocket, WireMessage } from '../realtime/ws'
+import { parseRoomErrorText, unwrapPayload } from './usePlaylist'
+
+export type DefaultJoinRole = 'guest' | 'moderator'
+
+export interface RoomSecurity {
+  joinPasswordEnabled: boolean
+  joinPasswordUpdatedAt: string | null
+  admissionVersion: number
+  defaultJoinRole: DefaultJoinRole
+}
+
+export const defaultRoomSecurity: RoomSecurity = {
+  joinPasswordEnabled: false,
+  joinPasswordUpdatedAt: null,
+  admissionVersion: 0,
+  defaultJoinRole: 'guest',
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+// Public roomSecurity from a room:snapshot or room:admission:changed frame
+// (PLAN §2.3, §2.4): either a nested `roomSecurity` object or the same
+// fields flat. Partial so snapshots and admission frames merge; unknown
+// shapes yield no update, never a reset.
+export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
+  const frame = unwrapPayload(message)
+  const source = asRecord(frame.roomSecurity) ?? frame
+  const partial: Partial<RoomSecurity> = {}
+  if (typeof source.joinPasswordEnabled === 'boolean') {
+    partial.joinPasswordEnabled = source.joinPasswordEnabled
+  }
+  if (typeof source.joinPasswordUpdatedAt === 'string' || source.joinPasswordUpdatedAt === null) {
+    partial.joinPasswordUpdatedAt = source.joinPasswordUpdatedAt
+  }
+  if (typeof source.admissionVersion === 'number' && Number.isFinite(source.admissionVersion)) {
+    partial.admissionVersion = Math.floor(source.admissionVersion)
+  }
+  if (source.defaultJoinRole === 'guest' || source.defaultJoinRole === 'moderator') {
+    partial.defaultJoinRole = source.defaultJoinRole
+  }
+  return partial
+}
+
+export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
+  const security = ref<RoomSecurity>({ ...defaultRoomSecurity })
+  const settingsError = ref('')
+  const settingsPending = ref(false)
+
+  function send(type: string, fields: Record<string, unknown>): boolean {
+    return socket.send({ type, roomId: getRoomId(), ...fields })
+  }
+
+  function mergeSecurity(message: WireMessage): void {
+    const partial = extractRoomSecurity(message)
+    if (Object.keys(partial).length > 0) {
+      security.value = { ...security.value, ...partial }
+    }
+  }
+
+  // room:admission:changed (PLAN §2.3): the owner op landed, so resolve the
+  // pending send and clear any rejection shown inline.
+  function onAdmissionChanged(message: WireMessage): void {
+    mergeSecurity(message)
+    settingsPending.value = false
+    settingsError.value = ''
+  }
+
+  // Attribute a room:error to the in-flight password/role send, if any.
+  // Unrelated errors still reach the room page's own subscription.
+  function onRoomError(message: WireMessage): void {
+    if (!settingsPending.value) {
+      return
+    }
+    settingsError.value = parseRoomErrorText(message) ?? 'room-error'
+    settingsPending.value = false
+  }
+
+  const offSnapshot = socket.on('room:snapshot', mergeSecurity)
+  const offAdmission = socket.on('room:admission:changed', onAdmissionChanged)
+  const offError = socket.on('room:error', onRoomError)
+
+  function dispose(): void {
+    offSnapshot()
+    offAdmission()
+    offError()
+  }
+
+  onUnmounted(dispose)
+
+  function markPending(): void {
+    settingsError.value = ''
+    settingsPending.value = true
+  }
+
+  function markOffline(): void {
+    settingsPending.value = false
+    settingsError.value = 'Not connected.'
+  }
+
+  // room:password:set {password} (PLAN §2.3).
+  function setPassword(password: string): boolean {
+    if (password === '') {
+      return false
+    }
+    markPending()
+    if (!send('room:password:set', { password })) {
+      markOffline()
+      return false
+    }
+    return true
+  }
+
+  // room:password:clear {} (PLAN §2.3).
+  function clearPassword(): boolean {
+    markPending()
+    if (!send('room:password:clear', {})) {
+      markOffline()
+      return false
+    }
+    return true
+  }
+
+  // room:default-role:set {role} (PLAN §2.3): guest or moderator only.
+  function setDefaultRole(role: DefaultJoinRole): boolean {
+    if (role === security.value.defaultJoinRole) {
+      return false
+    }
+    markPending()
+    if (!send('room:default-role:set', { role })) {
+      markOffline()
+      return false
+    }
+    return true
+  }
+
+  return {
+    security,
+    settingsError,
+    settingsPending,
+    setPassword,
+    clearPassword,
+    setDefaultRole,
+    dispose,
+  }
+}
+
+export type RoomSecurityController = ReturnType<typeof useRoomSecurity>

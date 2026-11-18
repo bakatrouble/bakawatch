@@ -1,6 +1,14 @@
 {
   "files": {
-    "includes": ["**", "!dist", "!node_modules"]
+    "includes": [
+      "**",
+      "!dist",
+      "!node_modules",
+      "!src/api/ws-types",
+      "!src/api/generated",
+      "!src/realtime/generated",
+      "!src/style.css"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -28,6 +36,16 @@
         "rules": {
           "correctness": {
             "noUnusedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/pages/**/*.vue", "src/components/ui/**/*.vue"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useVueMultiWordComponentNames": "off"
           }
         }
       }

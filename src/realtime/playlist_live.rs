@@ -1,0 +1,282 @@
+//! Live playlist wiring: Live store + T19 resolver for `playlist:*` (T12).
+//!
+//! Pure ops live in [`super::playlist_cmd`]. [`apply_sync_op`] applies every
+//! command except the resolver run and reports whether resolution is needed
+//! ([`SyncOutcome::Resolve`]); the transport drives it for both backends.
+//! Snapshots fan out to the room; `room:error` goes back to the sender only.
+//! On the Fake (in-memory test) backend the resolver never runs: add/retry
+//! leave the item `resolving`.
+
+use serde_json::Value;
+
+use super::dispatch::router::error_event;
+use super::dispatch::snapshot::build_snapshot_value;
+use super::playlist_cmd::{
+    PlaylistCmdError, PlaylistCtx, add_resolving, item_duration, item_error, item_title, remove,
+    rename, reorder, retry_reset, select,
+};
+use super::playlist_local::{add_local, parse_add_local};
+use super::state::RoomState;
+use super::store::{RoomStateUpdateError, room_state_update};
+use crate::config::ServeConfig;
+use crate::media::proxy::SystemDns;
+use crate::media::resolve::ResolveFailure;
+use crate::media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
+use crate::media::resolve::{ResolveInput, ResolvedMedia, resolve_media_source};
+use crate::media::url_safety::AllowList;
+use crate::media::url_safety::dns::DnsLookup;
+use crate::media::ytdlp::{YtDlp, YtDlpConfig};
+use crate::store::Store;
+
+/// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
+pub enum SyncOutcome {
+    Done,
+    Resolve {
+        item_id: String,
+        url: String,
+        name: Option<String>,
+    },
+}
+
+/// Required string field of a playlist payload.
+fn payload_text<'a>(payload: &'a Value, key: &str) -> Result<&'a str, PlaylistCmdError> {
+    payload
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or(PlaylistCmdError::BadPayload)
+}
+
+/// Required index field of a playlist payload.
+fn payload_index(payload: &Value, key: &str) -> Result<usize, PlaylistCmdError> {
+    let n = payload
+        .get(key)
+        .and_then(Value::as_u64)
+        .ok_or(PlaylistCmdError::BadPayload)?;
+    usize::try_from(n).map_err(|_| PlaylistCmdError::BadPayload)
+}
+
+/// `PROXY_ALLOW_PRIVATE_HOSTS` exemptions for the SSRF gate. A malformed
+/// config falls back to empty (fail-closed); startup validation rejects it.
+#[must_use]
+pub fn allowlist(serve: &ServeConfig) -> AllowList {
+    AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default()
+}
+
+/// Apply one playlist command without resolving. Pure state mutation +
+/// revision bump + action log; persistence and emission stay with the caller.
+pub fn apply_sync_op(
+    state: &mut RoomState,
+    msg_type: &str,
+    payload: &Value,
+    ctx: &PlaylistCtx<'_>,
+    dns: &dyn DnsLookup,
+    allow: &AllowList,
+) -> Result<SyncOutcome, PlaylistCmdError> {
+    match msg_type {
+        "playlist:add:url" => {
+            let url = payload
+                .get("url")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let name = payload
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            let id = add_resolving(state, &url, name.as_deref(), ctx, dns, allow)?;
+            Ok(SyncOutcome::Resolve {
+                item_id: id,
+                url,
+                name,
+            })
+        }
+        "playlist:add:local" => {
+            // Local files never run the T19 resolver: the item stays
+            // `resolving` until the provider publishes `local-media:ready`.
+            let parsed = parse_add_local(payload)?;
+            let caller = ctx.actor_id.unwrap_or_default().to_owned();
+            add_local(state, &parsed, &caller, ctx)?;
+            Ok(SyncOutcome::Done)
+        }
+        "playlist:retry" => {
+            let item_id = payload_text(payload, "itemId")?.to_owned();
+            retry_reset(state, &item_id, ctx)?;
+            let (url, name) = state
+                .playlist
+                .iter()
+                .find(|i| i.id == item_id)
+                .map(|i| (i.source_url.clone(), Some(i.name.clone())))
+                .unwrap_or_default();
+            Ok(SyncOutcome::Resolve { item_id, url, name })
+        }
+        "playlist:select" => {
+            let index = payload_index(payload, "index")?;
+            select(state, index, ctx)?;
+            let item = state
+                .playlist
+                .get(index)
+                .expect("select bounds-checked the index");
+            // Imported items sit at `resolving` until first play (§2.9):
+            // resolve once, like add/retry. Local files carry no source URL
+            // (the provider publishes `local-media:ready`), so they stay Done.
+            if item.ingest_status == "resolving" && !item.source_url.trim().is_empty() {
+                Ok(SyncOutcome::Resolve {
+                    item_id: item.id.clone(),
+                    url: item.source_url.clone(),
+                    name: Some(item.name.clone()),
+                })
+            } else {
+                Ok(SyncOutcome::Done)
+            }
+        }
+        "playlist:reorder" => {
+            let from = payload_index(payload, "from")?;
+            reorder(state, from, payload_index(payload, "to")?, ctx)?;
+            Ok(SyncOutcome::Done)
+        }
+        "playlist:rename" => {
+            rename(
+                state,
+                payload_text(payload, "itemId")?,
+                payload_text(payload, "name")?,
+                ctx,
+            )?;
+            Ok(SyncOutcome::Done)
+        }
+        "playlist:remove" => {
+            remove(state, payload_text(payload, "itemId")?, ctx)?;
+            Ok(SyncOutcome::Done)
+        }
+        "playlist:item:error" => {
+            item_error(
+                state,
+                payload_text(payload, "itemId")?,
+                payload_text(payload, "error")?,
+                ctx,
+            )?;
+            Ok(SyncOutcome::Done)
+        }
+        "playlist:item:duration" => {
+            let secs = payload
+                .get("durationSeconds")
+                .or_else(|| payload.get("durationMs"))
+                .or_else(|| payload.get("duration"))
+                .and_then(Value::as_f64)
+                .ok_or(PlaylistCmdError::BadPayload)?;
+            item_duration(state, payload_text(payload, "itemId")?, secs, ctx)?;
+            Ok(SyncOutcome::Done)
+        }
+        "playlist:item:title" => {
+            item_title(
+                state,
+                payload_text(payload, "itemId")?,
+                payload_text(payload, "title")?,
+                ctx,
+            )?;
+            Ok(SyncOutcome::Done)
+        }
+        _ => Err(PlaylistCmdError::BadPayload),
+    }
+}
+
+/// Resolve one URL through the T19 pipeline. Returns the raw outcome;
+/// [`persist_outcome`] mints relay plans before applying.
+pub(crate) async fn run_resolver(
+    serve: &ServeConfig,
+    allow: &AllowList,
+    url: &str,
+    name: Option<&str>,
+) -> Result<ResolvedMedia, ResolveFailure> {
+    let dns = SystemDns;
+    let cors = CorsProbe::new(ReqwestTransport::with_upstream(serve));
+    match YtDlp::build(&YtDlpConfig::from_serve(serve)).await {
+        Ok(extractor) => {
+            resolve_media_source(ResolveInput {
+                url,
+                name,
+                force_ytdlp: serve.youtube_force_ytdlp,
+                allow,
+                dns: &dns,
+                extractor: &extractor,
+                cors: &cors,
+            })
+            .await
+        }
+        Err(e) => Err(ResolveFailure::MetadataFailed(format!(
+            "resolver unavailable: {e}"
+        ))),
+    }
+}
+
+/// Run one playlist C2S message against the Live store. Returns the S2C
+/// events: snapshots (fan out to the room) or a `room:error` (sender only).
+/// The sync mutation commits through [`room_state_update`]: concurrent
+/// writers retry on the winner's record instead of last-writer-wins. A
+/// resolve follow-up still loads and saves through
+/// [`super::playlist_first_play::resolve_item_once`] (single-flight guarded
+/// by the N02 lease), unchanged.
+pub async fn handle_playlist_live(
+    store: &Store,
+    serve: &ServeConfig,
+    msg_type: &str,
+    room_id: &str,
+    payload: &Value,
+    actor_id: Option<&str>,
+    now_ms: i64,
+) -> Vec<Value> {
+    let ctx = PlaylistCtx {
+        actor_id,
+        now_ms,
+        playlist_limit: serve.room_playlist_limit,
+        action_log_limit: serve.room_action_log_limit,
+    };
+    let allow = allowlist(serve);
+    let updated = room_state_update(store, room_id, |state| {
+        apply_sync_op(state, msg_type, payload, &ctx, &SystemDns, &allow)
+    })
+    .await;
+    let (state, outcome) = match updated {
+        Ok(ok) => ok,
+        Err(RoomStateUpdateError::Mutate(e)) => return vec![e.event()],
+        Err(RoomStateUpdateError::NotFound) => return vec![error_event("room_not_found", None)],
+        Err(_) => return vec![error_event("internal", None)],
+    };
+    match outcome {
+        SyncOutcome::Done => vec![build_snapshot_value(&state)],
+        SyncOutcome::Resolve { item_id, .. } => {
+            let mut events = vec![build_snapshot_value(&state)];
+            // Single-flight through the N02 resolve lease: a concurrent
+            // select (or add/retry) of the same item takes the lease instead
+            // of running a second resolve.
+            let resolve_allow = allow.clone();
+            let target = super::playlist_first_play::FirstPlayTarget {
+                serve,
+                allow: &allow,
+                actor_id,
+                room_id,
+                item_id: &item_id,
+            };
+            let outcome = super::playlist_first_play::resolve_item_once(
+                store,
+                store,
+                store,
+                &SystemDns,
+                &target,
+                |url: String, name: Option<String>| async move {
+                    run_resolver(serve, &resolve_allow, &url, name.as_deref()).await
+                },
+            )
+            .await;
+            match outcome {
+                super::playlist_first_play::ResolveOnce::Applied(saved) => {
+                    events.push(build_snapshot_value(&saved));
+                }
+                super::playlist_first_play::ResolveOnce::Skipped => {}
+                super::playlist_first_play::ResolveOnce::Failed => {
+                    events.push(error_event("internal", None));
+                }
+            }
+            events
+        }
+    }
+}

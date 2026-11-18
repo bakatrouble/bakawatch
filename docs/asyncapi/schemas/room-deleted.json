@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The room is gone (T25).\n\nFanned out to every socket in the room; the transport then closes member\nsockets, so clients display this and stop sending.",
+  "properties": {
+    "payload": {
+      "description": "`{roomId}` echo."
+    },
+    "roomId": {
+      "description": "Deleted room id.",
+      "type": "string"
+    },
+    "type": {
+      "const": "room:deleted",
+      "description": "Message name, fixed to `room:deleted`."
+    }
+  },
+  "required": [
+    "type",
+    "roomId",
+    "payload"
+  ],
+  "title": "room:deleted envelope (S2C)",
+  "type": "object"
+}

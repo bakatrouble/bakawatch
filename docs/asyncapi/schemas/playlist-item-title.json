@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Player write-back: set an item's title.",
+  "properties": {
+    "itemId": {
+      "description": "Item id to retitle.",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "description": "New display title.",
+      "type": "string"
+    },
+    "type": {
+      "const": "playlist:item:title",
+      "description": "Message name, fixed to `playlist:item:title`."
+    }
+  },
+  "required": [
+    "type",
+    "itemId",
+    "title"
+  ],
+  "title": "playlist:item:title envelope (C2S)",
+  "type": "object"
+}

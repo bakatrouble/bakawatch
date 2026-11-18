@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "RoomRole": {
+      "description": "Room role gating mutations (PLAN §2.4).",
+      "enum": [
+        "owner",
+        "moderator",
+        "guest"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Owner-only participant role change (§2.4).\n\nSuccess persists the new role on the participant entry and fans out\n`room:snapshot` (which carries the participants map) plus\n`room:admission:changed` with the current `admissionVersion`. A missing or\nblank `userId`, or an unknown `role` value, nacks `room:error` /\n`invalid_payload`; a target that is not a participant nacks\n`target_not_in_room`; the owner's own entry cannot change and nacks\n`cannot_change_owner`.",
+  "properties": {
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "role": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RoomRole"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "New role for the user."
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "participant:role:update",
+      "description": "Message name, fixed to `participant:role:update`."
+    },
+    "userId": {
+      "description": "User whose role changes.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "participant:role:update envelope (C2S)",
+  "type": "object"
+}

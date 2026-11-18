@@ -1,0 +1,276 @@
+use serde_json::Value;
+use tokio::sync::mpsc;
+
+use super::super::{FanoutEvent, RoomBackend, WsState};
+use super::{InboundEnvelope, SocketState, send_values};
+use crate::media::proxy::SystemDns;
+use crate::media::ytdlp::{YtDlp, YtDlpConfig};
+use crate::realtime::dispatch::router::error_event;
+use crate::realtime::dispatch::snapshot::build_snapshot_value;
+use crate::realtime::playlist_cmd::PlaylistCtx;
+use crate::realtime::playlist_import;
+use crate::realtime::playlist_live;
+use crate::realtime::playlist_preview;
+use crate::realtime::state::now_ms;
+
+/// Run a `playlist:*` command (T12): apply the pure op on either backend,
+/// persist, and fan out `room:snapshot`. The gate and rate limits already ran
+/// in [`Router::route`]. `room:error` answers the sender only; snapshots fan
+/// out to the room. On the Fake backend the resolver never runs, so add/retry
+/// leave the item `resolving` (op-level tests cover the resolver run).
+pub(super) async fn handle_playlist(
+    state: &WsState,
+    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+    sock: &mut SocketState,
+    envelope: &InboundEnvelope,
+) -> bool {
+    let room = envelope
+        .fields
+        .get("roomId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| sock.rooms.iter().next().cloned());
+    let Some(room) = room else {
+        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+    };
+    let actor = sock.user_id.clone().unwrap_or_default();
+    let actor_opt = (!actor.is_empty()).then_some(actor.as_str());
+    let now = now_ms();
+    let serve = state.serve_config();
+    let payload = envelope.payload();
+    match state.backend() {
+        RoomBackend::Fake(fake) => {
+            let ctx = PlaylistCtx {
+                actor_id: actor_opt,
+                now_ms: now,
+                playlist_limit: serve.room_playlist_limit,
+                action_log_limit: serve.room_action_log_limit,
+            };
+            let allow = playlist_live::allowlist(serve);
+            let mut guard = fake.lock().await;
+            let Some(room_state) = guard.rooms.get_mut(&room) else {
+                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
+            };
+            match playlist_live::apply_sync_op(
+                room_state,
+                &envelope.msg_type,
+                &payload,
+                &ctx,
+                &SystemDns,
+                &allow,
+            ) {
+                Ok(_) => {
+                    state
+                        .fanout()
+                        .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+                    true
+                }
+                Err(e) => send_values(out_tx, &[e.event()]).await,
+            }
+        }
+        RoomBackend::Live(store) => {
+            let events = playlist_live::handle_playlist_live(
+                store,
+                serve,
+                &envelope.msg_type,
+                &room,
+                &payload,
+                actor_opt,
+                now,
+            )
+            .await;
+            let mut direct = Vec::new();
+            for event in events {
+                if event["type"].as_str() == Some("room:error") {
+                    direct.push(event);
+                } else {
+                    state.fanout().publish(FanoutEvent::room(&room, event));
+                }
+            }
+            if direct.is_empty() {
+                true
+            } else {
+                send_values(out_tx, &direct).await
+            }
+        }
+        RoomBackend::Disabled => send_values(out_tx, &[error_event("internal", None)]).await,
+    }
+}
+
+/// Run a `playlist:preview` (T23): SSRF-gated flat enumeration, capped at
+/// `PLAYLIST_IMPORT_MAX_ITEMS`, stored under `playlist:preview:{previewId}`
+/// (TTL 900 s, bound to the room and the caller), answered with
+/// `playlist:preview:result` on the sender's socket. The gate and the
+/// 30/min bucket already ran in [`Router::route`].
+#[allow(clippy::too_many_lines)]
+pub(super) async fn handle_playlist_preview(
+    state: &WsState,
+    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+    sock: &mut SocketState,
+    envelope: &InboundEnvelope,
+) -> bool {
+    let payload = envelope.payload();
+    let room = payload
+        .get("roomId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| sock.rooms.iter().next().cloned());
+    let Some(room) = room else {
+        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+    };
+    let url = payload
+        .get("url")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let serve = state.serve_config();
+    let allow = playlist_live::allowlist(serve);
+    let url = match playlist_preview::validate_preview_url(&url, &SystemDns, &allow) {
+        Ok(valid) => valid.to_string(),
+        Err(err) => return send_values(out_tx, &[err.event()]).await,
+    };
+    let existing: Vec<String> = match state.backend() {
+        RoomBackend::Fake(fake) => {
+            let guard = fake.lock().await;
+            let Some(room_state) = guard.rooms.get(&room) else {
+                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
+            };
+            room_state
+                .playlist
+                .iter()
+                .map(|item| item.source_url.clone())
+                .collect()
+        }
+        RoomBackend::Live(store) => match store.get_room_state(&room).await {
+            Ok(Some(room_state)) => room_state
+                .playlist
+                .iter()
+                .map(|item| item.source_url.clone())
+                .collect(),
+            Ok(None) => {
+                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
+            }
+            Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+        },
+        RoomBackend::Disabled => {
+            return send_values(out_tx, &[error_event("internal", None)]).await;
+        }
+    };
+    let ytdlp = match YtDlp::build(&YtDlpConfig::from_serve(serve)).await {
+        Ok(ytdlp) => ytdlp,
+        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+    };
+    let raw = match playlist_preview::fetch_flat_entries(&ytdlp, &url).await {
+        Ok(raw) => raw,
+        Err(err) => {
+            return send_values(out_tx, &[playlist_preview::fetch_error_event(&err)]).await;
+        }
+    };
+    let cap = usize::try_from(serve.playlist_import_max_items).unwrap_or(usize::MAX);
+    let (entries, truncated) = playlist_preview::build_preview_entries(&raw, &existing, cap);
+    let record = playlist_preview::PreviewRecord {
+        preview_id: playlist_preview::new_preview_id(),
+        room_id: room,
+        caller_id: sock.user_id.clone().unwrap_or_default(),
+        entries,
+        truncated,
+    };
+    let Some(store) = state.store() else {
+        return send_values(out_tx, &[error_event("internal", None)]).await;
+    };
+    match playlist_preview::save_preview(store, &record).await {
+        Ok(()) => send_values(out_tx, &[playlist_preview::preview_result_event(&record)]).await,
+        Err(_) => send_values(out_tx, &[error_event("internal", None)]).await,
+    }
+}
+
+/// Run a `playlist:import` (T24): load the preview by id (missing or
+/// expired gives `room:error` / `preview_not_found`), check the room and
+/// caller binding (`unauthorized`, revealing nothing), then add or report
+/// each entry on its own with no resolver run. The
+/// `playlist:import:result` answers the sender's socket only; `room:snapshot`
+/// fans out to the room. The gate already ran in [`Router::route`].
+#[allow(clippy::too_many_lines)]
+pub(super) async fn handle_playlist_import(
+    state: &WsState,
+    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+    sock: &mut SocketState,
+    envelope: &InboundEnvelope,
+) -> bool {
+    let payload = envelope.payload();
+    let room = payload
+        .get("roomId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| sock.rooms.iter().next().cloned());
+    let Some(room) = room else {
+        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+    };
+    let Some((preview_id, entry_ids)) = playlist_import::parse_import_payload(&payload) else {
+        return send_values(out_tx, &[playlist_import::invalid_payload_event()]).await;
+    };
+    let caller = sock.user_id.clone().unwrap_or_default();
+    let serve = state.serve_config();
+    let allow = playlist_live::allowlist(serve);
+    let now = now_ms();
+    let actor_opt = (!caller.is_empty()).then_some(caller.as_str());
+    match state.backend() {
+        RoomBackend::Fake(_) => {
+            // The Fake backend has no preview store; like the preview path
+            // it fails closed here. Unit and integration coverage lives on
+            // the pure import core (`import_entries`).
+            send_values(out_tx, &[error_event("internal", None)]).await
+        }
+        RoomBackend::Live(store) => {
+            let record = match playlist_preview::load_preview(store, &preview_id).await {
+                Ok(Some(record)) => record,
+                Ok(None) => {
+                    return send_values(out_tx, &[playlist_import::preview_not_found_event()])
+                        .await;
+                }
+                Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+            };
+            if let Err(event) = playlist_import::authorize_import(&record, &room, &caller) {
+                return send_values(out_tx, &[event]).await;
+            }
+            let mut room_state = match store.get_room_state(&room).await {
+                Ok(Some(saved)) => saved,
+                Ok(None) => {
+                    return send_values(out_tx, &[error_event("room_not_found", None)]).await;
+                }
+                Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+            };
+            let ctx = PlaylistCtx {
+                actor_id: actor_opt,
+                now_ms: now,
+                playlist_limit: serve.room_playlist_limit,
+                action_log_limit: serve.room_action_log_limit,
+            };
+            let outcome = playlist_import::import_entries(
+                &mut room_state,
+                &record,
+                &entry_ids,
+                &ctx,
+                &SystemDns,
+                &allow,
+            );
+            if store.put_room_state(&room_state).await.is_err() {
+                return send_values(out_tx, &[error_event("internal", None)]).await;
+            }
+            if !send_values(out_tx, &[playlist_import::import_result_event(&outcome)]).await {
+                return false;
+            }
+            state
+                .fanout()
+                .publish(FanoutEvent::room(&room, build_snapshot_value(&room_state)));
+            true
+        }
+        RoomBackend::Disabled => send_values(out_tx, &[error_event("internal", None)]).await,
+    }
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,\n`error`, `currentTimeMs`; all optional, provided fields patch).\n\nStored on the sender's participant entry and fanned out as\n`presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be\nfinite and `>= 0`; `error: null`/`\"\"` clears the error.",
+  "properties": {
+    "currentTimeMs": {
+      "description": "Sender's playhead in ms; finite and `>= 0`.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "error": {
+      "description": "Sender's playback error; `null`/`\"\"` clears it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "loading": {
+      "description": "Whether the sender's player is buffering.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "paused": {
+      "description": "Whether the sender's player is paused.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "participant:update",
+      "description": "Message name, fixed to `participant:update`."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "participant:update envelope (C2S)",
+  "type": "object"
+}

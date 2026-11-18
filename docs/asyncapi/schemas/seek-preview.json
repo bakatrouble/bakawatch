@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Live seek indicator while the seek bar is dragged (`targetMs` plus\n`active`; `active: false` clears the preview).\n\nSets `playback.seekPreview` (never moves the anchor) and fans out\n`room:control`. `targetMs` is required when `active` is true and must be\nfinite in `0..=1 day`.",
+  "properties": {
+    "active": {
+      "description": "`true` sets the preview, `false` clears it.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "targetMs": {
+      "description": "Probe target in ms.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "seek:preview",
+      "description": "Message name, fixed to `seek:preview`."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "seek:preview envelope (C2S)",
+  "type": "object"
+}

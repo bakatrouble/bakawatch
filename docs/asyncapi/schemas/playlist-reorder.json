@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Move the item at `from` to `to`, tracking the current item by id.",
+  "properties": {
+    "from": {
+      "description": "0-based position to move from.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "to": {
+      "description": "0-based position to move to.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "type": {
+      "const": "playlist:reorder",
+      "description": "Message name, fixed to `playlist:reorder`."
+    }
+  },
+  "required": [
+    "type",
+    "from",
+    "to"
+  ],
+  "title": "playlist:reorder envelope (C2S)",
+  "type": "object"
+}

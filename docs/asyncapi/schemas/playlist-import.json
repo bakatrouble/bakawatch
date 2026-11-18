@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Import preview entries into the playlist (T24).\n\nAnswers `playlist:import:result` on the sender's socket and fans out\n`room:snapshot`. Missing previews nack `preview_not_found`; cross-room or\ncross-caller use nacks `unauthorized`.",
+  "properties": {
+    "entryIds": {
+      "description": "Entry ids to import, in request order.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "previewId": {
+      "description": "Preview id from `playlist:preview:result`.",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "playlist:import",
+      "description": "Message name, fixed to `playlist:import`."
+    }
+  },
+  "required": [
+    "type",
+    "previewId",
+    "entryIds"
+  ],
+  "title": "playlist:import envelope (C2S)",
+  "type": "object"
+}

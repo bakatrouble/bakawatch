@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ask the provider for `[start, end]` of a local file (L01, S2C).\n\n`targetUserId` addresses the owner's socket; other members ignore it.\nFully flat: no nested `payload` object.",
+  "properties": {
+    "end": {
+      "description": "Last byte wanted (inclusive).",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "localMediaId": {
+      "description": "Provider's local media id.",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Parked read this addresses; doubles as the `requestId` dedupe id.",
+      "type": "string"
+    },
+    "roomId": {
+      "description": "Room the read belongs to.",
+      "type": "string"
+    },
+    "start": {
+      "description": "First byte wanted (inclusive).",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "targetUserId": {
+      "description": "Owner socket this targets.",
+      "type": "string"
+    },
+    "type": {
+      "const": "local-media:read",
+      "description": "Message name, fixed to `local-media:read`."
+    }
+  },
+  "required": [
+    "type",
+    "roomId",
+    "requestId",
+    "targetUserId",
+    "localMediaId",
+    "start",
+    "end"
+  ],
+  "title": "local-media:read envelope (S2C)",
+  "type": "object"
+}

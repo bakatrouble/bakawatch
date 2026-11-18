@@ -1,0 +1,245 @@
+//! Fake-store tests for the room-state compare-and-set loop.
+//!
+//! [`room_state_update_with`] is exercised against an in-memory map with the
+//! same semantics as [`Store::cas_room_state`](bakasync::store::Store):
+//! writes commit only on a revision match, so a concurrent winner forces the
+//! loser to re-read and replay its mutation instead of last-writer-wins.
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::net::IpAddr;
+use std::pin::Pin;
+use std::str::FromStr;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde_json::json;
+
+use bakasync::media::url_safety::AllowList;
+use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync::realtime::CasOutcome;
+use bakasync::realtime::playlist_cmd::PlaylistCtx;
+use bakasync::realtime::playlist_live::apply_sync_op;
+use bakasync::realtime::{
+    OwnerKind, PlaybackError, PlaylistItem, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomState,
+    RoomStateUpdateError, RoomStoreError, apply_play, create_room_state, room_state_update_with,
+};
+
+/// In-memory room map with [`cas`](Fake::cas) semantics: store only on a
+/// revision match. `inject` holds external writes that run inside the next
+/// CAS calls, before the revision check — each one simulates a concurrent
+/// winner landing between this writer's load and CAS.
+#[derive(Default)]
+struct Fake {
+    inner: Mutex<FakeInner>,
+}
+
+/// A deferred write from a simulated concurrent winner.
+type ExternalWrite = Box<dyn FnOnce(&mut RoomState) + Send>;
+
+#[derive(Default)]
+struct FakeInner {
+    rooms: HashMap<String, RoomState>,
+    inject: Vec<ExternalWrite>,
+    clash_forever: bool,
+    mutations: usize,
+}
+
+impl Fake {
+    fn seed(&self, state: RoomState) {
+        self.inner
+            .lock()
+            .expect("lock")
+            .rooms
+            .insert(state.room_id.clone(), state);
+    }
+
+    fn inject(&self, external: impl FnOnce(&mut RoomState) + Send + 'static) {
+        self.inner
+            .lock()
+            .expect("lock")
+            .inject
+            .push(Box::new(external));
+    }
+
+    async fn load(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
+        Ok(self.inner.lock().expect("lock").rooms.get(room_id).cloned())
+    }
+
+    async fn cas(&self, expected: u64, next: RoomState) -> Result<CasOutcome, RoomStoreError> {
+        let mut inner = self.inner.lock().expect("lock");
+        if let Some(external) = inner.inject.pop()
+            && let Some(current) = inner.rooms.get_mut(&next.room_id)
+        {
+            external(current);
+        }
+        let Some(current) = inner.rooms.get(&next.room_id).cloned() else {
+            return Ok(CasOutcome::Missing);
+        };
+        if inner.clash_forever || current.revision != expected {
+            return Ok(CasOutcome::Conflict(Some(current)));
+        }
+        let key = next.room_id.clone();
+        inner.rooms.insert(key.clone(), next);
+        let saved = inner.rooms.get(&key).cloned().expect("just stored");
+        Ok(CasOutcome::Applied(saved))
+    }
+}
+
+fn item(id: &str) -> PlaylistItem {
+    PlaylistItem {
+        id: id.to_owned(),
+        name: id.to_owned(),
+        source_kind: "remote_url".to_owned(),
+        playback_mode: String::new(),
+        source_url: format!("https://example.com/{id}.mp4"),
+        playable_url: String::new(),
+        ingest_status: "resolving".to_owned(),
+        extra: HashMap::new(),
+    }
+}
+
+struct PublicDns;
+
+impl DnsLookup for PublicDns {
+    fn lookup(&self, _hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError> {
+        Ok(vec![IpAddr::from_str("93.184.216.34").expect("public ip")])
+    }
+}
+
+fn playlist_ctx() -> PlaylistCtx<'static> {
+    PlaylistCtx {
+        actor_id: Some("u1"),
+        now_ms: 1001,
+        playlist_limit: 50,
+        action_log_limit: 500,
+    }
+}
+
+#[tokio::test]
+async fn conflicting_write_is_retried_and_second_attempt_applies() {
+    let fake = Fake::default();
+    fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
+    // A concurrent winner commits between our load and our CAS.
+    fake.inject(|state: &mut RoomState| {
+        state.playlist.push(item("winner"));
+        state.revision += 1;
+    });
+    let (saved, ()) = room_state_update_with(
+        || fake.load("r1"),
+        |expected, next| fake.cas(expected, next),
+        |state: &mut RoomState| {
+            let mut inner = fake.inner.lock().expect("lock");
+            inner.mutations += 1;
+            state.playback.paused = false;
+            Ok::<(), String>(())
+        },
+    )
+    .await
+    .expect("retry must win");
+    assert_eq!(fake.inner.lock().expect("lock").mutations, 2);
+    assert!(!saved.playback.paused, "loser's mutation applied");
+    assert_eq!(saved.playlist.len(), 1, "winner's item kept");
+    assert_eq!(saved.revision, 2);
+}
+
+#[tokio::test]
+async fn exhausted_retries_return_conflict_error() {
+    let fake = Fake::default();
+    fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
+    fake.inner.lock().expect("lock").clash_forever = true;
+    let err = room_state_update_with(
+        || fake.load("r1"),
+        |expected, next| fake.cas(expected, next),
+        |state: &mut RoomState| {
+            let mut inner = fake.inner.lock().expect("lock");
+            inner.mutations += 1;
+            state.playback.paused = false;
+            Ok::<(), String>(())
+        },
+    )
+    .await
+    .expect_err("clashing forever must exhaust");
+    assert!(
+        matches!(err, RoomStateUpdateError::Conflict),
+        "unexpected error: {err:?}"
+    );
+    assert_eq!(
+        fake.inner.lock().expect("lock").mutations,
+        ROOM_STATE_CAS_MAX_ATTEMPTS
+    );
+}
+
+#[tokio::test]
+async fn revision_increments_on_every_successful_write() {
+    let fake = Fake::default();
+    fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
+    for expected in 1..=3u64 {
+        let (saved, ()) = room_state_update_with(
+            || fake.load("r1"),
+            |rev, next| fake.cas(rev, next),
+            |state: &mut RoomState| {
+                state.updated_at = 1000 + expected as i64;
+                Ok::<(), String>(())
+            },
+        )
+        .await
+        .expect("uncontended write");
+        assert_eq!(saved.revision, expected);
+    }
+}
+
+#[tokio::test]
+async fn concurrent_play_and_playlist_add_both_survive() {
+    let fake = std::sync::Arc::new(Fake::default());
+    fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
+    let allow = AllowList::empty();
+    let ctx = playlist_ctx();
+    let payload = json!({"url": "https://example.com/video.mp4", "name": "clip"});
+    // Winner: playlist:add commits first (revision 0 -> 1).
+    let (after_add, _) = room_state_update_with(
+        || fake.load("r1"),
+        |rev, next| fake.cas(rev, next),
+        |state: &mut RoomState| {
+            apply_sync_op(
+                state,
+                "playlist:add:url",
+                &payload,
+                &ctx,
+                &PublicDns,
+                &allow,
+            )
+        },
+    )
+    .await
+    .expect("add commits");
+    assert_eq!(after_add.playlist.len(), 1);
+    assert_eq!(after_add.revision, 1);
+    // Loser: playback:play read revision 0 before the add, so its first CAS
+    // conflicts and the retry replays the op on the winner's record.
+    let stale = create_room_state("r1", "u1", OwnerKind::User, 1000);
+    let stale_first = AtomicBool::new(true);
+    type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
+    let (after_play, ()) = room_state_update_with(
+        || -> LoadFut {
+            if stale_first.swap(false, Ordering::SeqCst) {
+                let stale = stale.clone();
+                Box::pin(async move { Ok(Some(stale)) })
+            } else {
+                let owned = std::sync::Arc::clone(&fake);
+                Box::pin(async move { owned.load("r1").await })
+            }
+        },
+        |rev, next| fake.cas(rev, next),
+        |state: &mut RoomState| {
+            apply_play(state, None, "u1", 1002, 500);
+            Ok::<(), PlaybackError>(())
+        },
+    )
+    .await
+    .expect("play retries onto the winner");
+    assert!(!after_play.playback.paused, "play applied");
+    assert_eq!(after_play.playlist.len(), 1, "add survived");
+    assert_eq!(after_play.playlist[0].name, "clip");
+    assert_eq!(after_play.revision, 2);
+}

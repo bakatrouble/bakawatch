@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Per-user clock batch (~250 ms cadence, PLAN §2.3).\n\nEntries carry per-user clocks plus `localPlayback` state once presence\nwrite-back lands; the ticker builds them from room participants.",
+  "properties": {
+    "payload": {
+      "description": "`{roomId, entries}` — one entry per participant."
+    },
+    "roomId": {
+      "description": "Room the batch belongs to.",
+      "type": "string"
+    },
+    "type": {
+      "const": "presence:batch",
+      "description": "Message name, fixed to `presence:batch`."
+    }
+  },
+  "required": [
+    "type",
+    "roomId",
+    "payload"
+  ],
+  "title": "presence:batch envelope (S2C)",
+  "type": "object"
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remove an item by id, keeping `currentIndex` valid.",
+  "properties": {
+    "itemId": {
+      "description": "Item id to remove.",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "playlist:remove",
+      "description": "Message name, fixed to `playlist:remove`."
+    }
+  },
+  "required": [
+    "type",
+    "itemId"
+  ],
+  "title": "playlist:remove envelope (C2S)",
+  "type": "object"
+}

@@ -1,0 +1,319 @@
+//! Room-state persistence on top of the Valkey [`Store`].
+//!
+//! [`Store::get_room_state`] reads `room:{id}:state` (key from
+//! [`crate::store::keys`]); [`Store::put_room_state`] writes the whole JSON
+//! with one `SET` — atomic, no TTL, per `PLAN.md` §4. Concurrent writers must
+//! use [`room_state_update`] instead: it fences the read-modify-write with the
+//! [`ROOM_STATE_CAS_SCRIPT`] compare-and-set on [`RoomState::revision`],
+//! retrying a bounded number of times. Implemented as an inherent
+//! `impl Store` block in this module (same crate), so the store's existing
+//! API is extended, not changed.
+
+use std::future::Future;
+
+use thiserror::Error;
+
+use super::ownership::OwnerKindResolver;
+use super::state::{OwnerKind, RoomState};
+use crate::store::{Store, StoreError, keys};
+
+/// Compare-and-set attempts before [`room_state_update`] gives up: the
+/// caller maps the exhaustion to the existing transient `internal` nack —
+/// no new public error code is introduced for conflicts.
+pub const ROOM_STATE_CAS_MAX_ATTEMPTS: usize = 8;
+
+/// Atomically stores `room:{id}:state` only when its `revision` still
+/// matches: `KEYS[1]` is the room state key, `ARGV[1]` the expected revision,
+/// `ARGV[2]` the new JSON (already carrying `expected + 1`). Returns
+/// `{1, new}` on match, `{0, current}` on mismatch, `{0, ''}` when absent.
+/// Style follows [`super::slugs`]: one atomic Lua step, no WATCH round trip.
+const ROOM_STATE_CAS_SCRIPT: &str = r#"
+local cur = redis.call('GET', KEYS[1])
+if not cur then return {0, ''} end
+local ok, curj = pcall(cjson.decode, cur)
+if not ok or type(curj) ~= 'table' then return {0, cur} end
+local rev = tonumber(curj['revision']) or 0
+if rev ~= tonumber(ARGV[1]) then return {0, cur} end
+redis.call('SET', KEYS[1], ARGV[2])
+return {1, ARGV[2]}
+"#;
+
+/// Errors from room-state persistence.
+#[derive(Debug, Error)]
+pub enum RoomStoreError {
+    /// The underlying Valkey command failed.
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    /// The stored JSON did not serialize or parse.
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+impl Store {
+    /// Load the persisted room state, or `None` when the room is unknown.
+    /// A present-but-corrupt record surfaces [`RoomStoreError::Json`].
+    pub async fn get_room_state(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
+        let raw: Option<String> = self.get(&keys::room_state(room_id)).await?;
+        raw.map(|json| serde_json::from_str(&json).map_err(RoomStoreError::from))
+            .transpose()
+    }
+
+    /// Persist the whole room state JSON with one `SET` (atomic, no TTL).
+    /// Ownership transfers must go through
+    /// [`super::ownership::transfer_ownership`] before this call so the
+    /// owner fields and their log entry land in the same write.
+    pub async fn put_room_state(&self, state: &RoomState) -> Result<(), RoomStoreError> {
+        let json = serde_json::to_string(state)?;
+        self.set(&keys::room_state(&state.room_id), &json).await?;
+        Ok(())
+    }
+
+    /// Compare-and-set the room record: stores `next` only when the stored
+    /// `revision` still equals `expected_revision` (one atomic `EVAL`).
+    /// [`CasOutcome::Applied`] hands the stored record back; the conflict
+    /// arm carries the current record when it parses. Takes `next` by value
+    /// so the retry seam needs no borrowed-across-await closures.
+    pub async fn cas_room_state(
+        &self,
+        room_id: &str,
+        expected_revision: u64,
+        next: RoomState,
+    ) -> Result<CasOutcome, RoomStoreError> {
+        let key = keys::room_state(room_id);
+        let json = serde_json::to_string(&next)?;
+        let expected = expected_revision.to_string();
+        let (applied, current): (i32, String) = self
+            .eval(
+                ROOM_STATE_CAS_SCRIPT,
+                &[key.as_str()],
+                &[expected.as_str(), json.as_str()],
+            )
+            .await?;
+        if applied == 1 {
+            return Ok(CasOutcome::Applied(next));
+        }
+        if current.is_empty() {
+            return Ok(CasOutcome::Missing);
+        }
+        Ok(CasOutcome::Conflict(serde_json::from_str(&current).ok()))
+    }
+}
+
+/// Outcome of [`Store::cas_room_state`].
+#[derive(Debug)]
+pub enum CasOutcome {
+    /// The expected revision matched; carries the stored record back.
+    Applied(RoomState),
+    /// Another writer won; carries the current record when it parses.
+    Conflict(Option<RoomState>),
+    /// The key is absent (deleted between the read and the CAS).
+    Missing,
+}
+
+/// Errors from [`room_state_update`]. Conflict exhaustion maps to the
+/// existing transient `internal` nack at every call site — no new public
+/// error code is introduced.
+#[derive(Debug, Error)]
+pub enum RoomStateUpdateError<E> {
+    /// The room is gone (absent on load, or deleted before the CAS landed).
+    #[error("room not found")]
+    NotFound,
+    /// Every attempt lost the CAS race ([`ROOM_STATE_CAS_MAX_ATTEMPTS`]).
+    #[error("room state write conflict")]
+    Conflict,
+    /// The underlying Valkey command failed, or the stored JSON did not
+    /// serialize or parse.
+    #[error(transparent)]
+    Store(#[from] RoomStoreError),
+    /// The mutation itself refused the write (validation, gate); the caller
+    /// maps `E` to its existing nack and no retry happens.
+    #[error("room state mutation refused the write")]
+    Mutate(E),
+}
+
+/// Read-modify-CAS loop behind a fake-friendly seam: `load` reads the room
+/// (or `None`), `cas` stores only on a revision match, `mutate` transforms a
+/// clone. Each attempt stamps `revision = expected + 1` after `mutate`
+/// succeeds, so a concurrent writer's bump fails this attempt's CAS and the
+/// next attempt replays `mutate` on the winner's record — no update is lost.
+/// Mutation refusals (`Err`) return immediately without consuming attempts.
+pub async fn room_state_update_with<T, E, L, C, M, LoadFut, CasFut>(
+    mut load: L,
+    mut cas: C,
+    mut mutate: M,
+) -> Result<(RoomState, T), RoomStateUpdateError<E>>
+where
+    L: FnMut() -> LoadFut,
+    LoadFut: Future<Output = Result<Option<RoomState>, RoomStoreError>>,
+    C: FnMut(u64, RoomState) -> CasFut,
+    CasFut: Future<Output = Result<CasOutcome, RoomStoreError>>,
+    M: FnMut(&mut RoomState) -> Result<T, E>,
+{
+    let mut conflicts = 0;
+    loop {
+        let current = load().await?.ok_or(RoomStateUpdateError::NotFound)?;
+        let expected = current.revision;
+        let mut next = current;
+        let out = mutate(&mut next).map_err(RoomStateUpdateError::Mutate)?;
+        next.revision = expected.saturating_add(1);
+        match cas(expected, next).await? {
+            CasOutcome::Applied(saved) => return Ok((saved, out)),
+            CasOutcome::Missing => return Err(RoomStateUpdateError::NotFound),
+            CasOutcome::Conflict(_) => {
+                conflicts += 1;
+                if conflicts >= ROOM_STATE_CAS_MAX_ATTEMPTS {
+                    return Err(RoomStateUpdateError::Conflict);
+                }
+            }
+        }
+    }
+}
+
+/// Fenced room-state write against the live store: loads `room:{id}:state`,
+/// applies `mutate` to a clone, and CAS-commits with
+/// [`Store::cas_room_state`], retrying lost races up to
+/// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
+/// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
+pub async fn room_state_update<T, E>(
+    store: &Store,
+    room_id: &str,
+    mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
+) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
+    room_state_update_with(
+        || store.get_room_state(room_id),
+        |expected, next: RoomState| store.cas_room_state(room_id, expected, next),
+        mutate,
+    )
+    .await
+}
+
+/// [`OwnerKindResolver`] over the accounts schema: an identity with a
+/// `user:{uid}` row resolves to [`OwnerKind::User`], otherwise
+/// [`OwnerKind::Anonymous`].
+pub struct StoreOwnerKindResolver<'a> {
+    store: &'a Store,
+}
+
+impl<'a> StoreOwnerKindResolver<'a> {
+    /// Borrow a store for account lookups.
+    #[must_use]
+    pub fn new(store: &'a Store) -> Self {
+        Self { store }
+    }
+}
+
+impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
+    type Error = StoreError;
+
+    async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
+        Ok(if self.store.account_exists(user_id).await? {
+            OwnerKind::User
+        } else {
+            OwnerKind::Anonymous
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::state::{OwnerKind, create_room_state};
+    use super::*;
+
+    #[test]
+    fn room_state_key_has_no_ttl_semantics() {
+        // put_room_state must use the persistent room key (SET, no TTL).
+        assert_eq!(keys::room_state("abc"), "room:abc:state");
+        let state = create_room_state("abc", "u1", OwnerKind::User, 1);
+        let json = serde_json::to_string(&state).expect("serialize");
+        let back: RoomState = serde_json::from_str(&json).expect("parse");
+        assert_eq!(back, state);
+    }
+
+    /// Live-Valkey round-trip for the room record. Ignored by default;
+    /// run with a real Valkey, e.g.:
+    /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
+    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
+    #[tokio::test]
+    async fn live_valkey_room_state_roundtrip() {
+        let url = std::env::var("VALKEY_TEST_URL")
+            .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
+        let store = Store::connect(&url).await.expect("connect to Valkey");
+
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let room_id = format!("t05-test-{stamp}");
+        let mut state = create_room_state(&room_id, "u1", OwnerKind::User, 1_700_000_000_000);
+        state.generation = 7;
+
+        assert_eq!(store.get_room_state(&room_id).await.expect("get"), None);
+        store.put_room_state(&state).await.expect("put");
+        assert_eq!(
+            store.get_room_state(&room_id).await.expect("get back"),
+            Some(state)
+        );
+        assert_eq!(
+            store
+                .ttl(&keys::room_state(&room_id))
+                .await
+                .expect("ttl of room state"),
+            None,
+            "rooms have no TTL"
+        );
+        store
+            .del(&keys::room_state(&room_id))
+            .await
+            .expect("cleanup");
+    }
+
+    /// Live-Valkey CAS fencing for the room record. Ignored by default; run
+    /// with a real Valkey, e.g.:
+    /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
+    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
+    #[tokio::test]
+    async fn live_valkey_room_state_cas() {
+        let url = std::env::var("VALKEY_TEST_URL")
+            .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
+        let store = Store::connect(&url).await.expect("connect to Valkey");
+
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let room_id = format!("t05-cas-{stamp}");
+        let mut state = create_room_state(&room_id, "u1", OwnerKind::User, 1_700_000_000_000);
+        assert!(matches!(
+            store
+                .cas_room_state(&room_id, 0, state.clone())
+                .await
+                .expect("cas"),
+            CasOutcome::Missing
+        ));
+        store.put_room_state(&state).await.expect("put");
+        // Stale expectation loses and reports the current record.
+        let mut stale = state.clone();
+        stale.playback.paused = false;
+        stale.revision = 1;
+        let conflict = store.cas_room_state(&room_id, 9, stale).await.expect("cas");
+        assert!(matches!(conflict, CasOutcome::Conflict(Some(_))));
+        // Fresh expectation wins.
+        state.playback.paused = false;
+        state.revision = 1;
+        assert!(matches!(
+            store.cas_room_state(&room_id, 0, state).await.expect("cas"),
+            CasOutcome::Applied(_)
+        ));
+        let back = store
+            .get_room_state(&room_id)
+            .await
+            .expect("get back")
+            .expect("present");
+        assert!(!back.playback.paused);
+        assert_eq!(back.revision, 1);
+        store
+            .del(&keys::room_state(&room_id))
+            .await
+            .expect("cleanup");
+    }
+}

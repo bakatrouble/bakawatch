@@ -1,0 +1,52 @@
+{
+  "$defs": {
+    "RoomRole": {
+      "description": "Room role gating mutations (PLAN §2.4).",
+      "enum": [
+        "owner",
+        "moderator",
+        "guest"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Owner-only default-role set (§2.4).\n\n`owner` is rejected as a default; success fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`.",
+  "properties": {
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "role": {
+      "$ref": "#/$defs/RoomRole",
+      "description": "Default role for newly joined users (`moderator` or `guest`)."
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "room:default-role:set",
+      "description": "Message name, fixed to `room:default-role:set`."
+    }
+  },
+  "required": [
+    "type",
+    "role"
+  ],
+  "title": "room:default-role:set envelope (C2S)",
+  "type": "object"
+}

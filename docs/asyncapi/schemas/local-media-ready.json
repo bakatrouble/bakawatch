@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Provider presence + relay meta publish (L01).\n\n`ready: false` unmarks the socket and may invalidate the room's viewers.\nThe same wire name travels S2C as the ABR stored reply (see\n`LocalMediaReadyReplyMessage`).",
+  "properties": {
+    "contentType": {
+      "description": "MIME type of the file.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "localMediaId": {
+      "description": "Provider's local media id.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Display name of the file.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ready": {
+      "description": "`false` unmarks the provider; defaults to `true`.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sizeBytes": {
+      "description": "File size in bytes (`size` is accepted as an alias on the wire).",
+      "format": "uint64",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "local-media:ready",
+      "description": "Message name, fixed to `local-media:ready`."
+    }
+  },
+  "required": [
+    "type",
+    "localMediaId"
+  ],
+  "title": "local-media:ready envelope (C2S)",
+  "type": "object"
+}

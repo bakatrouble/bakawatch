@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "P2P WebRTC signal, canonical name (L02, C2S side).\n\nValidated and forwarded to the target user's socket only; the sender gets\na reply solely on rejection. Never gated, so guests can offer/answer.\nThe same wire name travels S2C as the forwarded echo (see\n`LocalMediaSignalReceiveMessage`).",
+  "properties": {
+    "localMediaId": {
+      "description": "Media the P2P session bootstraps.",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "signal": {
+      "description": "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus\n`sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "targetUserId": {
+      "description": "Receiving participant (must be in the same room).",
+      "type": "string"
+    },
+    "type": {
+      "const": "local-media:webrtc:signal",
+      "description": "Message name, fixed to `local-media:webrtc:signal`."
+    }
+  },
+  "required": [
+    "type",
+    "localMediaId",
+    "targetUserId",
+    "signal"
+  ],
+  "title": "local-media:webrtc:signal envelope (C2S)",
+  "type": "object"
+}

@@ -1,0 +1,271 @@
+//! Inbound dispatch: flat envelope → router → room backend (T09).
+//!
+//! The wire envelope is flat (`PLAN.md` §2.3):
+//! `{type, requestId?, sourceUserId?, …fields inline}`. Unknown fields ride
+//! along in [`InboundEnvelope::fields`] so the contract stays
+//! forward-compatible; a missing `type` rejects the frame. The field map is
+//! handed to the dispatch router as the message payload.
+//!
+//! `room:join` resolves the account caller from the session (when the session
+//! layer is mounted), runs the backend join flow, sends snapshot +
+//! capabilities back on the joining socket, and fans `room:control` out to
+//! the room. Anything the router answers directly is sent back on the
+//! sender's socket only.
+mod join;
+mod local_media;
+mod playback;
+mod playlist;
+mod presence_media;
+
+use std::collections::{HashMap, HashSet};
+
+use axum::extract::FromRequestParts;
+use axum::http::request::Parts;
+use serde::Deserialize;
+use serde_json::Value;
+use tokio::sync::mpsc;
+
+use super::{SocketId, WsState};
+use crate::ratelimit::keys::RoomUser;
+use crate::realtime::dispatch::join::SessionKind;
+use crate::realtime::dispatch::router::RouteOutcome;
+use crate::realtime::state::Role;
+
+use join::{handle_join, handle_room_delete};
+pub(crate) use local_media::handle_binary_chunk;
+use local_media::{
+    handle_abr_publish, handle_local_chunk, handle_local_ready, handle_viewer_remint,
+};
+use playback::handle_playback;
+use playlist::{handle_playlist, handle_playlist_import, handle_playlist_preview};
+use presence_media::{handle_participant_update, handle_seek_preview, handle_viewer_preferences};
+
+/// Session for this socket, when the session layer is mounted.
+///
+/// axum 0.8's `Option<T>` extractor needs `OptionalFromRequestParts`, which
+/// `tower_sessions::Session` does not implement — so this newtype reads the
+/// same request extension the `Session` extractor itself uses. Without the
+/// layer (tests, or a server started without Valkey) the extension is absent
+/// and the socket joins anonymously only.
+pub struct MaybeSession(pub Option<tower_sessions::Session>);
+
+impl<S> FromRequestParts<S> for MaybeSession
+where
+    S: Send + Sync,
+{
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(MaybeSession(
+            parts.extensions.get::<tower_sessions::Session>().cloned(),
+        ))
+    }
+}
+
+/// Per-socket join state: registry id, joined rooms, and the identity used
+/// for WS rate-limit keys (account uid, else the anonymous `userId`).
+/// `session_kind` and `role` come from the last successful `room:join` and
+/// feed the mutation gate in [`RouteOutcome`] routing; unjoined sockets stay
+/// `room` / `guest`, which denies every mutation (fail-closed).
+pub struct SocketState {
+    /// Registry id for [`crate::ws::RoomRegistry`] membership.
+    pub id: SocketId,
+    /// Rooms this socket joined (fan-out filter).
+    pub rooms: HashSet<String>,
+    /// Identity for per-`(room, user)` buckets.
+    pub user_id: Option<String>,
+    /// Surface the socket joined as (`PLAN.md` §2.3).
+    pub session_kind: SessionKind,
+    /// Room role of the socket's identity (§2.4).
+    pub role: Role,
+    /// Caller proven at the last successful `room:join` (account or
+    /// anonymous pair); used by `room:delete` for the ownership check.
+    pub caller: Option<crate::realtime::admission::Caller>,
+}
+
+impl SocketState {
+    /// Fresh unjoined socket state.
+    pub fn new(id: SocketId) -> Self {
+        Self {
+            id,
+            rooms: HashSet::new(),
+            user_id: None,
+            session_kind: SessionKind::Room,
+            role: Role::Guest,
+            caller: None,
+        }
+    }
+}
+
+/// Inbound envelope shape (PLAN §2.3, flat). `fields` holds every message
+/// field inline and doubles as the dispatch payload.
+#[derive(Clone, Debug, Deserialize)]
+pub struct InboundEnvelope {
+    /// Message name, e.g. `room:join`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for dedupe.
+    #[serde(default, rename = "requestId")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, rename = "sourceUserId")]
+    pub source_user_id: Option<String>,
+    /// All remaining message fields, inline.
+    #[serde(flatten)]
+    pub fields: HashMap<String, Value>,
+}
+
+impl InboundEnvelope {
+    /// The inline fields as the dispatch payload object.
+    #[must_use]
+    pub fn payload(&self) -> Value {
+        Value::Object(
+            self.fields
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        )
+    }
+}
+
+/// Queue-cap shutdown: `false` when `out_tx` is full and the socket must die
+/// with close code 1013 (see `transport`).
+async fn send_values(out_tx: &mpsc::Sender<axum::extract::ws::Message>, events: &[Value]) -> bool {
+    use axum::extract::ws::Message;
+    for event in events {
+        if out_tx
+            .try_send(Message::Text(event.to_string().into()))
+            .is_err()
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Route one validated, de-duplicated envelope and answer on this socket.
+///
+/// Room-wide effects (`room:control`) are fanned out with the room id; the
+/// joining socket receives them through its own fan-out subscription.
+/// Returns `false` when the outbound queue overflowed and the socket must
+/// close with 1013.
+pub async fn dispatch_inbound_envelope(
+    state: &WsState,
+    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+    sock: &mut SocketState,
+    session: &Option<tower_sessions::Session>,
+    envelope: InboundEnvelope,
+) -> bool {
+    // `room:delete` (T25) is handled here: the router (T09) has no handler
+    // for it and would nack `invalid_payload`. The gate already restricts it
+    // to owners.
+    if envelope.msg_type == "room:delete" {
+        return handle_room_delete(state, out_tx, sock, &envelope).await;
+    }
+    // L01 local-file relay: `local-media:chunk` completes a parked provider
+    // read, `local-media:ready` publishes relay meta + provider presence,
+    // `viewer:remint` rotates the range-route capability. L03 adds
+    // `local-media:abr:publish` (ABR record + snapshot fan-out + ready
+    // reply). None has a router handler; all are mutation-gated here like
+    // the router would.
+    if envelope.msg_type == "local-media:chunk" {
+        return handle_local_chunk(state, out_tx, sock, &envelope).await;
+    }
+    if envelope.msg_type == "local-media:ready" {
+        return handle_local_ready(state, out_tx, sock, &envelope).await;
+    }
+    if envelope.msg_type == "local-media:abr:publish" {
+        return handle_abr_publish(state, out_tx, sock, &envelope).await;
+    }
+    if envelope.msg_type == "viewer:remint" {
+        return handle_viewer_remint(state, out_tx, sock, &envelope).await;
+    }
+    let room = envelope
+        .fields
+        .get("roomId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| sock.rooms.iter().next().cloned());
+    let user = sock.user_id.clone().or_else(|| {
+        envelope
+            .source_user_id
+            .clone()
+            .or_else(|| {
+                envelope
+                    .fields
+                    .get("userId")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .filter(|u| !u.trim().is_empty())
+    });
+    let key = match (&room, &user) {
+        (Some(room), Some(user)) => Some(RoomUser::new(room, user)),
+        _ => None,
+    };
+    match state.router().route(
+        &envelope.msg_type,
+        key.as_ref(),
+        sock.session_kind,
+        sock.role,
+    ) {
+        RouteOutcome::Reply(events) => send_values(out_tx, &events).await,
+        RouteOutcome::Join => handle_join(state, out_tx, sock, session, &envelope).await,
+        RouteOutcome::Playback(op) => handle_playback(state, out_tx, sock, &envelope, op).await,
+        RouteOutcome::Playlist => handle_playlist(state, out_tx, sock, &envelope).await,
+        RouteOutcome::PlaylistPreview => {
+            handle_playlist_preview(state, out_tx, sock, &envelope).await
+        }
+        RouteOutcome::PlaylistImport => {
+            handle_playlist_import(state, out_tx, sock, &envelope).await
+        }
+        RouteOutcome::Signal => {
+            super::signal::handle_webrtc_signal(state, out_tx, sock, &envelope).await
+        }
+        RouteOutcome::ParticipantUpdate => {
+            handle_participant_update(state, out_tx, sock, &envelope).await
+        }
+        RouteOutcome::SeekPreview => handle_seek_preview(state, out_tx, sock, &envelope).await,
+        RouteOutcome::ViewerPreferences => {
+            handle_viewer_preferences(state, out_tx, sock, &envelope).await
+        }
+        RouteOutcome::RoomSecurity => {
+            super::security::handle_room_security(state, out_tx, sock, &envelope).await
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn envelope_parses_flat_fields() {
+        let envelope: InboundEnvelope = serde_json::from_str(
+            r#"{"type":"room:join","requestId":"r1","sourceUserId":"u1","roomId":"room-9","skipDefaultMedia":true}"#,
+        )
+        .unwrap();
+        assert_eq!(envelope.msg_type, "room:join");
+        assert_eq!(envelope.request_id.as_deref(), Some("r1"));
+        assert_eq!(envelope.source_user_id.as_deref(), Some("u1"));
+        let payload = envelope.payload();
+        assert_eq!(payload["roomId"], "room-9");
+        assert_eq!(payload["skipDefaultMedia"], true);
+        assert!(payload.get("requestId").is_none(), "meta is not a field");
+    }
+
+    #[test]
+    fn envelope_allows_minimal_shape() {
+        let envelope: InboundEnvelope = serde_json::from_str(r#"{"type":"x"}"#).unwrap();
+        assert_eq!(envelope.msg_type, "x");
+        assert!(envelope.request_id.is_none());
+        assert_eq!(envelope.payload(), serde_json::json!({}));
+    }
+
+    #[test]
+    fn envelope_rejects_missing_type() {
+        assert!(serde_json::from_str::<InboundEnvelope>(r#"{"requestId":"r1"}"#).is_err());
+    }
+}

@@ -1,0 +1,286 @@
+// ClientRoomState (PLAN §7 M2): the room page's client state as a Pinia
+// store. Snapshot/control/presence handlers live here as actions; the
+// player-sync math stays in src/player/ and is only called from here.
+// Presence parsing helpers live in ./room-presence.
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import type { PresenceBatch, PresenceEntry } from '../api/ws-types'
+import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
+import {
+  type PlaylistSnapshotItem,
+  parseSnapshotItems,
+  snapshotDisplayNames,
+  unwrapPayload,
+} from '../composables/usePlaylist'
+import { isRemoteSeekActive } from '../player/playback-sync'
+import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
+import {
+  decideSyncAction,
+  type RoomPlayback,
+  readCurrentIndex,
+  toRoomPlayback,
+  toSeekPreview,
+} from '../player/sync'
+import type { WireMessage } from '../realtime/ws'
+import {
+  buildPresenceUsers,
+  formatMs,
+  type ParticipantInfo,
+  presenceLine,
+  readParticipants,
+} from './room-presence'
+
+export type { PresenceUser } from './room-presence'
+
+// Another viewer's live scrub (SYNC-95): shown as "<name> is seeking to
+// m:ss" until cleared or 5 s after the last update.
+export interface ActiveSeekPreview {
+  userId: string
+  name: string
+  targetMs: number
+}
+
+const SEEK_PREVIEW_DISPLAY_MS = 5000
+
+export const useRoomStore = defineStore('room', () => {
+  // Room this state belongs to; ensureRoom() resets everything when the
+  // page navigates to another room so no snapshot leaks across rooms.
+  const activeRoomId = ref<string | null>(null)
+  const snapshotItems = ref<PlaylistSnapshotItem[] | null>(null)
+  const currentIndex = ref(0)
+  const playback = ref<RoomPlayback | null>(null)
+  const presenceCount = ref(0)
+  const presenceLines = ref<string[]>([])
+  const presenceEntries = ref<PresenceEntry[]>([])
+  // Participant display info (name + role) from the latest snapshot, in
+  // both the array and id-keyed-map participant shapes.
+  const participantInfo = ref<ParticipantInfo>(new Map())
+  // Another viewer's in-progress scrub from room:control
+  // (`playback.seekPreview`); shown on the player, cleared on release or
+  // 5 s after the last update.
+  const seekPreview = ref<ActiveSeekPreview | null>(null)
+  let seekPreviewTimer: number | null = null
+  const seekerNames = ref(new Map<string, string>())
+  // Synced from the room page: own user id (for isSelf) and the shell
+  // playlist rows used until the first snapshot arrives.
+  const selfUid = ref<string | null>(null)
+  const fallbackItems = ref<PlaylistSnapshotItem[]>([])
+
+  // Playlist rows for the panel: live snapshot first, the room shell
+  // items only until the first snapshot arrives.
+  const panelItems = computed<PlaylistSnapshotItem[]>(() => {
+    if (snapshotItems.value) {
+      return snapshotItems.value
+    }
+    return fallbackItems.value
+  })
+
+  const currentItem = computed<PlaylistSnapshotItem | null>(() => {
+    const items = snapshotItems.value
+    if (items && items.length > 0) {
+      return items[Math.min(currentIndex.value, items.length - 1)] ?? null
+    }
+    return null
+  })
+
+  const currentName = computed(
+    () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
+  )
+
+  const currentSrc = computed(() => {
+    const item = currentItem.value
+    if (!item) {
+      return ''
+    }
+    const playable = item.playableUrl ?? item.sourceUrl
+    return typeof playable === 'string' ? playable : ''
+  })
+
+  const presenceUsers = computed(() =>
+    buildPresenceUsers(presenceEntries.value, participantInfo.value, selfUid.value),
+  )
+
+  // Player overlay text for another viewer's live scrub, or null.
+  const seekPreviewText = computed<string | null>(() => {
+    const preview = seekPreview.value
+    if (!preview) {
+      return null
+    }
+    return `${preview.name} is seeking to ${formatMs(preview.targetMs)}`
+  })
+
+  const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value))
+  const roomRate = computed(() => playback.value?.playbackRate ?? 1)
+
+  function applyToPlayer(player: RoomPlayerApi | null): void {
+    const roomState = playback.value
+    if (!player || !roomState) {
+      return
+    }
+    const local = player.getLocalState()
+    if (!local) {
+      return
+    }
+    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
+    if (decision.actions.length > 0) {
+      player.applyActions(decision.actions)
+    }
+  }
+
+  function resetRoom(): void {
+    activeRoomId.value = null
+    snapshotItems.value = null
+    currentIndex.value = 0
+    playback.value = null
+    presenceCount.value = 0
+    presenceLines.value = []
+    presenceEntries.value = []
+    participantInfo.value = new Map()
+    clearSeekPreview()
+    seekerNames.value = new Map()
+    selfUid.value = null
+    fallbackItems.value = []
+  }
+
+  function clearSeekPreview(): void {
+    seekPreview.value = null
+    if (seekPreviewTimer !== null) {
+      window.clearTimeout(seekPreviewTimer)
+      seekPreviewTimer = null
+    }
+  }
+
+  // Show another viewer's scrub for 5 s from this update; each active
+  // preview re-arms the timer, an inactive one clears immediately.
+  function showSeekPreview(preview: ActiveSeekPreview): void {
+    if (seekPreviewTimer !== null) {
+      window.clearTimeout(seekPreviewTimer)
+    }
+    seekPreview.value = preview
+    seekPreviewTimer = window.setTimeout(() => {
+      seekPreviewTimer = null
+      seekPreview.value = null
+    }, SEEK_PREVIEW_DISPLAY_MS)
+  }
+  // Call when the page opens (or navigates to) a room: stale state from
+  // the previous room is dropped so mounts never share it.
+  function ensureRoom(roomId: string): void {
+    if (activeRoomId.value !== roomId) {
+      resetRoom()
+      activeRoomId.value = roomId
+    }
+  }
+
+  function setSelfUid(uid: string | null): void {
+    selfUid.value = uid
+  }
+
+  function setFallbackItems(items: PlaylistSnapshotItem[]): void {
+    fallbackItems.value = items
+  }
+
+  // room:snapshot carries its fields inside `payload` on the wire
+  // (PLAN §2.3); accept top-level fields too for forward compatibility.
+  // Returns the snapshot room id so the page can adopt a
+  // server-generated slug after a random create.
+  function onSnapshot(message: WireMessage): string | null {
+    const frame = unwrapPayload(message)
+    const items = parseSnapshotItems(frame)
+    snapshotItems.value = items
+    seekerNames.value = snapshotDisplayNames(frame)
+    participantInfo.value = readParticipants(frame)
+    const index = readCurrentIndex(frame)
+    if (index !== null && index < items.length) {
+      currentIndex.value = index
+    } else if (currentIndex.value >= items.length && items.length > 0) {
+      currentIndex.value = 0
+    }
+    const id = frame.roomId
+    return typeof id === 'string' && id !== '' ? id : null
+  }
+
+  function onControl(message: WireMessage, player: RoomPlayerApi | null): void {
+    const parsed = toRoomPlayback(message)
+    if (!parsed) {
+      return
+    }
+    playback.value = parsed
+    const items = snapshotItems.value ?? []
+    const byId = parsed.itemId !== null ? items.findIndex((item) => item.id === parsed.itemId) : -1
+    if (parsed.currentIndex !== null && parsed.currentIndex < items.length) {
+      currentIndex.value = parsed.currentIndex
+    } else if (byId >= 0) {
+      currentIndex.value = byId
+    }
+    const preview = toSeekPreview(message)
+    if (preview) {
+      // Only another viewer's fresh preview shows; our own echo and stale
+      // previews never reach the overlay.
+      if (isRemoteSeekActive(preview, selfUid.value)) {
+        const name =
+          (preview.userId !== null && seekerNames.value.get(preview.userId)) ||
+          preview.userId ||
+          'Someone'
+        showSeekPreview({ userId: preview.userId ?? '', name, targetMs: preview.targetMs })
+      }
+    } else {
+      // No active preview in this frame: an explicit `active: false`
+      // clears the overlay, other frames leave it to the 5 s timer.
+      const raw =
+        message.seekPreview !== null && typeof message.seekPreview === 'object'
+          ? (message.seekPreview as Record<string, unknown>)
+          : null
+      if (raw?.active === false) {
+        clearSeekPreview()
+      }
+    }
+    applyToPlayer(player)
+  }
+
+  function onPresence(message: WireMessage): void {
+    const batch = message as unknown as PresenceBatch
+    if (typeof batch.serverTimeMs === 'number') {
+      observeServerNowMs(batch.serverTimeMs)
+    }
+    const entries = batch.entries ?? []
+    presenceCount.value = entries.length
+    presenceEntries.value = entries
+    presenceLines.value = entries.map((entry) => presenceLine(entry, seekerNames.value))
+  }
+
+  function onPlayerReady(player: RoomPlayerApi | null): void {
+    applyToPlayer(player)
+  }
+
+  return {
+    activeRoomId,
+    snapshotItems,
+    currentIndex,
+    playback,
+    presenceCount,
+    presenceLines,
+    presenceEntries,
+    participantInfo,
+    seekPreview,
+    seekPreviewText,
+    seekerNames,
+    selfUid,
+    fallbackItems,
+    panelItems,
+    currentItem,
+    currentName,
+    currentSrc,
+    presenceUsers,
+    isHls,
+    roomRate,
+    applyToPlayer,
+    resetRoom,
+    ensureRoom,
+    setSelfUid,
+    setFallbackItems,
+    onSnapshot,
+    onControl,
+    onPresence,
+    onPlayerReady,
+  }
+})

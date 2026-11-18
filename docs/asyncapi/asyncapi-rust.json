@@ -1,0 +1,438 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "bakasync WebSocket API",
+    "version": "0.1.0",
+    "description": "Message flow for GET /api/ws (PLAN 2.3). HTTP stays in OpenAPI; this document covers WS only."
+  },
+  "servers": {
+    "homelab": {
+      "host": "127.0.0.1:3000",
+      "protocol": "ws",
+      "description": "Single-node homelab deploy. Use wss behind TLS."
+    }
+  },
+  "channels": {
+    "roomChannel": {
+      "address": "/api/ws"
+    }
+  },
+  "operations": {
+    "sendRoomJoin": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/roomChannel"
+      }
+    },
+    "receiveRoomSnapshot": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/roomChannel"
+      }
+    },
+    "receivePresenceBatch": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/roomChannel"
+      }
+    },
+    "receiveRoomError": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/roomChannel"
+      }
+    }
+  },
+  "components": {
+    "messages": {
+      "roomJoin": {
+        "name": "roomJoin",
+        "title": "roomJoin",
+        "summary": "room:join (C2S)",
+        "description": "Client-to-server room join / room creation request (PLAN §2.3).",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "properties": {
+            "avatarStyle": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Avatar style key."
+            },
+            "initialMediaUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Seed media URL for new rooms (stripped after join)."
+            },
+            "joinPassword": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Room join password, when the room has one."
+            },
+            "requestId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Client-supplied id used for `requestId` dedupe."
+            },
+            "roomId": {
+              "type": "string",
+              "description": "Room slug being joined (or claimed)."
+            },
+            "sessionKind": {
+              "$ref": "#/components/schemas/SessionKind"
+            },
+            "skipDefaultMedia": {
+              "type": "boolean",
+              "description": "Skip the daily-defaults seed for new rooms.",
+              "default": false
+            },
+            "sourceUserId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Sender identity, when present."
+            },
+            "type": {
+              "type": "string",
+              "const": "room:join"
+            },
+            "userId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Anonymous identity handle; absent for logged-in session-cookie users."
+            },
+            "userSecret": {
+              "type": "string",
+              "description": "Anonymous identity secret (server stores only a hash)."
+            },
+            "username": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Display name for anonymous users."
+            }
+          },
+          "required": [
+            "type",
+            "roomId",
+            "userSecret"
+          ],
+          "description": "Join a room / claim a new slug (C2S)."
+        }
+      },
+      "roomSnapshot": {
+        "name": "roomSnapshot",
+        "title": "roomSnapshot",
+        "summary": "room:snapshot (S2C)",
+        "description": "Server-to-client room structure snapshot (PLAN §2.3).",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "properties": {
+            "participants": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ParticipantView"
+              }
+            },
+            "playlist": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PlaylistItemView"
+              }
+            },
+            "requestId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Client-supplied id used for `requestId` dedupe."
+            },
+            "revision": {
+              "type": "integer",
+              "description": "Monotonic structure revision.",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "roomId": {
+              "type": "string"
+            },
+            "sourceUserId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Sender identity, when present."
+            },
+            "type": {
+              "type": "string",
+              "const": "room:snapshot"
+            }
+          },
+          "required": [
+            "type",
+            "roomId",
+            "revision",
+            "participants",
+            "playlist"
+          ],
+          "description": "Room structure snapshot (S2C)."
+        }
+      },
+      "presenceBatch": {
+        "name": "presenceBatch",
+        "title": "presenceBatch",
+        "summary": "presence:batch (S2C)",
+        "description": "Server-to-client per-user clock batch (PLAN §2.3).",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PresenceEntry"
+              }
+            },
+            "requestId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Client-supplied id used for `requestId` dedupe."
+            },
+            "roomId": {
+              "type": "string"
+            },
+            "serverTimeMs": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "sourceUserId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Sender identity, when present."
+            },
+            "type": {
+              "type": "string",
+              "const": "presence:batch"
+            }
+          },
+          "required": [
+            "type",
+            "roomId",
+            "serverTimeMs",
+            "entries"
+          ],
+          "description": "Per-user clock batch (S2C)."
+        }
+      },
+      "roomError": {
+        "name": "roomError",
+        "title": "roomError",
+        "summary": "room:error (S2C)",
+        "description": "Server-to-client room error: create_forbidden, slug_taken, playlist_limit (PLAN §2.3).",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Client-supplied id used for `requestId` dedupe."
+            },
+            "roomId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceUserId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Sender identity, when present."
+            },
+            "type": {
+              "type": "string",
+              "const": "room:error"
+            }
+          },
+          "required": [
+            "type",
+            "code",
+            "message"
+          ],
+          "description": "Room error (S2C)."
+        }
+      }
+    },
+    "schemas": {
+      "IngestStatus": {
+        "type": "string",
+        "description": "Resolve state of a playlist item.",
+        "enum": [
+          "ready",
+          "resolving",
+          "error"
+        ]
+      },
+      "ParticipantView": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoomRole"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "userId",
+          "role"
+        ],
+        "description": "One participant as seen in `room:snapshot`."
+      },
+      "PlaybackMode": {
+        "type": "string",
+        "description": "How a playlist item is delivered.",
+        "enum": [
+          "direct",
+          "relay"
+        ]
+      },
+      "PlaylistItemView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ingestStatus": {
+            "$ref": "#/components/schemas/IngestStatus"
+          },
+          "isLive": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "playbackMode": {
+            "$ref": "#/components/schemas/PlaybackMode"
+          },
+          "sourceKind": {
+            "$ref": "#/components/schemas/SourceKind"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sourceKind",
+          "playbackMode",
+          "ingestStatus"
+        ],
+        "description": "One playlist item as seen in `room:snapshot` (abridged for the spike)."
+      },
+      "PresenceEntry": {
+        "type": "object",
+        "properties": {
+          "currentTimeMs": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "loading": {
+            "type": "boolean",
+            "default": false
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "paused",
+          "currentTimeMs"
+        ],
+        "description": "One per-user clock entry in `presence:batch`."
+      },
+      "RoomRole": {
+        "type": "string",
+        "description": "Room role gating mutations (PLAN §2.4).",
+        "enum": [
+          "owner",
+          "moderator",
+          "guest"
+        ]
+      },
+      "SessionKind": {
+        "description": "Which surface a socket joined as (PLAN §2.3 `room:join`).",
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "Main room page.",
+            "const": "room"
+          },
+          {
+            "type": "string",
+            "description": "Display endpoint (`/player`).",
+            "const": "player"
+          },
+          {
+            "type": "string",
+            "description": "Phone remote (`/control`).",
+            "const": "control"
+          },
+          {
+            "type": "string",
+            "description": "Chromeless embed (`/embed`).",
+            "const": "embed"
+          }
+        ]
+      },
+      "SourceKind": {
+        "type": "string",
+        "description": "Source of a playlist item's bytes (PLAN §2.4).",
+        "enum": [
+          "remote_url",
+          "local_file"
+        ]
+      }
+    }
+  }
+}

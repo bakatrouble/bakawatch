@@ -1,0 +1,274 @@
+//! `GET /api/ws` upgrade handler and the per-socket loop.
+//!
+//! Each socket runs two tasks: a forwarder (this module) that reads inbound
+//! frames, heartbeat ticks, room-scoped fan-out events, and the drain signal,
+//! and a writer that owns the sink and drains a bounded mpsc queue into TCP.
+//! Producers use `try_send` only, so a slow peer fills the 64-slot queue and
+//! is dropped with close code 1013 instead of blocking the server.
+
+use axum::{
+    body::Bytes,
+    extract::{
+        State,
+        ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
+    },
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use futures_util::{SinkExt, StreamExt};
+use std::time::{Duration, Instant};
+use tokio::sync::{mpsc, oneshot};
+use tower_sessions::Session;
+
+use super::{
+    MaybeSession, RequestIdDedupe, WsState, clock_message,
+    heartbeat::HeartbeatConfig,
+    inbound::{SocketState, dispatch_inbound_envelope},
+    now_ms,
+    queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
+};
+
+/// Close code when the per-socket outbound queue overflows (try again later).
+pub const CLOSE_QUEUE_FULL: u16 = 1013;
+/// Close code when the server is draining (service restart).
+pub const CLOSE_DRAINING: u16 = 1012;
+/// Close code after a pong timeout (endpoint going away).
+pub const CLOSE_PONG_TIMEOUT: u16 = 1001;
+
+/// Time spent waiting for the peer's close reply during the closing
+/// handshake before dropping the socket anyway.
+pub const CLOSE_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Per-socket tuning. Passed by value so tests can shrink the heartbeat.
+#[derive(Clone, Debug)]
+pub struct SocketConfig {
+    /// Ping interval and pong timeout.
+    pub heartbeat: HeartbeatConfig,
+    /// Outbound queue slots (PLAN §2.2: 64).
+    pub outbound_cap: usize,
+    /// Remembered `requestId`s per socket.
+    pub dedupe_cap: usize,
+}
+
+impl Default for SocketConfig {
+    fn default() -> Self {
+        Self {
+            heartbeat: HeartbeatConfig::default(),
+            outbound_cap: OUTBOUND_QUEUE_CAP,
+            dedupe_cap: RECENT_REQUEST_IDS_CAP,
+        }
+    }
+}
+
+fn close_frame(code: u16, reason: &'static str) -> CloseFrame {
+    CloseFrame {
+        code,
+        reason: reason.into(),
+    }
+}
+
+/// Upgrade `GET /api/ws`. Rejects with 503 while the server is draining.
+///
+/// `session` is empty without the session layer (tests, or a server started
+/// without Valkey): those sockets join anonymously only.
+pub async fn ws_handler(
+    State(state): State<WsState>,
+    MaybeSession(session): MaybeSession,
+    ws: WebSocketUpgrade,
+) -> Response {
+    if state.is_draining() {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    ws.on_upgrade(move |socket| handle_socket(socket, state, session))
+}
+
+/// Run one socket until it closes, times out, overflows, drains, or its
+/// room is deleted.
+///
+/// The writer task owns the sink; this task ends by sending the final close
+/// reason through a oneshot and dropping the queue sender, after which the
+/// writer emits the close frame and closes the socket.
+pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Session>) {
+    let config = state.socket_config().clone();
+    let (mut sink, mut stream) = socket.split();
+    let (out_tx, mut out_rx) = mpsc::channel::<Message>(config.outbound_cap.max(1));
+    let mut fanout_rx = state.subscribe();
+    let mut shutdown_rx = state.shutdown_watcher();
+    let mut dedupe = RequestIdDedupe::new(config.dedupe_cap);
+    let (close_tx, close_rx) = oneshot::channel::<CloseFrame>();
+    let mut sock = SocketState::new(state.registry().alloc_socket());
+
+    let writer = tokio::spawn(async move {
+        while let Some(msg) = out_rx.recv().await {
+            if sink.send(msg).await.is_err() {
+                return;
+            }
+        }
+        let frame = close_rx.await.unwrap_or_else(|_| close_frame(1000, "bye"));
+        // Exactly one close frame. A second `sink.close()` raced with the
+        // peer's close reply and produced TCP RSTs that discarded this frame.
+        // The sink is dropped here; the forwarder below completes the
+        // closing handshake before dropping the stream.
+        let _ = sink.send(Message::Close(Some(frame))).await;
+    });
+
+    let mut ticker = tokio::time::interval(config.heartbeat.ping_interval);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last_pong = Instant::now();
+    let mut last_ping_at: Option<Instant> = None;
+
+    let (reason, wait_for_reply) = loop {
+        tokio::select! {
+            message = stream.next() => {
+                let Some(message) = message else {
+                    // Peer is gone; no reply to wait for.
+                    break (close_frame(1000, "bye"), false);
+                };
+                match message {
+                    Ok(Message::Text(text)) => {
+                        if let Ok(envelope) =
+                            serde_json::from_str::<super::InboundEnvelope>(&text)
+                        {
+                            let fresh = match envelope.request_id.clone() {
+                                Some(id) => dedupe.insert(id),
+                                None => true,
+                            };
+                            // Duplicate requestIds are silently ignored: no
+                            // ack, no dispatch. Kept simple per T08; no cached
+                            // ack is stored.
+                            if fresh && !dispatch_inbound_envelope(
+                                &state, &out_tx, &mut sock, &session, envelope,
+                            )
+                            .await
+                            {
+                                break (
+                                    close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                    true,
+                                );
+                            }
+                        }
+                        // Unparsable frames are ignored; nothing is echoed.
+                    }
+                    Ok(Message::Binary(data)) => {
+                        // G03 fast path: binary chunk frame for the parked
+                        // provider read. Malformed frames are dropped inside
+                        // the handler (documented in relay); only a full
+                        // outbound queue closes the socket.
+                        if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data).await
+                        {
+                            break (
+                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                true,
+                            );
+                        }
+                    }
+                    Ok(Message::Ping(data)) => {
+                        if out_tx.try_send(Message::Pong(data)).is_err() {
+                            break (
+                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                true,
+                            );
+                        }
+                    }
+                    Ok(Message::Pong(_)) => {
+                        last_pong = Instant::now();
+                        let rtt_ms = last_ping_at
+                            .map(|t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64)
+                            .unwrap_or(0);
+                        let clock = Message::Text(
+                            clock_message(now_ms(), rtt_ms).into(),
+                        );
+                        if out_tx.try_send(clock).is_err() {
+                            break (
+                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                true,
+                            );
+                        }
+                    }
+                    Ok(Message::Close(_)) => {
+                        // Peer initiated the close; our reply completes it.
+                        break (close_frame(1000, "bye"), false);
+                    }
+                    Err(_) => {
+                        // Transport is dead; no reply to wait for.
+                        break (close_frame(1000, "bye"), false);
+                    }
+                }
+            }
+            _ = ticker.tick() => {
+                if last_pong.elapsed() > config.heartbeat.pong_timeout {
+                    break (close_frame(CLOSE_PONG_TIMEOUT, "pong timeout"), true);
+                }
+                last_ping_at = Some(Instant::now());
+                if out_tx
+                    .try_send(Message::Ping(Bytes::from_static(b"bakasync")))
+                    .is_err()
+                {
+                    break (close_frame(CLOSE_QUEUE_FULL, "outbound queue full"), true);
+                }
+            }
+            event = fanout_rx.recv() => {
+                match event {
+                    Ok(event) => {
+                        // Room-filtered fan-out: broadcast events reach every
+                        // socket, room events only their members (PLAN §1),
+                        // and targeted events only the target user's sockets.
+                        if !event.delivers_to(&sock.rooms, sock.user_id.as_deref()) {
+                            continue;
+                        }
+                        if event.value["type"] == "room:deleted" {
+                            // The room is gone (T25 owns the deletion); the
+                            // message above is the last frame this socket sends.
+                            if out_tx
+                                .try_send(Message::Text(event.value.to_string().into()))
+                                .is_err()
+                            {
+                                break (
+                                    close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                    true,
+                                );
+                            }
+                            break (close_frame(1000, "room deleted"), true);
+                        }
+                        let text = Message::Text(event.value.to_string().into());
+                        if out_tx.try_send(text).is_err() {
+                            break (
+                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                true,
+                            );
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                        break (close_frame(1000, "bye"), true);
+                    }
+                }
+            }
+            _ = shutdown_rx.changed() => {
+                break (close_frame(CLOSE_DRAINING, "server draining"), true);
+            }
+        }
+        if state.is_draining() {
+            break (close_frame(CLOSE_DRAINING, "server draining"), true);
+        }
+    };
+
+    state.registry().leave_all(sock.id).await;
+    let _ = close_tx.send(reason);
+    drop(out_tx);
+    let _ = writer.await;
+    if wait_for_reply {
+        // Complete the closing handshake (RFC 6455 section 7.1.1): read until
+        // the peer's close reply so no unread data remains when the socket is
+        // dropped. Dropping with unread data makes the kernel send RST, which
+        // can discard our queued Close frame before the peer reads it.
+        let _ = tokio::time::timeout(CLOSE_HANDSHAKE_TIMEOUT, async {
+            while let Some(message) = stream.next().await {
+                if matches!(message, Ok(Message::Close(_)) | Err(_)) {
+                    break;
+                }
+            }
+        })
+        .await;
+    }
+}

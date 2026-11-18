@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Change the playback rate (T11). Out-of-range rates are rejected.",
+  "properties": {
+    "playbackRate": {
+      "description": "New rate, `0.25..=3.0`.",
+      "format": "double",
+      "type": "number"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "playback:rate",
+      "description": "Message name, fixed to `playback:rate`."
+    }
+  },
+  "required": [
+    "type",
+    "playbackRate"
+  ],
+  "title": "playback:rate envelope (C2S)",
+  "type": "object"
+}

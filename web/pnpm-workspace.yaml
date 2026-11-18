@@ -1,0 +1,7 @@
+allowBuilds:
+  core-js: true
+  vue-demi: true
+minimumReleaseAgeExclude:
+  - "@lucide/vue@1.74.0"
+  - "@tanstack/query-core@5.108.0"
+  - "@tanstack/vue-query@5.108.0"

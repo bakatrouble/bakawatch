@@ -1,0 +1,103 @@
+// Shared registration form: local registration + OIDC button. Used by the // /register page and
+inside AuthModal. On success the parent decides what // happens next (page navigates, modal closes);
+the session refresh lives here.
+<script setup lang="ts">
+  import * as v from 'valibot'
+  import { computed, ref } from 'vue'
+  import { Button as UiButton } from '@/components/ui/button'
+  import { Input as UiInput } from '@/components/ui/input'
+  import { api } from '../api'
+  import { useRegisterMutation } from '../api/mutations'
+  import { useSession } from '../composables/useSession'
+  import { PASSWORD_MIN_LENGTH } from '../constants'
+
+  const props = defineProps<{ idPrefix?: string }>()
+
+  const emit = defineEmits<(e: 'success') => void>()
+
+  const { fetchMe } = useSession()
+  const registerMutation = useRegisterMutation()
+
+  const username = ref('')
+  const password = ref('')
+  const busy = ref(false)
+  const error = ref('')
+
+  const usernameId = computed(() => `${props.idPrefix ?? 'register'}-username`)
+  const passwordId = computed(() => `${props.idPrefix ?? 'register'}-password`)
+
+  const schema = v.object({
+    username: v.pipe(
+      v.string(),
+      v.minLength(3, 'Username needs 3–32 characters.'),
+      v.maxLength(32, 'Username needs 3–32 characters.'),
+      v.regex(/^[a-zA-Z0-9_.-]+$/, 'Username may use letters, digits, _ . -.'),
+    ),
+    password: v.pipe(
+      v.string(),
+      v.minLength(PASSWORD_MIN_LENGTH, `Password needs ${PASSWORD_MIN_LENGTH}+ characters.`),
+    ),
+  })
+
+  function onOidc(): void {
+    api.auth.startOidcLogin()
+  }
+
+  async function onSubmit(): Promise<void> {
+    const parsed = v.safeParse(schema, { username: username.value, password: password.value })
+    if (!parsed.success) {
+      error.value = parsed.issues.map((i) => i.message).join(' ')
+      return
+    }
+    busy.value = true
+    error.value = ''
+    try {
+      await registerMutation.mutateAsync(parsed.output)
+      await fetchMe()
+      emit('success')
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Registration failed.'
+    } finally {
+      busy.value = false
+    }
+  }
+</script>
+
+<template>
+  <div>
+    <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
+      <label class="flex flex-col gap-1.5 text-sm font-medium" :for="usernameId">
+        Username (3–32 chars, letters/digits/_ . -)
+        <ui-input
+          v-model="username"
+          class="rounded-xl border-border bg-black/40"
+          :id="usernameId"
+          type="text"
+          autocomplete="username"
+        />
+      </label>
+      <label class="flex flex-col gap-1.5 text-sm font-medium" :for="passwordId">
+        Password (min {{ PASSWORD_MIN_LENGTH }} chars)
+        <ui-input
+          v-model="password"
+          class="rounded-xl border-border bg-black/40"
+          :id="passwordId"
+          type="password"
+          autocomplete="new-password"
+        />
+      </label>
+      <ui-button class="mt-1 w-full" type="submit" :disabled="busy">
+        {{ busy ? 'Registering…' : 'Register' }}
+      </ui-button>
+    </form>
+    <p v-if="error !== ''" class="mt-3 text-center text-sm text-red-400">{{ error }}</p>
+    <div class="my-4 flex items-center gap-2 text-xs text-muted-foreground">
+      <span class="h-px flex-1 bg-border" />
+      or
+      <span class="h-px flex-1 bg-border" />
+    </div>
+    <ui-button class="w-full" variant="secondary" type="button" :disabled="busy" @click="onOidc">
+      Continue with OIDC
+    </ui-button>
+  </div>
+</template>

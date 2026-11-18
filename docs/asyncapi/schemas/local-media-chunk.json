@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Provider answer to a parked `local-media:read` (L01).\n\nJSON form carries base64 `data` (or `error`); the binary fast path\n(`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or\nunknown `requestId`s are dropped silently. The inline `requestId` doubles\nas the envelope dedupe id.",
+  "properties": {
+    "data": {
+      "description": "Raw bytes, base64-encoded (JSON form only).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "error": {
+      "description": "Provider failure message for this request (JSON form only).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "localMediaId": {
+      "description": "Media the bytes belong to (JSON form only).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Parked read this answers; doubles as the `requestId` dedupe id.",
+      "type": "string"
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "local-media:chunk",
+      "description": "Message name, fixed to `local-media:chunk`."
+    }
+  },
+  "required": [
+    "type",
+    "requestId"
+  ],
+  "title": "local-media:chunk envelope (C2S)",
+  "type": "object"
+}

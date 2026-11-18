@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Server-to-client room error (PLAN §2.3).\n\nCodes include `invalid_payload`, `unauthorized`, `rate_limited`,\n`room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,\n`confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`,\n`playlist_limit`, `ssrf_blocked`, `resolve_failed`,\n`cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on\n`rate_limited` only.",
+  "properties": {
+    "payload": {
+      "description": "`{code, message?, retryAfterMs?, roomId?}`."
+    },
+    "type": {
+      "const": "room:error",
+      "description": "Message name, fixed to `room:error`."
+    }
+  },
+  "required": [
+    "type",
+    "payload"
+  ],
+  "title": "room:error envelope (S2C)",
+  "type": "object"
+}

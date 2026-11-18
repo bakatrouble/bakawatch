@@ -1,0 +1,283 @@
+use std::net::SocketAddr;
+
+use clap::Parser;
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+use bakasync::config::{AdminCommand, Cli, Commands, ServeConfig};
+
+#[tokio::main]
+async fn main() {
+    // Load `.env` before parsing configuration (no-op when the file is absent).
+    let _ = dotenvy::dotenv();
+
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "bakasync=info,tower_http=info".into()),
+        )
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+
+    // clap exits non-zero itself on parse errors (exit code 2).
+    let cli = Cli::parse();
+    let Cli { command, serve } = cli;
+    match command {
+        Some(Commands::Admin { cmd }) => {
+            let AdminCommand::Create { username } = cmd;
+            run_admin_create(username, serve).await;
+        }
+        Some(Commands::Serve(cfg)) => run_serve(*cfg).await,
+        // No subcommand means `serve`.
+        None => run_serve(serve).await,
+    }
+}
+
+/// `admin create`: promote an existing account to site admin, or create
+/// one. Exit 0 on success, 1 on config/store errors, 2 on usage errors.
+/// Prints one result line; the password never appears in output.
+async fn run_admin_create(username: String, serve: ServeConfig) {
+    use std::io::IsTerminal as _;
+
+    use bakasync::auth::local::validate_username;
+    use bakasync::cli::admin::{
+        AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin,
+    };
+
+    // Usage is checked before touching config or the store.
+    if let Err(err) = validate_username(&username) {
+        eprintln!("admin create: invalid username: {err}");
+        std::process::exit(2);
+    }
+    let url = serve
+        .valkey_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| {
+            eprintln!("admin create: VALKEY_URL is required");
+            std::process::exit(1);
+        });
+    // `Store::connect` re-checks the scheme; a bad URL is a config error.
+    let store = match bakasync::store::Store::connect(url).await {
+        Ok(store) => store,
+        Err(err) => {
+            eprintln!("admin create: valkey connect failed: {err}");
+            std::process::exit(1);
+        }
+    };
+
+    struct StdinLine;
+    impl bakasync::cli::admin::PasswordReader for StdinLine {
+        fn read_password(&self) -> Result<String, bakasync::cli::admin::AdminError> {
+            read_password_stdin()
+        }
+    }
+
+    // A non-terminal stdin means piped input for automation: one password
+    // line, no second prompt. A terminal gets the no-echo double prompt.
+    let outcome = if std::io::stdin().is_terminal() {
+        ensure_admin(
+            &store,
+            &TerminalTwicePrompt,
+            &username,
+            serve.password_min_length,
+        )
+        .await
+    } else {
+        ensure_admin(&store, &StdinLine, &username, serve.password_min_length).await
+    };
+    match outcome {
+        Ok(AdminOutcome::Promoted) => println!("admin {username}: promoted to admin"),
+        Ok(AdminOutcome::Created) => println!("admin {username}: created as admin"),
+        Err(err) => {
+            eprintln!("admin create: {}", err.message());
+            std::process::exit(err.exit_code());
+        }
+    }
+}
+
+async fn run_serve(mut config: ServeConfig) {
+    config.normalize();
+    if let Err(err) = config.validate() {
+        tracing::error!("invalid configuration: {err}");
+        std::process::exit(1);
+    }
+    tracing::info!("config: {}", config.summary());
+
+    let ws_state = bakasync::ws::WsState::new().with_serve_config(config.clone());
+    // Best-effort Valkey handle for /api/health and /api/ready: a failed
+    // connect logs and degrades (probes report Valkey down) instead of
+    // refusing to start. The URL itself is required (validated above).
+    let store = match &config.valkey_url {
+        Some(url) => match bakasync::store::Store::connect(url).await {
+            Ok(store) => Some(store),
+            Err(err) => {
+                tracing::warn!("valkey unavailable at startup ({err}); probes will report down");
+                None
+            }
+        },
+        None => None,
+    };
+    // WS room backend: live Valkey when available, fail-closed otherwise
+    // (joins answer `room:error` internal until a store exists).
+    let ws_state = ws_state.with_backend(match store.clone() {
+        Some(store) => bakasync::ws::RoomBackend::live(store),
+        None => bakasync::ws::RoomBackend::disabled(),
+    });
+    // Rate-limit rejection counters (N04): shared by the limited routes
+    // (which count each 429) and /api/health (which snapshots them).
+    let rate_metrics = bakasync::ratelimit::RateLimitMetrics::new();
+    // yt-dlp handle, built once (N04): the media resolver and /api/health
+    // share this handle, so the health statistics block is live. Without it
+    // the media-check route stays unmounted and health reports null.
+    let ytdlp = match bakasync::media::ytdlp::YtDlp::build(
+        &bakasync::media::ytdlp::YtDlpConfig::from_serve(&config),
+    )
+    .await
+    {
+        Ok(handle) => Some(handle),
+        Err(err) => {
+            tracing::warn!("media check disabled: yt-dlp unavailable ({err})");
+            None
+        }
+    };
+    // yt-dlp resolve-lease reclaim (N05, PLAN §4): re-queue abandoned
+    // resolves on `media:ytdlp:pending-resolves` every
+    // `derivedResolveReclaimIntervalMs`. Only with live Valkey: the fake and
+    // disabled backends hold no leases.
+    if let Some(live) = store.clone() {
+        {
+            let serve_cfg = config.clone();
+            let interval = bakasync::realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
+            let leases = live.clone();
+            bakasync::media::ytdlp::spawn_reclaim_task(
+                live,
+                interval,
+                move |room_id: String, item_id: String| {
+                    let store = leases.clone();
+                    let serve = serve_cfg.clone();
+                    async move {
+                        bakasync::realtime::playlist_reclaim::handle_abandoned_resolve_live(
+                            &store, &serve, room_id, item_id,
+                        )
+                        .await
+                    }
+                },
+            );
+        }
+    }
+    let health_state =
+        bakasync::routes::HealthState::live(store.clone(), ws_state.clone(), ytdlp.clone())
+            .with_rate_metrics(rate_metrics.clone());
+    let mut app = bakasync::routes::health::router(health_state)
+        .merge(bakasync::openapi::router())
+        .merge(bakasync::ws::router(ws_state.clone()));
+    // Media proxy (T20): needs Valkey for its 7 d sliding token keys. Without
+    // a store the route stays unmounted and token fetches 404 at the router.
+    // (Cloned: the auth mount below needs the handle too.)
+    match store.clone() {
+        Some(store) => {
+            match bakasync::routes::proxy::router_with_metrics(store, &config, rate_metrics.clone())
+            {
+                Ok(proxy) => {
+                    app = app.merge(proxy);
+                }
+                Err(err) => {
+                    tracing::error!("media proxy disabled: {err}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        None => tracing::warn!("media proxy disabled: valkey unavailable at startup"),
+    };
+    // Local upload (T22): always 410; the provider browser holds the File.
+    app = app.merge(bakasync::routes::local::router());
+    // Media check (T22): SSRF-gated playability probe, 10/min per IP. The
+    // check path never mints proxy tokens. Needs yt-dlp for non-native
+    // URLs; without the shared handle the route stays unmounted (health
+    // still reports the outage). (Built above and shared with /api/health.)
+    // A missing handle was already warned about at build time.
+    if let Some(handle) = ytdlp {
+        match bakasync::routes::media_check::production_router_with_metrics(
+            &config,
+            handle,
+            rate_metrics.clone(),
+        ) {
+            Ok(check) => {
+                app = app.merge(check);
+            }
+            Err(err) => {
+                tracing::error!("media check disabled: {err}");
+                std::process::exit(1);
+            }
+        }
+    }
+    // Valkey. Without a store the routes stay unmounted (health still
+    // reports the outage).
+    match store {
+        Some(store) => {
+            let session_layer =
+                bakasync::auth::sessions::session_layer(&store, config.public_domain.as_deref());
+            let auth_state =
+                bakasync::auth::routes::AuthState::new(store.clone(), (&config).into());
+            let me_state = bakasync::routes::me::MeState::new(store.clone(), (&config).into());
+            let my_rooms_state = bakasync::routes::my_rooms::MyRoomsState::new(store.clone());
+            let password_state = bakasync::auth::account_routes::PasswordState::new(
+                store.clone(),
+                bakasync::auth::sessions::ValkeySessionStore::new(store.clone()),
+                (&config).into(),
+            );
+            let oidc_state =
+                bakasync::auth::oidc_routes::OidcState::new(store.clone(), (&config).into());
+            let rooms_state =
+                bakasync::routes::rooms::RoomsState::new(store.clone(), store.clone())
+                    .with_ws(ws_state.clone());
+            let admin_state = bakasync::routes::admin::AdminState::new(
+                store.clone(),
+                bakasync::auth::sessions::ValkeySessionStore::new(store.clone()),
+            );
+            // Local-file range route (L01): needs the store for caps, meta,
+            // and blocks; fan-out + pending + providers come from WS state.
+            if let Some(local_range) =
+                bakasync::routes::local_range::LocalRangeState::live(&ws_state)
+            {
+                app = app.merge(bakasync::routes::local_range::router(local_range.clone()));
+                app = app.merge(bakasync::routes::local_hls::router(local_range));
+            }
+            app = app
+                .merge(bakasync::auth::routes::router(auth_state))
+                .merge(bakasync::routes::me::router(me_state))
+                .merge(bakasync::routes::my_rooms::router(my_rooms_state))
+                .merge(bakasync::auth::account_routes::router(password_state))
+                .merge(bakasync::auth::oidc_routes::router(oidc_state))
+                .merge(bakasync::routes::rooms::router(rooms_state))
+                .merge(bakasync::routes::admin::router(admin_state.clone()))
+                .merge(bakasync::routes::admin_rooms::router(admin_state))
+                .layer(session_layer);
+        }
+        None => tracing::warn!("auth routes disabled: valkey unavailable at startup"),
+    };
+    // Web frontend (SPA): merged LAST so every API route above keeps
+    // priority. Release serves the embedded `web/dist` bundle; debug
+    // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
+    // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
+    app = app.merge(bakasync::web::spa_router());
+    let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
+    tracing::info!(%addr, "listening");
+
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .expect("bind listener");
+    // `into_make_service_with_connect_info` feeds the peer address to the
+    // rate-limit extractors and to the local-file IP bind (fail-closed when
+    // absent, so production must provide it).
+    let svc = app.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, svc)
+        .with_graceful_shutdown(async move {
+            let _ = tokio::signal::ctrl_c().await;
+            // Drain-aware: every socket closes with a close frame (PLAN §2.2).
+            ws_state.drain();
+        })
+        .await
+        .expect("serve");
+}

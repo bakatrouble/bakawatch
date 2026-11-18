@@ -1,0 +1,377 @@
+//! Account password add/change end-to-end (A05):
+//! `POST /api/account/password`.
+//!
+//! HTTP tests run against [`FakeAccountStore`] plus a real
+//! `SessionManagerLayer` over [`MemoryStore`]. Sessions are created
+//! directly (register + [`login_session`] + save) and passed as cookies,
+//! so the OIDC-only case (no password to log in with) is covered too. The
+//! ignored live-Valkey test needs a real Valkey:
+//! `VALKEY_TEST_URL=redis://127.0.0.1:<free port>`, e.g. with
+//! `docker run -d --rm -p 127.0.0.1:<free port>:6379 valkey/valkey:9.1-alpine`
+//! (then `docker stop <id>`).
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use tower::ServiceExt as _;
+use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
+
+use bakasync::auth::account_routes::{PasswordState, router};
+use bakasync::auth::accounts::{
+    AccountStore as _, FakeAccountStore, RegisterOutcome, register_account,
+};
+use bakasync::auth::local;
+use bakasync::auth::routes::AuthConfig;
+use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+
+const OLD_PASSWORD: &str = "old-password-xyz";
+const NEW_PASSWORD: &str = "brand-new-password-1";
+
+fn config() -> AuthConfig {
+    AuthConfig {
+        local_auth_enabled: true,
+        password_min_length: 12,
+    }
+}
+
+fn test_app(backend: FakeAccountStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
+    let layer = SessionManagerLayer::new(sessions.clone())
+        .with_name(SESSION_COOKIE_NAME)
+        .with_http_only(true)
+        .with_same_site(SameSite::Lax)
+        .with_secure(false);
+    router(PasswordState::new(backend, sessions.clone(), config)).layer(layer)
+}
+
+async fn post(
+    app: axum::Router,
+    body: serde_json::Value,
+    cookie: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri("/api/account/password")
+        .header("content-type", "application/json");
+    if let Some(cookie) = cookie {
+        builder = builder.header("cookie", cookie);
+    }
+    let response = app
+        .oneshot(builder.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    let json = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    (status, json)
+}
+
+/// Register `username` with `password_hash` (empty for OIDC-only) and
+/// return a saved, tracked session cookie plus the uid.
+async fn logged_in_cookie(
+    backend: &FakeAccountStore,
+    sessions: &MemoryStore,
+    username: &str,
+    password_hash: &str,
+) -> (String, String) {
+    logged_in_cookie_for_uid(
+        backend,
+        sessions,
+        &match register_account(backend, username, password_hash)
+            .await
+            .unwrap()
+        {
+            RegisterOutcome::Created { uid } => uid,
+            RegisterOutcome::NameTaken => panic!("fresh name taken"),
+        },
+    )
+    .await
+}
+
+/// A saved, tracked session cookie for an existing uid.
+async fn logged_in_cookie_for_uid(
+    backend: &FakeAccountStore,
+    sessions: &MemoryStore,
+    uid: &str,
+) -> (String, String) {
+    let session = test_session(sessions.clone());
+    login_session(&session, uid).await.unwrap();
+    session.save().await.unwrap();
+    let sid = session.id().expect("cycle_id assigns an id").to_string();
+    backend.track_session(uid, &sid);
+    (format!("{SESSION_COOKIE_NAME}={sid}"), uid.to_owned())
+}
+
+#[tokio::test]
+async fn no_session_gives_401() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let (status, body) = post(
+        test_app(backend, &sessions, config()),
+        serde_json::json!({ "newPassword": NEW_PASSWORD }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["error"], serde_json::json!("unauthenticated"));
+}
+
+#[tokio::test]
+async fn disabled_account_gives_401() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Dave", "").await;
+    backend.set_disabled(&uid, true);
+    let (status, body) = post(
+        test_app(backend, &sessions, config()),
+        serde_json::json!({ "newPassword": NEW_PASSWORD }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["error"], serde_json::json!("unauthenticated"));
+}
+
+#[tokio::test]
+async fn oidc_only_user_adds_password_without_current() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Oidc", "").await;
+    let (status, body) = post(
+        test_app(backend.clone(), &sessions, config()),
+        serde_json::json!({ "newPassword": NEW_PASSWORD }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    assert_eq!(body, serde_json::Value::Null);
+    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(NEW_PASSWORD, &row.password_hash));
+    assert!(!local::verify_password(OLD_PASSWORD, &row.password_hash));
+}
+
+#[tokio::test]
+async fn local_user_without_current_gets_400() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let old_hash = local::hash_password(OLD_PASSWORD);
+    let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Carol", &old_hash).await;
+    let (status, body) = post(
+        test_app(backend.clone(), &sessions, config()),
+        serde_json::json!({ "newPassword": NEW_PASSWORD }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        body["error"],
+        serde_json::json!("current_password_required")
+    );
+    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    assert_eq!(row.password_hash, old_hash, "hash unchanged");
+}
+
+#[tokio::test]
+async fn wrong_current_gets_403() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let old_hash = local::hash_password(OLD_PASSWORD);
+    let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Erin", &old_hash).await;
+    let (status, body) = post(
+        test_app(backend.clone(), &sessions, config()),
+        serde_json::json!({ "currentPassword": "not-the-password", "newPassword": NEW_PASSWORD }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"], serde_json::json!("invalid_current_password"));
+    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(OLD_PASSWORD, &row.password_hash));
+    assert!(!local::verify_password(NEW_PASSWORD, &row.password_hash));
+}
+
+#[tokio::test]
+async fn short_new_password_gets_400() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let old_hash = local::hash_password(OLD_PASSWORD);
+    let (cookie, _) = logged_in_cookie(&backend, &sessions, "Frank", &old_hash).await;
+    let (status, body) = post(
+        test_app(backend, &sessions, config()),
+        serde_json::json!({ "currentPassword": OLD_PASSWORD, "newPassword": "short" }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], serde_json::json!("password_too_short"));
+}
+
+#[tokio::test]
+async fn configured_minimum_below_floor_still_enforces_8() {
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let old_hash = local::hash_password(OLD_PASSWORD);
+    let (cookie, _) = logged_in_cookie(&backend, &sessions, "Gail", &old_hash).await;
+    let low = AuthConfig {
+        local_auth_enabled: true,
+        password_min_length: 3,
+    };
+    // 7 chars: passes the configured 3 but not the floor of 8.
+    let (status, body) = post(
+        test_app(backend, &sessions, low),
+        serde_json::json!({ "currentPassword": OLD_PASSWORD, "newPassword": "1234567" }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], serde_json::json!("password_too_short"));
+}
+
+#[tokio::test]
+async fn success_revokes_other_sessions_and_keeps_current() {
+    use tower_sessions::session::Id;
+
+    let backend = FakeAccountStore::default();
+    let sessions = MemoryStore::default();
+    let old_hash = local::hash_password(OLD_PASSWORD);
+    let uid = match register_account(&backend, "Heidi", &old_hash)
+        .await
+        .unwrap()
+    {
+        RegisterOutcome::Created { uid } => uid,
+        RegisterOutcome::NameTaken => panic!("fresh name taken"),
+    };
+    let (current_cookie, _) = logged_in_cookie_for_uid(&backend, &sessions, &uid).await;
+    let (other_cookie_a, _) = logged_in_cookie_for_uid(&backend, &sessions, &uid).await;
+    let (other_cookie_b, _) = logged_in_cookie_for_uid(&backend, &sessions, &uid).await;
+    let sid_of = |cookie: &str| {
+        cookie
+            .split_once('=')
+            .expect("name=value cookie")
+            .1
+            .parse::<Id>()
+            .expect("session id parses")
+    };
+    let current_sid = sid_of(&current_cookie);
+
+    let (status, _) = post(
+        test_app(backend.clone(), &sessions, config()),
+        serde_json::json!({ "currentPassword": OLD_PASSWORD, "newPassword": NEW_PASSWORD }),
+        Some(&current_cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    // Other records are gone from the session store; the current one
+    // survives, and the index holds only it.
+    assert!(sessions.load(&current_sid).await.unwrap().is_some());
+    for cookie in [&other_cookie_a, &other_cookie_b] {
+        let sid = sid_of(cookie);
+        assert!(
+            sessions.load(&sid).await.unwrap().is_none(),
+            "revoked: {sid}"
+        );
+    }
+    assert_eq!(backend.session_ids(&uid), [current_sid.to_string()]);
+
+    // The new hash verifies and the old one does not.
+    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(NEW_PASSWORD, &row.password_hash));
+    assert!(!local::verify_password(OLD_PASSWORD, &row.password_hash));
+
+    // The surviving session still authenticates (index + record agree).
+    let (status, _) = post(
+        test_app(backend.clone(), &sessions, config()),
+        serde_json::json!({ "currentPassword": NEW_PASSWORD, "newPassword": "another-new-pw-2" }),
+        Some(&current_cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(
+        "another-new-pw-2",
+        &row.password_hash
+    ));
+}
+
+/// Revocation against live Valkey, including the `user:{uid}:sessions`
+/// index writes in `ValkeySessionStore::save`. Ignored by default; run with
+/// `VALKEY_TEST_URL=redis://127.0.0.1:<free port> cargo test -- --ignored`.
+#[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
+#[tokio::test]
+async fn live_valkey_revoke_keeps_current_session() {
+    use bakasync::auth::sessions::{ValkeySessionStore, session_layer};
+
+    let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
+    let store = bakasync::store::Store::connect(&url)
+        .await
+        .expect("connect to Valkey");
+    let sessions = ValkeySessionStore::new(store.clone());
+    let app = router(PasswordState::new(store.clone(), sessions, config()))
+        .layer(session_layer(&store, Some("sync.example.com")));
+
+    // OIDC-only row: empty hash, no local login possible.
+    let uid = bakasync::auth::accounts::new_uid();
+    let (name_key, user_key, identities_key) =
+        bakasync::auth::accounts::account_keys("a05live", &uid);
+    store.hset(&user_key, "username", "a05live").await.unwrap();
+    store.hset(&user_key, "password_hash", "").await.unwrap();
+    store.hset(&user_key, "site_role", "user").await.unwrap();
+    store.hset(&user_key, "disabled", "false").await.unwrap();
+    let index_key = bakasync::auth::sessions::user_sessions_key(&uid);
+
+    // Two sessions through the real store: save() also writes the index.
+    let sessions_handle = ValkeySessionStore::new(store.clone());
+    let mut sids = Vec::new();
+    for _ in 0..2 {
+        let session = test_session(sessions_handle.clone());
+        login_session(&session, &uid).await.unwrap();
+        session.save().await.unwrap();
+        sids.push(session.id().expect("cycle_id assigns an id").to_string());
+    }
+    let members: Vec<String> = store
+        .eval(
+            r#"return redis.call("SMEMBERS", KEYS[1])"#,
+            &[index_key.as_str()],
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(members.len(), 2, "save() tracks both sessions");
+
+    // Password add from the first session revokes the second.
+    let (status, _) = post(
+        app,
+        serde_json::json!({ "newPassword": NEW_PASSWORD }),
+        Some(&format!("{SESSION_COOKIE_NAME}={}", sids[0])),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let gone: Option<String> = store.get(&format!("session:{}", sids[1])).await.unwrap();
+    assert_eq!(gone, None, "other session record deleted");
+    let kept: Option<String> = store.get(&format!("session:{}", sids[0])).await.unwrap();
+    assert!(kept.is_some(), "current session record kept");
+    let members: Vec<String> = store
+        .eval(
+            r#"return redis.call("SMEMBERS", KEYS[1])"#,
+            &[index_key.as_str()],
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(members, [sids[0].clone()]);
+    let hash: Option<String> = store.hget(&user_key, "password_hash").await.unwrap();
+    assert!(local::verify_password(NEW_PASSWORD, &hash.unwrap()));
+
+    // Cleanup: account keys, index, and both session records.
+    for key in [&name_key, &user_key, &identities_key, &index_key] {
+        store.del(key).await.unwrap();
+    }
+    for sid in &sids {
+        store.del(&format!("session:{sid}")).await.unwrap();
+    }
+}

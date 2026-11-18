@@ -1,0 +1,144 @@
+//! Store-backed room creation: runs the admission decision, then claims the
+//! slug atomically through `slugs.rs` (T04) and persists ownership through
+//! T05's [`create_room_state`](super::super::state::create_room_state).
+
+use thiserror::Error;
+
+use super::{Admission, SlugMode, decide};
+use crate::config::ServeConfig;
+use crate::realtime::slugs::{self, SlugError};
+use crate::realtime::state::{RoomState, create_room_state, now_ms};
+use crate::realtime::store::RoomStoreError;
+use crate::store::{Store, StoreError};
+
+/// A room [`create_room`] produced: freshly claimed (`created: true`) or an
+/// already-claimed room the caller now joins (`created: false`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoomCreated {
+    /// Claimed (possibly normalized) slug.
+    pub slug: String,
+    /// Persisted room state (fresh or re-loaded).
+    pub state: RoomState,
+    /// `false` when the slug was already claimed (join path).
+    pub created: bool,
+}
+
+/// Errors from [`create_room`].
+#[derive(Debug, Error)]
+pub enum AdmissionError {
+    /// Creation refused; [`RejectReason::reason`](super::RejectReason::reason)
+    /// is the wire code.
+    #[error("room request rejected: {0}")]
+    Rejected(super::RejectReason),
+    /// The underlying Valkey command failed.
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    /// Room record read/write failed.
+    #[error(transparent)]
+    RoomStore(#[from] RoomStoreError),
+}
+
+impl AdmissionError {
+    /// Wire code for `room:join:rejected` (`internal` for store failures).
+    #[must_use]
+    pub fn reason(&self) -> &'static str {
+        match self {
+            Self::Rejected(reason) => reason.reason(),
+            Self::Store(_) | Self::RoomStore(_) => "internal",
+        }
+    }
+}
+
+impl From<SlugError> for AdmissionError {
+    fn from(error: SlugError) -> Self {
+        match error {
+            SlugError::Invalid => Self::Rejected(super::RejectReason::SlugInvalid),
+            SlugError::Taken | SlugError::RetriesExhausted => {
+                Self::Rejected(super::RejectReason::SlugTaken)
+            }
+            SlugError::Store(error) => Self::Store(error),
+        }
+    }
+}
+
+/// Decide, then atomically claim the slug via `slugs.rs`.
+///
+/// * Custom (account callers): an already-claimed slug joins
+///   (`created: false`); a claim-race loss re-loads the winner and also
+///   joins, and `slug_taken` is returned only when the winner's record is
+///   unexpectedly gone.
+/// * Random: [`slugs::claim_random_slug`] generates and retries.
+/// * The owner is the caller: account user id, or the anonymous `userId`
+///   ([`OwnerKind`](crate::realtime::state::OwnerKind) accordingly), stored
+///   via T05's [`create_room_state`].
+pub async fn create_room(
+    store: &Store,
+    caller: &super::Caller,
+    requested_slug: Option<&str>,
+    config: &ServeConfig,
+) -> Result<RoomCreated, AdmissionError> {
+    let slug_mode = match decide(caller, requested_slug, false, config) {
+        Admission::Create { slug_mode } => slug_mode,
+        Admission::Reject(reason) => return Err(AdmissionError::Rejected(reason)),
+        Admission::Join => unreachable!("decide with room_exists=false never joins"),
+    };
+    let owner_id = caller.user_id().to_owned();
+    let owner_kind = caller.owner_kind();
+    let state_json = |slug: &str| {
+        let state = create_room_state(slug, &owner_id, owner_kind, now_ms());
+        serde_json::to_string(&state).map_err(RoomStoreError::from)
+    };
+
+    match slug_mode {
+        SlugMode::Custom(slug) => {
+            if let Some(state) = store.get_room_state(&slug).await? {
+                return Ok(RoomCreated {
+                    slug,
+                    state,
+                    created: false,
+                });
+            }
+            match slugs::claim_custom_slug(store, &slug, &state_json(&slug)?).await {
+                Ok(slug) => {
+                    let state = store
+                        .get_room_state(&slug)
+                        .await?
+                        .expect("claimed room state must read back");
+                    Ok(RoomCreated {
+                        slug,
+                        state,
+                        created: true,
+                    })
+                }
+                Err(SlugError::Taken) => {
+                    // Lost the race: the winner's record is authoritative.
+                    if let Some(state) = store.get_room_state(&slug).await? {
+                        Ok(RoomCreated {
+                            slug,
+                            state,
+                            created: false,
+                        })
+                    } else {
+                        Err(AdmissionError::Rejected(super::RejectReason::SlugTaken))
+                    }
+                }
+                Err(error) => Err(error.into()),
+            }
+        }
+        SlugMode::Random => {
+            let slug = slugs::claim_random_slug(store, |candidate| {
+                state_json(candidate).expect("room state serializes")
+            })
+            .await?;
+            let state = store
+                .get_room_state(&slug)
+                .await?
+                .expect("claimed room state must read back");
+            Ok(RoomCreated {
+                slug,
+                state,
+                created: true,
+            })
+        }
+    }
+}

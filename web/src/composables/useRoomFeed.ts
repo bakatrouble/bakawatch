@@ -1,0 +1,96 @@
+// Room live feed (PLAN §2.1, §2.3): thin facade over ClientRoomState.
+// Owns no state itself; it binds the page's player/self/fallback getters
+// to the room store and keeps the original return shape so Room.vue and
+// RoomPresence.vue stay unchanged. State, getters and handlers live in
+// src/stores/room.ts (+ ./room-presence.ts).
+
+import { storeToRefs } from 'pinia'
+import { nextTick, onBeforeUnmount, watch } from 'vue'
+import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
+import { type PresenceUser, useRoomStore } from '../stores/room'
+import type { PlaylistSnapshotItem } from './usePlaylist'
+
+export type { PresenceUser }
+
+export function useRoomFeed(
+  getPlayer: () => RoomPlayerApi | null,
+  getSelfUid: () => string | null,
+  getFallbackItems: () => PlaylistSnapshotItem[],
+  getRoomId?: () => string,
+) {
+  const store = useRoomStore()
+
+  // ClientRoomState lifetime: reset when the room changes so no
+  // snapshot/presence leaks across rooms, and on unmount so a remount
+  // never sees stale state.
+  if (getRoomId) {
+    watch(getRoomId, (id) => store.ensureRoom(id), { immediate: true })
+    onBeforeUnmount(() => store.resetRoom())
+  }
+
+  watch(
+    () => getSelfUid(),
+    (uid) => store.setSelfUid(uid),
+    { immediate: true },
+  )
+  watch(getFallbackItems, (items) => store.setFallbackItems(items), { immediate: true })
+
+  watch(
+    () => store.currentSrc,
+    async () => {
+      await nextTick()
+      store.applyToPlayer(getPlayer())
+    },
+  )
+
+  function onSnapshot(message: Parameters<typeof store.onSnapshot>[0]): string | null {
+    store.setSelfUid(getSelfUid())
+    store.setFallbackItems(getFallbackItems())
+    return store.onSnapshot(message)
+  }
+
+  function onControl(message: Parameters<typeof store.onControl>[0]): void {
+    store.setSelfUid(getSelfUid())
+    store.onControl(message, getPlayer())
+  }
+
+  function onPresence(message: Parameters<typeof store.onPresence>[0]): void {
+    store.onPresence(message)
+  }
+
+  function onPlayerReady(): void {
+    store.onPlayerReady(getPlayer())
+  }
+
+  const {
+    panelItems,
+    currentIndex,
+    currentItem,
+    currentName,
+    currentSrc,
+    isHls,
+    roomRate,
+    presenceCount,
+    presenceLines,
+    presenceUsers,
+    seekPreviewText,
+  } = storeToRefs(store)
+
+  return {
+    panelItems,
+    currentIndex,
+    currentItem,
+    currentName,
+    currentSrc,
+    isHls,
+    roomRate,
+    presenceCount,
+    presenceLines,
+    presenceUsers,
+    seekPreviewText,
+    onSnapshot,
+    onControl,
+    onPresence,
+    onPlayerReady,
+  }
+}

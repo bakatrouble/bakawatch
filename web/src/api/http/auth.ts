@@ -1,0 +1,182 @@
+// POST /api/auth/* (src/auth/routes.rs) and the OIDC login navigation.
+// Register, login, logout and unlink go through the generated SDK; the
+// OIDC login/link endpoints answer 302 to the IdP, so those stay plain
+// navigations, not fetch calls.
+import {
+  login as loginSdk,
+  logout as logoutSdk,
+  oidcUnlink as oidcUnlinkSdk,
+  register as registerSdk,
+} from '../generated'
+import { ApiError } from '../types'
+import { API_BASE, errorCode, networkError, serverMessage } from './shared'
+
+// POST /api/auth/* request shapes (src/auth/routes.rs).
+export interface AuthCredentials {
+  username: string
+  password: string
+}
+
+// Success shape for register (201) and login (200): AuthUser.
+export interface AuthApiUser {
+  uid: string
+  username: string
+  siteRole: string
+}
+
+// GET /api/auth/oidc/login (src/auth/oidc_routes.rs) answers 302 to the
+// IdP, so the OIDC button is a plain navigation, not a fetch call.
+export function startOidcLogin(): void {
+  window.location.assign(`${API_BASE}/api/auth/oidc/login`)
+}
+
+// GET /api/auth/oidc/link (src/auth/oidc_link.rs) requires a session and
+// answers 302 to the IdP, so linking is a plain navigation like login.
+export function startOidcLink(): void {
+  window.location.assign(`${API_BASE}/api/auth/oidc/link`)
+}
+
+// DELETE /api/auth/oidc/link (src/auth/oidc_link.rs): the provider goes in
+// the query (a JSON body with {provider} works too) and defaults to
+// "oidc". 200 answers {ok:true}; 400 last_login_method means the unlink
+// would leave no login method, 404 means nothing is linked.
+export async function unlinkOidc(provider = 'oidc'): Promise<void> {
+  const result = await oidcUnlinkSdk({ body: { provider }, query: { provider } })
+  if (result.error === undefined && result.data !== undefined) {
+    return
+  }
+  if (result.response === undefined) {
+    throw networkError()
+  }
+  const status = result.response.status
+  const body = result.error
+  const code = errorCode(body)
+  if (status === 401) {
+    throw new ApiError('not-authenticated', 'Log in first.')
+  }
+  if (status === 400 && code === 'last_login_method') {
+    throw new ApiError(
+      'last-login-method',
+      'Add a password before unlinking the last login method.',
+    )
+  }
+  if (status === 400) {
+    throw new ApiError('unlink-failed', serverMessage(body, 'Unlink failed.'))
+  }
+  if (status === 404 && code === 'unknown_provider') {
+    throw new ApiError('unknown-provider', 'No such identity provider.')
+  }
+  if (status === 404) {
+    throw new ApiError('not-linked', 'No linked OIDC identity found.')
+  }
+  throw new ApiError('unlink-failed', serverMessage(body, `Unlink failed (HTTP ${status}).`))
+}
+
+// POST /api/auth/register: 201 + user, 409 username_taken, 400 invalid
+// input, 403 when local auth is off.
+export async function register(input: AuthCredentials): Promise<AuthApiUser> {
+  const result = await registerSdk({
+    body: { username: input.username, password: input.password },
+  })
+  if (result.error === undefined && result.data !== undefined) {
+    if (isAuthUser(result.data)) {
+      return result.data
+    }
+    throw new ApiError('register-failed', 'Registration failed.')
+  }
+  if (result.response === undefined) {
+    throw networkError()
+  }
+  const status = result.response.status
+  const body = result.error
+  const code = errorCode(body)
+  if (status === 409 && code === 'username_taken') {
+    throw new ApiError('username-taken', 'That username is already taken.')
+  }
+  if (status === 400 && code === 'password_too_short') {
+    throw new ApiError('password-too-short', serverMessage(body, 'Password is too short.'))
+  }
+  if (status === 400 && code === 'invalid_username') {
+    throw new ApiError(
+      'invalid-username',
+      serverMessage(body, 'Username may use 3-32 chars: letters, digits, _ . -.'),
+    )
+  }
+  if (status === 400) {
+    throw new ApiError('register-failed', serverMessage(body, 'Registration failed.'))
+  }
+  if (status === 403) {
+    throw new ApiError('local-auth-disabled', 'Local accounts are disabled.')
+  }
+  throw new ApiError(
+    'register-failed',
+    serverMessage(body, `Registration failed (HTTP ${status}).`),
+  )
+}
+
+// POST /api/auth/login: 200 + user, 401 invalid_credentials (unknown user
+// and wrong password share one body), 403 account_disabled, 429 with
+// Retry-After when the per-IP/per-user throttle trips.
+export async function login(input: AuthCredentials): Promise<AuthApiUser> {
+  const result = await loginSdk({
+    body: { username: input.username, password: input.password },
+  })
+  if (result.error === undefined && result.data !== undefined) {
+    if (isAuthUser(result.data)) {
+      return result.data
+    }
+    throw new ApiError('login-failed', 'Login failed.')
+  }
+  if (result.response === undefined) {
+    throw networkError()
+  }
+  const status = result.response.status
+  const body = result.error
+  const code = errorCode(body)
+  if (status === 401) {
+    throw new ApiError('invalid-credentials', 'Wrong username or password.')
+  }
+  if (status === 403 && code === 'account_disabled') {
+    throw new ApiError('account-disabled', 'This account is disabled.')
+  }
+  if (status === 403) {
+    throw new ApiError('local-auth-disabled', 'Local accounts are disabled.')
+  }
+  if (status === 429) {
+    const retryAfter = result.response.headers.get('retry-after')
+    const wait =
+      retryAfter !== null && retryAfter !== ''
+        ? `, try again in ${retryAfter}s`
+        : ', try again later'
+    throw new ApiError('too-many-attempts', `Too many login attempts${wait}.`)
+  }
+  throw new ApiError('login-failed', serverMessage(body, `Login failed (HTTP ${status}).`))
+}
+
+// POST /api/auth/logout: destroys the session, always 200 while local
+// auth is on.
+export async function logout(): Promise<void> {
+  const result = await logoutSdk()
+  if (result.error === undefined && result.data !== undefined) {
+    return
+  }
+  if (result.response === undefined) {
+    throw networkError()
+  }
+  const status = result.response.status
+  const body = result.error
+  if (status === 403) {
+    throw new ApiError('local-auth-disabled', 'Local accounts are disabled.')
+  }
+  throw new ApiError('logout-failed', serverMessage(body, `Logout failed (HTTP ${status}).`))
+}
+
+export function isAuthUser(body: unknown): body is AuthApiUser {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'uid' in body &&
+    'username' in body &&
+    'siteRole' in body
+  )
+}

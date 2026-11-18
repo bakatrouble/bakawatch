@@ -1,0 +1,185 @@
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use tower::ServiceExt;
+
+use bakasync::media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
+use bakasync::ratelimit::RateLimitMetrics;
+use bakasync::routes::HealthState;
+use bakasync::routes::health::router;
+
+fn fake_metrics() -> YtDlpMetrics {
+    YtDlpMetrics {
+        video_fetched: 7,
+        video_fetch_failed: 1,
+        formats_selected: 5,
+        postprocess_started: 2,
+        postprocess_completed: 1,
+        postprocess_failed: 1,
+    }
+}
+
+fn fake_stats() -> serde_json::Value {
+    serde_json::json!({ "fetches": { "attempted": 8 } })
+}
+
+fn state_up() -> HealthState {
+    HealthState::fake(true, false, fake_metrics(), fake_stats())
+}
+
+async fn get(app: axum::Router, uri: &str) -> (StatusCode, serde_json::Value) {
+    let response = app
+        .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    (status, serde_json::from_slice(&body).unwrap())
+}
+
+#[tokio::test]
+async fn health_body_shape_with_fake_metrics_and_fake_ping() {
+    let (status, value) = get(router(state_up()), "/api/health").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["ok"], serde_json::json!(true));
+    assert_eq!(value["valkey"], serde_json::json!("up"));
+    assert_eq!(value["draining"], serde_json::json!(false));
+    assert_eq!(
+        value["ytDlp"]["metrics"],
+        serde_json::json!({
+            "videoFetched": 7,
+            "videoFetchFailed": 1,
+            "formatsSelected": 5,
+            "postprocessStarted": 2,
+            "postprocessCompleted": 1,
+            "postprocessFailed": 1,
+        })
+    );
+    assert_eq!(value["ytDlp"]["statistics"], fake_stats());
+}
+
+#[tokio::test]
+async fn health_reports_zeroed_rate_limits_by_default() {
+    let (_, value) = get(router(state_up()), "/api/health").await;
+    assert_eq!(
+        value["rateLimit"],
+        serde_json::json!({
+            "limits": {
+                "proxy_ip": { "rejected": 0 },
+                "proxy_token": { "rejected": 0 },
+                "media_check": { "rejected": 0 },
+                "playlist_preview": { "rejected": 0 },
+            },
+        })
+    );
+}
+
+#[tokio::test]
+async fn health_reports_shared_rate_limit_rejections() {
+    let metrics = RateLimitMetrics::new();
+    metrics.record_rejected("media_check");
+    metrics.record_rejected("media_check");
+    metrics.record_rejected("proxy_ip");
+    let state = state_up().with_rate_metrics(metrics);
+    let (status, value) = get(router(state), "/api/health").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(value["rateLimit"]["limits"]["media_check"]["rejected"], 2);
+    assert_eq!(value["rateLimit"]["limits"]["proxy_ip"]["rejected"], 1);
+    assert_eq!(value["rateLimit"]["limits"]["proxy_token"]["rejected"], 0);
+}
+
+#[tokio::test]
+async fn live_ytdlp_handle_reports_non_null_statistics() {
+    // Needs a yt-dlp binary; skip (do not fail) where none is installed.
+    let cfg = YtDlpConfig {
+        ytdlp_bin: std::path::PathBuf::from("yt-dlp"),
+        ffmpeg_bin: std::path::PathBuf::from("ffmpeg"),
+        max_concurrent: 1,
+        timeout: std::time::Duration::from_secs(30),
+        timeout_ms: 30_000,
+        proxy_url: None,
+        no_proxy: Vec::new(),
+        valkey_url: None,
+    };
+    let ytdlp = match YtDlp::build(&cfg).await {
+        Ok(handle) => handle,
+        Err(err) => {
+            eprintln!("SKIP: yt-dlp unavailable ({err})");
+            return;
+        }
+    };
+    let state = HealthState::live(None, bakasync::ws::WsState::new(), Some(ytdlp));
+    let (_, value) = get(router(state), "/api/health").await;
+    assert!(
+        value["ytDlp"]["statistics"].is_object(),
+        "live handle must report a statistics object, got: {}",
+        value["ytDlp"]["statistics"]
+    );
+}
+
+#[tokio::test]
+async fn health_reports_503_when_valkey_down() {
+    let state = HealthState::fake(
+        false,
+        false,
+        YtDlpMetrics::default(),
+        serde_json::Value::Null,
+    );
+    let (status, value) = get(router(state), "/api/health").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(value["ok"], serde_json::json!(false));
+    assert_eq!(value["valkey"], serde_json::json!("down"));
+}
+
+#[tokio::test]
+async fn ready_reports_503_while_draining() {
+    let state = HealthState::fake(true, true, YtDlpMetrics::default(), serde_json::Value::Null);
+    let (status, value) = get(router(state), "/api/ready").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(value["ok"], serde_json::json!(false));
+    assert_eq!(value["ready"], serde_json::json!(false));
+    assert_eq!(value["draining"], serde_json::json!(true));
+    assert_eq!(value["valkey"], serde_json::json!("up"));
+}
+
+#[tokio::test]
+async fn ready_reports_503_when_valkey_down() {
+    let state = HealthState::fake(
+        false,
+        false,
+        YtDlpMetrics::default(),
+        serde_json::Value::Null,
+    );
+    let (status, value) = get(router(state), "/api/ready").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(value["ready"], serde_json::json!(false));
+    assert_eq!(value["valkey"], serde_json::json!("down"));
+}
+
+#[tokio::test]
+async fn ready_reports_200_when_all_good() {
+    let (status, value) = get(router(state_up()), "/api/ready").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        value,
+        serde_json::json!({ "ok": true, "ready": true, "draining": false, "valkey": "up" })
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs Valkey at VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
+async fn live_valkey_probes_are_200() {
+    let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
+    let store = bakasync::store::Store::connect(&url)
+        .await
+        .expect("connect to Valkey");
+    let state = HealthState::live(Some(store), bakasync::ws::WsState::new(), None);
+    let (health_status, health) = get(router(state.clone()), "/api/health").await;
+    assert_eq!(health_status, StatusCode::OK);
+    assert_eq!(health["ok"], serde_json::json!(true));
+    assert_eq!(health["valkey"], serde_json::json!("up"));
+    let (ready_status, ready) = get(router(state), "/api/ready").await;
+    assert_eq!(ready_status, StatusCode::OK);
+    assert_eq!(ready["ready"], serde_json::json!(true));
+}

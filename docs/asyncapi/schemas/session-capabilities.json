@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Per-user capabilities for the joined user.\n\nMinted on join (with `viewerToken` for local-file rooms) and re-minted on\n`viewer:remint`. `canMutate` is false for guests.",
+  "properties": {
+    "payload": {
+      "description": "`{roomId, userId, role, canMutate, viewerToken?}`."
+    },
+    "roomId": {
+      "description": "Room the capabilities belong to.",
+      "type": "string"
+    },
+    "type": {
+      "const": "session:capabilities",
+      "description": "Message name, fixed to `session:capabilities`."
+    }
+  },
+  "required": [
+    "type",
+    "roomId",
+    "payload"
+  ],
+  "title": "session:capabilities envelope (S2C)",
+  "type": "object"
+}

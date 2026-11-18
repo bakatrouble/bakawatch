@@ -1,0 +1,738 @@
+asyncapi: 3.0.0
+info:
+  title: bakasync WebSocket API
+  version: 0.1.0
+  description: Message flow for GET /api/ws (PLAN 2.3). HTTP stays in OpenAPI; this document covers WS only.
+servers:
+  homelab:
+    host: 127.0.0.1:3000
+    protocol: ws
+    description: Single-node homelab deploy. Use wss behind TLS.
+channels:
+  roomChannel:
+    address: /api/ws
+    description: Room multiplex. Flat envelope {type, requestId?, sourceUserId?, ...fields inline} (PLAN 2.3). requestId dedupe per socket; outbound queue cap 64.
+    messages:
+      roomJoin:
+        $ref: '#/components/messages/roomJoin'
+      roomDelete:
+        $ref: '#/components/messages/roomDelete'
+      roomPasswordSet:
+        $ref: '#/components/messages/roomPasswordSet'
+      roomPasswordClear:
+        $ref: '#/components/messages/roomPasswordClear'
+      roomDefaultRoleSet:
+        $ref: '#/components/messages/roomDefaultRoleSet'
+      participantRoleUpdate:
+        $ref: '#/components/messages/participantRoleUpdate'
+      playbackPlay:
+        $ref: '#/components/messages/playbackPlay'
+      playbackPause:
+        $ref: '#/components/messages/playbackPause'
+      playbackSeek:
+        $ref: '#/components/messages/playbackSeek'
+      playbackRate:
+        $ref: '#/components/messages/playbackRate'
+      playbackLoopVideo:
+        $ref: '#/components/messages/playbackLoopVideo'
+      playbackLoopPlaylist:
+        $ref: '#/components/messages/playbackLoopPlaylist'
+      playlistAddUrl:
+        $ref: '#/components/messages/playlistAddUrl'
+      playlistAddLocal:
+        $ref: '#/components/messages/playlistAddLocal'
+      playlistSelect:
+        $ref: '#/components/messages/playlistSelect'
+      playlistReorder:
+        $ref: '#/components/messages/playlistReorder'
+      playlistRename:
+        $ref: '#/components/messages/playlistRename'
+      playlistRemove:
+        $ref: '#/components/messages/playlistRemove'
+      playlistRetry:
+        $ref: '#/components/messages/playlistRetry'
+      playlistItemTitle:
+        $ref: '#/components/messages/playlistItemTitle'
+      playlistItemDuration:
+        $ref: '#/components/messages/playlistItemDuration'
+      playlistItemError:
+        $ref: '#/components/messages/playlistItemError'
+      playlistPreview:
+        $ref: '#/components/messages/playlistPreview'
+      playlistImport:
+        $ref: '#/components/messages/playlistImport'
+      participantUpdate:
+        $ref: '#/components/messages/participantUpdate'
+      seekPreview:
+        $ref: '#/components/messages/seekPreview'
+      viewerMediaPreferences:
+        $ref: '#/components/messages/viewerMediaPreferences'
+      localMediaChunk:
+        $ref: '#/components/messages/localMediaChunk'
+      localMediaReady:
+        $ref: '#/components/messages/localMediaReady'
+      localMediaAbrPublish:
+        $ref: '#/components/messages/localMediaAbrPublish'
+      viewerRemint:
+        $ref: '#/components/messages/viewerRemint'
+      localMediaWebrtcSignal:
+        $ref: '#/components/messages/localMediaWebrtcSignal'
+      webrtcSignalLegacy:
+        $ref: '#/components/messages/webrtcSignalLegacy'
+      roomSnapshot:
+        $ref: '#/components/messages/roomSnapshot'
+      roomState:
+        $ref: '#/components/messages/roomState'
+      roomControl:
+        $ref: '#/components/messages/roomControl'
+      roomDeleted:
+        $ref: '#/components/messages/roomDeleted'
+      roomJoinRejected:
+        $ref: '#/components/messages/roomJoinRejected'
+      roomAdmissionChanged:
+        $ref: '#/components/messages/roomAdmissionChanged'
+      sessionCapabilities:
+        $ref: '#/components/messages/sessionCapabilities'
+      sessionClock:
+        $ref: '#/components/messages/sessionClock'
+      presenceBatch:
+        $ref: '#/components/messages/presenceBatch'
+      roomError:
+        $ref: '#/components/messages/roomError'
+      playlistPreviewResult:
+        $ref: '#/components/messages/playlistPreviewResult'
+      playlistImportResult:
+        $ref: '#/components/messages/playlistImportResult'
+      localMediaRead:
+        $ref: '#/components/messages/localMediaRead'
+      localMediaReadyReply:
+        $ref: '#/components/messages/localMediaReadyReply'
+      localMediaWebrtcSignalReceive:
+        $ref: '#/components/messages/localMediaWebrtcSignalReceive'
+operations:
+  sendRoomJoin:
+    action: send
+    summary: "room:join envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomJoin'
+  sendRoomDelete:
+    action: send
+    summary: "room:delete envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomDelete'
+  sendRoomPasswordSet:
+    action: send
+    summary: "room:password:set envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomPasswordSet'
+  sendRoomPasswordClear:
+    action: send
+    summary: "room:password:clear envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomPasswordClear'
+  sendRoomDefaultRoleSet:
+    action: send
+    summary: "room:default-role:set envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomDefaultRoleSet'
+  sendParticipantRoleUpdate:
+    action: send
+    summary: "participant:role:update envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/participantRoleUpdate'
+  sendPlaybackPlay:
+    action: send
+    summary: "playback:play envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playbackPlay'
+  sendPlaybackPause:
+    action: send
+    summary: "playback:pause envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playbackPause'
+  sendPlaybackSeek:
+    action: send
+    summary: "playback:seek envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playbackSeek'
+  sendPlaybackRate:
+    action: send
+    summary: "playback:rate envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playbackRate'
+  sendPlaybackLoopVideo:
+    action: send
+    summary: "playback:loop:video envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playbackLoopVideo'
+  sendPlaybackLoopPlaylist:
+    action: send
+    summary: "playback:loop:playlist envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playbackLoopPlaylist'
+  sendPlaylistAddUrl:
+    action: send
+    summary: "playlist:add:url envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistAddUrl'
+  sendPlaylistAddLocal:
+    action: send
+    summary: "playlist:add:local envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistAddLocal'
+  sendPlaylistSelect:
+    action: send
+    summary: "playlist:select envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistSelect'
+  sendPlaylistReorder:
+    action: send
+    summary: "playlist:reorder envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistReorder'
+  sendPlaylistRename:
+    action: send
+    summary: "playlist:rename envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistRename'
+  sendPlaylistRemove:
+    action: send
+    summary: "playlist:remove envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistRemove'
+  sendPlaylistRetry:
+    action: send
+    summary: "playlist:retry envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistRetry'
+  sendPlaylistItemTitle:
+    action: send
+    summary: "playlist:item:title envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistItemTitle'
+  sendPlaylistItemDuration:
+    action: send
+    summary: "playlist:item:duration envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistItemDuration'
+  sendPlaylistItemError:
+    action: send
+    summary: "playlist:item:error envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistItemError'
+  sendPlaylistPreview:
+    action: send
+    summary: "playlist:preview envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistPreview'
+  sendPlaylistImport:
+    action: send
+    summary: "playlist:import envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistImport'
+  sendParticipantUpdate:
+    action: send
+    summary: "participant:update envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/participantUpdate'
+  sendSeekPreview:
+    action: send
+    summary: "seek:preview envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/seekPreview'
+  sendViewerMediaPreferences:
+    action: send
+    summary: "viewer:media:preferences envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/viewerMediaPreferences'
+  sendLocalMediaChunk:
+    action: send
+    summary: "local-media:chunk envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaChunk'
+  sendLocalMediaReady:
+    action: send
+    summary: "local-media:ready envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaReady'
+  sendLocalMediaAbrPublish:
+    action: send
+    summary: "local-media:abr:publish envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaAbrPublish'
+  sendViewerRemint:
+    action: send
+    summary: "viewer:remint envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/viewerRemint'
+  sendLocalMediaWebrtcSignal:
+    action: send
+    summary: "local-media:webrtc:signal envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaWebrtcSignal'
+  sendWebrtcSignalLegacy:
+    action: send
+    summary: "webrtc:signal envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/webrtcSignalLegacy'
+  receiveRoomSnapshot:
+    action: receive
+    summary: "room:snapshot envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomSnapshot'
+  receiveRoomState:
+    action: receive
+    summary: "room:state envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomState'
+  receiveRoomControl:
+    action: receive
+    summary: "room:control envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomControl'
+  receiveRoomDeleted:
+    action: receive
+    summary: "room:deleted envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomDeleted'
+  receiveRoomJoinRejected:
+    action: receive
+    summary: "room:join:rejected envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomJoinRejected'
+  receiveRoomAdmissionChanged:
+    action: receive
+    summary: "room:admission:changed envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomAdmissionChanged'
+  receiveSessionCapabilities:
+    action: receive
+    summary: "session:capabilities envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/sessionCapabilities'
+  receiveSessionClock:
+    action: receive
+    summary: "session:clock envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/sessionClock'
+  receivePresenceBatch:
+    action: receive
+    summary: "presence:batch envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/presenceBatch'
+  receiveRoomError:
+    action: receive
+    summary: "room:error envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomError'
+  receivePlaylistPreviewResult:
+    action: receive
+    summary: "playlist:preview:result envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistPreviewResult'
+  receivePlaylistImportResult:
+    action: receive
+    summary: "playlist:import:result envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistImportResult'
+  receiveLocalMediaRead:
+    action: receive
+    summary: "local-media:read envelope (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaRead'
+  receiveLocalMediaReadyReply:
+    action: receive
+    summary: "local-media:ready reply (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaReadyReply'
+  receiveLocalMediaWebrtcSignalReceive:
+    action: receive
+    summary: "local-media:webrtc:signal echo (S2C)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/localMediaWebrtcSignalReceive'
+components:
+  messages:
+    roomJoin:
+      name: room:join
+      title: "room:join envelope (C2S)"
+      summary: "Client-to-server room join / room creation request (PLAN §2.3).\n\nA new `roomId` performs room creation (§2.8). Anonymous sockets send\n`userId` + `userSecret`; logged-in session-cookie users omit both."
+      payload:
+        $ref: './schemas/room-join.json'
+    roomDelete:
+      name: room:delete
+      title: "room:delete envelope (C2S)"
+      summary: "Owner-only room deletion over WS (T25, §2.10).\n\nThe caller proves ownership from the last `room:join`; success fans out\n`room:deleted` and the transport closes member sockets."
+      payload:
+        $ref: './schemas/room-delete.json'
+    roomPasswordSet:
+      name: room:password:set
+      title: "room:password:set envelope (C2S)"
+      summary: "Owner-only join-password set (§2.4).\n\nSuccess persists the hash and fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
+      payload:
+        $ref: './schemas/room-password-set.json'
+    roomPasswordClear:
+      name: room:password:clear
+      title: "room:password:clear envelope (C2S)"
+      summary: "Owner-only join-password clear (§2.4).\n\nSuccess persists and fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
+      payload:
+        $ref: './schemas/room-password-clear.json'
+    roomDefaultRoleSet:
+      name: room:default-role:set
+      title: "room:default-role:set envelope (C2S)"
+      summary: "Owner-only default-role set (§2.4).\n\n`owner` is rejected as a default; success fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
+      payload:
+        $ref: './schemas/room-default-role-set.json'
+    participantRoleUpdate:
+      name: participant:role:update
+      title: "participant:role:update envelope (C2S)"
+      summary: "Owner-only participant role change (§2.4).\n\nSuccess persists the new role on the participant entry and fans out\n`room:snapshot` (which carries the participants map) plus\n`room:admission:changed` with the current `admissionVersion`. A missing or\nblank `userId`, or an unknown `role` value, nacks `room:error` /\n`invalid_payload`; a target that is not a participant nacks\n`target_not_in_room`; the owner's own entry cannot change and nacks\n`cannot_change_owner`."
+      payload:
+        $ref: './schemas/participant-role-update.json'
+    playbackPlay:
+      name: playback:play
+      title: "playback:play envelope (C2S)"
+      summary: "Unpause / start playback (T11). `currentTimeMs` is advisory only."
+      payload:
+        $ref: './schemas/playback-play.json'
+    playbackPause:
+      name: playback:pause
+      title: "playback:pause envelope (C2S)"
+      summary: "Pause playback (T11). `currentTimeMs` is advisory only."
+      payload:
+        $ref: './schemas/playback-pause.json'
+    playbackSeek:
+      name: playback:seek
+      title: "playback:seek envelope (C2S)"
+      summary: "Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7)."
+      payload:
+        $ref: './schemas/playback-seek.json'
+    playbackRate:
+      name: playback:rate
+      title: "playback:rate envelope (C2S)"
+      summary: "Change the playback rate (T11). Out-of-range rates are rejected."
+      payload:
+        $ref: './schemas/playback-rate.json'
+    playbackLoopVideo:
+      name: playback:loop:video
+      title: "playback:loop:video envelope (C2S)"
+      summary: "Set the video (single-item) loop mode (T11)."
+      payload:
+        $ref: './schemas/playback-loop-video.json'
+    playbackLoopPlaylist:
+      name: playback:loop:playlist
+      title: "playback:loop:playlist envelope (C2S)"
+      summary: "Set the playlist loop mode (T11)."
+      payload:
+        $ref: './schemas/playback-loop-playlist.json'
+    playlistAddUrl:
+      name: playlist:add:url
+      title: "playlist:add:url envelope (C2S)"
+      summary: "Add a remote URL as a `resolving` item (T12 + T19 resolver)."
+      payload:
+        $ref: './schemas/playlist-add-url.json'
+    playlistAddLocal:
+      name: playlist:add:local
+      title: "playlist:add:local envelope (C2S)"
+      summary: "Add a provider-held local file as a `resolving` item (G04).\n\nThe item stays `resolving` until the provider publishes\n`local-media:ready` for the same `localMediaId`."
+      payload:
+        $ref: './schemas/playlist-add-local.json'
+    playlistSelect:
+      name: playlist:select
+      title: "playlist:select envelope (C2S)"
+      summary: "Point `currentIndex` at `index` (bounds-checked)."
+      payload:
+        $ref: './schemas/playlist-select.json'
+    playlistReorder:
+      name: playlist:reorder
+      title: "playlist:reorder envelope (C2S)"
+      summary: "Move the item at `from` to `to`, tracking the current item by id."
+      payload:
+        $ref: './schemas/playlist-reorder.json'
+    playlistRename:
+      name: playlist:rename
+      title: "playlist:rename envelope (C2S)"
+      summary: "Rename an item by id (blank names rejected)."
+      payload:
+        $ref: './schemas/playlist-rename.json'
+    playlistRemove:
+      name: playlist:remove
+      title: "playlist:remove envelope (C2S)"
+      summary: "Remove an item by id, keeping `currentIndex` valid."
+      payload:
+        $ref: './schemas/playlist-remove.json'
+    playlistRetry:
+      name: playlist:retry
+      title: "playlist:retry envelope (C2S)"
+      summary: "Reset an item to `resolving` so the caller re-runs the resolver."
+      payload:
+        $ref: './schemas/playlist-retry.json'
+    playlistItemTitle:
+      name: playlist:item:title
+      title: "playlist:item:title envelope (C2S)"
+      summary: "Player write-back: set an item's title."
+      payload:
+        $ref: './schemas/playlist-item-title.json'
+    playlistItemDuration:
+      name: playlist:item:duration
+      title: "playlist:item:duration envelope (C2S)"
+      summary: "Player write-back: record the duration for an item."
+      payload:
+        $ref: './schemas/playlist-item-duration.json'
+    playlistItemError:
+      name: playlist:item:error
+      title: "playlist:item:error envelope (C2S)"
+      summary: "Player write-back: record a playback error message for an item."
+      payload:
+        $ref: './schemas/playlist-item-error.json'
+    playlistPreview:
+      name: playlist:preview
+      title: "playlist:preview envelope (C2S)"
+      summary: "SSRF-gated flat playlist enumeration (T23, 30/min per room+user).\n\nThe record is stored under `playlist:preview:{previewId}` (TTL 900 s) and\nanswered with `playlist:preview:result` on the sender's socket."
+      payload:
+        $ref: './schemas/playlist-preview.json'
+    playlistImport:
+      name: playlist:import
+      title: "playlist:import envelope (C2S)"
+      summary: "Import preview entries into the playlist (T24).\n\nAnswers `playlist:import:result` on the sender's socket and fans out\n`room:snapshot`. Missing previews nack `preview_not_found`; cross-room or\ncross-caller use nacks `unauthorized`."
+      payload:
+        $ref: './schemas/playlist-import.json'
+    participantUpdate:
+      name: participant:update
+      title: "participant:update envelope (C2S)"
+      summary: "Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,\n`error`, `currentTimeMs`; all optional, provided fields patch).\n\nStored on the sender's participant entry and fanned out as\n`presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be\nfinite and `>= 0`; `error: null`/`\"\"` clears the error."
+      payload:
+        $ref: './schemas/participant-update.json'
+    seekPreview:
+      name: seek:preview
+      title: "seek:preview envelope (C2S)"
+      summary: "Live seek indicator while the seek bar is dragged (`targetMs` plus\n`active`; `active: false` clears the preview).\n\nSets `playback.seekPreview` (never moves the anchor) and fans out\n`room:control`. `targetMs` is required when `active` is true and must be\nfinite in `0..=1 day`."
+      payload:
+        $ref: './schemas/seek-preview.json'
+    viewerMediaPreferences:
+      name: viewer:media:preferences
+      title: "viewer:media:preferences envelope (C2S)"
+      summary: "Per-viewer per-item media choice (`itemId` plus `streamId` and/or\n`textTrackId`; `null` clears that key).\n\n`itemId` must exist in the playlist or the message nacks\n`invalid_payload`. At most 50 items per viewer (oldest evicted). Stored\nprivately on the sender's entry: success answers nothing and fans out\nnothing."
+      payload:
+        $ref: './schemas/viewer-media-preferences.json'
+    localMediaChunk:
+      name: local-media:chunk
+      title: "local-media:chunk envelope (C2S)"
+      summary: "Provider answer to a parked `local-media:read` (L01).\n\nJSON form carries base64 `data` (or `error`); the binary fast path\n(`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or\nunknown `requestId`s are dropped silently. The inline `requestId` doubles\nas the envelope dedupe id."
+      payload:
+        $ref: './schemas/local-media-chunk.json'
+    localMediaReady:
+      name: local-media:ready
+      title: "local-media:ready envelope (C2S)"
+      summary: "Provider presence + relay meta publish (L01).\n\n`ready: false` unmarks the socket and may invalidate the room's viewers.\nThe same wire name travels S2C as the ABR stored reply (see\n`LocalMediaReadyReplyMessage`)."
+      payload:
+        $ref: './schemas/local-media-ready.json'
+    localMediaAbrPublish:
+      name: local-media:abr:publish
+      title: "local-media:abr:publish envelope (C2S)"
+      summary: "ABR rendition-set publish for a parent file (L03).\n\n1–8 renditions; the sender must own the parent meta. Success fans out\n`room:snapshot` and replies S2C `local-media:ready` for the parent."
+      payload:
+        $ref: './schemas/local-media-abr-publish.json'
+    viewerRemint:
+      name: viewer:remint
+      title: "viewer:remint envelope (C2S)"
+      summary: "Range-route capability rotation (L01).\n\nAnswers `session:capabilities` + `viewerToken` on the sender's socket."
+      payload:
+        $ref: './schemas/viewer-remint.json'
+    localMediaWebrtcSignal:
+      name: local-media:webrtc:signal
+      title: "local-media:webrtc:signal envelope (C2S)"
+      summary: "P2P WebRTC signal, canonical name (L02, C2S side).\n\nValidated and forwarded to the target user's socket only; the sender gets\na reply solely on rejection. Never gated, so guests can offer/answer.\nThe same wire name travels S2C as the forwarded echo (see\n`LocalMediaSignalReceiveMessage`)."
+      payload:
+        $ref: './schemas/local-media-webrtc-signal.json'
+    webrtcSignalLegacy:
+      name: webrtc:signal
+      title: "webrtc:signal envelope (C2S)"
+      summary: "P2P WebRTC signal, legacy bare name (L02, C2S only).\n\nAccepted like the canonical name; the S2C echo always uses the canonical\n`local-media:webrtc:signal` name."
+      payload:
+        $ref: './schemas/webrtc-signal.json'
+    roomSnapshot:
+      name: room:snapshot
+      title: "room:snapshot envelope (S2C)"
+      summary: "Room structure snapshot (PLAN §2.3).\n\nThe payload carries the public security view (never hash/salt) and the\naction log newest-first. Emitted on join and after every mutation."
+      payload:
+        $ref: './schemas/room-snapshot.json'
+    roomState:
+      name: room:state
+      title: "room:state envelope (S2C)"
+      summary: "Legacy alias of the snapshot with the same payload.\n\nNew code emits `room:snapshot`; kept because the old client accepted both\nnames."
+      payload:
+        $ref: './schemas/room-state.json'
+    roomControl:
+      name: room:control
+      title: "room:control envelope (S2C)"
+      summary: "Room structure-change notice (PLAN §2.3).\n\nEmitted whenever `structural_revision` moves (join included). The join and\nticker shape carries `{roomId, currentIndex, playback, structuralRevision}`;\nthe playback-mutation shape carries `{generation, playback, currentIndex,\nupdatedAt, serverWallNowMs}`."
+      payload:
+        $ref: './schemas/room-control.json'
+    roomDeleted:
+      name: room:deleted
+      title: "room:deleted envelope (S2C)"
+      summary: "The room is gone (T25).\n\nFanned out to every socket in the room; the transport then closes member\nsockets, so clients display this and stop sending."
+      payload:
+        $ref: './schemas/room-deleted.json'
+    roomJoinRejected:
+      name: room:join:rejected
+      title: "room:join:rejected envelope (S2C)"
+      summary: "Join rejection (PLAN §2.3 plus the §2.8 addition).\n\nReasons: `password_required`, `invalid_password`, `create_forbidden`,\n`slug_taken`, `slug_invalid`, `custom_slug_requires_login`,\n`rate_limited`, `identity_mismatch`."
+      payload:
+        $ref: './schemas/room-join-rejected.json'
+    roomAdmissionChanged:
+      name: room:admission:changed
+      title: "room:admission:changed envelope (S2C)"
+      summary: "Admission public view changed (password or default role).\n\nCarries the post-change `admissionVersion`; never the password hash/salt.\nFanned out alongside `room:snapshot` after security mutations."
+      payload:
+        $ref: './schemas/room-admission-changed.json'
+    sessionCapabilities:
+      name: session:capabilities
+      title: "session:capabilities envelope (S2C)"
+      summary: "Per-user capabilities for the joined user.\n\nMinted on join (with `viewerToken` for local-file rooms) and re-minted on\n`viewer:remint`. `canMutate` is false for guests."
+      payload:
+        $ref: './schemas/session-capabilities.json'
+    sessionClock:
+      name: session:clock
+      title: "session:clock envelope (S2C)"
+      summary: "Server clock report (heartbeat).\n\nOne per client pong, carrying `serverNowMs` and `rttMs`; the client applies\nthe NTP-style correction. Never carries `requestId`."
+      payload:
+        $ref: './schemas/session-clock.json'
+    presenceBatch:
+      name: presence:batch
+      title: "presence:batch envelope (S2C)"
+      summary: "Per-user clock batch (~250 ms cadence, PLAN §2.3).\n\nEntries carry per-user clocks plus `localPlayback` state once presence\nwrite-back lands; the ticker builds them from room participants."
+      payload:
+        $ref: './schemas/presence-batch.json'
+    roomError:
+      name: room:error
+      title: "room:error envelope (S2C)"
+      summary: "Server-to-client room error (PLAN §2.3).\n\nCodes include `invalid_payload`, `unauthorized`, `rate_limited`,\n`room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,\n`confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`,\n`playlist_limit`, `ssrf_blocked`, `resolve_failed`,\n`cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on\n`rate_limited` only."
+      payload:
+        $ref: './schemas/room-error.json'
+    playlistPreviewResult:
+      name: playlist:preview:result
+      title: "playlist:preview:result envelope (S2C)"
+      summary: "Stored preview enumeration for one `playlist:preview` (T23).\n\nAnswers the sender's socket only. Entries render without the stored URL;\n`truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`."
+      payload:
+        $ref: './schemas/playlist-preview-result.json'
+    playlistImportResult:
+      name: playlist:import:result
+      title: "playlist:import:result envelope (S2C)"
+      summary: "Per-entry import outcome (T24).\n\nAnswers the sender's socket only; `added` items carry `{entryId, itemId}`,\nskipped/failed entries carry `{entryId, reason}`."
+      payload:
+        $ref: './schemas/playlist-import-result.json'
+    localMediaRead:
+      name: local-media:read
+      title: "local-media:read envelope (S2C)"
+      summary: "Ask the provider for `[start, end]` of a local file (L01, S2C).\n\n`targetUserId` addresses the owner's socket; other members ignore it.\nFully flat: no nested `payload` object."
+      payload:
+        $ref: './schemas/local-media-read.json'
+    localMediaReadyReply:
+      name: local-media:ready
+      title: "local-media:ready reply (S2C)"
+      summary: "ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).\n\nSent to the publishing provider after the record is stored; the room\nlearns the new renditions through `room:snapshot` instead."
+      payload:
+        $ref: './schemas/local-media-ready-s2c.json'
+    localMediaWebrtcSignalReceive:
+      name: local-media:webrtc:signal
+      title: "local-media:webrtc:signal echo (S2C)"
+      summary: "Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).\n\nRebuilt from the validated C2S fields with the sender as `fromUserId`;\nunknown C2S fields are stripped. Delivered to the target user's sockets\nonly — never fanned out to the room."
+      payload:
+        $ref: './schemas/local-media-webrtc-signal-s2c.json'

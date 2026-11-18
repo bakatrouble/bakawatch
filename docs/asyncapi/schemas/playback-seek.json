@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).",
+  "properties": {
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "targetMs": {
+      "description": "Seek target in ms, `0..=86400000`; clamped to the item duration.",
+      "format": "double",
+      "type": "number"
+    },
+    "type": {
+      "const": "playback:seek",
+      "description": "Message name, fixed to `playback:seek`."
+    }
+  },
+  "required": [
+    "type",
+    "targetMs"
+  ],
+  "title": "playback:seek envelope (C2S)",
+  "type": "object"
+}

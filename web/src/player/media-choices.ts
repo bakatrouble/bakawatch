@@ -1,0 +1,148 @@
+// Snapshot media-choice parsing (SYNC-96): the per-item stream variants and
+// caption tracks the resolver stores in the item extras, plus the viewer's
+// own stored preferences from the snapshot participants map. Pure helpers;
+// the preferences composable owns the socket traffic.
+import type { WireMessage } from '../realtime/ws'
+
+// One selectable rendition for an item (server `mediaStreams` entries:
+// `auto` for adaptive manifests, otherwise a concrete `src`).
+export interface StreamChoice {
+  id: string
+  label: string
+  src: string
+  height: number | null
+  adaptive: boolean
+}
+
+// One caption track for an item (server `textTracks` entries, ≤20).
+export interface CaptionChoice {
+  id: string
+  label: string
+  language: string | null
+  kind: string
+  isDefault: boolean
+  src: string
+}
+
+export interface ItemMediaChoices {
+  streams: StreamChoice[]
+  captions: CaptionChoice[]
+  defaultStreamId: string | null
+}
+
+// The viewer's stored choice for one item (`participants[self].preferences`).
+export interface StoredMediaPreference {
+  streamId: string | null
+  textTrackId: string | null
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function asString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+function asId(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null
+}
+
+// One playlist row's media choices from the snapshot extras; unknown shapes
+// yield empty lists so items without resolver output behave as before.
+export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
+  const record = asRecord(raw)
+  const empty: ItemMediaChoices = { streams: [], captions: [], defaultStreamId: null }
+  if (!record) {
+    return empty
+  }
+  const streams: StreamChoice[] = []
+  const rawStreams = record.mediaStreams
+  if (Array.isArray(rawStreams)) {
+    for (const entry of rawStreams) {
+      const item = asRecord(entry)
+      const id = item ? asId(item.id) : null
+      if (!item || !id) {
+        continue
+      }
+      const height =
+        typeof item.height === 'number' && Number.isFinite(item.height) ? item.height : null
+      streams.push({
+        id,
+        label: asString(item.label) ?? id,
+        src: asString(item.src) ?? '',
+        height,
+        adaptive: item.adaptive === true,
+      })
+    }
+  }
+  const captions: CaptionChoice[] = []
+  const rawTracks = record.textTracks
+  if (Array.isArray(rawTracks)) {
+    for (const entry of rawTracks) {
+      const item = asRecord(entry)
+      const id = item ? asId(item.id) : null
+      if (!item || !id) {
+        continue
+      }
+      captions.push({
+        id,
+        label: asString(item.label) ?? id,
+        language: asString(item.language),
+        kind: asString(item.kind) ?? 'subtitles',
+        isDefault: item.isDefault === true,
+        src: asString(item.src) ?? '',
+      })
+    }
+  }
+  return { streams, captions, defaultStreamId: asId(record.defaultStreamId) }
+}
+
+// Stored preference for one item. Absent or cleared (`null`) keys stay null;
+// malformed ids are dropped. Entries with no effective choice are skipped.
+function parseStoredPreference(raw: unknown): StoredMediaPreference | null {
+  const record = asRecord(raw)
+  if (!record) {
+    return null
+  }
+  const streamId = typeof record.streamId === 'string' ? asId(record.streamId) : null
+  const textTrackId = typeof record.textTrackId === 'string' ? asId(record.textTrackId) : null
+  if (streamId === null && textTrackId === null) {
+    return null
+  }
+  return { streamId, textTrackId }
+}
+
+// The snapshot carries every participant's stored preferences flattened on
+// their entry (`participants` id-keyed map or array, same as the names).
+// Returns only the current viewer's map, keyed by item id.
+export function parseOwnPreferences(
+  frame: WireMessage,
+  selfUid: string | null,
+): Map<string, StoredMediaPreference> {
+  const stored = new Map<string, StoredMediaPreference>()
+  if (!selfUid) {
+    return stored
+  }
+  const raw = frame.participants
+  let entry: unknown = null
+  if (Array.isArray(raw)) {
+    entry = raw.find((participant) => asRecord(participant)?.userId === selfUid) ?? null
+  } else {
+    entry = asRecord(raw)?.[selfUid] ?? null
+  }
+  const preferences = asRecord(entry)?.preferences
+  const map = asRecord(preferences)
+  if (!map) {
+    return stored
+  }
+  for (const [itemId, rawPref] of Object.entries(map)) {
+    const parsed = parseStoredPreference(rawPref)
+    if (parsed) {
+      stored.set(itemId, parsed)
+    }
+  }
+  return stored
+}

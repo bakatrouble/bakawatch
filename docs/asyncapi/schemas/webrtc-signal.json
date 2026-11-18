@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "P2P WebRTC signal, legacy bare name (L02, C2S only).\n\nAccepted like the canonical name; the S2C echo always uses the canonical\n`local-media:webrtc:signal` name.",
+  "properties": {
+    "localMediaId": {
+      "description": "Media the P2P session bootstraps.",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "signal": {
+      "description": "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus\n`sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "targetUserId": {
+      "description": "Receiving participant (must be in the same room).",
+      "type": "string"
+    },
+    "type": {
+      "const": "webrtc:signal",
+      "description": "Message name, fixed to `webrtc:signal`."
+    }
+  },
+  "required": [
+    "type",
+    "localMediaId",
+    "targetUserId",
+    "signal"
+  ],
+  "title": "webrtc:signal envelope (C2S)",
+  "type": "object"
+}

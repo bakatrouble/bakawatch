@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "LoopMode": {
+      "description": "Loop scope mode. Wire strings match the old app's `loopModeSchema`.",
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "No looping.",
+          "type": "string"
+        },
+        {
+          "const": "once",
+          "description": "Loop the current item once, then stop.",
+          "type": "string"
+        },
+        {
+          "const": "always",
+          "description": "Loop forever.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Set the playlist loop mode (T11).",
+  "properties": {
+    "mode": {
+      "$ref": "#/$defs/LoopMode",
+      "description": "Loop mode: `off` / `once` / `always`."
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "playback:loop:playlist",
+      "description": "Message name, fixed to `playback:loop:playlist`."
+    }
+  },
+  "required": [
+    "type",
+    "mode"
+  ],
+  "title": "playback:loop:playlist envelope (C2S)",
+  "type": "object"
+}

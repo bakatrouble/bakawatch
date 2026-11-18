@@ -1,0 +1,261 @@
+//! Role gate for WS mutations (`PLAN.md` §2.4, T10).
+//!
+//! Pure predicates over ([`SessionKind`], [`Role`]): owner and moderator may
+//! mutate, guests may not. `player` and `control` sessions are not
+//! token-gated — the identity's room role decides, exactly like `room`
+//! sessions. `embed` follows the `room` rule. Owner-only security ops stay
+//! owner-only. Ownership transfer (T05) lives in [`super::ownership`] and is
+//! untouched by this module.
+
+use super::dispatch::join::SessionKind;
+use super::state::Role;
+
+/// `room:error` code for a message the sender's role may not send.
+pub const UNAUTHORIZED_CODE: &str = "unauthorized";
+
+/// Mutation class of a C2S message type: general mutations need owner or
+/// moderator; security ops need the owner. `None` (via [`op_class_for`]) is
+/// not a mutation at all (`room:join`, unknown types) and is never gated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpClass {
+    /// Playback, playlist, presence, local-media, import/preview.
+    Mutate,
+    /// Passwords, default role, participant roles, WS-path room deletion.
+    ManageSecurity,
+}
+
+/// Classify a C2S message type (§2.3). Returns `None` for `room:join` and for
+/// unknown types, which the router nacks with `invalid_payload` as today.
+#[must_use]
+pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
+    match msg_type {
+        // Owner-only security ops (§2.4). `room:delete` over WS is
+        // owner-only too: the admin path is `DELETE /api/rooms/{id}` (§2.10),
+        // so a moderator must never delete through the socket.
+        "room:password:set"
+        | "room:password:clear"
+        | "room:default-role:set"
+        | "participant:role:update"
+        | "room:delete" => Some(OpClass::ManageSecurity),
+        // Playback state.
+        "playback:play"
+        | "playback:pause"
+        | "playback:seek"
+        | "playback:rate"
+        | "playback:loop:video"
+        | "playback:loop:playlist" => Some(OpClass::Mutate),
+        // Playlist state, preview, and import (§2.9: owner/moderator only).
+        "playlist:add:url"
+        | "playlist:add:local"
+        | "playlist:select"
+        | "playlist:reorder"
+        | "playlist:rename"
+        | "playlist:remove"
+        | "playlist:retry"
+        | "playlist:item:error"
+        | "playlist:item:duration"
+        | "playlist:item:title"
+        | "playlist:preview"
+        | "playlist:import" => Some(OpClass::Mutate),
+        // Presence, preferences, and local-media relay chunks/ready/abr.
+        // P2P signaling (`local-media:webrtc:signal`, `webrtc:signal`) is
+        // deliberately NOT gated: it carries no room state, and a guest
+        // viewer must be able to offer/answer to the provider or P2P never
+        // starts (L02 deviation from this matrix). The signal handler still
+        // checks that the target is a participant of the same room.
+        "participant:update"
+        | "seek:preview"
+        | "viewer:media:preferences"
+        | "local-media:chunk"
+        | "local-media:ready"
+        | "local-media:abr:publish" => Some(OpClass::Mutate),
+        _ => None,
+    }
+}
+
+/// Whether `role` may send general mutations on a `session_kind` session.
+/// The session kind never matters: `player` and `control` carry no token and
+/// `embed` follows the `room` rule — only the identity's room role decides.
+#[must_use]
+pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
+    matches!(role, Role::Owner | Role::Moderator)
+}
+
+/// Whether `role` may run owner-only security ops (passwords, default role,
+/// participant roles) on a `session_kind` session. Owner only, on every
+/// session kind.
+#[must_use]
+pub fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool {
+    matches!(role, Role::Owner)
+}
+
+/// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and
+/// unknown types are never gated here (`true`; unknown types still nack with
+/// `invalid_payload` in the router).
+#[must_use]
+pub fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool {
+    match op_class_for(msg_type) {
+        None => true,
+        Some(OpClass::Mutate) => can_mutate(session_kind, role),
+        Some(OpClass::ManageSecurity) => can_manage_security(session_kind, role),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SESSIONS: [SessionKind; 4] = [
+        SessionKind::Room,
+        SessionKind::Player,
+        SessionKind::Control,
+        SessionKind::Embed,
+    ];
+    const ROLES: [Role; 3] = [Role::Owner, Role::Moderator, Role::Guest];
+
+    #[test]
+    fn mutate_matrix_role_decides_on_every_session() {
+        for session in SESSIONS {
+            for role in ROLES {
+                let want = !matches!(role, Role::Guest);
+                assert_eq!(
+                    can_mutate(session, role),
+                    want,
+                    "can_mutate({session:?}, {role:?})"
+                );
+                assert_eq!(
+                    authorize(session, role, "playback:play"),
+                    want,
+                    "authorize({session:?}, {role:?}, playback:play)"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn security_matrix_owner_only_on_every_session() {
+        for session in SESSIONS {
+            for role in ROLES {
+                let want = matches!(role, Role::Owner);
+                assert_eq!(
+                    can_manage_security(session, role),
+                    want,
+                    "can_manage_security({session:?}, {role:?})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn owner_only_ops_reject_moderator() {
+        for op in [
+            "room:password:set",
+            "room:password:clear",
+            "room:default-role:set",
+            "participant:role:update",
+        ] {
+            assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
+            assert!(!authorize(SessionKind::Room, Role::Moderator, op));
+            assert!(authorize(SessionKind::Room, Role::Owner, op));
+        }
+    }
+
+    #[test]
+    fn player_owner_may_mutate_and_control_needs_no_token() {
+        // No token exists anywhere in this module: the pure (session, role)
+        // pair is the whole input, so control/player authorize on role alone.
+        assert!(authorize(
+            SessionKind::Player,
+            Role::Owner,
+            "playback:pause"
+        ));
+        assert!(authorize(
+            SessionKind::Player,
+            Role::Moderator,
+            "playlist:import"
+        ));
+        assert!(authorize(
+            SessionKind::Control,
+            Role::Moderator,
+            "playback:seek"
+        ));
+        assert!(!authorize(
+            SessionKind::Control,
+            Role::Guest,
+            "playback:seek"
+        ));
+        assert!(!authorize(
+            SessionKind::Player,
+            Role::Guest,
+            "playlist:select"
+        ));
+    }
+
+    #[test]
+    fn webrtc_signal_is_signaling_not_a_mutation() {
+        // L02 deviation: guests must reach the provider or P2P never starts.
+        for msg in ["local-media:webrtc:signal", "webrtc:signal"] {
+            assert_eq!(op_class_for(msg), None, "{msg}");
+            for session in SESSIONS {
+                for role in ROLES {
+                    assert!(authorize(session, role, msg), "{session:?} {role:?} {msg}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn join_and_unknown_types_are_never_gated() {
+        assert_eq!(op_class_for("room:join"), None);
+        assert_eq!(op_class_for("unknown:type"), None);
+        for session in SESSIONS {
+            for role in ROLES {
+                assert!(authorize(session, role, "room:join"));
+                assert!(authorize(session, role, "unknown:type"));
+            }
+        }
+    }
+
+    #[test]
+    fn every_mutating_table_type_is_classified() {
+        let mutate = [
+            "playback:play",
+            "playback:pause",
+            "playback:seek",
+            "playback:rate",
+            "playback:loop:video",
+            "playback:loop:playlist",
+            "playlist:add:url",
+            "playlist:add:local",
+            "playlist:select",
+            "playlist:reorder",
+            "playlist:rename",
+            "playlist:remove",
+            "playlist:retry",
+            "playlist:item:error",
+            "playlist:item:duration",
+            "playlist:item:title",
+            "playlist:preview",
+            "playlist:import",
+            "participant:update",
+            "seek:preview",
+            "viewer:media:preferences",
+            "local-media:chunk",
+            "local-media:ready",
+            "local-media:abr:publish",
+        ];
+        for msg in mutate {
+            assert_eq!(op_class_for(msg), Some(OpClass::Mutate), "{msg}");
+        }
+        let security = [
+            "room:password:set",
+            "room:password:clear",
+            "room:default-role:set",
+            "participant:role:update",
+            "room:delete",
+        ];
+        for msg in security {
+            assert_eq!(op_class_for(msg), Some(OpClass::ManageSecurity), "{msg}");
+        }
+    }
+}

@@ -1,0 +1,290 @@
+//! Playlist command tests (T12): fake resolver, fake DNS, no network.
+//!
+//! Pure-op coverage for `playlist:*`: limit and SSRF rejection on add,
+//! bounds checks, index tracking across reorder/remove, retry running the
+//! resolver, per-mutation action-log entries, and write-back guards.
+
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use bakasync::media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
+use bakasync::media::resolve::{
+    ExtractFailure, Extractor, PlaybackMode, ResolveInput, ResolvedMedia, SourceKind,
+    resolve_media_source,
+};
+use bakasync::media::url_safety::AllowList;
+use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync::media::ytdlp::{FormatInfo, VideoInfo};
+use bakasync::realtime::playlist_cmd::{
+    PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
+    item_duration, item_error, item_title, remove, rename, reorder, retry_reset, select,
+};
+use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
+
+struct FakeDns;
+
+impl DnsLookup for FakeDns {
+    fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError> {
+        if hostname == "private.test" {
+            return Ok(vec!["10.0.0.1".parse().unwrap()]);
+        }
+        Ok(vec!["93.184.216.34".parse().unwrap()])
+    }
+}
+
+struct FakeExtractor {
+    called: Arc<AtomicBool>,
+}
+
+impl Extractor for FakeExtractor {
+    async fn extract(
+        &self,
+        _url: &str,
+        _format_args: &[String],
+    ) -> Result<VideoInfo, ExtractFailure> {
+        self.called.store(true, Ordering::SeqCst);
+        Ok(VideoInfo {
+            title: "Fake Video".to_owned(),
+            duration_secs: Some(120),
+            is_live: false,
+            formats: vec![FormatInfo {
+                format_id: "f720".to_owned(),
+                url: Some("https://cdn.example/720.mp4".to_owned()),
+                ext: "mp4".to_owned(),
+                height: Some(720),
+                width: None,
+                video_codec: Some("avc1".to_owned()),
+                audio_codec: Some("mp4a".to_owned()),
+                filesize: None,
+            }],
+            subtitles: Vec::new(),
+            language: None,
+        })
+    }
+}
+
+struct FakeProbe;
+
+impl ProbeTransport for FakeProbe {
+    async fn fetch(&self, _method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
+        Some(ProbeResponse {
+            status: 200,
+            allow_origin: Some("*".to_owned()),
+        })
+    }
+}
+
+fn ctx() -> PlaylistCtx<'static> {
+    PlaylistCtx {
+        actor_id: Some("u1"),
+        now_ms: 1000,
+        playlist_limit: 50,
+        action_log_limit: 500,
+    }
+}
+
+fn state() -> RoomState {
+    create_room_state("room-1", "u1", OwnerKind::User, 1)
+}
+
+/// Insert an item and mark it ready with canned metadata (no resolver run).
+fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String {
+    let dns = FakeDns;
+    let allow = AllowList::empty();
+    let id = add_resolving(state, url, None, ctx, &dns, &allow).expect("add");
+    let media = ResolvedMedia {
+        source_url: url.to_owned(),
+        playable_url: "https://cdn.example/720.mp4".to_owned(),
+        title: format!("title for {url}"),
+        duration_secs: Some(120),
+        playback_mode: PlaybackMode::Direct,
+        source_kind: SourceKind::Extracted,
+        streams: vec![],
+        default_stream_id: None,
+        text_tracks: vec![],
+        is_live: false,
+        paired_hls: None,
+    };
+    apply_resolved(state, &id, &media, ctx).expect("resolve");
+    id
+}
+
+#[test]
+fn add_at_limit_rejected_with_playlist_limit() {
+    let mut s = state();
+    let limited = PlaylistCtx {
+        playlist_limit: 1,
+        ..ctx()
+    };
+    add_ready(&mut s, &limited, "https://cdn.example/a.mp4");
+    let dns = FakeDns;
+    let err = add_resolving(
+        &mut s,
+        "https://cdn.example/b.mp4",
+        None,
+        &limited,
+        &dns,
+        &AllowList::empty(),
+    )
+    .expect_err("full room rejects adds");
+    assert_eq!(err, PlaylistCmdError::Limit);
+    assert_eq!(err.code(), "playlist_limit");
+    assert_eq!(s.playlist.len(), 1);
+}
+
+#[test]
+fn add_private_host_rejected_without_resolve() {
+    let mut s = state();
+    let dns = FakeDns;
+    let err = add_resolving(
+        &mut s,
+        "http://127.0.0.1:8096/videos/x",
+        None,
+        &ctx(),
+        &dns,
+        &AllowList::empty(),
+    )
+    .expect_err("loopback is blocked");
+    assert!(matches!(err, PlaylistCmdError::Ssrf(_)));
+    assert_eq!(err.code(), "ssrf_blocked");
+    assert!(s.playlist.is_empty(), "rejected add inserts nothing");
+    assert!(s.action_log.is_empty(), "rejected add logs nothing");
+}
+
+#[test]
+fn select_out_of_range_rejected() {
+    let mut s = state();
+    let c = ctx();
+    add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    assert_eq!(select(&mut s, 7, &c), Err(PlaylistCmdError::OutOfRange));
+    assert_eq!(s.current_index, 0, "failed select keeps the index");
+    select(&mut s, 0, &c).expect("select 0");
+    assert_eq!(s.current_index, 0);
+}
+
+#[test]
+fn reorder_tracks_current_item() {
+    let mut s = state();
+    let c = ctx();
+    add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
+    add_ready(&mut s, &c, "https://cdn.example/c.mp4");
+    select(&mut s, 1, &c).expect("select b");
+    reorder(&mut s, 1, 0, &c).expect("reorder");
+    assert_eq!(s.playlist[0].id, b, "b moved to the front");
+    assert_eq!(s.current_index, 0, "index tracks the current item");
+    assert_eq!(reorder(&mut s, 5, 0, &c), Err(PlaylistCmdError::OutOfRange));
+    assert!(s.current_index < s.playlist.len(), "index stays valid");
+}
+
+#[test]
+fn remove_current_item_adjusts_index() {
+    let mut s = state();
+    let c = ctx();
+    let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
+    let cc = add_ready(&mut s, &c, "https://cdn.example/c.mp4");
+    select(&mut s, 1, &c).expect("select b");
+    remove(&mut s, &b, &c).expect("remove current");
+    assert_eq!(s.playlist.len(), 2);
+    assert_eq!(s.current_index, 1, "index now points at the next item");
+    assert_eq!(s.playlist[1].id, cc);
+    remove(&mut s, &cc, &c).expect("remove last");
+    assert_eq!(s.current_index, 0, "index clamps to the remaining item");
+    remove(&mut s, &a, &c).expect("remove only");
+    assert!(s.playlist.is_empty());
+    assert_eq!(s.current_index, 0);
+}
+
+#[tokio::test]
+async fn retry_resets_and_resolver_marks_ready() {
+    let mut s = state();
+    let c = ctx();
+    let url = "https://example.com/watch?v=abc123";
+    let id = add_ready(&mut s, &c, url);
+    apply_resolve_error(&mut s, &id, "boom", &c).expect("error");
+    assert_eq!(s.playlist[0].ingest_status, "error");
+    retry_reset(&mut s, &id, &c).expect("retry");
+    assert_eq!(s.playlist[0].ingest_status, "resolving");
+    assert!(
+        !s.playlist[0].extra.contains_key("ingestError"),
+        "retry clears the error"
+    );
+    // Run the fake resolver (no network) and apply the result.
+    let called = Arc::new(AtomicBool::new(false));
+    let extractor = FakeExtractor {
+        called: called.clone(),
+    };
+    let allow = AllowList::empty();
+    let dns = FakeDns;
+    let cors = CorsProbe::new(FakeProbe);
+    let media = resolve_media_source(ResolveInput {
+        url,
+        name: None,
+        force_ytdlp: false,
+        allow: &allow,
+        dns: &dns,
+        extractor: &extractor,
+        cors: &cors,
+    })
+    .await
+    .expect("fake resolver succeeds");
+    apply_resolved(&mut s, &id, &media, &c).expect("ready");
+    assert!(called.load(Ordering::SeqCst), "retry ran the resolver");
+    assert_eq!(s.playlist[0].ingest_status, "ready");
+    assert_eq!(s.playlist[0].playable_url, media.playable_url);
+}
+
+#[test]
+fn every_mutation_appends_action_log() {
+    let mut s = state();
+    let c = ctx();
+    let rev0 = s.structural_revision;
+    let id = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    select(&mut s, 0, &c).expect("select");
+    rename(&mut s, &id, "Renamed", &c).expect("rename");
+    item_title(&mut s, &id, "Player Title", &c).expect("title");
+    item_duration(&mut s, &id, 42.0, &c).expect("duration");
+    item_error(&mut s, &id, "stalled", &c).expect("error");
+    remove(&mut s, &id, &c).expect("remove");
+    let actions: Vec<&str> = s.action_log.iter().map(|e| e.action.as_str()).collect();
+    assert_eq!(
+        actions,
+        [
+            "playlist.add",
+            "playlist.resolve",
+            "playlist.select",
+            "playlist.rename",
+            "playlist.item_title",
+            "playlist.item_duration",
+            "playlist.item_error",
+            "playlist.remove",
+        ]
+    );
+    assert_eq!(
+        s.structural_revision,
+        rev0 + actions.len() as u64,
+        "each mutation bumps the revision once"
+    );
+}
+
+#[test]
+fn write_backs_reject_unknown_item() {
+    let mut s = state();
+    let c = ctx();
+    let id = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    for result in [
+        item_title(&mut s, "nope", "T", &c),
+        item_duration(&mut s, "nope", 1.0, &c),
+        item_error(&mut s, "nope", "x", &c),
+    ] {
+        assert_eq!(result, Err(PlaylistCmdError::NotFound));
+    }
+    assert_eq!(PlaylistCmdError::NotFound.code(), "item_not_found");
+    assert_eq!(
+        item_duration(&mut s, &id, -1.0, &c),
+        Err(PlaylistCmdError::BadPayload),
+        "negative durations are rejected"
+    );
+}

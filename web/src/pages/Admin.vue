@@ -1,0 +1,34 @@
+// Admin page (PLAN §2.1, §2.10): users table + all-rooms list. // Site admins only (router guard +
+/api/me siteRole): anyone else sees // the not-allowed message instead of the tables.
+<script setup lang="ts">
+  import { onMounted, ref } from 'vue'
+  import AdminRooms from '../components/AdminRooms.vue'
+  import AdminUsers from '../components/AdminUsers.vue'
+  import { useSession } from '../composables/useSession'
+
+  const { session, fetchMe } = useSession()
+  const checked = ref(false)
+
+  onMounted(() => {
+    void fetchMe().finally(() => {
+      checked.value = true
+    })
+  })
+</script>
+
+<template>
+  <main class="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-16">
+    <section class="pt-16 sm:pt-20">
+      <h1 class="text-3xl font-bold tracking-tight">Admin</h1>
+      <p class="mt-2 text-sm text-muted-foreground">Manage users and rooms across this site.</p>
+    </section>
+    <template v-if="checked && session.role === 'admin'">
+      <admin-users />
+      <admin-rooms />
+    </template>
+    <p v-else-if="checked" class="text-sm text-red-400">
+      Not allowed: this page is for site admins only.
+    </p>
+    <p v-else class="text-sm text-muted-foreground">Loading…</p>
+  </main>
+</template>

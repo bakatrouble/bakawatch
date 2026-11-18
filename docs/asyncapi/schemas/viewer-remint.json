@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Range-route capability rotation (L01).\n\nAnswers `session:capabilities` + `viewerToken` on the sender's socket.",
+  "properties": {
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "viewer:remint",
+      "description": "Message name, fixed to `viewer:remint`."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "viewer:remint envelope (C2S)",
+  "type": "object"
+}

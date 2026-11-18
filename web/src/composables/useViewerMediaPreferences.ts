@@ -1,0 +1,200 @@
+// Per-viewer stream/caption choices (SYNC-96). Parses the snapshot item
+// extras (`mediaStreams`/`textTracks`) for the whole playlist plus the
+// viewer's own stored preferences (`participants[self].preferences`), sends
+// viewer:media:preferences {itemId, streamId?, textTrackId?} on change
+// (`null` clears a key), and applies caption tracks to the player element
+// directly so captions never remount the player. The chosen non-default
+// stream surfaces as `preferredSrc` for the page to feed the player.
+import { computed, onUnmounted, ref, watch } from 'vue'
+import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
+import {
+  type CaptionChoice,
+  parseItemMediaChoices,
+  parseOwnPreferences,
+  type StoredMediaPreference,
+  type StreamChoice,
+} from '../player/media-choices'
+import type { RoomSocket, WireMessage } from '../realtime/ws'
+import { unwrapPayload } from './usePlaylist'
+
+// Marks the <track> elements this composable manages on the media element.
+const TRACK_MARKER = 'data-viewer-track'
+
+export interface ViewerMediaPreferencesOptions {
+  socket: RoomSocket
+  getRoomId: () => string
+  getItemId: () => string | null
+  getSelfUid: () => string | null
+  getPlayer: () => RoomPlayerApi | null
+  // Preference writes are room mutations; guests are not allowed to mutate.
+  canSend: () => boolean
+}
+
+function trackKind(kind: string): 'subtitles' | 'captions' {
+  return kind === 'captions' ? 'captions' : 'subtitles'
+}
+
+export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions) {
+  const streams = ref<StreamChoice[]>([])
+  const captions = ref<CaptionChoice[]>([])
+  // Null means the default: default stream, server-default captions.
+  const streamId = ref<string | null>(null)
+  const captionId = ref<string | null>(null)
+  // Full-playlist choices from the last snapshot (controls can move the
+  // current item without a snapshot following immediately).
+  const choicesByItem = new Map<string, { streams: StreamChoice[]; captions: CaptionChoice[] }>()
+  let stored = new Map<string, StoredMediaPreference>()
+
+  // A chosen non-default stream with its own src plays that src through the
+  // existing src binding; null keeps the room-default source untouched.
+  const preferredSrc = computed<string | null>(() => {
+    if (streamId.value === null) {
+      return null
+    }
+    const choice = streams.value.find((stream) => stream.id === streamId.value)
+    return choice && choice.src !== '' ? choice.src : null
+  })
+
+  function send(itemId: string, fields: Record<string, string | null>): void {
+    if (!options.canSend()) {
+      return
+    }
+    options.socket.send({
+      type: 'viewer:media:preferences',
+      roomId: options.getRoomId(),
+      itemId,
+      ...fields,
+    })
+  }
+
+  function chooseStream(id: string | null): void {
+    const itemId = options.getItemId()
+    if (!itemId) {
+      return
+    }
+    if (id !== null && !streams.value.some((stream) => stream.id === id)) {
+      return
+    }
+    streamId.value = id
+    send(itemId, { streamId: id })
+  }
+
+  function chooseCaption(id: string | null): void {
+    const itemId = options.getItemId()
+    if (!itemId) {
+      return
+    }
+    if (id !== null && !captions.value.some((track) => track.id === id)) {
+      return
+    }
+    captionId.value = id
+    send(itemId, { textTrackId: id })
+    applyCaptionToPlayer()
+  }
+
+  // (Re)build the managed <track> children for the current captions, then
+  // show the stored choice (or the server default when none is stored).
+  // Only tracks carrying our labels are touched; player-native tracks
+  // (e.g. in-band HLS subtitles) are left alone.
+  function applyCaptionToPlayer(): void {
+    const media = options.getPlayer()?.getMediaElement() ?? null
+    if (!media || captions.value.length === 0) {
+      return
+    }
+    media.querySelectorAll(`track[${TRACK_MARKER}]`).forEach((node) => {
+      node.remove()
+    })
+    for (const track of captions.value) {
+      if (track.src === '') {
+        continue
+      }
+      const node = document.createElement('track')
+      node.setAttribute(TRACK_MARKER, '')
+      node.kind = trackKind(track.kind)
+      node.label = track.label
+      if (track.language) {
+        node.srclang = track.language
+      }
+      node.src = track.src
+      if (captionId.value === null && track.isDefault) {
+        node.default = true
+      }
+      media.appendChild(node)
+    }
+    const wanted =
+      captionId.value !== null
+        ? (captions.value.find((track) => track.id === captionId.value)?.label ?? null)
+        : (captions.value.find((track) => track.isDefault)?.label ?? null)
+    const managed = new Set(captions.value.map((track) => track.label))
+    const list = media.textTracks
+    for (let index = 0; index < list.length; index += 1) {
+      const track = list[index]
+      if (!(track instanceof TextTrack) || !managed.has(track.label)) {
+        continue
+      }
+      track.mode = wanted !== null && track.label === wanted ? 'showing' : 'disabled'
+    }
+  }
+
+  // Resolve the current item against the last snapshot: choices plus the
+  // stored preference when it names a choice that still exists; otherwise
+  // the default (and the player keeps whatever it is already showing).
+  function resolveCurrent(): void {
+    const itemId = options.getItemId()
+    const choices = itemId ? (choicesByItem.get(itemId) ?? null) : null
+    streams.value = choices?.streams ?? []
+    captions.value = choices?.captions ?? []
+    const pref = itemId ? (stored.get(itemId) ?? null) : null
+    streamId.value =
+      pref?.streamId && streams.value.some((stream) => stream.id === pref.streamId)
+        ? pref.streamId
+        : null
+    captionId.value =
+      pref?.textTrackId && captions.value.some((track) => track.id === pref.textTrackId)
+        ? pref.textTrackId
+        : null
+    applyCaptionToPlayer()
+  }
+
+  function onSnapshot(message: WireMessage): void {
+    const frame = unwrapPayload(message)
+    stored = parseOwnPreferences(frame, options.getSelfUid())
+    choicesByItem.clear()
+    const playlist = frame.playlist
+    if (Array.isArray(playlist)) {
+      for (const raw of playlist) {
+        const record =
+          typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : null
+        const id = record && typeof record.id === 'string' ? record.id : null
+        if (id) {
+          const parsed = parseItemMediaChoices(raw)
+          choicesByItem.set(id, { streams: parsed.streams, captions: parsed.captions })
+        }
+      }
+    }
+    resolveCurrent()
+  }
+
+  const stopWatch = watch(
+    () => options.getItemId(),
+    () => resolveCurrent(),
+  )
+  const offSnapshot = options.socket.on('room:snapshot', onSnapshot)
+  onUnmounted(() => {
+    stopWatch()
+    offSnapshot()
+  })
+
+  return {
+    streams,
+    captions,
+    streamId,
+    captionId,
+    preferredSrc,
+    chooseStream,
+    chooseCaption,
+    onPlayerReady: applyCaptionToPlayer,
+  }
+}
+
+export type ViewerMediaPreferences = ReturnType<typeof useViewerMediaPreferences>

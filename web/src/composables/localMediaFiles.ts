@@ -1,0 +1,310 @@
+// Shared local-media file helpers (PLAN §2.6, task S06): the in-memory
+// provider registry, the shareable-mime gate, the metadata probe (duration
+// + height), ABR bitrate/label math, the FSA picker (single + multi) with
+// an <input> fallback, the best-effort FSA handle persist to IndexedDB,
+// and the permission helpers for the reload-restore flow. No socket code:
+// useLocalShare and useLocalAbr build their sends on top of this module.
+export interface FsFileHandle {
+  getFile: () => Promise<File>
+  queryPermission?: (opts?: { mode?: string }) => Promise<PermissionState>
+  requestPermission?: (opts?: { mode?: string }) => Promise<PermissionState>
+}
+
+interface PickerWindow {
+  showOpenFilePicker?: (options?: Record<string, unknown>) => Promise<FsFileHandle[]>
+}
+
+function pickerOf(window_: Window): PickerWindow {
+  return window_ as unknown as PickerWindow
+}
+
+export function canUseFilePicker(): boolean {
+  return typeof pickerOf(window).showOpenFilePicker === 'function'
+}
+
+// In-memory provider registry: tab-local File handles, no upload.
+const sharedFiles = new Map<string, File>()
+
+export function getSharedLocalFile(localMediaId: string): File | null {
+  return sharedFiles.get(localMediaId) ?? null
+}
+
+export function registerSharedFile(localMediaId: string, file: File): void {
+  sharedFiles.set(localMediaId, file)
+}
+
+export function forgetSharedFile(localMediaId: string): void {
+  sharedFiles.delete(localMediaId)
+}
+
+export interface PersistedHandleRecord {
+  localMediaId: string
+  roomId: string
+  filename: string
+  mimeType: string
+  sizeBytes: number
+  handle: FsFileHandle | null
+}
+
+const IDB_NAME = 'bakasync-local-media'
+const IDB_STORE = 'handles'
+
+function openHandlesDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(IDB_NAME, 1)
+    open.onupgradeneeded = () => {
+      if (!open.result.objectStoreNames.contains(IDB_STORE)) {
+        open.result.createObjectStore(IDB_STORE, { keyPath: 'localMediaId' })
+      }
+    }
+    open.onsuccess = () => resolve(open.result)
+    open.onerror = () => reject(open.error ?? new Error('idb open failed'))
+  })
+}
+
+// Best-effort FSA handle persist: never blocks sharing when unavailable.
+export async function persistHandleBestEffort(
+  handle: FsFileHandle,
+  record: Omit<PersistedHandleRecord, 'handle'>,
+): Promise<void> {
+  try {
+    const db = await openHandlesDb()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite')
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error ?? new Error('idb write failed'))
+        tx.objectStore(IDB_STORE).put({ ...record, handle })
+      })
+    } finally {
+      db.close()
+    }
+  } catch {
+    // Persistence is a bonus; the in-memory File still serves viewers.
+  }
+}
+
+// All persisted handle records for one room (reload-restore flow). Records
+// whose handle is missing (old writes, evicted blobs) come back with a
+// null handle so the caller can show a notice instead of failing.
+export async function listPersistedHandles(roomId: string): Promise<PersistedHandleRecord[]> {
+  const db = await openHandlesDb()
+  try {
+    const rows: unknown = await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly')
+      const request = tx.objectStore(IDB_STORE).getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error ?? new Error('idb read failed'))
+    })
+    if (!Array.isArray(rows)) {
+      return []
+    }
+    const records: PersistedHandleRecord[] = []
+    for (const row of rows) {
+      if (typeof row !== 'object' || row === null) {
+        continue
+      }
+      const record = row as Record<string, unknown>
+      if (record.roomId !== roomId || typeof record.localMediaId !== 'string') {
+        continue
+      }
+      const handle =
+        record.handle !== null && typeof record.handle === 'object'
+          ? (record.handle as FsFileHandle)
+          : null
+      records.push({
+        localMediaId: record.localMediaId,
+        roomId,
+        filename: typeof record.filename === 'string' ? record.filename : 'Local media',
+        mimeType: typeof record.mimeType === 'string' ? record.mimeType : '',
+        sizeBytes: typeof record.sizeBytes === 'number' ? record.sizeBytes : 0,
+        handle,
+      })
+    }
+    return records
+  } finally {
+    db.close()
+  }
+}
+
+// Read permission state without a user gesture; null when the handle has
+// no permission API (plain fallback or an old browser).
+export async function queryHandlePermission(handle: FsFileHandle): Promise<PermissionState | null> {
+  try {
+    if (!handle.queryPermission) {
+      return null
+    }
+    return await handle.queryPermission({ mode: 'read' })
+  } catch {
+    return null
+  }
+}
+
+// Request read permission: must run on a user gesture. Null when the
+// handle has no permission API (treated as already usable).
+export async function requestHandlePermission(
+  handle: FsFileHandle,
+): Promise<PermissionState | null> {
+  try {
+    if (!handle.requestPermission) {
+      return null
+    }
+    return await handle.requestPermission({ mode: 'read' })
+  } catch {
+    return null
+  }
+}
+
+const EXTENSION_MIME: Record<string, string> = {
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+  ogv: 'video/ogg',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  oga: 'audio/ogg',
+  ogg: 'audio/ogg',
+  opus: 'audio/opus',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+  aac: 'audio/aac',
+}
+
+// Port of the old resolvePlayableMimeType gate: File.type first, then the
+// extension. Null means "not a playable local file".
+export function resolveShareableMimeType(file: File): string | null {
+  const declared = file.type.trim().toLowerCase()
+  if (declared.startsWith('video/') || declared.startsWith('audio/')) {
+    return file.type.trim()
+  }
+  const dot = file.name.lastIndexOf('.')
+  const ext = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : ''
+  return EXTENSION_MIME[ext] ?? null
+}
+
+export interface ProbedMedia {
+  durationSeconds: number | null
+  height: number | null
+}
+
+// Metadata probe (old probeVideoFile): hidden video element, metadata
+// only. Height is null for audio files (videoHeight 0) or probe failures.
+export function probeLocalMedia(file: File): Promise<ProbedMedia> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file)
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.muted = true
+    let settled = false
+    const done = (value: ProbedMedia): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      window.clearTimeout(timer)
+      URL.revokeObjectURL(url)
+      resolve(value)
+    }
+    const timer = window.setTimeout(() => done({ durationSeconds: null, height: null }), 15_000)
+    video.onloadedmetadata = () => {
+      const duration = video.duration
+      done({
+        durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : null,
+        height:
+          Number.isFinite(video.videoHeight) && video.videoHeight > 0 ? video.videoHeight : null,
+      })
+    }
+    video.onerror = () => done({ durationSeconds: null, height: null })
+    video.src = url
+  })
+}
+
+// Duration probe kept for the single-file share path.
+export async function probeLocalDurationSeconds(file: File): Promise<number | null> {
+  return (await probeLocalMedia(file)).durationSeconds
+}
+
+// Average-bits-per-second estimate for an ABR variant (the server slices
+// 6 s segments by sizeBytes/durationSec, so this is the matching ladder
+// value). Always a positive integer within the server's 1..200M bound.
+export function estimateBandwidth(sizeBytes: number, durationSeconds: number): number {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || sizeBytes <= 0) {
+    return 1
+  }
+  const bps = Math.floor((sizeBytes * 8) / durationSeconds)
+  return Math.min(200_000_000, Math.max(1, bps))
+}
+
+export function labelForHeight(height: number): string {
+  return `${Math.round(height)}p`
+}
+
+export interface PickedLocalFile {
+  file: File
+  handle: FsFileHandle | null
+}
+
+interface PendingPick {
+  resolve: (file: File | null) => void
+  resolveMany: (files: File[]) => void
+}
+
+function pickViaInput(accept: string, multiple: boolean): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = accept
+    input.multiple = multiple
+    const pending: PendingPick = {
+      resolve: () => undefined,
+      resolveMany: resolve,
+    }
+    const done = (files: File[]): void => {
+      input.remove()
+      pending.resolveMany(files)
+    }
+    input.onchange = () => done(Array.from(input.files ?? []))
+    input.oncancel = () => done([])
+    document.body.append(input)
+    input.click()
+  })
+}
+
+const PICKER_ACCEPT = [{ description: 'Video or audio', accept: { 'video/*': [], 'audio/*': [] } }]
+
+// FSA picker when available, plain <input type=file> fallback. Returns
+// null when the user cancels; otherwise up to maxCount picked files.
+export async function pickLocalMediaFiles(maxCount: number): Promise<PickedLocalFile[] | null> {
+  const pick = pickerOf(window).showOpenFilePicker
+  if (pick) {
+    try {
+      const handles = await pick.call(window, {
+        types: PICKER_ACCEPT,
+        multiple: true,
+      })
+      if (!handles || handles.length === 0) {
+        return null
+      }
+      const picked: PickedLocalFile[] = []
+      for (const handle of handles.slice(0, Math.max(1, maxCount))) {
+        picked.push({ file: await handle.getFile(), handle })
+      }
+      return picked.length > 0 ? picked : null
+    } catch {
+      return null
+    }
+  }
+  const files = await pickViaInput('video/*,audio/*', true)
+  if (files.length === 0) {
+    return null
+  }
+  return files.slice(0, Math.max(1, maxCount)).map((file) => ({ file, handle: null }))
+}
+
+// Single-file pick for the classic share path.
+export async function pickLocalMediaFile(): Promise<PickedLocalFile | null> {
+  const files = await pickLocalMediaFiles(1)
+  return files?.[0] ?? null
+}

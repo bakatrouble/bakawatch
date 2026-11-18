@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Admission public view changed (password or default role).\n\nCarries the post-change `admissionVersion`; never the password hash/salt.\nFanned out alongside `room:snapshot` after security mutations.",
+  "properties": {
+    "payload": {
+      "description": "Public admission view: versions, flags, default role, revision."
+    },
+    "roomId": {
+      "description": "Room the event belongs to.",
+      "type": "string"
+    },
+    "type": {
+      "const": "room:admission:changed",
+      "description": "Message name, fixed to `room:admission:changed`."
+    }
+  },
+  "required": [
+    "type",
+    "roomId",
+    "payload"
+  ],
+  "title": "room:admission:changed envelope (S2C)",
+  "type": "object"
+}

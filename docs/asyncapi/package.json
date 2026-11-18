@@ -1,0 +1,23 @@
+{
+  "name": "bakasync-asyncapi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AsyncAPI spike for the /api/ws message flow (PLAN \u00a72.3). Not part of web/.",
+  "type": "module",
+  "scripts": {
+    "schemas": "cargo run --manifest-path ../../Cargo.toml --example export_ws_schemas",
+    "build": "/usr/bin/bun build.mjs",
+    "gen:ws-types": "/usr/bin/bun gen-ts-types.mjs",
+    "validate": "./node_modules/.bin/asyncapi validate asyncapi.yaml",
+    "generate": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml @asyncapi/html-template -o out --force-write",
+    "gen:ws-client": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml ../../../asyncapi-websocket-ts-client-template -o ../../web/src/realtime/generated --force-write"
+  },
+  "dependencies": {
+    "@asyncapi/cli": "6.3.1",
+    "@asyncapi/generator": "3.5.0",
+    "@asyncapi/html-template": "3.5.6"
+  },
+  "devDependencies": {
+    "@asyncapi/modelina": "5.10.1"
+  }
+}

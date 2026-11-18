@@ -1,0 +1,2039 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "bakasync",
+    "description": "",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/account/password": {
+      "post": {
+        "tags": [
+          "crate::auth::account_routes"
+        ],
+        "summary": "`POST /api/account/password`: add (OIDC-only) or change (local) the\npassword. `204` on success; the current session survives, every other\nsession of the user is deleted and untracked.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Password set; other sessions revoked"
+          },
+          "400": {
+            "description": "Missing current password or short new password",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts disabled, or wrong current password",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/rooms": {
+      "get": {
+        "tags": [
+          "crate::routes::admin_rooms"
+        ],
+        "summary": "`GET /api/admin/rooms`: paginated admin-only room list sorted by slug.",
+        "operationId": "list_rooms",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, clamped to 200",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Room rows with total",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Admin role required",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "tags": [
+          "crate::routes::admin"
+        ],
+        "summary": "`GET /api/admin/users`: paginated admin-only user list.",
+        "operationId": "list_users",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, clamped to 200",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminUserRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Admin role required",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{uid}": {
+      "patch": {
+        "tags": [
+          "crate::routes::admin"
+        ],
+        "summary": "`PATCH /api/admin/users/{uid}`: set the site role and/or the disabled\nflag. Each actual change appends one `audit:admin` entry.",
+        "operationId": "patch_user",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "description": "Target account uid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated row",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad site role or self demote/disable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Admin role required",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown account",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "crate::auth::routes"
+        ],
+        "summary": "`POST /api/auth/login`: throttle check first, then lookup + verify with\na uniform `401` for unknown users and wrong passwords. Disabled\naccounts get `403`. Success creates the session.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in; session set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid username or password",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts disabled, or account disabled",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Too many login attempts",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "crate::auth::routes"
+        ],
+        "summary": "`POST /api/auth/logout`: destroy the session (record removed from\nValkey, cookie cleared). Always `200` while local auth is on.",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "Logged out",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts are disabled",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/callback": {
+      "get": {
+        "tags": [
+          "crate::auth::oidc_routes"
+        ],
+        "summary": "`GET /api/auth/oidc/callback`: validate `state`, exchange the code,\nverify the ID token (signature + `nonce`), then either attach the\nidentity to the link target (when the session carries `link_for_uid`\nfrom `GET /api/auth/oidc/link`) or find-or-create the account, and\ncreate the session. `404` when OIDC is disabled.",
+        "operationId": "oidc_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Authorization code on success",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Must equal the pending login state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "IdP-side failure",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logged in, linked, or found account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing code/state or state mismatch",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Provider refused, or session changed mid-link",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or identity linked elsewhere",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "OIDC login is not configured",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "Identity already linked to another account",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Backend or session failure",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Code exchange failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/link": {
+      "get": {
+        "tags": [
+          "crate::auth::oidc_link"
+        ],
+        "summary": "`GET /api/auth/oidc/link`: requires a session. Records the session\nuser as the link target, then starts the same PKCE redirect as login.",
+        "operationId": "oidc_link",
+        "responses": {
+          "302": {
+            "description": "Redirect to the identity provider"
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "OIDC login is not configured",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Session unwritable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Identity provider unreachable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "crate::auth::oidc_link"
+        ],
+        "summary": "`DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink\nwould leave no login method, `404` when nothing is linked.",
+        "operationId": "oidc_unlink",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Identity provider; defaults to oidc",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderSelect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Identity unlinked",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Last login method, or unknown provider",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing linked, or OIDC disabled",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/login": {
+      "get": {
+        "tags": [
+          "crate::auth::oidc_routes"
+        ],
+        "summary": "`GET /api/auth/oidc/login`: discover, stash the pending login in the\nsession, and redirect (302) to the IdP. `404` when OIDC is disabled,\n`502` when the IdP is unreachable, `500` when the session is unwritable.",
+        "operationId": "oidc_login",
+        "responses": {
+          "302": {
+            "description": "Redirect to the identity provider"
+          },
+          "404": {
+            "description": "OIDC login is not configured",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Session unwritable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Identity provider unreachable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "crate::auth::routes"
+        ],
+        "summary": "`POST /api/auth/register`: validate, claim the name atomically, hash\nthe password, create the session. `201` + user, `409` on a taken name\n(any case), `400` on bad input, `403` when local auth is off.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Account created; session set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid username or short password",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts are disabled",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "Username is already taken",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "crate::routes::health"
+        ],
+        "summary": "Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics\nblock is included in both cases.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Process is up and Valkey answers PING",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "503": {
+            "description": "Valkey is down; body still carries the metrics",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "crate::routes::me"
+        ],
+        "summary": "`GET /api/me`. Always `200` except for a backend failure (`500`).",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "Current user or anonymous rights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable"
+          }
+        }
+      }
+    },
+    "/api/me/rooms": {
+      "get": {
+        "tags": [
+          "crate::routes::my_rooms"
+        ],
+        "summary": "`GET /api/me/rooms`. `401` without a logged-in account, `500` on a\nbackend failure, else `200` with the owned rooms newest-first.",
+        "operationId": "list_my_rooms",
+        "responses": {
+          "200": {
+            "description": "Rooms owned by the logged-in account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRoomsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/check": {
+      "post": {
+        "tags": [
+          "crate::routes::media_check"
+        ],
+        "summary": "`POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies\nare 400 with the legacy messages; resolver failures are 200 with\n`playable: false` (SSRF denials included: a failure, not a 500).",
+        "operationId": "check_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Playability verdict: CheckSuccess, or CheckFailure with playable false",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or malformed URL",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over the 10/min per-IP limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local": {
+      "post": {
+        "tags": [
+          "crate::routes::local"
+        ],
+        "summary": "Gone: the provider browser holds the file; the server takes no upload.",
+        "operationId": "local_upload_disabled",
+        "responses": {
+          "410": {
+            "description": "Uploads are disabled; the provider browser holds the file",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local/{id}": {
+      "get": {
+        "tags": [
+          "crate::routes::local_range"
+        ],
+        "operationId": "local_range_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Local media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "description": "Viewer capability token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "description": "Viewer user id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full body",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "Requested byte range",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "400": {
+            "description": "Missing viewer id",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id or media not ready",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable range",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Provider answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "504": {
+            "description": "Provider read timed out",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "tags": [
+          "crate::routes::local_range"
+        ],
+        "operationId": "local_range_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Local media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "description": "Viewer capability token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "description": "Viewer user id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full body",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "Requested byte range",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "400": {
+            "description": "Missing viewer id",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id or media not ready",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable range",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Provider answered with an error",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "504": {
+            "description": "Provider read timed out",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local/{id}/hls": {
+      "get": {
+        "tags": [
+          "crate::routes::local_hls"
+        ],
+        "summary": "Master playlist: one variant per ABR rendition, else a single variant\nwrapping the parent file.",
+        "operationId": "master_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Local media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "description": "Viewer capability token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "description": "Viewer user id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Master playlist",
+            "content": {
+              "application/vnd.apple.mpegurl": {}
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id or media not ready",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local/{id}/hls/{variantId}": {
+      "get": {
+        "tags": [
+          "crate::routes::local_hls"
+        ],
+        "summary": "Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.",
+        "operationId": "variant_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Local media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "description": "ABR rendition file, or the parent id itself",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "description": "Viewer capability token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "description": "Viewer user id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Variant playlist",
+            "content": {
+              "application/vnd.apple.mpegurl": {}
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id, media not ready, or unknown variant",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/proxy/{token}": {
+      "get": {
+        "tags": [
+          "crate::media::proxy::handler"
+        ],
+        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the\nroute constructors can live in their own module.",
+        "operationId": "proxy_handler",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Proxy token minted at join time",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upstream bytes (full body or HLS playlist)",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "Upstream byte range",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "404": {
+            "description": "Unknown token or deleted room",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "Signed upstream URL expired; refresh runs async",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over the IP or per-token rate limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store or upstream failure",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream fetch failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "tags": [
+          "crate::media::proxy::handler"
+        ],
+        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the\nroute constructors can live in their own module.",
+        "operationId": "proxy_handler",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Proxy token minted at join time",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upstream bytes (full body or HLS playlist)",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "Upstream byte range",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "404": {
+            "description": "Unknown token or deleted room",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "409": {
+            "description": "Signed upstream URL expired; refresh runs async",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Over the IP or per-token rate limit",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store or upstream failure",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream fetch failed",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "tags": [
+          "crate::routes::health"
+        ],
+        "summary": "Readiness handler: 503 while draining or when Valkey is down, else 200.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "description": "Ready to serve traffic",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "503": {
+            "description": "Draining or Valkey is down",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{id}": {
+      "delete": {
+        "tags": [
+          "crate::routes::rooms"
+        ],
+        "summary": "`DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):\na non-owner always gets 403 regardless of the confirm value.",
+        "operationId": "delete_room_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Room slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Room deleted"
+          },
+          "400": {
+            "description": "Confirm does not match the slug",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Neither owner nor admin",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown room",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminRoomRow": {
+        "type": "object",
+        "description": "One row of `GET /api/admin/rooms`: the room record projected to the list shape.",
+        "required": [
+          "id",
+          "slug",
+          "ownerId",
+          "ownerKind",
+          "participantCount",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "ownerKind": {
+            "$ref": "#/components/schemas/OwnerKind"
+          },
+          "participantCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminUserRow": {
+        "type": "object",
+        "description": "One row of the admin user list and the PATCH response.",
+        "required": [
+          "id",
+          "username",
+          "siteRole",
+          "disabled",
+          "loginMethods",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "description": "Unix seconds at creation, as stored."
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Disabled accounts cannot log in (§2.10)."
+          },
+          "id": {
+            "type": "string",
+            "description": "Account uid (`user:{uid}` suffix)."
+          },
+          "loginMethods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Login methods (`local`, `oidc`)."
+          },
+          "siteRole": {
+            "type": "string",
+            "description": "Site role (`user` or `admin`, §2.10)."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username as registered (case preserved)."
+          }
+        }
+      },
+      "AuthUser": {
+        "type": "object",
+        "description": "Success body for register (`201`) and login (`200`).",
+        "required": [
+          "uid",
+          "username",
+          "siteRole"
+        ],
+        "properties": {
+          "siteRole": {
+            "type": "string",
+            "description": "Site role (`user` here; `admin` is set elsewhere, §2.10)."
+          },
+          "uid": {
+            "type": "string",
+            "description": "The claimed `user:{uid}` id."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username as registered (case preserved)."
+          }
+        }
+      },
+      "CallbackQuery": {
+        "type": "object",
+        "description": "Callback query: either `code` + `state`, or an IdP-side `error`.",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Authorization code on success."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IdP-side failure (e.g. `access_denied`)."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Must equal the pending login's `state`."
+          }
+        }
+      },
+      "CheckFailure": {
+        "type": "object",
+        "description": "Failure body: camelCase renames produce the legacy field names.",
+        "required": [
+          "playable",
+          "url",
+          "title",
+          "failureReason",
+          "message"
+        ],
+        "properties": {
+          "failureReason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "playable": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckSuccess": {
+        "type": "object",
+        "description": "Success body: camelCase renames produce the legacy field names.",
+        "required": [
+          "playable",
+          "url",
+          "title",
+          "playbackMode",
+          "isLive",
+          "native",
+          "streamCount",
+          "message"
+        ],
+        "properties": {
+          "durationSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "isLive": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "native": {
+            "type": "boolean"
+          },
+          "playable": {
+            "type": "boolean"
+          },
+          "playbackMode": {
+            "$ref": "#/components/schemas/PlaybackMode"
+          },
+          "streamCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "DeleteRequest": {
+        "type": "object",
+        "description": "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their\nbrowser-kept pair; logged-in callers only need `confirm`.",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "Must equal the room slug exactly."
+          },
+          "userId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Anonymous owner id (ignored when a session is present)."
+          },
+          "userSecret": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Anonymous owner secret (ignored when a session is present)."
+          }
+        }
+      },
+      "HlsQuery": {
+        "type": "object",
+        "description": "`?vt=&uid=` query (both required; missing answers 403 like a bad token).",
+        "properties": {
+          "uid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ListQuery": {
+        "type": "object",
+        "description": "`GET /api/admin/users` pagination (`limit` default 50, max 200).",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Page size, clamped to [`ADMIN_LIST_MAX_LIMIT`].",
+            "minimum": 0
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows to skip (past the end gives an empty list).",
+            "minimum": 0
+          }
+        }
+      },
+      "LocalQuery": {
+        "type": "object",
+        "description": "`?vt=&uid=` query (both required; missing answers 403 like a bad token).",
+        "properties": {
+          "uid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "description": "Login request body.",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Checked with argon2id constant-time verify."
+          },
+          "username": {
+            "type": "string",
+            "description": "Matched case-insensitively."
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "description": "`GET /api/me` response body.",
+        "required": [
+          "loginMethods",
+          "canCreateRooms",
+          "canChooseSlug"
+        ],
+        "properties": {
+          "canChooseSlug": {
+            "type": "boolean",
+            "description": "`false` for anonymous callers, `true` when logged in (§2.8)."
+          },
+          "canCreateRooms": {
+            "type": "boolean",
+            "description": "`ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in."
+          },
+          "loginMethods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Login methods on the account (`[\"local\"]`, `[\"oidc\"]`, both, or\n`[]` for an OIDC-only user whose link predates the identities SET)."
+          },
+          "user": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MeUser",
+                "description": "`None` for anonymous callers (including disabled accounts)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MeUser": {
+        "type": "object",
+        "description": "The logged-in user block of the response.",
+        "required": [
+          "id",
+          "username",
+          "siteRole"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Account uid."
+          },
+          "siteRole": {
+            "type": "string",
+            "description": "Site role (`user` or `admin`, §2.10)."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username as registered (case preserved)."
+          }
+        }
+      },
+      "MediaCheckRequest": {
+        "type": "object",
+        "description": "`POST /api/media/check` request body: the URL to probe.\n(Schema-only: the handler parses the raw body itself.)",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "URL (or bare host, upgraded to `https://`) to check for playability."
+          }
+        }
+      },
+      "MyRoomRow": {
+        "type": "object",
+        "description": "One row of `GET /api/me/rooms`: the owned room projected to the list\nshape the web modal depends on.",
+        "required": [
+          "roomId",
+          "createdAt",
+          "hasPassword",
+          "defaultJoinRole"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "`ownerUpdatedAt` in unix millis."
+          },
+          "defaultJoinRole": {
+            "type": "string",
+            "description": "Role newcomers join with (`guest` or `moderator`)."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether a join password is set."
+          },
+          "roomId": {
+            "type": "string",
+            "description": "Room slug."
+          }
+        }
+      },
+      "MyRoomsResponse": {
+        "type": "object",
+        "description": "`GET /api/me/rooms` response body.",
+        "required": [
+          "rooms"
+        ],
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyRoomRow"
+            },
+            "description": "Owned rooms, newest first, at most [`MY_ROOMS_MAX`]."
+          }
+        }
+      },
+      "OwnerKind": {
+        "type": "string",
+        "description": "Who owns a room: a logged-in user id, or an anonymous `userId` identity.",
+        "enum": [
+          "user",
+          "anonymous"
+        ]
+      },
+      "PasswordRequest": {
+        "type": "object",
+        "description": "`POST /api/account/password` request body (camelCase, §2.10).",
+        "required": [
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Required when the account already has a password hash."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "Must reach the configured minimum (floor 8)."
+          }
+        }
+      },
+      "PatchUser": {
+        "type": "object",
+        "description": "`PATCH /api/admin/users/{uid}` body: each present field is applied when\nit differs; `{}` is a no-op returning the current row.",
+        "properties": {
+          "disabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` disables (revoking every session), `false` re-enables."
+          },
+          "siteRole": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`user` or `admin`; anything else is `400 invalid_site_role`."
+          }
+        }
+      },
+      "PlaybackMode": {
+        "type": "string",
+        "description": "How the source is expected to play.",
+        "enum": [
+          "direct",
+          "relay"
+        ]
+      },
+      "ProviderSelect": {
+        "type": "object",
+        "description": "Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a\n`{\"provider\": ...}` JSON body. Defaults to `oidc`.",
+        "properties": {
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "description": "Register request body.",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "At least [`effective_password_min`](local::effective_password_min)."
+          },
+          "username": {
+            "type": "string",
+            "description": "3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively."
+          }
+        }
+      }
+    }
+  }
+}
