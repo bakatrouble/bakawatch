@@ -194,7 +194,10 @@ fn admin_create_rejects_bad_username_without_valkey() {
 
 #[test]
 fn admin_create_without_valkey_url_is_exit_1() {
+    // Run outside the project root: the binary loads a `.env` from its working
+    // directory, and the project's dev `.env` sets VALKEY_URL.
     let out = bin()
+        .current_dir(std::env::temp_dir())
         .arg("admin")
         .arg("create")
         .arg("alice")
