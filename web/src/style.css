@@ -57,19 +57,19 @@
     --card-foreground: oklch(0.93 0.012 270);
     --popover: oklch(0.2 0.035 276);
     --popover-foreground: oklch(0.93 0.012 270);
-    --primary: oklch(0.94 0.008 270);
-    --primary-foreground: oklch(0.2 0.03 276);
+    --primary: oklch(0.72 0.18 52);
+    --primary-foreground: oklch(0.18 0.03 40);
     --secondary: oklch(0.26 0.04 276);
     --secondary-foreground: oklch(0.93 0.012 270);
     --muted: oklch(0.25 0.03 276);
     --muted-foreground: oklch(0.7 0.025 270);
-    --accent: oklch(0.28 0.05 272);
+    --accent: oklch(0.3 0.07 45);
     --accent-foreground: oklch(0.93 0.012 270);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.62 0.08 255);
-    --chart-1: oklch(0.75 0.1 250);
+    --ring: oklch(0.7 0.17 52);
+    --chart-1: oklch(0.72 0.18 52);
     --chart-2: oklch(0.65 0.09 200);
     --chart-3: oklch(0.55 0.07 280);
     --chart-4: oklch(0.45 0.05 270);
@@ -77,12 +77,12 @@
     --radius: 0.625rem;
     --sidebar: oklch(0.19 0.03 276);
     --sidebar-foreground: oklch(0.93 0.012 270);
-    --sidebar-primary: oklch(0.94 0.008 270);
-    --sidebar-primary-foreground: oklch(0.2 0.03 276);
-    --sidebar-accent: oklch(0.26 0.04 276);
+    --sidebar-primary: oklch(0.72 0.18 52);
+    --sidebar-primary-foreground: oklch(0.18 0.03 40);
+    --sidebar-accent: oklch(0.28 0.06 45);
     --sidebar-accent-foreground: oklch(0.93 0.012 270);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.62 0.08 255);
+    --sidebar-ring: oklch(0.7 0.17 52);
 }
 
 .dark {
@@ -92,31 +92,31 @@
     --card-foreground: oklch(0.93 0.012 270);
     --popover: oklch(0.2 0.035 276);
     --popover-foreground: oklch(0.93 0.012 270);
-    --primary: oklch(0.94 0.008 270);
-    --primary-foreground: oklch(0.2 0.03 276);
+    --primary: oklch(0.72 0.18 52);
+    --primary-foreground: oklch(0.18 0.03 40);
     --secondary: oklch(0.26 0.04 276);
     --secondary-foreground: oklch(0.93 0.012 270);
     --muted: oklch(0.25 0.03 276);
     --muted-foreground: oklch(0.7 0.025 270);
-    --accent: oklch(0.28 0.05 272);
+    --accent: oklch(0.3 0.07 45);
     --accent-foreground: oklch(0.93 0.012 270);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.62 0.08 255);
-    --chart-1: oklch(0.75 0.1 250);
+    --ring: oklch(0.7 0.17 52);
+    --chart-1: oklch(0.72 0.18 52);
     --chart-2: oklch(0.65 0.09 200);
     --chart-3: oklch(0.55 0.07 280);
     --chart-4: oklch(0.45 0.05 270);
     --chart-5: oklch(0.35 0.04 270);
     --sidebar: oklch(0.19 0.03 276);
     --sidebar-foreground: oklch(0.93 0.012 270);
-    --sidebar-primary: oklch(0.94 0.008 270);
-    --sidebar-primary-foreground: oklch(0.2 0.03 276);
-    --sidebar-accent: oklch(0.26 0.04 276);
+    --sidebar-primary: oklch(0.72 0.18 52);
+    --sidebar-primary-foreground: oklch(0.18 0.03 40);
+    --sidebar-accent: oklch(0.28 0.06 45);
     --sidebar-accent-foreground: oklch(0.93 0.012 270);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.62 0.08 255);
+    --sidebar-ring: oklch(0.7 0.17 52);
 }
 
 @layer base {
@@ -129,15 +129,15 @@
     }
 }
 
-/* Shared app shell: near-black base with a faint grid and soft blue/teal glows. */
+/* Shared app shell: near-black base, a warm amber glow top right, a cooler
+   rose glow bottom left, and a dot pattern instead of grid lines. */
 @layer utilities {
   .app-shell {
     background-color: var(--background);
     background-image:
-      radial-gradient(640px 320px at 12% -4%, oklch(0.42 0.12 250 / 22%), transparent 70%),
-      radial-gradient(760px 420px at 92% 18%, oklch(0.45 0.11 195 / 16%), transparent 70%),
-      linear-gradient(oklch(1 0 0 / 3.5%) 1px, transparent 1px),
-      linear-gradient(90deg, oklch(1 0 0 / 3.5%) 1px, transparent 1px);
-    background-size: auto, auto, 44px 44px, 44px 44px;
+      radial-gradient(900px 480px at 88% -8%, oklch(0.5 0.15 48 / 20%), transparent 70%),
+      radial-gradient(720px 460px at 4% 108%, oklch(0.42 0.12 15 / 15%), transparent 72%),
+      radial-gradient(oklch(1 0 0 / 7%) 1px, transparent 1.2px);
+    background-size: auto, auto, 22px 22px;
   }
 }
