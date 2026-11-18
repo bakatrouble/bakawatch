@@ -1,15 +1,14 @@
-// Room video player: videojs-vue VideoPlayer with the HlsVideo adapter. // Playback corrections
-arrive imperatively through applyActions.
+// Room video player: hand-rolled video.js v8 wrapper for HLS/progressive, // IFrame player for
+YouTube items. Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
-  import { HlsVideo } from 'videojs-vue/media/hls'
-  import type { VideoMediaComponent, VideoPlayerHandle } from 'videojs-vue/video/default'
-  import { VideoPlayer } from 'videojs-vue/video/default'
   import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
   import type { CaptionChoice, StreamChoice } from '../player/media-choices'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
   import { extractYouTubeVideoId } from '../player/youtube'
   import { logPlayerTransition } from '../telemetry/events'
+  import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue'
+  import VideoJsPlayer from './video/VideoJsPlayer.vue'
   import YoutubeIframePlayer from './YoutubeIframePlayer.vue'
 
   export interface RoomPlayerApi {
@@ -27,7 +26,8 @@ arrive imperatively through applyActions.
       remoteSeeker?: string | null
       youtubeIframe?: boolean
       sourceUrl?: string
-      // Viewer media choices (SYNC-96); each picker hides when its list is empty.
+      // Viewer media choices (SYNC-96); each control-bar picker hides when
+      // its list is empty.
       streams?: StreamChoice[]
       captions?: CaptionChoice[]
       streamId?: string | null
@@ -46,13 +46,13 @@ arrive imperatively through applyActions.
     (e: 'stream-change' | 'caption-change', id: string | null): void
   }>()
 
-  const player = ref<VideoPlayerHandle | null>(null)
+  const player = ref<VideoJsPlayerApi | null>(null)
   const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer')
   // SYNC-115: IFrame path only for YouTube items (detected on the source URL).
   const youtubeVideoId = computed(() =>
     props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
   )
-  // The active child: the IFrame player when chosen, else the HLS one.
+  // The active child: the IFrame player when chosen, else the video.js one.
   const activePlayer = computed<RoomPlayerApi | null>(() => {
     if (youtubeVideoId.value !== null) {
       return youtubePlayer.value
@@ -79,36 +79,19 @@ arrive imperatively through applyActions.
   const SEEK_PREVIEW_THROTTLE_MS = 200
   const SEEK_END_DEBOUNCE_MS = 250
 
-  const mediaComponent = computed<VideoMediaComponent | undefined>(() =>
-    props.useHls ? (HlsVideo as unknown as VideoMediaComponent) : undefined,
-  )
-
-  // In-player pickers (SYNC-96): same choices/callbacks as the removed
-  // below-player selects; plain DOM above the bottom bar (no classic
-  // video.js Player/Component API on VideoPlayerHandle in v10).
-  const hasMediaChoices = computed(() => props.streams.length > 0 || props.captions.length > 0)
-
-  function emitChoice(kind: 'stream-change' | 'caption-change', event: Event): void {
-    const value = (event.target as HTMLSelectElement).value
-    emit(kind, value === '' ? null : value)
-  }
-
   function isSuppressed(): boolean {
     return Date.now() < suppressUntil
   }
 
   function mediaElement(): HTMLVideoElement | null {
-    const media = player.value?.media as unknown as HTMLVideoElement | null
-    return media instanceof HTMLVideoElement ? media : null
+    return player.value?.getMediaElement() ?? null
   }
 
   function readTimeSec(): number {
-    const time = Number(player.value?.media?.currentTime)
-    return Number.isFinite(time) ? time : 0
+    return player.value?.currentTimeSec() ?? 0
   }
 
-  function onReady(handle: VideoPlayerHandle): void {
-    player.value = handle
+  function onReady(): void {
     emit('ready')
   }
 
@@ -201,6 +184,16 @@ arrive imperatively through applyActions.
     emit('presence-change')
   }
 
+  function onEnded(): void {
+    emit('presence-change')
+  }
+
+  // The browser blocked autoplay: the wrapper already muted and retried;
+  // nudge presence so the room can show a play prompt if still paused.
+  function onAutoplayBlocked(): void {
+    emit('presence-change')
+  }
+
   function describeError(): string {
     const error = mediaElement()?.error ?? null
     if (!error) {
@@ -211,31 +204,18 @@ arrive imperatively through applyActions.
       : `code ${error.code}`
   }
 
-  function applyToHandle(handle: VideoPlayerHandle, actions: SyncAction[]): void {
+  function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
     suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
     for (const action of actions) {
       try {
         if (action.kind === 'play') {
-          const result = handle.play()
-          if (result instanceof Promise) {
-            result.catch(() => {})
-          }
+          handle.play()
         } else if (action.kind === 'pause') {
           handle.pause()
         } else if (action.kind === 'seek') {
-          const media = handle.media as unknown as { currentTime: number } | null
-          if (typeof handle.seek === 'function') {
-            handle.seek(action.targetSec)
-          } else if (media) {
-            media.currentTime = action.targetSec
-          }
-        } else if (typeof handle.setPlaybackRate === 'function') {
-          handle.setPlaybackRate(action.rate)
+          handle.seek(action.targetSec)
         } else {
-          const media = handle.media as unknown as { playbackRate: number } | null
-          if (media) {
-            media.playbackRate = action.rate
-          }
+          handle.setPlaybackRate(action.rate)
         }
       } catch {
         // Provider mid-rebuild; the next room:control tick retries.
@@ -243,41 +223,33 @@ arrive imperatively through applyActions.
     }
   }
 
-  function localStateOf(handle: VideoPlayerHandle): LocalPlayback | null {
-    const media = handle.media
-    if (!media) {
-      return null
-    }
-    const time = Number(media.currentTime)
+  function localStateOf(handle: VideoJsPlayerApi): LocalPlayback | null {
+    const time = handle.currentTimeSec()
     if (!Number.isFinite(time)) {
       return null
     }
     return {
-      paused: media.paused,
+      paused: handle.paused(),
       currentTimeSec: time,
-      playbackRate: Number(media.playbackRate) || 1,
+      playbackRate: handle.playbackRateValue(),
     }
   }
 
-  function presenceStateOf(handle: VideoPlayerHandle): PresenceSnapshot | null {
-    const media = handle.media
-    if (!media) {
-      return null
-    }
-    const time = Number(media.currentTime)
+  function presenceStateOf(handle: VideoJsPlayerApi): PresenceSnapshot | null {
+    const time = handle.currentTimeSec()
     if (!Number.isFinite(time)) {
       return null
     }
     return {
-      paused: media.paused,
+      paused: handle.paused(),
       loading: buffering,
       error: mediaError,
       currentTimeMs: Math.max(0, Math.round(time * 1000)),
     }
   }
 
-  function mediaElementOf(handle: VideoPlayerHandle): HTMLVideoElement | null {
-    const media = handle.media as unknown as HTMLVideoElement | null
+  function mediaElementOf(handle: VideoJsPlayerApi): HTMLVideoElement | null {
+    const media = handle.getMediaElement()
     return media instanceof HTMLVideoElement ? media : null
   }
 
@@ -323,9 +295,7 @@ arrive imperatively through applyActions.
 </script>
 
 <template>
-  <div
-    class="relative h-full min-h-0 w-full overflow-hidden bg-black [&_video]:h-full [&_video]:w-full [&_video]:object-contain"
-  >
+  <div class="relative h-full min-h-0 w-full overflow-hidden bg-black">
     <youtube-iframe-player
       v-if="youtubeVideoId !== null"
       ref="youtubePlayer"
@@ -339,12 +309,16 @@ arrive imperatively through applyActions.
       @presence-change="$emit('presence-change')"
       @seek-preview="(active, target) => $emit('seek-preview', active, target)"
     />
-    <video-player
+    <video-js-player
       v-else
+      ref="player"
       :src="props.src"
-      :media="mediaComponent"
+      :use-hls="props.useHls"
       :playback-rate="props.playbackRate"
-      :autoplay="false"
+      :streams="props.streams"
+      :captions="props.captions"
+      :stream-id="props.streamId"
+      :caption-id="props.captionId"
       class="h-full w-full"
       @ready="onReady"
       @play="onPlay"
@@ -357,6 +331,10 @@ arrive imperatively through applyActions.
       @canplay="onCanplay"
       @loadstart="onLoadstart"
       @error="onMediaError"
+      @ended="onEnded"
+      @autoplay-blocked="onAutoplayBlocked"
+      @stream-change="$emit('stream-change', $event)"
+      @caption-change="$emit('caption-change', $event)"
     />
     <p
       v-if="props.remoteSeeker"
@@ -364,36 +342,5 @@ arrive imperatively through applyActions.
     >
       {{ props.remoteSeeker }}
     </p>
-    <div
-      v-if="hasMediaChoices"
-      class="pointer-events-none absolute inset-x-0 bottom-12 flex justify-end px-3"
-    >
-      <div class="pointer-events-auto flex items-center gap-2 rounded-lg bg-black/70 px-2 py-1">
-        <select
-          v-if="props.streams.length > 0"
-          class="max-w-28 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
-          aria-label="stream quality"
-          :value="props.streamId ?? ''"
-          @change="(event) => emitChoice('stream-change', event)"
-        >
-          <option value="" class="text-black">Auto</option>
-          <option v-for="item in props.streams" :key="item.id" :value="item.id" class="text-black">
-            {{ item.label }}
-          </option>
-        </select>
-        <select
-          v-if="props.captions.length > 0"
-          class="max-w-28 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
-          aria-label="caption track"
-          :value="props.captionId ?? ''"
-          @change="(event) => emitChoice('caption-change', event)"
-        >
-          <option value="" class="text-black">Default</option>
-          <option v-for="item in props.captions" :key="item.id" :value="item.id" class="text-black">
-            {{ item.label }}
-          </option>
-        </select>
-      </div>
-    </div>
   </div>
 </template>

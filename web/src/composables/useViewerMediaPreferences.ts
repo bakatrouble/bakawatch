@@ -18,9 +18,6 @@ import type { RoomSocket, WireMessage } from '../realtime/ws'
 import { logPreferenceSend } from '../telemetry/events'
 import { unwrapPayload } from './usePlaylist'
 
-// Marks the <track> elements this composable manages on the media element.
-const TRACK_MARKER = 'data-viewer-track'
-
 export interface ViewerMediaPreferencesOptions {
   socket: RoomSocket
   getRoomId: () => string
@@ -29,10 +26,6 @@ export interface ViewerMediaPreferencesOptions {
   getPlayer: () => RoomPlayerApi | null
   // Preference writes are room mutations; guests are not allowed to mutate.
   canSend: () => boolean
-}
-
-function trackKind(kind: string): 'subtitles' | 'captions' {
-  return kind === 'captions' ? 'captions' : 'subtitles'
 }
 
 export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions) {
@@ -97,34 +90,15 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
     applyCaptionToPlayer()
   }
 
-  // (Re)build the managed <track> children for the current captions, then
-  // show the stored choice (or the server default when none is stored).
-  // Only tracks carrying our labels are touched; player-native tracks
-  // (e.g. in-band HLS subtitles) are left alone.
+  // Show the stored choice (or the server default when none is stored) on
+  // the player-owned caption tracks. The video.js wrapper adds the
+  // <track> elements through the remote-track API, so this only flips the
+  // showing/disabled mode and never touches the DOM: modes converge from
+  // both this call and the player's own watcher.
   function applyCaptionToPlayer(): void {
     const media = options.getPlayer()?.getMediaElement() ?? null
     if (!media || captions.value.length === 0) {
       return
-    }
-    media.querySelectorAll(`track[${TRACK_MARKER}]`).forEach((node) => {
-      node.remove()
-    })
-    for (const track of captions.value) {
-      if (track.src === '') {
-        continue
-      }
-      const node = document.createElement('track')
-      node.setAttribute(TRACK_MARKER, '')
-      node.kind = trackKind(track.kind)
-      node.label = track.label
-      if (track.language) {
-        node.srclang = track.language
-      }
-      node.src = track.src
-      if (captionId.value === null && track.isDefault) {
-        node.default = true
-      }
-      media.appendChild(node)
     }
     const wanted =
       captionId.value !== null
