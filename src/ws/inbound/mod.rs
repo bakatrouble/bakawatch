@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn envelope_parses_flat_fields() {
         let envelope: InboundEnvelope = serde_json::from_str(
-            r#"{"type":"room:join","requestId":"r1","sourceUserId":"u1","roomId":"room-9","skipDefaultMedia":true}"#,
+            r#"{"type":"room:join","requestId":"r1","sourceUserId":"u1","roomId":"room-9","username":"alice"}"#,
         )
         .unwrap();
         assert_eq!(envelope.msg_type, "room:join");
@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(envelope.source_user_id.as_deref(), Some("u1"));
         let payload = envelope.payload();
         assert_eq!(payload["roomId"], "room-9");
-        assert_eq!(payload["skipDefaultMedia"], true);
+        assert_eq!(payload["username"], "alice");
         assert!(payload.get("requestId").is_none(), "meta is not a field");
     }
 

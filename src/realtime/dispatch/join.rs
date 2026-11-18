@@ -48,8 +48,6 @@ pub struct JoinPayload {
     pub session_kind: SessionKind,
     #[serde(default)]
     pub initial_media_url: Option<String>,
-    #[serde(default)]
-    pub skip_default_media: bool,
 }
 
 /// Parse a `room:join` payload value into [`JoinPayload`].
@@ -194,7 +192,6 @@ mod tests {
         .expect("parse");
         assert_eq!(payload.room_id.as_deref(), Some("room-1"));
         assert_eq!(payload.session_kind, SessionKind::Room);
-        assert!(!payload.skip_default_media);
     }
 
     #[test]

@@ -6,7 +6,6 @@ interface RoomJoin {
   'requestId'?: string | null;
   'roomId': string;
   'sessionKind'?: 'room' | 'player' | 'control' | 'embed';
-  'skipDefaultMedia'?: boolean;
   'sourceUserId'?: string | null;
   'type': 'room:join';
   'userId'?: string | null;

@@ -69,11 +69,6 @@
       "default": "room",
       "description": "Surface joining."
     },
-    "skipDefaultMedia": {
-      "default": false,
-      "description": "Skip the daily-defaults seed for new rooms.",
-      "type": "boolean"
-    },
     "sourceUserId": {
       "description": "Sender identity, when present.",
       "type": [

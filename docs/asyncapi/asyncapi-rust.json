@@ -89,11 +89,6 @@
             "sessionKind": {
               "$ref": "#/components/schemas/SessionKind"
             },
-            "skipDefaultMedia": {
-              "type": "boolean",
-              "description": "Skip the daily-defaults seed for new rooms.",
-              "default": false
-            },
             "sourceUserId": {
               "type": [
                 "string",

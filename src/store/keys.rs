@@ -179,11 +179,6 @@ pub fn rate_limit(key: &str) -> String {
     format!("rate:{key}")
 }
 
-/// `defaults:daily-top-10` — daily default media seed.
-pub fn defaults_daily_top_10() -> &'static str {
-    "defaults:daily-top-10"
-}
-
 /// `app:alive` — 15 s liveness heartbeat.
 pub fn app_alive() -> &'static str {
     "app:alive"
@@ -242,7 +237,6 @@ mod tests {
         );
         assert_eq!(local_media_room_ids("r1"), "media:local:room:r1:ids");
         assert_eq!(rate_limit("proxy:1.2.3.4"), "rate:proxy:1.2.3.4");
-        assert_eq!(defaults_daily_top_10(), "defaults:daily-top-10");
         assert_eq!(app_alive(), "app:alive");
     }
 

@@ -36,8 +36,6 @@ export type RoomJoinMessage = { readonly type: "room:join" } & {
   roomId?: (string | null);
   /** Which surface a socket joined as (PLAN §2.3 `room:join`). */
   sessionKind?: ("room" | "player" | "control" | "embed");
-  /** Skip the daily-defaults seed for new rooms. */
-  skipDefaultMedia?: boolean;
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
   /** Message name, fixed to `room:join`. */
@@ -125,10 +123,15 @@ export type RoomDefaultRoleSetMessage = { readonly type: "room:default-role:set"
 };
 
 /**
- * Owner-only participant role change (§2.4, reserved).
+ * Owner-only participant role change (§2.4).
  * 
- * The gate classifies this as owner-only, but no dispatch handler serves it
- * yet: the router nacks `room:error` / `invalid_payload` until one lands.
+ * Success persists the new role on the participant entry and fans out
+ * `room:snapshot` (which carries the participants map) plus
+ * `room:admission:changed` with the current `admissionVersion`. A missing or
+ * blank `userId`, or an unknown `role` value, nacks `room:error` /
+ * `invalid_payload`; a target that is not a participant nacks
+ * `target_not_in_room`; the owner's own entry cannot change and nacks
+ * `cannot_change_owner`.
  */
 export type ParticipantRoleUpdateMessage = { readonly type: "participant:role:update" } & {
   /** Client-supplied id used for `requestId` dedupe. */
@@ -440,13 +443,22 @@ export type PlaylistImportMessage = { readonly type: "playlist:import" } & {
 };
 
 /**
- * Presence write-back (reserved).
+ * Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
+ * `error`, `currentTimeMs`; all optional, provided fields patch).
  * 
- * The gate classifies this as a mutation and the WS bucket exists, but no
- * dispatch handler serves it yet: the router nacks `room:error` /
- * `invalid_payload` until one lands.
+ * Stored on the sender's participant entry and fanned out as
+ * `presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be
+ * finite and `>= 0`; `error: null`/`""` clears the error.
  */
 export type ParticipantUpdateMessage = { readonly type: "participant:update" } & {
+  /** Sender's playhead in ms; finite and `>= 0`. */
+  currentTimeMs?: (number | null);
+  /** Sender's playback error; `null`/`""` clears it. */
+  error?: (string | null);
+  /** Whether the sender's player is buffering. */
+  loading?: (boolean | null);
+  /** Whether the sender's player is paused. */
+  paused?: (boolean | null);
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
   /** Room id; falls back to the socket's joined room when absent. */
@@ -458,12 +470,16 @@ export type ParticipantUpdateMessage = { readonly type: "participant:update" } &
 };
 
 /**
- * Seek-preview probe (reserved).
+ * Live seek indicator while the seek bar is dragged (`targetMs` plus
+ * `active`; `active: false` clears the preview).
  * 
- * The WS bucket exists, but no dispatch handler serves it yet: the router
- * nacks `room:error` / `invalid_payload` (or `rate_limited`) until one lands.
+ * Sets `playback.seekPreview` (never moves the anchor) and fans out
+ * `room:control`. `targetMs` is required when `active` is true and must be
+ * finite in `0..=1 day`.
  */
 export type SeekPreviewMessage = { readonly type: "seek:preview" } & {
+  /** `true` sets the preview, `false` clears it. */
+  active?: (boolean | null);
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
   /** Room id; falls back to the socket's joined room when absent. */
@@ -477,18 +493,27 @@ export type SeekPreviewMessage = { readonly type: "seek:preview" } & {
 };
 
 /**
- * Viewer media preferences write-back (reserved).
+ * Per-viewer per-item media choice (`itemId` plus `streamId` and/or
+ * `textTrackId`; `null` clears that key).
  * 
- * The gate classifies this as a mutation, but no dispatch handler serves it
- * yet: the router nacks `room:error` / `invalid_payload` until one lands.
+ * `itemId` must exist in the playlist or the message nacks
+ * `invalid_payload`. At most 50 items per viewer (oldest evicted). Stored
+ * privately on the sender's entry: success answers nothing and fans out
+ * nothing.
  */
 export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:preferences" } & {
+  /** Playlist item the choice applies to; must exist in the playlist. */
+  itemId?: (string | null);
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
   /** Room id; falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
+  /** Rendition choice; `null` clears it. */
+  streamId?: (string | null);
+  /** Caption-track choice (`null` disables captions explicitly). */
+  textTrackId?: (string | null);
   /** Message name, fixed to `viewer:media:preferences`. */
   type: "viewer:media:preferences";
 };
@@ -777,8 +802,9 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
  * Codes include `invalid_payload`, `unauthorized`, `rate_limited`,
  * `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,
  * `confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`,
- * `playlist_limit`, `ssrf_blocked`, `resolve_failed`, and
- * `item_not_found`. `retryAfterMs` rides along on `rate_limited` only.
+ * `playlist_limit`, `ssrf_blocked`, `resolve_failed`,
+ * `cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on
+ * `rate_limited` only.
  */
 export type RoomErrorMessage = { readonly type: "room:error" } & {
   /** `{code, message?, retryAfterMs?, roomId?}`. */

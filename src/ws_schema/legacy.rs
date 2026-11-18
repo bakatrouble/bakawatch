@@ -68,9 +68,6 @@ pub struct RoomJoinPayload {
     /// Seed media URL for new rooms (stripped after join).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_media_url: Option<String>,
-    /// Skip the daily-defaults seed for new rooms.
-    #[serde(default)]
-    pub skip_default_media: bool,
 }
 
 /// Room role gating mutations (PLAN §2.4).

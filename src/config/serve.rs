@@ -47,13 +47,6 @@ pub struct ServeConfig {
         value_parser = parse_bool_strict)]
     pub youtube_caption_enrich: bool,
 
-    #[arg(
-        long,
-        env = "FALLBACK_DEFAULT_MEDIA_URL",
-        default_value = "https://youtu.be/uD4izuDMUQA"
-    )]
-    pub fallback_default_media_url: String,
-
     #[arg(long, env = "ROOM_PARTICIPANTS_LIMIT", default_value = "100",
         value_parser = clap::value_parser!(u32).range(1..=100))]
     pub room_participants_limit: u32,

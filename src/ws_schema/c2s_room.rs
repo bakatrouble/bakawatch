@@ -47,9 +47,6 @@ pub struct RoomJoinMessage {
     /// Seed media URL for new rooms (stripped after join).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_media_url: Option<String>,
-    /// Skip the daily-defaults seed for new rooms.
-    #[serde(default)]
-    pub skip_default_media: bool,
 }
 
 /// Owner-only room deletion over WS (T25, §2.10).
