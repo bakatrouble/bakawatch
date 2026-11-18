@@ -8,15 +8,17 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync::auth::accounts::{AccountStore, FakeAccountStore};
+use bakasync::auth::accounts::AccountStore;
 use bakasync::auth::oidc_identity::OidcStore;
 use bakasync::auth::oidc_link::{
     LinkOutcome, OidcLinkStore, UnlinkOutcome, save_link_for, take_link_for,
 };
 use bakasync::auth::sessions::test_session;
+use bakasync::routes::admin_store::AdminBackend;
 
 use common::{
-    FakeIdp, http_get, http_json, link_flow, oidc_config, oidc_login, register, spawn_idp, test_app,
+    FakeIdp, KevyStore, http_get, http_json, link_flow, oidc_config, oidc_login, register,
+    spawn_idp, test_app,
 };
 
 #[tokio::test]
@@ -30,7 +32,7 @@ async fn link_marker_is_one_time() {
 
 #[tokio::test]
 async fn store_link_reports_conflict_then_unlink() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     assert_eq!(
         store.link_identity("oidc", "s1", "u1").await.unwrap(),
         LinkOutcome::Linked
@@ -64,14 +66,16 @@ async fn link_attaches_identity_without_changing_the_account() {
     idp.inner.lock().unwrap().preferred_username = Some("SomeoneElse".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
     let (uid, cookie) = register(app.clone(), "Alice").await;
     // An admin linking OIDC must stay an admin: the link changes nothing
     // but the identity rows.
-    store.set_site_role(&uid, "admin");
+    AdminBackend::set_site_role(&store, &uid, "admin")
+        .await
+        .unwrap();
 
     let (status, body) = link_flow(app.clone(), &sessions, &idp, &cookie).await;
     assert_eq!(status, StatusCode::OK, "link callback: {body}");
@@ -106,7 +110,7 @@ async fn link_conflict_is_409_for_a_second_account() {
     idp.inner.lock().unwrap().sub = "shared-sub".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -138,7 +142,7 @@ async fn link_and_unlink_require_a_session() {
     let idp = FakeIdp::default();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 
@@ -164,7 +168,7 @@ async fn unlink_refused_as_last_login_method() {
     idp.inner.lock().unwrap().sub = "oidc-only-sub".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -196,7 +200,7 @@ async fn unlink_allowed_when_a_local_password_exists() {
     idp.inner.lock().unwrap().sub = "linked-sub".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -248,7 +252,7 @@ async fn unlink_body_provider_and_unknown_provider() {
     let idp = FakeIdp::default();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 
@@ -281,7 +285,7 @@ async fn unlink_body_provider_and_unknown_provider() {
 
 #[tokio::test]
 async fn unlink_removes_only_the_caller_identity() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     assert_eq!(
         store.link_identity("oidc", "sub-1", "u1").await.unwrap(),
         LinkOutcome::Linked
@@ -297,7 +301,11 @@ async fn unlink_removes_only_the_caller_identity() {
 
     // u1's identity row and reverse-index member are gone.
     assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
-    assert!(store.oidc_indexed("u1").is_empty());
+    assert!(
+        store
+            .set_members(&bakasync::store::keys::user_oidc_index("u1"))
+            .is_empty()
+    );
     assert!(
         !store
             .load_identities("u1")
@@ -312,7 +320,7 @@ async fn unlink_removes_only_the_caller_identity() {
         Some("u2".to_owned())
     );
     assert_eq!(
-        store.oidc_indexed("u2"),
+        store.set_members(&bakasync::store::keys::user_oidc_index("u2")),
         vec!["user:identity:oidc:sub-2".to_owned()]
     );
     assert!(

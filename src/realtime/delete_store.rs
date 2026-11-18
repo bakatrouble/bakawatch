@@ -1,9 +1,9 @@
 //! Store seam for room deletion (T25): [`DeleteStore`] plus the Valkey
-//! implementation and the in-memory fake for tests.
+//! implementation.
 //!
 //! [`DeleteStore`] covers batched deletes, set removals, and the
 //! audit append behind one trait so [`super::delete::delete_room`] runs
-//! unchanged against Valkey and [`FakeDeleteStore`]. The audit append reuses
+//! unchanged against Valkey and the in-process test backend. The audit append reuses
 //! the A06 writer (`audit:admin` RPUSH), not a second one.
 
 use std::fmt::Debug;
@@ -14,7 +14,7 @@ use crate::store::{Store, keys};
 
 /// Store seam for [`super::delete::delete_room`]: batched deletes,
 /// set removals, and the audit append. Implemented for [`Store`]; tests use
-/// [`FakeDeleteStore`].
+/// the in-process test backend.
 pub trait DeleteStore: Sync {
     /// Backend error; any error fails the request (never silent).
     type Error: Debug + Send;
@@ -78,6 +78,46 @@ pub trait DeleteStore: Sync {
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
 }
 
+/// Preview-sweep script, shared by [`Store`] and the in-process
+/// `KevyStore` test backend: read the `playlist:room:{room}:previews`
+/// index, `DEL` each preview key and the index, and return the swept ids.
+#[doc(hidden)]
+pub const SWEEP_PREVIEWS_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
+for _, id in ipairs(ids) do
+  redis.call("DEL", "playlist:preview:" .. id)
+end
+redis.call("DEL", KEYS[1])
+return ids"#;
+
+/// Media-sweep script, shared by [`Store`] and the in-process `KevyStore`
+/// test backend: read the `media:local:room:{room}:ids` index, and for
+/// each id `DEL` its meta, its per-user owner entry, and its blocks (via
+/// `media:local:blocks:{id}`), then remove the index. Returns the swept
+/// media ids. One script per room, so no partial state remains.
+#[doc(hidden)]
+pub const SWEEP_MEDIA_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
+local owners = {}
+for _, id in ipairs(ids) do
+  local meta = redis.call("GET", "media:local:" .. id)
+  if meta then
+    local ok, obj = pcall(cjson.decode, meta)
+    if ok and obj and obj.ownerUserId then
+      owners["media:local:room:" .. ARGV[1] .. ":owner:" .. obj.ownerUserId] = true
+    end
+  end
+  redis.call("DEL", "media:local:" .. id)
+  local starts = redis.call("SMEMBERS", "media:local:blocks:" .. id)
+  for _, s in ipairs(starts) do
+    redis.call("DEL", "media:local:block:" .. id .. ":" .. s)
+  end
+  redis.call("DEL", "media:local:blocks:" .. id)
+end
+for okey, _ in pairs(owners) do
+  redis.call("DEL", okey)
+end
+redis.call("DEL", KEYS[1])
+return ids"#;
+
 impl DeleteStore for Store {
     type Error = crate::store::StoreError;
 
@@ -115,40 +155,12 @@ impl DeleteStore for Store {
     }
 
     async fn take_room_previews(&self, room_id: &str) -> Result<Vec<String>, Self::Error> {
-        const SWEEP_PREVIEWS_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
-for _, id in ipairs(ids) do
-  redis.call("DEL", "playlist:preview:" .. id)
-end
-redis.call("DEL", KEYS[1])
-return ids"#;
         let index_key = keys::playlist_room_previews(room_id);
         self.eval(SWEEP_PREVIEWS_SCRIPT, &[index_key.as_str()], &[])
             .await
     }
 
     async fn take_room_media(&self, room_id: &str) -> Result<Vec<String>, Self::Error> {
-        const SWEEP_MEDIA_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
-local owners = {}
-for _, id in ipairs(ids) do
-  local meta = redis.call("GET", "media:local:" .. id)
-  if meta then
-    local ok, obj = pcall(cjson.decode, meta)
-    if ok and obj and obj.ownerUserId then
-      owners["media:local:room:" .. ARGV[1] .. ":owner:" .. obj.ownerUserId] = true
-    end
-  end
-  redis.call("DEL", "media:local:" .. id)
-  local starts = redis.call("SMEMBERS", "media:local:blocks:" .. id)
-  for _, s in ipairs(starts) do
-    redis.call("DEL", "media:local:block:" .. id .. ":" .. s)
-  end
-  redis.call("DEL", "media:local:blocks:" .. id)
-end
-for okey, _ in pairs(owners) do
-  redis.call("DEL", okey)
-end
-redis.call("DEL", KEYS[1])
-return ids"#;
         let ids_key = keys::local_media_room_ids(room_id);
         self.eval(SWEEP_MEDIA_SCRIPT, &[ids_key.as_str()], &[room_id])
             .await

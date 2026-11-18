@@ -26,11 +26,16 @@ use sha2::Sha256;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-use bakasync::auth::accounts::FakeAccountStore;
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../support/kevy_store.rs"]
+mod kevy_store;
+
 use bakasync::auth::oidc_flow::OidcConfig;
 use bakasync::auth::oidc_routes::{OidcState, router as oidc_router};
 use bakasync::auth::routes::{AuthConfig, AuthState, router as local_router};
 use bakasync::auth::sessions::SESSION_COOKIE_NAME;
+pub use kevy_store::KevyStore;
 
 pub const CLIENT_ID: &str = "test-client";
 pub const CLIENT_SECRET: &str = "test-secret";
@@ -130,11 +135,7 @@ fn auth_config() -> AuthConfig {
     }
 }
 
-pub fn test_app(
-    store: FakeAccountStore,
-    sessions: &MemoryStore,
-    config: OidcConfig,
-) -> axum::Router {
+pub fn test_app(store: KevyStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)

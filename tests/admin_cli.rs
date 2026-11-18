@@ -10,11 +10,52 @@
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
+mod support;
+
 use bakasync::auth::local::{hash_password, verify_password};
 use bakasync::cli::admin::{
     AUDIT_ACTOR_CLI, AdminError, AdminOutcome, AdminStore as _, audit_entry, ensure_admin,
 };
-use bakasync::cli::fake::{FakeAdminStore, FakePasswordReader};
+use bakasync::routes::admin_store::AdminBackend;
+use support::kevy_store::KevyStore;
+
+/// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.
+#[derive(Debug, Clone)]
+struct FakePasswordReader(Result<String, AdminError>);
+
+impl FakePasswordReader {
+    /// Reader that returns `password`.
+    fn password(password: &str) -> Self {
+        Self(Ok(password.to_owned()))
+    }
+
+    /// Reader that fails with `err` (e.g. a simulated mismatch).
+    fn failure(err: AdminError) -> Self {
+        Self(Err(err))
+    }
+}
+
+impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
+    fn read_password(&self) -> Result<String, AdminError> {
+        self.0.clone()
+    }
+}
+
+/// Seed an account row (stands in for A01 registration). Returns the uid.
+async fn seed(store: &KevyStore, username: &str, password_hash: &str, role: &str) -> String {
+    use bakasync::auth::accounts::{RegisterOutcome, register_account};
+    let uid = match register_account(store, username, password_hash)
+        .await
+        .unwrap()
+    {
+        RegisterOutcome::Created { uid } => uid,
+        RegisterOutcome::NameTaken => panic!("fresh name taken"),
+    };
+    AdminBackend::set_site_role(store, &uid, role)
+        .await
+        .unwrap();
+    uid
+}
 
 const MIN_LEN: u32 = 12;
 
@@ -40,9 +81,9 @@ fn audit_fields(entry: &str) -> (String, String, String, u64) {
 
 #[tokio::test]
 async fn existing_account_is_promoted_and_keeps_password() {
-    let store = FakeAdminStore::default();
+    let store = KevyStore::default();
     let old_hash = hash_password("old-password-xyz");
-    store.seed("Alice", &old_hash, "user");
+    seed(&store, "Alice", &old_hash, "user").await;
     // The reader must not be touched on the promote path.
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
@@ -68,7 +109,7 @@ async fn existing_account_is_promoted_and_keeps_password() {
 
 #[tokio::test]
 async fn missing_account_is_created_as_admin() {
-    let store = FakeAdminStore::default();
+    let store = KevyStore::default();
     let reader = FakePasswordReader::password("a-brand-new-password-1");
 
     let outcome = ensure_admin(&store, &reader, "Bob", MIN_LEN)
@@ -95,7 +136,7 @@ async fn missing_account_is_created_as_admin() {
 
 #[tokio::test]
 async fn short_password_is_rejected_and_stores_nothing() {
-    let store = FakeAdminStore::default();
+    let store = KevyStore::default();
     let reader = FakePasswordReader::password("short");
 
     let err = ensure_admin(&store, &reader, "Carol", MIN_LEN)
@@ -109,7 +150,7 @@ async fn short_password_is_rejected_and_stores_nothing() {
 
 #[tokio::test]
 async fn configured_minimum_is_raised_to_the_floor_of_8() {
-    let store = FakeAdminStore::default();
+    let store = KevyStore::default();
 
     let err = ensure_admin(&store, &FakePasswordReader::password("1234567"), "Eve", 0)
         .await
@@ -127,7 +168,7 @@ async fn configured_minimum_is_raised_to_the_floor_of_8() {
 
 #[tokio::test]
 async fn invalid_username_is_usage_error_before_any_prompt() {
-    let store = FakeAdminStore::default();
+    let store = KevyStore::default();
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
     for bad in ["", "ab", "bad name!", "a".repeat(33).as_str()] {
@@ -141,7 +182,7 @@ async fn invalid_username_is_usage_error_before_any_prompt() {
 
 #[tokio::test]
 async fn prompt_failure_maps_to_its_exit_code() {
-    let store = FakeAdminStore::default();
+    let store = KevyStore::default();
 
     // Mismatched double prompt is a usage error; nothing is stored.
     let mismatch =

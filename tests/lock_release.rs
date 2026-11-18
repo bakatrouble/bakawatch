@@ -3,12 +3,14 @@
 
 use std::time::Duration;
 
-use bakasync::media::ytdlp::fake::FakeKv;
+mod support;
+
 use bakasync::media::ytdlp::lock::{LockBackend, with_extract_lock_impl};
+use support::kevy_store::KevyStore;
 
 /// A backend whose `release` always fails.
 #[derive(Clone, Default)]
-struct ReleaseFails(FakeKv);
+struct ReleaseFails(KevyStore);
 
 impl LockBackend for ReleaseFails {
     type Error = String;

@@ -5,6 +5,11 @@
 //! Anonymous callers (no session, unknown uid, disabled account) get `401`
 //! with the same `unauthenticated` shape as the admin routes.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use axum::{
     Json, Router,
     extract::State,
@@ -139,19 +144,19 @@ mod tests {
 
     use super::*;
     use crate::auth::accounts::{
-        AccountStore, ClaimOutcome, FakeAccountStore, NewAccount, RegisterOutcome, StoredAccount,
-        register_account,
+        AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
     };
+
     use crate::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
     use crate::auth::sessions::{login_session, test_session};
     use crate::realtime::state::{Role, create_room_state};
     use serde_json::Value;
 
     /// In-memory [`AdminBackend`]: accounts delegate to
-    /// [`FakeAccountStore`]; rooms live in a map plus the owner index sets.
+    /// [`KevyStore`]; rooms live in the in-process test backend.
     #[derive(Debug, Clone, Default)]
     struct FakeMyRoomsBackend {
-        accounts: FakeAccountStore,
+        accounts: KevyStore,
         rooms: Arc<Mutex<HashMap<String, crate::realtime::state::RoomState>>>,
         owner_rooms: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
     }
@@ -174,7 +179,7 @@ mod tests {
     }
 
     impl AccountStore for FakeMyRoomsBackend {
-        type Error = std::convert::Infallible;
+        type Error = String;
 
         async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
             self.accounts.claim_account(new).await
@@ -216,13 +221,11 @@ mod tests {
         }
 
         async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-            self.accounts.set_site_role(uid, role);
-            Ok(())
+            AdminBackend::set_site_role(&self.accounts, uid, role).await
         }
 
         async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-            self.accounts.set_disabled(uid, disabled);
-            Ok(())
+            AdminBackend::set_disabled(&self.accounts, uid, disabled).await
         }
 
         async fn live_session_ids(&self, _uid: &str) -> Result<Vec<String>, Self::Error> {
@@ -295,6 +298,7 @@ mod tests {
         (status, serde_json::from_slice(&bytes).expect("json body"))
     }
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn anonymous_request_is_401() {
         let backend = FakeMyRoomsBackend::default();
@@ -391,7 +395,9 @@ mod tests {
     async fn disabled_account_is_401() {
         let backend = FakeMyRoomsBackend::default();
         let (session, uid) = account_in(&backend, "Dave").await;
-        backend.accounts.set_disabled(&uid, true);
+        AdminBackend::set_disabled(&backend.accounts, &uid, true)
+            .await
+            .unwrap();
         let (status, body) = call(backend, session).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         assert_eq!(body["error"], "unauthenticated");

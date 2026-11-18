@@ -6,6 +6,11 @@
 //! results are never stored here — the crate's `cache-redis` backend owns
 //! those keys (PLAN §9).
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
@@ -33,7 +38,7 @@ impl<BE: Display, EE: Display> Display for GuardedExtractError<BE, EE> {
 }
 
 /// Storage seam for the negative cache. Implemented for [`Store`];
-/// tests use an in-memory fake.
+/// tests use the in-process test backend.
 pub trait NegCacheBackend: Sync {
     /// Backend error; any error fails the caller (never silent).
     type Error: Debug + Send;
@@ -97,14 +102,14 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::ytdlp::fake::FakeKv;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    fn live_reason(backend: &FakeKv, hash: &str) -> Option<String> {
-        backend.get_string(&keys::ytdlp_neg(hash))
+    fn live_reason(backend: &KevyStore, hash: &str) -> Option<String> {
+        backend.get(&keys::ytdlp_neg(hash))
     }
 
+    use super::kevy_store::KevyStore;
     #[test]
     fn negative_ttl_is_sixty_seconds() {
         assert_eq!(YTDLP_NEG_TTL_SECS, 60);
@@ -113,7 +118,7 @@ mod tests {
 
     #[tokio::test]
     async fn hit_avoids_the_extract() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         backend
             .write_failure("abc", "network down")
             .await
@@ -133,7 +138,7 @@ mod tests {
 
     #[tokio::test]
     async fn miss_runs_extract_and_caches_failure() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         let calls = Arc::new(AtomicU64::new(0));
         let err = fetch_with_neg_cache(&backend, "abc", || {
             calls.fetch_add(1, Ordering::SeqCst);
@@ -156,7 +161,7 @@ mod tests {
 
     #[tokio::test]
     async fn success_is_never_cached() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         let got = fetch_with_neg_cache(&backend, "abc", || async {
             Ok::<_, String>("video".to_owned())
         })
@@ -168,8 +173,9 @@ mod tests {
 
     #[tokio::test]
     async fn expired_entry_runs_the_extract() {
-        let backend = FakeKv::default();
-        backend.seed_expired_string(&keys::ytdlp_neg("abc"), "stale");
+        let backend = KevyStore::default();
+        backend.set(&keys::ytdlp_neg("abc"), "stale");
+        backend.del(&keys::ytdlp_neg("abc"));
         let got = fetch_with_neg_cache(&backend, "abc", || async {
             Ok::<_, String>("fresh".to_owned())
         })

@@ -3,7 +3,7 @@
 //!
 //! The decision logic ([`ensure_admin`]) is backend-agnostic over
 //! [`AdminStore`] and [`PasswordReader`], so unit tests run on the
-//! [`crate::cli::fake::FakeAdminStore`] with no Valkey. [`Store`] is the
+//! the in-process test backend with no Valkey. [`Store`] is the
 //! production backend,
 //! built on the A01 account helpers (no second user schema). Exit codes: 0
 //! success, 1 config or store error, 2 usage error.
@@ -24,8 +24,10 @@ pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 /// Append one JSON entry to `audit:admin` and keep only the newest
 /// [`AUDIT_ADMIN_MAX_ENTRIES`], in one Lua step (one round trip). The
 /// `LTRIM -10000 -1` bounds are literals matching the constant above: they
-/// drop the oldest entries, never the newest.
-const AUDIT_APPEND_SCRIPT: &str = r#"redis.call("RPUSH", KEYS[1], ARGV[1])
+/// drop the oldest entries, never the newest. Shared by [`Store`] and the
+/// in-process `KevyStore` test backend.
+#[doc(hidden)]
+pub const AUDIT_APPEND_SCRIPT: &str = r#"redis.call("RPUSH", KEYS[1], ARGV[1])
 redis.call("LTRIM", KEYS[1], -10000, -1)
 return 1"#;
 /// Actor recorded in `audit:admin` entries: the local shell user,
@@ -284,5 +286,35 @@ impl AdminStore for Store {
         self.eval::<i64>(AUDIT_APPEND_SCRIPT, &[keys::audit_admin()], &[entry_json])
             .await
             .map(|_| ())
+    }
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
+
+#[cfg(test)]
+mod tests {
+    use super::kevy_store::KevyStore;
+    use super::{AUDIT_ADMIN_MAX_ENTRIES, AdminStore};
+
+    #[tokio::test]
+    async fn audit_append_is_capped_like_the_valkey_script() {
+        let store = KevyStore::default();
+        for n in 0..(AUDIT_ADMIN_MAX_ENTRIES + 50) {
+            AdminStore::append_audit(&store, &format!("entry-{n}"))
+                .await
+                .unwrap();
+        }
+        let entries = store.audit_entries();
+        assert_eq!(entries.len(), AUDIT_ADMIN_MAX_ENTRIES);
+        // The oldest 50 are dropped; the newest entry is always kept.
+        assert_eq!(entries.first().unwrap(), "entry-50");
+        assert_eq!(
+            entries.last().unwrap(),
+            &format!("entry-{}", AUDIT_ADMIN_MAX_ENTRIES + 49)
+        );
     }
 }

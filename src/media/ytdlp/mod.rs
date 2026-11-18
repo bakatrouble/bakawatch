@@ -26,7 +26,6 @@
 //!   `media:ytdlp:pending-resolves` / `media:ytdlp:neg:{hash}` (PLAN §4).
 
 pub mod error;
-pub mod fake;
 pub mod gate;
 pub mod heartbeat;
 pub mod lease;
@@ -37,7 +36,6 @@ pub mod reclaim;
 pub mod runner;
 
 pub use error::YtDlpError;
-pub use fake::FakeKv;
 pub use gate::with_slot;
 pub use heartbeat::HeartbeatGuard;
 pub use lease::{LeaseBackend, ResolveLease, encode_pending_member, parse_pending_member};

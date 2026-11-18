@@ -9,9 +9,14 @@ use super::*;
 use crate::media::proxy::store::MemoryTokenStore;
 use crate::media::resolve::{PlaybackMode, SourceKind, TextTrack};
 use crate::media::url_safety::dns::DnsLookupError;
-use crate::media::ytdlp::fake::FakeKv;
 use crate::realtime::playlist_live::{SyncOutcome, apply_sync_op};
+
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
+use kevy_store::KevyStore;
 
 struct FakeDns;
 
@@ -91,7 +96,7 @@ fn ready_media() -> ResolvedMedia {
 
 async fn drive_with<F, Fut>(
     rooms: &FakeRooms,
-    leases: &FakeKv,
+    leases: &KevyStore,
     tokens: &MemoryTokenStore,
     serve: &ServeConfig,
     allow: &AllowList,
@@ -113,7 +118,7 @@ where
 
 fn drive<'a>(
     rooms: &'a FakeRooms,
-    leases: &'a FakeKv,
+    leases: &'a KevyStore,
     tokens: &'a MemoryTokenStore,
     serve: &'a ServeConfig,
     allow: &'a AllowList,
@@ -170,7 +175,7 @@ async fn select_resolving_item_resolves_once_and_ends_ready() {
 
     let rooms = FakeRooms::default();
     rooms.save_room(&state).await.expect("seed");
-    let leases = FakeKv::default();
+    let leases = KevyStore::default();
     let tokens = MemoryTokenStore::with_clock(1_000);
     let serve = serve_config();
     let allow = AllowList::empty();
@@ -208,7 +213,7 @@ async fn select_ready_item_does_not_resolve() {
     let calls = Arc::new(AtomicU64::new(0));
     let got = drive(
         &rooms,
-        &FakeKv::default(),
+        &KevyStore::default(),
         &MemoryTokenStore::with_clock(1_000),
         &serve_config(),
         &AllowList::empty(),
@@ -238,7 +243,7 @@ async fn select_error_item_does_not_resolve() {
     let calls = Arc::new(AtomicU64::new(0));
     let got = drive(
         &rooms,
-        &FakeKv::default(),
+        &KevyStore::default(),
         &MemoryTokenStore::with_clock(1_000),
         &serve_config(),
         &AllowList::empty(),
@@ -273,7 +278,7 @@ async fn concurrent_selects_resolve_only_once() {
         .save_room(&seeded_state("resolving"))
         .await
         .expect("seed");
-    let leases = FakeKv::default();
+    let leases = KevyStore::default();
     let tokens = MemoryTokenStore::with_clock(1_000);
     let serve = serve_config();
     let allow = AllowList::empty();

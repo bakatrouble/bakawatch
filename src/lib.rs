@@ -17,3 +17,6 @@ pub mod telemetry;
 pub mod web;
 pub mod ws;
 pub mod ws_schema;
+
+#[cfg(test)]
+extern crate self as bakasync;

@@ -13,6 +13,11 @@
 //! account, or a missing row. A disabled account is treated as anonymous
 //! (same as A01 login, which refuses it outright).
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use tower_sessions::Session;
 
 use super::accounts::{AccountStore, StoredAccount};
@@ -91,10 +96,12 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
-    use crate::auth::accounts::{FakeAccountStore, RegisterOutcome, register_account};
+    use crate::auth::accounts::{RegisterOutcome, register_account};
+    use crate::routes::admin_store::AdminBackend;
+
     use crate::auth::sessions::{login_session, test_session};
 
-    async fn stored(store: &FakeAccountStore, username: &str, hash: &str) -> StoredAccount {
+    async fn stored(store: &KevyStore, username: &str, hash: &str) -> StoredAccount {
         let outcome = register_account(store, username, hash).await.unwrap();
         let uid = match outcome {
             RegisterOutcome::Created { uid } => uid,
@@ -103,9 +110,10 @@ mod tests {
         store.load_account(&uid).await.unwrap().unwrap()
     }
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn no_session_uid_means_anonymous() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let session = test_session(MemoryStore::default());
         assert_eq!(session_account(&store, &session).await.unwrap(), None);
         assert_eq!(session_caller(&store, &session).await.unwrap(), None);
@@ -113,7 +121,7 @@ mod tests {
 
     #[tokio::test]
     async fn account_maps_to_caller_with_user_role() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let row = stored(&store, "Alice", "hash").await;
         let session = test_session(MemoryStore::default());
         login_session(&session, &row.uid).await.unwrap();
@@ -131,9 +139,11 @@ mod tests {
 
     #[tokio::test]
     async fn admin_role_carried_through() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let row = stored(&store, "Root", "hash").await;
-        store.set_site_role(&row.uid, "admin");
+        AdminBackend::set_site_role(&store, &row.uid, "admin")
+            .await
+            .unwrap();
         let session = test_session(MemoryStore::default());
         login_session(&session, &row.uid).await.unwrap();
 
@@ -151,9 +161,11 @@ mod tests {
 
     #[tokio::test]
     async fn disabled_account_resolves_to_anonymous() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let row = stored(&store, "Dave", "hash").await;
-        store.set_disabled(&row.uid, true);
+        AdminBackend::set_disabled(&store, &row.uid, true)
+            .await
+            .unwrap();
         let session = test_session(MemoryStore::default());
         login_session(&session, &row.uid).await.unwrap();
 
@@ -163,7 +175,7 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_uid_resolves_to_anonymous() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let session = test_session(MemoryStore::default());
         login_session(&session, "no-such-uid").await.unwrap();
         assert_eq!(session_caller(&store, &session).await.unwrap(), None);

@@ -8,21 +8,36 @@
 //! ([`Store::eval`], [`Store::get`], [`Store::hget`]);
 //! nothing in `src/store` is re-implemented here.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
 use crate::store::{Store, keys};
 
-/// Re-exported from [`accounts_fake`](super::accounts_fake) so existing
-/// `crate::auth::accounts::FakeAccountStore` paths keep working.
-pub use super::accounts_fake::FakeAccountStore;
-
 /// Site role assigned to every account created here (`PLAN.md` §2.10:
 /// the admin role is set by the CLI or an admin, never here).
 pub const SITE_ROLE_USER: &str = "user";
 /// Login method recorded in `user:{uid}:identities` for password accounts.
 pub const IDENTITY_LOCAL: &str = "local";
+
+/// Atomic name-claim script, shared by [`Store`] and the in-process
+/// `KevyStore` test backend: `EXISTS` the name key (taken) and the user
+/// row (uid collision), then `SET` the name, `HSET` the row, `SADD` the
+/// identities entry and the `user:index` uid. Returns 1 (created), 0
+/// (name taken), or -1 (uid collision).
+#[doc(hidden)]
+pub const CLAIM_ACCOUNT_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
+if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
+redis.call("SET", KEYS[1], ARGV[1])
+redis.call("HSET", KEYS[2], "username", ARGV[2], "password_hash", ARGV[3], "site_role", ARGV[4], "disabled", "false", "created_at", ARGV[5])
+redis.call("SADD", KEYS[3], "local")
+redis.call("SADD", KEYS[4], ARGV[1])
+return 1"#;
 
 /// One account row: the `user:{uid}` HASH fields plus its uid.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +88,7 @@ pub enum ClaimOutcome {
 }
 
 /// Valkey backend for account rows. Implemented for [`Store`]; tests use
-/// [`FakeAccountStore`].
+/// the in-process test backend.
 pub trait AccountStore: Sync {
     /// Backend error; any error fails the request (no silent fallback).
     /// `Send` because handlers hold the error across awaits, and handler
@@ -103,16 +118,9 @@ impl AccountStore for Store {
     type Error = crate::store::StoreError;
 
     async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
-        const SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
-if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
-redis.call("SET", KEYS[1], ARGV[1])
-redis.call("HSET", KEYS[2], "username", ARGV[2], "password_hash", ARGV[3], "site_role", ARGV[4], "disabled", "false", "created_at", ARGV[5])
-redis.call("SADD", KEYS[3], "local")
-redis.call("SADD", KEYS[4], ARGV[1])
-return 1"#;
         let n: i64 = self
             .eval(
-                SCRIPT,
+                CLAIM_ACCOUNT_SCRIPT,
                 &[
                     new.name_key,
                     new.user_key,
@@ -250,9 +258,10 @@ pub async fn find_account_by_name<S: AccountStore>(
 mod tests {
     use super::*;
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn register_claims_name_once_case_insensitive() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let first = register_account(&store, "Alice", "hash-1").await.unwrap();
         let uid = match first {
             RegisterOutcome::Created { uid } => uid,
@@ -282,7 +291,7 @@ mod tests {
 
     #[tokio::test]
     async fn unknown_name_finds_nothing() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         assert_eq!(find_account_by_name(&store, "nobody").await.unwrap(), None);
     }
 

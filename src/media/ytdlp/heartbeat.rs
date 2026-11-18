@@ -5,6 +5,11 @@
 //! a heartbeat task. Used by the extract [`lock`](super::lock) and the
 //! resolve [`lease`](super::lease), which share the same heartbeat rule.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use std::time::Duration;
 
 use super::lock::LockBackend;
@@ -67,11 +72,11 @@ impl Drop for HeartbeatGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::ytdlp::fake::FakeKv;
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn heartbeat_renews_and_stops_on_drop() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         assert!(backend.try_acquire("k", "t", 30).await.expect("acquire"));
         let guard = HeartbeatGuard::start(
             backend.clone(),

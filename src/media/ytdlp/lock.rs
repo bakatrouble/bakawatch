@@ -9,6 +9,11 @@
 //! [`HeartbeatGuard`](super::heartbeat::HeartbeatGuard) that stops on drop,
 //! so a crash lets the TTL expire and a waiter take over.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use std::fmt::{Debug, Display};
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,8 +27,10 @@ use crate::store::{Store, StoreError, keys};
 pub const LOCK_WAIT_POLL: Duration = Duration::from_millis(150);
 
 /// Lua: renew the TTL only when `token` still owns the lock
-/// (old `lease-lua.ts` `RENEW_SCRIPT`).
-pub(crate) const RENEW_SCRIPT: &str = r#"
+/// (old `lease-lua.ts` `RENEW_SCRIPT`). Shared by [`Store`] and the
+/// in-process `KevyStore` test backend.
+#[doc(hidden)]
+pub const RENEW_SCRIPT: &str = r#"
 if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("EXPIRE", KEYS[1], ARGV[2])
 end
@@ -31,8 +38,10 @@ return 0
 "#;
 
 /// Lua: delete the lock only when `token` still owns it
-/// (old `lease-lua.ts` `RELEASE_SCRIPT`).
-pub(crate) const RELEASE_SCRIPT: &str = r#"
+/// (old `lease-lua.ts` `RELEASE_SCRIPT`). Shared by [`Store`] and the
+/// in-process `KevyStore` test backend.
+#[doc(hidden)]
+pub const RELEASE_SCRIPT: &str = r#"
 if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
 end
@@ -81,7 +90,7 @@ impl<BE: Display, WE: Display> Display for LockError<BE, WE> {
 }
 
 /// Storage seam behind the extract lock. Implemented for [`Store`];
-/// tests use an in-memory fake. No Valkey is needed to test the logic.
+/// tests use the in-process test backend. No Valkey is needed to test the logic.
 pub trait LockBackend: Sync {
     /// Backend error; any error fails the caller (never silent).
     type Error: Debug + Send;
@@ -247,9 +256,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::ytdlp::fake::FakeKv;
     use std::sync::{Arc, Mutex};
 
+    use super::kevy_store::KevyStore;
     #[test]
     fn lock_ttl_formula_table() {
         // Port of `derivedLockHeartbeatTtlSeconds`: ceil(ms/2000)+5 in 10–30.
@@ -282,7 +291,7 @@ mod tests {
 
     #[tokio::test]
     async fn contention_waits_then_reads_cache() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         // Another "process" holds the lock; the shared cache fills later.
         backend
             .try_acquire("media:ytdlp:lock:abc", "holder", 30)
@@ -324,7 +333,7 @@ mod tests {
 
     #[tokio::test]
     async fn waiter_times_out_when_lock_never_clears() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         backend
             .try_acquire("media:ytdlp:lock:stuck", "holder", 30)
             .await

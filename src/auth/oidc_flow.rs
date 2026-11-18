@@ -8,6 +8,11 @@
 //! [`find_or_create_account`]. No email claim is read anywhere: a login with
 //! no linked `(provider, sub)` row creates a new account, never merges.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use tower_sessions::Session;
 
 use super::accounts::{StoredAccount, account_keys, new_uid, utc_now_secs};
@@ -243,10 +248,11 @@ where
 mod tests {
     use tower_sessions::MemoryStore;
 
-    use super::super::accounts::FakeAccountStore;
     use super::super::sessions::test_session;
+
     use super::*;
 
+    use super::kevy_store::KevyStore;
     #[test]
     fn username_prefers_preferred_username() {
         assert_eq!(derive_username(Some("Alice_99"), "sub"), "Alice_99");
@@ -282,7 +288,7 @@ mod tests {
 
     #[tokio::test]
     async fn find_creates_then_finds_without_email() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let created = find_or_create_account(&store, Some("Alice"), "sub-1")
             .await
             .unwrap();
@@ -310,7 +316,7 @@ mod tests {
 
     #[tokio::test]
     async fn find_or_create_suffixes_taken_names() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let first = find_or_create_account(&store, Some("Bob"), "sub-1")
             .await
             .unwrap();

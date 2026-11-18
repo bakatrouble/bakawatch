@@ -11,16 +11,18 @@ use serde_json::json;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync::auth::accounts::FakeAccountStore;
+mod support;
+
 use bakasync::auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
 use bakasync::auth::oidc_routes::{CallbackQuery, OidcState, callback, login, router};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, test_session};
+use support::kevy_store::KevyStore;
 
 use axum::http::header;
 
-fn disabled_state() -> OidcState<FakeAccountStore> {
+fn disabled_state() -> OidcState<KevyStore> {
     OidcState::new(
-        FakeAccountStore::default(),
+        KevyStore::default(),
         OidcConfig {
             issuer: String::new(),
             client_id: String::new(),
@@ -31,9 +33,9 @@ fn disabled_state() -> OidcState<FakeAccountStore> {
     )
 }
 
-fn enabled_state() -> OidcState<FakeAccountStore> {
+fn enabled_state() -> OidcState<KevyStore> {
     OidcState::new(
-        FakeAccountStore::default(),
+        KevyStore::default(),
         OidcConfig {
             issuer: "http://idp.invalid".to_owned(),
             client_id: "client".to_owned(),

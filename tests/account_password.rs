@@ -1,7 +1,7 @@
 //! Account password add/change end-to-end (A05):
 //! `POST /api/account/password`.
 //!
-//! HTTP tests run against [`FakeAccountStore`] plus a real
+//! HTTP tests run against [`KevyStore`] plus a real
 //! `SessionManagerLayer` over [`MemoryStore`]. Sessions are created
 //! directly (register + [`login_session`] + save) and passed as cookies,
 //! so the OIDC-only case (no password to log in with) is covered too. The
@@ -15,13 +15,15 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-use bakasync::auth::account_routes::{PasswordState, router};
-use bakasync::auth::accounts::{
-    AccountStore as _, FakeAccountStore, RegisterOutcome, register_account,
-};
+mod support;
+
+use bakasync::auth::account_routes::{PasswordState, PasswordStore, router};
+use bakasync::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync::auth::local;
 use bakasync::auth::routes::AuthConfig;
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync::routes::admin_store::AdminBackend;
+use support::kevy_store::KevyStore;
 
 const OLD_PASSWORD: &str = "old-password-xyz";
 const NEW_PASSWORD: &str = "brand-new-password-1";
@@ -33,7 +35,7 @@ fn config() -> AuthConfig {
     }
 }
 
-fn test_app(backend: FakeAccountStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
+fn test_app(backend: KevyStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -73,7 +75,7 @@ async fn post(
 /// Register `username` with `password_hash` (empty for OIDC-only) and
 /// return a saved, tracked session cookie plus the uid.
 async fn logged_in_cookie(
-    backend: &FakeAccountStore,
+    backend: &KevyStore,
     sessions: &MemoryStore,
     username: &str,
     password_hash: &str,
@@ -94,7 +96,7 @@ async fn logged_in_cookie(
 
 /// A saved, tracked session cookie for an existing uid.
 async fn logged_in_cookie_for_uid(
-    backend: &FakeAccountStore,
+    backend: &KevyStore,
     sessions: &MemoryStore,
     uid: &str,
 ) -> (String, String) {
@@ -102,13 +104,15 @@ async fn logged_in_cookie_for_uid(
     login_session(&session, uid).await.unwrap();
     session.save().await.unwrap();
     let sid = session.id().expect("cycle_id assigns an id").to_string();
-    backend.track_session(uid, &sid);
+    PasswordStore::track_session(backend, uid, &sid)
+        .await
+        .unwrap();
     (format!("{SESSION_COOKIE_NAME}={sid}"), uid.to_owned())
 }
 
 #[tokio::test]
 async fn no_session_gives_401() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let (status, body) = post(
         test_app(backend, &sessions, config()),
@@ -122,10 +126,12 @@ async fn no_session_gives_401() {
 
 #[tokio::test]
 async fn disabled_account_gives_401() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Dave", "").await;
-    backend.set_disabled(&uid, true);
+    AdminBackend::set_disabled(&backend, &uid, true)
+        .await
+        .unwrap();
     let (status, body) = post(
         test_app(backend, &sessions, config()),
         serde_json::json!({ "newPassword": NEW_PASSWORD }),
@@ -138,7 +144,7 @@ async fn disabled_account_gives_401() {
 
 #[tokio::test]
 async fn oidc_only_user_adds_password_without_current() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Oidc", "").await;
     let (status, body) = post(
@@ -156,7 +162,7 @@ async fn oidc_only_user_adds_password_without_current() {
 
 #[tokio::test]
 async fn local_user_without_current_gets_400() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD);
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Carol", &old_hash).await;
@@ -177,7 +183,7 @@ async fn local_user_without_current_gets_400() {
 
 #[tokio::test]
 async fn wrong_current_gets_403() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD);
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Erin", &old_hash).await;
@@ -196,7 +202,7 @@ async fn wrong_current_gets_403() {
 
 #[tokio::test]
 async fn short_new_password_gets_400() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD);
     let (cookie, _) = logged_in_cookie(&backend, &sessions, "Frank", &old_hash).await;
@@ -212,7 +218,7 @@ async fn short_new_password_gets_400() {
 
 #[tokio::test]
 async fn configured_minimum_below_floor_still_enforces_8() {
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD);
     let (cookie, _) = logged_in_cookie(&backend, &sessions, "Gail", &old_hash).await;
@@ -235,7 +241,7 @@ async fn configured_minimum_below_floor_still_enforces_8() {
 async fn success_revokes_other_sessions_and_keeps_current() {
     use tower_sessions::session::Id;
 
-    let backend = FakeAccountStore::default();
+    let backend = KevyStore::default();
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD);
     let uid = match register_account(&backend, "Heidi", &old_hash)
@@ -276,7 +282,12 @@ async fn success_revokes_other_sessions_and_keeps_current() {
             "revoked: {sid}"
         );
     }
-    assert_eq!(backend.session_ids(&uid), [current_sid.to_string()]);
+    assert_eq!(
+        PasswordStore::live_session_ids(&backend, &uid)
+            .await
+            .unwrap(),
+        [current_sid.to_string()]
+    );
 
     // The new hash verifies and the old one does not.
     let row = backend.load_account(&uid).await.unwrap().unwrap();

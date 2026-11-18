@@ -6,6 +6,11 @@
 //! `media:ytdlp:pending-resolves` SET so the [`reclaim`](super::reclaim)
 //! pass can find leases abandoned by a crash (no heartbeat past the TTL).
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use std::future::Future;
 use std::time::Duration;
 
@@ -14,15 +19,19 @@ use super::lock::{LockBackend, fresh_lock_token, heartbeat_interval, lock_heartb
 use crate::store::{Store, StoreError, keys};
 
 /// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
-/// index; the lease key itself is the liveness signal).
-const TRACK_SCRIPT: &str = r#"
+/// index; the lease key itself is the liveness signal). Shared by
+/// [`Store`] and the in-process `KevyStore` test backend.
+#[doc(hidden)]
+pub const TRACK_SCRIPT: &str = r#"
 redis.call("SADD", KEYS[1], ARGV[1])
 redis.call("EXPIRE", KEYS[1], ARGV[2])
 return 1
 "#;
 
-/// Lua: `SREM` the member.
-const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
+/// Lua: `SREM` the member. Shared by [`Store`] and the in-process
+/// `KevyStore` test backend.
+#[doc(hidden)]
+pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
 
 /// Encode a reclaim-SET member (old `resolve-lease.ts`
 /// `encodePendingMember`): `roomId\titemId`.
@@ -47,8 +56,7 @@ pub fn parse_pending_member(member: &str) -> Option<(String, String)> {
 /// lease renew/release are the same compare-and-expire/delete steps on the
 /// lease key; only the unconditional take-over write, the owner read, and
 /// the pending-SET index are new. Implemented for [`Store`];
-/// [`reclaim`](super::reclaim) and tests share the in-memory
-/// [`fake::FakeLeaseStore`].
+/// [`reclaim`](super::reclaim) and tests share the in-process test backend.
 pub trait LeaseBackend: LockBackend {
     /// Unconditional `SET EX` of the lease key (a new resolve takes over).
     fn write_lease(
@@ -217,8 +225,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::ytdlp::fake::FakeKv;
 
+    use super::kevy_store::KevyStore;
     #[test]
     fn pending_member_round_trip() {
         assert_eq!(encode_pending_member("r1", "i9"), "r1\ti9");
@@ -239,31 +247,34 @@ mod tests {
 
     #[tokio::test]
     async fn begin_registers_lease_and_member_then_finish_clears() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
         let guard =
             ResolveLease::begin_with(backend.clone(), "r1", "i9", 30, Duration::from_millis(20))
                 .await
                 .expect("begin");
-        assert!(backend.get_string(&lease_key).is_some());
+        assert!(backend.get(&lease_key).is_some());
         assert!(
             backend
-                .members(keys::ytdlp_pending_resolves())
+                .set_members(keys::ytdlp_pending_resolves())
                 .contains(&"r1\ti9".to_owned())
         );
-        assert_eq!(backend.last_set_ttl_secs(), 60);
+        assert!(
+            backend.ttl(keys::ytdlp_pending_resolves()).unwrap_or(0) >= 59,
+            "pending SET carries the doubled TTL"
+        );
         guard.finish().await.expect("finish");
-        assert!(backend.get_string(&lease_key).is_none());
+        assert!(backend.get(&lease_key).is_none());
         assert!(
             !backend
-                .members(keys::ytdlp_pending_resolves())
+                .set_members(keys::ytdlp_pending_resolves())
                 .contains(&"r1\ti9".to_owned())
         );
     }
 
     #[tokio::test]
     async fn lease_heartbeat_renews_and_stops_on_drop() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         let guard =
             ResolveLease::begin_with(backend.clone(), "r1", "i9", 30, Duration::from_millis(20))
                 .await

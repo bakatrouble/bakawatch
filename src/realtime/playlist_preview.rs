@@ -290,7 +290,7 @@ pub fn preview_result_event(record: &PreviewRecord) -> Value {
 }
 
 /// Key-value surface a preview needs: indexed put plus read. Implemented
-/// for [`Store`]; tests use an in-memory fake.
+/// for [`Store`]; tests use the in-process test backend.
 #[async_trait]
 pub trait PreviewStore {
     /// Store `value` under `key` for `ttl_secs` seconds and add `preview_id`
@@ -308,6 +308,15 @@ pub trait PreviewStore {
     async fn get_preview(&self, key: &str) -> Result<Option<String>, String>;
 }
 
+/// Preview write script, shared by [`Store`] and the in-process
+/// `KevyStore` test backend: `SET` the preview with `EX`, then `SADD`
+/// the room's preview index, in one atomic step so room deletion never
+/// needs a keyspace SCAN.
+#[doc(hidden)]
+pub const SAVE_PREVIEW_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
+redis.call("SADD", KEYS[2], ARGV[3])
+return 1"#;
+
 #[async_trait]
 impl PreviewStore for Store {
     async fn put_preview(
@@ -318,9 +327,6 @@ impl PreviewStore for Store {
         room_id: &str,
         preview_id: &str,
     ) -> Result<(), String> {
-        const SAVE_PREVIEW_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
-redis.call("SADD", KEYS[2], ARGV[3])
-return 1"#;
         let index_key = keys::playlist_room_previews(room_id);
         self.eval::<i64>(
             SAVE_PREVIEW_SCRIPT,

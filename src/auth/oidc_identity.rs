@@ -10,10 +10,13 @@
 //!
 //! [`OidcStore`] extends [`AccountStore`](super::accounts::AccountStore)
 //! (one shared backend error type) and is implemented for
-//! [`Store`](crate::store::Store) (atomic Lua) and for
-//! [`FakeAccountStore`](super::accounts::FakeAccountStore) (tests). The fake
-//! backing maps live in [`FakeAuthInner`](super::accounts::FakeAuthInner).
+//! [`Store`](crate::store::Store) (atomic Lua); tests use the in-process test backend.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use super::accounts::AccountStore;
 use crate::store::{Store, keys};
 
@@ -42,6 +45,22 @@ pub struct NewOidcAccount<'a> {
     pub created_at: &'a str,
 }
 
+/// Atomic OIDC account-claim script, shared by [`Store`] and the
+/// in-process `KevyStore` test backend: name wins (0), then uid collision
+/// (-1), then a raced identity link (-2); otherwise the name, row,
+/// identities entry, identity link, and `user:index` member are written
+/// (1).
+#[doc(hidden)]
+pub const CLAIM_OIDC_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
+if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
+if redis.call("EXISTS", KEYS[4]) == 1 then return -2 end
+redis.call("SET", KEYS[1], ARGV[1])
+redis.call("HSET", KEYS[2], "username", ARGV[2], "password_hash", "", "site_role", "user", "disabled", "false", "created_at", ARGV[3])
+redis.call("SADD", KEYS[3], ARGV[4])
+redis.call("SET", KEYS[4], ARGV[1])
+redis.call("SADD", KEYS[5], ARGV[1])
+return 1"#;
+
 /// Outcome of an atomic OIDC account claim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaimOidcOutcome {
@@ -59,8 +78,7 @@ pub enum ClaimOidcOutcome {
 
 /// Valkey backend for OIDC identity rows. Extends [`AccountStore`] so
 /// handlers bound on one trait see one backend error type. Implemented for
-/// [`Store`]; tests use
-/// [`FakeAccountStore`](super::accounts::FakeAccountStore).
+/// [`Store`]; tests use the in-process test backend.
 pub trait OidcStore: AccountStore {
     /// `user:identity:{provider}:{sub}` → uid, or `None` when never linked.
     fn lookup_identity(
@@ -98,18 +116,9 @@ impl OidcStore for Store {
         &self,
         new: NewOidcAccount<'_>,
     ) -> Result<ClaimOidcOutcome, Self::Error> {
-        const SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
-if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
-if redis.call("EXISTS", KEYS[4]) == 1 then return -2 end
-redis.call("SET", KEYS[1], ARGV[1])
-redis.call("HSET", KEYS[2], "username", ARGV[2], "password_hash", "", "site_role", "user", "disabled", "false", "created_at", ARGV[3])
-redis.call("SADD", KEYS[3], ARGV[4])
-redis.call("SET", KEYS[4], ARGV[1])
-redis.call("SADD", KEYS[5], ARGV[1])
-return 1"#;
         let n: i64 = self
             .eval(
-                SCRIPT,
+                CLAIM_OIDC_SCRIPT,
                 &[
                     new.name_key,
                     new.user_key,
@@ -134,85 +143,15 @@ return 1"#;
     }
 }
 
-/// In-memory [`OidcStore`] for [`FakeAccountStore`]: mirrors the Lua claim
-/// (name wins, then uid collision, then a raced identity link).
-impl OidcStore for super::accounts::FakeAccountStore {
-    async fn lookup_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        Ok(self
-            .inner
-            .lock()
-            .unwrap()
-            .identities
-            .get(&crate::store::keys::user_identity(provider, sub))
-            .cloned())
-    }
-
-    async fn claim_oidc_account(
-        &self,
-        new: NewOidcAccount<'_>,
-    ) -> Result<ClaimOidcOutcome, Self::Error> {
-        let mut guard = self.inner.lock().unwrap();
-        if guard.names.contains_key(new.name_key) {
-            return Ok(ClaimOidcOutcome::NameTaken);
-        }
-        if guard.users.contains_key(new.uid) {
-            return Ok(ClaimOidcOutcome::UidCollision);
-        }
-        if guard.identities.contains_key(new.identity_key) {
-            return Ok(ClaimOidcOutcome::IdentityTaken);
-        }
-        guard
-            .names
-            .insert(new.name_key.to_owned(), new.uid.to_owned());
-        guard.user_index.insert(new.uid.to_owned());
-        guard.users.insert(
-            new.uid.to_owned(),
-            super::accounts::StoredAccount {
-                uid: new.uid.to_owned(),
-                username: new.username.to_owned(),
-                password_hash: String::new(),
-                site_role: super::accounts::SITE_ROLE_USER.to_owned(),
-                disabled: false,
-                created_at: new.created_at.to_owned(),
-            },
-        );
-        guard
-            .identities
-            .insert(new.identity_key.to_owned(), new.uid.to_owned());
-        guard
-            .user_identities
-            .entry(new.uid.to_owned())
-            .or_default()
-            .insert(OIDC_IDENTITY_MEMBER.to_owned());
-        Ok(ClaimOidcOutcome::Created)
-    }
-
-    async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        let mut members: Vec<String> = self
-            .inner
-            .lock()
-            .unwrap()
-            .user_identities
-            .get(uid)
-            .map(|set| set.iter().cloned().collect())
-            .unwrap_or_default();
-        members.sort();
-        Ok(members)
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::super::accounts::{AccountStore, FakeAccountStore};
+    use super::super::accounts::AccountStore;
     use super::*;
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn lookup_miss_then_claim_then_hit() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
         let outcome = store
             .claim_oidc_account(NewOidcAccount {
@@ -240,7 +179,7 @@ mod tests {
 
     #[tokio::test]
     async fn name_taken_identity_taken_and_uid_collision() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         fn mk<'a>(
             name_key: &'a str,
             user_key: &'a str,

@@ -50,7 +50,8 @@ fn empty_numeric_and_bool_env_fails_to_parse() {
 
 #[test]
 fn missing_valkey_url_fails() {
-    let out = bin().output().unwrap();
+    // Outside the project root: a dev `.env` in the working directory sets VALKEY_URL.
+    let out = bin().current_dir(std::env::temp_dir()).output().unwrap();
     assert!(!out.status.success());
     let err = text(&out);
     assert!(
@@ -99,6 +100,7 @@ fn admin_create_without_valkey_url_is_a_config_error() {
     // A06 implemented the command: a valid username with no store to talk
     // to is a config error (exit 1), not the old placeholder (exit 2).
     let out = bin()
+        .current_dir(std::env::temp_dir())
         .arg("admin")
         .arg("create")
         .arg("alice")

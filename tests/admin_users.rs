@@ -1,7 +1,7 @@
 //! Admin user management end-to-end (A07):
 //! `GET /api/admin/users`, `PATCH /api/admin/users/{uid}`.
 //!
-//! HTTP tests run against a wrapper around [`FakeAccountStore`] (account
+//! HTTP tests run against a wrapper around [`KevyStore`] (account
 //! rows plus a recorded audit list) and a real `SessionManagerLayer` over
 //! [`MemoryStore`]. Sessions are created directly (register +
 //! [`login_session`] + save) and passed as cookies. Login refusal for a
@@ -17,22 +17,24 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie::SameSite};
 
-use bakasync::auth::accounts::{
-    AccountStore, FakeAccountStore, RegisterOutcome, StoredAccount, register_account,
-};
+mod support;
+
+use bakasync::auth::account_routes::PasswordStore;
+use bakasync::auth::accounts::{AccountStore, RegisterOutcome, StoredAccount, register_account};
 use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync::auth::routes::{AuthConfig, AuthState, ClientIp, LoginRequest, login};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync::routes::admin::{AdminState, router};
 use bakasync::routes::admin_store::AdminBackend;
+use support::kevy_store::KevyStore;
 
-/// Fake admin backend: [`FakeAccountStore`] rows, a recorded `audit:admin`
+/// Fake admin backend: [`KevyStore`] rows, a recorded `audit:admin`
 /// list, and the uid registry the list endpoint paginates over. Clone shares
 /// all three. The uid registry is filled by [`Backend::register`], which is
 /// the only way tests create users, so the list is complete.
 #[derive(Debug, Clone, Default)]
 struct Backend {
-    accounts: FakeAccountStore,
+    accounts: KevyStore,
     uids: Arc<Mutex<Vec<String>>>,
     audit: Arc<Mutex<Vec<String>>>,
 }
@@ -58,7 +60,7 @@ impl Backend {
 }
 
 impl AccountStore for Backend {
-    type Error = std::convert::Infallible;
+    type Error = String;
 
     async fn claim_account(
         &self,
@@ -120,22 +122,19 @@ impl AdminBackend for Backend {
     }
 
     async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        self.accounts.set_site_role(uid, role);
-        Ok(())
+        AdminBackend::set_site_role(&self.accounts, uid, role).await
     }
 
     async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        self.accounts.set_disabled(uid, disabled);
-        Ok(())
+        AdminBackend::set_disabled(&self.accounts, uid, disabled).await
     }
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(self.accounts.session_ids(uid))
+        PasswordStore::live_session_ids(&self.accounts, uid).await
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        self.accounts.forget_session(uid, sid);
-        Ok(())
+        PasswordStore::forget_session(&self.accounts, uid, sid).await
     }
 
     async fn list_room_states(&self) -> Result<Vec<bakasync::realtime::RoomState>, Self::Error> {
@@ -194,7 +193,9 @@ async fn cookie_for(backend: &Backend, sessions: &MemoryStore, uid: &str) -> (St
     login_session(&session, uid).await.unwrap();
     session.save().await.unwrap();
     let sid = session.id().expect("cycle_id assigns an id").to_string();
-    backend.accounts.track_session(uid, &sid);
+    PasswordStore::track_session(&backend.accounts, uid, &sid)
+        .await
+        .unwrap();
     (format!("{SESSION_COOKIE_NAME}={sid}"), sid)
 }
 
@@ -212,7 +213,9 @@ async fn logged_in(
 /// An admin account with a tracked session cookie.
 async fn admin(backend: &Backend, sessions: &MemoryStore, username: &str) -> (String, String) {
     let (_, _, uid) = logged_in(backend, sessions, username).await;
-    backend.accounts.set_site_role(&uid, "admin");
+    AdminBackend::set_site_role(&backend.accounts, &uid, "admin")
+        .await
+        .unwrap();
     let (cookie, _) = cookie_for(backend, sessions, &uid).await;
     (cookie, uid)
 }
@@ -495,7 +498,12 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         let id: tower_sessions::session::Id = dead.parse().unwrap();
         assert!(sessions.load(&id).await.unwrap().is_none());
     }
-    assert!(backend.accounts.session_ids(&uid).is_empty());
+    assert!(
+        PasswordStore::live_session_ids(&backend.accounts, &uid)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     drop((cookie, cookie2));
     // A later login is refused with 403 (A01 behavior, verified here).
     let session = test_session(sessions.clone());
@@ -530,7 +538,9 @@ async fn enable_clears_disabled_with_audit() {
     let backend = Backend::default();
     let sessions = MemoryStore::default();
     let uid = backend.register("Erin", "hash").await;
-    backend.accounts.set_disabled(&uid, true);
+    AdminBackend::set_disabled(&backend.accounts, &uid, true)
+        .await
+        .unwrap();
     let (admin_cookie, admin_uid) = admin(&backend, &sessions, "Root").await;
     let (status, body) = request(
         test_app(backend.clone(), &sessions),

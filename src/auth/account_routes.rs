@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use super::accounts::{AccountStore, FakeAccountStore, StoredAccount};
+use super::accounts::{AccountStore, StoredAccount};
 use super::caller;
 use super::local;
 use super::routes::AuthConfig;
@@ -39,7 +39,7 @@ pub struct PasswordRequest {
 }
 
 /// Account writes plus the per-user session index the password change
-/// needs. Implemented for [`Store`] (Valkey) and [`FakeAccountStore`].
+/// needs. Implemented for [`Store`] (Valkey); tests use the in-process test backend.
 pub trait PasswordStore: AccountStore {
     /// Overwrite the `password_hash` field of `user:{uid}`.
     fn set_password_hash(
@@ -66,6 +66,15 @@ pub trait PasswordStore: AccountStore {
     ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
 }
 
+/// Session-index write script, shared by [`Store`] and the in-process
+/// `KevyStore` test backend: `SADD` the session id, then refresh the
+/// index TTL (best-effort liveness signal; the session record is the
+/// source of truth).
+#[doc(hidden)]
+pub const TRACK_SESSION_SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
+redis.call("EXPIRE", KEYS[1], ARGV[2])
+return 1"#;
+
 impl PasswordStore for Store {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
         self.hset(&keys::user(uid), "password_hash", hash).await
@@ -74,13 +83,10 @@ impl PasswordStore for Store {
     async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
         // The backfill write also refreshes the index TTL, like the
         // session-store scripts, so a live account's index never expires.
-        const SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("EXPIRE", KEYS[1], ARGV[2])
-return 1"#;
         let key = user_sessions_key(uid);
         let ttl = crate::auth::sessions::USER_SESSIONS_TTL_SECS.to_string();
         let _: i64 = self
-            .eval(SCRIPT, &[key.as_str()], &[sid, ttl.as_str()])
+            .eval(TRACK_SESSION_SCRIPT, &[key.as_str()], &[sid, ttl.as_str()])
             .await?;
         Ok(())
     }
@@ -96,27 +102,6 @@ return 1"#;
         const SCRIPT: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
         let key = user_sessions_key(uid);
         let _: i64 = self.eval(SCRIPT, &[key.as_str()], &[sid]).await?;
-        Ok(())
-    }
-}
-
-impl PasswordStore for FakeAccountStore {
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        FakeAccountStore::overwrite_password_hash(self, uid, hash);
-        Ok(())
-    }
-
-    async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        FakeAccountStore::track_session(self, uid, sid);
-        Ok(())
-    }
-
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(FakeAccountStore::session_ids(self, uid))
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        FakeAccountStore::forget_session(self, uid, sid);
         Ok(())
     }
 }

@@ -11,6 +11,11 @@
 //! `canCreateRooms = ALLOW_ANONYMOUS`, `canChooseSlug = false`.
 //! Logged-in callers get `canCreateRooms = canChooseSlug = true`.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -160,14 +165,16 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
-    use crate::auth::accounts::{FakeAccountStore, RegisterOutcome, register_account};
+    use crate::auth::accounts::{RegisterOutcome, register_account};
+    use crate::routes::admin_store::AdminBackend;
+
     use crate::auth::sessions::{login_session, test_session};
 
-    fn state(store: FakeAccountStore, allow_anonymous: bool) -> MeState<FakeAccountStore> {
+    fn state(store: KevyStore, allow_anonymous: bool) -> MeState<KevyStore> {
         MeState::new(store, MeConfig { allow_anonymous })
     }
 
-    async fn session_for(store: &FakeAccountStore, username: &str, hash: &str) -> Session {
+    async fn session_for(store: &KevyStore, username: &str, hash: &str) -> Session {
         let uid = match register_account(store, username, hash).await.unwrap() {
             RegisterOutcome::Created { uid } => uid,
             RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -178,7 +185,7 @@ mod tests {
     }
 
     async fn body(
-        store: FakeAccountStore,
+        store: KevyStore,
         allow_anonymous: bool,
         session: Session,
     ) -> (StatusCode, Value) {
@@ -186,10 +193,11 @@ mod tests {
         (status, body)
     }
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn anonymous_inherits_allow_anonymous_true() {
         let session = test_session(MemoryStore::default());
-        let (status, body) = body(FakeAccountStore::default(), true, session).await;
+        let (status, body) = body(KevyStore::default(), true, session).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["user"], Value::Null);
         assert_eq!(body["loginMethods"], json!([]));
@@ -200,7 +208,7 @@ mod tests {
     #[tokio::test]
     async fn anonymous_forbidden_when_disallowed() {
         let session = test_session(MemoryStore::default());
-        let (status, body) = body(FakeAccountStore::default(), false, session).await;
+        let (status, body) = body(KevyStore::default(), false, session).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["user"], Value::Null);
         assert_eq!(body["canCreateRooms"], json!(false));
@@ -209,7 +217,7 @@ mod tests {
 
     #[tokio::test]
     async fn logged_in_user_sees_identity_and_rights() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let session = session_for(&store, "Alice", "argon2id-hash").await;
         for allow in [true, false] {
             let (status, body) = body(store.clone(), allow, session.clone()).await;
@@ -225,14 +233,16 @@ mod tests {
 
     #[tokio::test]
     async fn admin_site_role_flows_into_user_block() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let session = session_for(&store, "Root", "argon2id-hash").await;
         let uid = caller::session_account(&store, &session)
             .await
             .unwrap()
             .unwrap()
             .uid;
-        store.set_site_role(&uid, "admin");
+        AdminBackend::set_site_role(&store, &uid, "admin")
+            .await
+            .unwrap();
         let (status, body) = body(store, true, session).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["user"]["siteRole"], json!("admin"));
@@ -240,14 +250,16 @@ mod tests {
 
     #[tokio::test]
     async fn disabled_account_treated_as_anonymous() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let session = session_for(&store, "Dave", "argon2id-hash").await;
         let uid = caller::session_account(&store, &session)
             .await
             .unwrap()
             .unwrap()
             .uid;
-        store.set_disabled(&uid, true);
+        AdminBackend::set_disabled(&store, &uid, true)
+            .await
+            .unwrap();
         let (status, body) = body(store, true, session).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["user"], Value::Null);
@@ -258,7 +270,7 @@ mod tests {
 
     #[tokio::test]
     async fn response_has_exact_shape() {
-        let store = FakeAccountStore::default();
+        let store = KevyStore::default();
         let session = session_for(&store, "Alice", "argon2id-hash").await;
         let (_, body) = body(store, true, session).await;
         let top: Vec<&str> = body
@@ -295,7 +307,7 @@ mod tests {
             .with_http_only(true)
             .with_same_site(SameSite::Lax)
             .with_secure(false);
-        let app = router(state(FakeAccountStore::default(), true)).layer(layer);
+        let app = router(state(KevyStore::default(), true)).layer(layer);
         let response = app
             .oneshot(
                 Request::builder()

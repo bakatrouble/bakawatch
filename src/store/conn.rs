@@ -54,6 +54,14 @@ pub struct Store {
     op_timeout: Duration,
 }
 
+/// Atomically increment a counter, setting the TTL only on creation
+/// (fixed window, not sliding). Used by the login throttle
+/// (`auth:fail:*`, PLAN §4) so the backoff window does not extend on
+/// every failure. Returns the new count. Shared by [`Store`] and the
+/// in-process `KevyStore` test backend.
+#[doc(hidden)]
+pub const INCR_WITH_TTL_SCRIPT: &str = r#"local n = redis.call("INCR", KEYS[1]); if n == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end; return n"#;
+
 impl Store {
     async fn run<T>(
         &self,
@@ -217,9 +225,9 @@ impl Store {
     /// (`auth:fail:*`, PLAN §4) so the backoff window does not extend on
     /// every failure. Returns the new count.
     pub async fn incr_with_ttl(&self, key: &str, ttl_secs: u64) -> Result<u64, StoreError> {
-        const SCRIPT: &str = r#"local n = redis.call("INCR", KEYS[1]); if n == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end; return n"#;
         let ttl = ttl_secs.to_string();
-        self.eval(SCRIPT, &[key], &[ttl.as_str()]).await
+        self.eval(INCR_WITH_TTL_SCRIPT, &[key], &[ttl.as_str()])
+            .await
     }
 
     /// Run a Lua script atomically (`EVALSHA` first, plain `EVAL` on

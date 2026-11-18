@@ -2,7 +2,6 @@
 
 pub mod account_routes;
 pub mod accounts;
-pub mod accounts_fake;
 pub mod caller;
 pub mod local;
 pub mod oidc;

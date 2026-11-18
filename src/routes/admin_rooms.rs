@@ -3,6 +3,11 @@
 //! without a state are skipped with a warning. `createdAt` is
 //! `ownerUpdatedAt` in unix millis.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -106,21 +111,22 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
+    use crate::auth::account_routes::PasswordStore;
     use crate::auth::accounts::{
-        AccountStore, ClaimOutcome, FakeAccountStore, NewAccount, RegisterOutcome, StoredAccount,
-        register_account,
+        AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
     };
+
     use crate::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
     use crate::auth::sessions::{login_session, test_session};
     use crate::realtime::state::{Participant, Role, create_room_state};
     use serde_json::Value;
 
     /// In-memory [`AdminBackend`] for tests: accounts delegate to
-    /// [`FakeAccountStore`]; rooms live in a map plus an index set so a
+    /// [`KevyStore`]; rooms live in the in-process test backend.
     /// ghost index entry (no state) can model a deleted-but-indexed room.
     #[derive(Debug, Clone, Default)]
     struct FakeAdminBackend {
-        accounts: FakeAccountStore,
+        accounts: KevyStore,
         rooms: Arc<Mutex<HashMap<String, crate::realtime::state::RoomState>>>,
         index: Arc<Mutex<HashSet<String>>>,
     }
@@ -146,7 +152,7 @@ mod tests {
     }
 
     impl AccountStore for FakeAdminBackend {
-        type Error = std::convert::Infallible;
+        type Error = String;
 
         async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
             self.accounts.claim_account(new).await
@@ -184,41 +190,23 @@ mod tests {
 
     impl AdminBackend for FakeAdminBackend {
         async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
-            let mut rows: Vec<StoredAccount> = self
-                .accounts
-                .inner
-                .lock()
-                .expect("fake auth lock")
-                .users
-                .values()
-                .cloned()
-                .collect();
-            rows.sort_by(|a, b| {
-                a.username
-                    .to_lowercase()
-                    .cmp(&b.username.to_lowercase())
-                    .then(a.uid.cmp(&b.uid))
-            });
-            Ok(rows)
+            AdminBackend::list_accounts(&self.accounts).await
         }
 
         async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-            self.accounts.set_site_role(uid, role);
-            Ok(())
+            AdminBackend::set_site_role(&self.accounts, uid, role).await
         }
 
         async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-            self.accounts.set_disabled(uid, disabled);
-            Ok(())
+            AdminBackend::set_disabled(&self.accounts, uid, disabled).await
         }
 
         async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-            Ok(self.accounts.session_ids(uid))
+            PasswordStore::live_session_ids(&self.accounts, uid).await
         }
 
         async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-            self.accounts.forget_session(uid, sid);
-            Ok(())
+            PasswordStore::forget_session(&self.accounts, uid, sid).await
         }
 
         async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
@@ -256,7 +244,9 @@ mod tests {
             RegisterOutcome::Created { uid } => uid,
             RegisterOutcome::NameTaken => panic!("fresh name taken"),
         };
-        backend.accounts.set_site_role(&uid, "admin");
+        AdminBackend::set_site_role(&backend.accounts, &uid, "admin")
+            .await
+            .unwrap();
         let session = test_session(MemoryStore::default());
         login_session(&session, &uid).await.unwrap();
         (backend, session)
@@ -287,6 +277,7 @@ mod tests {
         (status, serde_json::from_slice(&bytes).expect("json body"))
     }
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn no_session_is_401() {
         let (backend, _) = admin_backend().await;

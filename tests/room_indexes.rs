@@ -1,17 +1,13 @@
-//! Set-index listing paths: accounts via `user:index`, rooms via
-//! `room:index`, owner rooms via `user:{uid}:rooms`, all through
-//! in-memory fakes that mirror the production Valkey scripts
-//! (`admin_store.rs`, the claim Lua in `slugs.rs`, the delete Lua in
-//! `delete_store.rs`). The fakes expose the SCAN loop the old listings
-//! used; the new paths must leave its counter at zero.
+//! Set-index listings over the in-process [`KevyStore`] plus a SCAN-loop
+//! recorder the listing paths must never call (counter stays zero).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use bakasync::auth::accounts::{
-    AccountStore, ClaimOutcome, FakeAccountStore, NewAccount, RegisterOutcome, StoredAccount,
-    new_uid, register_account,
-};
+mod support;
+
+use bakasync::auth::accounts::{AccountStore, ClaimOutcome, NewAccount, RegisterOutcome};
+use bakasync::auth::accounts::{StoredAccount, new_uid, register_account};
 use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync::realtime::admission::{Caller, SiteRole};
 use bakasync::realtime::delete::{DeleteOutcome, delete_room};
@@ -19,12 +15,12 @@ use bakasync::realtime::delete_store::DeleteStore;
 use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
 use bakasync::routes::admin_store::AdminBackend;
 use bakasync::store::keys;
+use support::kevy_store::KevyStore;
 
-/// In-memory [`AdminBackend`] over the index sets; `scans` counts
-/// SCAN-loop calls, which the listing paths must never make.
+/// In-memory [`AdminBackend`] over the index sets; `scans` counts SCAN-loop calls.
 #[derive(Debug, Clone, Default)]
 struct FakeIndexedBackend {
-    accounts: FakeAccountStore,
+    accounts: KevyStore,
     rooms: Arc<Mutex<HashMap<String, RoomState>>>,
     index: Arc<Mutex<HashSet<String>>>,
     owner_rooms: Arc<Mutex<HashMap<String, HashSet<String>>>>,
@@ -32,7 +28,7 @@ struct FakeIndexedBackend {
 }
 
 impl FakeIndexedBackend {
-    /// Room put mirroring the claim Lua: state, `room:index`, owner member for users.
+    /// Room put mirroring the claim: state, `room:index`, owner member for users.
     fn put_room(&self, state: &RoomState) {
         self.rooms
             .lock()
@@ -53,7 +49,7 @@ impl FakeIndexedBackend {
         *self.scans.lock().unwrap()
     }
 
-    /// The old-listings SCAN loop, kept so tests prove it is never called.
+    /// Old-listings SCAN loop, kept so tests prove it is never called.
     fn scan_keys(&self, _pattern: &str) -> Vec<String> {
         *self.scans.lock().unwrap() += 1;
         Vec::new()
@@ -61,7 +57,7 @@ impl FakeIndexedBackend {
 }
 
 impl AccountStore for FakeIndexedBackend {
-    type Error = std::convert::Infallible;
+    type Error = String;
 
     async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
         self.accounts.claim_account(new).await
@@ -100,7 +96,9 @@ impl OidcStore for FakeIndexedBackend {
 impl AdminBackend for FakeIndexedBackend {
     // Same shape as the `Store` impl: the index, then one batched read.
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
-        let mut uids = self.accounts.user_index_members();
+        let mut uids = self
+            .accounts
+            .set_members(bakasync::store::keys::user_index());
         uids.sort();
         let mut rows = Vec::new();
         for uid in uids {
@@ -118,13 +116,11 @@ impl AdminBackend for FakeIndexedBackend {
     }
 
     async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        self.accounts.set_site_role(uid, role);
-        Ok(())
+        AdminBackend::set_site_role(&self.accounts, uid, role).await
     }
 
     async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        self.accounts.set_disabled(uid, disabled);
-        Ok(())
+        AdminBackend::set_disabled(&self.accounts, uid, disabled).await
     }
 
     async fn live_session_ids(&self, _uid: &str) -> Result<Vec<String>, Self::Error> {
@@ -189,7 +185,13 @@ async fn account_list_comes_from_the_index_without_scan() {
     let rows = backend.list_accounts().await.unwrap();
     let names: Vec<&str> = rows.iter().map(|row| row.username.as_str()).collect();
     assert_eq!(names, vec!["amy", "Moe", "Zed"]);
-    assert_eq!(backend.accounts.user_index_members().len(), 3);
+    assert_eq!(
+        backend
+            .accounts
+            .set_members(bakasync::store::keys::user_index())
+            .len(),
+        3
+    );
     assert_eq!(backend.scan_count(), 0, "account listing must not SCAN");
     // The recorder works: a scan would have been counted.
     let probe = FakeIndexedBackend::default();

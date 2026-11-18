@@ -9,6 +9,11 @@
 //! spawn site for the scheduler (wired from `main.rs` once a resolve
 //! handler exists).
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use std::future::Future;
 use std::time::Duration;
 
@@ -172,9 +177,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::ytdlp::fake::FakeKv;
     use std::sync::{Arc, Mutex};
 
+    use super::kevy_store::KevyStore;
     #[test]
     fn reclaim_interval_table() {
         // Port of `derivedResolveReclaimIntervalMs`: max(5 s, ttl * 500 ms).
@@ -186,12 +191,12 @@ mod tests {
 
     #[tokio::test]
     async fn reclaim_marks_abandoned_and_drops_malformed() {
-        let backend = FakeKv::default();
+        let backend = KevyStore::default();
         // Live lease: skipped. Missing lease: abandoned. Junk: dropped.
-        backend.put_string(&keys::ytdlp_resolve_lease("r1", "i1"), "holder", Some(30));
+        backend.set_ex(&keys::ytdlp_resolve_lease("r1", "i1"), "holder", 30);
         let pending = keys::ytdlp_pending_resolves();
         for member in ["r1\ti1", "r1\ti2", "junk-no-tab"] {
-            backend.add_member(pending, member);
+            backend.sadd(pending, member);
         }
         let seen: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
         let seen_in = seen.clone();
@@ -220,14 +225,14 @@ mod tests {
             [("r1".to_owned(), "i2".to_owned())]
         );
         // Only the live member remains tracked.
-        assert_eq!(backend.members(pending), ["r1\ti1".to_owned()]);
+        assert_eq!(backend.set_members(pending), ["r1\ti1".to_owned()]);
     }
 
     #[tokio::test]
     async fn reclaim_task_ticks_on_its_interval() {
         use std::sync::atomic::{AtomicU64, Ordering};
-        let backend = FakeKv::default();
-        backend.add_member(keys::ytdlp_pending_resolves(), "r9\ti9");
+        let backend = KevyStore::default();
+        backend.sadd(keys::ytdlp_pending_resolves(), "r9\ti9");
         let ticks = Arc::new(AtomicU64::new(0));
         let ticks_in = ticks.clone();
         let handle = spawn_reclaim_task(backend, Duration::from_millis(10), move |_, _| {
@@ -248,8 +253,8 @@ mod tests {
     #[tokio::test]
     async fn reclaim_task_with_shutdown_stops_on_signal() {
         use std::sync::atomic::{AtomicU64, Ordering};
-        let backend = FakeKv::default();
-        backend.add_member(keys::ytdlp_pending_resolves(), "r9\ti9");
+        let backend = KevyStore::default();
+        backend.sadd(keys::ytdlp_pending_resolves(), "r9\ti9");
         let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
         let ticks = Arc::new(AtomicU64::new(0));
         let ticks_in = ticks.clone();

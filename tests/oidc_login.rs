@@ -3,7 +3,7 @@
 //! The fake provider speaks just enough OIDC for the real flow: discovery,
 //! JWKS (empty — the ID token uses HS256, verified against the client
 //! secret per the spec), and a token endpoint that mints an HS256 ID token
-//! carrying the pending `nonce`. The app under test uses [`FakeAccountStore`]
+//! carrying the pending `nonce`. The app under test uses [`KevyStore`]
 //! plus a real `SessionManagerLayer` over [`MemoryStore`], with the same
 //! [`SESSION_COOKIE_NAME`] contract as production.
 //!
@@ -31,11 +31,16 @@ use sha2::Sha256;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-use bakasync::auth::accounts::{AccountStore, FakeAccountStore};
+mod support;
+
+use support::kevy_store::KevyStore;
+
+use bakasync::auth::accounts::AccountStore;
 use bakasync::auth::oidc_flow::OidcConfig;
 use bakasync::auth::oidc_identity::OidcStore;
 use bakasync::auth::oidc_routes::{OidcState, router as oidc_router};
 use bakasync::auth::sessions::SESSION_COOKIE_NAME;
+use bakasync::routes::admin_store::AdminBackend;
 use bakasync::routes::me::{MeConfig, MeState, router as me_router};
 
 const CLIENT_ID: &str = "test-client";
@@ -129,7 +134,7 @@ fn oidc_config(issuer: &str) -> OidcConfig {
     }
 }
 
-fn test_app(store: FakeAccountStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
+fn test_app(store: KevyStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -269,7 +274,7 @@ async fn full_login_creates_account_links_identity_and_starts_session() {
     idp.inner.lock().unwrap().preferred_username = Some("Carol".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -319,7 +324,7 @@ async fn taken_username_gets_collision_suffix() {
     idp.inner.lock().unwrap().preferred_username = Some("Bob".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     // A local "Bob" already owns the name (created directly on the store).
     bakasync::auth::accounts::register_account(&store, "Bob", "hash")
         .await
@@ -339,14 +344,16 @@ async fn disabled_account_cannot_use_oidc_callback() {
     idp.inner.lock().unwrap().preferred_username = Some("Dave".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
     let (status, body, _) = full_login(app.clone(), &sessions, &idp).await;
     assert_eq!(status, StatusCode::OK);
     let uid = body["uid"].as_str().unwrap().to_owned();
-    store.set_disabled(&uid, true);
+    AdminBackend::set_disabled(&store, &uid, true)
+        .await
+        .unwrap();
 
     let (status, body, _) = full_login(app, &sessions, &idp).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
@@ -359,7 +366,7 @@ async fn forged_state_is_rejected() {
     idp.inner.lock().unwrap().sub = "sub-5".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 

@@ -1,17 +1,11 @@
-//! In-process stand-in server for the script tests (SYNC-98).
-//!
-//! [`KevyServer`] spawns the `kevy` binary (a pure-Rust Redis-compatible
-//! server) on a free loopback port with a single shard (`--threads 1`, so
-//! multi-key Lua scripts never hit cross-shard `CROSSSLOT` errors) and
-//! kills it by PID on drop. Production stays on Valkey; this is a
-//! dev-only stand-in so the store's Lua-script tests run without Docker.
-//!
-//! The binary is found automatically: `KEVY_BIN` if set, else `kevy` on
-//! `PATH`, else `$CARGO_HOME/bin/kevy` (default `~/.cargo/bin/kevy`, where
-//! `cargo install kevy --version 7.0.0 --locked` puts it). Nothing has to
-//! be started by hand. When no binary is found, or it fails to start,
-//! [`KevyServer::try_start`] returns `None` after printing a SKIP line, so
-//! the kevy tests pass on a machine without kevy.
+//! Standalone script tests and the shared in-process support module.
+
+//! Shared test support: the spawned-kevy server plus the in-process
+//! [`kevy_store::KevyStore`] backend. Dead code is allowed here because
+//! each test binary includes this module but uses only part of it.
+#![allow(dead_code)]
+
+pub mod kevy_store;
 
 use std::io::Read as _;
 use std::io::Write as _;

@@ -12,8 +12,6 @@ pub mod actionlog;
 pub mod admission;
 pub mod argon;
 pub mod delete;
-#[cfg(test)]
-pub mod delete_fake;
 pub mod delete_store;
 pub mod dispatch;
 pub mod gate;

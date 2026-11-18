@@ -8,6 +8,11 @@
 //! success is `204` with no body. Admin deletions of someone else's room
 //! write to `audit:admin` (see [`crate::realtime::delete`]).
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -168,15 +173,33 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
-    use crate::auth::accounts::{FakeAccountStore, RegisterOutcome, register_account};
+    use crate::auth::accounts::{RegisterOutcome, register_account};
     use crate::auth::sessions::{login_session, test_session};
     use crate::media::proxy::RoomExists;
-    use crate::realtime::delete_fake::FakeDeleteStore;
     use crate::realtime::state::{OwnerKind, create_room_state};
     use crate::store::keys;
     use serde_json::Value;
 
-    impl RoomExists for FakeDeleteStore {
+    /// Persist a room like the claim path does: state JSON, `room:index`,
+    /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
+    fn put_room(store: &KevyStore, state: &crate::realtime::state::RoomState) {
+        store.set(
+            &keys::room_state(&state.room_id),
+            &serde_json::to_string(state).expect("state serializes"),
+        );
+        store.sadd(keys::room_index(), &state.room_id);
+        if state.owner_kind == OwnerKind::User {
+            store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+        }
+    }
+
+    fn indexed(store: &KevyStore, room_id: &str) -> bool {
+        store
+            .set_members(keys::room_index())
+            .contains(&room_id.to_owned())
+    }
+
+    impl RoomExists for KevyStore {
         async fn room_exists(
             &self,
             room_id: &str,
@@ -190,8 +213,8 @@ mod tests {
             .expect("state json")
     }
 
-    async fn account(username: &str) -> (FakeAccountStore, Session, String) {
-        let accounts = FakeAccountStore::default();
+    async fn account(username: &str) -> (KevyStore, Session, String) {
+        let accounts = KevyStore::default();
         let uid = match register_account(&accounts, username, "hash").await.unwrap() {
             RegisterOutcome::Created { uid } => uid,
             RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -201,15 +224,12 @@ mod tests {
         (accounts, session, uid)
     }
 
-    fn state(
-        rooms: FakeDeleteStore,
-        accounts: FakeAccountStore,
-    ) -> RoomsState<FakeDeleteStore, FakeAccountStore> {
+    fn state(rooms: KevyStore, accounts: KevyStore) -> RoomsState<KevyStore, KevyStore> {
         RoomsState::new(rooms, accounts)
     }
 
     async fn call(
-        state: RoomsState<FakeDeleteStore, FakeAccountStore>,
+        state: RoomsState<KevyStore, KevyStore>,
         session: Session,
         room: &str,
         body: Value,
@@ -233,11 +253,15 @@ mod tests {
         (status, body)
     }
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn owner_deletes_with_correct_confirm() {
         let (accounts, session, uid) = account("Owner").await;
-        let rooms = FakeDeleteStore::default();
-        rooms.put_room(&create_room_state("my-room", &uid, OwnerKind::User, 1));
+        let rooms = KevyStore::default();
+        put_room(
+            &rooms,
+            &create_room_state("my-room", &uid, OwnerKind::User, 1),
+        );
         let (status, _) = call(
             state(rooms.clone(), accounts),
             session,
@@ -247,14 +271,17 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         assert!(!rooms.has_key(&keys::room_state("my-room")));
-        assert!(!rooms.indexed("my-room"));
+        assert!(!indexed(&rooms, "my-room"));
     }
 
     #[tokio::test]
     async fn wrong_confirm_is_400_and_keeps_the_room() {
         let (accounts, session, uid) = account("Owner").await;
-        let rooms = FakeDeleteStore::default();
-        rooms.put_room(&create_room_state("my-room", &uid, OwnerKind::User, 1));
+        let rooms = KevyStore::default();
+        put_room(
+            &rooms,
+            &create_room_state("my-room", &uid, OwnerKind::User, 1),
+        );
         let (status, body) = call(
             state(rooms.clone(), accounts),
             session,
@@ -270,9 +297,14 @@ mod tests {
     #[tokio::test]
     async fn admin_deletes_and_writes_audit() {
         let (accounts, admin_session, admin_uid) = account("Root").await;
-        accounts.set_site_role(&admin_uid, "admin");
-        let rooms = FakeDeleteStore::default();
-        rooms.put_room(&create_room_state("my-room", "owner-1", OwnerKind::User, 1));
+        crate::routes::admin_store::AdminBackend::set_site_role(&accounts, &admin_uid, "admin")
+            .await
+            .unwrap();
+        let rooms = KevyStore::default();
+        put_room(
+            &rooms,
+            &create_room_state("my-room", "owner-1", OwnerKind::User, 1),
+        );
         let (status, _) = call(
             state(rooms.clone(), accounts),
             admin_session,
@@ -293,8 +325,11 @@ mod tests {
     #[tokio::test]
     async fn non_owner_non_admin_is_403() {
         let (accounts, session, _) = account("Guest").await;
-        let rooms = FakeDeleteStore::default();
-        rooms.put_room(&create_room_state("my-room", "owner-1", OwnerKind::User, 1));
+        let rooms = KevyStore::default();
+        put_room(
+            &rooms,
+            &create_room_state("my-room", "owner-1", OwnerKind::User, 1),
+        );
         let (status, body) = call(
             state(rooms.clone(), accounts),
             session,
@@ -311,7 +346,7 @@ mod tests {
     async fn unknown_room_is_404() {
         let (accounts, session, _) = account("Owner").await;
         let (status, body) = call(
-            state(FakeDeleteStore::default(), accounts),
+            state(KevyStore::default(), accounts),
             session,
             "no-room",
             json!({ "confirm": "no-room" }),
@@ -324,18 +359,20 @@ mod tests {
     #[tokio::test]
     async fn anonymous_owner_deletes_with_pair_and_frees_slug() {
         use crate::realtime::identity::hash_secret;
-        let rooms = FakeDeleteStore::default();
-        rooms.put_room(&create_room_state(
-            "my-room",
+        let rooms = KevyStore::default();
+        put_room(
+            &rooms,
+            &create_room_state("my-room", "anon-1", OwnerKind::Anonymous, 1),
+        );
+        rooms.hset(
+            &keys::room_identity("my-room"),
             "anon-1",
-            OwnerKind::Anonymous,
-            1,
-        ));
-        rooms.put_secret("my-room", "anon-1", "s3cret");
+            &hash_secret("s3cret"),
+        );
         assert_ne!(hash_secret("s3cret"), "s3cret");
         let session = test_session(MemoryStore::default());
         let (status, _) = call(
-            state(rooms.clone(), FakeAccountStore::default()),
+            state(rooms.clone(), KevyStore::default()),
             session,
             "my-room",
             json!({ "confirm": "my-room", "userId": "anon-1", "userSecret": "s3cret" }),
@@ -344,20 +381,23 @@ mod tests {
         assert_eq!(status, StatusCode::NO_CONTENT);
         assert!(!rooms.has_key(&keys::room_state("my-room")));
         assert!(!rooms.has_key(&keys::room_identity("my-room")));
-        assert!(!rooms.indexed("my-room"), "slug is free afterwards");
+        assert!(!indexed(&rooms, "my-room"), "slug is free afterwards");
         assert!(!rooms.room_exists("my-room").await.expect("room check"));
     }
 
     #[tokio::test]
     async fn proxy_room_exists_is_false_afterwards() {
         let (accounts, session, uid) = account("Owner").await;
-        let rooms = FakeDeleteStore::default();
-        rooms.put_room(&create_room_state("my-room", &uid, OwnerKind::User, 1));
-        rooms.put_preview(
-            "my-room",
-            "p1",
+        let rooms = KevyStore::default();
+        put_room(
+            &rooms,
+            &create_room_state("my-room", &uid, OwnerKind::User, 1),
+        );
+        rooms.set(
+            &keys::playlist_preview("p1"),
             &room_state("my-room", &uid, OwnerKind::User).to_string(),
         );
+        rooms.sadd(&keys::playlist_room_previews("my-room"), "p1");
         assert!(rooms.room_exists("my-room").await.expect("room check"));
         let (status, _) = call(
             state(rooms.clone(), accounts),

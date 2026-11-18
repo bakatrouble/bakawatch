@@ -1,6 +1,6 @@
 //! Local accounts end-to-end (A01): register, login, logout, sessions.
 //!
-//! HTTP tests run against [`FakeAccountStore`] plus a real
+//! HTTP tests run against [`KevyStore`] plus a real
 //! `SessionManagerLayer` over [`MemoryStore`]. The ignored
 //! `live_valkey_register_login_logout` test needs a real Valkey:
 //! `VALKEY_TEST_URL=redis://127.0.0.1:<free port>`, e.g. with
@@ -14,10 +14,13 @@ use tower_sessions::{
     MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite, session::Id,
 };
 
-use bakasync::auth::accounts::FakeAccountStore;
+mod support;
+
 use bakasync::auth::routes::{AuthConfig, AuthState, router};
 use bakasync::auth::sessions::SESSION_COOKIE_NAME;
 use bakasync::ratelimit::throttle::LOGIN_MAX_FAILS_PER_USER;
+use bakasync::routes::admin_store::AdminBackend;
+use support::kevy_store::KevyStore;
 
 fn enabled_config() -> AuthConfig {
     AuthConfig {
@@ -26,7 +29,7 @@ fn enabled_config() -> AuthConfig {
     }
 }
 
-fn test_app(store: FakeAccountStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
+fn test_app(store: KevyStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
     // Same cookie contract as production (see sessions::session_layer),
     // but over the in-memory store and without Secure (plain-HTTP tests).
     let layer = SessionManagerLayer::new(sessions.clone())
@@ -95,7 +98,7 @@ fn register_body(username: &str) -> serde_json::Value {
 #[tokio::test]
 async fn register_returns_201_and_session_cookie() {
     let sessions = MemoryStore::default();
-    let app = test_app(FakeAccountStore::default(), &sessions, enabled_config());
+    let app = test_app(KevyStore::default(), &sessions, enabled_config());
     let (status, headers, body) =
         post(app, "/api/auth/register", register_body("Alice"), None).await;
     assert_eq!(status, StatusCode::CREATED);
@@ -112,7 +115,7 @@ async fn register_returns_201_and_session_cookie() {
 
 #[tokio::test]
 async fn register_rejects_duplicate_case_insensitively() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let (status, _, _) = post(
         test_app(store.clone(), &sessions, enabled_config()),
@@ -137,7 +140,7 @@ async fn register_rejects_duplicate_case_insensitively() {
 
 #[tokio::test]
 async fn register_validates_input() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let cases = [
         ("ab", "long-enough-password", "invalid_username"),
@@ -164,7 +167,7 @@ async fn local_auth_disabled_forbids_all_endpoints() {
         local_auth_enabled: false,
         password_min_length: 12,
     };
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     for uri in ["/api/auth/register", "/api/auth/login", "/api/auth/logout"] {
         let body = if uri == "/api/auth/logout" {
@@ -186,7 +189,7 @@ async fn local_auth_disabled_forbids_all_endpoints() {
 
 #[tokio::test]
 async fn login_success_and_uniform_failure() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let (status, _, _) = post(
         test_app(store.clone(), &sessions, enabled_config()),
@@ -223,7 +226,7 @@ async fn login_success_and_uniform_failure() {
 
 #[tokio::test]
 async fn login_refuses_disabled_account() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let (status, _, body) = post(
         test_app(store.clone(), &sessions, enabled_config()),
@@ -234,7 +237,9 @@ async fn login_refuses_disabled_account() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     let uid = body["uid"].as_str().unwrap().to_owned();
-    store.set_disabled(&uid, true);
+    AdminBackend::set_disabled(&store, &uid, true)
+        .await
+        .unwrap();
 
     let (status, _, body) = post(
         test_app(store.clone(), &sessions, enabled_config()),
@@ -249,7 +254,7 @@ async fn login_refuses_disabled_account() {
 
 #[tokio::test]
 async fn throttle_denies_login_after_limit() {
-    let store = FakeAccountStore::default();
+    let store = KevyStore::default();
     let sessions = MemoryStore::default();
     let username = "Throttled";
     for _ in 0..LOGIN_MAX_FAILS_PER_USER {
@@ -279,7 +284,7 @@ async fn throttle_denies_login_after_limit() {
 #[tokio::test]
 async fn logout_invalidates_the_session() {
     let sessions = MemoryStore::default();
-    let app = test_app(FakeAccountStore::default(), &sessions, enabled_config());
+    let app = test_app(KevyStore::default(), &sessions, enabled_config());
     let (status, headers, _) = post(app, "/api/auth/register", register_body("Erin"), None).await;
     assert_eq!(status, StatusCode::CREATED);
     let cookie = session_cookie(&headers);
@@ -290,7 +295,7 @@ async fn logout_invalidates_the_session() {
     );
 
     let sessions2 = sessions.clone();
-    let app = test_app(FakeAccountStore::default(), &sessions2, enabled_config());
+    let app = test_app(KevyStore::default(), &sessions2, enabled_config());
     let (status, _, body) = post(
         app,
         "/api/auth/logout",

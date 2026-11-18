@@ -8,6 +8,11 @@
 //! revocation deletes through the `user:{uid}:sessions` index shared with
 //! the A05 password change.
 
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/support/kevy_store.rs"]
+mod kevy_store;
 use tower_sessions::{SessionStore, session::Id};
 
 use super::admin::internal_error;
@@ -19,7 +24,7 @@ use crate::store::{Store, keys};
 
 /// Account reads and writes the admin endpoints need. Implemented for
 /// [`Store`] (Valkey); tests use a wrapper around
-/// [`FakeAccountStore`](crate::auth::accounts::FakeAccountStore) that also
+/// the in-process test backend that also
 /// records audit entries.
 pub trait AdminBackend: AccountStore + OidcStore {
     /// Every account row, sorted by lowercase username then uid.
@@ -127,6 +132,17 @@ fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccou
     })
 }
 
+/// Session-revocation sweep: `DEL` every member's `session:{sid}` record,
+/// then the index. Stale members cost a no-op `DEL` and still leave.
+/// Returns the member count.
+#[doc(hidden)]
+pub const REVOKE_SESSIONS_SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
+for _, sid in ipairs(members) do
+  redis.call("DEL", "session:" .. sid)
+end
+redis.call("DEL", KEYS[1])
+return #members"#;
+
 impl AdminBackend for Store {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
         // `SMEMBERS user:index`, then one batched `HGETALL` per uid. Uids
@@ -183,14 +199,10 @@ impl AdminBackend for Store {
     async fn revoke_sessions_fast(&self, uid: &str) -> Result<Option<u64>, Self::Error> {
         // One round trip: DEL every member's `session:{sid}` record, then
         // the index. Stale members cost a no-op DEL and still leave.
-        const SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
-for _, sid in ipairs(members) do
-  redis.call("DEL", "session:" .. sid)
-end
-redis.call("DEL", KEYS[1])
-return #members"#;
         let key = user_sessions_key(uid);
-        let count: i64 = self.eval(SCRIPT, &[key.as_str()], &[]).await?;
+        let count: i64 = self
+            .eval(REVOKE_SESSIONS_SCRIPT, &[key.as_str()], &[])
+            .await?;
         Ok(Some(count.max(0) as u64))
     }
 
@@ -325,10 +337,12 @@ mod tests {
         }
     }
 
+    use super::kevy_store::KevyStore;
     #[tokio::test]
     async fn revoke_all_sessions_drops_records_and_index() {
-        use crate::auth::accounts::{FakeAccountStore, RegisterOutcome, register_account};
-        let backend = FakeAccountStore::default();
+        use crate::auth::account_routes::PasswordStore;
+        use crate::auth::accounts::{RegisterOutcome, register_account};
+        let backend = KevyStore::default();
         let uid = match register_account(&backend, "RevokeMe", "hash")
             .await
             .unwrap()
@@ -341,18 +355,28 @@ mod tests {
         for _ in 0..3 {
             let record = owned_record(&uid);
             sessions.save(&record).await.unwrap();
-            backend.track_session(&uid, &record.id.to_string());
+            PasswordStore::track_session(&backend, &uid, &record.id.to_string())
+                .await
+                .unwrap();
             ids.push(record.id);
         }
         // Index litter (no record behind it) is dropped too.
-        backend.track_session(&uid, "litter");
+        PasswordStore::track_session(&backend, &uid, "litter")
+            .await
+            .unwrap();
         revoke_all_sessions(&backend, &sessions, &uid)
             .await
             .expect("revoke");
         for id in &ids {
             assert!(sessions.load(id).await.unwrap().is_none(), "record gone");
         }
-        assert!(backend.session_ids(&uid).is_empty(), "index gone");
+        assert!(
+            PasswordStore::live_session_ids(&backend, &uid)
+                .await
+                .unwrap()
+                .is_empty(),
+            "index gone"
+        );
     }
 
     #[test]

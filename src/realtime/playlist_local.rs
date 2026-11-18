@@ -189,8 +189,15 @@ pub fn add_local(
 }
 
 /// Flip the first `resolving` `local_file` item for `local_media_id` to
-/// `ready`. Returns whether an item flipped (no item, or none still
-/// resolving, means no revision bump and no log entry).
+/// `ready`, stamping the range-route path as `playable_url` (the token rides
+/// on the client-built query, never in stored state). Returns whether an item
+/// flipped (no item, or none still resolving, means no revision bump and no
+/// log entry).
+///
+/// Follow-up: when an ABR set is published for this media, prefer the HLS
+/// path (`/api/media/local/{id}/hls`). The ABR record lives on the meta
+/// store, which this pure state helper cannot see; the publish handler
+/// would need to restamp the item (or this helper take a flag).
 pub fn apply_local_ready(
     state: &mut RoomState,
     local_media_id: &str,
@@ -214,6 +221,7 @@ pub fn apply_local_ready(
     };
     if let Some(item) = state.playlist.iter_mut().find(|i| i.id == item_id) {
         item.ingest_status = "ready".to_owned();
+        item.playable_url = format!("/api/media/local/{local_media_id}");
     }
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
@@ -288,6 +296,11 @@ mod tests {
             .find(|i| i.extra["localMediaId"] == UUID)
             .expect("item");
         assert_eq!(item.ingest_status, "ready");
+        assert_eq!(item.playable_url, format!("/api/media/local/{UUID}"));
+        assert!(item.source_url.is_empty(), "source stays empty");
+        assert_eq!(item.name, "clip.mp4");
+        assert_eq!(item.source_kind, "local_file");
+        assert_eq!(item.playback_mode, "relay");
         assert_eq!(s.structural_revision, before + 1);
         assert_eq!(s.action_log.len(), 2);
         // Unknown id flips nothing and writes nothing.
@@ -299,6 +312,26 @@ mod tests {
         assert_eq!(s.structural_revision, before + 1);
         // An already-ready item does not flip again.
         assert!(!apply_local_ready(&mut s, UUID, &ctx(None)));
+    }
+
+    #[test]
+    fn ready_leaves_non_local_items_alone() {
+        let mut s = state();
+        s.playlist.push(super::super::state::PlaylistItem {
+            id: "item-0".to_owned(),
+            name: "remote".to_owned(),
+            source_kind: "url".to_owned(),
+            playback_mode: "direct".to_owned(),
+            source_url: "https://cdn.example/v.mp4".to_owned(),
+            playable_url: "https://cdn.example/v.mp4".to_owned(),
+            ingest_status: "ready".to_owned(),
+            extra: std::collections::HashMap::new(),
+        });
+        let before = s.playlist[0].clone();
+        assert!(!apply_local_ready(&mut s, UUID, &ctx(None)));
+        assert_eq!(s.playlist[0].playable_url, before.playable_url);
+        assert_eq!(s.playlist[0].source_url, before.source_url);
+        assert_eq!(s.playlist[0].ingest_status, before.ingest_status);
     }
 
     #[test]
