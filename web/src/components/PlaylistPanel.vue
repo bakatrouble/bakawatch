@@ -143,17 +143,40 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
           <plus-icon class="size-4" aria-hidden="true" />
           Add Media
         </ui-button>
-        <ui-button
-          class="flex-1"
-          type="button"
-          variant="secondary"
-          size="sm"
-          :disabled="shareBusy || !props.share"
-          @click="onShare"
-        >
-          <file-up-icon class="size-4" aria-hidden="true" />
-          {{ shareBusy ? 'Sharing…' : 'Share Local File' }}
-        </ui-button>
+        <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
+          <legend class="sr-only">Share local media</legend>
+          <ui-button
+            class="min-w-0 flex-1 rounded-r-none"
+            type="button"
+            variant="secondary"
+            size="sm"
+            :disabled="shareBusy || !props.share"
+            @click="onShare"
+          >
+            <file-up-icon class="size-4" aria-hidden="true" />
+            {{ shareBusy ? 'Sharing…' : 'Share Local File' }}
+          </ui-button>
+          <dropdown-menu>
+            <dropdown-menu-trigger as-child>
+              <ui-button
+                class="-ml-px rounded-l-none"
+                type="button"
+                variant="secondary"
+                size="icon-sm"
+                aria-label="More share options"
+                title="More share options"
+                :disabled="!props.share || abrBusy"
+              >
+                <ellipsis-icon class="size-4" aria-hidden="true" />
+              </ui-button>
+            </dropdown-menu-trigger>
+            <dropdown-menu-content align="end">
+              <dropdown-menu-item :disabled="abrBusy" @select="onShareAbr">
+                {{ abrBusy ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)' }}
+              </dropdown-menu-item>
+            </dropdown-menu-content>
+          </dropdown-menu>
+        </fieldset>
         <ui-button
           type="button"
           variant="secondary"
@@ -164,25 +187,6 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
         >
           <import-icon class="size-4" aria-hidden="true" />
         </ui-button>
-        <dropdown-menu>
-          <dropdown-menu-trigger as-child>
-            <ui-button
-              type="button"
-              variant="secondary"
-              size="icon-sm"
-              aria-label="More share options"
-              title="More share options"
-              :disabled="!props.share || abrBusy"
-            >
-              <ellipsis-icon class="size-4" aria-hidden="true" />
-            </ui-button>
-          </dropdown-menu-trigger>
-          <dropdown-menu-content align="end">
-            <dropdown-menu-item :disabled="abrBusy" @select="onShareAbr">
-              {{ abrBusy ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)' }}
-            </dropdown-menu-item>
-          </dropdown-menu-content>
-        </dropdown-menu>
       </div>
     </form>
     <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">{{ shareError }}</p>
