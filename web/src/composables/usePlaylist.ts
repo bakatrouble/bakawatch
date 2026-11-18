@@ -1,7 +1,7 @@
 // Playlist WS controller (PLAN §2.3, §2.9): the preview/import round-trips
 // plus the playlist:* mutation senders, over the W03 RoomSocket. The room
-// page owns one instance and passes it to PlaylistPanel (which forwards it
-// to ImportPlaylistDialog); both components stay presentational. Every
+// page owns one instance and passes it to PlaylistPanel (which renders the
+// inline import section); both components stay presentational. Every
 // inbound type is routed through the W03 client subscription here.
 //
 // Pure message parsing lives in ./playlistMessages (re-exported below so
@@ -144,6 +144,17 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
     return true
   }
 
+  // Dismiss the inline import section: drop any preview, result, and
+  // in-flight error state so the next Add Media starts clean.
+  function clearPreview(): void {
+    preview.value = null
+    previewPending.value = false
+    previewError.value = ''
+    importResult.value = null
+    importPending.value = false
+    importError.value = ''
+  }
+
   // playlist:add:url {url, name?} — single-URL add, owner/moderator only.
   function addUrl(url: string): boolean {
     return url.trim() === '' ? false : send('playlist:add:url', { url: url.trim() })
@@ -186,6 +197,7 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
     importError,
     requestPreview,
     confirmImport,
+    clearPreview,
     addUrl,
     selectIndex,
     moveItem,

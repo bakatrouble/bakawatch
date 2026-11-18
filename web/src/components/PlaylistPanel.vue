@@ -1,8 +1,8 @@
 // Playlist panel (PLAN §2.9): the room playlist from room:snapshot with // ingestStatus badges,
 mutation actions for owner/moderator (read-only for // guests), a single-URL add form, and the
-import dialog. All sends go // through the usePlaylist controller prop; snapshot fan-out refreshes
-the // list, so the panel emits no change events. Local-file shares go // through the useLocalShare
-controller prop (single-file, ABR set, and // the persisted-handle re-grant).
+inline playlist-import section. // All sends go through the usePlaylist controller prop; snapshot
+fan-out // refreshes the list, so the panel emits no change events. Local-file // shares go through
+the useLocalShare controller prop.
 <script setup lang="ts">
   import {
     CheckIcon,
@@ -12,7 +12,6 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
     EllipsisIcon,
     FileUpIcon,
     GripVerticalIcon,
-    ImportIcon,
     LoaderCircleIcon,
     PencilIcon,
     PlayIcon,
@@ -29,9 +28,10 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
     DropdownMenuTrigger,
   } from '@/components/ui/dropdown-menu'
   import { Input as UiInput } from '@/components/ui/input'
+  import { isPlaylistLink } from '../composables/playlistImport'
   import type { LocalShareController } from '../composables/useLocalShare'
   import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist'
-  import ImportPlaylistDialog from './ImportPlaylistDialog.vue'
+  import PlaylistImportInline from './PlaylistImportInline.vue'
 
   const props = defineProps<{
     items: PlaylistSnapshotItem[]
@@ -42,7 +42,6 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
   }>()
 
   const addUrl = ref('')
-  const dialogOpen = ref(false)
   const editingId = ref<string | null>(null)
   const draftName = ref('')
   const copiedId = ref<string | null>(null)
@@ -59,7 +58,19 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
     () => props.items.filter((item) => item.ingestStatus === 'resolving').length,
   )
 
+  const importActive = computed(
+    () =>
+      props.controller.previewPending.value ||
+      props.controller.preview.value !== null ||
+      props.controller.previewError.value !== '',
+  )
+
   function onAdd(): void {
+    // Playlist links preview inline; single links keep the direct add path.
+    if (isPlaylistLink(addUrl.value)) {
+      props.controller.requestPreview(addUrl.value)
+      return
+    }
     if (props.controller.addUrl(addUrl.value)) {
       addUrl.value = ''
     }
@@ -142,6 +153,7 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
         <plus-icon class="size-4" aria-hidden="true" />
         Add Media
       </ui-button>
+      <playlist-import-inline v-if="importActive" :controller="props.controller" />
       <div class="flex items-center gap-2">
         <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
           <legend class="sr-only">Share local media</legend>
@@ -177,16 +189,6 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
             </dropdown-menu-content>
           </dropdown-menu>
         </fieldset>
-        <ui-button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
-          aria-label="Import playlist"
-          title="Import playlist"
-          @click="dialogOpen = true"
-        >
-          <import-icon class="size-4" aria-hidden="true" />
-        </ui-button>
       </div>
     </form>
     <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">{{ shareError }}</p>
@@ -373,10 +375,5 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
     <p v-if="!props.canMutate" class="text-xs text-muted-foreground">
       Guests watch along; only owners and moderators change the playlist.
     </p>
-    <import-playlist-dialog
-      v-if="dialogOpen"
-      :controller="props.controller"
-      @close="dialogOpen = false"
-    />
   </section>
 </template>
