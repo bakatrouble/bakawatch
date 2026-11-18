@@ -1,5 +1,7 @@
 // DELETE /api/rooms/{id} (src/routes/rooms.rs, PLAN §2.10) through the
 // generated SDK.
+
+import { logApiFailure } from '../../telemetry/events'
 import { deleteRoomHandler as deleteRoomHandlerSdk } from '../generated'
 import { ApiError } from '../types'
 import { API_BASE, errorMessage, networkError } from './shared'
@@ -17,16 +19,20 @@ export interface MyRoomRow {
 // operation for this route yet. Session cookie authenticates the call;
 // 401 means nobody is logged in.
 export async function listMyRooms(): Promise<MyRoomRow[]> {
+  const startedAt = Date.now()
   let response: Response
   try {
     response = await fetch(`${API_BASE}/api/me/rooms`, { credentials: 'same-origin' })
   } catch {
+    logApiFailure('GET', '/api/me/rooms', 0, Date.now() - startedAt)
     throw networkError()
   }
   if (response.status === 401) {
+    logApiFailure('GET', '/api/me/rooms', 401, Date.now() - startedAt)
     throw new ApiError('not-logged-in', 'Log in to see your rooms.')
   }
   if (!response.ok) {
+    logApiFailure('GET', '/api/me/rooms', response.status, Date.now() - startedAt)
     throw new ApiError('rooms-failed', `Could not load rooms (HTTP ${response.status}).`)
   }
   let body: unknown
@@ -65,14 +71,17 @@ function isMyRoomRow(row: unknown): row is MyRoomRow {
 // anonymous `userId + userSecret` pair is not sent yet because the web app
 // has no anonymous-identity storage (add it to the body when that lands).
 export async function deleteRoom(id: string, confirm: string): Promise<void> {
+  const startedAt = Date.now()
   const result = await deleteRoomHandlerSdk({ path: { id }, body: { confirm } })
   if (result.error === undefined && result.data !== undefined) {
     return
   }
   if (result.response === undefined) {
+    logApiFailure('DELETE', '/api/rooms/{id}', 0, Date.now() - startedAt)
     throw networkError()
   }
   const status = result.response.status
+  logApiFailure('DELETE', '/api/rooms/{id}', status, Date.now() - startedAt)
   const body = result.error
   const code =
     typeof body === 'object' && body !== null && 'error' in body

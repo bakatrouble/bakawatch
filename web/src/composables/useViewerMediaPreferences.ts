@@ -15,6 +15,7 @@ import {
   type StreamChoice,
 } from '../player/media-choices'
 import type { RoomSocket, WireMessage } from '../realtime/ws'
+import { logPreferenceSend } from '../telemetry/events'
 import { unwrapPayload } from './usePlaylist'
 
 // Marks the <track> elements this composable manages on the media element.
@@ -58,6 +59,10 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
   function send(itemId: string, fields: Record<string, string | null>): void {
     if (!options.canSend()) {
       return
+    }
+    // Keys only (streamId/textTrackId), never values; the item id is hashed.
+    for (const key of Object.keys(fields)) {
+      logPreferenceSend(itemId, key)
     }
     options.socket.send({
       type: 'viewer:media:preferences',

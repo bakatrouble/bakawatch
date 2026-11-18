@@ -1,5 +1,7 @@
 // GET/PATCH /api/admin/users and GET /api/admin/rooms (src/routes/admin.rs,
 // src/routes/admin_rooms.rs), through the generated SDK.
+
+import { logApiFailure } from '../../telemetry/events'
 import {
   listRooms as listRoomsSdk,
   listUsers as listUsersSdk,
@@ -26,13 +28,16 @@ export interface UpdateUserPatch {
 
 // GET /api/admin/users?limit=&offset= (defaults 50/0, max 200).
 export async function listUsers(limit = 50, offset = 0): Promise<AdminUser[]> {
+  const startedAt = Date.now()
   const result = await listUsersSdk({ query: { limit, offset } })
   if (result.error === undefined && result.data !== undefined) {
     return result.data.map(toAdminUser)
   }
   if (result.response === undefined) {
+    logApiFailure('GET', '/api/admin/users', 0, Date.now() - startedAt)
     throw networkError()
   }
+  logApiFailure('GET', '/api/admin/users', result.response.status, Date.now() - startedAt)
   throw adminError(result.response.status, result.error, 'Could not load users.')
 }
 
@@ -40,14 +45,17 @@ export async function listUsers(limit = 50, offset = 0): Promise<AdminUser[]> {
 // themselves (400 self_action_forbidden); other bad roles are
 // 400 invalid_site_role.
 export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<AdminUser> {
+  const startedAt = Date.now()
   const result = await patchUserSdk({ path: { uid }, body: patch })
   if (result.error === undefined && result.data !== undefined) {
     return toAdminUser(result.data)
   }
   if (result.response === undefined) {
+    logApiFailure('PATCH', '/api/admin/users/{uid}', 0, Date.now() - startedAt)
     throw networkError()
   }
   const status = result.response.status
+  logApiFailure('PATCH', '/api/admin/users/{uid}', status, Date.now() - startedAt)
   const body = result.error
   const code =
     typeof body === 'object' && body !== null && 'error' in body
@@ -79,17 +87,21 @@ export async function listAllRooms(): Promise<AdminRoomRow[]> {
   const limit = 200
   let offset = 0
   let total = Number.POSITIVE_INFINITY
+  const startedAt = Date.now()
   while (offset < total) {
     const result = await listRoomsSdk({ query: { limit, offset } })
     if (result.error !== undefined) {
       if (result.response === undefined) {
+        logApiFailure('GET', '/api/admin/rooms', 0, Date.now() - startedAt)
         throw networkError()
       }
+      logApiFailure('GET', '/api/admin/rooms', result.response.status, Date.now() - startedAt)
       throw adminError(result.response.status, result.error, 'Could not load rooms.')
     }
     // listRooms answers 200 + {rooms, total} as untyped JSON.
     const page = result.data as { rooms?: unknown; total?: unknown }
     if (!Array.isArray(page.rooms) || typeof page.total !== 'number') {
+      logApiFailure('GET', '/api/admin/rooms', 200, Date.now() - startedAt)
       throw adminError(200, result.data, 'Could not load rooms.')
     }
     all.push(...(page.rooms as AdminRoomRow[]))

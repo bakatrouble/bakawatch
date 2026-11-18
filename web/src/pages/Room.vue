@@ -13,6 +13,7 @@
   import RoomPlayer from '../components/RoomPlayer.vue'
   import RoomPresence from '../components/RoomPresence.vue'
   import RoomSettingsDialog from '../components/RoomSettingsDialog.vue'
+  import RoomSidebarRail from '../components/RoomSidebarRail.vue'
   import ViewerMediaPreferences from '../components/ViewerMediaPreferences.vue'
   import { useJoinPassword } from '../composables/useJoinPassword'
   import { useLocalShare } from '../composables/useLocalShare'
@@ -27,23 +28,19 @@
   import { useRoomFeed } from '../composables/useRoomFeed'
   import { useRoomSecurity } from '../composables/useRoomSecurity'
   import { useSession } from '../composables/useSession'
+  import { useSidebarCollapsed } from '../composables/useSidebarCollapsed'
   import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences'
   import { observeServerNowMs } from '../player/server-clock'
   import { toRoomRole } from '../player/sync'
   import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
+  import { logSeekPreview } from '../telemetry/events'
 
   const route = useRoute()
   const router = useRouter()
   const { session, fetchMe } = useSession()
   const socket = new RoomSocket()
-  // Playlist WS controller (PLAN §2.9): preview/import results and the
-  // playlist:* sends. Subscriptions register on the W03 client here.
   const playlist = usePlaylist(socket, () => roomId.value)
-  // Local-file share provider (G08): answers local-media:read on the
-  // same page socket; the panel mounts the share button when set.
   const localShare = useLocalShare(socket, () => roomId.value)
-  // Owner security controller (PLAN §2.4): subscribes to room:snapshot and
-  // room:admission:changed on the page socket; RoomSettings renders it.
   const security = useRoomSecurity(socket, () => roomId.value)
 
   const room = ref<RoomDetail | null>(null)
@@ -55,11 +52,9 @@
   const role = ref<RoomRole | null>(null)
   const selfUid = ref<string | null>(null)
   const playerRef = ref<RoomPlayerApi | null>(null)
-  // Reference layout: side-panel visibility/tab + settings dialog.
-  const panelOpen = ref(true)
+  const { sidebarCollapsed, panelOpen, toggleSidebar, expandSidebar } = useSidebarCollapsed()
   const panelTab = ref<'playlist' | 'logs'>('playlist')
   const settingsOpen = ref(false)
-  // Set on the first snapshot; reporter/seek sends stay silent before that.
   const snapshotSeen = ref(false)
 
   const roomId = computed(() =>
@@ -73,13 +68,17 @@
 
   const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator')
 
+  function railTab(tab: 'playlist' | 'logs'): void {
+    panelTab.value = tab
+    expandSidebar()
+  }
+
   function onRoomError(message: WireMessage): void {
     const detail = message.message
     const legacy = typeof detail === 'string' && detail !== '' ? detail : null
     wsError.value = parseRoomErrorText(message) ?? legacy ?? 'Room error.'
   }
 
-  // Join-password gate (PLAN §2.4, G10) + creation rejects (PLAN §2.8).
   const {
     needsPassword,
     passwordInvalid,
@@ -96,7 +95,6 @@
   const { confirmDelete, deleteBusy, deleteError, openDeleteDialog, onConfirmDelete } =
     useRoomDelete(() => room.value, router)
 
-  // Live feed via the room store.
   const feed = useRoomFeed(
     () => playerRef.value,
     () => selfUid.value,
@@ -128,8 +126,6 @@
     onPresence,
     onPlayerReady: feedOnPlayerReady,
   } = feed
-
-  // Presence heartbeat (SYNC-94): poll + event nudges, joined-only.
   const reporter = usePresenceReporter({
     socket,
     getRoomId: () => roomId.value,
@@ -137,7 +133,6 @@
     isJoined: () => connected.value && snapshotSeen.value,
     canSend: () => canMutate.value,
   })
-  // Per-viewer stream/caption choices (SYNC-96): snapshot-backed, joined-only.
   const {
     streams,
     captions,
@@ -155,11 +150,8 @@
     getPlayer: () => playerRef.value,
     canSend: () => canMutate.value,
   })
-  // A picked non-default stream plays through the same src binding.
   const playerSrc = computed(() => preferredSrc.value ?? currentSrc.value)
 
-  // Snapshot wrapper: adopt the server slug, then follow a random create
-  // with a replace to the real room URL.
   function handleSnapshot(message: WireMessage): void {
     onJoinSnapshotSeen()
     snapshotSeen.value = true
@@ -174,8 +166,6 @@
     }
   }
 
-  // session:capabilities nests role/canMutate inside `payload` on the wire.
-  // A bare canMutate without a role string grants moderator (both mutate).
   function onCapabilities(message: WireMessage): void {
     const frame = unwrapPayload(message)
     const parsed = toRoomRole(frame)
@@ -213,11 +203,11 @@
     })
   }
 
-  // Live seek indicator (SYNC-95): active sends come throttled from the player.
   function sendSeekPreview(active: boolean, targetMs: number | null): void {
     if (!canMutate.value || !connected.value || !snapshotSeen.value) {
       return
     }
+    logSeekPreview(active, targetMs)
     socket.send({
       type: 'seek:preview',
       roomId: roomId.value,
@@ -231,7 +221,6 @@
     applyPrefsToPlayer()
   }
 
-  // S2C room:deleted: the room was deleted elsewhere; show a notice and leave.
   async function handleRoomDeleted(): Promise<void> {
     confirmDelete.value = false
     notice.value = 'This room was deleted.'
@@ -254,12 +243,9 @@
     socket.on('room:join:rejected', onJoinRejected)
     void (async () => {
       const me = await fetchMe()
-      // No GET room endpoint (PLAN §2.2): the shell comes from the route
-      // and the WS snapshot adopts the real slug (random creates included).
       error.value = ''
       const id = roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value
       room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] }
-      // Random create (PLAN §2.8): join with no roomId; the first snapshot navigates to it.
       creationPending.value = roomId.value === 'new' && route.query.create === 'random'
       const target = creationPending.value ? '' : roomId.value
       if (me.userId === null) {
@@ -282,14 +268,14 @@
     socket.close()
   })
 
-  // Exposed so a test can invoke the S2C handler.
   defineExpose({ handleRoomDeleted })
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-3 p-3 sm:p-4">
+  <div class="flex h-dvh min-h-0 w-full flex-col gap-3 p-3 sm:p-4">
     <room-header
       v-if="room"
+      class="shrink-0"
       :slug="room.slug"
       :room-id="roomId"
       :can-delete="canDelete"
@@ -299,30 +285,35 @@
       :panel-tab="panelTab"
       @delete-click="openDeleteDialog"
       @settings-click="settingsOpen = true"
-      @toggle-panel="panelOpen = !panelOpen"
+      @toggle-panel="toggleSidebar"
       @update:tab="panelTab = $event"
     />
-    <p v-if="error !== ''" class="text-sm text-destructive">{{ error }}</p>
-    <join-password-prompt
-      v-if="needsPassword"
-      :invalid="passwordInvalid"
-      @submit="onPasswordSubmit"
-    />
-    <p v-else-if="wsError !== ''" class="text-sm text-destructive">{{ wsError }}</p>
-    <p v-if="notice !== ''" class="text-sm text-amber-300">{{ notice }}</p>
-    <p v-if="!connected && error === ''" class="text-sm text-muted-foreground">
-      Connecting to room…
-    </p>
+    <div class="shrink-0 space-y-1">
+      <p v-if="error !== ''" class="text-sm text-destructive">{{ error }}</p>
+      <join-password-prompt
+        v-if="needsPassword"
+        :invalid="passwordInvalid"
+        @submit="onPasswordSubmit"
+      />
+      <p v-else-if="wsError !== ''" class="text-sm text-destructive">{{ wsError }}</p>
+      <p v-if="notice !== ''" class="text-sm text-amber-300">{{ notice }}</p>
+      <p v-if="!connected && error === ''" class="text-sm text-muted-foreground">
+        Connecting to room…
+      </p>
+    </div>
     <template v-if="room">
-      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div class="min-w-0">
+      <div
+        class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
+      >
+        <div class="flex min-h-0 min-w-0 flex-col gap-2">
           <section
-            class="overflow-hidden rounded-xl border border-border bg-black"
+            class="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black"
             aria-label="player"
           >
             <room-player
               v-if="currentSrc !== ''"
               ref="playerRef"
+              class="h-full min-h-0 w-full"
               :src="playerSrc"
               :use-hls="isHls"
               :playback-rate="roomRate"
@@ -336,12 +327,13 @@
             />
             <div
               v-else
-              class="flex aspect-video items-center justify-center px-4 text-center text-sm text-muted-foreground"
+              class="flex h-full w-full items-center justify-center px-4 text-center text-sm text-muted-foreground"
             >
               {{ currentName }}
             </div>
           </section>
           <viewer-media-preferences
+            class="shrink-0"
             :streams="streams"
             :captions="captions"
             :stream-id="preferredStreamId"
@@ -349,26 +341,34 @@
             @stream-change="chooseStream"
             @caption-change="chooseCaption"
           />
-          <p v-if="!canMutate" class="mt-2 text-xs text-muted-foreground">
+          <p v-if="!canMutate" class="shrink-0 text-xs text-muted-foreground">
             Guests watch along; only owners and moderators control playback.
           </p>
         </div>
         <aside
-          v-if="panelOpen"
-          class="min-h-0 rounded-xl border border-border bg-card p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+          class="flex max-h-72 min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:max-h-none"
+          :class="sidebarCollapsed ? 'lg:w-12' : 'lg:w-[22rem]'"
         >
-          <playlist-panel
-            v-if="panelTab === 'playlist'"
-            :items="panelItems"
-            :can-mutate="canMutate"
-            :current-index="currentIndex"
-            :controller="playlist"
-            :share="localShare"
+          <room-sidebar-rail
+            v-if="sidebarCollapsed"
+            :panel-tab="panelTab"
+            @expand="toggleSidebar"
+            @select-tab="railTab"
           />
-          <room-action-log v-else :socket="socket" :default-open="true" />
+          <div v-else class="min-h-0 flex-1 overflow-y-auto p-3">
+            <playlist-panel
+              v-if="panelTab === 'playlist'"
+              :items="panelItems"
+              :can-mutate="canMutate"
+              :current-index="currentIndex"
+              :controller="playlist"
+              :share="localShare"
+            />
+            <room-action-log v-else :socket="socket" :default-open="true" />
+          </div>
         </aside>
       </div>
-      <room-presence :users="presenceUsers" />
+      <room-presence class="max-h-36 shrink-0 overflow-y-auto sm:max-h-44" :users="presenceUsers" />
       <room-settings-dialog
         v-if="role === 'owner'"
         :controller="security"
@@ -384,7 +384,7 @@
         @confirm="onConfirmDelete"
       />
       <footer
-        class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
       >
         <p>&copy; 2026 bakasync</p>
         <nav class="flex items-center gap-3" aria-label="legal">

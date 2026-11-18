@@ -1,6 +1,7 @@
 // POST /api/media/check (src/routes/media_check.rs) through the generated
 // SDK, adapted to the shared MediaCheckResult shape.
 
+import { logApiFailure } from '../../telemetry/events'
 import type { CheckFailure, CheckSuccess } from '../generated'
 import { checkHandler as checkHandlerSdk } from '../generated'
 import { ApiError, type MediaCheckResult } from '../types'
@@ -39,11 +40,13 @@ export type MediaCheckApiResponse = MediaCheckSuccess | MediaCheckFailure
 // The spec types the 200 body as CheckSuccess, but the server also answers
 // CheckFailure bodies with 200, so the verdict is narrowed at runtime.
 export async function checkMedia(input: MediaCheckRequest): Promise<MediaCheckResult> {
+  const startedAt = Date.now()
   const result = await checkHandlerSdk({ body: { url: input.url } })
   if (result.error === undefined && result.data !== undefined) {
     return toResult(result.data as CheckSuccess | CheckFailure)
   }
   if (result.response === undefined) {
+    logApiFailure('POST', '/api/media/check', 0, Date.now() - startedAt)
     throw networkError()
   }
   if (result.response.status === 400) {
@@ -58,6 +61,7 @@ export async function checkMedia(input: MediaCheckRequest): Promise<MediaCheckRe
       message: errorMessage(result.error, 'Paste a valid http(s) URL.'),
     }
   }
+  logApiFailure('POST', '/api/media/check', result.response.status, Date.now() - startedAt)
   throw new ApiError(
     'check-failed',
     errorMessage(result.error, `Media check failed (HTTP ${result.response.status}).`),

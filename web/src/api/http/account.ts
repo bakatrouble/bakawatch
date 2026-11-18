@@ -1,5 +1,7 @@
 // POST /api/account/password (src/auth/account_routes.rs) and GET /api/me
 // (src/routes/me.rs), both through the generated SDK.
+
+import { logApiFailure, logAuthOutcome } from '../../telemetry/events'
 import { changePassword as changePasswordSdk, me as meSdk } from '../generated'
 import { ApiError, type MeResponse } from '../types'
 import { errorCode, errorMessage, networkError, serverMessage } from './shared'
@@ -29,6 +31,11 @@ export interface MeApiResponse {
 // POST /api/account/password: 204 on success; the current session
 // survives while every other session of the user is revoked.
 export async function changePassword(input: PasswordChangeRequest): Promise<void> {
+  const startedAt = Date.now()
+  const failed = (status: number): void => {
+    logApiFailure('POST', '/api/account/password', status, Date.now() - startedAt)
+    logAuthOutcome('password-change', 'error', status)
+  }
   const result = await changePasswordSdk({
     body: {
       ...(input.currentPassword === undefined ? {} : { currentPassword: input.currentPassword }),
@@ -36,12 +43,15 @@ export async function changePassword(input: PasswordChangeRequest): Promise<void
     },
   })
   if (result.error === undefined && result.data !== undefined) {
+    logAuthOutcome('password-change', 'success', 204)
     return
   }
   if (result.response === undefined) {
+    failed(0)
     throw networkError()
   }
   const status = result.response.status
+  failed(status)
   const body = result.error
   const code = errorCode(body)
   if (status === 401) {
@@ -70,6 +80,7 @@ export async function changePassword(input: PasswordChangeRequest): Promise<void
 
 // GET /api/me, adapted to the shared MeResponse shape.
 export async function getMe(): Promise<MeResponse> {
+  const startedAt = Date.now()
   const result = await meSdk()
   if (result.error === undefined && result.data !== undefined) {
     const data = result.data
@@ -96,8 +107,10 @@ export async function getMe(): Promise<MeResponse> {
     }
   }
   if (result.response === undefined) {
+    logApiFailure('GET', '/api/me', 0, Date.now() - startedAt)
     throw networkError()
   }
+  logApiFailure('GET', '/api/me', result.response.status, Date.now() - startedAt)
   throw new ApiError(
     'me-failed',
     errorMessage(result.error, `Session lookup failed (HTTP ${result.response.status}).`),

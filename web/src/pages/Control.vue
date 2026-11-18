@@ -9,6 +9,7 @@
   import { observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
   import { type RoomPlayback, readCurrentIndex, toRoomPlayback, toRoomRole } from '../player/sync'
   import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
+  import { logRoomJoin, logSnapshotReceived } from '../telemetry/events'
 
   const route = useRoute()
   const { fetchMe } = useSession()
@@ -20,6 +21,7 @@
   const role = ref<RoomRole | null>(null)
   const currentName = ref('Nothing queued')
   const nowMs = ref(Date.now())
+  let joinLogged = false
 
   let timer: number | null = null
 
@@ -62,6 +64,11 @@
     const item = index !== null ? (list[index] ?? null) : null
     const name = item?.name
     currentName.value = typeof name === 'string' && name !== '' ? name : 'Nothing queued'
+    logSnapshotReceived(undefined, list.length)
+    if (!joinLogged) {
+      joinLogged = true
+      logRoomJoin('accepted')
+    }
   }
 
   function onControl(message: WireMessage): void {
@@ -86,6 +93,13 @@
   function onRoomError(message: WireMessage): void {
     const detail = message.message
     error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.'
+  }
+
+  function onJoinRejected(message: WireMessage): void {
+    const marker = message.reason ?? message.code
+    const reason = typeof marker === 'string' && marker !== '' ? marker : 'rejected'
+    logRoomJoin('rejected', reason)
+    onRoomError(message)
   }
 
   function currentMs(): number {
@@ -137,7 +151,7 @@
     socket.on('session:capabilities', onCapabilities)
     socket.on('session:clock', onClock)
     socket.on('room:error', onRoomError)
-    socket.on('room:join:rejected', onRoomError)
+    socket.on('room:join:rejected', onJoinRejected)
     timer = window.setInterval(() => {
       nowMs.value = Date.now()
     }, 500)

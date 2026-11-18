@@ -10,6 +10,7 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   import { computed, onUnmounted, ref } from 'vue'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
+  import { logPlayerTransition } from '../telemetry/events'
 
   export interface RoomPlayerApi {
     applyActions: (actions: SyncAction[]) => void
@@ -75,6 +76,7 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     if (!isSuppressed()) {
       emit('local-play')
     }
+    logPlayerTransition('play', readTimeSec())
     emit('presence-change')
   }
 
@@ -82,6 +84,7 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     if (!isSuppressed()) {
       emit('local-pause')
     }
+    logPlayerTransition('pause', readTimeSec())
     emit('presence-change')
   }
 
@@ -114,26 +117,39 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   }
 
   function onWaiting(): void {
+    if (!buffering) {
+      logPlayerTransition('loading-start', readTimeSec())
+    }
     buffering = true
     emit('presence-change')
   }
 
   function onStalled(): void {
+    if (!buffering) {
+      logPlayerTransition('loading-start', readTimeSec())
+    }
     buffering = true
     emit('presence-change')
   }
 
   function onPlaying(): void {
+    if (buffering) {
+      logPlayerTransition('loading-end', readTimeSec())
+    }
     buffering = false
     emit('presence-change')
   }
 
   function onCanplay(): void {
+    if (buffering) {
+      logPlayerTransition('loading-end', readTimeSec())
+    }
     buffering = false
     emit('presence-change')
   }
 
   function onLoadstart(): void {
+    logPlayerTransition('loading-start', readTimeSec())
     buffering = true
     mediaError = null
   }
@@ -141,6 +157,8 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   function onMediaError(): void {
     buffering = false
     mediaError = describeError()
+    // Code only: messages can carry URLs or titles.
+    logPlayerTransition('error', readTimeSec(), mediaElement()?.error?.code ?? 0)
     emit('presence-change')
   }
 
@@ -238,7 +256,9 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
 </script>
 
 <template>
-  <div class="relative aspect-video overflow-hidden rounded bg-black">
+  <div
+    class="relative h-full min-h-0 w-full overflow-hidden bg-black [&_video]:h-full [&_video]:w-full [&_video]:object-contain"
+  >
     <video-player
       :src="props.src"
       :media="mediaComponent"

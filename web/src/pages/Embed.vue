@@ -16,6 +16,12 @@
     toRoomRole,
   } from '../player/sync'
   import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
+  import {
+    logRoomJoin,
+    logSnapshotReceived,
+    logSyncDecision,
+    logSyncSkipped,
+  } from '../telemetry/events'
 
   interface EmbedItem {
     id: string
@@ -42,6 +48,7 @@
   const role = ref<RoomRole | null>(null)
   const selfUid = ref<string | null>(null)
   const playerRef = ref<RoomPlayerApi | null>(null)
+  let joinLogged = false
 
   const roomId = computed(() =>
     Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
@@ -78,13 +85,16 @@
     const target = playerRef.value
     const roomState = playback.value
     if (!target || !roomState) {
+      logSyncSkipped(!target ? 'no-player' : 'no-room-state')
       return
     }
     const local = target.getLocalState()
     if (!local) {
+      logSyncSkipped('no-local-state')
       return
     }
     const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
+    logSyncDecision(decision)
     if (decision.actions.length > 0) {
       target.applyActions(decision.actions)
     }
@@ -101,6 +111,11 @@
       currentIndex.value = index
     } else if (currentIndex.value >= items.value.length && items.value.length > 0) {
       currentIndex.value = 0
+    }
+    logSnapshotReceived(undefined, items.value.length)
+    if (!joinLogged) {
+      joinLogged = true
+      logRoomJoin('accepted')
     }
     void nextTick().then(() => applyControlToPlayer())
   }
@@ -142,14 +157,17 @@
     const reason = typeof marker === 'string' ? marker : ''
     if (reason === 'media_unsupported' || reason === 'media_url_unsupported') {
       mediaUnsupported.value = true
+      logRoomJoin('rejected', reason)
       return
     }
     if (reason === 'password_required' || reason === 'invalid_password') {
       needsPassword.value = true
       passwordInvalid.value = reason === 'invalid_password'
       error.value = ''
+      logRoomJoin(reason)
       return
     }
+    logRoomJoin('rejected', reason === '' ? 'room-error' : reason)
     onRoomError(message)
   }
 

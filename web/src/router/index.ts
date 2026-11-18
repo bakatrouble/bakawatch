@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useSession } from '../composables/useSession'
+import { logRouteNavigation } from '../telemetry/events'
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'landing', component: () => import('../pages/Landing.vue') },
@@ -36,6 +37,7 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  navigationStartedAt = Date.now()
   if (!to.meta.requiresAuth) {
     return true
   }
@@ -50,4 +52,19 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   return true
+})
+
+// Route name plus duration; the path is never logged raw (room ids hash to
+// room.id-hash instead).
+let navigationStartedAt = 0
+
+router.afterEach((to) => {
+  const name = typeof to.name === 'string' ? to.name : 'unknown'
+  const rawId = to.params.id
+  const id = Array.isArray(rawId) ? rawId[0] : rawId
+  logRouteNavigation(
+    name,
+    Date.now() - navigationStartedAt,
+    typeof id === 'string' ? id : undefined,
+  )
 })

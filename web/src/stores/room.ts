@@ -23,6 +23,12 @@ import {
 } from '../player/sync'
 import type { WireMessage } from '../realtime/ws'
 import {
+  logRoomJoin,
+  logSnapshotReceived,
+  logSyncDecision,
+  logSyncSkipped,
+} from '../telemetry/events'
+import {
   buildPresenceUsers,
   formatMs,
   type ParticipantInfo,
@@ -59,6 +65,8 @@ export const useRoomStore = defineStore('room', () => {
   // (`playback.seekPreview`); shown on the player, cleared on release or
   // 5 s after the last update.
   const seekPreview = ref<ActiveSeekPreview | null>(null)
+  // Room the last accepted-join log was emitted for; reset with the room.
+  let joinLoggedFor: string | null = null
   let seekPreviewTimer: number | null = null
   const seekerNames = ref(new Map<string, string>())
   // Synced from the room page: own user id (for isSelf) and the shell
@@ -119,9 +127,11 @@ export const useRoomStore = defineStore('room', () => {
     }
     const local = player.getLocalState()
     if (!local) {
+      logSyncSkipped('no-local-state')
       return
     }
     const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
+    logSyncDecision(decision)
     if (decision.actions.length > 0) {
       player.applyActions(decision.actions)
     }
@@ -129,6 +139,7 @@ export const useRoomStore = defineStore('room', () => {
 
   function resetRoom(): void {
     activeRoomId.value = null
+    joinLoggedFor = null
     snapshotItems.value = null
     currentIndex.value = 0
     playback.value = null
@@ -182,7 +193,8 @@ export const useRoomStore = defineStore('room', () => {
   // room:snapshot carries its fields inside `payload` on the wire
   // (PLAN §2.3); accept top-level fields too for forward compatibility.
   // Returns the snapshot room id so the page can adopt a
-  // server-generated slug after a random create.
+  // server-generated slug after a random create. The first snapshot per
+  // room logs the accepted join plus counts; every snapshot logs counts.
   function onSnapshot(message: WireMessage): string | null {
     const frame = unwrapPayload(message)
     const items = parseSnapshotItems(frame)
@@ -194,6 +206,11 @@ export const useRoomStore = defineStore('room', () => {
       currentIndex.value = index
     } else if (currentIndex.value >= items.length && items.length > 0) {
       currentIndex.value = 0
+    }
+    logSnapshotReceived(participantInfo.value.size, items.length)
+    if (joinLoggedFor !== activeRoomId.value) {
+      joinLoggedFor = activeRoomId.value
+      logRoomJoin('accepted')
     }
     const id = frame.roomId
     return typeof id === 'string' && id !== '' ? id : null

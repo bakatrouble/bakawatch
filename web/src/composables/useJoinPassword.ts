@@ -3,6 +3,7 @@
 // joinPassword through socket.retryJoin (same identity, memory only).
 import { ref } from 'vue'
 import type { RoomSocket, WireMessage } from '../realtime/ws'
+import { logRoomJoin } from '../telemetry/events'
 import { unwrapPayload } from './usePlaylist'
 
 export function useJoinPassword(
@@ -21,6 +22,7 @@ export function useJoinPassword(
       needsPassword.value = true
       passwordInvalid.value = reason === 'invalid_password'
       setError('')
+      logRoomJoin(reason)
       return
     }
     // Creation rejects (PLAN §2.8): anonymous creation is disabled
@@ -28,21 +30,26 @@ export function useJoinPassword(
     // rules report taken/invalid.
     if (reason === 'create_forbidden') {
       setError('Room creation is disabled for guests right now. Log in first.')
+      logRoomJoin('rejected', reason)
       return
     }
     if (reason === 'custom_slug_requires_login') {
       setError('Custom slugs need a login. Use the random room button or log in.')
+      logRoomJoin('rejected', reason)
       return
     }
     if (reason === 'slug_taken') {
       setError('That slug is already taken.')
+      logRoomJoin('rejected', reason)
       return
     }
     if (reason === 'slug_invalid') {
       setError('That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.')
+      logRoomJoin('rejected', reason)
       return
     }
     onOtherError(message)
+    logRoomJoin('rejected', reason === '' ? 'room-error' : reason)
   }
 
   function onPasswordSubmit(password: string): void {

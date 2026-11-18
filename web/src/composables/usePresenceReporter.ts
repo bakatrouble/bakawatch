@@ -7,6 +7,7 @@
 import { onUnmounted } from 'vue'
 import type { PresenceSnapshot } from '../player/sync'
 import type { RoomSocket } from '../realtime/ws'
+import { notePresenceSend } from '../telemetry/events'
 
 // At least this often while joined (the old app's heartbeat cadence).
 export const PRESENCE_HEARTBEAT_MS = 2000
@@ -74,6 +75,7 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
       lastSent = { ...state }
       lastSentAt = Date.now()
       lastRoomId = roomId
+      notePresenceSend()
     }
     return ok
   }

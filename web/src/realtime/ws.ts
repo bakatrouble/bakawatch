@@ -2,6 +2,8 @@
 // `{type, requestId?, sourceUserId?, ...fields}` (PLAN §2.2, §2.3).
 // Transport is the generated client; RoomSocket keeps its reconnect loop,
 // room:join protocol, requestId stamping, and flat-envelope narrowing.
+
+import { logReconnectAttempt, logSocketStatus } from '../telemetry/events'
 import {
   BakasyncWebSocketAPIClient,
   type ClientMessage,
@@ -235,6 +237,11 @@ export class RoomSocket {
   private setStatus(status: SocketStatus): void {
     this.status = status
     this.onStatusChange?.(status)
+    // Reconnecting is logged with attempt/delay in scheduleReconnect; the
+    // re-open in open() would only duplicate it.
+    if (status !== 'reconnecting') {
+      logSocketStatus(status)
+    }
   }
 
   private open(): void {
@@ -299,6 +306,7 @@ export class RoomSocket {
       return
     }
     const delay = backoffDelayMs(this.attempts)
+    logReconnectAttempt(this.attempts + 1, delay)
     this.attempts += 1
     this.setStatus('reconnecting')
     this.reconnectTimer = window.setTimeout(() => {
