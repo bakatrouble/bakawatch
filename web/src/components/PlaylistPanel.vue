@@ -9,6 +9,7 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
     ChevronDownIcon,
     ChevronUpIcon,
     CopyIcon,
+    EllipsisIcon,
     FileUpIcon,
     GripVerticalIcon,
     ImportIcon,
@@ -21,6 +22,12 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
   } from '@lucide/vue'
   import { computed, ref } from 'vue'
   import { Button as UiButton } from '@/components/ui/button'
+  import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+  } from '@/components/ui/dropdown-menu'
   import { Input as UiInput } from '@/components/ui/input'
   import type { LocalShareController } from '../composables/useLocalShare'
   import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist'
@@ -157,22 +164,30 @@ controller prop (single-file, ABR set, and // the persisted-handle re-grant).
         >
           <import-icon class="size-4" aria-hidden="true" />
         </ui-button>
+        <dropdown-menu>
+          <dropdown-menu-trigger as-child>
+            <ui-button
+              type="button"
+              variant="secondary"
+              size="icon-sm"
+              aria-label="More share options"
+              title="More share options"
+              :disabled="!props.share || abrBusy"
+            >
+              <ellipsis-icon class="size-4" aria-hidden="true" />
+            </ui-button>
+          </dropdown-menu-trigger>
+          <dropdown-menu-content align="end">
+            <dropdown-menu-item :disabled="abrBusy" @select="onShareAbr">
+              {{ abrBusy ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)' }}
+            </dropdown-menu-item>
+          </dropdown-menu-content>
+        </dropdown-menu>
       </div>
     </form>
     <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">{{ shareError }}</p>
     <p v-if="abrError !== ''" class="text-xs text-destructive" role="alert">{{ abrError }}</p>
     <div v-if="props.canMutate && props.share" class="flex flex-col gap-1">
-      <ui-button
-        v-if="restoreList.length === 0"
-        class="self-start px-0"
-        type="button"
-        variant="link"
-        size="sm"
-        :disabled="abrBusy"
-        @click="onShareAbr"
-      >
-        {{ abrBusy ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)' }}
-      </ui-button>
       <div v-if="restoreList.length > 0" class="flex flex-col gap-1">
         <p class="text-xs text-amber-300" role="status">{{ restoreMessage }}</p>
         <ul class="text-xs text-muted-foreground">
