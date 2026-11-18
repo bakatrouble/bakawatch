@@ -164,6 +164,30 @@ async fn invalid_body_is_400() {
 }
 
 #[tokio::test]
+async fn overlong_url_is_rejected_with_400() {
+    // One byte over the bound is a 400; exactly at the bound still parses
+    // (the fakes answer it without touching the network).
+    let over = format!("https://example.com/{}", "x".repeat(2029));
+    assert_eq!(over.len(), super::MEDIA_CHECK_URL_MAX_BYTES + 1);
+    let response = router(deps())
+        .oneshot(post_check("192.0.2.5", serde_json::json!({"url": over})))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    let at_bound = format!("https://example.com/{}", "x".repeat(2028));
+    assert_eq!(at_bound.len(), super::MEDIA_CHECK_URL_MAX_BYTES);
+    let response = router(deps())
+        .oneshot(post_check(
+            "192.0.2.5",
+            serde_json::json!({"url": at_bound}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn rate_limit_returns_429_after_burst_from_one_ip() {
     let app = router(deps());
     for _ in 0..crate::ratelimit::http::MEDIA_CHECK_BURST {

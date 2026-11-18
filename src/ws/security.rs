@@ -149,6 +149,7 @@ pub async fn handle_room_security(
                 return nack(out_tx, code).await;
             }
             publish_security_changed(state, &room, room_state);
+            guard.commit_fake_write(&room);
             true
         }
         RoomBackend::Live(store) => {

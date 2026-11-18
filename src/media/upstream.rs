@@ -3,6 +3,15 @@
 //! Every server-side media fetch (resolve, media proxy, HLS children, CORS
 //! probe, captions, playlist preview) goes through [`upstream_client`].
 //!
+//! Timeouts: [`upstream_client`] sets only a connect timeout (safe for every
+//! caller, including long media segment streams). Callers that buffer a
+//! small body — playlist and metadata fetches such as the CORS probe — use
+//! [`upstream_buffered_client`], which adds a 30 s total timeout on top.
+//! Streaming paths must NOT take the total timeout: it would cut long
+//! segments mid-transfer, so they use [`upstream_client`] and rely on their
+//! own read budgets instead.
+//!
+//!
 //! Proxy handling is reqwest's default behavior, with no manual setup:
 //! `ClientBuilder` installs the system proxy matcher automatically
 //! (`auto_sys_proxy: true`), which reads `HTTP_PROXY`/`http_proxy`,
@@ -26,25 +35,52 @@
 //!   proxy values live.
 //! - OIDC traffic must NOT use this client; see [`crate::auth::oidc`].
 
+use std::time::Duration;
+
 use crate::config::ServeConfig;
+
+/// TCP connect budget for every media egress fetch.
+pub const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Total request budget for buffered playlist/metadata fetches only.
+pub const UPSTREAM_BUFFERED_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Build the shared media egress client with explicit timeouts.
+fn build_upstream_client(connect: Duration, total: Option<Duration>) -> reqwest::Client {
+    let mut builder = reqwest::Client::builder().connect_timeout(connect);
+    if let Some(total) = total {
+        builder = builder.timeout(total);
+    }
+    builder
+        .build()
+        .expect("default reqwest client builds with rustls")
+}
 
 /// Build the shared media egress client.
 ///
 /// Honors the process proxy environment by default (see module docs). The
 /// `config` argument is intentionally unused at the HTTP layer: reqwest reads
-/// the same variables itself, in both cases.
+/// the same variables itself, in both cases. Sets only a connect timeout;
+/// streaming callers manage their own read budgets.
 #[must_use]
 pub fn upstream_client(_config: &ServeConfig) -> reqwest::Client {
-    reqwest::Client::builder()
-        .build()
-        .expect("default reqwest client builds with rustls")
+    build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)
+}
+
+/// Build the buffered-body media egress client: the connect timeout plus a
+/// 30 s total timeout for playlist and metadata fetches where the body is
+/// buffered (CORS probe, resolve). Never use this for media segment streams.
+#[must_use]
+pub fn upstream_buffered_client(_config: &ServeConfig) -> reqwest::Client {
+    build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, Some(UPSTREAM_BUFFERED_TIMEOUT))
 }
 
 #[cfg(test)]
 mod tests {
     use clap::Parser as _;
 
-    use super::upstream_client;
+    use std::time::Duration;
+
+    use super::{UPSTREAM_BUFFERED_TIMEOUT, upstream_buffered_client, upstream_client};
     use crate::config::Cli;
 
     fn test_config() -> crate::config::ServeConfig {
@@ -73,5 +109,47 @@ mod tests {
         let b = upstream_client(&cfg);
         // Separate `Client` values share no connection pool.
         assert!(!std::ptr::eq(&a, &b));
+    }
+
+    #[test]
+    fn buffered_client_builds_requests_without_io() {
+        let client = upstream_buffered_client(&test_config());
+        let req = client
+            .get("http://example.invalid/media")
+            .build()
+            .expect("request builds");
+        assert_eq!(req.url().host_str(), Some("example.invalid"));
+    }
+
+    /// A server that accepts but never answers must trip the total timeout.
+    #[tokio::test]
+    async fn total_timeout_fires_against_hanging_server() {
+        use super::build_upstream_client;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind hanging server");
+        let addr = listener.local_addr().expect("local addr");
+        tokio::spawn(async move {
+            // Hold the accepted connection open without answering: the
+            // client must trip its total timeout waiting for headers.
+            if let Ok((socket, _)) = listener.accept().await {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                drop(socket);
+            }
+        });
+        let client = build_upstream_client(Duration::from_secs(5), Some(UPSTREAM_BUFFERED_TIMEOUT));
+        // The production 30 s budget is asserted by const value (a live wait
+        // would stall the suite); the short client below proves the timeout
+        // path returns an error instead of hanging.
+        assert_eq!(UPSTREAM_BUFFERED_TIMEOUT, Duration::from_secs(30));
+        let fast = build_upstream_client(Duration::from_secs(5), Some(Duration::from_millis(100)));
+        let err = fast
+            .get(format!("http://{addr}/media"))
+            .send()
+            .await
+            .expect_err("hanging server must trip the total timeout");
+        assert!(err.is_timeout(), "expected a timeout error, got {err}");
+        drop(client);
     }
 }

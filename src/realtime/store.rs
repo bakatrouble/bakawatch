@@ -22,6 +22,37 @@ use crate::store::{Store, StoreError, keys};
 /// no new public error code is introduced for conflicts.
 pub const ROOM_STATE_CAS_MAX_ATTEMPTS: usize = 8;
 
+/// Full state rides the pub/sub message only up to this JSON size (SYNC-112);
+/// bigger rooms publish the revision alone and subscribers fetch with one GET.
+pub const STATE_PUBLISH_MAX_BYTES: usize = 64 * 1024;
+
+/// Encode a room-state pub/sub payload for `room:{id}:state` (SYNC-112):
+/// `{"revision": N, "state": {...} | null}`. The state is inline when its
+/// JSON fits [`STATE_PUBLISH_MAX_BYTES`], otherwise `null` (revision only).
+#[must_use]
+pub fn state_publish_payload(state: &RoomState) -> String {
+    let json = serde_json::to_string(state).unwrap_or_default();
+    if json.len() <= STATE_PUBLISH_MAX_BYTES && !json.is_empty() {
+        format!(r#"{{"revision":{},"state":{json}}}"#, state.revision)
+    } else {
+        format!(r#"{{"revision":{},"state":null}}"#, state.revision)
+    }
+}
+
+/// Decode a room-state pub/sub payload: the envelope revision plus the inline
+/// state when present. A present-but-corrupt state decodes to `None` (the
+/// caller then does one GET), so a bad publish degrades to a fetch.
+#[must_use]
+pub fn decode_state_message(payload: &str) -> Option<(u64, Option<RoomState>)> {
+    let value: serde_json::Value = serde_json::from_str(payload).ok()?;
+    let revision = value.get("revision")?.as_u64()?;
+    let state = match value.get("state") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(raw) => serde_json::from_value(raw.clone()).ok(),
+    };
+    Some((revision, state))
+}
+
 /// Atomically stores `room:{id}:state` only when its `revision` still
 /// matches: `KEYS[1]` is the room state key, `ARGV[1]` the expected revision,
 /// `ARGV[2]` the new JSON (already carrying `expected + 1`). Returns
@@ -61,11 +92,22 @@ impl Store {
     /// Persist the whole room state JSON with one `SET` (atomic, no TTL).
     /// Ownership transfers must go through
     /// [`super::ownership::transfer_ownership`] before this call so the
-    /// owner fields and their log entry land in the same write.
+    /// owner fields and their log entry land in the same write. Publishes
+    /// the new record on `room:{id}:state` (SYNC-112); a publish failure
+    /// warns but never fails the write.
     pub async fn put_room_state(&self, state: &RoomState) -> Result<(), RoomStoreError> {
         let json = serde_json::to_string(state)?;
         self.set(&keys::room_state(&state.room_id), &json).await?;
+        Self::publish_best_effort(self, &state.room_id, state).await;
         Ok(())
+    }
+
+    /// Best-effort room-state publish: warn, never error.
+    async fn publish_best_effort(&self, room_id: &str, state: &RoomState) {
+        let payload = state_publish_payload(state);
+        if let Err(err) = self.publish(&keys::room_state(room_id), &payload).await {
+            tracing::warn!(room = %crate::telemetry::redact("roomId", room_id), %err, "room state publish failed");
+        }
     }
 
     /// Compare-and-set the room record: stores `next` only when the stored
@@ -90,6 +132,7 @@ impl Store {
             )
             .await?;
         if applied == 1 {
+            Self::publish_best_effort(self, room_id, &next).await;
             return Ok(CasOutcome::Applied(next));
         }
         if current.is_empty() {

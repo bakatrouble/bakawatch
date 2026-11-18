@@ -39,6 +39,12 @@ pub struct ServeConfig {
         value_parser = clap::value_parser!(u64).range(1000..=120000))]
     pub ytdlp_timeout_ms: u64,
 
+    /// Per-operation Valkey bound in ms (SYNC-114): a stalled server fails
+    /// the one call instead of stalling every handler awaiting Valkey.
+    #[arg(long, env = "VALKEY_OP_TIMEOUT_MS", default_value = "2000",
+        value_parser = clap::value_parser!(u64).range(1..=60000))]
+    pub valkey_op_timeout_ms: u64,
+
     #[arg(long, env = "YOUTUBE_FORCE_YTDLP", default_value = "false", default_missing_value = "true", num_args = 0..=1,
         value_parser = parse_bool_strict)]
     pub youtube_force_ytdlp: bool,
@@ -207,7 +213,7 @@ impl ServeConfig {
         format!(
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
              ytdlp_timeout_ms={} youtube_force_ytdlp={} youtube_caption_enrich={} \
-             room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} \
+             room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} \
              proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
             self.port,
@@ -223,6 +229,7 @@ impl ServeConfig {
             self.room_action_log_limit,
             self.playlist_import_max_items,
             self.password_min_length,
+            self.valkey_op_timeout_ms,
             self.proxy_allow_private_hosts,
             self.http_proxy.is_some(),
             self.https_proxy.is_some(),

@@ -50,6 +50,29 @@ pub struct JoinPayload {
     pub initial_media_url: Option<String>,
 }
 
+/// Max `room:join` display-name length in characters.
+pub const JOIN_USERNAME_MAX_CHARS: usize = 64;
+/// Max `room:join` avatar-style key length in characters.
+pub const JOIN_AVATAR_STYLE_MAX_CHARS: usize = 32;
+
+/// Reject overlong display fields in a raw `room:join` payload before the
+/// join flow runs (the transport answers `invalid_payload`). Non-string or
+/// absent fields are left to serde: this is a length bound only.
+#[must_use]
+pub fn join_display_fields_valid(payload: &Value) -> bool {
+    let username_ok = payload
+        .get("username")
+        .and_then(Value::as_str)
+        .map(|name| name.chars().count() <= JOIN_USERNAME_MAX_CHARS)
+        .unwrap_or(true);
+    let style_ok = payload
+        .get("avatarStyle")
+        .and_then(Value::as_str)
+        .map(|style| style.chars().count() <= JOIN_AVATAR_STYLE_MAX_CHARS)
+        .unwrap_or(true);
+    username_ok && style_ok
+}
+
 /// Parse a `room:join` payload value into [`JoinPayload`].
 pub fn parse_join_payload(payload: &Value) -> Result<JoinPayload, String> {
     serde_json::from_value(payload.clone()).map_err(|e| e.to_string())
@@ -211,6 +234,27 @@ mod tests {
             site_role: crate::realtime::admission::SiteRole::User,
         };
         assert!(resolve_caller(&bare, Some(account)).is_ok());
+    }
+
+    #[test]
+    fn display_field_bounds_reject_overlong_values() {
+        // A 65-char username is rejected; 64 passes.
+        assert!(!join_display_fields_valid(
+            &json!({"username": "u".repeat(JOIN_USERNAME_MAX_CHARS + 1)})
+        ));
+        assert!(join_display_fields_valid(
+            &json!({"username": "u".repeat(JOIN_USERNAME_MAX_CHARS)})
+        ));
+        // A 33-char avatar style is rejected; 32 passes.
+        assert!(!join_display_fields_valid(
+            &json!({"avatarStyle": "s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS + 1)})
+        ));
+        assert!(join_display_fields_valid(
+            &json!({"avatarStyle": "s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS)})
+        ));
+        // Absent or non-string fields are not length violations.
+        assert!(join_display_fields_valid(&json!({})));
+        assert!(join_display_fields_valid(&json!({"username": 42})));
     }
 
     #[test]

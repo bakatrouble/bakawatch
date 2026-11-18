@@ -74,16 +74,12 @@ impl KevyServer {
             .spawn()
         {
             Ok(child) => child,
-            Err(err) => {
-                eprintln!("SKIP kevy test: cannot spawn {bin:?}: {err}");
-                return None;
-            }
+            Err(err) => panic!("kevy at {bin:?} is installed but cannot spawn: {err}"),
         };
         if !wait_for_ping(port, Duration::from_secs(10)) {
-            eprintln!("SKIP kevy test: {bin:?} on port {port} never answered PING");
             let _ = child.kill();
             let _ = child.wait();
-            return None;
+            panic!("kevy at {bin:?} started on port {port} but never answered RESP PING");
         }
         Some(Self { child, port, dir })
     }
@@ -118,7 +114,8 @@ fn wait_for_ping(port: u16, timeout: Duration) -> bool {
             let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
             let _ = stream.set_write_timeout(Some(Duration::from_millis(300)));
             let mut buf = [0u8; 16];
-            if stream.write_all(b"PING\n").is_ok()
+            // RESP PING: kevy answers the array form only (inline PING times out).
+            if stream.write_all(b"*1\r\n$4\r\nPING\r\n").is_ok()
                 && let Ok(n) = stream.read(&mut buf)
                 && (buf[..n].starts_with(b"+PONG") || buf[..n].starts_with(b"PONG"))
             {

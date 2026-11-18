@@ -115,8 +115,9 @@ pub(super) async fn handle_local_ready(
     if !ready {
         if state.providers().mark_unready(&room, &media_id, sock.id)
             && let Some(store) = state.store()
+            && let Err(err) = invalidate_room_viewers(store, &room).await
         {
-            let _ = invalidate_room_viewers(store, &room).await;
+            tracing::warn!(room = %crate::telemetry::redact("room", &room), %err, "local-media: viewer invalidation failed");
         }
         return true;
     }
@@ -168,6 +169,7 @@ pub(super) async fn handle_local_ready(
                 state
                     .fanout()
                     .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+                guard.commit_fake_write(&room);
             }
         }
         RoomBackend::Live(store) => match store.get_room_state(&room).await {
@@ -272,6 +274,7 @@ pub(super) async fn handle_abr_publish(
             state
                 .fanout()
                 .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+            guard.commit_fake_write(&room);
         }
         RoomBackend::Live(store) => {
             let mut room_state = match store.get_room_state(&room).await {

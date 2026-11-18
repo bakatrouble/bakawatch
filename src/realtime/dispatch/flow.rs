@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
+use tokio::sync::broadcast;
 
 use super::super::admission::{Admission, Caller, SlugMode, decide};
 use super::super::identity;
@@ -24,15 +25,51 @@ use super::snapshot::build_snapshot_value;
 use crate::config::ServeConfig;
 
 /// In-memory room + identity store for tests (no network).
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct FakeStore {
     /// room id → state.
     pub rooms: HashMap<String, RoomState>,
     /// (room id, user id) → argon2id hash of the anonymous secret.
     identities: HashMap<(String, String), String>,
+    /// `load` calls since creation: the pub/sub cache test asserts steady
+    /// state performs zero of these.
+    pub(crate) get_calls: u64,
+    /// In-memory stand-in for Valkey pub/sub: `(channel, payload)` with the
+    /// same `room:{id}:state` payloads as [`super::super::store`].
+    pub(crate) bus: broadcast::Sender<(String, String)>,
+}
+
+impl Default for FakeStore {
+    fn default() -> Self {
+        Self {
+            rooms: HashMap::new(),
+            identities: HashMap::new(),
+            get_calls: 0,
+            bus: broadcast::channel(1024).0,
+        }
+    }
 }
 
 impl FakeStore {
+    /// Counted room load: the fake analogue of a Valkey `GET`.
+    pub fn counted_load(&mut self, room_id: &str) -> Option<RoomState> {
+        self.get_calls += 1;
+        self.rooms.get(room_id).cloned()
+    }
+
+    /// Mirror the CAS write path: bump `revision`, then publish the new
+    /// record on `room:{id}:state`. Call after every successful fake
+    /// mutation so the cache sees the same messages as on Valkey.
+    pub fn commit_fake_write(&mut self, room_id: &str) {
+        let Some(state) = self.rooms.get_mut(room_id) else {
+            return;
+        };
+        state.revision = state.revision.saturating_add(1);
+        let payload = super::super::store::state_publish_payload(state);
+        let channel = crate::store::keys::room_state(room_id);
+        let _ = self.bus.send((channel, payload));
+    }
+
     /// Verify-or-store the anonymous identity, mirroring
     /// [`identity::verify_identity`] / [`identity::store_identity`].
     fn check_or_store_identity(
@@ -157,6 +194,8 @@ fn join_existing(
     let snapshot = build_snapshot_value(state);
     let capabilities = capabilities_event(room_id, caller.user_id(), role);
     let control = control_event(state);
+    // Participant insert is a write: publish so pub/sub caches stay fresh.
+    store.commit_fake_write(room_id);
     vec![snapshot, capabilities, control]
 }
 

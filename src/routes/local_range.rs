@@ -1,7 +1,6 @@
-//! `GET`/`HEAD /api/media/local/{id}` (L01, PLAN §2.2): capability-gated
-//! range reads over cached 256 KiB blocks (`private, max-age=15`), with
-//! provider fallback (504), 200/206/416, and per-IP 240/min + per-viewer
-//! 120/min layers (PLAN §2.7 gives none for this route).
+//! `GET`/`HEAD /api/media/local/{id}` (L01, PLAN §2.2): capability-gated range
+//! reads over cached 256 KiB blocks (`private, max-age=15`), with provider
+//! fallback (504), 200/206/416, per-IP 240/min + per-viewer 120/min layers.
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
@@ -15,9 +14,9 @@ use serde::Deserialize;
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
 use crate::media::local::{
-    ChunkError, LocalMediaMeta, LocalStore, ParsedRange, RangeError, ValidateOutcome,
-    blocks_for_range, content_range_value, invalidate_room_viewers, local_media_read_event_for,
-    parse_range_header, validate_viewer_capability,
+    ChunkError, LocalMediaMeta, LocalStore, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError,
+    ValidateOutcome, blocks_for_range, content_range_value, invalidate_room_viewers,
+    local_media_read_event_for, parse_range_header, validate_viewer_capability,
 };
 use crate::media::local::{MAX_AGE_SECS, relay::PendingChunks, relay::ProviderTable};
 use crate::ws::{Fanout, FanoutEvent, WsState};
@@ -25,13 +24,11 @@ use crate::ws::{Fanout, FanoutEvent, WsState};
 /// Timeout for one provider block read (504 on expiry).
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Sustained per-viewer rate (mirrors the proxy per-token 120/min).
+/// Sustained per-viewer rate and burst (mirrors the proxy per-token 120/min).
 pub const LOCAL_VIEWER_PER_MINUTE: u32 = 120;
-/// Burst for the per-viewer limit.
 pub const LOCAL_VIEWER_BURST: u32 = 120;
 
-/// Shared range-route state. Generic over the [`LocalStore`] backend so tests
-/// inject [`MemoryLocalStore`](crate::media::local::MemoryLocalStore).
+/// Shared range-route state over [`LocalStore`]; tests inject [`MemoryLocalStore`](crate::media::local::MemoryLocalStore).
 #[derive(Clone, Debug)]
 pub struct LocalRangeState<S> {
     /// Viewer caps, relay meta, block cache.
@@ -63,9 +60,8 @@ pub(crate) struct LocalQuery {
     uid: Option<String>,
 }
 
-/// Peer address for the range route: `None` fails closed with 500.
-/// Newtype because axum 0.8's `Option<T>` extractor needs
-/// `OptionalFromRequestParts`, which `ConnectInfo` lacks.
+/// Peer address for the range route: `None` fails closed with 500. Newtype
+/// because axum 0.8's `Option<T>` extractor needs `OptionalFromRequestParts`.
 pub struct MaybePeer(pub Option<IpAddr>);
 
 impl<St> axum::extract::FromRequestParts<St> for MaybePeer
@@ -111,7 +107,6 @@ impl KeyExtractor for LocalViewerExtractor {
     }
 }
 
-/// Why a byte fetch failed: timeout, provider error, or store error.
 #[derive(Debug)]
 enum FetchError {
     Timeout,
@@ -142,8 +137,8 @@ async fn fetch_bytes<S: LocalStore>(
     Ok(assembled)
 }
 
-/// Read one aligned block from the provider: publish `local-media:read` and
-/// wait for the matching `local-media:chunk`, caching the bytes on success.
+/// Read one aligned block from the provider: publish `local-media:read`,
+/// wait for the matching chunk, cache the bytes on success.
 async fn read_block_from_provider<S: LocalStore>(
     state: &LocalRangeState<S>,
     meta: &LocalMediaMeta,
@@ -202,8 +197,7 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
         .expect("static error status builds")
 }
 
-/// Serve one range request. `client_ip` is `None` without socket info, which
-/// fails closed with 500 (production must provide it).
+/// Serve one range request (`client_ip` `None` fails closed with 500).
 #[allow(clippy::too_many_arguments)]
 pub async fn serve_local_range<S: LocalStore>(
     state: &LocalRangeState<S>,
@@ -260,11 +254,13 @@ pub async fn serve_local_range<S: LocalStore>(
 
     if !state.providers.is_online(&meta.room_id, &meta.id) {
         // Zero presence: capabilities die here, even before the 410.
-        let _ = invalidate_room_viewers(&state.store, &meta.room_id).await;
+        if let Err(err) = invalidate_room_viewers(&state.store, &meta.room_id).await {
+            tracing::warn!(room = %crate::telemetry::redact("room", &meta.room_id), %err, "local range: viewer invalidation failed");
+        }
         return error(StatusCode::GONE, "owner_offline", head_only);
     }
 
-    let (status, start, end) = match parse_range_header(range, size) {
+    let (status, start, mut end) = match parse_range_header(range, size) {
         Ok(ParsedRange::Full) => (StatusCode::OK, 0, size - 1),
         Ok(ParsedRange::Ranged { start, end }) => (StatusCode::PARTIAL_CONTENT, start, end),
         Err(RangeError::Unsatisfiable) => {
@@ -282,6 +278,12 @@ pub async fn serve_local_range<S: LocalStore>(
             return response;
         }
     };
+    // One read serves at most MAX_SINGLE_READ_BYTES: a huge `Range` is clamped
+    // to `start..start + MAX` and answered 206 with the capped `Content-Range`,
+    // so the `Vec::with_capacity` in `fetch_bytes` never grows with the ask.
+    if status == StatusCode::PARTIAL_CONTENT && end - start + 1 > MAX_SINGLE_READ_BYTES {
+        end = start + MAX_SINGLE_READ_BYTES - 1;
+    }
 
     let bytes = match fetch_bytes(state, &meta, start, end).await {
         Ok(bytes) => bytes,
@@ -374,8 +376,7 @@ where
     .await
 }
 
-/// Route for `GET`/`HEAD /api/media/local/{id}` with the §2.7 layers:
-/// per-IP 240/min (reused) + per-viewer 120/min.
+/// Route for `GET`/`HEAD /api/media/local/{id}`: per-IP 240/min + per-viewer 120/min.
 pub fn router<S>(state: LocalRangeState<S>) -> axum::Router
 where
     S: LocalStore + Clone + Send + Sync + 'static,

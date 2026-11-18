@@ -5,7 +5,7 @@ use super::super::{FanoutEvent, WsState};
 use super::{InboundEnvelope, SocketState, send_values};
 use crate::media::local::viewer::issue_viewer_capability;
 use crate::realtime::delete::delete_room;
-use crate::realtime::dispatch::join::SessionKind;
+use crate::realtime::dispatch::join::{SessionKind, join_display_fields_valid};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::s2c::room_deleted_event;
 use crate::realtime::dispatch::{parse_join_payload, resolve_caller};
@@ -81,6 +81,9 @@ pub(super) async fn handle_join(
 ) -> bool {
     let account = state.account_caller(session).await;
     let payload = envelope.payload();
+    if !join_display_fields_valid(&payload) {
+        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+    }
     let events = state
         .backend()
         .handle_join(&payload, account.clone(), state.serve_config(), now_ms())

@@ -87,6 +87,7 @@ mod tests {
             room_action_log_limit: 500,
             playlist_import_max_items: 50,
             password_min_length: 12,
+            valkey_op_timeout_ms: 2000,
             proxy_allow_private_hosts: vec![],
             http_proxy: None,
             https_proxy: None,

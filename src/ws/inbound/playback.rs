@@ -51,6 +51,7 @@ pub(super) async fn handle_playback(
             let control = playback::control_event(room_state, now);
             tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
             state.fanout().publish(FanoutEvent::room(&room, control));
+            guard.commit_fake_write(&room);
             true
         }
         RoomBackend::Live(store) => {

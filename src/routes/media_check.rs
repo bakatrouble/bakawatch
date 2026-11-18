@@ -107,6 +107,10 @@ pub(crate) struct MediaCheckRequest {
     pub url: String,
 }
 
+/// Max media-check URL length in bytes (raw input, before normalization).
+/// Bounds the buffer the handler parses and echoes back.
+pub const MEDIA_CHECK_URL_MAX_BYTES: usize = 2048;
+
 /// Success body: camelCase renames produce the legacy field names.
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -142,7 +146,7 @@ pub(crate) struct CheckFailure {
 pub struct MediaCheckDeps<E: Extractor, T: ProbeTransport, D: DnsLookup> {
     /// yt-dlp extractor (T16) or a test fake. Untouched on native fast paths.
     pub extractor: E,
-    /// Shared CORS prober over `upstream_client()` or a test fake.
+    /// Shared CORS prober over `upstream_buffered_client()` or a test fake.
     pub cors: Arc<CorsProbe<T>>,
     /// DNS for the SSRF re-resolve check or a test fake.
     pub dns: D,
@@ -213,6 +217,9 @@ where
     let Some(raw) = value.get("url").and_then(Value::as_str) else {
         return invalid();
     };
+    if raw.len() > MEDIA_CHECK_URL_MAX_BYTES {
+        return invalid();
+    }
     let Some(normalized) = normalize_check_url(raw) else {
         return invalid();
     };
@@ -305,8 +312,9 @@ where
         .with_state(deps)
 }
 
-/// Production dependencies: real yt-dlp, CORS probe over `upstream_client()`,
-/// system DNS. Fails startup on a malformed allowlist (fail closed, loud).
+/// Production dependencies: real yt-dlp, CORS probe over
+/// `upstream_buffered_client()`, system DNS. Fails startup on a malformed
+/// allowlist (fail closed, loud).
 pub type ProductionDeps = MediaCheckDeps<YtDlp, ReqwestTransport, SystemDns>;
 
 /// Production route: [`router`] over [`ProductionDeps`].

@@ -10,6 +10,7 @@ pub mod local_range;
 pub mod me;
 pub mod media_check;
 pub mod my_rooms;
+pub mod origin_guard;
 pub mod otlp;
 pub mod proxy;
 pub mod rooms;

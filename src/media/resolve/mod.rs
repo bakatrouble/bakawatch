@@ -176,7 +176,7 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub dns: &'a (dyn DnsLookup + Send + Sync),
     /// yt-dlp extractor (T16) or a test fake.
     pub extractor: &'a E,
-    /// CORS prober over `upstream_client()` or a test fake.
+    /// CORS prober over `upstream_buffered_client()` or a test fake.
     pub cors: &'a CorsProbe<T>,
 }
 

@@ -194,13 +194,17 @@ where
             // A success may have landed while winning the lock.
             if let Some(hit) = read_ready().await.map_err(LockError::Backend)? {
                 guard.stop();
-                let _ = backend.release(&lock_key, &token).await;
+                if let Err(err) = backend.release(&lock_key, &token).await {
+                    tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
+                }
                 return Ok(hit);
             }
             let outcome = work().await;
             guard.stop();
             // Best-effort: the TTL expiry reclaims a lock we fail to release.
-            let _ = backend.release(&lock_key, &token).await;
+            if let Err(err) = backend.release(&lock_key, &token).await {
+                tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
+            }
             return outcome.map_err(LockError::Work);
         }
         tokio::time::sleep(poll).await;

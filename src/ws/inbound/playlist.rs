@@ -66,6 +66,7 @@ pub(super) async fn handle_playlist(
                     state
                         .fanout()
                         .publish(FanoutEvent::room(&room, build_snapshot_value(room_state)));
+                    guard.commit_fake_write(&room);
                     true
                 }
                 Err(e) => send_values(out_tx, &[e.event()]).await,

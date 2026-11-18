@@ -44,6 +44,7 @@ fn defaults_match_plan_section_5() {
     assert_eq!(cfg.room_action_log_limit, 500);
     assert_eq!(cfg.playlist_import_max_items, 50);
     assert_eq!(cfg.password_min_length, 12);
+    assert_eq!(cfg.valkey_op_timeout_ms, 2000);
     assert!(cfg.proxy_allow_private_hosts.is_empty());
     assert!(!cfg.oidc_enabled());
     assert!(cfg.local_auth_enabled);
@@ -112,6 +113,8 @@ fn bounds_are_rejected() {
         ("--room-action-log-limit", "0"),
         ("--room-action-log-limit", "1001"),
         ("--password-min-length", "7"),
+        ("--valkey-op-timeout-ms", "0"),
+        ("--valkey-op-timeout-ms", "60001"),
     ] {
         assert!(
             Cli::try_parse_from(["bakasync", "--valkey-url", VALKEY_URL, flag, bad]).is_err(),
@@ -134,9 +137,12 @@ fn bounds_are_rejected() {
         "1000",
         "--password-min-length",
         "8",
+        "--valkey-op-timeout-ms",
+        "1",
     ]);
     assert_eq!(cfg.ytdlp_timeout_ms, 1000);
     assert_eq!(cfg.password_min_length, 8);
+    assert_eq!(cfg.valkey_op_timeout_ms, 1);
     cfg.validate().unwrap();
 }
 

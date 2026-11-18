@@ -80,11 +80,21 @@ impl RoomBackend {
 
     /// Load one room's state, or `None` when unknown (or disabled).
     /// Store errors map to `None`: the ticker skips the tick.
+    /// The fake arm counts calls (Valkey `GET` analogue for cache tests).
     pub async fn load(&self, room_id: &str) -> Option<RoomState> {
         match self {
-            Self::Fake(fake) => fake.lock().await.rooms.get(room_id).cloned(),
+            Self::Fake(fake) => fake.lock().await.counted_load(room_id),
             Self::Live(store) => store.get_room_state(room_id).await.ok().flatten(),
             Self::Disabled => None,
+        }
+    }
+
+    /// Fake `GET` calls since creation (0 for live/disabled). Cache tests
+    /// assert this stays flat during steady state.
+    pub async fn get_calls(&self) -> u64 {
+        match self {
+            Self::Fake(fake) => fake.lock().await.get_calls,
+            Self::Live(_) | Self::Disabled => 0,
         }
     }
 }

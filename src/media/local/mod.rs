@@ -34,7 +34,10 @@ pub use hls::{
     abr_ready_event, apply_abr_to_meta, master_playlist_text, parse_abr_publish, plan_segments,
     variant_playlist_text,
 };
-pub use range::{MAX_AGE_SECS, ParsedRange, RangeError, content_range_value, parse_range_header};
+pub use range::{
+    MAX_AGE_SECS, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError, content_range_value,
+    parse_range_header,
+};
 pub use relay::{
     ChunkError, ChunkOutcome, ChunkParseError, IncomingChunk, PendingChunks, ProviderTable,
     encode_chunk_frame, local_media_read_event, local_media_read_event_for, parse_chunk_frame,

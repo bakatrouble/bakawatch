@@ -128,6 +128,47 @@ where
     })
 }
 
+/// [`spawn_reclaim_task`] that stops on the server shutdown signal: the
+/// loop breaks as soon as `shutdown` fires (or is already fired), between
+/// passes as well as mid-sleep. `main.rs` passes
+/// [`WsState::shutdown_watcher`](crate::ws::WsState::shutdown_watcher).
+pub fn spawn_reclaim_task_with_shutdown<B, H, Fut>(
+    backend: B,
+    interval: Duration,
+    mut shutdown: tokio::sync::watch::Receiver<bool>,
+    mut on_abandoned: H,
+) -> tokio::task::JoinHandle<()>
+where
+    B: LeaseBackend + Send + Sync + 'static,
+    H: FnMut(String, String) -> Fut + Send + 'static,
+    Fut: Future<Output = ReclaimDecision> + Send + 'static,
+{
+    tokio::spawn(async move {
+        loop {
+            if *shutdown.borrow() {
+                break;
+            }
+            match reclaim_abandoned_resolves(&backend, &mut on_abandoned).await {
+                Ok(outcome) if outcome.abandoned > 0 => {
+                    tracing::info!(
+                        scanned = outcome.scanned,
+                        abandoned = outcome.abandoned,
+                        "yt-dlp reclaimed abandoned resolves"
+                    );
+                }
+                Err(_) => {
+                    tracing::warn!("yt-dlp reclaim pass failed");
+                }
+                _ => {}
+            }
+            tokio::select! {
+                _ = shutdown.changed() => break,
+                _ = tokio::time::sleep(interval) => {}
+            }
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,5 +243,37 @@ mod tests {
             ticks.load(Ordering::SeqCst) >= 1,
             "the interval task must tick"
         );
+    }
+
+    #[tokio::test]
+    async fn reclaim_task_with_shutdown_stops_on_signal() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let backend = FakeKv::default();
+        backend.add_member(keys::ytdlp_pending_resolves(), "r9\ti9");
+        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let ticks = Arc::new(AtomicU64::new(0));
+        let ticks_in = ticks.clone();
+        let handle = spawn_reclaim_task_with_shutdown(
+            backend,
+            Duration::from_millis(10),
+            shutdown_rx,
+            move |_, _| {
+                let ticks = ticks_in.clone();
+                async move {
+                    ticks.fetch_add(1, Ordering::SeqCst);
+                    ReclaimDecision::Requeued
+                }
+            },
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(
+            ticks.load(Ordering::SeqCst) >= 1,
+            "the task must tick before shutdown"
+        );
+        shutdown_tx.send(true).expect("shutdown sends");
+        tokio::time::timeout(Duration::from_secs(5), handle)
+            .await
+            .expect("the task must stop on shutdown")
+            .expect("task joins");
     }
 }

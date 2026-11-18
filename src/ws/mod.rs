@@ -16,6 +16,7 @@ mod backend;
 mod heartbeat;
 mod inbound;
 mod queue;
+mod room_cache;
 mod rooms;
 pub(crate) mod security;
 pub(crate) mod signal;
@@ -33,6 +34,7 @@ pub use heartbeat::{HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message,
 pub(crate) use inbound::handle_binary_chunk;
 pub use inbound::{InboundEnvelope, MaybeSession, SocketState, dispatch_inbound_envelope};
 pub use queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP, RequestIdDedupe};
+pub use room_cache::RoomCache;
 pub use rooms::{RoomRegistry, SocketId};
 pub use signal::{
     SDP_MAX_LEN, SIGNAL_MESSAGE_TYPE, TARGET_NOT_IN_ROOM_CODE, handle_webrtc_signal,
@@ -187,6 +189,7 @@ pub struct WsState {
     backend: RoomBackend,
     serve: ServeConfig,
     registry: RoomRegistry,
+    room_cache: RoomCache,
     router: Arc<DispatchRouter>,
     pending: PendingChunks,
     providers: ProviderTable,
@@ -213,6 +216,7 @@ impl WsState {
             backend: RoomBackend::fake(),
             serve: default_serve_config(),
             registry: RoomRegistry::default(),
+            room_cache: RoomCache::default(),
             router: Arc::new(DispatchRouter::new()),
             pending: PendingChunks::default(),
             providers: ProviderTable::default(),
@@ -267,6 +271,11 @@ impl WsState {
     /// Room membership registry.
     pub fn registry(&self) -> &RoomRegistry {
         &self.registry
+    }
+
+    /// Per-room state cache fed by pub/sub (SYNC-112).
+    pub fn room_cache(&self) -> &RoomCache {
+        &self.room_cache
     }
 
     /// The dispatch router (message type → handler, WS buckets).

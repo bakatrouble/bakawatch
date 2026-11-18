@@ -76,6 +76,7 @@ pub(super) async fn handle_participant_update(
                 return nack(out_tx, "invalid_payload").await;
             }
             broadcast(room_state);
+            guard.commit_fake_write(&room);
             true
         }
         RoomBackend::Live(store) => {
@@ -122,6 +123,7 @@ pub(super) async fn handle_seek_preview(
             }
             let event = control_event(room_state, now);
             state.fanout().publish(FanoutEvent::room(&room, event));
+            guard.commit_fake_write(&room);
             true
         }
         RoomBackend::Live(store) => {
@@ -168,6 +170,7 @@ pub(super) async fn handle_viewer_preferences(
             if apply_viewer_preferences(room_state, &actor, &payload, now).is_err() {
                 return nack(out_tx, "invalid_payload").await;
             }
+            guard.commit_fake_write(&room);
             true
         }
         RoomBackend::Live(store) => {

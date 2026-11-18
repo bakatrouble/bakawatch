@@ -53,7 +53,12 @@ async fn run_admin_create(username: String, serve: ServeConfig) {
             std::process::exit(1);
         });
     // `Store::connect` re-checks the scheme; a bad URL is a config error.
-    let store = match bakasync::store::Store::connect(url).await {
+    let store = match bakasync::store::Store::connect_with_timeout(
+        url,
+        std::time::Duration::from_millis(serve.valkey_op_timeout_ms),
+    )
+    .await
+    {
         Ok(store) => store,
         Err(err) => {
             eprintln!("admin create: valkey connect failed: {err}");
@@ -104,7 +109,12 @@ async fn run_serve(mut config: ServeConfig) {
     // connect logs and degrades (probes report Valkey down) instead of
     // refusing to start. The URL itself is required (validated above).
     let store = match &config.valkey_url {
-        Some(url) => match bakasync::store::Store::connect(url).await {
+        Some(url) => match bakasync::store::Store::connect_with_timeout(
+            url,
+            std::time::Duration::from_millis(config.valkey_op_timeout_ms),
+        )
+        .await
+        {
             Ok(store) => Some(store),
             Err(err) => {
                 tracing::warn!("valkey unavailable at startup ({err}); probes will report down");
@@ -145,9 +155,10 @@ async fn run_serve(mut config: ServeConfig) {
             let serve_cfg = config.clone();
             let interval = bakasync::realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
             let leases = live.clone();
-            bakasync::media::ytdlp::spawn_reclaim_task(
+            bakasync::media::ytdlp::spawn_reclaim_task_with_shutdown(
                 live,
                 interval,
+                ws_state.shutdown_watcher(),
                 move |room_id: String, item_id: String| {
                     let store = leases.clone();
                     let serve = serve_cfg.clone();
@@ -252,6 +263,18 @@ async fn run_serve(mut config: ServeConfig) {
         }
         None => tracing::warn!("auth routes disabled: valkey unavailable at startup"),
     };
+    // CSRF origin guard (SYNC-113): rejects cross-origin POST/PUT/PATCH/
+    // DELETE by Origin (Referer fallback) before session Valkey I/O.
+    // Layered here it wraps every route merged so far (health, WS, proxy,
+    // auth, rooms, admin). The OTLP proxy (merged below) and the SPA stay
+    // outside; WS (GET) and OTLP paths are exempt inside the guard anyway.
+    let origin_guard = bakasync::routes::origin_guard::OriginGuard::from_public_domain(
+        config.public_domain.as_deref(),
+    );
+    app = app.layer(axum::middleware::from_fn_with_state(
+        origin_guard,
+        bakasync::routes::origin_guard::guard_middleware,
+    ));
     // OTLP browser proxy (SYNC-100): same-origin POST /api/otlp/v1/* to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     match bakasync::routes::otlp::router(&config) {
@@ -282,10 +305,54 @@ async fn run_serve(mut config: ServeConfig) {
     let svc = app.into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, svc)
         .with_graceful_shutdown(async move {
-            let _ = tokio::signal::ctrl_c().await;
+            wait_for_shutdown_signal().await;
             // Drain-aware: every socket closes with a close frame (PLAN §2.2).
             ws_state.drain();
         })
         .await
         .expect("serve");
+}
+
+/// First of Ctrl-C (always) or SIGTERM (unix): the container stop signal.
+/// SIGTERM arrives without a terminal, so a Ctrl-C-only listener would hang
+/// past the orchestrator's kill grace period and die uncleanly.
+async fn wait_for_shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate()).expect("SIGTERM handler installs");
+        tokio::select! {
+            _ = terminate.recv() => {},
+            _ = tokio::signal::ctrl_c() => {},
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wait_for_shutdown_signal;
+
+    /// SIGTERM to this process resolves the shutdown future (manual path:
+    /// `kill -TERM <pid>` against a running server, then sockets drain).
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn sigterm_resolves_shutdown_signal() {
+        let waiter = tokio::spawn(wait_for_shutdown_signal());
+        // Let the spawned future install its signal handlers first: an
+        // earlier SIGTERM would hit the default disposition and kill us.
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        let status = std::process::Command::new("kill")
+            .args(["-TERM", &std::process::id().to_string()])
+            .status()
+            .expect("kill runs");
+        assert!(status.success(), "SIGTERM delivery failed");
+        tokio::time::timeout(std::time::Duration::from_secs(5), waiter)
+            .await
+            .expect("SIGTERM must resolve the shutdown future")
+            .expect("waiter joins");
+    }
 }

@@ -49,5 +49,6 @@ pub use metrics::{HookCounters, MetricsHook, YtDlpMetrics};
 pub use neg_cache::{GuardedExtractError, NegCacheBackend, fetch_with_neg_cache};
 pub use reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
+    spawn_reclaim_task_with_shutdown,
 };
 pub use runner::{FormatInfo, VideoInfo, YtDlp, YtDlpConfig};

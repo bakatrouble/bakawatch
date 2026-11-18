@@ -1,0 +1,115 @@
+//! Range-cap tests (SYNC-111): a huge client `Range` is clamped to one
+//! 256 KiB block and answered 206 with the capped `Content-Range`, so the
+//! route never allocates for the whole ask. Blocks are pre-seeded, so no
+//! provider channel is needed.
+
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use http::{Method, Request, StatusCode};
+use tower::ServiceExt as _;
+
+use bakasync::media::local::{
+    BLOCK_BYTES, BlockCache as _, LocalMediaMeta, MAX_SINGLE_READ_BYTES, MediaMetaStore as _,
+    MemoryLocalStore,
+    relay::{PendingChunks, ProviderTable},
+    viewer::issue_viewer_capability,
+};
+use bakasync::routes::local_range::{self, LocalRangeState};
+use bakasync::ws::Fanout;
+
+const SIZE: usize = 600_000;
+
+fn data() -> Vec<u8> {
+    (0..SIZE).map(|i| (i % 251) as u8).collect()
+}
+
+async fn ready_state() -> (LocalRangeState<MemoryLocalStore>, String, Vec<u8>) {
+    let store = MemoryLocalStore::with_clock(1_000_000);
+    let data = data();
+    store
+        .meta_put(&LocalMediaMeta {
+            id: "m1".to_owned(),
+            room_id: "room-1".to_owned(),
+            owner_user_id: "owner-1".to_owned(),
+            name: "clip.mp4".to_owned(),
+            size_bytes: Some(SIZE as u64),
+            content_type: Some("video/mp4".to_owned()),
+            ready: true,
+            abr: None,
+        })
+        .await
+        .unwrap();
+    for (i, block) in data.chunks(BLOCK_BYTES as usize).enumerate() {
+        store
+            .block_put("m1", i as u64 * BLOCK_BYTES, block)
+            .await
+            .unwrap();
+    }
+    let providers = ProviderTable::default();
+    providers.mark_ready("room-1", "m1", "owner-1", 7);
+    let vt = issue_viewer_capability(&store, "room-1", "u1")
+        .await
+        .unwrap();
+    let state = LocalRangeState {
+        store,
+        fanout: Fanout::new(64),
+        pending: PendingChunks::default(),
+        providers,
+        provider_timeout: Duration::from_secs(5),
+    };
+    (state, vt, data)
+}
+
+async fn get(
+    state: LocalRangeState<MemoryLocalStore>,
+    vt: &str,
+    range: &str,
+) -> (StatusCode, http::HeaderMap, Vec<u8>) {
+    let uri = format!("/api/media/local/m1?vt={vt}&uid=u1");
+    let mut req = Request::builder()
+        .method(Method::GET)
+        .uri(uri)
+        .header("range", range)
+        .body(Body::empty())
+        .unwrap();
+    req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
+        IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7)),
+        4433,
+    )));
+    let response = local_range::router(state).oneshot(req).await.unwrap();
+    let status = response.status();
+    let headers = response.headers().clone();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .to_vec();
+    (status, headers, body)
+}
+
+#[tokio::test]
+async fn huge_range_is_capped_to_one_block() {
+    let max = MAX_SINGLE_READ_BYTES as usize;
+    let size = SIZE as u64;
+
+    let (state, vt, data) = ready_state().await;
+    let (status, headers, body) = get(state, &vt, "bytes=0-599999").await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(headers["content-range"], format!("bytes 0-262143/{size}"));
+    assert_eq!(body.len(), max);
+    assert_eq!(body, data[..max]);
+}
+
+#[tokio::test]
+async fn open_ended_huge_range_is_capped_to_one_block() {
+    let max = MAX_SINGLE_READ_BYTES as usize;
+    let size = SIZE as u64;
+
+    let (state, vt, data) = ready_state().await;
+    let (status, headers, body) = get(state, &vt, "bytes=100-").await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(headers["content-range"], format!("bytes 100-262243/{size}"));
+    assert_eq!(body, data[100..100 + max]);
+}

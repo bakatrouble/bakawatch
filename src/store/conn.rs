@@ -4,8 +4,12 @@
 //! concurrent commands over one connection and reconnects automatically —
 //! that is why no external pool crate is used.
 
+use std::time::Duration;
+
 use redis::AsyncCommands;
 use thiserror::Error;
+
+use super::timeout::with_timeout;
 
 /// TTL for `viewer:{room}:{user}` capability keys (PLAN §4).
 pub const VIEWER_CAPABILITY_TTL_SECS: u64 = 3600;
@@ -25,6 +29,8 @@ pub const YTDLP_LOCK_MIN_TTL_SECS: u64 = 10;
 pub const YTDLP_LOCK_MAX_TTL_SECS: u64 = 30;
 /// TTL for `media:ytdlp:neg:{hash}` failure entries (PLAN §4: 60 s, N02).
 pub const YTDLP_NEG_TTL_SECS: u64 = 60;
+/// Default bound for one Valkey round trip (`VALKEY_OP_TIMEOUT_MS`, SYNC-114).
+pub const DEFAULT_OP_TIMEOUT_MS: u64 = 2000;
 
 /// Errors from the Valkey store layer.
 #[derive(Debug, Error)]
@@ -35,36 +41,61 @@ pub enum StoreError {
     /// The underlying `redis` client or command failed.
     #[error(transparent)]
     Redis(#[from] redis::RedisError),
+    /// Bound exceeded; a timed-out script may still have executed server-side.
+    #[error("valkey operation '{op}' timed out after {timeout_ms}ms")]
+    Timeout { op: &'static str, timeout_ms: u64 },
 }
 
 /// Valkey-backed store. Cheap to clone; shares one managed connection.
 #[derive(Clone, Debug)]
 pub struct Store {
     conn: redis::aio::ConnectionManager,
+    client: Box<redis::Client>,
+    op_timeout: Duration,
 }
 
 impl Store {
-    /// Connect to Valkey at `url`.
-    ///
-    /// The URL must use the `redis://` or `rediss://` scheme (already
-    /// enforced by config validation; re-checked here). `rediss://` uses
-    /// rustls via the `tokio-rustls-comp` feature.
+    async fn run<T>(
+        &self,
+        op: &'static str,
+        key: Option<&str>,
+        fut: impl Future<Output = Result<T, redis::RedisError>>,
+    ) -> Result<T, StoreError> {
+        with_timeout(op, key, self.op_timeout, fut).await
+    }
+
+    fn conn(&self) -> redis::aio::ConnectionManager {
+        self.conn.clone()
+    }
+
+    /// Connect to Valkey at `url` (`redis://`/`rediss://`; re-checked here).
+    /// `rediss://` uses rustls via the `tokio-rustls-comp` feature.
     pub async fn connect(url: &str) -> Result<Self, StoreError> {
+        Self::connect_with_timeout(url, Duration::from_millis(DEFAULT_OP_TIMEOUT_MS)).await
+    }
+
+    /// [`connect`] with an explicit per-operation bound (tests, tight SLOs).
+    pub async fn connect_with_timeout(url: &str, op_timeout: Duration) -> Result<Self, StoreError> {
         if !url.starts_with("redis://") && !url.starts_with("rediss://") {
             return Err(StoreError::InvalidScheme);
         }
         let client = redis::Client::open(url)?;
-        let conn = redis::aio::ConnectionManager::new(client).await?;
+        let conn = redis::aio::ConnectionManager::new(client.clone()).await?;
         // Credentials stay out: only the host is logged; the manager
         // reconnects automatically on drops (no hook) and probes surface it.
         tracing::info!("valkey connected");
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            client: Box::new(client),
+            op_timeout,
+        })
     }
 
     /// Liveness probe: `PING` must return `PONG`.
     pub async fn ping(&self) -> Result<(), StoreError> {
-        let pong: String = redis::cmd("PING")
-            .query_async(&mut self.conn.clone())
+        let mut conn = self.conn();
+        let pong: String = self
+            .run("ping", None, redis::cmd("PING").query_async(&mut conn))
             .await?;
         if pong == "PONG" {
             Ok(())
@@ -76,32 +107,52 @@ impl Store {
         }
     }
 
-    /// Readiness probe for `/api/health` and `/api/ready`: `true` when a
-    /// `PING` round-trip succeeds.
+    /// Publish `payload` on `channel` (fire-and-forget room-state fan-out,
+    /// SYNC-112). Callers log a warning on error but never fail the write.
+    pub async fn publish(&self, channel: &str, payload: &str) -> Result<(), StoreError> {
+        self.run(
+            "publish",
+            Some(channel),
+            self.conn().publish(channel, payload),
+        )
+        .await
+    }
+
+    /// Dedicated pub/sub connection for room-state subscriptions (SYNC-112):
+    /// one per subscribed room; dropping it releases the subscription.
+    /// Separate from the multiplexed [`Store`] command connection because a
+    /// subscribed connection cannot run other commands. No per-operation
+    /// bound here: this only opens the handle — the blocking SUBSCRIBE
+    /// receive loop in `ws::room_cache` is deliberately never timed out.
+    pub async fn state_pubsub(&self) -> Result<redis::aio::PubSub, StoreError> {
+        Ok(self.client.get_async_pubsub().await?)
+    }
+
+    /// Readiness probe for `/api/health` and `/api/ready` (`PING` succeeds).
     pub async fn is_healthy(&self) -> bool {
         self.ping().await.is_ok()
     }
 
     /// Read a string value; `None` when the key is absent.
     pub async fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
-        Ok(self.conn.clone().get(key).await?)
+        self.run("get", Some(key), self.conn().get(key)).await
     }
 
     /// `true` when a `user:{uid}` account row exists (PLAN §4 accounts
     /// schema). Room ownership resolution uses this: an identity with an
     /// account row is a `user`, otherwise `anonymous`.
     pub async fn account_exists(&self, uid: &str) -> Result<bool, StoreError> {
-        Ok(self
-            .conn
-            .clone()
-            .exists(crate::store::keys::user(uid))
-            .await?)
+        let key = crate::store::keys::user(uid);
+        let mut c = self.conn();
+        self.run("account_exists", Some(key.as_str()), c.exists(key.clone()))
+            .await
     }
 
     /// Write a string value with no expiry, for keys that PLAN §4 keeps
     /// without a TTL (rooms, accounts, audit log, index sets).
     pub async fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {
-        Ok(self.conn.clone().set(key, value).await?)
+        self.run("set", Some(key), self.conn().set(key, value))
+            .await
     }
 
     /// Write a string value with a TTL in seconds (`SET EX`), for keys that
@@ -113,7 +164,12 @@ impl Store {
         value: &str,
         ttl_secs: u64,
     ) -> Result<(), StoreError> {
-        Ok(self.conn.clone().set_ex(key, value, ttl_secs).await?)
+        self.run(
+            "set_with_ttl",
+            Some(key),
+            self.conn().set_ex(key, value, ttl_secs),
+        )
+        .await
     }
 
     /// Atomically set a key only when it is absent, with a TTL in seconds
@@ -126,13 +182,14 @@ impl Store {
         value: &str,
         ttl_secs: u64,
     ) -> Result<bool, StoreError> {
-        let set: Option<String> = redis::cmd("SET")
-            .arg(key)
-            .arg(value)
-            .arg("EX")
-            .arg(ttl_secs)
-            .arg("NX")
-            .query_async(&mut self.conn.clone())
+        let mut cmd = redis::cmd("SET");
+        cmd.arg(key).arg(value).arg("EX").arg(ttl_secs).arg("NX");
+        let set: Option<String> = self
+            .run(
+                "set_nx_with_ttl",
+                Some(key),
+                cmd.query_async(&mut self.conn()),
+            )
             .await?;
         Ok(set.is_some())
     }
@@ -140,18 +197,19 @@ impl Store {
     /// Refresh a sliding TTL (`EXPIRE`); returns `true` when the key exists.
     /// Used by the 7 d sliding proxy entries and the yt-dlp lock heartbeat.
     pub async fn touch(&self, key: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        Ok(self.conn.clone().expire(key, ttl_secs as i64).await?)
+        self.run("touch", Some(key), self.conn().expire(key, ttl_secs as i64))
+            .await
     }
 
     /// Remaining TTL in seconds, or `None` when the key has no TTL or is absent.
     pub async fn ttl(&self, key: &str) -> Result<Option<i64>, StoreError> {
-        let secs: i64 = self.conn.clone().ttl(key).await?;
+        let secs: i64 = self.run("ttl", Some(key), self.conn().ttl(key)).await?;
         if secs < 0 { Ok(None) } else { Ok(Some(secs)) }
     }
 
     /// Delete a key; no error when it is already absent.
     pub async fn del(&self, key: &str) -> Result<(), StoreError> {
-        Ok(self.conn.clone().del(key).await?)
+        self.run("del", Some(key), self.conn().del(key)).await
     }
 
     /// Atomically increment a counter, setting the TTL only on creation
@@ -165,13 +223,11 @@ impl Store {
     }
 
     /// Run a Lua script atomically (`EVALSHA` first, plain `EVAL` on
-    /// `NOSCRIPT`) with `KEYS` and `ARGV`.
-    ///
-    /// The first call after a `SCRIPT FLUSH` (or a failover) misses the
-    /// server script cache, falls back to `EVAL` once — which repopulates
-    /// it — and every later call sends only the short SHA. Used for
-    /// multi-key atomic steps such as the slug claim (PLAN §4: one `SET
-    /// NX`-style step that also updates `room:index`).
+    /// `NOSCRIPT`) with `KEYS` and `ARGV`. The first call after a `SCRIPT
+    /// FLUSH` (or failover) falls back to `EVAL` once, repopulating the
+    /// server cache; later calls send only the SHA (slug claim, PLAN §4).
+    /// Shares the per-operation bound; a timed-out script may have executed,
+    /// so the write is unknown — never retried here, CAS resolves conflicts.
     pub async fn eval<RV>(
         &self,
         script: &str,
@@ -181,24 +237,28 @@ impl Store {
     where
         RV: redis::FromRedisValue,
     {
-        eval_on(&mut self.conn.clone(), script, keys, args).await
+        self.run("eval", None, eval_on(&mut self.conn(), script, keys, args))
+            .await
     }
 
     /// Write one field of a HASH key (no TTL). Used for identity hashes
     /// (`room:{id}:identity`, PLAN §4).
     pub async fn hset(&self, key: &str, field: &str, value: &str) -> Result<(), StoreError> {
-        Ok(self.conn.clone().hset(key, field, value).await?)
+        self.run("hset", Some(key), self.conn().hset(key, field, value))
+            .await
     }
 
     /// Read one field of a HASH key; `None` when the key or field is absent.
     pub async fn hget(&self, key: &str, field: &str) -> Result<Option<String>, StoreError> {
-        Ok(self.conn.clone().hget(key, field).await?)
+        self.run("hget", Some(key), self.conn().hget(key, field))
+            .await
     }
 
     /// Read all members of a SET key; empty when the key is absent. Used for
     /// `user:{uid}:identities` (PLAN §4).
     pub async fn smembers(&self, key: &str) -> Result<Vec<String>, StoreError> {
-        Ok(self.conn.clone().smembers(key).await?)
+        self.run("smembers", Some(key), self.conn().smembers(key))
+            .await
     }
 
     /// Batched string reads in one round trip: one Lua step that `GET`s
@@ -232,8 +292,7 @@ impl Store {
     }
 }
 
-/// `true` when `err` is a Valkey `NOSCRIPT` reply: the server does not
-/// have the script SHA (fresh `SCRIPT FLUSH`, failover, first contact).
+/// `NOSCRIPT` after a flush/failover: fall back to plain `EVAL`.
 fn is_noscript(err: &redis::RedisError) -> bool {
     err.kind() == redis::ErrorKind::Server(redis::ServerErrorKind::NoScript)
 }
@@ -250,17 +309,14 @@ fn eval_cmd(name: &str, body: &str, keys: &[&str], args: &[&str]) -> redis::Cmd 
     cmd
 }
 
-/// Run a Lua script: `EVALSHA` with the body's SHA-1 first, falling back
-/// to plain `EVAL` on `NOSCRIPT` (the `EVAL` repopulates the server script
-/// cache, so the next call hits `EVALSHA` again). Generic over the
-/// connection so tests can drive the fallback with a scripted fake;
-/// [`Store::eval`] is the production entry point.
+/// Run a Lua script: `EVALSHA` first, plain `EVAL` on `NOSCRIPT` (which
+/// repopulates the cache). Generic over the connection for scripted fakes.
 pub(crate) async fn eval_on<C, RV>(
     conn: &mut C,
     script: &str,
     keys: &[&str],
     args: &[&str],
-) -> Result<RV, StoreError>
+) -> Result<RV, redis::RedisError>
 where
     C: redis::aio::ConnectionLike,
     RV: redis::FromRedisValue,
@@ -274,7 +330,7 @@ where
         Err(err) if is_noscript(&err) => Ok(eval_cmd("EVAL", script, keys, args)
             .query_async(conn)
             .await?),
-        Err(err) => Err(err.into()),
+        Err(err) => Err(err),
     }
 }
 

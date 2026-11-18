@@ -33,6 +33,7 @@ rand = "=0.10.4"
 rpassword = "=7.5.5"
 base64 = "=0.23.1"
 sha2 = "=0.11.1"
+subtle = "=2.6.1"
 yt-dlp = { version = "=2.10.0", default-features = false, features = ["cache-redis", "hooks", "statistics", "rustls", "hickory-dns"] }
 m3u8-rs = "=6.0.1"
 utoipa = "=6.0.0"

@@ -15,6 +15,7 @@ use base64::Engine as _;
 use rand::RngExt as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq as _;
 
 use crate::store::StoreError;
 
@@ -104,7 +105,11 @@ pub trait ViewerStore: Clone + Send + Sync {
             let Some(mut cap) = self.viewer_get(room_id, user_id).await? else {
                 return Ok(ValidateOutcome::Invalid);
             };
-            if cap.token_hash != hash_viewer_token(vt) {
+            if !bool::from(
+                cap.token_hash
+                    .as_bytes()
+                    .ct_eq(hash_viewer_token(vt).as_bytes()),
+            ) {
                 return Ok(ValidateOutcome::Invalid);
             }
             if cap.bound_ip.is_empty() {
@@ -292,6 +297,28 @@ mod tests {
         db.advance(VIEWER_CAPABILITY_TTL_SECS + 1);
         assert_eq!(
             validate_viewer_capability(&db, "r1", "u1", &vt, "10.0.0.7")
+                .await
+                .unwrap(),
+            ValidateOutcome::Invalid
+        );
+    }
+
+    #[tokio::test]
+    async fn token_hash_comparison_accepts_right_token_and_rejects_wrong() {
+        // The constant-time comparison must still accept the minted token
+        // and reject any other value, including a same-length one.
+        let db = store();
+        let vt = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
+        assert_eq!(
+            validate_viewer_capability(&db, "r1", "u1", &vt, "10.0.0.7")
+                .await
+                .unwrap(),
+            ValidateOutcome::Valid
+        );
+        let same_len = "w".repeat(vt.len());
+        assert_ne!(same_len, vt);
+        assert_eq!(
+            validate_viewer_capability(&db, "r1", "u1", &same_len, "10.0.0.7")
                 .await
                 .unwrap(),
             ValidateOutcome::Invalid

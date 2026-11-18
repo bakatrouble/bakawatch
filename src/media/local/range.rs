@@ -10,6 +10,12 @@
 /// `Cache-Control` max-age for range responses (PLAN §2.2: private, 15 s).
 pub const MAX_AGE_SECS: u64 = 15;
 
+/// One range read serves at most this many bytes (one 256 KiB cache block).
+/// The range route clamps a larger client `Range` to `start..start + MAX`
+/// and answers 206 with the capped `Content-Range`, so a single read never
+/// allocates more than this no matter how much the client asks for.
+pub const MAX_SINGLE_READ_BYTES: u64 = 256 * 1024;
+
 /// Parsed outcome of one `Range` header against a known total size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParsedRange {

@@ -2,8 +2,10 @@
 //!
 //! Mirrors the old `cors-probe.ts`: a synthetic `Origin` request, HEAD+Range
 //! first with a tiny GET-Range fallback, requiring a real ACAO match (`*` or
-//! the exact probe origin). Transport goes through `upstream_client()` so
-//! proxy-only hosts work; results are cached in memory only (60 s TTL).
+//! the exact probe origin). Transport goes through `upstream_buffered_client()`
+//! (buffered probe bodies take the 30 s total timeout on top of the 5 s
+//! connect timeout) so proxy-only hosts work; results are cached in memory
+//! only (60 s TTL).
 //!
 //! Tests inject a fake [`ProbeTransport`]; no network in tests.
 
@@ -13,7 +15,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::config::ServeConfig;
-use crate::media::upstream::upstream_client;
+use crate::media::upstream::upstream_buffered_client;
 
 /// Origin sent on probe requests. The value is arbitrary but fixed so ACAO
 /// matching is deterministic.
@@ -52,8 +54,8 @@ pub struct ProbeResponse {
     pub allow_origin: Option<String>,
 }
 
-/// Fetch one probe request. The real implementation uses `upstream_client()`;
-/// tests use a scripted fake.
+/// Fetch one probe request. The real implementation uses
+/// `upstream_buffered_client()`; tests use a scripted fake.
 pub trait ProbeTransport {
     /// Perform one probe request; `None` on transport failure (timeout, DNS).
     fn fetch(
@@ -63,17 +65,18 @@ pub trait ProbeTransport {
     ) -> impl std::future::Future<Output = Option<ProbeResponse>> + Send;
 }
 
-/// [`ProbeTransport`] over `upstream_client()` (PLAN §1 egress).
+/// [`ProbeTransport`] over `upstream_buffered_client()` (PLAN §1 egress).
 pub struct ReqwestTransport {
     client: reqwest::Client,
 }
 
 impl ReqwestTransport {
-    /// Build from the shared media egress client (proxy env honored by reqwest).
+    /// Build from the shared buffered media egress client (proxy env honored
+    /// by reqwest).
     #[must_use]
     pub fn with_upstream(config: &ServeConfig) -> Self {
         Self {
-            client: upstream_client(config),
+            client: upstream_buffered_client(config),
         }
     }
 }
