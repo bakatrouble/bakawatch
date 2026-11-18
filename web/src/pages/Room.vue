@@ -253,11 +253,16 @@
           roomId: target,
           userId: identity.uid,
           userSecret: identity.secret,
+          username: 'Guest',
           sessionKind: 'room',
         })
       } else {
         selfUid.value = me.userId
-        socket.connect({ roomId: target, sessionKind: 'room' })
+        socket.connect({
+          roomId: target,
+          username: me.username ?? 'Member',
+          sessionKind: 'room',
+        })
       }
     })()
   })
