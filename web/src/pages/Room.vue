@@ -14,7 +14,6 @@
   import RoomPlayer from '../components/RoomPlayer.vue'
   import RoomPresence from '../components/RoomPresence.vue'
   import RoomSettingsDialog from '../components/RoomSettingsDialog.vue'
-  import RoomSidebarRail from '../components/RoomSidebarRail.vue'
   import RoomSidebarTabs from '../components/RoomSidebarTabs.vue'
   import { useJoinPassword } from '../composables/useJoinPassword'
   import { useLocalShare } from '../composables/useLocalShare'
@@ -54,7 +53,7 @@
   const role = ref<RoomRole | null>(null)
   const selfUid = ref<string | null>(null)
   const playerRef = ref<RoomPlayerApi | null>(null)
-  const { sidebarCollapsed, panelOpen, toggleSidebar, expandSidebar } = useSidebarCollapsed()
+  const { sidebarCollapsed, panelOpen, toggleSidebar } = useSidebarCollapsed()
   const panelTab = ref<'playlist' | 'logs'>('playlist')
   const settingsOpen = ref(false)
   const snapshotSeen = ref(false)
@@ -73,11 +72,6 @@
   )
 
   const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator')
-
-  function railTab(tab: 'playlist' | 'logs'): void {
-    panelTab.value = tab
-    expandSidebar()
-  }
 
   function onRoomError(message: WireMessage): void {
     const detail = message.message
@@ -344,16 +338,10 @@
           </p>
         </div>
         <aside
-          class="flex max-h-72 min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width] duration-200 motion-reduce:transition-none lg:max-h-none"
-          :class="sidebarCollapsed ? 'lg:w-12' : 'lg:w-[22rem]'"
+          v-if="!sidebarCollapsed"
+          class="flex max-h-72 min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card lg:max-h-none lg:w-[22rem]"
         >
-          <room-sidebar-rail
-            v-if="sidebarCollapsed"
-            :panel-tab="panelTab"
-            @expand="toggleSidebar"
-            @select-tab="railTab"
-          />
-          <div v-else class="flex min-h-0 flex-1 flex-col gap-2 p-3">
+          <div class="flex min-h-0 flex-1 flex-col gap-2 p-3">
             <room-sidebar-tabs :panel-tab="panelTab" @update:tab="panelTab = $event" />
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <playlist-panel
