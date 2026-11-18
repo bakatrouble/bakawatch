@@ -1,11 +1,14 @@
 // Shared login form: local login + OIDC button. Used by the /login page // and inside AuthModal. On
-success the parent decides what happens next // (page navigates, modal closes); the session refresh
-lives here.
+// success the parent decides what happens next // (page navigates, modal closes); the session
+refresh // lives here. // // Nuxt UI pilot (SYNC-127): this form uses Nuxt UI components (UInput, //
+UButton, UAlert) imported // explicitly from @nuxt/ui. shadcn-vue stays for // everything else; Nuxt
+UI is isolated to AuthModal + // this form (+ UApp).
 <script setup lang="ts">
+  import UAlert from '@nuxt/ui/components/Alert.vue'
+  import UButton from '@nuxt/ui/components/Button.vue'
+  import UInput from '@nuxt/ui/components/Input.vue'
   import * as v from 'valibot'
   import { computed, ref } from 'vue'
-  import { Button as UiButton } from '@/components/ui/button'
-  import { Input as UiInput } from '@/components/ui/input'
   import { api } from '../api'
   import { useLoginMutation } from '../api/mutations'
   import { useSession } from '../composables/useSession'
@@ -59,36 +62,43 @@ lives here.
     <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
       <label class="flex flex-col gap-1.5 text-sm font-medium" :for="usernameId">
         Username
-        <ui-input
-          v-model="username"
-          class="rounded-xl border-border bg-black/40"
-          :id="usernameId"
-          type="text"
-          autocomplete="username"
-        />
+        <u-input v-model="username" :id="usernameId" type="text" autocomplete="username" />
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium" :for="passwordId">
         Password
-        <ui-input
+        <u-input
           v-model="password"
-          class="rounded-xl border-border bg-black/40"
           :id="passwordId"
           type="password"
           autocomplete="current-password"
         />
       </label>
-      <ui-button class="mt-1 w-full" type="submit" :disabled="busy">
+      <u-button class="mt-1 w-full" type="submit" :disabled="busy">
         {{ busy ? 'Logging in…' : 'Log in' }}
-      </ui-button>
+      </u-button>
     </form>
-    <p v-if="error !== ''" class="mt-3 text-center text-sm text-red-400">{{ error }}</p>
+    <u-alert
+      v-if="error !== ''"
+      class="mt-3"
+      color="error"
+      variant="subtle"
+      role="alert"
+      :title="error"
+    />
     <div class="my-4 flex items-center gap-2 text-xs text-muted-foreground">
       <span class="h-px flex-1 bg-border" />
       or
       <span class="h-px flex-1 bg-border" />
     </div>
-    <ui-button class="w-full" variant="secondary" type="button" :disabled="busy" @click="onOidc">
+    <u-button
+      class="w-full"
+      color="neutral"
+      variant="subtle"
+      type="button"
+      :disabled="busy"
+      @click="onOidc"
+    >
       Continue with OIDC
-    </ui-button>
+    </u-button>
   </div>
 </template>

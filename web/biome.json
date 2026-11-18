@@ -7,7 +7,9 @@
       "!src/api/ws-types",
       "!src/api/generated",
       "!src/realtime/generated",
-      "!src/style.css"
+      "!src/style.css",
+      "!auto-imports.d.ts",
+      "!components.d.ts"
     ]
   },
   "formatter": {

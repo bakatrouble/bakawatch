@@ -4,6 +4,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router'
 import './style.css'
+import ui from '@nuxt/ui/vue-plugin'
 import { initBrowserTelemetry } from './telemetry/browser'
 
 initBrowserTelemetry()
@@ -17,5 +18,6 @@ app.use(pinia)
 // plugins needed; the app has no SSR and wants fresh session data.
 app.use(PiniaColada)
 app.use(router)
+app.use(ui)
 
 app.mount('#app')
