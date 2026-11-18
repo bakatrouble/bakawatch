@@ -6,16 +6,40 @@
 //! kills it by PID on drop. Production stays on Valkey; this is a
 //! dev-only stand-in so the store's Lua-script tests run without Docker.
 //!
-//! The binary is found via `KEVY_BIN`, defaulting to `kevy` on `PATH`.
-//! When it is absent (or fails to start) [`KevyServer::try_start`]
-//! returns `None` after printing a SKIP line, so the kevy tests pass
-//! without it instead of failing CI machines that do not install kevy.
+//! The binary is found automatically: `KEVY_BIN` if set, else `kevy` on
+//! `PATH`, else `$CARGO_HOME/bin/kevy` (default `~/.cargo/bin/kevy`, where
+//! `cargo install kevy --version 7.0.0 --locked` puts it). Nothing has to
+//! be started by hand. When no binary is found, or it fails to start,
+//! [`KevyServer::try_start`] returns `None` after printing a SKIP line, so
+//! the kevy tests pass on a machine without kevy.
 
 use std::io::Read as _;
 use std::io::Write as _;
 use std::net::TcpStream;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
+
+/// Locate the kevy binary: `KEVY_BIN`, then `PATH`, then `~/.cargo/bin`.
+fn locate_kevy() -> Option<std::path::PathBuf> {
+    if let Some(explicit) = std::env::var_os("KEVY_BIN") {
+        return Some(std::path::PathBuf::from(explicit));
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            let candidate = dir.join("kevy");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    let cargo_home = std::env::var_os("CARGO_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cargo"))
+        })?;
+    let candidate = cargo_home.join("bin").join("kevy");
+    candidate.is_file().then_some(candidate)
+}
 
 /// A running kevy instance. Killed by PID (never `pkill`) on drop.
 pub struct KevyServer {
@@ -28,7 +52,12 @@ impl KevyServer {
     /// Spawn kevy on a free port, or `None` (with a SKIP notice) when the
     /// binary is missing or does not answer `PING` in time.
     pub fn try_start() -> Option<Self> {
-        let bin = std::env::var("KEVY_BIN").unwrap_or_else(|_| "kevy".to_owned());
+        let Some(bin) = locate_kevy() else {
+            eprintln!(
+                "SKIP kevy test: kevy not found (cargo install kevy --version 7.0.0 --locked)"
+            );
+            return None;
+        };
         let port = free_port()?;
         let dir = std::env::temp_dir().join(format!("kevy-test-{}-{port}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
@@ -46,7 +75,7 @@ impl KevyServer {
         {
             Ok(child) => child,
             Err(err) => {
-                eprintln!("SKIP kevy test: cannot spawn {bin:?}: {err} (set KEVY_BIN)");
+                eprintln!("SKIP kevy test: cannot spawn {bin:?}: {err}");
                 return None;
             }
         };

@@ -33,7 +33,6 @@ async fn kevy_store() -> Option<(support::KevyServer, Store)> {
 
 /// kevy runs the slug claim/release scripts: exactly one of 16 concurrent
 /// claims wins, and release frees the slug for re-claim.
-#[ignore = "needs kevy binary: set KEVY_BIN and run with -- --include-ignored"]
 #[tokio::test]
 async fn kevy_slug_claim_race() {
     use bakasync::realtime::slugs::{
@@ -78,7 +77,6 @@ async fn kevy_slug_claim_race() {
 
 /// kevy runs the CAS script: stale revisions lose with the current record,
 /// fresh ones apply.
-#[ignore = "needs kevy binary: set KEVY_BIN and run with -- --include-ignored"]
 #[tokio::test]
 async fn kevy_room_state_cas() {
     use bakasync::realtime::state::{OwnerKind, create_room_state};
@@ -131,7 +129,6 @@ async fn kevy_room_state_cas() {
 
 /// kevy runs the viewer bind script (`cjson.decode` + `cjson.encode`
 /// round-trip) and the room sweep script.
-#[ignore = "needs kevy binary: set KEVY_BIN and run with -- --include-ignored"]
 #[tokio::test]
 async fn kevy_viewer_bind_and_room_sweep() {
     use bakasync::media::local::viewer::{
@@ -196,7 +193,6 @@ async fn kevy_viewer_bind_and_room_sweep() {
 }
 
 /// kevy runs both throttle scripts (read + increment-with-TTL).
-#[ignore = "needs kevy binary: set KEVY_BIN and run with -- --include-ignored"]
 #[tokio::test]
 async fn kevy_login_throttle() {
     use bakasync::ratelimit::throttle::{
@@ -232,7 +228,6 @@ async fn kevy_login_throttle() {
 
 /// kevy runs the session write/save scripts and the delete script (nested
 /// `cjson.decode`), plus the one-trip revoke sweep.
-#[ignore = "needs kevy binary: set KEVY_BIN and run with -- --include-ignored"]
 #[tokio::test]
 async fn kevy_session_delete_and_revoke() {
     use std::collections::HashMap;
@@ -283,7 +278,6 @@ async fn kevy_session_delete_and_revoke() {
 /// kevy runs both index-sweep scripts (previews + local media with nested
 /// `cjson.decode`); the delete-room flow itself stays Valkey-only pending
 /// kevy validation of the `remove_from_index` script.
-#[ignore = "needs kevy binary: set KEVY_BIN and run with -- --include-ignored"]
 #[tokio::test]
 async fn kevy_take_room_previews_and_media() {
     use bakasync::media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
