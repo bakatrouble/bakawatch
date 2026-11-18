@@ -12,7 +12,8 @@
     "format:check": "biome format .",
     "lint": "biome lint . && eslint .",
     "check": "biome ci . && eslint .",
-    "gen:api": "openapi-ts"
+    "gen:api": "openapi-ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@lucide/vue": "^1.74.0",
@@ -57,6 +58,7 @@
     "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
     "typescript-eslint": "8.73.0",
     "vite": "8.3.8",
+    "vitest": "^5.1.0",
     "vue-eslint-parser": "10.4.2",
     "vue-tsc": "3.3.14"
   },

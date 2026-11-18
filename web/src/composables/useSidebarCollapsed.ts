@@ -3,6 +3,27 @@ import { computed, onMounted, ref } from 'vue'
 
 export const SIDEBAR_STORAGE_KEY = 'bakasync.room.sidebar'
 
+export type SidebarStoredState = 'open' | 'collapsed'
+
+export function serializeSidebarState(collapsed: boolean): SidebarStoredState {
+  return collapsed ? 'collapsed' : 'open'
+}
+
+/**
+ * Pure restore logic: a stored 'open'/'collapsed' value wins; anything else
+ * (absent, corrupt) falls back to the viewport default (collapsed on narrow
+ * screens). Split out so it is unit-testable without window/localStorage.
+ */
+export function resolveSidebarCollapsed(stored: string | null, wideViewport: boolean): boolean {
+  if (stored === 'open') {
+    return false
+  }
+  if (stored === 'collapsed') {
+    return true
+  }
+  return !wideViewport
+}
+
 export function useSidebarCollapsed() {
   const sidebarCollapsed = ref(false)
   const panelOpen = computed(() => !sidebarCollapsed.value)
@@ -11,7 +32,7 @@ export function useSidebarCollapsed() {
     try {
       window.localStorage.setItem(
         SIDEBAR_STORAGE_KEY,
-        sidebarCollapsed.value ? 'collapsed' : 'open',
+        serializeSidebarState(sidebarCollapsed.value),
       )
     } catch {
       // Private mode or blocked storage: keep the in-memory state.
@@ -37,15 +58,10 @@ export function useSidebarCollapsed() {
     } catch {
       stored = null
     }
-    if (stored === 'open') {
-      sidebarCollapsed.value = false
-      return
-    }
-    if (stored === 'collapsed') {
-      sidebarCollapsed.value = true
-      return
-    }
-    sidebarCollapsed.value = !window.matchMedia('(min-width: 1024px)').matches
+    sidebarCollapsed.value = resolveSidebarCollapsed(
+      stored,
+      window.matchMedia('(min-width: 1024px)').matches,
+    )
   })
 
   return { sidebarCollapsed, panelOpen, toggleSidebar, expandSidebar }
