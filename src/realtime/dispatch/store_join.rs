@@ -14,7 +14,8 @@ use serde_json::Value;
 use super::super::admission::{Caller, create_room};
 use super::super::argon::verify_secret_async;
 use super::super::identity::store_identity;
-use super::super::state::{Participant, Role, add_participant};
+use super::super::slugs;
+use super::super::state::{Participant, Role, RoomState, add_participant};
 use super::join::{
     JoinPayload, JoinReject, capabilities_event, check_password, control_event, parse_join_payload,
     rejected_event, resolve_caller,
@@ -101,6 +102,24 @@ pub async fn handle_join_live(
     .await
 }
 
+/// Display name for a joining participant. An explicit username wins. A guest
+/// with none keeps the name it already has in this room, otherwise gets a
+/// random petname (same generator as room slugs). Accounts without a
+/// username get none.
+fn join_username(state: &RoomState, caller: &Caller, requested: Option<&str>) -> Option<String> {
+    if let Some(name) = requested {
+        return Some(name.to_owned());
+    }
+    match caller {
+        Caller::Anonymous { user_id, .. } => state
+            .participants
+            .get(user_id)
+            .and_then(|existing| existing.username.clone())
+            .or_else(|| Some(slugs::generate_random_slug())),
+        Caller::Account { .. } => None,
+    }
+}
+
 /// Verify-or-store the anonymous identity, gate on the room password, add
 /// the participant, persist, and build the success events.
 async fn join_room(
@@ -145,7 +164,7 @@ async fn join_room(
             state.room_security.default_join_role
         };
         let mut participant = Participant::new(role, now_ms);
-        participant.username = payload.username.clone();
+        participant.username = join_username(state, caller, payload.username.as_deref());
         participant.avatar_style = payload.avatar_style.clone();
         add_participant(state, caller.user_id(), participant, now_ms);
         Ok::<Role, JoinReject>(role)
@@ -235,5 +254,57 @@ mod live_tests {
             .del(&keys::room_identity(&room_id))
             .await
             .expect("cleanup identity");
+    }
+}
+
+#[cfg(test)]
+mod username_tests {
+    use super::super::super::state::{OwnerKind, create_room_state};
+    use super::*;
+
+    fn anon(user_id: &str) -> Caller {
+        Caller::Anonymous {
+            user_id: user_id.to_owned(),
+            user_secret: "secret".to_owned(),
+        }
+    }
+
+    #[test]
+    fn explicit_username_is_kept() {
+        let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
+        assert_eq!(
+            join_username(&state, &anon("u1"), Some("mo")).as_deref(),
+            Some("mo")
+        );
+    }
+
+    #[test]
+    fn guest_without_name_gets_petname_slug_shape() {
+        let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
+        let name = join_username(&state, &anon("u1"), None).expect("guest name");
+        assert!(slugs::is_valid_slug(&name), "{name}");
+        assert!(name.chars().count() <= 64);
+    }
+
+    #[test]
+    fn guest_rejoin_keeps_existing_name() {
+        let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
+        let mut participant = Participant::new(Role::Guest, 0);
+        participant.username = Some("kind-brave-otter".to_owned());
+        state.participants.insert("u1".to_owned(), participant);
+        assert_eq!(
+            join_username(&state, &anon("u1"), None).as_deref(),
+            Some("kind-brave-otter")
+        );
+    }
+
+    #[test]
+    fn account_without_name_gets_none() {
+        let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
+        let caller = Caller::Account {
+            user_id: "acc".to_owned(),
+            site_role: super::super::super::admission::SiteRole::User,
+        };
+        assert_eq!(join_username(&state, &caller, None), None);
     }
 }

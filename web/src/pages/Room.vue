@@ -253,7 +253,6 @@
           roomId: target,
           userId: identity.uid,
           userSecret: identity.secret,
-          username: 'Guest',
           sessionKind: 'room',
         })
       } else {
