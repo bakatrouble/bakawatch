@@ -12,7 +12,7 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     Trash2Icon,
   } from '@lucide/vue'
   import UButton from '@nuxt/ui/components/Button.vue'
-  import { type ComponentPublicInstance, computed, nextTick, ref } from 'vue'
+  import { type ComponentPublicInstance, computed, nextTick, ref, watch } from 'vue'
   import { useCopiedFlag } from '../composables/useCopiedFlag'
   import EmbedsPopover from './EmbedsPopover.vue'
 
@@ -42,12 +42,11 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     return props.paused ? 'Paused' : 'Playing'
   })
 
-  // Switches the label and animates the button width from the old size to
-  // the new one (the labels differ in length).
-  function changeCopied(next: boolean): void {
+  // Animates the copy button width from its old size to the size the new
+  // label needs. Runs on every change of `copied`, including the timed revert.
+  watch(copied, () => {
     const el = copyButton.value?.$el as HTMLElement | undefined
     const from = el?.offsetWidth ?? 0
-    setCopied(next)
     void nextTick(() => {
       if (el === undefined || from === 0) {
         return
@@ -72,14 +71,14 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
         { once: true },
       )
     })
-  }
+  })
 
   async function copyRoomLink(): Promise<void> {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/room/${props.slug}`)
-      changeCopied(true)
+      setCopied(true)
     } catch {
-      changeCopied(false)
+      setCopied(false)
     }
   }
 </script>
