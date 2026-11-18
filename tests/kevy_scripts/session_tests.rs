@@ -1,0 +1,231 @@
+/// kevy runs the viewer bind script (`cjson.decode` + `cjson.encode`
+/// round-trip) and the room sweep script.
+#[tokio::test]
+async fn kevy_viewer_bind_and_room_sweep() {
+    use bakasync::media::local::viewer::{
+        ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
+        validate_viewer_capability,
+    };
+    use bakasync::store::keys;
+
+    let Some((_kevy, store)) = kevy_store().await else {
+        return;
+    };
+    let tag = format!("t-viewer-kevy-{}", stamp());
+    let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
+    let vt_a = issue_viewer_capability(&store, &room_a, "u1")
+        .await
+        .expect("issue");
+    let vt_b = issue_viewer_capability(&store, &room_b, "u1")
+        .await
+        .expect("issue");
+
+    assert_eq!(
+        validate_viewer_capability(&store, &room_a, "u1", &vt_a, "10.0.0.7")
+            .await
+            .expect("bind"),
+        ValidateOutcome::Valid
+    );
+    assert_eq!(
+        validate_viewer_capability(&store, &room_a, "u1", &vt_a, "10.0.0.9")
+            .await
+            .expect("rebind"),
+        ValidateOutcome::Invalid
+    );
+    invalidate_room_viewers(&store, &room_a)
+        .await
+        .expect("sweep");
+    assert_eq!(
+        validate_viewer_capability(&store, &room_a, "u1", &vt_a, "10.0.0.7")
+            .await
+            .expect("swept"),
+        ValidateOutcome::Invalid
+    );
+    assert_eq!(
+        validate_viewer_capability(&store, &room_b, "u1", &vt_b, "10.0.0.7")
+            .await
+            .expect("other room"),
+        ValidateOutcome::Valid
+    );
+    assert!(
+        store
+            .smembers(&keys::viewer_room_members(&room_a))
+            .await
+            .expect("index a")
+            .is_empty()
+    );
+    assert_eq!(
+        store
+            .smembers(&keys::viewer_room_members(&room_b))
+            .await
+            .expect("index b"),
+        vec!["u1".to_owned()]
+    );
+}
+
+/// kevy runs both throttle scripts (read + increment-with-TTL).
+#[tokio::test]
+async fn kevy_login_throttle() {
+    use bakasync::ratelimit::throttle::{
+        LOGIN_MAX_FAILS_PER_USER, check_login_throttle, login_throttle_keys, record_login_failure,
+    };
+
+    let Some((_kevy, store)) = kevy_store().await else {
+        return;
+    };
+    let tag = format!("t15-kevy-{}", stamp());
+    let (ip_key, user_key) = login_throttle_keys("203.0.113.9", &tag);
+    store.del(&ip_key).await.unwrap();
+    store.del(&user_key).await.unwrap();
+
+    assert!(
+        check_login_throttle(&store, "203.0.113.9", &tag)
+            .await
+            .unwrap()
+            .allowed
+    );
+    for _ in 0..LOGIN_MAX_FAILS_PER_USER {
+        record_login_failure(&store, "203.0.113.9", &tag)
+            .await
+            .unwrap();
+    }
+    let denied = check_login_throttle(&store, "203.0.113.9", &tag)
+        .await
+        .unwrap();
+    assert!(!denied.allowed, "per-user cap must deny");
+    store.del(&ip_key).await.unwrap();
+    store.del(&user_key).await.unwrap();
+}
+
+/// kevy runs the session write/save scripts and the delete script (nested
+/// `cjson.decode`), plus the one-trip revoke sweep.
+#[tokio::test]
+async fn kevy_session_delete_and_revoke() {
+    use std::collections::HashMap;
+
+    use time::OffsetDateTime;
+    use tower_sessions::SessionStore as _;
+    use tower_sessions::session::{Id, Record};
+
+    use bakasync::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore, user_sessions_key};
+    use bakasync::routes::admin_store::AdminBackend as _;
+
+    let Some((_kevy, store)) = kevy_store().await else {
+        return;
+    };
+    let uid = format!("revoke-kevy-{}", stamp());
+    let vstore = ValkeySessionStore::new(store.clone());
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let mut data = HashMap::new();
+        data.insert("uid".to_owned(), serde_json::Value::String(uid.clone()));
+        let record = Record {
+            id: Id::default(),
+            data,
+            expiry_date: OffsetDateTime::now_utc() + time::Duration::days(SESSION_TTL_DAYS),
+        };
+        vstore.save(&record).await.expect("save");
+        ids.push(record.id);
+    }
+    // One record deletes cleanly through the Lua delete script.
+    vstore.delete(&ids[0]).await.expect("delete");
+    assert!(vstore.load(&ids[0]).await.expect("load").is_none());
+    assert!(vstore.load(&ids[1]).await.expect("load").is_some());
+    // The revoke sweep takes the rest plus the index.
+    assert_eq!(
+        store.revoke_sessions_fast(&uid).await.expect("revoke"),
+        Some(1)
+    );
+    assert!(vstore.load(&ids[1]).await.expect("load").is_none());
+    assert!(
+        store
+            .smembers(&user_sessions_key(&uid))
+            .await
+            .expect("index")
+            .is_empty()
+    );
+}
+
+/// kevy runs both index-sweep scripts (previews + local media with nested
+/// `cjson.decode`); the delete-room flow itself stays Valkey-only pending
+/// kevy validation of the `remove_from_index` script.
+#[tokio::test]
+async fn kevy_take_room_previews_and_media() {
+    use bakasync::media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
+    use bakasync::realtime::delete_store::DeleteStore as _;
+    use bakasync::realtime::playlist_preview::{PreviewRecord, save_preview};
+    use bakasync::store::keys;
+
+    let Some((_kevy, store)) = kevy_store().await else {
+        return;
+    };
+    let tag = format!("t25-kevy-{}", stamp());
+    let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
+
+    for (room, pid) in [(&room_a, "pv-a"), (&room_b, "pv-b")] {
+        save_preview(
+            &store,
+            &PreviewRecord {
+                preview_id: format!("{pid}-{tag}"),
+                room_id: room.clone(),
+                caller_id: "owner-1".to_owned(),
+                entries: vec![],
+                truncated: false,
+            },
+        )
+        .await
+        .expect("save preview");
+    }
+    let swept = store.take_room_previews(&room_a).await.expect("sweep");
+    assert_eq!(swept, vec![format!("pv-a-{tag}")]);
+    assert!(
+        store
+            .smembers(&keys::playlist_room_previews(&room_b))
+            .await
+            .expect("index b")
+            .len()
+            == 1
+    );
+
+    for (room, id) in [
+        (&room_a, format!("m-a-{tag}")),
+        (&room_b, format!("m-b-{tag}")),
+    ] {
+        store
+            .meta_put(&LocalMediaMeta {
+                id: id.clone(),
+                room_id: room.clone(),
+                owner_user_id: "owner-1".to_owned(),
+                name: String::new(),
+                size_bytes: None,
+                content_type: None,
+                ready: true,
+                abr: None,
+            })
+            .await
+            .expect("meta");
+        store.owner_add(room, "owner-1", &id).await.expect("owner");
+        store.block_put(&id, 0, &[1, 2, 3]).await.expect("block");
+    }
+    let swept = store.take_room_media(&room_a).await.expect("sweep");
+    assert_eq!(swept, vec![format!("m-a-{tag}")]);
+    for key in [
+        keys::local_media(&format!("m-a-{tag}")),
+        keys::local_media_blocks(&format!("m-a-{tag}")),
+        keys::local_media_block(&format!("m-a-{tag}"), 0),
+        keys::local_media_room_ids(&room_a),
+    ] {
+        assert!(
+            store.get(&key).await.expect("get").is_none(),
+            "{key} must be gone"
+        );
+    }
+    assert!(
+        store
+            .smembers(&keys::local_media_room_ids(&room_b))
+            .await
+            .expect("index b")
+            .len()
+            == 1
+    );
+}

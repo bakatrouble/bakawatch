@@ -14,7 +14,8 @@ use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_local;
-use crate::realtime::state::now_ms;
+use crate::realtime::state::{RoomState, now_ms};
+use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 
 /// Deliver a parsed chunk to its parked `local-media:read` request. Shared
 /// by the JSON and binary paths so both complete a pending read the same
@@ -193,11 +194,27 @@ pub(super) async fn handle_local_ready(
     true
 }
 
+/// Restamp the parent's playlist item to the HLS master path after an ABR
+/// publish: [`playlist_local::apply_local_ready`] stamped the single-file
+/// range path, but ABR playback serves the master at
+/// `/api/media/local/{id}/hls`. Only item(s) carrying this parent id move;
+/// the single-file path stays for everything else.
+fn restamp_abr_playable(state: &mut RoomState, parent_id: &str) {
+    let hls = format!("/api/media/local/{parent_id}/hls");
+    for item in state.playlist.iter_mut().filter(|item| {
+        item.source_kind == "local_file"
+            && item.extra.get("localMediaId").and_then(Value::as_str) == Some(parent_id)
+    }) {
+        item.playable_url = hls.clone();
+    }
+}
+
 /// Run a C2S `local-media:abr:publish` (L03): validate 1..=8 renditions,
 /// store the ABR record on the parent meta (the sender must be the file
-/// owner: the stored meta or the provider table must name them), bump the
-/// room's structural revision, fan out `room:snapshot`, and reply with
-/// `local-media:ready` for the parent.
+/// owner: the stored meta or the provider table must name them), restamp the
+/// parent playlist item to the HLS master path, bump the room's structural
+/// revision, fan out `room:snapshot`, and reply with `local-media:ready`
+/// for the parent.
 pub(super) async fn handle_abr_publish(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -274,6 +291,7 @@ pub(super) async fn handle_abr_publish(
             };
             room_state.structural_revision = room_state.structural_revision.saturating_add(1);
             room_state.updated_at = now;
+            restamp_abr_playable(room_state, &publish.parent_id);
             state.fanout().publish(FanoutEvent::room(
                 &room,
                 build_snapshot_value(room_state, youtube_iframe_default),
@@ -281,22 +299,26 @@ pub(super) async fn handle_abr_publish(
             guard.commit_fake_write(&room);
         }
         RoomBackend::Live(store) => {
-            let mut room_state = match store.get_room_state(&room).await {
-                Ok(Some(saved)) => saved,
-                Ok(None) => {
+            let parent_id = publish.parent_id.clone();
+            match room_state_update(store, &room, |room_state| {
+                room_state.structural_revision = room_state.structural_revision.saturating_add(1);
+                room_state.updated_at = now;
+                restamp_abr_playable(room_state, &parent_id);
+                Ok::<(), std::convert::Infallible>(())
+            })
+            .await
+            {
+                Ok((saved, ())) => {
+                    state.fanout().publish(FanoutEvent::room(
+                        &room,
+                        build_snapshot_value(&saved, youtube_iframe_default),
+                    ));
+                }
+                Err(RoomStateUpdateError::NotFound) => {
                     return send_values(out_tx, &[error_event("room_not_found", None)]).await;
                 }
                 Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-            };
-            room_state.structural_revision = room_state.structural_revision.saturating_add(1);
-            room_state.updated_at = now;
-            if store.put_room_state(&room_state).await.is_err() {
-                return send_values(out_tx, &[error_event("internal", None)]).await;
             }
-            state.fanout().publish(FanoutEvent::room(
-                &room,
-                build_snapshot_value(&room_state, youtube_iframe_default),
-            ));
         }
         RoomBackend::Disabled => {
             return send_values(out_tx, &[error_event("internal", None)]).await;

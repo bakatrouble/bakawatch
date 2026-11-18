@@ -1,0 +1,139 @@
+//! `GET /api/me/rooms`: rooms owned by the logged-in account (`PLAN.md`
+//! §2.2). Owned means the room state's `owner_id` equals the session
+//! account id with `ownerKind == user`; anonymous-owned rooms are never
+//! listed. Rows are sorted by `createdAt` descending, capped at 200.
+//! Anonymous callers (no session, unknown uid, disabled account) get `401`
+//! with the same `unauthenticated` shape as the admin routes.
+
+#[cfg(test)]
+#[allow(dead_code)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/support/kevy_store.rs"]
+mod kevy_store;
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use serde::Serialize;
+use serde_json::json;
+use tower_sessions::Session;
+
+use super::admin::{err, internal_error};
+use super::admin_store::AdminBackend;
+use crate::auth::caller;
+use crate::realtime::state::OwnerKind;
+use crate::store::Store;
+
+/// Maximum rows returned by `GET /api/me/rooms`.
+pub const MY_ROOMS_MAX: usize = 200;
+
+/// One row of `GET /api/me/rooms`: the owned room projected to the list
+/// shape the web modal depends on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct MyRoomRow {
+    /// Room slug.
+    #[serde(rename = "roomId")]
+    pub room_id: String,
+    /// `ownerUpdatedAt` in unix millis.
+    #[serde(rename = "createdAt")]
+    pub created_at: i64,
+    /// Whether a join password is set.
+    #[serde(rename = "hasPassword")]
+    pub has_password: bool,
+    /// Role newcomers join with (`guest` or `moderator`).
+    #[serde(rename = "defaultJoinRole")]
+    pub default_join_role: String,
+}
+
+/// `GET /api/me/rooms` response body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct MyRoomsResponse {
+    /// Owned rooms, newest first, at most [`MY_ROOMS_MAX`].
+    pub rooms: Vec<MyRoomRow>,
+}
+
+/// Shared handler state: the room backend (reads room states) plus the
+/// account backend (maps the session to an account id).
+#[derive(Debug, Clone)]
+pub struct MyRoomsState<S = Store> {
+    /// Room states and account rows (Valkey in prod, fake in tests).
+    pub backend: S,
+}
+
+impl<S> MyRoomsState<S> {
+    /// Build handler state from a backend.
+    pub fn new(backend: S) -> Self {
+        Self { backend }
+    }
+}
+
+/// `GET /api/me/rooms`. `401` without a logged-in account, `500` on a
+/// backend failure, else `200` with the owned rooms newest-first.
+#[utoipa::path(
+    get,
+    path = "/api/me/rooms",
+    responses(
+        (status = 200, description = "Rooms owned by the logged-in account", body = MyRoomsResponse),
+        (status = 401, description = "No session", body = serde_json::Value),
+        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
+    )
+)]
+pub async fn list_my_rooms<S>(State(state): State<MyRoomsState<S>>, session: Session) -> Response
+where
+    S: AdminBackend + Clone + Send + Sync + 'static,
+{
+    let account = match caller::session_account(&state.backend, &session).await {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return err(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+                "authentication required",
+            );
+        }
+        Err(_) => return internal_error(),
+    };
+    let states = match state.backend.list_owned_room_states(&account.uid).await {
+        Ok(states) => states,
+        Err(_) => return internal_error(),
+    };
+    // `list_owned_room_states` already returns only this account's
+    // user-owned rooms; the filter re-asserts the contract below.
+    let mut rows: Vec<MyRoomRow> = states
+        .into_iter()
+        .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == account.uid)
+        .map(|saved| MyRoomRow {
+            room_id: saved.room_id.clone(),
+            created_at: saved.owner_updated_at,
+            has_password: saved.room_security.join_password_hash.is_some(),
+            default_join_role: serde_json::to_value(saved.room_security.default_join_role)
+                .expect("Role serializes to a string")
+                .as_str()
+                .unwrap_or("guest")
+                .to_owned(),
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        b.created_at
+            .cmp(&a.created_at)
+            .then_with(|| a.room_id.cmp(&b.room_id))
+    });
+    rows.truncate(MY_ROOMS_MAX);
+    (StatusCode::OK, Json(json!({ "rooms": rows }))).into_response()
+}
+
+/// Route for `GET /api/me/rooms`, mounted under the session layer.
+pub fn router<S>(state: MyRoomsState<S>) -> Router
+where
+    S: AdminBackend + Clone + Send + Sync + 'static,
+{
+    Router::new()
+        .route("/api/me/rooms", get(list_my_rooms::<S>))
+        .with_state(state)
+}
+
+#[cfg(test)]
+mod tests;
