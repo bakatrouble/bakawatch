@@ -1,13 +1,11 @@
-// Room video player: videojs-vue VideoPlayer with the HlsVideo adapter // for playlist URLs and the
-default media adapter otherwise. Playback // corrections from the sync engine arrive imperatively
-through // applyActions; local gestures echo out as local-* events unless they // fall inside the
-remote-seek lockout window. Buffering/error state is // exposed for the presence heartbeat, and
-media seek events drive the // live seek-preview emits (active while scrubbing, cleared on release).
+// Room video player: videojs-vue VideoPlayer with the HlsVideo adapter. // Playback corrections
+arrive imperatively through applyActions.
 <script setup lang="ts">
   import { HlsVideo } from 'videojs-vue/media/hls'
   import type { VideoMediaComponent, VideoPlayerHandle } from 'videojs-vue/video/default'
   import { VideoPlayer } from 'videojs-vue/video/default'
   import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
+  import type { CaptionChoice, StreamChoice } from '../player/media-choices'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
   import { extractYouTubeVideoId } from '../player/youtube'
@@ -21,15 +19,22 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     getMediaElement: () => HTMLVideoElement | null
   }
 
-  const props = defineProps<{
-    src: string
-    useHls: boolean
-    playbackRate: number
-    remoteSeeker?: string | null
-    // SYNC-115: effective room flag + original item URL for detection.
-    youtubeIframe?: boolean
-    sourceUrl?: string
-  }>()
+  const props = withDefaults(
+    defineProps<{
+      src: string
+      useHls: boolean
+      playbackRate: number
+      remoteSeeker?: string | null
+      youtubeIframe?: boolean
+      sourceUrl?: string
+      // Viewer media choices (SYNC-96); each picker hides when its list is empty.
+      streams?: StreamChoice[]
+      captions?: CaptionChoice[]
+      streamId?: string | null
+      captionId?: string | null
+    }>(),
+    { streams: () => [], captions: () => [], streamId: null, captionId: null },
+  )
 
   const emit = defineEmits<{
     (e: 'ready'): void
@@ -38,13 +43,12 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     (e: 'local-seek', positionSec: number): void
     (e: 'presence-change'): void
     (e: 'seek-preview', active: boolean, targetMs: number | null): void
+    (e: 'stream-change' | 'caption-change', id: string | null): void
   }>()
 
   const player = ref<VideoPlayerHandle | null>(null)
   const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer')
-  // SYNC-115: IFrame path only when the room asks for it and the item is
-  // a YouTube URL (detected on the original source URL, not the proxied
-  // playable URL). Everything else renders exactly as before.
+  // SYNC-115: IFrame path only for YouTube items (detected on the source URL).
   const youtubeVideoId = computed(() =>
     props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
   )
@@ -65,12 +69,10 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     }
   })
   let suppressUntil = 0
-  // Buffering and error state for the presence heartbeat (plain fields: the
-  // reporter polls them, nothing renders from them here).
+  // Buffering/error state for the presence heartbeat (polled, not rendered).
   let buffering = false
   let mediaError: string | null = null
-  // Live seek-preview (SYNC-95): active emits throttled while scrubbing, a
-  // debounced inactive emit on release so mid-scrub seeks do not flap it.
+  // Live seek-preview: throttled while scrubbing, debounced on release.
   let lastPreviewSentAt = 0
   let seekEndTimer: number | null = null
 
@@ -80,6 +82,16 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   const mediaComponent = computed<VideoMediaComponent | undefined>(() =>
     props.useHls ? (HlsVideo as unknown as VideoMediaComponent) : undefined,
   )
+
+  // In-player pickers (SYNC-96): same choices/callbacks as the removed
+  // below-player selects; plain DOM above the bottom bar (no classic
+  // video.js Player/Component API on VideoPlayerHandle in v10).
+  const hasMediaChoices = computed(() => props.streams.length > 0 || props.captions.length > 0)
+
+  function emitChoice(kind: 'stream-change' | 'caption-change', event: Event): void {
+    const value = (event.target as HTMLSelectElement).value
+    emit(kind, value === '' ? null : value)
+  }
 
   function isSuppressed(): boolean {
     return Date.now() < suppressUntil
@@ -185,7 +197,6 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
   function onMediaError(): void {
     buffering = false
     mediaError = describeError()
-    // Code only: messages can carry URLs or titles.
     logPlayerTransition('error', readTimeSec(), mediaElement()?.error?.code ?? 0)
     emit('presence-change')
   }
@@ -270,7 +281,6 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     return media instanceof HTMLVideoElement ? media : null
   }
 
-  // RoomPlayerApi: delegates to the active child (IFrame or HLS).
   function applyActions(actions: SyncAction[]): void {
     const active = activePlayer.value
     if (!active) {
@@ -354,5 +364,36 @@ media seek events drive the // live seek-preview emits (active while scrubbing, 
     >
       {{ props.remoteSeeker }}
     </p>
+    <div
+      v-if="hasMediaChoices"
+      class="pointer-events-none absolute inset-x-0 bottom-12 flex justify-end px-3"
+    >
+      <div class="pointer-events-auto flex items-center gap-2 rounded-lg bg-black/70 px-2 py-1">
+        <select
+          v-if="props.streams.length > 0"
+          class="max-w-28 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
+          aria-label="stream quality"
+          :value="props.streamId ?? ''"
+          @change="(event) => emitChoice('stream-change', event)"
+        >
+          <option value="" class="text-black">Auto</option>
+          <option v-for="item in props.streams" :key="item.id" :value="item.id" class="text-black">
+            {{ item.label }}
+          </option>
+        </select>
+        <select
+          v-if="props.captions.length > 0"
+          class="max-w-28 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
+          aria-label="caption track"
+          :value="props.captionId ?? ''"
+          @change="(event) => emitChoice('caption-change', event)"
+        >
+          <option value="" class="text-black">Default</option>
+          <option v-for="item in props.captions" :key="item.id" :value="item.id" class="text-black">
+            {{ item.label }}
+          </option>
+        </select>
+      </div>
+    </div>
   </div>
 </template>

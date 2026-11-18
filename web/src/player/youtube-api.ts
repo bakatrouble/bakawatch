@@ -18,6 +18,9 @@ export interface YTPlayer {
   setPlaybackRate(rate: number): void
   getPlaybackRate(): number
   getAvailablePlaybackRates(): number[]
+  getAvailableQualityLevels(): string[]
+  getPlaybackQuality(): string
+  setPlaybackQuality(quality: string): void
   setVolume(volume: number): void
   getVolume(): number
   mute(): void
@@ -203,6 +206,99 @@ export function setCaptionTrack(player: YTPlayer | null, code: string | null): b
   }
   try {
     player.setOption('captions', 'track', code === null ? {} : { languageCode: code })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export interface QualityLevelInfo {
+  id: string
+  label: string
+}
+
+export interface QualitySnapshot {
+  levels: QualityLevelInfo[]
+  selected: string | null
+}
+
+// Playback-quality ids the IFrame API reports, best first. Unknown ids
+// sort last and keep their raw id as the label.
+const QUALITY_RANK = new Map([
+  ['hd2160', 0],
+  ['hd1440', 1],
+  ['hd1080', 2],
+  ['hd720', 3],
+  ['large', 4],
+  ['medium', 5],
+  ['small', 6],
+  ['tiny', 7],
+])
+
+// Human label for a YouTube quality id (`hd1080` → `1080p`).
+export function qualityLabelFor(id: string): string {
+  const match = /^hd(\d+)$/.exec(id)
+  if (match) {
+    return `${match[1]}p`
+  }
+  switch (id) {
+    case 'large':
+      return '480p'
+    case 'medium':
+      return '360p'
+    case 'small':
+      return '240p'
+    case 'tiny':
+      return '144p'
+    case 'highres':
+      return 'High'
+    default:
+      return id
+  }
+}
+
+// Sort quality ids best-first; unknown ids keep input order at the end.
+export function sortQualityIds(ids: string[]): string[] {
+  return [...ids].sort((a, b) => {
+    const rankA = QUALITY_RANK.get(a) ?? QUALITY_RANK.size
+    const rankB = QUALITY_RANK.get(b) ?? QUALITY_RANK.size
+    return rankA - rankB
+  })
+}
+
+// Playback quality via the documented quality API
+// (getAvailableQualityLevels/getPlaybackQuality/setPlaybackQuality).
+// Empty levels when the API offers nothing for the item (audio-only or
+// embed restrictions); the caller hides the quality picker then.
+export function readQualityLevels(player: YTPlayer | null): QualitySnapshot {
+  const empty: QualitySnapshot = { levels: [], selected: null }
+  if (!player) {
+    return empty
+  }
+  try {
+    const raw = player.getAvailableQualityLevels()
+    const levels = (Array.isArray(raw) ? raw : [])
+      .filter((id): id is string => typeof id === 'string' && id !== '')
+      .filter((id) => id !== 'auto')
+    const current = player.getPlaybackQuality()
+    return {
+      levels: sortQualityIds(levels).map((id) => ({ id, label: qualityLabelFor(id) })),
+      selected: typeof current === 'string' && current !== '' ? current : null,
+    }
+  } catch {
+    return empty
+  }
+}
+
+// Pin a quality level, or `null` for automatic (`default` lets YouTube's
+// ABR choose; the API has no callable `auto` value). Local only: YouTube
+// items carry no server stream choices, so no preference is sent.
+export function setQualityLevel(player: YTPlayer | null, id: string | null): boolean {
+  if (!player) {
+    return false
+  }
+  try {
+    player.setPlaybackQuality(id === null ? 'default' : id)
     return true
   } catch {
     return false

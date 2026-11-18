@@ -14,6 +14,7 @@ box; the top strip stays clear for YouTube branding, title and links.
     VolumeX,
   } from '@lucide/vue'
   import { computed, ref, watch } from 'vue'
+  import type { QualityLevelInfo } from '../player/youtube-api'
 
   export interface CaptionTrack {
     code: string
@@ -30,6 +31,8 @@ box; the top strip stays clear for YouTube branding, title and links.
     availableRates: number[]
     captionTracks: CaptionTrack[]
     captionSelected: string | null
+    qualityLevels: QualityLevelInfo[]
+    qualitySelected: string | null
     isFullscreen: boolean
   }>()
 
@@ -42,6 +45,7 @@ box; the top strip stays clear for YouTube branding, title and links.
     (e: 'toggle-mute'): void
     (e: 'rate', rate: number): void
     (e: 'caption', code: string | null): void
+    (e: 'quality', id: string | null): void
     (e: 'toggle-fullscreen'): void
   }>()
 
@@ -65,6 +69,9 @@ box; the top strip stays clear for YouTube branding, title and links.
     () => `${formatTime(scrubValue.value)} / ${formatTime(props.durationSec)}`,
   )
   const captionValue = computed(() => props.captionSelected ?? 'off')
+  // The API reports `auto` (or the pinned level) via getPlaybackQuality;
+  // the Auto option maps back to `default` (ABR) in setQualityLevel.
+  const qualityValue = computed(() => props.qualitySelected ?? 'auto')
 
   function formatTime(sec: number): string {
     if (!Number.isFinite(sec) || sec < 0) {
@@ -110,6 +117,11 @@ box; the top strip stays clear for YouTube branding, title and links.
   function onCaptionSelect(event: Event): void {
     const value = (event.target as HTMLSelectElement).value
     emit('caption', value === 'off' ? null : value)
+  }
+
+  function onQualitySelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value
+    emit('quality', value === 'auto' ? null : value)
   }
 </script>
 
@@ -171,6 +183,24 @@ box; the top strip stays clear for YouTube branding, title and links.
         {{ rate }}x
       </option>
     </select>
+    <span v-if="props.qualityLevels.length > 0" class="flex items-center gap-1">
+      <select
+        class="max-w-24 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
+        aria-label="video quality"
+        :value="qualityValue"
+        @change="onQualitySelect"
+      >
+        <option value="auto" class="text-black">Auto</option>
+        <option
+          v-for="level in props.qualityLevels"
+          :key="level.id"
+          :value="level.id"
+          class="text-black"
+        >
+          {{ level.label }}
+        </option>
+      </select>
+    </span>
     <span class="flex items-center gap-1">
       <captions-off v-if="props.captionSelected === null" class="h-5 w-5 text-white/70" />
       <captions v-else class="h-5 w-5" />

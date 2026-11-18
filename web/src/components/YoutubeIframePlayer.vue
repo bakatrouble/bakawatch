@@ -5,18 +5,16 @@ so // sync logic does not fork. No mouseover/touch handlers: the control bar // 
 interactive layer.
 <script setup lang="ts">
   import { onMounted, onUnmounted, ref, watch } from 'vue'
+  import { useYoutubeMenus } from '../composables/useYoutubeMenus'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
   import { YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from '../player/youtube'
   import {
-    type CaptionTrackInfo,
     loadYouTubeApi,
     readAvailableRates,
-    readCaptions,
     readClock,
     readPlayerState,
     readVolume,
-    setCaptionTrack,
     type YTPlayer,
   } from '../player/youtube-api'
   import { logPlayerTransition } from '../telemetry/events'
@@ -59,8 +57,15 @@ interactive layer.
   const muted = ref(false)
   const rate = ref(1)
   const availableRates = ref<number[]>([0.25, 0.5, 1, 1.5, 2])
-  const captionTracks = ref<CaptionTrackInfo[]>([])
-  const captionSelected = ref<string | null>(null)
+  const {
+    captionTracks,
+    captionSelected,
+    qualityLevels,
+    qualitySelected,
+    refreshMenus,
+    chooseCaption,
+    chooseQuality,
+  } = useYoutubeMenus(() => player)
   const isFullscreen = ref(false)
 
   function applyRoomRate(): void {
@@ -78,6 +83,7 @@ interactive layer.
     if (!player) {
       return
     }
+    refreshMenus()
     const clock = readClock(player)
     if (clock) {
       currentSec.value = clock.timeSec
@@ -99,12 +105,6 @@ interactive layer.
     if (rates) {
       availableRates.value = rates
     }
-  }
-
-  function refreshCaptions(): void {
-    const snapshot = readCaptions(player)
-    captionTracks.value = snapshot.tracks
-    captionSelected.value = snapshot.selected
   }
 
   function onStateChange(data: unknown): void {
@@ -201,12 +201,6 @@ interactive layer.
       pollPlayer()
     } catch {
       // Next poll converges.
-    }
-  }
-
-  function onCaptionChange(code: string | null): void {
-    if (setCaptionTrack(player, code)) {
-      captionSelected.value = code
     }
   }
 
@@ -318,14 +312,14 @@ interactive layer.
             onReady: () => {
               applyRoomRate()
               pollPlayer()
-              refreshCaptions()
+              refreshMenus()
               emit('ready')
             },
             onStateChange: (event) => onStateChange(event.data),
             onPlaybackRateChange: (event) => {
               if (typeof event.data === 'number' && event.data > 0) rate.value = event.data
             },
-            onApiChange: () => refreshCaptions(),
+            onApiChange: () => refreshMenus(),
             onError: (event) => {
               buffering = false
               mediaError =
@@ -383,6 +377,8 @@ interactive layer.
         :available-rates="availableRates"
         :caption-tracks="captionTracks"
         :caption-selected="captionSelected"
+        :quality-levels="qualityLevels"
+        :quality-selected="qualitySelected"
         :is-fullscreen="isFullscreen"
         @play="setPlaying(true)"
         @pause="setPlaying(false)"
@@ -391,7 +387,8 @@ interactive layer.
         @volume="onVolume"
         @toggle-mute="onToggleMute"
         @rate="player?.setPlaybackRate($event)"
-        @caption="onCaptionChange"
+        @caption="chooseCaption"
+        @quality="chooseQuality"
         @toggle-fullscreen="onToggleFullscreen"
       />
     </div>

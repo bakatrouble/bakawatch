@@ -14,7 +14,6 @@
   import RoomPresence from '../components/RoomPresence.vue'
   import RoomSettingsDialog from '../components/RoomSettingsDialog.vue'
   import RoomSidebarRail from '../components/RoomSidebarRail.vue'
-  import ViewerMediaPreferences from '../components/ViewerMediaPreferences.vue'
   import { useJoinPassword } from '../composables/useJoinPassword'
   import { useLocalShare } from '../composables/useLocalShare'
   import {
@@ -321,7 +320,13 @@
               :youtube-iframe="youtubeIframe"
               :source-url="currentItem?.sourceUrl ?? ''"
               :remote-seeker="seekPreviewText"
+              :streams="streams"
+              :captions="captions"
+              :stream-id="preferredStreamId"
+              :caption-id="preferredCaptionId"
               @ready="onPlayerReady"
+              @stream-change="chooseStream"
+              @caption-change="chooseCaption"
               @local-play="sendPlayback('playback:play')"
               @local-pause="sendPlayback('playback:pause')"
               @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
@@ -335,15 +340,6 @@
               {{ currentName }}
             </div>
           </section>
-          <viewer-media-preferences
-            class="shrink-0"
-            :streams="streams"
-            :captions="captions"
-            :stream-id="preferredStreamId"
-            :caption-id="preferredCaptionId"
-            @stream-change="chooseStream"
-            @caption-change="chooseCaption"
-          />
           <p v-if="!canMutate" class="shrink-0 text-xs text-muted-foreground">
             Guests watch along; only owners and moderators control playback.
           </p>
