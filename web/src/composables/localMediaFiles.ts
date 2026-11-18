@@ -257,6 +257,7 @@ function pickViaInput(accept: string, multiple: boolean): Promise<File[]> {
     input.type = 'file'
     input.accept = accept
     input.multiple = multiple
+    input.hidden = true
     const pending: PendingPick = {
       resolve: () => undefined,
       resolveMany: resolve,
