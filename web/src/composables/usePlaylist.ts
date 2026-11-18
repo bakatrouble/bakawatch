@@ -44,6 +44,9 @@ export interface PlaylistSnapshotItem {
   isLive: boolean
   sourceUrl: string
   playableUrl: string
+  // Local-file MIME from the server's flattened `localMimeType` extra
+  // (extensionless range-route URLs need it for the player source type).
+  mimeType: string | null
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -192,6 +195,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
     isLive: record.isLive === true,
     sourceUrl: asString(record.sourceUrl) ?? '',
     playableUrl: asString(record.playableUrl) ?? '',
+    mimeType: asString(record.localMimeType),
   }
 }
 

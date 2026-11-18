@@ -110,6 +110,7 @@
         isLive: item.isLive,
         sourceUrl: '',
         playableUrl: '',
+        mimeType: null,
       })),
     () => roomId.value,
   )
@@ -126,6 +127,7 @@
     presenceUsers,
     seekPreviewText,
     onSnapshot,
+    onCapabilities: onCapabilitiesFeed,
     onControl,
     onPresence,
     onPlayerReady: feedOnPlayerReady,
@@ -183,6 +185,9 @@
     if (room.value) {
       room.value.isOwner = role.value === 'owner'
     }
+    // Keep the viewer capability (viewerToken + uid) for local-file
+    // playback; covers the join mint and viewer:remint rotations.
+    onCapabilitiesFeed(message)
   }
 
   function onClock(message: WireMessage): void {
@@ -316,6 +321,7 @@
               class="h-full min-h-0 w-full"
               :src="playerSrc"
               :use-hls="isHls"
+              :mime-type="currentItem?.mimeType ?? null"
               :playback-rate="roomRate"
               :youtube-iframe="youtubeIframe"
               :source-url="currentItem?.sourceUrl ?? ''"

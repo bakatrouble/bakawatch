@@ -32,8 +32,10 @@ YouTube items. Playback corrections arrive imperatively // through applyActions.
       captions?: CaptionChoice[]
       streamId?: string | null
       captionId?: string | null
+      // MIME type for extensionless local sources; null keeps old behavior.
+      mimeType?: string | null
     }>(),
-    { streams: () => [], captions: () => [], streamId: null, captionId: null },
+    { streams: () => [], captions: () => [], streamId: null, captionId: null, mimeType: null },
   )
 
   const emit = defineEmits<{
@@ -319,6 +321,7 @@ YouTube items. Playback corrections arrive imperatively // through applyActions.
       :captions="props.captions"
       :stream-id="props.streamId"
       :caption-id="props.captionId"
+      :mime-type="props.mimeType"
       class="h-full w-full"
       @ready="onReady"
       @play="onPlay"

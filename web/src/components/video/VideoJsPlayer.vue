@@ -36,8 +36,17 @@ RoomPlayer maps upward.
       captions?: CaptionChoice[]
       streamId?: string | null
       captionId?: string | null
+      // MIME type for extensionless sources (local-file range route);
+      // null leaves source selection exactly as before.
+      mimeType?: string | null
     }>(),
-    { streams: () => [], captions: () => [], streamId: null, captionId: null },
+    {
+      streams: () => [],
+      captions: () => [],
+      streamId: null,
+      captionId: null,
+      mimeType: null,
+    },
   )
 
   const emit = defineEmits<{
@@ -198,8 +207,17 @@ RoomPlayer maps upward.
     }
   }
 
-  function sourceFor(src: string, hls: boolean): { src: string; type?: string } {
-    return hls ? { src, type: 'application/x-mpegURL' } : { src }
+  // Extensionless local sources need an explicit MIME type or the
+  // engine rejects them before any byte loads; HLS keeps its own type.
+  function sourceFor(
+    src: string,
+    hls: boolean,
+    mimeType: string | null,
+  ): { src: string; type?: string } {
+    if (hls) {
+      return { src, type: 'application/x-mpegURL' }
+    }
+    return mimeType ? { src, type: mimeType } : { src }
   }
 
   function play(): void {
@@ -304,7 +322,7 @@ RoomPlayer maps upward.
       playsinline: true,
       playbackRates: [0.5, 1, 1.25, 1.5, 2],
       userActions: { hotkeys: true },
-      sources: [sourceFor(props.src, props.useHls)],
+      sources: [sourceFor(props.src, props.useHls, props.mimeType)],
     }) as EnginePlayer
     player = instance
     instance.on('play', () => emit('play'))
@@ -347,7 +365,7 @@ RoomPlayer maps upward.
         return
       }
       try {
-        player.src(sourceFor(next, props.useHls))
+        player.src(sourceFor(next, props.useHls, props.mimeType))
       } catch {
         // Tech mid-rebuild; the next snapshot retries.
       }

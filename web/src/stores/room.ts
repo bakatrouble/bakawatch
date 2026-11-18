@@ -38,6 +38,34 @@ import {
 
 export type { PresenceUser } from './room-presence'
 
+// Viewer capability for local-file playback (PLAN §2.2): the range route
+// needs ?vt=<viewerToken>&uid=<userId>, both from session:capabilities
+// (minted on join, rotated by viewer:remint). Stored raw, never guessed.
+export interface ViewerCapability {
+  token: string
+  uid: string
+}
+
+export function parseViewerCapability(frame: WireMessage): ViewerCapability | null {
+  const token = typeof frame.viewerToken === 'string' ? frame.viewerToken : null
+  const uid = typeof frame.userId === 'string' ? frame.userId : null
+  return token && token !== '' && uid && uid !== '' ? { token, uid } : null
+}
+
+// Local-file source: append the viewer capability to the stored
+// range-route path. Without a token the player gets '' (never a guess);
+// non-local URLs pass through untouched.
+export function buildLocalSource(path: string, capability: ViewerCapability | null): string | null {
+  if (!path.startsWith('/api/media/local/')) {
+    return path
+  }
+  if (!capability) {
+    return ''
+  }
+  const sep = path.includes('?') ? '&' : '?'
+  return `${path}${sep}vt=${encodeURIComponent(capability.token)}&uid=${encodeURIComponent(capability.uid)}`
+}
+
 // Another viewer's live scrub (SYNC-95): shown as "<name> is seeking to
 // m:ss" until cleared or 5 s after the last update.
 export interface ActiveSeekPreview {
@@ -95,13 +123,22 @@ export const useRoomStore = defineStore('room', () => {
     () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
   )
 
+  // Viewer capability from the latest session:capabilities (join mint
+  // or viewer:remint rotation); cleared on room reset so no token leaks
+  // across rooms.
+  const viewerCapability = ref<ViewerCapability | null>(null)
+
   const currentSrc = computed(() => {
     const item = currentItem.value
     if (!item) {
       return ''
     }
     const playable = item.playableUrl ?? item.sourceUrl
-    return typeof playable === 'string' ? playable : ''
+    if (typeof playable !== 'string' || playable === '') {
+      return ''
+    }
+    const built = buildLocalSource(playable, viewerCapability.value)
+    return typeof built === 'string' ? built : ''
   })
 
   const presenceUsers = computed(() =>
@@ -157,6 +194,7 @@ export const useRoomStore = defineStore('room', () => {
     seekerNames.value = new Map()
     selfUid.value = null
     fallbackItems.value = []
+    viewerCapability.value = null
   }
 
   function clearSeekPreview(): void {
@@ -277,6 +315,16 @@ export const useRoomStore = defineStore('room', () => {
     presenceLines.value = entries.map((entry) => presenceLine(entry, seekerNames.value))
   }
 
+  // session:capabilities carries the viewer capability for local-file
+  // playback (minted on join, rotated by viewer:remint answers). Every
+  // event refreshes it so rotation takes effect immediately.
+  function onCapabilities(message: WireMessage): void {
+    const parsed = parseViewerCapability(unwrapPayload(message))
+    if (parsed) {
+      viewerCapability.value = parsed
+    }
+  }
+
   function onPlayerReady(player: RoomPlayerApi | null): void {
     applyToPlayer(player)
   }
@@ -295,6 +343,7 @@ export const useRoomStore = defineStore('room', () => {
     seekerNames,
     selfUid,
     fallbackItems,
+    viewerCapability,
     panelItems,
     currentItem,
     currentName,
@@ -310,6 +359,7 @@ export const useRoomStore = defineStore('room', () => {
     setSelfUid,
     setFallbackItems,
     onSnapshot,
+    onCapabilities,
     onControl,
     onPresence,
     onPlayerReady,

@@ -58,6 +58,10 @@ export function useRoomFeed(
     store.onPresence(message)
   }
 
+  function onCapabilities(message: Parameters<typeof store.onCapabilities>[0]): void {
+    store.onCapabilities(message)
+  }
+
   function onPlayerReady(): void {
     store.onPlayerReady(getPlayer())
   }
@@ -93,6 +97,7 @@ export function useRoomFeed(
     onSnapshot,
     onControl,
     onPresence,
+    onCapabilities,
     onPlayerReady,
   }
 }
