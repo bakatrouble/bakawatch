@@ -121,6 +121,7 @@
     currentSrc,
     isHls,
     roomRate,
+    playback,
     youtubeIframe,
     presenceUsers,
     seekPreviewText,
@@ -278,6 +279,8 @@
       :can-mutate="canMutate"
       :can-settings="canSettings"
       :panel-open="panelOpen"
+      :paused="playback?.paused ?? null"
+      :media-name="currentItem?.name ?? 'None'"
       @delete-click="openDeleteDialog"
       @settings-click="settingsOpen = true"
       @toggle-panel="toggleSidebar"

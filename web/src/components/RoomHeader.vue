@@ -12,7 +12,7 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     Trash2Icon,
   } from '@lucide/vue'
   import UButton from '@nuxt/ui/components/Button.vue'
-  import { ref } from 'vue'
+  import { computed, ref } from 'vue'
   import EmbedsPopover from './EmbedsPopover.vue'
 
   const props = defineProps<{
@@ -22,6 +22,8 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
     canMutate: boolean
     canSettings: boolean
     panelOpen: boolean
+    paused: boolean | null
+    mediaName: string
   }>()
 
   const emit = defineEmits<{
@@ -31,6 +33,12 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
   }>()
 
   const copied = ref(false)
+  const playbackLabel = computed(() => {
+    if (props.paused === null) {
+      return 'Idle'
+    }
+    return props.paused ? 'Paused' : 'Playing'
+  })
 
   async function copyRoomLink(): Promise<void> {
     try {
@@ -48,14 +56,20 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
       bakasync
     </router-link>
     <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
-    <h1 class="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-      Room {{ props.slug }}
-    </h1>
+    <h1 class="min-w-0 truncate text-sm font-semibold text-foreground">Room {{ props.slug }}</h1>
     <u-button type="button" color="neutral" variant="outline" size="sm" @click="copyRoomLink">
       <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
       <check-icon v-else class="size-3.5" aria-hidden="true" />
       {{ copied ? 'Copied' : 'Copy room link' }}
     </u-button>
+    <div class="flex min-w-0 flex-1 items-center gap-2 text-sm">
+      <span
+        class="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+      >
+        {{ playbackLabel }}
+      </span>
+      <span class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
+    </div>
     <div class="flex items-center gap-1.5">
       <embeds-popover :room-id="props.roomId" :can-mutate="props.canMutate" />
       <u-button
