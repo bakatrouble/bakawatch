@@ -87,9 +87,16 @@ pub fn room_deleted_event(room_id: &str) -> Value {
 /// `updatedAt`) ride along once `participant:update` lands.
 #[must_use]
 pub fn presence_entries(state: &RoomState) -> Vec<Value> {
-    state
-        .participants
-        .keys()
+    // Join order, then id: iterating the participant map alone reorders the
+    // list between batches, which made the viewers strip jump around.
+    let mut ids: Vec<&String> = state.participants.keys().collect();
+    ids.sort_by_key(|id| {
+        (
+            state.participants.get(*id).map_or(0, |p| p.connected_at),
+            id.as_str(),
+        )
+    });
+    ids.into_iter()
         .filter_map(|user_id| super::super::presence::presence_entry(user_id, state))
         .collect()
 }
@@ -143,6 +150,21 @@ mod tests {
         assert_eq!(event["type"], "room:deleted");
         assert_eq!(event["roomId"], "room-9");
         assert_eq!(event["payload"]["roomId"], "room-9");
+    }
+
+    #[test]
+    fn presence_entries_keep_join_order() {
+        use super::super::super::state::{Participant, add_participant};
+        let mut state = sample_state();
+        add_participant(&mut state, "u-late", Participant::new(Role::Guest, 30), 30);
+        add_participant(&mut state, "u-early", Participant::new(Role::Guest, 10), 10);
+        add_participant(&mut state, "u-mid", Participant::new(Role::Guest, 20), 20);
+        let entries = presence_entries(&state);
+        let ids: Vec<String> = entries
+            .iter()
+            .map(|e| e["userId"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        assert_eq!(ids, ["u-early", "u-mid", "u-late"]);
     }
 
     #[test]
