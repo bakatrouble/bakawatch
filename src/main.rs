@@ -53,7 +53,7 @@ async fn run_admin_create(username: String, serve: ServeConfig) {
             std::process::exit(1);
         });
     // `Store::connect` re-checks the scheme; a bad URL is a config error.
-    let store = match bakasync::store::Store::connect_with_timeout(
+    let store = match bakasync::storage::valkey::Store::connect_with_timeout(
         url,
         std::time::Duration::from_millis(serve.valkey_op_timeout_ms),
     )
@@ -118,7 +118,7 @@ async fn run_serve(mut config: ServeConfig) {
     // connect logs and degrades (probes report Valkey down) instead of
     // refusing to start. The URL itself is required (validated above).
     let store = match &config.valkey_url {
-        Some(url) => match bakasync::store::Store::connect_with_timeout(
+        Some(url) => match bakasync::storage::valkey::Store::connect_with_timeout(
             url,
             std::time::Duration::from_millis(config.valkey_op_timeout_ms),
         )

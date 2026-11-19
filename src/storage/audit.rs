@@ -4,7 +4,7 @@
 //! ([`AdminStore::append_audit`](crate::cli::admin::AdminStore)) and reads
 //! pages back with one `LRANGE`. No Lua script is moved or rewritten here.
 
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Durable admin audit records: append entries and list them back paged.
 /// Entries are opaque JSON strings (actor, action, target, time); the list
@@ -33,7 +33,7 @@ pub trait AuditLog: Sync {
 }
 
 impl AuditLog for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
         crate::cli::admin::AdminStore::append_audit(self, entry_json).await
@@ -45,7 +45,7 @@ impl AuditLog for Store {
         let start = (offset as i64).to_string();
         let stop = (offset as i64) + (limit as i64) - 1;
         let stop = stop.to_string();
-        let key = crate::store::keys::audit_admin();
+        let key = crate::storage::valkey::keys::audit_admin();
         self.eval(SCRIPT, &[key], &[start.as_str(), stop.as_str()])
             .await
     }

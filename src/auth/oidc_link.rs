@@ -17,8 +17,8 @@ use super::oidc_identity::{OIDC_IDENTITY_MEMBER, OIDC_PROVIDER, OidcStore};
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
 use super::routes::AuthUser;
 use super::sessions::session_user;
+use crate::storage::valkey::{Store, keys};
 use crate::storage::{AccountRepo, IdentityRepo};
-use crate::store::{Store, keys};
 
 /// Session key for the pending link target. Consumed one-time by the
 /// callback, so a stale marker can never turn a later login into a link.

@@ -270,7 +270,7 @@ async fn room_deleted_sends_message_and_closes() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_join_then_snapshot() {
-    use bakasync::store::Store;
+    use bakasync::storage::valkey::Store;
     use bakasync::ws::RoomBackend;
     use clap::Parser as _;
 
@@ -297,11 +297,11 @@ async fn live_valkey_join_then_snapshot() {
     let room_id = snapshot["roomId"].as_str().expect("room id").to_owned();
 
     store
-        .del(&bakasync::store::keys::room_state(&room_id))
+        .del(&bakasync::storage::valkey::keys::room_state(&room_id))
         .await
         .expect("cleanup state");
     store
-        .del(&bakasync::store::keys::room_identity(&room_id))
+        .del(&bakasync::storage::valkey::keys::room_identity(&room_id))
         .await
         .expect("cleanup identity");
 }

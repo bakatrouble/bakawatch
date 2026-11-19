@@ -32,7 +32,7 @@ fn row_to_account(row: account::Model) -> StoredAccount {
 }
 
 /// Lowercase name from a `user:name:{lower}` claim key (the suffix is
-/// already lowercased by [`keys::user_name`](crate::store::keys::user_name)).
+/// already lowercased by [`keys::user_name`](crate::storage::valkey::keys::user_name)).
 fn lower_from_name_key(name_key: &str) -> String {
     match name_key.strip_prefix("user:name:") {
         Some(lower) => lower.to_owned(),

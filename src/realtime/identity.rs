@@ -26,7 +26,7 @@ use thiserror::Error;
 pub enum IdentityError {
     /// The underlying Valkey command failed.
     #[error(transparent)]
-    Store(#[from] crate::store::StoreError),
+    Store(#[from] crate::storage::valkey::StoreError),
     /// The stored PHC hash did not parse (surfaces only from
     /// [`store_identity`]; [`verify_secret`] maps this to `false`).
     #[error(transparent)]
@@ -75,14 +75,18 @@ pub fn verify_secret(secret: &str, hash: &str) -> bool {
 /// secret never touches Valkey. Hashing runs on the blocking pool via
 /// [`super::argon::hash_secret_async`].
 pub async fn store_identity(
-    store: &crate::store::Store,
+    store: &crate::storage::valkey::Store,
     room_id: &str,
     user_id: &str,
     secret: &str,
 ) -> Result<(), IdentityError> {
     let hash = super::argon::hash_secret_async(secret).await?;
     store
-        .hset(&crate::store::keys::room_identity(room_id), user_id, &hash)
+        .hset(
+            &crate::storage::valkey::keys::room_identity(room_id),
+            user_id,
+            &hash,
+        )
         .await?;
     Ok(())
 }
@@ -94,13 +98,16 @@ pub async fn store_identity(
 /// [`super::argon::verify_secret_async`]; a blocking failure is `Err`
 /// (fail closed), never `Ok(false)`.
 pub async fn verify_identity(
-    store: &crate::store::Store,
+    store: &crate::storage::valkey::Store,
     room_id: &str,
     user_id: &str,
     secret: &str,
 ) -> Result<bool, IdentityError> {
     let stored: Option<String> = store
-        .hget(&crate::store::keys::room_identity(room_id), user_id)
+        .hget(
+            &crate::storage::valkey::keys::room_identity(room_id),
+            user_id,
+        )
         .await?;
     match stored {
         Some(hash) => super::argon::verify_secret_async(secret, &hash).await,
@@ -157,7 +164,7 @@ mod tests {
     async fn live_valkey_identity_roundtrip() {
         let url = std::env::var("VALKEY_TEST_URL")
             .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-        let store = crate::store::Store::connect(&url)
+        let store = crate::storage::valkey::Store::connect(&url)
             .await
             .expect("connect to Valkey");
 
@@ -180,7 +187,7 @@ mod tests {
             .expect("store identity");
 
         let stored: Option<String> = store
-            .hget(&crate::store::keys::room_identity(&room_id), "u1")
+            .hget(&crate::storage::valkey::keys::room_identity(&room_id), "u1")
             .await
             .expect("read back hash");
         let stored = stored.expect("hash present after store");
@@ -206,7 +213,7 @@ mod tests {
         );
 
         store
-            .del(&crate::store::keys::room_identity(&room_id))
+            .del(&crate::storage::valkey::keys::room_identity(&room_id))
             .await
             .expect("cleanup");
     }

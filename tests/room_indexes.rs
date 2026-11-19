@@ -14,7 +14,7 @@ use bakasync::realtime::delete::{DeleteOutcome, delete_room};
 use bakasync::realtime::delete_store::DeleteStore;
 use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
 use bakasync::routes::admin_store::AdminBackend;
-use bakasync::store::keys;
+use bakasync::storage::valkey::keys;
 use support::kevy_store::KevyStore;
 
 /// In-memory [`AdminBackend`] over the index sets; `scans` counts SCAN-loop calls.
@@ -98,7 +98,7 @@ impl AdminBackend for FakeIndexedBackend {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
         let mut uids = self
             .accounts
-            .set_members(bakasync::store::keys::user_index());
+            .set_members(bakasync::storage::valkey::keys::user_index());
         uids.sort();
         let mut rows = Vec::new();
         for uid in uids {
@@ -188,7 +188,7 @@ async fn account_list_comes_from_the_index_without_scan() {
     assert_eq!(
         backend
             .accounts
-            .set_members(bakasync::store::keys::user_index())
+            .set_members(bakasync::storage::valkey::keys::user_index())
             .len(),
         3
     );

@@ -8,7 +8,7 @@
 
 use crate::auth::oidc_identity::OidcStore;
 use crate::auth::oidc_link::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Durable OIDC identity links: find and link/unlink an identity by
 /// `(provider, subject)`, and list the identities linked to a uid. Valkey
@@ -53,7 +53,7 @@ pub trait IdentityRepo: Sync {
 }
 
 impl IdentityRepo for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn find_identity(
         &self,

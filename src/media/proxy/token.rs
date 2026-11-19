@@ -2,13 +2,13 @@
 //!
 //! Tokens are minted by the resolve pipeline (T19) and by the HLS rewrite
 //! (T21) for child playlists. Two Valkey keys back each mint, both with the
-//! 7 d sliding TTL from [`crate::store::conn::MEDIA_PROXY_TTL_SECS`]:
+//! 7 d sliding TTL from [`crate::storage::valkey::conn::MEDIA_PROXY_TTL_SECS`]:
 //! `media:proxy:{token}` (the JSON [`ProxyPayload`]) and
 //! `media:proxy:by-url:{sha256(url)}` (the token, for URL dedupe). Every
 //! successful proxy hit refreshes both expiries, so active streams stay alive.
 //!
 //! [`MemoryTokenStore`] is the fake-clock in-memory backend used by tests;
-//! production implements [`TokenStore`] for [`crate::store::Store`].
+//! production implements [`TokenStore`] for [`crate::storage::valkey::Store`].
 
 use base64::Engine as _;
 use rand::RngExt as _;
@@ -70,8 +70,8 @@ pub enum TokenStoreError {
     Unavailable(String),
 }
 
-impl From<crate::store::StoreError> for TokenStoreError {
-    fn from(err: crate::store::StoreError) -> Self {
+impl From<crate::storage::valkey::StoreError> for TokenStoreError {
+    fn from(err: crate::storage::valkey::StoreError) -> Self {
         Self::Unavailable(err.to_string())
     }
 }

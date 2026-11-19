@@ -26,8 +26,8 @@ use super::token::url_sha256_hex;
 use super::transport::{UpstreamRequest, UpstreamTransport};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
-use crate::store::Store;
-use crate::store::conn::MEDIA_PROXY_TTL_SECS;
+use crate::storage::valkey::Store;
+use crate::storage::valkey::conn::MEDIA_PROXY_TTL_SECS;
 /// Upstream statuses that usually mean signed CDN URLs died (old
 /// `isStaleUpstreamStatus`).
 fn is_stale_upstream_status(status: u16) -> bool {
@@ -59,8 +59,8 @@ pub enum RoomCheckError {
     Store(String),
 }
 
-impl From<crate::store::StoreError> for RoomCheckError {
-    fn from(err: crate::store::StoreError) -> Self {
+impl From<crate::storage::valkey::StoreError> for RoomCheckError {
+    fn from(err: crate::storage::valkey::StoreError) -> Self {
         Self::Store(err.to_string())
     }
 }
@@ -68,7 +68,7 @@ impl From<crate::store::StoreError> for RoomCheckError {
 impl RoomExists for Store {
     async fn room_exists(&self, room_id: &str) -> Result<bool, RoomCheckError> {
         Ok(self
-            .get(&crate::store::keys::room_state(room_id))
+            .get(&crate::storage::valkey::keys::room_state(room_id))
             .await
             .map_err(RoomCheckError::from)?
             .is_some())

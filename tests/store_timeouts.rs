@@ -10,7 +10,7 @@ mod support;
 
 use std::time::Duration;
 
-use bakasync::store::{Store, StoreError, with_timeout};
+use bakasync::storage::valkey::{Store, StoreError, with_timeout};
 
 /// The bound fires against a connection that never answers (blackhole
 /// listener: TCP connects, but no RESP byte ever arrives).

@@ -27,8 +27,8 @@ use super::admin::{err, internal_error};
 use crate::auth::caller;
 use crate::realtime::playlist_thumbnail::item_thumbnail_url;
 use crate::realtime::state::{OwnerKind, RoomState};
+use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, LiveRoomState, RoomRegistry};
-use crate::store::Store;
 
 /// Maximum rows returned by `GET /api/me/rooms`.
 pub const MY_ROOMS_MAX: usize = 200;

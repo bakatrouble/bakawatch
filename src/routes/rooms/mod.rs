@@ -24,8 +24,8 @@ use crate::realtime::admission::Caller;
 use crate::realtime::delete::{self, DeleteError};
 use crate::realtime::delete_store::DeleteStore;
 use crate::realtime::dispatch::s2c::room_deleted_event;
+use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, AuditLog, RoomRegistry};
-use crate::store::Store;
 use crate::ws::{FanoutEvent, WsState};
 
 /// `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their

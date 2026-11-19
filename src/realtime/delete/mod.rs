@@ -30,8 +30,8 @@ use serde_json::json;
 use super::admission::{Caller, SiteRole};
 use super::delete_store::DeleteStore;
 use super::state::{OwnerKind, RoomState};
+use crate::storage::valkey::keys;
 use crate::storage::{AuditLog, RoomRegistry};
-use crate::store::keys;
 
 /// Outcome of [`delete_room`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

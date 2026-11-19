@@ -14,7 +14,7 @@ use crate::realtime::slugs::{self, SlugError};
 use crate::realtime::state::{OwnerKind, RoomState, create_room_state};
 use crate::realtime::store::RoomStoreError;
 use crate::routes::admin_store::AdminBackend;
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Inputs for one [`RoomRegistry::register_room`] call: the room's slug,
 /// owner, permanence, and display name. `now_ms` stamps the fresh record
@@ -215,7 +215,7 @@ pub trait RoomRegistry: Sync {
 }
 
 impl RoomRegistry for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn register_room(
         &self,
@@ -231,7 +231,7 @@ impl RoomRegistry for Store {
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
         let json = serde_json::to_string(&fresh).map_err(|err| {
-            crate::store::StoreError::from(redis::RedisError::from((
+            crate::storage::valkey::StoreError::from(redis::RedisError::from((
                 redis::ErrorKind::Client,
                 "room state",
                 err.to_string(),
@@ -241,7 +241,7 @@ impl RoomRegistry for Store {
             Ok(slug) => match self.get_room_state(&slug).await {
                 Ok(state) => Ok(state.or(Some(fresh))),
                 Err(RoomStoreError::Store(err)) => Err(err),
-                Err(RoomStoreError::Json(_)) => Err(crate::store::StoreError::from(
+                Err(RoomStoreError::Json(_)) => Err(crate::storage::valkey::StoreError::from(
                     redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
                 )),
             },
@@ -254,7 +254,7 @@ impl RoomRegistry for Store {
         match self.get_room_state(slug).await {
             Ok(state) => Ok(state),
             Err(RoomStoreError::Store(err)) => Err(err),
-            Err(RoomStoreError::Json(_)) => Err(crate::store::StoreError::from(
+            Err(RoomStoreError::Json(_)) => Err(crate::storage::valkey::StoreError::from(
                 redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
             )),
         }
@@ -298,10 +298,9 @@ impl RoomRegistry for Store {
             Ok(None) => return Ok(RenameOutcome::NotFound),
             Err(RoomStoreError::Store(err)) => return Err(err),
             Err(RoomStoreError::Json(_)) => {
-                return Err(crate::store::StoreError::from(redis::RedisError::from((
-                    redis::ErrorKind::Client,
-                    "corrupt room state",
-                ))));
+                return Err(crate::storage::valkey::StoreError::from(
+                    redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
+                ));
             }
         };
         if old_slug == new_slug {
@@ -315,7 +314,7 @@ impl RoomRegistry for Store {
         fresh.updated_at = now_ms;
         fresh.revision = fresh.revision.saturating_add(1);
         let json = serde_json::to_string(&fresh).map_err(|err| {
-            crate::store::StoreError::from(redis::RedisError::from((
+            crate::storage::valkey::StoreError::from(redis::RedisError::from((
                 redis::ErrorKind::Client,
                 "room state",
                 err.to_string(),
@@ -381,13 +380,13 @@ impl RoomRegistry for Store {
 }
 
 impl LiveRoomState for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
         match self.get_room_state(slug).await {
             Ok(state) => Ok(state),
             Err(RoomStoreError::Store(err)) => Err(err),
-            Err(RoomStoreError::Json(_)) => Err(crate::store::StoreError::from(
+            Err(RoomStoreError::Json(_)) => Err(crate::storage::valkey::StoreError::from(
                 redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
             )),
         }

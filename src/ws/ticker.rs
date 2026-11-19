@@ -165,7 +165,7 @@ mod tests {
             let payload = crate::realtime::store::state_publish_payload(&stale);
             let _ = guard
                 .bus
-                .send((crate::store::keys::room_state(room), payload));
+                .send((crate::storage::valkey::keys::room_state(room), payload));
         }
         tokio::time::sleep(Duration::from_millis(400)).await;
         assert_eq!(

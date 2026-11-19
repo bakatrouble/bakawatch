@@ -13,7 +13,7 @@
 
 mod support;
 
-use bakasync::store::Store;
+use bakasync::storage::valkey::Store;
 
 fn stamp() -> u128 {
     std::time::SystemTime::now()

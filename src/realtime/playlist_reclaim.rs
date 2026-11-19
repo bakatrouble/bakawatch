@@ -25,7 +25,7 @@ use crate::config::ServeConfig;
 use crate::media::proxy::SystemDns;
 use crate::media::resolve::{ResolveFailure, ResolvedMedia};
 use crate::media::ytdlp::reclaim::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.

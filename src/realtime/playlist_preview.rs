@@ -32,8 +32,8 @@ use crate::media::url_safety::UrlSafetyError;
 use crate::media::url_safety::assert_public_http_url_resolved_with_allowlist;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpError};
-use crate::store::Store;
-use crate::store::keys;
+use crate::storage::valkey::Store;
+use crate::storage::valkey::keys;
 
 /// C2S message type handled here (§2.3).
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
@@ -354,7 +354,7 @@ pub async fn save_preview<S: PreviewStore + Sync>(
         .put_preview(
             keys::playlist_preview(&record.preview_id),
             value,
-            crate::store::PLAYLIST_PREVIEW_TTL_SECS,
+            crate::storage::valkey::PLAYLIST_PREVIEW_TTL_SECS,
             &record.room_id,
             &record.preview_id,
         )

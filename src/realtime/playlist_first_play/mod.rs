@@ -32,7 +32,7 @@ use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::lease::{LeaseBackend, encode_pending_member};
 use crate::media::ytdlp::lock::{fresh_lock_token, lock_heartbeat_ttl_secs};
-use crate::store::keys;
+use crate::storage::valkey::keys;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was
 /// nothing to do, or a store step failed.

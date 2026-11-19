@@ -1,7 +1,7 @@
 //! Fake-store tests for the room-state compare-and-set loop.
 //!
 //! [`room_state_update_with`] is exercised against an in-memory map with the
-//! same semantics as [`Store::cas_room_state`](bakasync::store::Store):
+//! same semantics as [`Store::cas_room_state`](bakasync::storage::valkey::Store):
 //! writes commit only on a revision match, so a concurrent winner forces the
 //! loser to re-read and replay its mutation instead of last-writer-wins.
 

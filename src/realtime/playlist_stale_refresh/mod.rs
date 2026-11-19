@@ -38,7 +38,7 @@ use crate::media::proxy::{ProxyPayload, StaleRefreshHook, TokenStore};
 use crate::media::resolve::{ResolveFailure, ResolvedMedia};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 use crate::ws::{Fanout, FanoutEvent};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale

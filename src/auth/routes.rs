@@ -25,7 +25,7 @@ use crate::config::ServeConfig;
 use crate::ratelimit::throttle::{self, ThrottleStore};
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
 use crate::storage::AccountRepo;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Shared `invalid username or password` error code: identical for unknown
 /// users and wrong passwords.

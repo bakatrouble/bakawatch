@@ -6,7 +6,7 @@ async fn kevy_viewer_bind_and_room_sweep() {
         ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
         validate_viewer_capability,
     };
-    use bakasync::store::keys;
+    use bakasync::storage::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -154,7 +154,7 @@ async fn kevy_take_room_previews_and_media() {
     use bakasync::media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
     use bakasync::realtime::delete_store::DeleteStore as _;
     use bakasync::realtime::playlist_preview::{PreviewRecord, save_preview};
-    use bakasync::store::keys;
+    use bakasync::storage::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;

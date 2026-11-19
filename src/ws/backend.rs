@@ -16,7 +16,7 @@ use crate::realtime::admission::Caller;
 use crate::realtime::dispatch::{FakeStore, handle_join_fake, store_join};
 use crate::realtime::state::RoomState;
 use crate::storage::sql::SqlStore;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Where room joins read and write.
 #[derive(Clone, Debug)]

@@ -277,14 +277,17 @@ mod tests {
         }
 
         async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-            self.accounts
-                .hset(&crate::store::keys::user(uid), "password_hash", hash);
+            self.accounts.hset(
+                &crate::storage::valkey::keys::user(uid),
+                "password_hash",
+                hash,
+            );
             Ok(())
         }
 
         async fn set_display_name(&self, uid: &str, name: Option<&str>) -> Result<(), Self::Error> {
             self.accounts.hset(
-                &crate::store::keys::user(uid),
+                &crate::storage::valkey::keys::user(uid),
                 "displayName",
                 name.unwrap_or(""),
             );

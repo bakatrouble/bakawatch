@@ -17,13 +17,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq as _;
 
-use crate::store::StoreError;
+use crate::storage::valkey::StoreError;
 
 /// Random bytes per viewer token (same size as the proxy tokens, PLAN §3).
 pub const VIEWER_TOKEN_BYTES: usize = 32;
 
 /// TTL for `viewer:{room}:{user}` (PLAN §4: 3600 s).
-pub use crate::store::VIEWER_CAPABILITY_TTL_SECS;
+pub use crate::storage::valkey::VIEWER_CAPABILITY_TTL_SECS;
 
 /// Stored capability: the token hash plus the viewer identity and bound IP.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -48,7 +48,7 @@ async fn kevy_slug_claim_race() {
 async fn kevy_room_state_cas() {
     use bakasync::realtime::state::{OwnerKind, create_room_state};
     use bakasync::realtime::store::CasOutcome;
-    use bakasync::store::keys;
+    use bakasync::storage::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -103,7 +103,7 @@ async fn kevy_room_state_pubsub() {
 
     use bakasync::realtime::state::{OwnerKind, create_room_state};
     use bakasync::realtime::store::{CasOutcome, decode_state_message};
-    use bakasync::store::keys;
+    use bakasync::storage::valkey::keys;
     use futures_util::StreamExt as _;
 
     let Some((_kevy, store)) = kevy_store().await else {

@@ -18,7 +18,7 @@ use bakasync::media::proxy::{
 };
 use bakasync::media::url_safety::AllowList;
 use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
-use bakasync::store::conn::MEDIA_PROXY_TTL_SECS;
+use bakasync::storage::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
 #[derive(Clone, Default)]
 struct FakeDns;

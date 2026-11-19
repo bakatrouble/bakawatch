@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
 use super::lock::{LockBackend, fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs};
-use crate::store::{Store, StoreError, keys};
+use crate::storage::valkey::{Store, StoreError, keys};
 
 /// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
 /// index; the lease key itself is the liveness signal). Shared by

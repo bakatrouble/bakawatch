@@ -303,7 +303,7 @@ async fn unlink_removes_only_the_caller_identity() {
     assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
     assert!(
         store
-            .set_members(&bakasync::store::keys::user_oidc_index("u1"))
+            .set_members(&bakasync::storage::valkey::keys::user_oidc_index("u1"))
             .is_empty()
     );
     assert!(
@@ -320,7 +320,7 @@ async fn unlink_removes_only_the_caller_identity() {
         Some("u2".to_owned())
     );
     assert_eq!(
-        store.set_members(&bakasync::store::keys::user_oidc_index("u2")),
+        store.set_members(&bakasync::storage::valkey::keys::user_oidc_index("u2")),
         vec!["user:identity:oidc:sub-2".to_owned()]
     );
     assert!(

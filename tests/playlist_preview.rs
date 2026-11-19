@@ -144,7 +144,7 @@ async fn preview_round_trips_and_binds_caller_and_room() {
     save_preview(&store, &record).await.unwrap();
 
     // TTL is the §4 900 s, and the room index carries the preview id.
-    let key = bakasync::store::keys::playlist_preview(&record.preview_id);
+    let key = bakasync::storage::valkey::keys::playlist_preview(&record.preview_id);
     assert_eq!(store.ttls.lock().unwrap().get(&key), Some(&900));
     assert_eq!(
         store.rooms.lock().unwrap().get("room-1"),

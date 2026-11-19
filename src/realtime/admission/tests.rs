@@ -6,7 +6,7 @@ use super::*;
 use crate::config::Cli;
 use crate::realtime::slugs;
 use crate::realtime::state::OwnerKind;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 fn test_config(allow_anonymous: bool) -> ServeConfig {
     let mut argv = vec!["bakasync", "--valkey-url", "redis://valkey:6379"];

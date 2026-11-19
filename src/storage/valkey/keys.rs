@@ -1,7 +1,7 @@
 //! Typed Valkey key builders, one per key family in `PLAN.md` §4.
 //!
 //! These are pure functions: they build key strings and perform no I/O.
-//! TTLs from §4 live in [`crate::store`] as associated constants; builders
+//! TTLs from §4 live in [`crate::storage::valkey`] as associated constants; builders
 //! never set expiry themselves.
 
 /// `room:{id}:state` — room JSON, no TTL.

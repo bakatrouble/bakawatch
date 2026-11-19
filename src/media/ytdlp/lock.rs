@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use crate::store::{Store, StoreError, keys};
+use crate::storage::valkey::{Store, StoreError, keys};
 
 /// Poll interval while a waiter watches for the lock or cache to clear
 /// (old `extract-lock.ts` `WAIT_POLL_MS`).

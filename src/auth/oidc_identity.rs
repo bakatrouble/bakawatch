@@ -10,7 +10,7 @@
 //!
 //! [`OidcStore`] extends [`AccountStore`](super::accounts::AccountStore)
 //! (one shared backend error type) and is implemented for
-//! [`Store`](crate::store::Store) (atomic Lua); tests use the in-process test backend.
+//! [`Store`](crate::storage::valkey::Store) (atomic Lua); tests use the in-process test backend.
 
 #[cfg(test)]
 #[allow(dead_code)]
@@ -18,7 +18,7 @@
 #[path = "../../tests/support/kevy_store.rs"]
 mod kevy_store;
 use super::accounts::AccountStore;
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Provider label used in `user:identity:{provider}:{sub}`.
 pub const OIDC_PROVIDER: &str = "oidc";
@@ -108,7 +108,7 @@ impl OidcStore for Store {
         provider: &str,
         sub: &str,
     ) -> Result<Option<String>, Self::Error> {
-        self.get(&crate::store::keys::user_identity(provider, sub))
+        self.get(&crate::storage::valkey::keys::user_identity(provider, sub))
             .await
     }
 
@@ -138,7 +138,7 @@ impl OidcStore for Store {
     }
 
     async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        self.smembers(&crate::store::keys::user_identities(uid))
+        self.smembers(&crate::storage::valkey::keys::user_identities(uid))
             .await
     }
 }

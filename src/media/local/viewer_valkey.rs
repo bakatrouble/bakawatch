@@ -8,7 +8,7 @@
 use super::viewer::{
     ValidateOutcome, ViewerCapability, ViewerError, ViewerStore, hash_viewer_token,
 };
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 impl ViewerStore for Store {
     async fn viewer_get(

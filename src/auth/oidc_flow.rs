@@ -104,7 +104,7 @@ pub async fn take_pending(session: &Session) -> Option<PendingLogin> {
 
 /// Keep only §2.8 username characters, capped at 32 chars (char-boundary
 /// safe). Lower-casing is left to the caller: claims and lookups already
-/// compare case-insensitively via [`crate::store::keys::user_name`].
+/// compare case-insensitively via [`crate::storage::valkey::keys::user_name`].
 fn sanitize_candidate(raw: &str) -> String {
     raw.chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.' || *c == '-')
@@ -203,7 +203,7 @@ where
         };
         let uid = new_uid();
         let (name_key, user_key, identities_key) = account_keys(&username, &uid);
-        let identity_key = crate::store::keys::user_identity(OIDC_PROVIDER, sub);
+        let identity_key = crate::storage::valkey::keys::user_identity(OIDC_PROVIDER, sub);
         match store
             .claim_oidc_account(NewOidcAccount {
                 name_key: &name_key,

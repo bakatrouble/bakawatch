@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use super::lease::LeaseBackend;
 use super::lock::lock_heartbeat_ttl_secs;
-use crate::store::keys;
+use crate::storage::valkey::keys;
 
 /// Item error reason recorded when a resolve is abandoned.
 pub const RESOLVE_ABANDONED: &str = "resolve_abandoned";

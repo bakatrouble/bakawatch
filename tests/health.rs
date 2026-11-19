@@ -171,7 +171,7 @@ async fn ready_reports_200_when_all_good() {
 #[ignore = "needs Valkey at VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 async fn live_valkey_probes_are_200() {
     let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-    let store = bakasync::store::Store::connect(&url)
+    let store = bakasync::storage::valkey::Store::connect(&url)
         .await
         .expect("connect to Valkey");
     let state = HealthState::live(Some(store), bakasync::ws::WsState::new(), None);

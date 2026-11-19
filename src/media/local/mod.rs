@@ -51,7 +51,7 @@ pub use viewer::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::store::keys;
+use crate::storage::valkey::keys;
 
 /// Local media meta (`media:local:{id}`, no TTL, removed with its room).
 /// Mirrors the `local_file` playlist item fields the range route needs.
@@ -90,8 +90,8 @@ pub enum MetaError {
     Unavailable(String),
 }
 
-impl From<crate::store::StoreError> for MetaError {
-    fn from(err: crate::store::StoreError) -> Self {
+impl From<crate::storage::valkey::StoreError> for MetaError {
+    fn from(err: crate::storage::valkey::StoreError) -> Self {
         Self::Unavailable(err.to_string())
     }
 }
@@ -116,7 +116,7 @@ pub trait MediaMetaStore: Clone + Send + Sync {
     ) -> impl Future<Output = Result<(), MetaError>> + Send;
 }
 
-impl MediaMetaStore for crate::store::Store {
+impl MediaMetaStore for crate::storage::valkey::Store {
     async fn meta_get(&self, id: &str) -> Result<Option<LocalMediaMeta>, MetaError> {
         Ok(self
             .get(&keys::local_media(id))

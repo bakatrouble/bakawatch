@@ -12,7 +12,7 @@ use std::fmt::Debug;
 
 use crate::auth::accounts::{self, RegisterOutcome, StoredAccount};
 use crate::auth::local::{effective_password_min, hash_password, validate_username};
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Site role written by this command (`PLAN.md` §2.10).
 pub const SITE_ROLE_ADMIN: &str = "admin";
@@ -254,7 +254,7 @@ async fn append_audit<S: AdminStore>(
 }
 
 impl AdminStore for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
         accounts::find_account_by_name(self, username).await

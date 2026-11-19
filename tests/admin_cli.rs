@@ -264,26 +264,26 @@ async fn live_valkey_admin_create_binary() {
         % 10_000_000_000;
     let username = format!("a06u{stamp:010}");
     let password = "live-admin-pw-123";
-    let store = bakasync::store::Store::connect(&url)
+    let store = bakasync::storage::valkey::Store::connect(&url)
         .await
         .expect("connect to Valkey");
 
-    async fn audit_len(store: &bakasync::store::Store) -> i64 {
+    async fn audit_len(store: &bakasync::storage::valkey::Store) -> i64 {
         store
             .eval(
                 "return redis.call(\"LLEN\", KEYS[1])",
-                &[bakasync::store::keys::audit_admin()],
+                &[bakasync::storage::valkey::keys::audit_admin()],
                 &[],
             )
             .await
             .unwrap()
     }
-    async fn audit_tail(store: &bakasync::store::Store, from: i64) -> Vec<String> {
+    async fn audit_tail(store: &bakasync::storage::valkey::Store, from: i64) -> Vec<String> {
         let from_str = from.to_string();
         store
             .eval(
                 "return redis.call(\"LRANGE\", KEYS[1], ARGV[1], -1)",
-                &[bakasync::store::keys::audit_admin()],
+                &[bakasync::storage::valkey::keys::audit_admin()],
                 &[from_str.as_str()],
             )
             .await
@@ -352,12 +352,15 @@ async fn live_valkey_admin_create_binary() {
     // Cleanup: account keys only (`audit:admin` is an append-only log).
     let uid = row.uid.clone();
     store
-        .del(&bakasync::store::keys::user_name(&username))
+        .del(&bakasync::storage::valkey::keys::user_name(&username))
         .await
         .unwrap();
-    store.del(&bakasync::store::keys::user(&uid)).await.unwrap();
     store
-        .del(&bakasync::store::keys::user_identities(&uid))
+        .del(&bakasync::storage::valkey::keys::user(&uid))
+        .await
+        .unwrap();
+    store
+        .del(&bakasync::storage::valkey::keys::user_identities(&uid))
         .await
         .unwrap();
 }

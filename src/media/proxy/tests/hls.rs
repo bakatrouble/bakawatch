@@ -11,7 +11,7 @@ use crate::media::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
 use crate::media::proxy::store::{MemoryTokenStore, TokenStore};
 use crate::media::proxy::token::{ProxyPayload, TokenStoreError};
 use crate::media::url_safety::AllowList;
-use crate::store::conn::MEDIA_PROXY_TTL_SECS;
+use crate::storage::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
 /// [`MemoryTokenStore`] wrapper counting `token_put` calls, so cache-hit
 /// tests can prove no child is re-minted.

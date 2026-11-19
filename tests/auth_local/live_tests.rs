@@ -9,7 +9,7 @@ async fn live_valkey_register_login_logout() {
     use bakasync::auth::sessions::session_layer;
 
     let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-    let store = bakasync::store::Store::connect(&url)
+    let store = bakasync::storage::valkey::Store::connect(&url)
         .await
         .expect("connect to Valkey");
     let stamp = std::time::SystemTime::now()
@@ -76,9 +76,9 @@ async fn live_valkey_register_login_logout() {
     assert_eq!(body["ok"], serde_json::json!(true));
 
     // Cleanup: account keys plus both session records.
-    let name_key = bakasync::store::keys::user_name(&username);
-    let user_key = bakasync::store::keys::user(&uid);
-    let identities_key = bakasync::store::keys::user_identities(&uid);
+    let name_key = bakasync::storage::valkey::keys::user_name(&username);
+    let user_key = bakasync::storage::valkey::keys::user(&uid);
+    let identities_key = bakasync::storage::valkey::keys::user_identities(&uid);
     store.del(&name_key).await.unwrap();
     store.del(&user_key).await.unwrap();
     store.del(&identities_key).await.unwrap();

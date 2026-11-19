@@ -57,7 +57,7 @@ use transport::ws_handler as upgrade_handler;
 use crate::config::ServeConfig;
 use crate::media::local::relay::{PendingChunks, ProviderTable};
 use crate::realtime::dispatch::router::Router as DispatchRouter;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Capacity of the in-process fan-out broadcast channel.
 pub const FANOUT_CAPACITY: usize = 1024;

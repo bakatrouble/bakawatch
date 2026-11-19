@@ -1,7 +1,7 @@
 //! Production wiring for `GET`/`HEAD /api/media/proxy/{token}` (T20).
 //!
 //! Builds the concrete [`ProxyState`](crate::media::proxy::ProxyState) over
-//! the Valkey [`Store`](crate::store::Store): token backend, room check,
+//! the Valkey [`Store`](crate::storage::valkey::Store): token backend, room check,
 //! no-op stale hook, HLS rewrite, system DNS, and a
 //! manual-redirect transport. Rate layers (IP 240/min, token 120/min) are
 //! installed by [`crate::media::proxy::router`].
@@ -12,7 +12,7 @@ use crate::config::ServeConfig;
 use crate::media::proxy::{ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use crate::media::url_safety::AllowList;
 use crate::realtime::playlist_stale_refresh::StaleRefresh;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 use crate::ws::Fanout;
 
 /// Build the proxy route for a connected store. Fails startup on a

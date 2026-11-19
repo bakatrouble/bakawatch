@@ -39,7 +39,7 @@ pub use entities::{account, audit, identity, room};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use sea_orm_migration::MigratorTrait;
 
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Backend error for [`SqlStore`]: one type serves every trait impl so a
 /// single store value fits all handler states.
@@ -48,7 +48,7 @@ pub enum SqlStoreError {
     /// SeaORM/SQLite failure.
     Db(sea_orm::DbErr),
     /// Inner-Valkey failure (throttle, session index, room-state reads).
-    Valkey(crate::store::StoreError),
+    Valkey(crate::storage::valkey::StoreError),
     /// Room record JSON failure (read or write).
     Json(serde_json::Error),
     /// Bad `DATABASE_URL` (anything but a `sqlite:` or `postgres://` URL).
@@ -87,8 +87,8 @@ impl From<sea_orm::DbErr> for SqlStoreError {
     }
 }
 
-impl From<crate::store::StoreError> for SqlStoreError {
-    fn from(err: crate::store::StoreError) -> Self {
+impl From<crate::storage::valkey::StoreError> for SqlStoreError {
+    fn from(err: crate::storage::valkey::StoreError) -> Self {
         Self::Valkey(err)
     }
 }

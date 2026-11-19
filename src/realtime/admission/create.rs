@@ -9,7 +9,7 @@ use crate::config::ServeConfig;
 use crate::realtime::slugs::{self, SlugError};
 use crate::realtime::state::{RoomState, create_room_state, now_ms};
 use crate::realtime::store::RoomStoreError;
-use crate::store::{Store, StoreError};
+use crate::storage::valkey::{Store, StoreError};
 
 /// A room [`create_room`] produced: freshly claimed (`created: true`) or an
 /// already-claimed room the caller now joins (`created: false`).

@@ -39,8 +39,8 @@ use super::oidc_provider::{
 };
 use super::routes::AuthUser;
 use super::sessions::login_session;
+use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, IdentityRepo};
-use crate::store::Store;
 
 /// Shared handler state: the account/identity backend plus OIDC config.
 #[derive(Debug, Clone)]

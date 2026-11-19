@@ -1,7 +1,7 @@
 //! Store-backed `room:join` flow (`PLAN.md` §2.8, §2.4, T09 follow-up).
 //!
 //! Same decision order as [`super::flow::handle_join_fake`], but against the
-//! Valkey [`Store`](crate::store::Store): admission
+//! Valkey [`Store`](crate::storage::valkey::Store): admission
 //! ([`create_room`](super::admission::create_room) claims the slug
 //! atomically), the anonymous-identity check, the room-password gate,
 //! participant insert, and S2C emission. Fake-store behavior is covered by
@@ -25,8 +25,8 @@ use super::snapshot::build_snapshot_value;
 use crate::config::ServeConfig;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 use crate::storage::sql::SqlStore;
+use crate::storage::valkey::{Store, keys};
 use crate::storage::{RoomRegistration, RoomRegistry};
-use crate::store::{Store, keys};
 
 /// `room:error` for Valkey failures during join (fail-closed).
 fn internal_error() -> Value {
@@ -226,7 +226,7 @@ mod live_tests {
         use super::super::flow::FakeStore;
         use super::*;
         use crate::config::Cli;
-        use crate::store::keys;
+        use crate::storage::valkey::keys;
 
         let url = std::env::var("VALKEY_TEST_URL")
             .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");

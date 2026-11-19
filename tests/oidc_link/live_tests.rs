@@ -4,7 +4,7 @@
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_unlink_uses_reverse_index() {
-    use bakasync::store::{Store, keys};
+    use bakasync::storage::valkey::{Store, keys};
 
     let url = std::env::var("VALKEY_TEST_URL")
         .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");

@@ -2,7 +2,7 @@
 //!
 //! [`TokenStore`] abstracts the `media:proxy:{token}` /
 //! `media:proxy:by-url:{hash}` keys (both 7 d sliding TTL). Production
-//! implements it for [`Store`](crate::store::Store); tests use
+//! implements it for [`Store`](crate::storage::valkey::Store); tests use
 //! [`MemoryTokenStore`], whose fake clock proves sliding refresh without
 //! sleeping or network.
 
@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::token::{ProxyPayload, TokenStoreError};
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 pub trait TokenStore: Clone + Send + Sync {
     /// Load and parse the payload, or `Ok(None)` when absent, expired, or
@@ -60,7 +60,7 @@ pub trait TokenStore: Clone + Send + Sync {
 impl TokenStore for Store {
     async fn token_get(&self, token: &str) -> Result<Option<ProxyPayload>, TokenStoreError> {
         let raw: Option<String> = self
-            .get(&crate::store::keys::media_proxy(token))
+            .get(&crate::storage::valkey::keys::media_proxy(token))
             .await
             .map_err(TokenStoreError::from)?;
         Ok(raw.and_then(|json| serde_json::from_str(&json).ok()))
@@ -74,20 +74,24 @@ impl TokenStore for Store {
     ) -> Result<(), TokenStoreError> {
         let json = serde_json::to_string(payload)
             .map_err(|e| TokenStoreError::Unavailable(e.to_string()))?;
-        self.set_with_ttl(&crate::store::keys::media_proxy(token), &json, ttl_secs)
-            .await
-            .map_err(TokenStoreError::from)
+        self.set_with_ttl(
+            &crate::storage::valkey::keys::media_proxy(token),
+            &json,
+            ttl_secs,
+        )
+        .await
+        .map_err(TokenStoreError::from)
     }
 
     async fn token_refresh(&self, token: &str, ttl_secs: u64) -> Result<(), TokenStoreError> {
-        self.touch(&crate::store::keys::media_proxy(token), ttl_secs)
+        self.touch(&crate::storage::valkey::keys::media_proxy(token), ttl_secs)
             .await
             .map_err(TokenStoreError::from)?;
         Ok(())
     }
 
     async fn by_url_get(&self, url_hash: &str) -> Result<Option<String>, TokenStoreError> {
-        self.get(&crate::store::keys::media_proxy_by_url(url_hash))
+        self.get(&crate::storage::valkey::keys::media_proxy_by_url(url_hash))
             .await
             .map_err(TokenStoreError::from)
     }
@@ -99,7 +103,7 @@ impl TokenStore for Store {
         ttl_secs: u64,
     ) -> Result<(), TokenStoreError> {
         self.set_with_ttl(
-            &crate::store::keys::media_proxy_by_url(url_hash),
+            &crate::storage::valkey::keys::media_proxy_by_url(url_hash),
             token,
             ttl_secs,
         )
@@ -108,9 +112,12 @@ impl TokenStore for Store {
     }
 
     async fn by_url_refresh(&self, url_hash: &str, ttl_secs: u64) -> Result<(), TokenStoreError> {
-        self.touch(&crate::store::keys::media_proxy_by_url(url_hash), ttl_secs)
-            .await
-            .map_err(TokenStoreError::from)?;
+        self.touch(
+            &crate::storage::valkey::keys::media_proxy_by_url(url_hash),
+            ttl_secs,
+        )
+        .await
+        .map_err(TokenStoreError::from)?;
         Ok(())
     }
 }

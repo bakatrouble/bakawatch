@@ -29,7 +29,7 @@ use crate::media::resolve::{ResolveInput, ResolvedMedia, resolve_media_source};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]

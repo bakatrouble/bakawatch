@@ -318,7 +318,7 @@ async fn live_valkey_revoke_keeps_current_session() {
     use bakasync::auth::sessions::{ValkeySessionStore, session_layer};
 
     let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-    let store = bakasync::store::Store::connect(&url)
+    let store = bakasync::storage::valkey::Store::connect(&url)
         .await
         .expect("connect to Valkey");
     let sessions = ValkeySessionStore::new(store.clone());

@@ -3,7 +3,7 @@
 //! Ignored by default: it needs a real Valkey. Run it with, e.g.:
 //! `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test --test store_valkey -- --ignored`
 
-use bakasync::store::{Store, keys};
+use bakasync::storage::valkey::{Store, keys};
 
 /// Exercises connect, ping, plain set/get/del, TTL set, and TTL refresh
 /// against a live Valkey.

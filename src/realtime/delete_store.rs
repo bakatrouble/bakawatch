@@ -10,7 +10,7 @@ use std::fmt::Debug;
 
 use super::identity::verify_secret;
 use super::state::RoomState;
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Store seam for [`super::delete::delete_room`]: batched deletes,
 /// set removals, and the audit append. Implemented for [`Store`]; tests use
@@ -119,17 +119,16 @@ redis.call("DEL", KEYS[1])
 return ids"#;
 
 impl DeleteStore for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, Self::Error> {
         match self.get_room_state(room_id).await {
             Ok(state) => Ok(state),
             Err(crate::realtime::store::RoomStoreError::Store(err)) => Err(err),
             Err(crate::realtime::store::RoomStoreError::Json(_)) => {
-                Err(crate::store::StoreError::from(redis::RedisError::from((
-                    redis::ErrorKind::Client,
-                    "corrupt room state",
-                ))))
+                Err(crate::storage::valkey::StoreError::from(
+                    redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
+                ))
             }
         }
     }

@@ -27,7 +27,7 @@ use crate::config::ServeConfig;
 use crate::media::duration::probe_duration;
 use crate::media::proxy::SystemDns;
 use crate::media::url_safety::AllowList;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Extra key carrying the probed duration, shared with the client
 /// write-back and the resolver stamp.

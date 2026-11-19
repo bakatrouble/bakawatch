@@ -6,7 +6,7 @@
 //! the first claim wins and a duplicate — including a case variation — is
 //! rejected. [`Store`] is used through its existing helpers only
 //! ([`Store::eval`], [`Store::get`], [`Store::hget`]);
-//! nothing in `src/store` is re-implemented here.
+//! nothing in `src/storage/valkey` is re-implemented here.
 
 #[cfg(test)]
 #[allow(dead_code)]
@@ -17,7 +17,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Site role assigned to every account created here (`PLAN.md` §2.10:
 /// the admin role is set by the CLI or an admin, never here).
@@ -99,7 +99,7 @@ pub trait AccountStore: Sync {
     /// Atomically claim `name_key` for `uid` and create the user row plus
     /// the identities entry. Returns [`ClaimOutcome::NameTaken`] when the
     /// name key already exists (including a case variation, since callers
-    /// pass the lowercased [`crate::store::keys::user_name`] key).
+    /// pass the lowercased [`crate::storage::valkey::keys::user_name`] key).
     fn claim_account(
         &self,
         new: NewAccount<'_>,
@@ -117,7 +117,7 @@ pub trait AccountStore: Sync {
 }
 
 impl AccountStore for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
         let n: i64 = self
@@ -150,7 +150,7 @@ impl AccountStore for Store {
     }
 
     async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        let key = crate::store::keys::user(uid);
+        let key = crate::storage::valkey::keys::user(uid);
         let username: Option<String> = self.hget(&key, "username").await?;
         let Some(username) = username else {
             return Ok(None);
@@ -177,9 +177,9 @@ impl AccountStore for Store {
 /// case-insensitive per §2.8.
 pub fn account_keys(username: &str, uid: &str) -> (String, String, String) {
     (
-        crate::store::keys::user_name(username),
-        crate::store::keys::user(uid),
-        crate::store::keys::user_identities(uid),
+        crate::storage::valkey::keys::user_name(username),
+        crate::storage::valkey::keys::user(uid),
+        crate::storage::valkey::keys::user_identities(uid),
     )
 }
 
@@ -289,7 +289,7 @@ pub async fn find_account_by_name<S: AccountStore>(
     username: &str,
 ) -> Result<Option<StoredAccount>, S::Error> {
     let Some(uid) = store
-        .lookup_uid(&crate::store::keys::user_name(username))
+        .lookup_uid(&crate::storage::valkey::keys::user_name(username))
         .await?
     else {
         return Ok(None);

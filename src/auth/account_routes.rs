@@ -27,7 +27,7 @@ use super::routes::AuthConfig;
 use super::sessions::user_sessions_key;
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
 use crate::storage::AccountRepo;
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// `POST /api/account/password` request body (camelCase, §2.10).
 #[derive(Debug, Deserialize, utoipa::ToSchema)]

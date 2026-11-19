@@ -21,7 +21,7 @@ use bakasync::auth::routes::{AuthState, router as auth_router};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
 use bakasync::config::Cli;
 use bakasync::routes::rooms::{RoomsState, router as rooms_router};
-use bakasync::store::{Store, keys};
+use bakasync::storage::valkey::{Store, keys};
 use bakasync::ws::{RoomBackend, WsState};
 
 /// Real socket stream type for the scenario files.

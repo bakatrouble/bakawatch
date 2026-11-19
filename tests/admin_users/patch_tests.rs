@@ -133,7 +133,7 @@ async fn no_op_patch_writes_no_audit() {
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
     use bakasync::routes::admin_store::AdminBackend as _;
-    use bakasync::store::Store;
+    use bakasync::storage::valkey::Store;
 
     let url = std::env::var("VALKEY_TEST_URL")
         .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
@@ -161,8 +161,8 @@ async fn live_valkey_admin_list_and_disable() {
         .await
         .expect("enable");
     // Cleanup: remove the name claim and the row.
-    let name_key = bakasync::store::keys::user_name(&name);
-    let user_key = bakasync::store::keys::user(&uid);
+    let name_key = bakasync::storage::valkey::keys::user_name(&name);
+    let user_key = bakasync::storage::valkey::keys::user(&uid);
     store.del(&name_key).await.expect("cleanup name");
     store.del(&user_key).await.expect("cleanup row");
 }

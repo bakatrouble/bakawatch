@@ -14,7 +14,7 @@ use bakasync::realtime::identity::hash_secret;
 use bakasync::realtime::state::{OwnerKind, create_room_state};
 use bakasync::routes::admin_store::AdminBackend;
 use bakasync::routes::rooms::{RoomsState, router};
-use bakasync::store::keys;
+use bakasync::storage::valkey::keys;
 
 mod support;
 

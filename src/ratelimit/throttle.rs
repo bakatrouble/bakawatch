@@ -8,7 +8,7 @@
 //! creation, so failures never extend the window). On any store error the
 //! caller must deny: an unreadable store cannot enforce quotas (fail-closed).
 
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Window for `auth:fail:ip:{ip}` / `auth:fail:user:{name}` counters.
 pub const LOGIN_FAIL_WINDOW_SECS: u64 = 900;
@@ -108,7 +108,7 @@ pub trait ThrottleStore: Sync {
 }
 
 impl ThrottleStore for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn fail_count(&self, key: &str) -> Result<u64, Self::Error> {
         Ok(self
@@ -171,8 +171,8 @@ return {n1, n2}"#;
 /// so throttling stays case-insensitive per §2.8.
 pub fn login_throttle_keys(client_ip: &str, username: &str) -> (String, String) {
     (
-        crate::store::keys::auth_fail_ip(client_ip),
-        crate::store::keys::auth_fail_user(&username.to_lowercase()),
+        crate::storage::valkey::keys::auth_fail_ip(client_ip),
+        crate::storage::valkey::keys::auth_fail_user(&username.to_lowercase()),
     )
 }
 

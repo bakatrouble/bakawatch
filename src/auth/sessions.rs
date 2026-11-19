@@ -20,7 +20,7 @@ use tower_sessions::{
     session_store,
 };
 
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
@@ -296,10 +296,13 @@ mod tests {
     #[test]
     fn user_sessions_key_shape() {
         assert_eq!(user_sessions_key("u1"), "user:u1:sessions");
-        assert_ne!(user_sessions_key("u1"), crate::store::keys::user("u1"));
         assert_ne!(
             user_sessions_key("u1"),
-            crate::store::keys::user_identities("u1")
+            crate::storage::valkey::keys::user("u1")
+        );
+        assert_ne!(
+            user_sessions_key("u1"),
+            crate::storage::valkey::keys::user_identities("u1")
         );
     }
 

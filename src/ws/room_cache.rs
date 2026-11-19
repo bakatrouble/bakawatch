@@ -20,7 +20,7 @@ use super::{RoomBackend, WsState};
 use crate::realtime::dispatch::FakeStore;
 use crate::realtime::state::RoomState;
 use crate::realtime::store::decode_state_message;
-use crate::store::keys;
+use crate::storage::valkey::keys;
 
 /// Latest known room state per active room, plus each room's subscriber.
 #[derive(Clone, Debug, Default)]
@@ -322,7 +322,7 @@ mod tests {
     #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_state_pubsub_updates_cache() {
-        use crate::store::Store;
+        use crate::storage::valkey::Store;
 
         let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
         let store = Store::connect(&url).await.expect("connect to Valkey");

@@ -5,7 +5,7 @@ use crate::media::proxy::store::{MemoryTokenStore, TokenStore};
 use crate::media::proxy::token::{MintError, MintMeta, url_sha256_hex};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
-use crate::store::conn::MEDIA_PROXY_TTL_SECS;
+use crate::storage::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
 struct FakeDns;
 

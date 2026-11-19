@@ -3,11 +3,11 @@
 //! Blocks live at `media:local:block:{id}:{start}` with a 1 h TTL; the set
 //! `media:local:blocks:{id}` tracks which starts exist (room deletion scans
 //! both families). Binary bytes travel base64-encoded so the cache only needs
-//! the string [`Store`](crate::store::Store) API — no new store methods.
+//! the string [`Store`](crate::storage::valkey::Store) API — no new store methods.
 
 use base64::Engine as _;
 
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Block size (PLAN §2.6: 256 KiB).
 pub const BLOCK_BYTES: u64 = 262_144;
@@ -20,8 +20,8 @@ pub enum BlockError {
     Unavailable(String),
 }
 
-impl From<crate::store::StoreError> for BlockError {
-    fn from(err: crate::store::StoreError) -> Self {
+impl From<crate::storage::valkey::StoreError> for BlockError {
+    fn from(err: crate::storage::valkey::StoreError) -> Self {
         Self::Unavailable(err.to_string())
     }
 }
@@ -61,7 +61,7 @@ impl BlockCache for Store {
         self.set_with_ttl(
             &keys::local_media_block(media_id, start),
             &encoded,
-            crate::store::LOCAL_BLOCK_TTL_SECS,
+            crate::storage::valkey::LOCAL_BLOCK_TTL_SECS,
         )
         .await?;
         const SADD: &str = r#"return redis.call('SADD', KEYS[1], ARGV[1])"#;

@@ -39,7 +39,7 @@ pub struct LocalRangeState<S> {
     pub provider_timeout: Duration,
 }
 
-impl LocalRangeState<crate::store::Store> {
+impl LocalRangeState<crate::storage::valkey::Store> {
     /// Production state from shared WS state. `None` without a store.
     #[must_use]
     pub fn live(ws: &WsState) -> Option<Self> {

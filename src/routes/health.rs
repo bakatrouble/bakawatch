@@ -33,7 +33,7 @@ use serde_json::{Value, json};
 
 use crate::media::ytdlp::{YtDlp, YtDlpMetrics};
 use crate::ratelimit::RateLimitMetrics;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 use crate::ws::WsState;
 
 /// Boxed Valkey ping future (owned data only, so handlers stay `'static`).

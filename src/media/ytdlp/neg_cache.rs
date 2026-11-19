@@ -14,7 +14,7 @@ mod kevy_store;
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
-use crate::store::{Store, YTDLP_NEG_TTL_SECS, keys};
+use crate::storage::valkey::{Store, YTDLP_NEG_TTL_SECS, keys};
 
 /// Failures from [`fetch_with_neg_cache`].
 #[derive(Debug)]
@@ -56,7 +56,7 @@ pub trait NegCacheBackend: Sync {
 }
 
 impl NegCacheBackend for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn read_failure(&self, hash: &str) -> Result<Option<String>, Self::Error> {
         self.get(&keys::ytdlp_neg(hash)).await

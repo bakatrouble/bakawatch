@@ -1,7 +1,7 @@
 //! Room-state persistence on top of the Valkey [`Store`].
 //!
 //! [`Store::get_room_state`] reads `room:{id}:state` (key from
-//! [`crate::store::keys`]); [`Store::put_room_state`] writes the whole JSON
+//! [`crate::storage::valkey::keys`]); [`Store::put_room_state`] writes the whole JSON
 //! with one `SET` — atomic, no TTL, per `PLAN.md` §4. Concurrent writers must
 //! use [`room_state_update`] instead: it fences the read-modify-write with the
 //! [`ROOM_STATE_CAS_SCRIPT`] compare-and-set on [`RoomState::revision`],
@@ -15,7 +15,7 @@ use thiserror::Error;
 
 use super::ownership::OwnerKindResolver;
 use super::state::{OwnerKind, RoomState};
-use crate::store::{Store, StoreError, keys};
+use crate::storage::valkey::{Store, StoreError, keys};
 
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —

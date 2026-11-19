@@ -20,7 +20,7 @@ use crate::auth::accounts::{AccountStore, SITE_ROLE_USER, StoredAccount};
 use crate::auth::oidc_identity::OidcStore;
 use crate::auth::sessions::user_sessions_key;
 use crate::realtime::state::RoomState;
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Account reads and writes the admin endpoints need. Implemented for
 /// [`Store`] (Valkey); tests use a wrapper around

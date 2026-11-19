@@ -18,7 +18,7 @@ use crate::config::ServeConfig;
 use crate::media::proxy::SystemDns;
 use crate::media::thumbnail::{ThumbnailCache, generate_thumbnail, thumbnail_key, thumbnail_url};
 use crate::media::url_safety::AllowList;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// Extra key carrying the served thumbnail on a playlist item. The snapshot
 /// serializes `extra` flattened, so this surfaces as `thumbnailUrl` with no

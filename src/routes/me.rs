@@ -20,7 +20,7 @@ use crate::auth::caller;
 use crate::auth::oidc_identity::OidcStore;
 use crate::config::ServeConfig;
 use crate::storage::AccountRepo;
-use crate::store::Store;
+use crate::storage::valkey::Store;
 
 /// The logged-in user block of the response.
 #[derive(Debug, Serialize, PartialEq, Eq, utoipa::ToSchema)]

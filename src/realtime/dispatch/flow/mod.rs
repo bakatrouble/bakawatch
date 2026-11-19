@@ -6,7 +6,7 @@
 //! path against Valkey swaps the store for
 //! [`crate::realtime::admission::create_room`] plus
 //! [`crate::realtime::identity`] and persists with
-//! [`crate::store::Store`]; the decision order here mirrors it.
+//! [`crate::storage::valkey::Store`]; the decision order here mirrors it.
 
 use std::collections::HashMap;
 
@@ -66,7 +66,7 @@ impl FakeStore {
         };
         state.revision = state.revision.saturating_add(1);
         let payload = super::super::store::state_publish_payload(state);
-        let channel = crate::store::keys::room_state(room_id);
+        let channel = crate::storage::valkey::keys::room_state(room_id);
         let _ = self.bus.send((channel, payload));
     }
 

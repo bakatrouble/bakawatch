@@ -10,7 +10,7 @@
 use crate::auth::accounts::{
     AccountStore, RegisterOutcome, StoredAccount, find_account_by_name, register_account,
 };
-use crate::store::{Store, keys};
+use crate::storage::valkey::{Store, keys};
 
 /// Durable account rows: create (case-insensitive unique), find by username
 /// and by uid, disable, and read/write the password hash. Valkey-free: the
@@ -79,7 +79,7 @@ pub trait AccountRepo: Sync {
 }
 
 impl AccountRepo for Store {
-    type Error = crate::store::StoreError;
+    type Error = crate::storage::valkey::StoreError;
 
     async fn create_account(
         &self,
