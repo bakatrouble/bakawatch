@@ -10,6 +10,8 @@ pub mod proxy;
 
 pub mod thumbnail;
 
+pub mod duration;
+
 pub mod url_safety;
 
 pub mod resolve;

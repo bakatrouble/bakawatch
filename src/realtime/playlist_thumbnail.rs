@@ -51,8 +51,9 @@ pub fn item_thumbnail_url(item: &PlaylistItem) -> Option<&str> {
 }
 
 /// True for direct upstream URLs ffmpeg may read. Same-origin proxy paths
-/// (`/api/media/proxy/…`) and non-http schemes never qualify.
-fn is_fetchable_playable(url: &str) -> bool {
+/// (`/api/media/proxy/…`) and non-http schemes never qualify. Shared with
+/// the duration probe, which reads the same URLs with ffprobe.
+pub(crate) fn is_fetchable_playable(url: &str) -> bool {
     match url::Url::parse(url) {
         Ok(parsed) => parsed.scheme() == "http" || parsed.scheme() == "https",
         Err(_) => false,

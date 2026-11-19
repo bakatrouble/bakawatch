@@ -16,6 +16,7 @@ use super::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, item_duration, item_error, item_title, remove,
     rename, reorder, retry_reset,
 };
+use super::playlist_duration::{DurationJob, duration_job_for};
 use super::playlist_local::{add_local, parse_add_local};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::state::RoomState;
@@ -277,14 +278,18 @@ pub async fn begin_playlist_live(
 /// Run the pending resolve for `item_id` after its resolving snapshot already
 /// fanned out. Returns the final events only: `[snapshot]` when the resolve
 /// applied (ready or error, same id), `[]` when skipped, `[room:error]` when
-/// the store step failed. Single-flight through the N02 resolve lease.
+/// the store step failed. Single-flight through the N02 resolve lease. A
+/// resolved item with no known duration also yields a duration probe job
+/// (SYNC-152), and a frameable one a thumbnail job (SYNC-147): both run in
+/// the background after this returns, without blocking the resolve or the
+/// add.
 pub async fn finish_playlist_resolve(
     store: &Store,
     serve: &ServeConfig,
     room_id: &str,
     actor_id: Option<&str>,
     item_id: &str,
-) -> (Vec<Value>, Option<ThumbnailJob>) {
+) -> (Vec<Value>, Option<DurationJob>, Option<ThumbnailJob>) {
     let allow = allowlist(serve);
     let resolve_allow = allow.clone();
     let target = super::playlist_first_play::FirstPlayTarget {
@@ -307,24 +312,26 @@ pub async fn finish_playlist_resolve(
     .await;
     match outcome {
         super::playlist_first_play::ResolveOnce::Applied(saved) => {
+            let duration = duration_job_for(&saved, room_id, item_id);
             let job = thumbnail_job_for(&saved, room_id, item_id);
             (
                 vec![build_snapshot_value(&saved, serve.youtube_iframe_default)],
+                duration,
                 job,
             )
         }
-        super::playlist_first_play::ResolveOnce::Skipped => (vec![], None),
+        super::playlist_first_play::ResolveOnce::Skipped => (vec![], None, None),
         super::playlist_first_play::ResolveOnce::Failed => {
-            (vec![error_event("internal", None)], None)
+            (vec![error_event("internal", None)], None, None)
         }
     }
 }
 
 /// Run one playlist C2S message against the Live store. Returns the S2C
 /// events (snapshots fan out to the room; `room:error` goes back to the
-/// sender) plus a thumbnail job when a resolve just finished and the item
-/// wants a server frame (SYNC-147): the caller spawns the generation and
-/// fans out the stamped snapshot when it lands.
+/// sender) plus background jobs when a resolve just finished and the item
+/// wants a duration probe (SYNC-152) or a server frame (SYNC-147): the
+/// caller spawns them and fans out each stamped snapshot when it lands.
 /// The sync mutation commits through [`room_state_update`]: concurrent
 /// writers retry on the winner's record instead of last-writer-wins. A
 /// resolve follow-up still loads and saves through
@@ -341,26 +348,27 @@ pub async fn handle_playlist_live(
     actor_id: Option<&str>,
     now_ms: i64,
     can_mutate: bool,
-) -> (Vec<Value>, Option<ThumbnailJob>) {
+) -> (Vec<Value>, Option<DurationJob>, Option<ThumbnailJob>) {
     let (state, outcome) = match begin_playlist_live(
         store, serve, msg_type, room_id, payload, actor_id, now_ms, can_mutate,
     )
     .await
     {
         Ok(ok) => ok,
-        Err(event) => return (vec![event], None),
+        Err(event) => return (vec![event], None, None),
     };
     match outcome {
         SyncOutcome::Done => (
             vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
             None,
+            None,
         ),
         SyncOutcome::Resolve { item_id, .. } => {
-            let (final_events, job) =
+            let (final_events, duration_job, thumbnail_job) =
                 finish_playlist_resolve(store, serve, room_id, actor_id, &item_id).await;
             let mut events = vec![build_snapshot_value(&state, serve.youtube_iframe_default)];
             events.extend(final_events);
-            (events, job)
+            (events, duration_job, thumbnail_job)
         }
     }
 }

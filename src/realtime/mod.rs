@@ -20,6 +20,7 @@ pub mod ownership;
 pub mod playback;
 pub mod playlist_advance;
 pub mod playlist_cmd;
+pub mod playlist_duration;
 pub mod playlist_first_play;
 pub mod playlist_import;
 pub mod playlist_live;

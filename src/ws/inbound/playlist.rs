@@ -123,25 +123,50 @@ pub(super) async fn handle_playlist(
                 &room,
                 build_snapshot_value(&room_state, serve.youtube_iframe_default),
             ));
-            let (final_events, thumbnail_job) = match outcome {
-                playlist_live::SyncOutcome::Done => (vec![], None),
+            let (final_events, duration_job, thumbnail_job) = match outcome {
+                playlist_live::SyncOutcome::Done => (vec![], None, None),
                 playlist_live::SyncOutcome::Resolve { item_id, .. } => {
                     playlist_live::finish_playlist_resolve(store, serve, &room, actor_opt, &item_id)
                         .await
                 }
             };
-            // A finished resolve may want a server frame (SYNC-147): generate
-            // in the background and fan out the stamped snapshot when it
-            // lands, the same way playlist mutations fan out.
-            if let Some(job) = thumbnail_job {
+            // A finished resolve may want a duration probe (SYNC-152) and/or
+            // a server frame (SYNC-147): both run in the background and fan
+            // out each stamped snapshot when it lands, the same way playlist
+            // mutations fan out. The probe runs first so the thumbnail's
+            // frame offset can use the probed duration; a failed probe falls
+            // back to the thumbnail job derived at resolve time.
+            if duration_job.is_some() || thumbnail_job.is_some() {
                 let fanout = state.fanout().clone();
                 let store = store.clone();
                 let serve = serve.clone();
                 let room = room.clone();
                 tokio::spawn(async move {
-                    if let Some(saved) =
-                        crate::realtime::playlist_thumbnail::run_thumbnail_job(&store, &serve, &job)
-                            .await
+                    let mut thumbnail_job = thumbnail_job;
+                    if let Some(duration_job) = duration_job {
+                        let item_id = duration_job.item_id.clone();
+                        let room_id = duration_job.room_id.clone();
+                        if let Some(saved) = crate::realtime::playlist_duration::run_duration_job(
+                            &store,
+                            &serve,
+                            &duration_job,
+                        )
+                        .await
+                        {
+                            fanout.publish(FanoutEvent::room(
+                                &room,
+                                build_snapshot_value(&saved, serve.youtube_iframe_default),
+                            ));
+                            thumbnail_job = crate::realtime::playlist_thumbnail::thumbnail_job_for(
+                                &saved, &room_id, &item_id,
+                            );
+                        }
+                    }
+                    if let Some(job) = thumbnail_job
+                        && let Some(saved) = crate::realtime::playlist_thumbnail::run_thumbnail_job(
+                            &store, &serve, &job,
+                        )
+                        .await
                     {
                         fanout.publish(FanoutEvent::room(
                             &room,
