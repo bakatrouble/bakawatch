@@ -39,7 +39,6 @@ batch).
 
 <template>
   <section class="rounded-xl border border-border bg-card p-3" aria-label="presence">
-    <h2 class="mb-2 text-sm font-semibold text-card-foreground">Users</h2>
     <ul
       v-if="props.users.length > 0"
       class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-2"
