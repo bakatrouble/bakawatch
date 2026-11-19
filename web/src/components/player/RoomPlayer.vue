@@ -3,6 +3,7 @@ Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
   import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
   import type { CaptionChoice, StreamChoice } from '../../player/media-choices'
+  import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync'
   import { extractYouTubeVideoId } from '../../player/youtube'
@@ -98,6 +99,7 @@ Playback corrections arrive imperatively // through applyActions.
   }
 
   function onPlay(): void {
+    playerLog('local', 'play', { suppressed: isSuppressed(), ...mediaSnapshot(mediaElement()) })
     if (!isSuppressed()) {
       emit('local-play')
     }
@@ -106,6 +108,7 @@ Playback corrections arrive imperatively // through applyActions.
   }
 
   function onPause(): void {
+    playerLog('local', 'pause', { suppressed: isSuppressed(), ...mediaSnapshot(mediaElement()) })
     if (!isSuppressed()) {
       emit('local-pause')
     }
@@ -209,6 +212,11 @@ Playback corrections arrive imperatively // through applyActions.
   function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
     suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
     for (const action of actions) {
+      playerLog('remote', action.kind, {
+        action: { ...action },
+        lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
+        ...mediaSnapshot(mediaElementOf(handle)),
+      })
       try {
         if (action.kind === 'play') {
           handle.play()
@@ -292,6 +300,8 @@ Playback corrections arrive imperatively // through applyActions.
       seekEndTimer = null
     }
   })
+
+  installMediaDebugLog()
 
   defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
 </script>

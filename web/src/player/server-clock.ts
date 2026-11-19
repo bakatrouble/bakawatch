@@ -2,6 +2,8 @@
 // stamps (presence:batch serverTimeMs, session:clock). New stamps move a
 // running offset with an exponential average; lone wild samples are
 // ignored so one bad stamp cannot yank the estimate.
+import { playerLog } from './playerLog'
+
 const OUTLIER_MS = 10_000
 const OFFSET_BLEND = 0.2
 const RTT_BLEND = 0.3
@@ -48,12 +50,17 @@ export function observeServerNowMs(
     observeRttMs(rttMs)
   }
   const sample = estimateOffsetMs(serverNowMs, clientNowMs, effectiveRtt)
+  let verdict = 'first'
   if (!hasSample) {
     offsetMs = sample
     hasSample = true
   } else if (Math.abs(sample - offsetMs) <= OUTLIER_MS) {
     offsetMs = offsetMs * (1 - OFFSET_BLEND) + sample * OFFSET_BLEND
+    verdict = 'blended'
+  } else {
+    verdict = 'rejected-outlier'
   }
+  playerLog('clock', verdict, { serverNowMs, sample, offsetMs, rttMs: effectiveRtt })
   return offsetMs
 }
 

@@ -13,6 +13,7 @@ import {
   unwrapPayload,
 } from '../composables/usePlaylist'
 import { isRemoteSeekActive } from '../player/playback-sync'
+import { playerLog } from '../player/playerLog'
 import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
 import {
   decideSyncAction,
@@ -174,6 +175,7 @@ export const useRoomStore = defineStore('room', () => {
     const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
     logSyncDecision(decision)
     if (decision.actions.length > 0) {
+      playerLog('sync', 'decide', { local, room: roomState, actions: decision.actions })
       player.applyActions(decision.actions)
     }
   }
@@ -271,6 +273,7 @@ export const useRoomStore = defineStore('room', () => {
     if (!parsed) {
       return
     }
+    playerLog('control', 'received', { room: parsed })
     playback.value = parsed
     const items = snapshotItems.value ?? []
     const byId = parsed.itemId !== null ? items.findIndex((item) => item.id === parsed.itemId) : -1

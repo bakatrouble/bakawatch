@@ -1,6 +1,8 @@
 // Room playback senders (extracted from Room.vue to keep the page under
 // the file cap): the playback:* control sender plus the seek:preview
 // sender, each gated on the caller's mutate/join state.
+
+import { playerLog } from '../player/playerLog'
 import type { RoomSocket } from '../realtime/ws'
 import { logSeekPreview } from '../telemetry/events'
 
@@ -20,6 +22,7 @@ export function useRoomPlayback(options: {
       return
     }
     const field = type === 'playback:seek' ? 'targetMs' : 'currentTimeMs'
+    playerLog('send', type, { [field]: positionMs ?? null })
     socket.send({
       type,
       roomId: getRoomId(),
