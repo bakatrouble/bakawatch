@@ -228,7 +228,12 @@ RoomPlayer maps upward.
     try {
       const res = await fetch(src, { method: 'HEAD', credentials: 'same-origin' })
       const type = res.headers.get('content-type')?.split(';')[0].trim() ?? ''
-      return type.startsWith('video/') || type.startsWith('audio/') ? type : null
+      const playable =
+        type.startsWith('video/') ||
+        type.startsWith('audio/') ||
+        type === 'application/vnd.apple.mpegurl' ||
+        type === 'application/x-mpegurl'
+      return playable ? type : null
     } catch {
       return null
     }
