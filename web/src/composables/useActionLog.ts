@@ -1,8 +1,8 @@
 // Action-log controller (PLAN §2.3, §2.4): reads `actionLog` from
-// room:snapshot (payload-first, as usePlaylist does) and filters it by
-// category, actor, free text, and time preset. All filter logic is pure
-// functions so it stays unit-free; rendering lives in LogPanel.
-import { computed, onUnmounted, ref } from 'vue'
+// room:snapshot (payload-first, as usePlaylist does) and keeps every row in
+// received order (newest first). No filters: the log lists all room actions,
+// including media add/remove/select, reorder, play/pause, seek and rate.
+import { onUnmounted, ref } from 'vue'
 import type { RoomSocket, WireMessage } from '../realtime/ws'
 import { unwrapPayload } from './usePlaylist'
 
@@ -17,39 +17,6 @@ export interface ActionLogEntry {
   error: string | null
 }
 
-export type ActionCategory =
-  | 'playback'
-  | 'playlist'
-  | 'participant'
-  | 'room'
-  | 'local-media'
-  | 'other'
-
-export const ACTION_CATEGORIES: ActionCategory[] = [
-  'playback',
-  'playlist',
-  'participant',
-  'room',
-  'local-media',
-  'other',
-]
-
-export type TimePreset = 'all' | 'last-5m' | 'last-hour'
-
-export const TIME_PRESETS: TimePreset[] = ['all', 'last-5m', 'last-hour']
-
-export interface ActionLogFilters {
-  category: 'all' | ActionCategory
-  actor: string
-  search: string
-  timePreset: TimePreset
-}
-
-export interface ActorOption {
-  value: string
-  label: string
-}
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
 }
@@ -60,24 +27,6 @@ function asString(value: unknown): string | null {
 
 function asFiniteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-// Category from the action prefix (before the first `:` or `.`):
-// `playback:pause` -> playback, `playlist.add` -> playlist,
-// `local-media:ready` -> local-media. Anything outside the five known
-// buckets (for example `ownership.transferred`) falls into `other`.
-export function categoryOf(action: string): ActionCategory {
-  const prefix = action.split(/[:.]/, 2)[0] ?? ''
-  switch (prefix) {
-    case 'playback':
-    case 'playlist':
-    case 'participant':
-    case 'room':
-    case 'local-media':
-      return prefix
-    default:
-      return 'other'
-  }
 }
 
 // One snapshot actionLog row, tolerant of missing optionals. The server
@@ -127,72 +76,6 @@ export function parseActionLog(frame: WireMessage): ActionLogEntry[] {
   return entries
 }
 
-// Distinct actors in the log for the actor filter. Keyed by user id when
-// present so a rename keeps one option; labeled with the username.
-export function actorOptions(entries: ActionLogEntry[]): ActorOption[] {
-  const seen = new Map<string, string>()
-  for (const entry of entries) {
-    const key = entry.actorUserId ?? (entry.actorUsername ? `name:${entry.actorUsername}` : '')
-    if (key === '' || seen.has(key)) {
-      continue
-    }
-    seen.set(key, entry.actorUsername ?? entry.actorUserId ?? 'System')
-  }
-  return [...seen.entries()]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label))
-}
-
-export function timeWindow(preset: TimePreset, nowMs: number): { from: number | null } {
-  switch (preset) {
-    case 'last-5m':
-      return { from: nowMs - 5 * 60 * 1000 }
-    case 'last-hour':
-      return { from: nowMs - 60 * 60 * 1000 }
-    default:
-      return { from: null }
-  }
-}
-
-function matchesCategory(entry: ActionLogEntry, category: ActionLogFilters['category']): boolean {
-  return category === 'all' || categoryOf(entry.action) === category
-}
-
-function matchesActor(entry: ActionLogEntry, actor: string): boolean {
-  if (actor === '' || actor === 'all') {
-    return true
-  }
-  return entry.actorUserId === actor || entry.actorUsername === actor
-}
-
-function matchesSearch(entry: ActionLogEntry, search: string): boolean {
-  const needle = search.trim().toLowerCase()
-  if (needle === '') {
-    return true
-  }
-  const haystack = `${entry.action} ${entry.actorUsername ?? ''}`.toLowerCase()
-  return haystack.includes(needle)
-}
-
-function matchesTime(entry: ActionLogEntry, preset: TimePreset, nowMs: number): boolean {
-  const { from } = timeWindow(preset, nowMs)
-  return from === null || entry.at >= from
-}
-
-export function filterActionLog(
-  entries: ActionLogEntry[],
-  filters: ActionLogFilters,
-  nowMs: number,
-): ActionLogEntry[] {
-  return entries.filter(
-    (entry) =>
-      matchesCategory(entry, filters.category) &&
-      matchesActor(entry, filters.actor) &&
-      matchesSearch(entry, filters.search) &&
-      matchesTime(entry, filters.timePreset, nowMs),
-  )
-}
-
 // HH:MM:SS in the local timezone for one log row.
 export function formatLogTime(at: number): string {
   const date = new Date(at)
@@ -200,19 +83,8 @@ export function formatLogTime(at: number): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-export const EMPTY_FILTERS: ActionLogFilters = {
-  category: 'all',
-  actor: 'all',
-  search: '',
-  timePreset: 'all',
-}
-
 export function useActionLog(socket: RoomSocket) {
   const entries = ref<ActionLogEntry[]>([])
-  const category = ref<ActionLogFilters['category']>('all')
-  const actor = ref('all')
-  const search = ref('')
-  const timePreset = ref<TimePreset>('all')
 
   function onSnapshot(message: WireMessage): void {
     entries.value = parseActionLog(unwrapPayload(message))
@@ -226,38 +98,7 @@ export function useActionLog(socket: RoomSocket) {
 
   onUnmounted(dispose)
 
-  const filters = computed<ActionLogFilters>(() => ({
-    category: category.value,
-    actor: actor.value,
-    search: search.value,
-    timePreset: timePreset.value,
-  }))
-
-  // `Date.now()` is read in the computed so the time preset stays live.
-  const filtered = computed<ActionLogEntry[]>(() =>
-    filterActionLog(entries.value, filters.value, Date.now()),
-  )
-
-  const actors = computed<ActorOption[]>(() => actorOptions(entries.value))
-
-  function clearFilters(): void {
-    category.value = 'all'
-    actor.value = 'all'
-    search.value = ''
-    timePreset.value = 'all'
-  }
-
-  return {
-    entries,
-    filtered,
-    actors,
-    category,
-    actor,
-    search,
-    timePreset,
-    clearFilters,
-    dispose,
-  }
+  return { entries, dispose }
 }
 
 export type ActionLogController = ReturnType<typeof useActionLog>

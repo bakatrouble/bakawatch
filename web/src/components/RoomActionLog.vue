@@ -24,14 +24,6 @@ cap. When // embedded as the side-panel Logs tab the page passes default-open.
       <h2 class="text-sm font-semibold">Action log ({{ log.entries.value.length }})</h2>
       <span class="text-xs text-muted-foreground">{{ open ? 'Hide' : 'Show' }}</span>
     </button>
-    <log-panel
-      v-if="open"
-      :controller="log"
-      @update:category="log.category.value = $event"
-      @update:actor="log.actor.value = $event"
-      @update:search="log.search.value = $event"
-      @update:time-preset="log.timePreset.value = $event"
-      @clear="log.clearFilters()"
-    />
+    <log-panel v-if="open" :controller="log" />
   </section>
 </template>

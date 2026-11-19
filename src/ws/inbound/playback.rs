@@ -4,12 +4,15 @@ use tokio::sync::mpsc;
 use super::super::{FanoutEvent, RoomBackend, WsState};
 use super::{InboundEnvelope, SocketState, send_values};
 use crate::realtime::dispatch::router::error_event;
+use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::playback::{self, PlaybackOp};
 use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
-/// persist, and fan out `room:control` on the room fan-out.
+/// persist, and fan out `room:control` plus `room:snapshot` on the room
+/// fan-out. The snapshot carries the action log, so the log tab sees
+/// play/pause/seek/rate entries as they happen, like playlist changes do.
 /// The gate and the WS buckets already ran in [`Router::route`]; only
 /// validation (`invalid_payload`), unknown rooms (`room_not_found`), and
 /// store failures (`internal`) can still nack here. Success answers nothing
@@ -37,7 +40,9 @@ pub(super) async fn handle_playback(
     // paths the gate already rejected (which never reach this handler).
     let actor = sock.user_id.clone().unwrap_or_default();
     let now = now_ms();
-    let limit = state.serve_config().room_action_log_limit;
+    let serve = state.serve_config();
+    let limit = serve.room_action_log_limit;
+    let youtube_iframe_default = serve.youtube_iframe_default;
     let payload = envelope.payload();
     match state.backend() {
         RoomBackend::Fake(fake) => {
@@ -51,6 +56,10 @@ pub(super) async fn handle_playback(
             let control = playback::control_event(room_state, now);
             tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
             state.fanout().publish(FanoutEvent::room(&room, control));
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(room_state, youtube_iframe_default),
+            ));
             guard.commit_fake_write(&room);
             true
         }
@@ -72,6 +81,10 @@ pub(super) async fn handle_playback(
             state.fanout().publish(FanoutEvent::room(
                 &room,
                 playback::control_event(&room_state, now),
+            ));
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(&room_state, youtube_iframe_default),
             ));
             tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
             true
