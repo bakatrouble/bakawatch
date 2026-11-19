@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import UApp from '@nuxt/ui/components/App.vue'
-  import { computed, ref } from 'vue'
+  import { computed } from 'vue'
   import { useRoute } from 'vue-router'
   import AuthModal from './components/AuthModal.vue'
   import MyRoomsDialog from './components/MyRoomsDialog.vue'
@@ -16,12 +16,6 @@
   const myRooms = useMyRoomsStore()
   const isRoom = computed(() => route.name === 'room')
   const isLoggedIn = computed(() => sessionStore.session.status === 'logged-in')
-  const myRoomsOpen = ref(false)
-
-  function openMyRooms(): void {
-    myRoomsOpen.value = true
-    void myRooms.load()
-  }
 </script>
 
 <template>
@@ -35,7 +29,7 @@
               v-if="isLoggedIn"
               class="rounded px-2 py-1 text-muted-foreground hover:text-foreground"
               type="button"
-              @click="openMyRooms"
+              @click="myRooms.show()"
             >
               My rooms
             </button>
@@ -74,7 +68,7 @@
         </div>
       </footer>
       <auth-modal />
-      <my-rooms-dialog v-model:open="myRoomsOpen" />
+      <my-rooms-dialog v-model:open="myRooms.open" />
     </div>
   </u-app>
 </template>

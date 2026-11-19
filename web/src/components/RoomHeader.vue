@@ -17,6 +17,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   import { useCopiedFlag } from '../composables/useCopiedFlag'
   import { useSession } from '../composables/useSession'
   import { useAuthModalStore } from '../stores/auth-modal'
+  import { useMyRoomsStore } from '../stores/my-rooms'
 
   const props = defineProps<{
     slug: string
@@ -30,6 +31,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   const router = useRouter()
   const { session, fetchMe } = useSession()
   const authModal = useAuthModalStore()
+  const myRooms = useMyRoomsStore()
   const logoutMutation = useLogoutMutation()
   const isLoggedIn = computed(() => session.value.status === 'logged-in')
   const accountItems = computed(() => [
@@ -146,6 +148,9 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         <panel-right-open-icon v-else class="size-4" aria-hidden="true" />
       </u-button>
       <template v-if="isLoggedIn">
+        <u-button type="button" color="neutral" variant="ghost" size="sm" @click="myRooms.show()">
+          My rooms
+        </u-button>
         <u-dropdown-menu :items="accountItems" :content="{ align: 'end' }">
           <u-button type="button" color="neutral" variant="outline" size="sm">
             <user-icon class="size-3.5" aria-hidden="true" />

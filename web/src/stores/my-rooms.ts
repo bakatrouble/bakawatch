@@ -3,7 +3,7 @@
 // calls load() when the dialog opens; the dialog reads rooms/loading/error.
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { MyRoomRow } from '../api'
 import { listMyRooms } from '../api/http'
 import { queryKeys } from '../api/queries'
@@ -34,9 +34,17 @@ export const useMyRoomsStore = defineStore('myRooms', () => {
     await myRoomsQuery.refetch()
   }
 
+  // Dialog visibility lives here so any header can open it.
+  const open = ref(false)
+
+  function show(): void {
+    open.value = true
+    void load()
+  }
+
   function reset(): void {
     useQueryCache().setQueryData([...queryKeys.myRooms], [])
   }
 
-  return { rooms, loading, error, load, reset }
+  return { rooms, loading, error, load, reset, open, show }
 })
