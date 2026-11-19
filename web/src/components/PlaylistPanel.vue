@@ -266,6 +266,7 @@ the useLocalShare controller prop.
               class="h-auto min-w-0 flex-1 cursor-inherit justify-start whitespace-normal break-words p-0 text-left text-xs font-bold text-foreground"
               variant="link"
               color="neutral"
+              :style="{ cursor: 'inherit' }"
               type="button"
               :title="item.name"
               @click="props.controller.selectIndex(index)"
