@@ -15,6 +15,7 @@ use crate::config::ServeConfig;
 use crate::realtime::admission::Caller;
 use crate::realtime::dispatch::{FakeStore, handle_join_fake, store_join};
 use crate::realtime::state::RoomState;
+use crate::storage::sql::SqlStore;
 use crate::store::Store;
 
 /// Where room joins read and write.
@@ -56,13 +57,15 @@ impl RoomBackend {
         }
     }
 
-    /// Run the join flow and return the S2C events to answer with.
+    /// Run the join flow and return the S2C events to answer with. The SQL
+    /// registry (SYNC-164) registers fresh claims; `None` (tests) skips it.
     pub async fn handle_join(
         &self,
         payload: &Value,
         account: Option<Caller>,
         config: &ServeConfig,
         now_ms: i64,
+        registry: Option<&SqlStore>,
     ) -> Vec<Value> {
         match self {
             Self::Fake(fake) => {
@@ -70,7 +73,8 @@ impl RoomBackend {
                 handle_join_fake(&mut guard, payload, account, config, now_ms)
             }
             Self::Live(store) => {
-                store_join::handle_join_live(store, payload, account, config, now_ms).await
+                store_join::handle_join_live(store, registry, payload, account, config, now_ms)
+                    .await
             }
             Self::Disabled => vec![crate::realtime::dispatch::router::error_event(
                 "internal", None,

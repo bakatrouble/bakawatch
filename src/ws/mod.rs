@@ -193,6 +193,11 @@ pub struct WsState {
     router: Arc<DispatchRouter>,
     pending: PendingChunks,
     providers: ProviderTable,
+    /// SQL room registry for creation/deletion dual-writes (SYNC-164).
+    /// Shared across clones; set once in `main` after the metadata
+    /// database connects, empty in tests. Creation registers it, deletion
+    /// removes from it.
+    meta: std::sync::Arc<std::sync::OnceLock<crate::storage::sql::SqlStore>>,
 }
 
 /// Minimal serve config for tests: anonymous creation allowed, Valkey URL
@@ -220,7 +225,18 @@ impl WsState {
             router: Arc::new(DispatchRouter::new()),
             pending: PendingChunks::default(),
             providers: ProviderTable::default(),
+            meta: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
+    }
+
+    /// Share the SQL registry with all clones (called once in `main`).
+    pub fn set_meta(&self, meta: crate::storage::sql::SqlStore) {
+        let _ = self.meta.set(meta);
+    }
+
+    /// The SQL registry, once `main` has connected it (`None` in tests).
+    pub fn meta(&self) -> Option<&crate::storage::sql::SqlStore> {
+        self.meta.get()
     }
 
     /// Override the per-socket config (heartbeat intervals, caps).
@@ -303,11 +319,18 @@ impl WsState {
     /// The session's account [`Caller`](crate::realtime::admission::Caller),
     /// or `None` for anonymous sockets (no session, unknown/disabled
     /// account). Store errors fail closed to `None`: without an account the
-    /// join flow can only proceed on the anonymous pair.
+    /// join flow can only proceed on the anonymous pair. Accounts live in
+    /// the SQL registry (SYNC-163+), so it is preferred once `main` has
+    /// connected it; the Valkey store covers tests and metadata-less servers.
     pub async fn account_caller(
         &self,
         session: &Option<Session>,
     ) -> Option<crate::realtime::admission::Caller> {
+        if let (Some(session), Some(meta)) = (session.as_ref(), self.meta()) {
+            return crate::auth::caller::session_caller(meta, session)
+                .await
+                .unwrap_or(None);
+        }
         let (Some(session), Some(store)) = (session.as_ref(), self.store()) else {
             return None;
         };

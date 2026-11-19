@@ -24,6 +24,8 @@ use super::router::error_event;
 use super::snapshot::build_snapshot_value;
 use crate::config::ServeConfig;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
+use crate::storage::sql::SqlStore;
+use crate::storage::{RoomRegistration, RoomRegistry};
 use crate::store::{Store, keys};
 
 /// `room:error` for Valkey failures during join (fail-closed).
@@ -35,8 +37,12 @@ fn internal_error() -> Value {
 ///
 /// Returns exactly one `room:join:rejected` (or `room:error`) on failure, or
 /// `room:snapshot` + `session:capabilities` + `room:control` on success.
+/// A fresh claim also registers the room in the SQL registry (SYNC-164)
+/// from its creation-time state, so My Rooms lists it and the sweeper sees
+/// it; registry failures fail closed. `None` (tests) skips the registration.
 pub async fn handle_join_live(
     store: &Store,
+    registry: Option<&SqlStore>,
     payload: &Value,
     account: Option<Caller>,
     config: &ServeConfig,
@@ -91,6 +97,26 @@ pub async fn handle_join_live(
         }
         Err(_) => return vec![internal_error()],
     };
+    // Fresh claims register the SQL row from the creation-time state: the
+    // registry keeps the empty age from before this join's participant
+    // insert, so the sweeper's cutoff compares against creation. A lost
+    // claim race (`created: false`) leaves the winner's row alone.
+    if created.created
+        && let Some(registry) = registry
+    {
+        let reg = RoomRegistration {
+            slug: &created.slug,
+            owner_id: &created.state.owner_id,
+            owner_kind: created.state.owner_kind,
+            permanent: created.state.permanent,
+            display_name: created.state.display_name.as_deref(),
+            now_ms: created.state.owner_updated_at,
+        };
+        match registry.register_room(reg).await {
+            Ok(_) => {}
+            Err(_) => return vec![internal_error()],
+        }
+    }
     join_room(
         store,
         &created.slug,
@@ -225,7 +251,7 @@ mod live_tests {
             "sessionKind": "room",
         });
         // Anonymous callers cannot claim custom slugs: expect the reject.
-        let events = handle_join_live(&store, &payload, None, &config, 1000).await;
+        let events = handle_join_live(&store, None, &payload, None, &config, 1000).await;
         assert_eq!(events.len(), 1);
         assert_eq!(events[0]["type"], "room:join:rejected");
         assert_eq!(events[0]["payload"]["reason"], "custom_slug_requires_login");
@@ -236,7 +262,7 @@ mod live_tests {
             "userSecret": "live-secret",
             "sessionKind": "room",
         });
-        let events = handle_join_live(&store, &create, None, &config, 2000).await;
+        let events = handle_join_live(&store, None, &create, None, &config, 2000).await;
         assert_eq!(events[0]["type"], "room:snapshot");
         let room_id = events[0]["roomId"].as_str().expect("room id").to_owned();
 

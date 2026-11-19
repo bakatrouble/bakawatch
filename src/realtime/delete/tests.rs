@@ -111,7 +111,7 @@ async fn delete_removes_only_target_room_previews_and_media() {
     }
 
     assert_eq!(
-        delete_room(&store, "r1", &owner()).await,
+        delete_room(&store, &store, "r1", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
 
@@ -173,7 +173,7 @@ async fn preview_saved_then_deleted_leaves_no_index_member() {
     );
 
     assert_eq!(
-        delete_room(&store, "r9", &owner()).await,
+        delete_room(&store, &store, "r9", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
     assert!(!store.has_key(&keys::playlist_preview("p-9")));
@@ -201,7 +201,7 @@ async fn delete_user_room_clears_only_its_owner_member() {
     );
 
     assert_eq!(
-        delete_room(&store, "r1", &owner()).await,
+        delete_room(&store, &store, "r1", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
 
@@ -230,7 +230,7 @@ async fn delete_anonymous_room_touches_no_owner_index() {
     };
 
     assert_eq!(
-        delete_room(&store, "a1", &admin).await,
+        delete_room(&store, &store, "a1", &admin).await,
         Ok(DeleteOutcome::Deleted)
     );
 

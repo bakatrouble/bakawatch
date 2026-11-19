@@ -67,6 +67,10 @@ pub trait RoomRegistry: Sync {
 
     /// Remove a room: drop the state plus its `room:index` and owner-index
     /// entries. Absent rooms are ignored.
+    ///
+    /// Slug upgrade (SYNC-161) will add a `rename_room` operation next to
+    /// this one; it is deliberately absent here (no importer, no migration
+    /// in SYNC-164).
     fn remove_room(
         &self,
         room_id: &str,

@@ -54,7 +54,12 @@ pub(super) async fn handle_room_delete(
     let Some(actor) = sock.caller.clone() else {
         return send_values(out_tx, &[error_event("internal", None)]).await;
     };
-    match delete_room(store, &room, &actor).await {
+    let outcome = match state.meta() {
+        Some(meta) => delete_room(store, meta, &room, &actor).await,
+        // No metadata (tests): the Valkey store backs both seams.
+        None => delete_room(store, store, &room, &actor).await,
+    };
+    match outcome {
         Ok(_) => {
             state
                 .fanout()
@@ -86,7 +91,13 @@ pub(super) async fn handle_join(
     }
     let events = state
         .backend()
-        .handle_join(&payload, account.clone(), state.serve_config(), now_ms())
+        .handle_join(
+            &payload,
+            account.clone(),
+            state.serve_config(),
+            now_ms(),
+            state.meta(),
+        )
         .await;
     // Split the triple: snapshot + capabilities answer the sender directly,
     // `room:control` is fanned out so the whole room sees the new member.

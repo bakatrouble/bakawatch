@@ -3,6 +3,7 @@ use super::super::state::{
 };
 use super::*;
 use crate::realtime::slugs::generate_random_slug;
+use crate::store::keys;
 
 use super::kevy_store::KevyStore;
 
@@ -71,19 +72,25 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
     put_room(&store, &temp);
     let room = temp.room_id.clone();
 
-    let kept = sweep_once(&store, T0 + TEMP_ROOM_EMPTY_TTL_MS - 1, &nobody_live)
-        .await
-        .expect("sweep");
+    // Before the cutoff the SQL index returns no candidate.
+    let kept = sweep_once(
+        &store,
+        &store,
+        T0 + TEMP_ROOM_EMPTY_TTL_MS - 1,
+        &nobody_live,
+    )
+    .await
+    .expect("sweep");
     assert_eq!(
         kept,
         SweepOutcome {
-            checked: 1,
+            checked: 0,
             deleted: 0
         }
     );
     assert!(store.has_key(&keys::room_state(&room)), "kept before 24 h");
 
-    let swept = sweep_once(&store, T0 + TEMP_ROOM_EMPTY_TTL_MS, &nobody_live)
+    let swept = sweep_once(&store, &store, T0 + TEMP_ROOM_EMPTY_TTL_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -111,13 +118,14 @@ async fn temporary_room_with_users_is_kept() {
     add_participant(&mut temp, "u1", Participant::new(Role::Owner, T0), T0 + 1);
     put_room(&store, &temp);
 
-    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
+    // The join cleared the empty age, so the room is not even a candidate.
+    let outcome = sweep_once(&store, &store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
         outcome,
         SweepOutcome {
-            checked: 1,
+            checked: 0,
             deleted: 0
         }
     );
@@ -136,7 +144,7 @@ async fn permanent_room_never_swept_even_empty_25h() {
     put_room(&store, &flagged);
     put_room(&store, &migrated);
 
-    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store, &store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -163,7 +171,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
 
     // `a` still has a connected socket: kept despite an old empty age.
     let is_live = |room: &str| room == a.room_id;
-    let first = sweep_once(&store, T0 + 25 * HOUR_MS, &is_live)
+    let first = sweep_once(&store, &store, T0 + 25 * HOUR_MS, &is_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -178,7 +186,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
 
     // Second run with no live rooms sweeps `a` too; a third run over the
     // empty index deletes nothing (idempotent).
-    let second = sweep_once(&store, T0 + 26 * HOUR_MS, &nobody_live)
+    let second = sweep_once(&store, &store, T0 + 26 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -188,7 +196,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
             deleted: 1
         }
     );
-    let third = sweep_once(&store, T0 + 27 * HOUR_MS, &nobody_live)
+    let third = sweep_once(&store, &store, T0 + 27 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -201,10 +209,26 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
 }
 
 #[tokio::test]
-async fn dangling_index_members_are_skipped() {
-    let store = KevyStore::default();
-    store.sadd(keys::room_index(), "gone-room");
-    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
+async fn stale_registry_row_with_live_user_is_kept() {
+    // The registry still carries the creation-time empty age, but the live
+    // room gained a user since (mechanism (b): Valkey decides, so the room
+    // must survive the pass).
+    let registry = KevyStore::default();
+    let live = KevyStore::default();
+    let slug = generate_random_slug();
+    let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
+    snap.empty_since_ms = Some(T0);
+    put_room(&registry, &snap);
+    let mut current = snap.clone();
+    add_participant(
+        &mut current,
+        "u1",
+        Participant::new(Role::Owner, T0 + HOUR_MS),
+        T0 + HOUR_MS,
+    );
+    put_room(&live, &current);
+
+    let outcome = sweep_once(&registry, &live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -213,5 +237,40 @@ async fn dangling_index_members_are_skipped() {
             checked: 1,
             deleted: 0
         }
+    );
+    assert!(
+        live.has_key(&keys::room_state(&slug)),
+        "live room with a user is kept"
+    );
+    assert!(
+        registry.has_key(&keys::room_state(&slug)),
+        "stale index row is kept for the next pass"
+    );
+}
+
+#[tokio::test]
+async fn stale_registry_row_without_live_state_is_cleaned() {
+    // Valkey state is gone (deleted without registry cleanup): the row is
+    // dropped from the registry but counts as skipped, not deleted.
+    let registry = KevyStore::default();
+    let live = KevyStore::default();
+    let slug = generate_random_slug();
+    let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
+    snap.empty_since_ms = Some(T0);
+    put_room(&registry, &snap);
+
+    let outcome = sweep_once(&registry, &live, T0 + 25 * HOUR_MS, &nobody_live)
+        .await
+        .expect("sweep");
+    assert_eq!(
+        outcome,
+        SweepOutcome {
+            checked: 1,
+            deleted: 0
+        }
+    );
+    assert!(
+        !registry.has_key(&keys::room_state(&slug)),
+        "stale row is cleaned"
     );
 }

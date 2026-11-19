@@ -179,21 +179,6 @@ async fn run_serve(mut config: ServeConfig) {
                 },
             );
         }
-        // Temporary-room sweep (SYNC-160): delete random-slug rooms empty for
-        // 24 h, every `TEMP_ROOM_SWEEP_INTERVAL_SECS`. Only with live Valkey.
-        {
-            let sweep = live.clone();
-            let registry = ws_state.registry().clone();
-            bakasync::realtime::sweep::spawn_sweep_task_with_shutdown(
-                sweep,
-                std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
-                ws_state.shutdown_watcher(),
-                move || {
-                    let registry = registry.clone();
-                    async move { registry.live_rooms().await }
-                },
-            );
-        }
     }
     let health_state =
         bakasync::routes::HealthState::live(store.clone(), ws_state.clone(), ytdlp.clone())
@@ -262,6 +247,24 @@ async fn run_serve(mut config: ServeConfig) {
                 tracing::error!("metadata database unavailable: {err}");
                 std::process::exit(1)
             });
+            // Share the SQL registry with every WS clone (creation registers
+            // it, deletion removes from it) and sweep from it: candidates
+            // from the registry, live Valkey recheck per room (SYNC-164).
+            ws_state.set_meta(meta.clone());
+            {
+                let (registry, sweep) = (meta.clone(), store.clone());
+                let live_registry = ws_state.registry().clone();
+                bakasync::realtime::sweep::spawn_sweep_task_with_shutdown(
+                    registry,
+                    sweep,
+                    std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
+                    ws_state.shutdown_watcher(),
+                    move || {
+                        let registry = live_registry.clone();
+                        async move { registry.live_rooms().await }
+                    },
+                );
+            }
             let session_layer =
                 bakasync::auth::sessions::session_layer(&store, config.public_domain.as_deref());
             let auth_state = bakasync::auth::routes::AuthState::new(meta.clone(), (&config).into());

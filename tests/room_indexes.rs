@@ -368,6 +368,49 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         }
     }
 
+    impl bakasync::storage::RoomRegistry for FakeOwnerDelete {
+        type Error = std::convert::Infallible;
+
+        async fn register_room(
+            &self,
+            reg: bakasync::storage::RoomRegistration<'_>,
+        ) -> Result<Option<RoomState>, Self::Error> {
+            let state = create_room_state(reg.slug, reg.owner_id, reg.owner_kind, reg.now_ms);
+            self.put_room(&state);
+            Ok(Some(state))
+        }
+
+        async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
+            self.load_state(slug).await
+        }
+
+        async fn list_owned_rooms(&self, _: &str) -> Result<Vec<RoomState>, Self::Error> {
+            Ok(Vec::new())
+        }
+
+        async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
+            let mut strings = self.strings.lock().unwrap();
+            strings.remove(&keys::room_state(room_id));
+            Ok(())
+        }
+
+        async fn sweep_candidates(&self, _: i64) -> Result<Vec<RoomState>, Self::Error> {
+            Ok(Vec::new())
+        }
+    }
+
+    impl bakasync::storage::AuditLog for FakeOwnerDelete {
+        type Error = std::convert::Infallible;
+
+        async fn append_audit(&self, _: &str) -> Result<(), Self::Error> {
+            Ok(())
+        }
+
+        async fn list_audit(&self, _: usize, _: usize) -> Result<Vec<String>, Self::Error> {
+            Ok(Vec::new())
+        }
+    }
+
     let store = FakeOwnerDelete::default();
     store.put_room(&create_room_state("r1", "u1", OwnerKind::User, 1000));
     store.put_room(&create_room_state("r2", "u1", OwnerKind::User, 2000));
@@ -383,7 +426,7 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         site_role: SiteRole::User,
     };
     assert_eq!(
-        delete_room(&store, "r1", &actor).await.unwrap(),
+        delete_room(&store, &store, "r1", &actor).await.unwrap(),
         DeleteOutcome::Deleted
     );
     assert!(!store.indexed(keys::room_index(), "r1"));

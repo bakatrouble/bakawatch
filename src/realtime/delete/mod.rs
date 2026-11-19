@@ -9,13 +9,14 @@
 //! partial state remains and no keyspace SCAN is needed). It then removes the id
 //! from `room:index` (which frees the slug), from the owner's
 //! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
-//! never indexed), and from `room:pending-prunes`.
-//! Proxy tokens need no sweep: [`crate::media::proxy::handler::RoomExists`]
+//! never indexed), from `room:pending-prunes`, and from the SQL registry
+//! ([`RoomRegistry::remove_room`](crate::storage::RoomRegistry)). Proxy
+//! tokens need no sweep: [`crate::media::proxy::handler::RoomExists`]
 //! reads the state key, so a deleted room rejects its tokens. The caller must
 //! be the owner (session account, or the anonymous `userId + userSecret`
 //! pair, T06) or a site admin; an admin deleting someone else's room writes
-//! one entry to `audit:admin` through the A06 writer. The store seam lives in
-//! [`super::delete_store`].
+//! one entry through the [`AuditLog`](crate::storage::AuditLog) trait (SQL
+//! in production). The Valkey seam lives in [`super::delete_store`].
 
 #[cfg(test)]
 #[allow(dead_code)]
@@ -29,6 +30,7 @@ use serde_json::json;
 use super::admission::{Caller, SiteRole};
 use super::delete_store::DeleteStore;
 use super::state::{OwnerKind, RoomState};
+use crate::storage::{AuditLog, RoomRegistry};
 use crate::store::keys;
 
 /// Outcome of [`delete_room`].
@@ -118,10 +120,12 @@ pub async fn check_owner<S: DeleteStore>(
 
 /// Delete `room_id` when `actor` is the owner or a site admin. Removes every
 /// room key family (media and previews via their per-room index sets), frees
-/// the slug via `room:index`, and audits an admin deleting someone else's
-/// room.
-pub async fn delete_room<S: DeleteStore>(
+/// the slug via `room:index`, removes the SQL registry row, and audits an
+/// admin deleting someone else's room through [`AuditLog`] (SQL in
+/// production, so the admin audit readers see it).
+pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
     store: &S,
+    meta: &M,
     room_id: &str,
     actor: &Caller,
 ) -> Result<DeleteOutcome, DeleteError> {
@@ -138,12 +142,15 @@ pub async fn delete_room<S: DeleteStore>(
     remove_room_data(store, room_id, &state)
         .await
         .map_err(|err| DeleteError::Store(store_error(&err)))?;
+    // The SQL registry mirrors the Valkey index; absent rows are ignored.
+    RoomRegistry::remove_room(meta, room_id)
+        .await
+        .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     if admin && actor.user_id() != state.owner_id {
         let entry = delete_audit_entry(actor.user_id(), room_id, crate::cli::admin::now_secs());
-        store
-            .append_audit(&entry)
+        AuditLog::append_audit(meta, &entry)
             .await
-            .map_err(|err| DeleteError::Store(store_error(&err)))?;
+            .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }
     tracing::info!(
         room = %crate::telemetry::redact("roomId", room_id),

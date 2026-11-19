@@ -278,7 +278,7 @@ mod live_tests {
             .expect("save preview");
         }
         assert_eq!(
-            delete_room(&store, &room_a, &live_admin())
+            delete_room(&store, &store, &room_a, &live_admin())
                 .await
                 .expect("delete"),
             DeleteOutcome::Deleted
@@ -300,7 +300,7 @@ mod live_tests {
             vec![format!("pv-b-{stamp}")]
         );
         assert_eq!(
-            delete_room(&store, &room_b, &live_admin())
+            delete_room(&store, &store, &room_b, &live_admin())
                 .await
                 .expect("cleanup"),
             DeleteOutcome::Deleted
@@ -345,7 +345,7 @@ mod live_tests {
             store.block_put(id, 0, &[1, 2, 3]).await.expect("block");
         }
         assert_eq!(
-            delete_room(&store, &room_a, &live_admin())
+            delete_room(&store, &store, &room_a, &live_admin())
                 .await
                 .expect("delete"),
             DeleteOutcome::Deleted
@@ -375,7 +375,7 @@ mod live_tests {
             vec![id_b.clone()]
         );
         assert_eq!(
-            delete_room(&store, &room_b, &live_admin())
+            delete_room(&store, &store, &room_b, &live_admin())
                 .await
                 .expect("cleanup"),
             DeleteOutcome::Deleted

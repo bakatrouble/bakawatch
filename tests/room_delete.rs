@@ -167,7 +167,7 @@ async fn admin_deletes_and_writes_audit() {
         &create_room_state("my-room", "owner-1", OwnerKind::User, 1),
     );
     let (status, _) = delete(
-        app(rooms.clone(), accounts, &sessions),
+        app(rooms.clone(), accounts.clone(), &sessions),
         "my-room",
         json!({ "confirm": "my-room" }),
         Some(&cookie),
@@ -175,7 +175,9 @@ async fn admin_deletes_and_writes_audit() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert!(!rooms.has_key(&keys::room_state("my-room")));
-    let audit = rooms.audit_entries();
+    // The audit entry goes through the metadata backend (SQL in
+    // production), not the room store.
+    let audit = accounts.audit_entries();
     assert_eq!(audit.len(), 1);
     let entry: Value = serde_json::from_str(&audit[0]).expect("audit json");
     assert_eq!(entry["actor"], admin_uid);

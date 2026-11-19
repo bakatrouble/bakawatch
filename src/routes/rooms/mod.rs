@@ -24,7 +24,7 @@ use crate::realtime::admission::Caller;
 use crate::realtime::delete::{self, DeleteError};
 use crate::realtime::delete_store::DeleteStore;
 use crate::realtime::dispatch::s2c::room_deleted_event;
-use crate::storage::AccountRepo;
+use crate::storage::{AccountRepo, AuditLog, RoomRegistry};
 use crate::store::Store;
 use crate::ws::{FanoutEvent, WsState};
 
@@ -102,7 +102,7 @@ pub async fn delete_room_handler<S, A>(
 ) -> Response
 where
     S: DeleteStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
+    A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
 {
     let saved = match state.rooms.load_state(&room_id).await {
         Ok(Some(saved)) => saved,
@@ -135,7 +135,7 @@ where
     if !delete::confirm_matches(&saved, &body.confirm) {
         return err(StatusCode::BAD_REQUEST, "confirm_mismatch");
     }
-    match delete::delete_room(&state.rooms, &room_id, &actor).await {
+    match delete::delete_room(&state.rooms, &state.accounts, &room_id, &actor).await {
         Ok(_) => {
             // Same fan-out as the WS `room:delete` path: member sockets get
             // `room:deleted` and the transport closes them.
@@ -156,7 +156,7 @@ where
 pub fn router<S, A>(state: RoomsState<S, A>) -> Router
 where
     S: DeleteStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
+    A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/rooms/{id}", delete(delete_room_handler::<S, A>))

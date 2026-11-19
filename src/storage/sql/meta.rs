@@ -21,7 +21,7 @@ use crate::cli::admin::AdminStore as CliAdminStore;
 use crate::ratelimit::throttle::{ThrottleSnapshot, ThrottleStore};
 use crate::realtime::state::RoomState;
 use crate::routes::admin_store::AdminBackend;
-use crate::storage::AccountRepo;
+use crate::storage::{AccountRepo, RoomRegistry};
 
 impl PasswordStore for SqlStore {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
@@ -148,8 +148,9 @@ impl AdminBackend for SqlStore {
     }
 
     async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        AdminBackend::list_owned_room_states(self.valkey()?, uid)
-            .await
-            .map_err(SqlStoreError::from)
+        // The SQL registry is the canonical owner list (My Rooms reads it
+        // through `RoomRegistry`); Valkey keeps no owner index for rooms
+        // registered here.
+        RoomRegistry::list_owned_rooms(self, uid).await
     }
 }
