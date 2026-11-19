@@ -9,6 +9,122 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/account": {
+      "delete": {
+        "tags": [
+          "crate::auth::account_delete"
+        ],
+        "summary": "Delete the account. `200 {ok:true}` on success.",
+        "operationId": "delete_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Account deleted",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Owned rooms block deletion, or bad confirmation",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong password or wrong typed name",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/display-name": {
+      "post": {
+        "tags": [
+          "crate::auth::account_display"
+        ],
+        "summary": "Set or clear the display name. `200` with the stored value.",
+        "operationId": "set_display_name",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisplayNameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Display name stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayNameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid display name",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/password": {
       "post": {
         "tags": [
@@ -1751,6 +1867,26 @@
           }
         }
       },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "description": "Request body for `DELETE /api/account`.",
+        "properties": {
+          "currentPassword": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Current password (local accounts with a password)."
+          },
+          "typedUsername": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Typed username confirmation (OIDC-only accounts)."
+          }
+        }
+      },
       "DeleteRequest": {
         "type": "object",
         "description": "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their\nbrowser-kept pair; logged-in callers only need `confirm`.",
@@ -1775,6 +1911,32 @@
               "null"
             ],
             "description": "Anonymous owner secret (ignored when a session is present)."
+          }
+        }
+      },
+      "DisplayNameRequest": {
+        "type": "object",
+        "description": "Request body: `null` (or blank) clears back to the username.",
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Trimmed, max 64 chars, no control characters."
+          }
+        }
+      },
+      "DisplayNameResponse": {
+        "type": "object",
+        "description": "Success body: the stored name (`null` when cleared).",
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stored display name, `None` renders as `null`."
           }
         }
       },
@@ -1896,6 +2058,13 @@
           "siteRole"
         ],
         "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional display name (null when unset)."
+          },
           "id": {
             "type": "string",
             "description": "Account uid."

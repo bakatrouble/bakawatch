@@ -107,6 +107,7 @@ fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccou
         return None;
     }
     let mut username = None;
+    let mut display_name: Option<String> = None;
     let mut password_hash = String::new();
     let mut site_role = SITE_ROLE_USER.to_owned();
     let mut disabled = false;
@@ -115,6 +116,7 @@ fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccou
         let (field, value) = (&pair[0], pair.get(1).map_or("", String::as_str));
         match field.as_str() {
             "username" => username = Some(value.to_owned()),
+            "displayName" => display_name = (!value.is_empty()).then(|| value.to_owned()),
             "password_hash" => password_hash = value.to_owned(),
             "site_role" => site_role = value.to_owned(),
             "disabled" => disabled = value == "true",
@@ -125,6 +127,7 @@ fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccou
     Some(StoredAccount {
         uid: uid.to_owned(),
         username: username?,
+        display_name,
         password_hash,
         site_role,
         disabled,

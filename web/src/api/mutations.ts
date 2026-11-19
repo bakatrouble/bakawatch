@@ -6,12 +6,14 @@ import {
   type AuthCredentials,
   changePassword,
   checkMedia,
+  deleteAccount,
   deleteRoom,
   login,
   logout,
   type MediaCheckRequest,
   type PasswordChangeRequest,
   register,
+  setDisplayName,
   type UpdateUserPatch,
   unlinkOidc,
   updateUser,
@@ -46,6 +48,18 @@ export const useLogoutMutation = defineMutation({
 // survives; refresh it so hasPassword/loginMethods stay correct.
 export const useChangePasswordMutation = defineMutation({
   mutation: (vars: PasswordChangeRequest) => changePassword(vars),
+  onSuccess: () => invalidateSession(),
+})
+
+// POST /api/account/display-name: the session name changes, refresh it.
+export const useSetDisplayNameMutation = defineMutation({
+  mutation: (vars: string | null) => setDisplayName(vars),
+  onSuccess: () => invalidateSession(),
+})
+
+// DELETE /api/account: the session is gone with the account.
+export const useDeleteAccountMutation = defineMutation({
+  mutation: (vars: { currentPassword?: string; typedUsername?: string }) => deleteAccount(vars),
   onSuccess: () => invalidateSession(),
 })
 

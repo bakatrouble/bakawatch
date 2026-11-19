@@ -62,6 +62,20 @@ pub trait AccountRepo: Sync {
         uid: &str,
         hash: &str,
     ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+
+    /// Overwrite the `displayName` field of `user:{uid}` (`None` clears it).
+    fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+
+    /// Remove the account row, name key, identities, OIDC links, and the
+    /// uid index member. Returns `true` when a row was removed.
+    fn delete_account(
+        &self,
+        uid: &str,
+    ) -> impl std::future::Future<Output = Result<bool, Self::Error>> + Send;
 }
 
 impl AccountRepo for Store {
@@ -102,5 +116,53 @@ impl AccountRepo for Store {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
         // Same write as the password endpoint: one `HSET`, no TTL.
         self.hset(&keys::user(uid), "password_hash", hash).await
+    }
+
+    async fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        // Empty clears: store "" so absent and cleared read back as None.
+        self.hset(&keys::user(uid), "displayName", display_name.unwrap_or(""))
+            .await
+    }
+
+    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
+        let Some(row) = AccountStore::load_account(self, uid).await? else {
+            return Ok(false);
+        };
+        const CLEANUP: &str = r#"local oidc = redis.call("SMEMBERS", KEYS[4])
+for _, m in ipairs(oidc) do redis.call("DEL", m) end
+redis.call("DEL", KEYS[2])
+redis.call("DEL", KEYS[3])
+redis.call("DEL", KEYS[4])
+redis.call("DEL", KEYS[5])
+redis.call("DEL", KEYS[7])
+redis.call("SREM", KEYS[6], ARGV[2])
+redis.call("DEL", KEYS[1])
+return 1"#;
+        let user_key = keys::user(uid);
+        let name_key = keys::user_name(&row.username);
+        let ids_key = keys::user_identities(uid);
+        let oidc_key = keys::user_oidc_index(uid);
+        let sessions_key = crate::auth::sessions::user_sessions_key(uid);
+        let rooms_key = keys::user_rooms(uid);
+        let _: i64 = self
+            .eval(
+                CLEANUP,
+                &[
+                    user_key.as_str(),
+                    name_key.as_str(),
+                    ids_key.as_str(),
+                    oidc_key.as_str(),
+                    sessions_key.as_str(),
+                    keys::user_index(),
+                    rooms_key.as_str(),
+                ],
+                &[uid, uid],
+            )
+            .await?;
+        Ok(true)
     }
 }

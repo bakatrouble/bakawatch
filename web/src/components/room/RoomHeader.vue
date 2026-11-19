@@ -41,6 +41,11 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   const title = computed(() => roomTitle(props.slug, roomStore.displayName))
   const logoutMutation = useLogoutMutation()
   const isLoggedIn = computed(() => session.value.status === 'logged-in')
+  const accountLabel = computed(() =>
+    (session.value.displayName ?? '').trim() !== ''
+      ? (session.value.displayName as string)
+      : (session.value.username ?? ''),
+  )
   const accountItems = computed(() => [
     [
       {
@@ -161,7 +166,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         <u-dropdown-menu :items="accountItems" :content="{ align: 'end' }">
           <u-button type="button" color="neutral" variant="outline" size="sm">
             <user-icon class="size-3.5" aria-hidden="true" />
-            {{ session.username }}
+            {{ accountLabel }}
           </u-button>
         </u-dropdown-menu>
       </template>

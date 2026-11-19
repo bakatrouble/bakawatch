@@ -143,6 +143,7 @@ impl KevyStore {
         Ok(Some(StoredAccount {
             uid: uid.to_owned(),
             username,
+            display_name: opt("displayName")?.filter(|s| !s.is_empty()),
             password_hash: opt("password_hash")?.unwrap_or_default(),
             site_role: opt("site_role")?.unwrap_or_else(|| SITE_ROLE_USER.to_owned()),
             disabled: opt("disabled")?.as_deref() == Some("true"),

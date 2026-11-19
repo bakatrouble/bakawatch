@@ -223,6 +223,26 @@ impl bakasync::storage::AccountRepo for KevyStore {
         self.hset(&keys::user(uid), "password_hash", hash);
         Ok(())
     }
+    async fn set_display_name(&self, uid: &str, name: Option<&str>) -> Result<(), String> {
+        self.hset(&keys::user(uid), "displayName", name.unwrap_or(""));
+        Ok(())
+    }
+    async fn delete_account(&self, uid: &str) -> Result<bool, String> {
+        let Some(row) = self.account_row(uid)? else {
+            return Ok(false);
+        };
+        for m in self.set_members(&keys::user_oidc_index(uid)) {
+            self.del(&m);
+        }
+        self.del(&keys::user_name(&row.username));
+        self.del(&keys::user_identities(uid));
+        self.del(&keys::user_oidc_index(uid));
+        self.del(&user_sessions_key(uid));
+        self.del(&keys::user_rooms(uid));
+        self.srem(keys::user_index(), uid);
+        self.del(&keys::user(uid));
+        Ok(true)
+    }
 }
 
 impl bakasync::storage::IdentityRepo for KevyStore {

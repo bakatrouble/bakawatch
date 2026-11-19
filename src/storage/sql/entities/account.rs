@@ -13,6 +13,7 @@ pub struct Model {
     pub uid: String,
     pub username: String,
     pub username_lower: String,
+    pub display_name: Option<String>,
     pub password_hash: String,
     pub site_role: String,
     pub disabled: bool,

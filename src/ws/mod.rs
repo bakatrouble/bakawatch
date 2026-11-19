@@ -317,25 +317,32 @@ impl WsState {
         self.backend.store()
     }
 
-    /// The session's account [`Caller`](crate::realtime::admission::Caller),
-    /// or `None` for anonymous sockets (no session, unknown/disabled
-    /// account). Store errors fail closed to `None`: without an account the
-    /// join flow can only proceed on the anonymous pair. Accounts live in
-    /// the SQL registry (SYNC-163+), so it is preferred once `main` has
-    /// connected it; the Valkey store covers tests and metadata-less servers.
+    /// The session's account [`Caller`](crate::realtime::admission::Caller), or `None` when anonymous.
     pub async fn account_caller(
         &self,
         session: &Option<Session>,
     ) -> Option<crate::realtime::admission::Caller> {
+        self.account_profile(session)
+            .await
+            .as_ref()
+            .map(crate::auth::caller::account_caller)
+    }
+
+    /// The session's account row, or `None` for anonymous sockets. Used to
+    /// resolve the presence display name (display name, else username).
+    pub async fn account_profile(
+        &self,
+        session: &Option<Session>,
+    ) -> Option<crate::auth::accounts::StoredAccount> {
         if let (Some(session), Some(meta)) = (session.as_ref(), self.meta()) {
-            return crate::auth::caller::session_caller(meta, session)
+            return crate::auth::caller::session_account(meta, session)
                 .await
                 .unwrap_or(None);
         }
         let (Some(session), Some(store)) = (session.as_ref(), self.store()) else {
             return None;
         };
-        crate::auth::caller::session_caller(store, session)
+        crate::auth::caller::session_account(store, session)
             .await
             .unwrap_or(None)
     }

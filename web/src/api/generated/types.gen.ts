@@ -125,6 +125,20 @@ export type CurrentItem = {
 };
 
 /**
+ * Request body for `DELETE /api/account`.
+ */
+export type DeleteAccountRequest = {
+    /**
+     * Current password (local accounts with a password).
+     */
+    currentPassword?: string | null;
+    /**
+     * Typed username confirmation (OIDC-only accounts).
+     */
+    typedUsername?: string | null;
+};
+
+/**
  * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their
  * browser-kept pair; logged-in callers only need `confirm`.
  */
@@ -141,6 +155,26 @@ export type DeleteRequest = {
      * Anonymous owner secret (ignored when a session is present).
      */
     userSecret?: string | null;
+};
+
+/**
+ * Request body: `null` (or blank) clears back to the username.
+ */
+export type DisplayNameRequest = {
+    /**
+     * Trimmed, max 64 chars, no control characters.
+     */
+    displayName?: string | null;
+};
+
+/**
+ * Success body: the stored name (`null` when cleared).
+ */
+export type DisplayNameResponse = {
+    /**
+     * Stored display name, `None` renders as `null`.
+     */
+    displayName?: string | null;
 };
 
 /**
@@ -211,6 +245,10 @@ export type MeResponse = {
  * The logged-in user block of the response.
  */
 export type MeUser = {
+    /**
+     * Optional display name (null when unset).
+     */
+    displayName?: string | null;
     /**
      * Account uid.
      */
@@ -344,6 +382,70 @@ export type RegisterRequest = {
      */
     username: string;
 };
+
+export type DeleteAccountData = {
+    body: DeleteAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/api/account';
+};
+
+export type DeleteAccountErrors = {
+    /**
+     * Owned rooms block deletion, or bad confirmation
+     */
+    400: unknown;
+    /**
+     * No session
+     */
+    401: unknown;
+    /**
+     * Wrong password or wrong typed name
+     */
+    403: unknown;
+    /**
+     * Authentication backend unavailable
+     */
+    500: unknown;
+};
+
+export type DeleteAccountResponses = {
+    /**
+     * Account deleted
+     */
+    200: unknown;
+};
+
+export type SetDisplayNameData = {
+    body: DisplayNameRequest;
+    path?: never;
+    query?: never;
+    url: '/api/account/display-name';
+};
+
+export type SetDisplayNameErrors = {
+    /**
+     * Invalid display name
+     */
+    400: unknown;
+    /**
+     * No session
+     */
+    401: unknown;
+    /**
+     * Authentication backend unavailable
+     */
+    500: unknown;
+};
+
+export type SetDisplayNameResponses = {
+    /**
+     * Display name stored
+     */
+    200: DisplayNameResponse;
+};
+
+export type SetDisplayNameResponse = SetDisplayNameResponses[keyof SetDisplayNameResponses];
 
 export type ChangePasswordData = {
     body: PasswordRequest;

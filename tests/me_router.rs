@@ -161,6 +161,7 @@ impl bakasync::auth::accounts::AccountStore for FailStore {
             FailMode::Identities => Ok(Some(bakasync::auth::accounts::StoredAccount {
                 uid: uid.to_owned(),
                 username: "Zed".to_owned(),
+                display_name: None,
                 password_hash: "hash".to_owned(),
                 site_role: "user".to_owned(),
                 disabled: false,
@@ -216,6 +217,7 @@ impl AccountRepo for FailStore {
             FailMode::Identities => Ok(Some(bakasync::auth::accounts::StoredAccount {
                 uid: uid.to_owned(),
                 username: "Zed".to_owned(),
+                display_name: None,
                 password_hash: "hash".to_owned(),
                 site_role: "user".to_owned(),
                 disabled: false,
@@ -233,6 +235,14 @@ impl AccountRepo for FailStore {
     }
 
     async fn set_password_hash(&self, _uid: &str, _hash: &str) -> Result<(), String> {
+        Err("down".to_owned())
+    }
+
+    async fn set_display_name(&self, _uid: &str, _name: Option<&str>) -> Result<(), String> {
+        Err("down".to_owned())
+    }
+
+    async fn delete_account(&self, _uid: &str) -> Result<bool, String> {
         Err("down".to_owned())
     }
 }
@@ -316,5 +326,5 @@ async fn response_has_exact_shape() {
         .keys()
         .map(String::as_str)
         .collect();
-    assert_eq!(user, ["id", "siteRole", "username"]);
+    assert_eq!(user, ["displayName", "id", "siteRole", "username"]);
 }

@@ -23,6 +23,7 @@ fn row_to_account(row: account::Model) -> StoredAccount {
     StoredAccount {
         uid: row.uid,
         username: row.username,
+        display_name: row.display_name.filter(|s| !s.is_empty()),
         password_hash: row.password_hash,
         site_role: row.site_role,
         disabled: row.disabled,
@@ -74,6 +75,7 @@ impl AccountStore for SqlStore {
             uid: Set(new.uid.to_owned()),
             username: Set(new.username.to_owned()),
             username_lower: Set(lower.clone()),
+            display_name: Set(None),
             password_hash: Set(new.password_hash.to_owned()),
             site_role: Set(crate::auth::accounts::SITE_ROLE_USER.to_owned()),
             disabled: Set(false),
@@ -148,6 +150,7 @@ impl OidcStore for SqlStore {
             uid: Set(new.uid.to_owned()),
             username: Set(new.username.to_owned()),
             username_lower: Set(lower.clone()),
+            display_name: Set(None),
             // OIDC-only rows carry no password (same as Valkey).
             password_hash: Set(String::new()),
             site_role: Set(crate::auth::accounts::SITE_ROLE_USER.to_owned()),
@@ -255,6 +258,50 @@ impl AccountRepo for SqlStore {
         active.password_hash = Set(hash.to_owned());
         active.update(&self.db).await?;
         Ok(())
+    }
+
+    async fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        let Some(row) = account::Entity::find_by_id(uid.to_owned())
+            .one(&self.db)
+            .await?
+        else {
+            return Ok(());
+        };
+        let mut active = row.into_active_model();
+        active.display_name = Set(display_name.map(str::to_owned).filter(|s| !s.is_empty()));
+        active.update(&self.db).await?;
+        Ok(())
+    }
+
+    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
+        let Some(row) = account::Entity::find_by_id(uid.to_owned())
+            .one(&self.db)
+            .await?
+        else {
+            return Ok(false);
+        };
+        let uid_owned = row.uid.clone();
+        self.db
+            .transaction(|txn| {
+                Box::pin(async move {
+                    identity::Entity::delete_many()
+                        .filter(identity::Column::Uid.eq(uid_owned.clone()))
+                        .exec(txn)
+                        .await?;
+                    account::Entity::delete_by_id(uid_owned).exec(txn).await?;
+                    Ok::<_, sea_orm::DbErr>(())
+                })
+            })
+            .await
+            .map_err(|e| match e {
+                sea_orm::TransactionError::Transaction(err)
+                | sea_orm::TransactionError::Connection(err) => SqlStoreError::Db(err),
+            })?;
+        Ok(true)
     }
 }
 

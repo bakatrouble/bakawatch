@@ -253,7 +253,8 @@
         selfUid.value = me.userId
         socket.connect({
           roomId: target,
-          username: me.username ?? 'Member',
+          username:
+            (me.displayName ?? '').trim() !== '' ? me.displayName : (me.username ?? 'Member'),
           sessionKind: 'room',
         })
       }

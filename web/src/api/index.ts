@@ -5,6 +5,7 @@
 import {
   changePassword,
   checkMedia,
+  deleteAccount,
   deleteRoom,
   getMe,
   listAllRooms,
@@ -13,6 +14,7 @@ import {
   login,
   logout,
   register,
+  setDisplayName,
   startOidcLink,
   startOidcLogin,
   unlinkOidc,
@@ -28,6 +30,7 @@ export const api = {
   // OIDC link is a navigation to GET /api/auth/oidc/link and unlink is
   // DELETE /api/auth/oidc/link (both real).
   auth: { register, login, logout, changePassword, startOidcLogin, startOidcLink, unlinkOidc },
+  account: { setDisplayName, deleteAccount },
   me: { getMe },
   // POST /api/media/check is real (through ./http/media).
   playlist: { checkMedia },
@@ -41,6 +44,7 @@ export type {
   AdminRoomRow,
   AuthApiUser,
   AuthCredentials,
+  DeleteAccountInput,
   MeApiResponse,
   MeApiUser,
   MediaCheckApiResponse,

@@ -187,6 +187,7 @@ mod tests {
         let mut local_only = StoredAccount {
             uid: "u1".to_owned(),
             username: "Alice".to_owned(),
+            display_name: None,
             password_hash: "argon2id-hash".to_owned(),
             site_role: "user".to_owned(),
             disabled: false,

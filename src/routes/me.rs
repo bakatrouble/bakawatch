@@ -29,6 +29,9 @@ pub struct MeUser {
     pub id: String,
     /// Username as registered (case preserved).
     pub username: String,
+    /// Optional display name (null when unset).
+    #[serde(rename = "displayName")]
+    pub display_name: Option<String>,
     /// Site role (`user` or `admin`, §2.10).
     #[serde(rename = "siteRole")]
     pub site_role: String,
@@ -125,6 +128,7 @@ where
                 user: Some(MeUser {
                     id: row.uid.clone(),
                     username: row.username.clone(),
+                    display_name: row.display_name.clone(),
                     site_role: row.site_role.clone(),
                 }),
                 login_methods: caller::login_methods(&row, &identities),

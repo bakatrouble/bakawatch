@@ -61,6 +61,8 @@ const EXPECTED_PATHS: &[&str] = &[
     "/api/auth/oidc/callback",
     "/api/auth/oidc/link",
     "/api/account/password",
+    "/api/account/display-name",
+    "/api/account",
 ];
 
 /// Every named request/response type in the spec.
@@ -73,6 +75,9 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "LoginRequest",
     "AuthUser",
     "PasswordRequest",
+    "DisplayNameRequest",
+    "DisplayNameResponse",
+    "DeleteAccountRequest",
     "DeleteRequest",
     "PatchUser",
     "AdminUserRow",

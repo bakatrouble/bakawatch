@@ -281,6 +281,19 @@ mod tests {
                 .hset(&crate::store::keys::user(uid), "password_hash", hash);
             Ok(())
         }
+
+        async fn set_display_name(&self, uid: &str, name: Option<&str>) -> Result<(), Self::Error> {
+            self.accounts.hset(
+                &crate::store::keys::user(uid),
+                "displayName",
+                name.unwrap_or(""),
+            );
+            Ok(())
+        }
+
+        async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
+            crate::storage::AccountRepo::delete_account(&self.accounts, uid).await
+        }
     }
 
     impl crate::storage::AuditLog for FakeAdminBackend {

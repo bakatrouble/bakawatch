@@ -20,6 +20,7 @@ function anonymousSession(): Session {
   return toSession({
     userId: null,
     username: null,
+    displayName: null,
     role: null,
     loginMethods: [],
     hasPassword: false,

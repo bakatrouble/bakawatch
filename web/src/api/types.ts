@@ -86,6 +86,7 @@ export interface AdminUser {
 export interface MeResponse {
   userId: string | null
   username: string | null
+  displayName: string | null
   role: SiteRole | null
   loginMethods: string[]
   hasPassword: boolean

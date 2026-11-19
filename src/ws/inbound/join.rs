@@ -85,7 +85,20 @@ pub(super) async fn handle_join(
     envelope: &InboundEnvelope,
 ) -> bool {
     let account = state.account_caller(session).await;
-    let payload = envelope.payload();
+    let mut payload = envelope.payload();
+    // Accounts join under their display name (else the username): an
+    // explicit `username` still wins, anonymous petnames are untouched.
+    if payload.get("username").and_then(Value::as_str).is_none()
+        && let Some(profile) = state.account_profile(session).await
+    {
+        let name = crate::auth::accounts::presence_name(
+            profile.display_name.as_deref(),
+            &profile.username,
+        );
+        if !name.trim().is_empty() {
+            payload["username"] = Value::String(name.to_owned());
+        }
+    }
     if !join_display_fields_valid(&payload) {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     }

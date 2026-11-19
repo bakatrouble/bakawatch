@@ -1,5 +1,7 @@
 //! Authentication: local accounts, OIDC, sessions.
 
+pub mod account_delete;
+pub mod account_display;
 pub mod account_routes;
 pub mod accounts;
 pub mod caller;

@@ -2,8 +2,8 @@
 // Split by area; this barrel re-exports every name the old http.ts
 // exported so nothing outside this folder changes.
 
-export type { MeApiResponse, MeApiUser, PasswordChangeRequest } from './account'
-export { changePassword, getMe } from './account'
+export type { DeleteAccountInput, MeApiResponse, MeApiUser, PasswordChangeRequest } from './account'
+export { changePassword, deleteAccount, getMe, setDisplayName } from './account'
 export type { AdminApiUser, AdminRoomRow, UpdateUserPatch } from './admin'
 export { listAllRooms, listUsers, updateUser } from './admin'
 export type { AuthApiUser, AuthCredentials } from './auth'

@@ -186,6 +186,14 @@ impl AccountRepo for Backend {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
         AccountRepo::set_password_hash(&self.accounts, uid, hash).await
     }
+
+    async fn set_display_name(&self, uid: &str, name: Option<&str>) -> Result<(), Self::Error> {
+        AccountRepo::set_display_name(&self.accounts, uid, name).await
+    }
+
+    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
+        AccountRepo::delete_account(&self.accounts, uid).await
+    }
 }
 
 impl AuditLog for Backend {

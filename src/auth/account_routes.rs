@@ -1,5 +1,6 @@
-//! Add-or-change password endpoint (`PLAN.md` §2.10):
-//! `POST /api/account/password {currentPassword?, newPassword}`.
+//! Account endpoints (`PLAN.md` §2.10): `POST /api/account/password`
+//! `{currentPassword?, newPassword}`, `POST /api/account/display-name`
+//! `{displayName?}`, and `DELETE /api/account`.
 //!
 //! A user with a password must send the current one (argon2id
 //! constant-time verify via [`local`]); an OIDC-only user (empty hash)
@@ -13,7 +14,7 @@ use axum::{
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{delete, post},
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -130,15 +131,27 @@ impl<A, T> PasswordState<A, T> {
     }
 }
 
-fn err(status: StatusCode, code: &str, message: &str) -> Response {
+pub(crate) fn err(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(json!({ "error": code, "message": message }))).into_response()
 }
 
-fn internal_error() -> Response {
+pub(crate) fn internal_error() -> Response {
     err(
         StatusCode::INTERNAL_SERVER_ERROR,
         "internal_error",
         "authentication backend unavailable",
+    )
+}
+
+pub(crate) fn internal_error_response() -> Response {
+    internal_error()
+}
+
+pub(crate) fn unauthenticated_response() -> Response {
+    err(
+        StatusCode::UNAUTHORIZED,
+        "unauthenticated",
+        "authentication required",
     )
 }
 
@@ -271,14 +284,22 @@ where
     StatusCode::NO_CONTENT.into_response()
 }
 
-/// Route for the password endpoint. The caller wraps the merged app in the
+/// Route for the account endpoints. The caller wraps the merged app in the
 /// [`session_layer`](super::sessions::session_layer) middleware.
 pub fn router<A, T>(state: PasswordState<A, T>) -> Router
 where
-    A: AccountRepo + PasswordStore + Clone + Send + Sync + 'static,
+    A: AccountRepo + PasswordStore + crate::storage::RoomRegistry + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/account/password", post(change_password::<A, T>))
+        .route(
+            "/api/account/display-name",
+            post(super::account_display::set_display_name::<A, T>),
+        )
+        .route(
+            "/api/account",
+            delete(super::account_delete::delete_account::<A, T>),
+        )
         .with_state(state)
 }

@@ -34,9 +34,14 @@ use utoipa::OpenApi;
         crate::auth::oidc_routes::callback,
         crate::auth::oidc_link::link,
         crate::auth::oidc_link::unlink,
-        crate::auth::account_routes::change_password
+        crate::auth::account_routes::change_password,
+        crate::auth::account_display::set_display_name,
+        crate::auth::account_delete::delete_account
     ),
     components(schemas(
+        crate::auth::account_display::DisplayNameRequest,
+        crate::auth::account_display::DisplayNameResponse,
+        crate::auth::account_delete::DeleteAccountRequest,
         crate::routes::me::MeUser,
         crate::routes::me::MeResponse,
         crate::routes::my_rooms::MyRoomRow,

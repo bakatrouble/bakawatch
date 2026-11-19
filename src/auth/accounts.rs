@@ -46,6 +46,8 @@ pub struct StoredAccount {
     pub uid: String,
     /// Username as originally registered (case preserved for display).
     pub username: String,
+    /// Optional display name (`displayName` field, null when unset).
+    pub display_name: Option<String>,
     /// argon2id PHC string; empty for OIDC-only users (no password set).
     pub password_hash: String,
     /// Site role: `user` or `admin` (`PLAN.md` §2.10).
@@ -153,6 +155,7 @@ impl AccountStore for Store {
         let Some(username) = username else {
             return Ok(None);
         };
+        let display_name: Option<String> = self.hget(&key, "displayName").await?;
         let password_hash: Option<String> = self.hget(&key, "password_hash").await?;
         let site_role: Option<String> = self.hget(&key, "site_role").await?;
         let disabled: Option<String> = self.hget(&key, "disabled").await?;
@@ -160,6 +163,7 @@ impl AccountStore for Store {
         Ok(Some(StoredAccount {
             uid: uid.to_owned(),
             username,
+            display_name: display_name.filter(|s| !s.is_empty()),
             password_hash: password_hash.unwrap_or_default(),
             site_role: site_role.unwrap_or_else(|| SITE_ROLE_USER.to_owned()),
             disabled: disabled.as_deref() == Some("true"),
@@ -194,6 +198,45 @@ pub fn utc_now_secs() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs().to_string())
         .unwrap_or_default()
+}
+
+/// Maximum account display-name length in characters.
+pub const MAX_ACCOUNT_DISPLAY_NAME_LEN: usize = 64;
+
+/// Errors from account display-name validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccountDisplayNameError {
+    /// Trimmed name exceeds 64 characters.
+    TooLong,
+    /// Trimmed name contains control characters.
+    InvalidCharacters,
+}
+
+/// Validate an account display name: trim, empty clears to `None`, else
+/// at most 64 characters with no control characters.
+pub fn validate_account_display_name(
+    raw: Option<&str>,
+) -> Result<Option<String>, AccountDisplayNameError> {
+    let trimmed = raw.map(str::trim).filter(|s| !s.is_empty());
+    let Some(name) = trimmed else {
+        return Ok(None);
+    };
+    if name.chars().count() > MAX_ACCOUNT_DISPLAY_NAME_LEN {
+        return Err(AccountDisplayNameError::TooLong);
+    }
+    if name.chars().any(|c| c.is_control()) {
+        return Err(AccountDisplayNameError::InvalidCharacters);
+    }
+    Ok(Some(name.to_owned()))
+}
+
+/// Presence name for an account user: the display name when set (and
+/// non-blank), else the username. The header menu and `presence:batch`
+/// entries use this; telemetry still only sees the hashed user id.
+pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'a str {
+    display_name
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(username)
 }
 
 /// Outcome of [`register_account`].
