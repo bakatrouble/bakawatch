@@ -114,6 +114,9 @@ fn progressive(height: u32) -> FormatInfo {
         video_codec: Some("avc1.640028".to_owned()),
         audio_codec: Some("mp4a.40.2".to_owned()),
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 
@@ -138,3 +141,4 @@ include!("tests/pipeline_tests.rs");
 include!("tests/args_tests.rs");
 include!("tests/ladder_tests.rs");
 include!("tests/paired_tests.rs");
+include!("tests/audio_lang_tests.rs");

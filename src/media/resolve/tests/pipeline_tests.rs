@@ -178,6 +178,9 @@ fn crate_hls_video(id: &str, height: u32) -> FormatInfo {
         video_codec: Some("avc1.640028".to_owned()),
         audio_codec: None,
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 
@@ -191,6 +194,9 @@ fn crate_hls_audio(id: &str) -> FormatInfo {
         video_codec: None,
         audio_codec: None,
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 

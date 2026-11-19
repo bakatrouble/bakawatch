@@ -26,6 +26,7 @@
 //!   `media:ytdlp:pending-resolves` / `media:ytdlp:neg:{hash}` (PLAN §4).
 
 pub mod error;
+pub mod format_info;
 pub mod gate;
 pub mod heartbeat;
 pub mod lease;

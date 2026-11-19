@@ -1,6 +1,6 @@
 //! Caption track list (N03, PLAN §2.5).
 //!
-//! Builds the playlist-item `textTracks[≤20]` list from yt-dlp subtitle
+//! Builds the playlist-item `textTracks[]` list from yt-dlp subtitle
 //! metadata, and owns the [`TextTrack`] wire shape. The shape matches the
 //! old `playlistTextTrackSchema` (`id`/`src`/`label`/`language`/`kind`/
 //! `type`/`isDefault`), except `type` carries the bare container format
@@ -15,7 +15,7 @@
 //!   no default selection);
 //! * the original-language track (video `language`) sorts first and takes
 //!   `isDefault`; otherwise the first track is the default (old behavior);
-//! * capped at [`MAX_TEXT_TRACKS`]; `src` stays the raw upstream URL with
+//! * no count cap (every usable track is kept); `src` stays the raw upstream URL with
 //!   `needs_mint` set — T20 mints the proxy token, mirroring the T19 relay
 //!   pattern of raw URLs + deferred minting — except YouTube timedtext URLs
 //!   (no CORS headers; browsers refuse them), which the mint layer proxies
@@ -23,9 +23,6 @@
 
 use serde::Serialize;
 use yt_dlp::model::caption::{Extension, Subtitle};
-
-/// Playlist text-track cap (PLAN §2.4: `textTracks[≤20]`).
-pub const MAX_TEXT_TRACKS: usize = 20;
 
 /// Label length cap, matching the old title sanitizer's 64-char slice.
 const MAX_LABEL_CHARS: usize = 64;
@@ -172,7 +169,6 @@ pub fn build_text_tracks(
                 .cmp(b.language_code.as_deref().unwrap_or_default())
         })
     });
-    picks.truncate(MAX_TEXT_TRACKS);
 
     let default_index = original_language
         .and_then(|original| {
@@ -237,12 +233,12 @@ mod tests {
     }
 
     #[test]
-    fn caps_at_twenty_tracks() {
-        let many: Vec<Subtitle> = (0..25)
+    fn keeps_every_track_without_a_cap() {
+        let many: Vec<Subtitle> = (0..60)
             .map(|i| manual(&format!("lang{i:02}"), Extension::Vtt))
             .collect();
         let tracks = build_text_tracks(&many, None);
-        assert_eq!(tracks.len(), MAX_TEXT_TRACKS);
+        assert_eq!(tracks.len(), 60);
     }
 
     #[test]

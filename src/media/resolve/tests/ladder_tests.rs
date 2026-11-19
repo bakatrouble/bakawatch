@@ -16,6 +16,9 @@ fn format(id: &str, url: &str, height: Option<u32>) -> FormatInfo {
         video_codec: Some("avc1.640028".to_owned()),
         audio_codec: Some("mp4a.40.2".to_owned()),
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 
@@ -38,6 +41,9 @@ fn hls_format(
         video_codec: vcodec.map(str::to_owned),
         audio_codec: acodec.map(str::to_owned),
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 

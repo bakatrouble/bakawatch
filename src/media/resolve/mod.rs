@@ -11,6 +11,7 @@
 //! mints them; background enrichment for native fast-path items is N03
 //! ([`enrich`], gated on `YOUTUBE_CAPTION_ENRICH` from `ServeConfig`).
 
+pub mod audio_lang;
 pub mod captions;
 pub mod cors_probe;
 pub mod enrich;
@@ -20,7 +21,7 @@ pub mod stream_plan;
 
 use serde::Serialize;
 
-pub use self::captions::{MAX_TEXT_TRACKS, TextTrack, TrackKind};
+pub use self::captions::{TextTrack, TrackKind};
 
 use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
 use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
@@ -90,7 +91,7 @@ pub struct ResolvedMedia {
     pub streams: Vec<MediaStream>,
     /// Id of the default stream, when any stream exists.
     pub default_stream_id: Option<String>,
-    /// Caption tracks from the extract (≤ [`MAX_TEXT_TRACKS`]); empty on
+    /// Caption tracks from the extract (no count cap); empty on
     /// the native fast path until N03 enrichment fills them.
     pub text_tracks: Vec<TextTrack>,
     /// True for currently-live broadcasts.
@@ -335,7 +336,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         .map_err(|e| ResolveFailure::MetadataFailed(e.0))?;
 
     let selected = build_selectable(&info.formats, &shaped, PLAYBACK_MAX_HEIGHT);
-    let paired = pick_paired_hls(&info.formats, PLAYBACK_MAX_HEIGHT);
+    let paired = pick_paired_hls(&info.formats, PLAYBACK_MAX_HEIGHT, info.language.as_deref());
     if selected.streams.is_empty() && paired.is_none() {
         return Err(ResolveFailure::MetadataFailed(
             "no playable streams were found for this URL".to_owned(),

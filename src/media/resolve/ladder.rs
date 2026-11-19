@@ -240,6 +240,9 @@ mod tests {
             video_codec: Some("avc1.640028".to_owned()),
             audio_codec: Some("mp4a.40.2".to_owned()),
             filesize: None,
+            language: None,
+            format_note: None,
+            audio_is_default: false,
         }
     }
 

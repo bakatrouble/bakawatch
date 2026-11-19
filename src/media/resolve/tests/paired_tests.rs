@@ -14,6 +14,9 @@ fn crate_video_format(id: &str, height: u32) -> FormatInfo {
         video_codec: Some("avc1.640028".to_owned()),
         audio_codec: None,
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 
@@ -27,6 +30,9 @@ fn crate_audio_format(id: &str) -> FormatInfo {
         video_codec: None,
         audio_codec: None,
         filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
     }
 }
 
@@ -37,7 +43,7 @@ fn pairs_crate_style_split_av() {
         crate_video_format("v144", 144),
         crate_audio_format("a233"),
     ];
-    let paired = pick_paired_hls(&formats, 1080).expect("pairs");
+    let paired = pick_paired_hls(&formats, 1080, None).expect("pairs");
     assert_eq!(
         paired.videos.iter().map(|v| v.height).collect::<Vec<_>>(),
         vec![1080, 144]
@@ -55,6 +61,7 @@ fn master_pairs_each_rung_with_real_codecs() {
             crate_audio_format("a233"),
         ],
         1080,
+        None,
     )
     .expect("pairs");
     let body = &paired.master_playlist;
@@ -107,10 +114,10 @@ fn rejects_unsuitable_tracks() {
         url: Some("https://cdn.example/v720.m3u8?x=\"y".to_owned()),
         ..crate_video_format("v720", 720)
     };
-    assert!(pick_paired_hls(&[vp9, crate_audio_format("a")], 1080).is_none());
-    assert!(pick_paired_hls(&[crate_video_format("v720", 720), opus], 1080).is_none());
+    assert!(pick_paired_hls(&[vp9, crate_audio_format("a")], 1080, None).is_none());
+    assert!(pick_paired_hls(&[crate_video_format("v720", 720), opus], 1080, None).is_none());
     assert!(
-        pick_paired_hls(&[quoted, crate_audio_format("a")], 1080).is_none()
+        pick_paired_hls(&[quoted, crate_audio_format("a")], 1080, None).is_none()
     );
 }
 

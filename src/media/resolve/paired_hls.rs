@@ -8,6 +8,7 @@
 //! The generated master is returned as content for T20 (proxy-token minting);
 //! this ticket returns source URLs and the plan, not tokens.
 
+use super::audio_lang::is_original_audio;
 use super::ladder::Selectable;
 use crate::media::resolve::MediaStream;
 use crate::media::ytdlp::FormatInfo;
@@ -112,6 +113,29 @@ fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
     })
 }
 
+/// Choose the paired audio track: the first original-language candidate in
+/// yt-dlp order, else the first pairable candidate (the previous behaviour).
+/// A `dubbed-auto` track therefore only wins when no original can be
+/// determined from any candidate.
+fn pick_audio<'a>(
+    formats: &'a [FormatInfo],
+    video_language: Option<&str>,
+) -> Option<&'a FormatInfo> {
+    let mut fallback: Option<&'a FormatInfo> = None;
+    for format in formats {
+        if to_audio(format).is_none() {
+            continue;
+        }
+        if fallback.is_none() {
+            fallback = Some(format);
+        }
+        if is_original_audio(format, video_language) {
+            return Some(format);
+        }
+    }
+    fallback
+}
+
 fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
     let url = format.url.as_deref()?;
     if !is_hls_format(format) || !is_safe_playlist_url(url) {
@@ -136,28 +160,30 @@ fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
 }
 
 /// Pick one H.264 rung per height plus the best AAC audio playlist.
-/// Returns `None` unless both exist (mirrors `pickPairedHls`).
-pub fn pick_paired_hls(formats: &[FormatInfo], cap_height: u32) -> Option<PairedHls> {
+/// `video_language` is the extract's original language (`Video::language`);
+/// the audio choice prefers the original-language track (SYNC-153) and falls
+/// back to the first pairable track when no original can be determined.
+/// Returns `None` unless both video and audio exist (mirrors `pickPairedHls`).
+pub fn pick_paired_hls(
+    formats: &[FormatInfo],
+    cap_height: u32,
+    video_language: Option<&str>,
+) -> Option<PairedHls> {
     let mut by_height: std::collections::BTreeMap<u32, PairedVideo> = Default::default();
-    let mut audio: Option<PairedAudio> = None;
 
     for format in formats {
         if let Some(rung) = to_video_rung(format, cap_height) {
             // Highest bitrate wins per height; bitrate is unavailable on
             // `FormatInfo`, so the first (yt-dlp-preferred) rung wins.
             by_height.entry(rung.height).or_insert(rung);
-            continue;
-        }
-        if audio.is_none()
-            && let Some(track) = to_audio(format)
-        {
-            audio = Some(track);
         }
     }
 
-    let (Some(audio), false) = (audio, by_height.is_empty()) else {
+    let picked = pick_audio(formats, video_language)?;
+    let audio = to_audio(picked)?;
+    if by_height.is_empty() {
         return None;
-    };
+    }
     let mut videos: Vec<PairedVideo> = by_height.into_values().collect();
     videos.sort_by_key(|v| std::cmp::Reverse(v.height));
     let master_playlist = build_paired_master(&videos, &audio);
@@ -288,6 +314,9 @@ mod tests {
             video_codec: Some("avc1.640028".to_owned()),
             audio_codec: Some("none".to_owned()),
             filesize: None,
+            language: None,
+            format_note: None,
+            audio_is_default: false,
         }
     }
 
@@ -301,6 +330,9 @@ mod tests {
             video_codec: Some("none".to_owned()),
             audio_codec: Some("mp4a.40.2".to_owned()),
             filesize: None,
+            language: None,
+            format_note: None,
+            audio_is_default: false,
         }
     }
 
@@ -311,7 +343,7 @@ mod tests {
             video_format("v720", 720),
             audio_format("a"),
         ];
-        let paired = pick_paired_hls(&formats, 1080).expect("pairs");
+        let paired = pick_paired_hls(&formats, 1080, None).expect("pairs");
         assert_eq!(paired.videos.len(), 2);
         assert_eq!(paired.videos[0].height, 720);
         assert_eq!(paired.audio.id, "a");
@@ -321,7 +353,7 @@ mod tests {
 
     #[test]
     fn no_audio_means_no_pairing() {
-        assert!(pick_paired_hls(&[video_format("v720", 720)], 1080).is_none());
+        assert!(pick_paired_hls(&[video_format("v720", 720)], 1080, None).is_none());
     }
 
     #[test]
@@ -331,7 +363,7 @@ mod tests {
             video_format("v1440", 1440),
             audio_format("a"),
         ];
-        let paired = pick_paired_hls(&formats, 1080).expect("pairs");
+        let paired = pick_paired_hls(&formats, 1080, None).expect("pairs");
         assert!(paired.videos.iter().all(|v| v.height <= 1080));
     }
 
