@@ -259,7 +259,7 @@ the useLocalShare controller prop.
             />
             <u-button
               v-if="props.canMutate"
-              class="h-auto min-w-0 flex-1 justify-start truncate p-0 text-left text-sm font-medium"
+              class="h-auto min-w-0 flex-1 justify-start whitespace-normal break-words p-0 text-left text-sm font-medium"
               variant="link"
               type="button"
               :title="item.name"
@@ -267,7 +267,7 @@ the useLocalShare controller prop.
             >
               {{ item.name }}
             </u-button>
-            <span v-else class="min-w-0 flex-1 truncate text-sm font-medium" :title="item.name">
+            <span v-else class="min-w-0 flex-1 break-words text-sm font-medium" :title="item.name">
               {{ item.name }}
             </span>
             <span
