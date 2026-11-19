@@ -14,6 +14,7 @@ the useLocalShare controller prop.
     PlayIcon,
     PlusIcon,
     RotateCcwIcon,
+    SkipForwardIcon,
     Trash2Icon,
   } from '@lucide/vue'
   import UButton from '@nuxt/ui/components/Button.vue'
@@ -223,7 +224,7 @@ the useLocalShare controller prop.
       <li
         v-for="{ item, index } in rows"
         :key="item.id"
-        class="flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
+        class="group flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
         :class="[
           index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : '',
           canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
@@ -325,7 +326,23 @@ the useLocalShare controller prop.
             <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
           </u-button>
           <u-button
-            class="size-6"
+            v-if="index === props.currentIndex"
+            class="h-6 px-1.5 text-xs"
+            type="button"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+            aria-label="skip"
+            title="Skip to next"
+            :disabled="index >= props.items.length - 1"
+            @click="props.controller.selectIndex(index + 1)"
+          >
+            <skip-forward-icon class="size-3.5" aria-hidden="true" />
+            Skip
+          </u-button>
+          <u-button
+            v-else
+            class="size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
             type="button"
             color="error"
             variant="ghost"
