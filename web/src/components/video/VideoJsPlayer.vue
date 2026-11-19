@@ -221,6 +221,47 @@ RoomPlayer maps upward.
     return mimeType ? { src, type: mimeType } : { src }
   }
 
+  // Progressive proxy URLs (`/api/media/proxy/{token}`) have no extension and
+  // no MIME type, and Video.js rejects them. Ask the proxy for the upstream
+  // Content-Type with a HEAD request first.
+  async function proxyContentType(src: string): Promise<string | null> {
+    try {
+      const res = await fetch(src, { method: 'HEAD', credentials: 'same-origin' })
+      const type = res.headers.get('content-type')?.split(';')[0].trim() ?? ''
+      return type.startsWith('video/') || type.startsWith('audio/') ? type : null
+    } catch {
+      return null
+    }
+  }
+
+  async function sourceForLoaded(
+    src: string,
+    hls: boolean,
+    mimeType: string | null,
+  ): Promise<{ src: string; type?: string }> {
+    if (hls || mimeType || !src.startsWith('/api/media/proxy/')) {
+      return sourceFor(src, hls, mimeType)
+    }
+    const type = await proxyContentType(src)
+    return type ? { src, type } : { src }
+  }
+
+  // Latest request wins: a slow HEAD for an old source never overwrites a newer one.
+  let sourceSeq = 0
+  function applySource(src: string): void {
+    const seq = ++sourceSeq
+    void sourceForLoaded(src, props.useHls, props.mimeType).then((source) => {
+      if (seq !== sourceSeq || !player) {
+        return
+      }
+      try {
+        player.src(source)
+      } catch {
+        // Tech mid-rebuild; the next snapshot retries.
+      }
+    })
+  }
+
   // Play/pause/seek/rate primitives live in useVideoJsControls (same
   // exposed handle); the component keeps mount/dispose ownership here.
   const {
@@ -251,9 +292,9 @@ RoomPlayer maps upward.
       playsinline: true,
       playbackRates: [0.5, 1, 1.25, 1.5, 2],
       userActions: { hotkeys: true },
-      sources: [sourceFor(props.src, props.useHls, props.mimeType)],
     }) as EnginePlayer
     player = instance
+    applySource(props.src)
     instance.on('play', () => emit('play'))
     instance.on('pause', () => emit('pause'))
     instance.on('seeking', () => emit('seeking'))
@@ -293,11 +334,7 @@ RoomPlayer maps upward.
       if (!player || !ready || next === '') {
         return
       }
-      try {
-        player.src(sourceFor(next, props.useHls, props.mimeType))
-      } catch {
-        // Tech mid-rebuild; the next snapshot retries.
-      }
+      applySource(next)
     },
   )
 
