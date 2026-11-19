@@ -6,8 +6,6 @@ the useLocalShare controller prop.
 <script setup lang="ts">
   import {
     CheckIcon,
-    ChevronDownIcon,
-    ChevronUpIcon,
     CopyIcon,
     EllipsisIcon,
     FileUpIcon,
@@ -23,10 +21,16 @@ the useLocalShare controller prop.
   import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
   import UInput from '@nuxt/ui/components/Input.vue'
   import { computed, ref } from 'vue'
+  import { thumbnailFor, usePlaylistDrag } from '../composables/playlistDrag'
   import { isPlaylistLink } from '../composables/playlistImport'
   import type { LocalShareController } from '../composables/useLocalShare'
   import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist'
   import PlaylistImportInline from './PlaylistImportInline.vue'
+
+  const { dragFrom, dropAt, onDragStart, onDragOver, onDrop, onDragEnd } = usePlaylistDrag(
+    () => props.canMutate,
+    (from, to) => props.controller.moveItem(from, to),
+  )
 
   const props = defineProps<{
     items: PlaylistSnapshotItem[]
@@ -236,9 +240,35 @@ the useLocalShare controller prop.
         v-for="(item, index) in props.items"
         :key="item.id"
         class="flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
-        :class="index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : ''"
+        :class="[
+          index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : '',
+          dropAt === index && dragFrom !== null && dragFrom !== index ? 'border-primary' : '',
+        ]"
+        :draggable="props.canMutate"
+        @dragstart="onDragStart($event, index)"
+        @dragover="onDragOver($event, index)"
+        @drop="onDrop($event, index)"
+        @dragend="onDragEnd"
       >
-        <grip-vertical-icon class="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <grip-vertical-icon
+          class="mt-1 size-4 shrink-0 text-muted-foreground"
+          :class="props.canMutate ? 'cursor-grab active:cursor-grabbing' : ''"
+          aria-hidden="true"
+        />
+        <img
+          v-if="thumbnailFor(item.sourceUrl)"
+          :src="thumbnailFor(item.sourceUrl) ?? undefined"
+          alt=""
+          loading="lazy"
+          class="h-12 w-20 shrink-0 rounded object-cover"
+        >
+        <div
+          v-else
+          class="flex h-12 w-20 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground"
+          aria-hidden="true"
+        >
+          <play-icon class="size-4" />
+        </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5">
             <play-icon
@@ -323,32 +353,6 @@ the useLocalShare controller prop.
           </form>
         </div>
         <div v-if="props.canMutate" class="flex shrink-0 flex-col gap-0.5">
-          <u-button
-            class="size-6 text-muted-foreground hover:text-foreground"
-            type="button"
-            color="neutral"
-            variant="ghost"
-            square
-            aria-label="move up"
-            title="Move up"
-            :disabled="index === 0"
-            @click="props.controller.moveItem(index, index - 1)"
-          >
-            <chevron-up-icon class="size-3.5" aria-hidden="true" />
-          </u-button>
-          <u-button
-            class="size-6 text-muted-foreground hover:text-foreground"
-            type="button"
-            color="neutral"
-            variant="ghost"
-            square
-            aria-label="move down"
-            title="Move down"
-            :disabled="index === props.items.length - 1"
-            @click="props.controller.moveItem(index, index + 1)"
-          >
-            <chevron-down-icon class="size-3.5" aria-hidden="true" />
-          </u-button>
           <u-button
             v-if="item.ingestStatus === 'error'"
             class="size-6 text-muted-foreground hover:text-foreground"
