@@ -166,6 +166,35 @@ pub struct RoomYoutubeIframeSetMessage {
     pub enabled: Option<bool>,
 }
 
+/// Room display-name set (SYNC-150). Owner or moderator.
+///
+/// The trimmed `displayName` becomes the room's display name (header and My
+/// rooms); an absent, null, or blank value clears back to the slug. Names
+/// longer than 64 characters or containing control characters are rejected
+/// with `room:error` / `invalid_payload`. Success persists and fans out
+/// `room:snapshot` (which carries `displayName`, null when unset) plus
+/// `room:admission:changed`. The slug stays the room id, the URL, and the
+/// telemetry key; the name never reaches telemetry or logs.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomDisplayNameSetMessage {
+    /// Message name, fixed to `room:display-name:set`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// New display name; absent, null, or blank clears back to the slug.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+}
+
 /// Owner-only participant role change (§2.4).
 ///
 /// Success persists the new role on the participant entry and fans out

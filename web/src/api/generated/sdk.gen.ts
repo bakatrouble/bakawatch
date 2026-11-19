@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandler2Data, LocalRangeHandler2Errors, LocalRangeHandler2Responses, LocalRangeHandlerData, LocalRangeHandlerErrors, LocalRangeHandlerResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandler2Data, ProxyHandler2Errors, ProxyHandler2Responses, ProxyHandlerData, ProxyHandlerErrors, ProxyHandlerResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
+import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandler2Data, LocalRangeHandler2Errors, LocalRangeHandler2Responses, LocalRangeHandlerData, LocalRangeHandlerErrors, LocalRangeHandlerResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandler2Data, ProxyHandler2Errors, ProxyHandler2Responses, ProxyHandlerData, ProxyHandlerErrors, ProxyHandlerResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -134,6 +134,12 @@ export const health = <ThrowOnError extends boolean = false>(options?: Options<H
  * `GET /api/me`. Always `200` except for a backend failure (`500`).
  */
 export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, MeErrors, ThrowOnError> => (options?.client ?? client).get<MeResponses, MeErrors, ThrowOnError>({ url: '/api/me', ...options });
+
+/**
+ * `GET /api/me/rooms`. `401` without a logged-in account, `500` on a
+ * backend failure, else `200` with the owned rooms newest-first.
+ */
+export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Options<ListMyRoomsData, ThrowOnError>): RequestResult<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError>({ url: '/api/me/rooms', ...options });
 
 /**
  * `POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies

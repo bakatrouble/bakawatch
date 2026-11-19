@@ -221,6 +221,43 @@ export type MediaCheckRequest = {
 };
 
 /**
+ * One row of `GET /api/me/rooms`: the owned room projected to the list
+ * shape the web modal depends on.
+ */
+export type MyRoomRow = {
+    /**
+     * `ownerUpdatedAt` in unix millis.
+     */
+    createdAt: number;
+    /**
+     * Role newcomers join with (`guest` or `moderator`).
+     */
+    defaultJoinRole: string;
+    /**
+     * Optional display name (SYNC-150); null when unset.
+     */
+    displayName?: string | null;
+    /**
+     * Whether a join password is set.
+     */
+    hasPassword: boolean;
+    /**
+     * Room slug.
+     */
+    roomId: string;
+};
+
+/**
+ * `GET /api/me/rooms` response body.
+ */
+export type MyRoomsResponse = {
+    /**
+     * Owned rooms, newest first, at most [`MY_ROOMS_MAX`].
+     */
+    rooms: Array<MyRoomRow>;
+};
+
+/**
  * Who owns a room: a logged-in user id, or an anonymous `userId` identity.
  */
 export type OwnerKind = 'user' | 'anonymous';
@@ -722,6 +759,33 @@ export type MeResponses = {
 };
 
 export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type ListMyRoomsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/me/rooms';
+};
+
+export type ListMyRoomsErrors = {
+    /**
+     * No session
+     */
+    401: unknown;
+    /**
+     * Authentication backend unavailable
+     */
+    500: unknown;
+};
+
+export type ListMyRoomsResponses = {
+    /**
+     * Rooms owned by the logged-in account
+     */
+    200: MyRoomsResponse;
+};
+
+export type ListMyRoomsResponse = ListMyRoomsResponses[keyof ListMyRoomsResponses];
 
 export type CheckHandlerData = {
     body: MediaCheckRequest;

@@ -64,15 +64,14 @@
   )
 
   const isOwner = computed(() => role.value === 'owner')
-  // Site admins may open room settings (only the YouTube setting is theirs).
+  const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator')
+  // Owners, moderators (SYNC-150 display name), and admins (YouTube) may open settings.
   const canSettings = computed(
-    () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
+    () => room.value !== null && (canMutate.value || session.value.role === 'admin'),
   )
   const canDelete = computed(
     () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
   )
-
-  const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator')
 
   function onRoomError(message: WireMessage): void {
     const detail = message.message

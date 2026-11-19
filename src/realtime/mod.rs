@@ -30,6 +30,7 @@ pub mod playlist_preview;
 pub mod playlist_reclaim;
 pub mod playlist_thumbnail;
 pub mod presence;
+pub mod room_display_name;
 pub mod room_security;
 pub mod slugs;
 pub mod state;
@@ -58,6 +59,7 @@ pub use presence::{
     MAX_VIEWER_PREFERENCES, PresenceError, PresenceFields, SeekPreview, ViewerMediaPreference,
     apply_participant_update, apply_seek_preview, apply_viewer_preferences, presence_entry,
 };
+pub use room_display_name::{DisplayNameError, MAX_ROOM_DISPLAY_NAME_LEN, set_display_name};
 pub use room_security::{
     ParticipantRoleError, RoomSecurityError, RoomSecurityPublic, clear_join_password,
     public_projection, set_default_role, set_join_password, set_participant_role,

@@ -144,6 +144,30 @@ export type RoomYoutubeIframeSetMessage = { readonly type: "room:youtube-iframe:
 };
 
 /**
+ * Room display-name set (SYNC-150). Owner or moderator.
+ * 
+ * The trimmed `displayName` becomes the room's display name (header and My
+ * rooms); an absent, null, or blank value clears back to the slug. Names
+ * longer than 64 characters or containing control characters are rejected
+ * with `room:error` / `invalid_payload`. Success persists and fans out
+ * `room:snapshot` (which carries `displayName`, null when unset) plus
+ * `room:admission:changed`. The slug stays the room id, the URL, and the
+ * telemetry key; the name never reaches telemetry or logs.
+ */
+export type RoomDisplayNameSetMessage = { readonly type: "room:display-name:set" } & {
+  /** New display name; absent, null, or blank clears back to the slug. */
+  displayName?: (string | null);
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room id; falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+  /** Message name, fixed to `room:display-name:set`. */
+  type: "room:display-name:set";
+};
+
+/**
  * Owner-only participant role change (§2.4).
  * 
  * Success persists the new role on the participant entry and fans out
@@ -962,7 +986,7 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | ParticipantRoleUpdateMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemTitleMessage | PlaylistItemDurationMessage | PlaylistItemErrorMessage | PlaylistPreviewMessage | PlaylistImportMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | WebrtcSignalMessage;
+export type ClientMessage = RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | RoomDisplayNameSetMessage | ParticipantRoleUpdateMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemTitleMessage | PlaylistItemDurationMessage | PlaylistItemErrorMessage | PlaylistPreviewMessage | PlaylistImportMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | WebrtcSignalMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = RoomSnapshotMessage | RoomStateMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];

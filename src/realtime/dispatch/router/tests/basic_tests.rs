@@ -165,6 +165,37 @@ fn youtube_iframe_set_is_owner_only_security() {
 }
 
 #[test]
+fn display_name_routes_to_security_for_owner_and_moderator() {
+    let router = Router::new();
+    assert_eq!(
+        router.handler_for("room:display-name:set"),
+        Some(HandlerId::RoomSecurity)
+    );
+    // Owners and moderators reach the handler on every session kind.
+    for session in [
+        SessionKind::Room,
+        SessionKind::Player,
+        SessionKind::Control,
+        SessionKind::Embed,
+    ] {
+        for role in [Role::Owner, Role::Moderator] {
+            assert_eq!(
+                router.route("room:display-name:set", None, session, role),
+                RouteOutcome::RoomSecurity,
+                "{session:?} {role:?}"
+            );
+        }
+        // Guests never reach the handler.
+        let RouteOutcome::Reply(denied) =
+            router.route("room:display-name:set", None, session, Role::Guest)
+        else {
+            panic!("{session:?} guest must nack, not dispatch");
+        };
+        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
+    }
+}
+
+#[test]
 fn participant_role_update_is_owner_only_security() {
     let router = Router::new();
     assert_eq!(

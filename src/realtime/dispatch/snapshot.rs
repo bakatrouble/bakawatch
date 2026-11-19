@@ -16,8 +16,9 @@ use super::super::{actionlog, room_security, state::RoomState, state::youtube_if
 /// Shape: `{type: "room:snapshot", roomId, payload: {...}}`. The payload
 /// carries the public security view (no hash/salt), the effective YouTube
 /// IFrame value (room override over `youtube_iframe_default`, SYNC-115),
-/// and the action log newest-first. Unknown future state fields ride along
-/// via the normal struct serialization of the whitelisted fields below.
+/// the display name (null when unset, SYNC-150), and the action log
+/// newest-first. Unknown future state fields ride along via the normal
+/// struct serialization of the whitelisted fields below.
 #[must_use]
 pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
     json!({
@@ -26,6 +27,7 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
         "payload": {
             "roomId": state.room_id,
             "ownerId": state.owner_id,
+            "displayName": state.display_name,
             "playlist": state.playlist,
             "currentIndex": state.current_index,
             "playback": state.playback,
@@ -57,6 +59,17 @@ mod tests {
         }
         assert!(text.contains("joinPasswordEnabled"));
         assert!(text.contains("\"type\":\"room:snapshot\""));
+    }
+
+    #[test]
+    fn snapshot_carries_display_name_null_when_unset() {
+        use super::super::super::room_display_name::set_display_name;
+        let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
+        let snap = build_snapshot_value(&s, false);
+        assert!(snap["payload"]["displayName"].is_null());
+        set_display_name(&mut s, Some("Lounge"), 101).expect("set");
+        let snap = build_snapshot_value(&s, false);
+        assert_eq!(snap["payload"]["displayName"], "Lounge");
     }
 
     #[test]

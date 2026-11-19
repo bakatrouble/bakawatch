@@ -173,6 +173,9 @@ export const useRoomStore = defineStore('room', () => {
   // default) and the raw per-room override from the latest snapshot.
   const youtubeIframe = ref(false)
   const youtubeIframeOverride = ref<boolean | null>(null)
+  // SYNC-150: optional room display name from the latest snapshot (null
+  // means the slug shows). Never logged; the slug stays the telemetry key.
+  const displayName = ref<string | null>(null)
 
   function applyToPlayer(player: RoomPlayerApi | null): void {
     const roomState = playback.value
@@ -201,6 +204,7 @@ export const useRoomStore = defineStore('room', () => {
     playback.value = null
     youtubeIframe.value = false
     youtubeIframeOverride.value = null
+    displayName.value = null
     presenceCount.value = 0
     presenceLines.value = []
     presenceEntries.value = []
@@ -266,6 +270,11 @@ export const useRoomStore = defineStore('room', () => {
     if (frame.youtubeIframeOverride === null || typeof frame.youtubeIframeOverride === 'boolean') {
       youtubeIframeOverride.value = frame.youtubeIframeOverride
     }
+    // SYNC-150: blank or missing display names fall back to the slug.
+    displayName.value =
+      typeof frame.displayName === 'string' && frame.displayName.trim() !== ''
+        ? frame.displayName
+        : null
     const index = readCurrentIndex(frame)
     if (index !== null && index < items.length) {
       currentIndex.value = index
@@ -370,6 +379,7 @@ export const useRoomStore = defineStore('room', () => {
     roomRate,
     youtubeIframe,
     youtubeIframeOverride,
+    displayName,
     applyToPlayer,
     resetRoom,
     ensureRoom,

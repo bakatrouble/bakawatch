@@ -26,7 +26,7 @@ section did.
   <u-modal
     :open="props.open"
     title="Room settings"
-    description="Join password, default join role, and YouTube player for this room."
+    description="Display name, join password, default join role, and YouTube player for this room."
     :ui="{ content: 'max-h-[80vh] overflow-y-auto sm:max-w-lg' }"
     @update:open="onOpenChange"
   >

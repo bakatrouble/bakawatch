@@ -18,6 +18,8 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   import { useSession } from '../../composables/useSession'
   import { useAuthModalStore } from '../../stores/auth-modal'
   import { useMyRoomsStore } from '../../stores/my-rooms'
+  import { useRoomStore } from '../../stores/room'
+  import { roomTitle } from '../../utils/roomTitle'
 
   const props = defineProps<{
     slug: string
@@ -32,6 +34,9 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   const { session, fetchMe } = useSession()
   const authModal = useAuthModalStore()
   const myRooms = useMyRoomsStore()
+  const roomStore = useRoomStore()
+  // SYNC-150: the display name when set, otherwise the slug.
+  const title = computed(() => roomTitle(props.slug, roomStore.displayName))
   const logoutMutation = useLogoutMutation()
   const isLoggedIn = computed(() => session.value.status === 'logged-in')
   const accountItems = computed(() => [
@@ -111,7 +116,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
       bakasync
     </router-link>
     <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
-    <h1 class="min-w-0 truncate text-sm font-semibold text-foreground">Room {{ props.slug }}</h1>
+    <h1 class="min-w-0 truncate text-sm font-semibold text-foreground">Room {{ title }}</h1>
     <u-button
       ref="copyButton"
       type="button"

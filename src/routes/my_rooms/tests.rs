@@ -211,6 +211,42 @@ async fn owner_sees_own_rooms_only() {
 }
 
 #[tokio::test]
+async fn rows_carry_display_name_when_set() {
+    let backend = FakeMyRoomsBackend::default();
+    let (session, uid) = account_in(&backend, "Alice").await;
+    let mut named = create_room_state("named-room", &uid, OwnerKind::User, 2000);
+    named.display_name = Some("Cozy Lounge".to_owned());
+    backend.put_room(&named);
+    backend.put_room(&create_room_state(
+        "plain-room",
+        &uid,
+        OwnerKind::User,
+        1000,
+    ));
+
+    let (status, body) = call(backend, session).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["rooms"],
+        json!([
+            {
+                "roomId": "named-room",
+                "displayName": "Cozy Lounge",
+                "createdAt": 2000,
+                "hasPassword": false,
+                "defaultJoinRole": "guest",
+            },
+            {
+                "roomId": "plain-room",
+                "createdAt": 1000,
+                "hasPassword": false,
+                "defaultJoinRole": "guest",
+            },
+        ])
+    );
+}
+
+#[tokio::test]
 async fn rows_sort_newest_first() {
     let backend = FakeMyRoomsBackend::default();
     let (session, uid) = account_in(&backend, "Alice").await;

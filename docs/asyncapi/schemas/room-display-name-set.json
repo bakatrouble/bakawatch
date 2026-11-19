@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Room display-name set (SYNC-150). Owner or moderator.\n\nThe trimmed `displayName` becomes the room's display name (header and My\nrooms); an absent, null, or blank value clears back to the slug. Names\nlonger than 64 characters or containing control characters are rejected\nwith `room:error` / `invalid_payload`. Success persists and fans out\n`room:snapshot` (which carries `displayName`, null when unset) plus\n`room:admission:changed`. The slug stays the room id, the URL, and the\ntelemetry key; the name never reaches telemetry or logs.",
+  "properties": {
+    "displayName": {
+      "description": "New display name; absent, null, or blank clears back to the slug.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requestId": {
+      "description": "Client-supplied id used for `requestId` dedupe.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "roomId": {
+      "description": "Room id; falls back to the socket's joined room when absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourceUserId": {
+      "description": "Sender identity, when present.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "const": "room:display-name:set",
+      "description": "Message name, fixed to `room:display-name:set`."
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "room:display-name:set envelope (C2S)",
+  "type": "object"
+}

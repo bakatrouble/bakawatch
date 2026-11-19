@@ -36,8 +36,13 @@ pub fn redact(key: &str, value: &str) -> String {
     if value.contains("/api/media/proxy/") {
         return redact_proxy_path(value);
     }
-    // User ids and usernames hash to a stable pseudonym.
-    if k.contains("user") || k.contains("username") || k.contains("displayname") {
+    // User ids and usernames hash to a stable pseudonym. Room display names
+    // (SYNC-150) never ship raw either: the slug is the telemetry key, so
+    // every key spelling (`displayName`, `display_name`, `roomDisplayName`)
+    // pseudonymizes. Separators are stripped before matching so snake_case
+    // spellings cannot leak.
+    let flat: String = k.chars().filter(|c| *c != '_' && *c != '-').collect();
+    if k.contains("user") || k.contains("username") || flat.contains("displayname") {
         return pseudonym("user", value);
     }
     // Email addresses never leave the process.
@@ -89,4 +94,33 @@ fn host_of_url(value: &str) -> Option<String> {
         Some(port) => format!("{}://{host}:{port}", url.scheme()),
         None => format!("{}://{host}", url.scheme()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn room_display_name_never_raw() {
+        // SYNC-150: the display name never reaches telemetry or logs; the
+        // slug (`roomId`) is the only room key that ships raw. Every key
+        // spelling pseudonymizes (separators are stripped before matching),
+        // and the ws dispatch log fields carry no display-name field at
+        // all (msg_type, outcome, elapsed_ms, room, user).
+        for key in [
+            "displayName",
+            "display_name",
+            "display-name",
+            "roomDisplayName",
+            "room_display_name",
+        ] {
+            let out = redact(key, "Cozy Movie Night");
+            assert_ne!(out, "Cozy Movie Night", "{key} leaked raw");
+            assert!(
+                out.starts_with("user:") && out.len() == 13,
+                "{key} -> {out}"
+            );
+        }
+        assert_eq!(redact("roomId", "plain-slug"), "plain-slug");
+    }
 }

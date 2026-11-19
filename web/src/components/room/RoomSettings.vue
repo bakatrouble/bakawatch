@@ -26,6 +26,15 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
   const youtubeDraft = ref<'on' | 'off' | 'default'>(
     toYoutubeDraft(props.controller.youtubeIframeOverride.value),
   )
+  // SYNC-150: pre-filled with the current name; blank clears to the slug.
+  const nameDraft = ref(props.controller.displayName.value ?? '')
+
+  watch(
+    () => props.controller.displayName.value,
+    (name) => {
+      nameDraft.value = name ?? ''
+    },
+  )
 
   watch(
     () => security.value.defaultJoinRole,
@@ -60,6 +69,10 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     if (props.controller.setPassword(password.value)) {
       password.value = ''
     }
+  }
+
+  function onSaveName(): void {
+    props.controller.setDisplayName(nameDraft.value)
   }
 
   function onClearPassword(): void {
@@ -101,7 +114,23 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
       </u-badge>
     </div>
     <p v-if="isOwner" class="mb-2 text-xs text-muted-foreground">
-      Only the owner can change these. Guests join with the password when one is set.
+      Only the owner can change the password and default role. Guests join with the password when
+      one is set.
+    </p>
+    <div class="mb-2 flex gap-2">
+      <u-input
+        v-model="nameDraft"
+        type="text"
+        placeholder="Room display name"
+        aria-label="room display name"
+        maxlength="64"
+        :disabled="settingsPending"
+      />
+      <u-button type="button" :disabled="settingsPending" @click="onSaveName"> Save name </u-button>
+    </div>
+    <p class="mb-2 text-xs text-muted-foreground">
+      Shown in the header and My rooms instead of the room id. Blank clears back to the id. Owners
+      and moderators can change it.
     </p>
     <div v-if="isOwner" class="mb-2 flex gap-2">
       <u-input

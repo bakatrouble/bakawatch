@@ -200,6 +200,12 @@ pub struct RoomState {
     /// setting. Absent in older records (`serde(default)` backfills `None`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_iframe: Option<bool>,
+    /// Optional room display name (SYNC-150): shown in the header and My
+    /// rooms instead of the slug. The slug stays the room id, the URL, and
+    /// the telemetry key. `None` (or absent in older records) falls back to
+    /// the slug. Never logged or shipped to telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
     pub playlist: Vec<PlaylistItem>,
     pub current_index: usize,
     pub playback: Playback,
@@ -250,6 +256,7 @@ pub fn create_room_state(
             kind: owner_kind,
         },
         youtube_iframe: None,
+        display_name: None,
         playlist: Vec::new(),
         current_index: 0,
         playback: Playback {

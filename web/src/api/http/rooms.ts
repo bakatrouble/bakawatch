@@ -10,6 +10,9 @@ import { API_BASE, errorMessage, networkError } from './shared'
 // first, at most 200.
 export interface MyRoomRow {
   roomId: string
+  // SYNC-150: optional display name (null when unset); the header helper
+  // falls back to the slug.
+  displayName?: string | null
   createdAt: number
   hasPassword: boolean
   defaultJoinRole: string
@@ -52,17 +55,23 @@ export async function listMyRooms(): Promise<MyRoomRow[]> {
 }
 
 function isMyRoomRow(row: unknown): row is MyRoomRow {
+  if (
+    typeof row !== 'object' ||
+    row === null ||
+    !('roomId' in row) ||
+    typeof (row as { roomId: unknown }).roomId !== 'string'
+  ) {
+    return false
+  }
+  const displayName = (row as { displayName?: unknown }).displayName
   return (
-    typeof row === 'object' &&
-    row !== null &&
-    'roomId' in row &&
-    typeof (row as { roomId: unknown }).roomId === 'string' &&
     'createdAt' in row &&
     typeof (row as { createdAt: unknown }).createdAt === 'number' &&
     'hasPassword' in row &&
     typeof (row as { hasPassword: unknown }).hasPassword === 'boolean' &&
     'defaultJoinRole' in row &&
-    typeof (row as { defaultJoinRole: unknown }).defaultJoinRole === 'string'
+    typeof (row as { defaultJoinRole: unknown }).defaultJoinRole === 'string' &&
+    (displayName === undefined || displayName === null || typeof displayName === 'string')
   )
 }
 

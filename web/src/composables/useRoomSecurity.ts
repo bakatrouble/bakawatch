@@ -62,6 +62,9 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
   // SYNC-115: effective IFrame value + raw override from room:snapshot.
   const youtubeIframe = ref(false)
   const youtubeIframeOverride = ref<YoutubeIframeOverride>(null)
+  // SYNC-150: room display name from room:snapshot (null means the slug
+  // shows). The slug stays the room id; the name never leaves this tab.
+  const displayName = ref<string | null>(null)
 
   function send(type: string, fields: Record<string, unknown>): boolean {
     return socket.send({ type, roomId: getRoomId(), ...fields })
@@ -79,6 +82,13 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     }
     if (frame.youtubeIframeOverride === null || typeof frame.youtubeIframeOverride === 'boolean') {
       youtubeIframeOverride.value = frame.youtubeIframeOverride
+    }
+    // SYNC-150: displayName rides room:snapshot (null when unset). A blank
+    // name falls back to the slug, same as the header helper.
+    if (typeof frame.displayName === 'string') {
+      displayName.value = frame.displayName.trim() === '' ? null : frame.displayName
+    } else if (frame.displayName === null) {
+      displayName.value = null
     }
   }
 
@@ -173,16 +183,35 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     return true
   }
 
+  // room:display-name:set {displayName} (SYNC-150): owner or moderator.
+  // The trimmed value goes on the wire; a blank name clears back to the
+  // slug. Null must ride as an explicit field (not an omitted one) so the
+  // server clears the name — like the YouTube override above.
+  function setDisplayName(name: string): boolean {
+    const trimmed = name.trim()
+    if (trimmed === displayName.value) {
+      return false
+    }
+    markPending()
+    if (!send('room:display-name:set', { displayName: trimmed === '' ? null : trimmed })) {
+      markOffline()
+      return false
+    }
+    return true
+  }
+
   return {
     security,
     settingsError,
     settingsPending,
     youtubeIframe,
     youtubeIframeOverride,
+    displayName,
     setPassword,
     clearPassword,
     setDefaultRole,
     setYoutubeIframe,
+    setDisplayName,
     dispose,
   }
 }

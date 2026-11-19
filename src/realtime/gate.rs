@@ -24,6 +24,9 @@ pub enum OpClass {
     Mutate,
     /// Passwords, default role, participant roles, WS-path room deletion.
     ManageSecurity,
+    /// Room settings owners share with moderators: the display name
+    /// (`room:display-name:set`, SYNC-150). Guests may never send these.
+    RoomSettings,
 }
 
 /// Classify a C2S message type (§2.3). Returns `None` for `room:join` and for
@@ -45,6 +48,9 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "room:youtube-iframe:set"
         | "participant:role:update"
         | "room:delete" => Some(OpClass::ManageSecurity),
+        // SYNC-150: the display name is a room setting, but moderators
+        // share it (it never touches admission or secrets).
+        "room:display-name:set" => Some(OpClass::RoomSettings),
         // Playback state.
         "playback:play"
         | "playback:pause"
@@ -132,7 +138,7 @@ pub fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool {
 pub fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool {
     match op_class_for(msg_type) {
         None => true,
-        Some(OpClass::Mutate) => can_mutate(session_kind, role),
+        Some(OpClass::Mutate | OpClass::RoomSettings) => can_mutate(session_kind, role),
         Some(OpClass::ManageSecurity) => can_manage_security(session_kind, role),
     }
 }
@@ -194,6 +200,19 @@ mod tests {
             assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
             assert!(!authorize(SessionKind::Room, Role::Moderator, op));
             assert!(authorize(SessionKind::Room, Role::Owner, op));
+        }
+    }
+
+    #[test]
+    fn display_name_setting_allows_owner_and_moderator_but_not_guest() {
+        assert_eq!(
+            op_class_for("room:display-name:set"),
+            Some(OpClass::RoomSettings)
+        );
+        for session in SESSIONS {
+            assert!(authorize(session, Role::Owner, "room:display-name:set"));
+            assert!(authorize(session, Role::Moderator, "room:display-name:set"));
+            assert!(!authorize(session, Role::Guest, "room:display-name:set"));
         }
     }
 
@@ -323,5 +342,10 @@ mod tests {
         for msg in security {
             assert_eq!(op_class_for(msg), Some(OpClass::ManageSecurity), "{msg}");
         }
+        // SYNC-150: the display name is the one room setting moderators share.
+        assert_eq!(
+            op_class_for("room:display-name:set"),
+            Some(OpClass::RoomSettings)
+        );
     }
 }

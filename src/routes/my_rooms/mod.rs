@@ -37,6 +37,13 @@ pub struct MyRoomRow {
     /// Room slug.
     #[serde(rename = "roomId")]
     pub room_id: String,
+    /// Optional display name (SYNC-150); null when unset.
+    #[serde(
+        rename = "displayName",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub display_name: Option<String>,
     /// `ownerUpdatedAt` in unix millis.
     #[serde(rename = "createdAt")]
     pub created_at: i64,
@@ -107,6 +114,7 @@ where
         .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == account.uid)
         .map(|saved| MyRoomRow {
             room_id: saved.room_id.clone(),
+            display_name: saved.display_name.clone(),
             created_at: saved.owner_updated_at,
             has_password: saved.room_security.join_password_hash.is_some(),
             default_join_role: serde_json::to_value(saved.room_security.default_join_role)

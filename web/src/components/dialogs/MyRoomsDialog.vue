@@ -4,6 +4,7 @@
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
   import { useMyRoomsStore } from '../../stores/my-rooms'
+  import { roomTitle } from '../../utils/roomTitle'
 
   const props = defineProps<{ open: boolean }>()
   const emit = defineEmits<(event: 'update:open', value: boolean) => void>()
@@ -52,7 +53,15 @@
             @click="close"
           >
             <span class="min-w-0">
-              <span class="block truncate font-mono text-sm">{{ room.roomId }}</span>
+              <span class="block truncate text-sm font-medium">{{
+                roomTitle(room.roomId, room.displayName)
+              }}</span>
+              <span
+                v-if="room.displayName"
+                class="block truncate font-mono text-xs text-muted-foreground"
+              >
+                {{ room.roomId }}
+              </span>
               <span class="block text-xs text-muted-foreground">
                 {{ formatDate(room.createdAt) }} · {{ room.defaultJoinRole }}
               </span>

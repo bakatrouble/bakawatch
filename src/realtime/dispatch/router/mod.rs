@@ -48,9 +48,11 @@ pub enum HandlerId {
     PlaylistImport,
     /// A room-security op: `room:password:set`, `room:password:clear`,
     /// `room:default-role:set`, `room:youtube-iframe:set`,
-    /// `participant:role:update` (see
-    /// [`crate::realtime::room_security`]). Owner-only (see
-    /// [`crate::realtime::gate`]); the transport applies the mutation,
+    /// `room:display-name:set`, `participant:role:update` (see
+    /// [`crate::realtime::room_security`]). Passwords, the default role,
+    /// and participant roles stay owner-only (see
+    /// [`crate::realtime::gate`]); the display name admits moderators too
+    /// (SYNC-150). The transport applies the mutation,
     /// persists, and fans out `room:snapshot` plus
     /// `room:admission:changed`.
     RoomSecurity,
@@ -98,7 +100,7 @@ pub enum RouteOutcome {
     Signal,
     /// Run a room-security op (`room:password:set`, `room:password:clear`,
     /// `room:default-role:set`, `room:youtube-iframe:set`,
-    /// `participant:role:update`): the transport
+    /// `room:display-name:set`, `participant:role:update`): the transport
     /// loads the room, applies the mutation (nacking `invalid_payload` on bad
     /// input, `target_not_in_room` for a non-participant role target, and
     /// `cannot_change_owner` for the owner's own entry), persists, and fans
@@ -159,6 +161,7 @@ impl Router {
             "room:password:clear",
             "room:default-role:set",
             "room:youtube-iframe:set",
+            "room:display-name:set",
             "participant:role:update",
         ] {
             handlers.insert(msg_type.to_owned(), HandlerId::RoomSecurity);

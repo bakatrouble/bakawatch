@@ -1922,6 +1922,13 @@
             "type": "string",
             "description": "Role newcomers join with (`guest` or `moderator`)."
           },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional display name (SYNC-150); null when unset."
+          },
           "hasPassword": {
             "type": "boolean",
             "description": "Whether a join password is set."

@@ -2,8 +2,9 @@
 //!
 //! C2S `room:password:set {password}`, `room:password:clear {}`,
 //! `room:default-role:set {role}`, `room:youtube-iframe:set {enabled?}`,
-//! and `participant:role:update
-//! {userId, role}` are owner-only (gated in
+//! `room:display-name:set {displayName?}`, and `participant:role:update
+//! {userId, role}` are owner-only — except the display name (SYNC-150),
+//! which moderators share — (gated in
 //! [`crate::realtime::gate`] before this handler runs; the handler re-checks
 //! the caller's role below). The handler applies
 //! the pure [`crate::realtime::room_security`] mutation, persists the room,
@@ -29,8 +30,8 @@ use crate::realtime::dispatch::s2c::admission_changed_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::state::{Role, RoomState, now_ms};
 use crate::realtime::{
-    ParticipantRoleError, clear_join_password, set_default_role, set_participant_role,
-    set_youtube_iframe,
+    ParticipantRoleError, clear_join_password, set_default_role, set_display_name,
+    set_participant_role, set_youtube_iframe,
 };
 
 /// `room:error` code when the role target is not a participant.
@@ -83,6 +84,17 @@ async fn apply_security_op(
             set_youtube_iframe(state, enabled, now);
             Ok(())
         }
+        "room:display-name:set" => {
+            // Absent or null clears back to the slug; anything non-string
+            // is bad input. Length and control-character rules live in
+            // `set_display_name` and nack as `invalid_payload` here.
+            let name = match payload.get("displayName") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(s)) => Some(s.as_str()),
+                Some(_) => return Err("invalid_payload"),
+            };
+            set_display_name(state, name, now).map_err(|_| "invalid_payload")
+        }
         "participant:role:update" => {
             let target_id = payload
                 .get("userId")
@@ -126,8 +138,8 @@ async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> 
 }
 
 /// Run a `room:password:set`, `room:password:clear`,
-/// `room:default-role:set`, `room:youtube-iframe:set`, or
-/// `participant:role:update` command: apply,
+/// `room:default-role:set`, `room:youtube-iframe:set`,
+/// `room:display-name:set`, or `participant:role:update` command: apply,
 /// persist, and fan out `room:snapshot` + `room:admission:changed` to the
 /// room.
 pub async fn handle_room_security(
@@ -148,13 +160,18 @@ pub async fn handle_room_security(
     let Some(room) = room else {
         return nack(out_tx, "invalid_payload").await;
     };
-    // Defense in depth: the dispatch gate already restricts these ops to
-    // the owner, but the handler re-checks the caller's room role so a
-    // direct call can never mutate.
+    // Defense in depth: the dispatch gate already restricts these ops, but
+    // the handler re-checks the caller's room role so a direct call can
+    // never mutate. Passwords, the default role, and participant roles stay
+    // owner-only; the display name (SYNC-150) admits moderators too.
     // The YouTube iframe setting is also open to site admins (room settings,
     // not room membership); everything else in this handler is owner-only.
+    let allowed = match envelope.msg_type.as_str() {
+        "room:display-name:set" => matches!(sock.role, Role::Owner | Role::Moderator),
+        _ => sock.role == Role::Owner,
+    };
     let admin_setting = site_admin && envelope.msg_type == "room:youtube-iframe:set";
-    if sock.role != Role::Owner && !admin_setting {
+    if !allowed && !admin_setting {
         return nack(out_tx, crate::realtime::gate::UNAUTHORIZED_CODE).await;
     }
     let payload = envelope.payload();
