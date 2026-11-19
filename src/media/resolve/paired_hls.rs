@@ -8,6 +8,8 @@
 //! The generated master is returned as content for T20 (proxy-token minting);
 //! this ticket returns source URLs and the plan, not tokens.
 
+use super::ladder::Selectable;
+use crate::media::resolve::MediaStream;
 use crate::media::ytdlp::FormatInfo;
 
 /// One H.264 video-only HLS rung.
@@ -55,16 +57,41 @@ pub struct PairedHls {
 /// Default audio codec when yt-dlp reports no audio codec.
 const DEFAULT_AUDIO_CODEC: &str = "mp4a.40.2";
 
-fn is_hls_url(url: &str) -> bool {
-    url.to_ascii_lowercase().contains(".m3u8")
+/// True for an explicit yt-dlp `none` codec marker. The Rust yt-dlp crate
+/// normalizes `"none"` to `None` on deserialize, so absence counts as
+/// missing too (see [`is_missing_codec`]).
+fn is_none_codec(value: Option<&str>) -> bool {
+    value.is_some_and(|v| v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("null"))
+}
+
+/// True when no usable codec is reported: explicitly `none`, or absent.
+fn is_missing_codec(value: Option<&str>) -> bool {
+    value.is_none() || is_none_codec(value)
+}
+
+fn is_hls_format(format: &FormatInfo) -> bool {
+    if format.ext.eq_ignore_ascii_case("m3u8") {
+        return true;
+    }
+    format
+        .url
+        .as_deref()
+        .is_some_and(|url| url.to_ascii_lowercase().contains(".m3u8"))
+}
+
+/// Child URLs are quoted into the generated master: reject anything that
+/// would break the quoted attribute (mirrors `assertQuotable`).
+fn is_safe_playlist_url(url: &str) -> bool {
+    !url.bytes().any(|b| b == b'"' || b == b'\r' || b == b'\n')
 }
 
 fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
     let url = format.url.as_deref()?;
-    if !is_hls_url(url) {
+    if !is_hls_format(format) || !is_safe_playlist_url(url) {
         return None;
     }
-    if format.audio_codec.as_deref() != Some("none") {
+    // Video-only: no usable audio codec (explicit `none` arrives as `None`).
+    if !is_missing_codec(format.audio_codec.as_deref()) {
         return None;
     }
     let vcodec = format.video_codec.as_deref()?;
@@ -87,24 +114,24 @@ fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
 
 fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
     let url = format.url.as_deref()?;
-    if !is_hls_url(url) {
+    if !is_hls_format(format) || !is_safe_playlist_url(url) {
         return None;
     }
-    if format.video_codec.as_deref() != Some("none") {
+    // Audio-only: no usable video codec (explicit `none` arrives as `None`).
+    if !is_missing_codec(format.video_codec.as_deref()) {
         return None;
     }
-    if let Some(acodec) = format.audio_codec.as_deref()
-        && !acodec.to_ascii_lowercase().starts_with("mp4a")
-    {
-        return None;
-    }
+    let codec = match format.audio_codec.as_deref() {
+        // YouTube itag 233/234 report no audio codec: AAC renditions.
+        None => DEFAULT_AUDIO_CODEC.to_owned(),
+        Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => acodec.to_owned(),
+        // Explicit `none`, opus, …: not a pairable AAC track.
+        Some(_) => return None,
+    };
     Some(PairedAudio {
         id: format.format_id.clone(),
         src: url.to_owned(),
-        codec: format
-            .audio_codec
-            .clone()
-            .unwrap_or_else(|| DEFAULT_AUDIO_CODEC.to_owned()),
+        codec,
     })
 }
 
@@ -145,22 +172,63 @@ pub fn pick_paired_hls(formats: &[FormatInfo], cap_height: u32) -> Option<Paired
 /// rewrites the children to proxy URLs before serving, S09).
 #[must_use]
 pub fn build_paired_master(videos: &[PairedVideo], audio: &PairedAudio) -> String {
-    let mut out = String::from("#EXTM3U\n");
+    let mut out = String::from("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n");
     out.push_str(&format!(
         "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Audio\",DEFAULT=YES,AUTOSELECT=YES,URI=\"{}\"\n",
         audio.src
     ));
-    for video in videos {
+    let mut ordered: Vec<&PairedVideo> = videos.iter().collect();
+    ordered.sort_by_key(|v| std::cmp::Reverse(v.height));
+    for video in ordered {
         let resolution = match video.width {
-            Some(width) => format!("{width}x{}", video.height),
-            None => video.height.to_string(),
+            Some(width) if width > 0 => format!(",RESOLUTION={width}x{}", video.height),
+            _ => String::new(),
         };
         out.push_str(&format!(
-            "#EXT-X-STREAM-INF:BANDWIDTH={},RESOLUTION={resolution},CODECS=\"{},\"audio\"\n{}\n",
-            video.bandwidth, video.codec, video.src
+            "#EXT-X-STREAM-INF:BANDWIDTH={}{resolution},CODECS=\"{},{}\",AUDIO=\"audio\"\n{}\n",
+            video.bandwidth, video.codec, audio.codec, video.src
         ));
     }
     out
+}
+
+/// Pre-mint playable for a paired master: the anchor child URL (first video
+/// rung, else the audio track) plus the Auto stream that points at it. The
+/// resolver has no token store, so it returns source URLs; T20 anchors the
+/// synthetic token at the anchor child and the served master replaces this
+/// URL at mint time.
+#[must_use]
+pub fn paired_anchor(paired: &PairedHls) -> (String, MediaStream) {
+    let anchor = paired
+        .videos
+        .first()
+        .map(|v| v.src.clone())
+        .unwrap_or_else(|| paired.audio.src.clone());
+    let auto = MediaStream {
+        id: "auto".to_owned(),
+        src: anchor.clone(),
+        height: None,
+        label: "Auto".to_owned(),
+        codecs: None,
+        adaptive: true,
+    };
+    (anchor, auto)
+}
+
+/// Fold a paired master into the ladder result (pre-mint): the Auto entry
+/// for the anchor child leads, ladder rungs follow, and the anchor child URL
+/// is the playable URL. T20 anchors the synthetic token at the anchor and
+/// serves the master instead.
+#[must_use]
+pub fn apply_paired_master(
+    selected: Selectable,
+    paired: &PairedHls,
+) -> (String, Vec<MediaStream>, Option<String>) {
+    let (anchor, auto) = paired_anchor(paired);
+    let mut streams = Vec::with_capacity(selected.streams.len() + 1);
+    streams.push(auto);
+    streams.extend(selected.streams);
+    (anchor, streams, Some("auto".to_owned()))
 }
 
 /// One variant parsed from a master playlist (via `m3u8-rs`).

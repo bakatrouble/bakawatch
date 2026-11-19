@@ -342,11 +342,22 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         ));
     }
 
+    // Split-AV (YouTube-style separate video/audio HLS): the paired master
+    // is the playable stream, not the ladder leftover.
+    let (playable_url, streams, default_stream_id) = match &paired {
+        Some(paired) => paired_hls::apply_paired_master(selected, paired),
+        None => (
+            selected.playable_url.clone(),
+            selected.streams,
+            selected.default_id,
+        ),
+    };
+
     // Paired masters are relay-only (server fetches the child playlists), so
     // the browser-side CORS probe does not apply.
     let cors_allowed = match &paired {
         Some(_) => false,
-        None => match input.cors.probe(&selected.playable_url).await {
+        None => match input.cors.probe(&playable_url).await {
             Verdict::Allowed => true,
             Verdict::Blocked => false,
             Verdict::Unreachable => {
@@ -358,12 +369,12 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     };
     let playback_mode = match &paired {
         Some(_) => PlaybackMode::Relay,
-        None => plan(&selected.playable_url, input.url, false, cors_allowed),
+        None => plan(&playable_url, input.url, false, cors_allowed),
     };
 
     Ok(ResolvedMedia {
         source_url: input.url.to_owned(),
-        playable_url: selected.playable_url.clone(),
+        playable_url,
         title: if info.title.trim().is_empty() {
             title_fallback
         } else {
@@ -372,8 +383,8 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         duration_secs: info.duration_secs.and_then(|d| u64::try_from(d).ok()),
         playback_mode,
         source_kind: SourceKind::Extracted,
-        streams: selected.streams,
-        default_stream_id: selected.default_id,
+        streams,
+        default_stream_id,
         text_tracks: captions::build_text_tracks(&info.subtitles, info.language.as_deref()),
         is_live: info.is_live,
         paired_hls: paired,

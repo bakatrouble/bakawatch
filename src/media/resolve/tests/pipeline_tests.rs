@@ -165,3 +165,106 @@ async fn extract_failure_is_metadata_failed() {
     .expect_err("extract failure surfaces");
     assert!(matches!(err, ResolveFailure::MetadataFailed(_)));
 }
+
+/// YouTube split-AV shapes through the yt-dlp crate: explicit `none`
+/// codecs arrive as `None` (itag 270 video-only, itag 233 audio-only).
+fn crate_hls_video(id: &str, height: u32) -> FormatInfo {
+    FormatInfo {
+        format_id: id.to_owned(),
+        url: Some(format!("https://cdn.example/{id}/playlist/index.m3u8")),
+        ext: "mp4".to_owned(),
+        height: Some(height),
+        width: Some(height * 16 / 9),
+        video_codec: Some("avc1.640028".to_owned()),
+        audio_codec: None,
+        filesize: None,
+    }
+}
+
+fn crate_hls_audio(id: &str) -> FormatInfo {
+    FormatInfo {
+        format_id: id.to_owned(),
+        url: Some(format!("https://cdn.example/{id}/playlist/index.m3u8")),
+        ext: "mp4".to_owned(),
+        height: None,
+        width: None,
+        video_codec: None,
+        audio_codec: None,
+        filesize: None,
+    }
+}
+
+#[tokio::test]
+async fn youtube_split_av_resolves_to_paired_master_anchor() {
+    let allow = AllowList::empty();
+    let dns = FakeDns;
+    let (extractor, _) = FakeExtractor::ok(vec![
+        crate_hls_video("v720", 720),
+        crate_hls_video("v1080", 1080),
+        crate_hls_audio("a233"),
+        progressive(360),
+    ]);
+    // Unreachable CORS proves the paired relay path skips the browser probe.
+    let cors = CorsProbe::new(FakeProbe {
+        verdict: Verdict::Unreachable,
+    });
+    let resolved = resolve_media_source(input(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        &allow,
+        &dns,
+        &extractor,
+        &cors,
+    ))
+    .await
+    .expect("split AV resolves");
+    assert_eq!(resolved.playback_mode, PlaybackMode::Relay);
+    let paired = resolved.paired_hls.as_ref().expect("paired master");
+    // The playable URL is the paired anchor (tallest video child), never the
+    // ladder leftover and never the audio-only manifest.
+    assert_eq!(resolved.playable_url, paired.videos[0].src);
+    assert!(resolved.playable_url.contains("v1080"));
+    assert_ne!(resolved.playable_url, paired.audio.src);
+    assert_eq!(resolved.default_stream_id.as_deref(), Some("auto"));
+    let auto = resolved.streams.first().expect("auto stream");
+    assert_eq!(auto.id, "auto");
+    assert!(auto.adaptive);
+    assert!(
+        resolved
+            .streams
+            .iter()
+            .all(|s| s.src != paired.audio.src),
+        "audio-only manifest is not selectable"
+    );
+    assert!(paired.master_playlist.contains("CODECS=\"avc1.640028,mp4a.40.2\""));
+}
+
+#[tokio::test]
+async fn audio_only_hls_never_surfaces() {
+    // No video rung, so no pairing; the audio-only manifest must never
+    // become the playable stream (fail-closed to the input-URL fallback
+    // instead of playing black video).
+    let allow = AllowList::empty();
+    let dns = FakeDns;
+    let audio = crate_hls_audio("a233");
+    let audio_src = audio.url.clone().expect("audio src");
+    let (extractor, _) = FakeExtractor::ok(vec![audio]);
+    let cors = CorsProbe::new(FakeProbe {
+        verdict: Verdict::Allowed,
+    });
+    let resolved = resolve_media_source(input(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        &allow,
+        &dns,
+        &extractor,
+        &cors,
+    ))
+    .await
+    .expect("fallback resolves");
+    assert_ne!(resolved.playable_url, audio_src);
+    assert!(resolved.paired_hls.is_none());
+    assert!(
+        resolved.streams.iter().all(|s| s.src != audio_src),
+        "audio-only manifest is not selectable"
+    );
+}
+

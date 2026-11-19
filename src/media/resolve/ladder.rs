@@ -50,8 +50,18 @@ pub fn ytdlp_format_args(source_url: &str, max_height: u32) -> Vec<String> {
 }
 
 /// True for an explicit yt-dlp `none` codec marker (case-insensitive).
+/// The Rust yt-dlp crate normalizes `"none"` to `None` on deserialize
+/// (`json_none`), so production single-track formats arrive as `None`;
+/// test fakes may still carry the literal marker. Both spellings are
+/// unplayable for the track they describe.
 fn is_none_codec(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("null"))
+}
+
+/// True when no usable codec is reported: explicitly `none`, or absent.
+/// Absence counts because of the crate's `"none"` → `None` normalization.
+fn is_missing_codec(value: Option<&str>) -> bool {
+    value.is_none() || is_none_codec(value)
 }
 
 /// True when the stream URL is an HLS/DASH manifest, not a progressive file.
@@ -121,6 +131,25 @@ pub fn build_selectable(
             continue;
         }
         if is_adaptive_url(url, &format.ext) {
+            // Single-track HLS/DASH media playlists are never the Auto
+            // stream: audio-only plays black video (YouTube itag 233/234),
+            // video-only plays silent. The crate reports both spellings as
+            // absent, so absence disqualifies here (explicit `none` never
+            // reaches this branch: it is skipped above). True master
+            // manifests (`ext` m3u8/mpd) carry no codec metadata and still
+            // pass, as does a master-shaped manifest with only the video
+            // codec known (muxed master with omitted `acodec`, the same
+            // leniency the progressive branch gives ARD-style MP4s).
+            let video_missing = is_missing_codec(format.video_codec.as_deref());
+            let audio_missing = is_missing_codec(format.audio_codec.as_deref());
+            let master_shaped =
+                format.ext.eq_ignore_ascii_case("m3u8") || format.ext.eq_ignore_ascii_case("mpd");
+            let single_track = (video_missing && !audio_missing)
+                || (!video_missing && audio_missing && !master_shaped)
+                || (video_missing && audio_missing && !master_shaped);
+            if single_track {
+                continue;
+            }
             let candidate = MediaStream {
                 id: "auto".to_owned(),
                 src: url.to_owned(),

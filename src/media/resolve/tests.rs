@@ -136,3 +136,5 @@ fn input<'a, E: Extractor, T: ProbeTransport>(
 
 include!("tests/pipeline_tests.rs");
 include!("tests/args_tests.rs");
+include!("tests/ladder_tests.rs");
+include!("tests/paired_tests.rs");
