@@ -12,6 +12,7 @@ import {
   snapshotDisplayNames,
   unwrapPayload,
 } from '../composables/usePlaylist'
+import { advanceTargetForEnded } from '../player/advance'
 import { isRemoteSeekActive } from '../player/playback-sync'
 import { playerLog } from '../player/playerLog'
 import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
@@ -123,6 +124,17 @@ export const useRoomStore = defineStore('room', () => {
   const currentName = computed(
     () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
   )
+
+  // Queue advance (SYNC-144/146): the current item's id when end-of-media
+  // should advance the queue (a next item exists), else null. The room page
+  // passes it to the player as `advance-on-ended`.
+  const advanceOnEndedId = computed<string | null>(() => {
+    const items = snapshotItems.value
+    if (!items) {
+      return null
+    }
+    return advanceTargetForEnded(items, currentIndex.value, currentItem.value?.id ?? '')
+  })
 
   // Viewer capability from the latest session:capabilities (join mint
   // or viewer:remint rotation); cleared on room reset so no token leaks
@@ -350,6 +362,7 @@ export const useRoomStore = defineStore('room', () => {
     panelItems,
     currentItem,
     currentName,
+    advanceOnEndedId,
     currentSrc,
     presenceUsers,
     isHls,

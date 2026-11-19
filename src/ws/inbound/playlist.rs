@@ -7,6 +7,7 @@ use crate::media::proxy::SystemDns;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
+use crate::realtime::gate::{UNAUTHORIZED_CODE, authorize_advance};
 use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_import;
 use crate::realtime::playlist_live;
@@ -15,8 +16,10 @@ use crate::realtime::state::now_ms;
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
-/// in [`Router::route`]. `room:error` answers the sender only; snapshots fan
-/// out to the room. On the Fake backend the resolver never runs, so add/retry
+/// in [`Router::route`], except `playlist:advance`'s reason check, which runs
+/// here ([`authorize_advance`](crate::realtime::gate::authorize_advance))
+/// because the router cannot see the payload. `room:error` answers the
+/// sender only; snapshots fan out to the room. On the Fake backend the resolver never runs, so add/retry
 /// leave the item `resolving` (op-level tests cover the resolver run).
 pub(super) async fn handle_playlist(
     state: &WsState,
@@ -40,6 +43,20 @@ pub(super) async fn handle_playlist(
     let now = now_ms();
     let serve = state.serve_config();
     let payload = envelope.payload();
+    // `playlist:advance` is reason-gated, not role-gated (SYNC-144/146):
+    // `skip` needs the mutation permission, `ended` is open to every role
+    // so each viewer's player can report end-of-media (the op dedupes by
+    // item id). Unknown reasons fall through to the op's `invalid_payload`.
+    // This check sits before both backends: the single choke point.
+    if envelope.msg_type == "playlist:advance" {
+        let reason = payload
+            .get("reason")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if matches!(reason, "skip" | "ended") && !authorize_advance(sock.role, reason) {
+            return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
+        }
+    }
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let ctx = PlaylistCtx {

@@ -21,6 +21,9 @@ pub const PLAYLIST_LIMIT_CODE: &str = "playlist_limit";
 pub const SSRF_BLOCKED_CODE: &str = "ssrf_blocked";
 pub const RESOLVE_FAILED_CODE: &str = "resolve_failed";
 pub const ITEM_NOT_FOUND_CODE: &str = "item_not_found";
+/// The queue has no click-to-play: `playlist:select` is rejected with this
+/// code (SYNC-144). Only `playlist:advance` moves the playing item.
+pub const SELECT_LOCKED_CODE: &str = "selection_locked";
 
 /// Playlist op failure, mapped to a `room:error` code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +33,8 @@ pub enum PlaylistCmdError {
     NotFound,
     OutOfRange,
     BadPayload,
+    /// `playlist:select` no longer switches the playing item (SYNC-144).
+    SelectLocked,
 }
 
 impl PlaylistCmdError {
@@ -40,6 +45,7 @@ impl PlaylistCmdError {
             Self::Limit => PLAYLIST_LIMIT_CODE,
             Self::Ssrf(_) => SSRF_BLOCKED_CODE,
             Self::NotFound => ITEM_NOT_FOUND_CODE,
+            Self::SelectLocked => SELECT_LOCKED_CODE,
             Self::OutOfRange | Self::BadPayload => INVALID_PAYLOAD_CODE,
         }
     }
@@ -51,11 +57,14 @@ impl PlaylistCmdError {
 }
 
 /// C2S message types handled by T12, registered in the dispatch
-/// [`Router`](super::dispatch::router::Router).
-pub const PLAYLIST_MESSAGE_TYPES: [&str; 10] = [
+/// [`Router`](super::dispatch::router::Router). `playlist:select` stays
+/// registered so old clients get `selection_locked`, not `invalid_payload`;
+/// `playlist:advance` (SYNC-144/145/146) is the only playing-item switch.
+pub const PLAYLIST_MESSAGE_TYPES: [&str; 11] = [
     "playlist:add:url",
     "playlist:add:local",
     "playlist:select",
+    "playlist:advance",
     "playlist:reorder",
     "playlist:rename",
     "playlist:remove",
@@ -73,8 +82,8 @@ pub struct PlaylistCtx<'a> {
     pub action_log_limit: u32,
 }
 
-/// Bump revision and log one entry.
-fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, detail: Value) {
+/// Bump revision and log one entry. Shared with [`super::playlist_advance`].
+pub(super) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, detail: Value) {
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
@@ -196,27 +205,11 @@ pub fn apply_resolve_error(
 
 /// Restart the room timeline at 0 without touching the paused flag: the
 /// newly playing item starts from its beginning. `server_now_ms` advances
-/// monotonically, like the playback mutations do.
-fn reset_timeline(state: &mut RoomState, now_ms: i64) {
+/// monotonically, like the playback mutations do. Shared with
+/// [`super::playlist_advance`], which additionally unpauses.
+pub(super) fn reset_timeline(state: &mut RoomState, now_ms: i64) {
     state.playback.timeline_anchor_ms = 0;
     state.playback.server_now_ms = state.playback.server_now_ms.saturating_add(1).max(now_ms);
-}
-
-/// Point `currentIndex` at `index` (bounds-checked) and restart the room
-/// timeline at 0, keeping the paused flag. The new item plays from its
-/// start, never from the previous item's offset.
-pub fn select(
-    state: &mut RoomState,
-    index: usize,
-    ctx: &PlaylistCtx<'_>,
-) -> Result<(), PlaylistCmdError> {
-    if index >= state.playlist.len() {
-        return Err(PlaylistCmdError::OutOfRange);
-    }
-    state.current_index = index;
-    reset_timeline(state, ctx.now_ms);
-    touch(state, ctx, "playlist.select", json!({"index": index}));
-    Ok(())
 }
 
 /// Move the item at `from` to `to`, tracking the current item by id. The

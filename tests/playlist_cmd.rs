@@ -16,9 +16,10 @@ use bakasync::media::resolve::{
 use bakasync::media::url_safety::AllowList;
 use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync::media::ytdlp::{FormatInfo, VideoInfo};
+use bakasync::realtime::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
 use bakasync::realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
-    item_duration, item_error, item_title, remove, rename, reorder, retry_reset, select,
+    item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
 use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
 
@@ -153,14 +154,37 @@ fn add_private_host_rejected_without_resolve() {
 }
 
 #[test]
-fn select_out_of_range_rejected() {
+fn advance_stale_or_last_item_is_noop() {
     let mut s = state();
     let c = ctx();
-    add_ready(&mut s, &c, "https://cdn.example/a.mp4");
-    assert_eq!(select(&mut s, 7, &c), Err(PlaylistCmdError::OutOfRange));
-    assert_eq!(s.current_index, 0, "failed select keeps the index");
-    select(&mut s, 0, &c).expect("select 0");
-    assert_eq!(s.current_index, 0);
+    let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
+    let rev = s.structural_revision;
+    let log_len = s.action_log.len();
+    // The head item is current: advancing past the other id is stale.
+    assert!(matches!(
+        advance(&mut s, &b, AdvanceReason::Ended, &c),
+        Ok(AdvanceOutcome::Noop)
+    ));
+    assert_eq!(s.playlist.len(), 2, "stale advance removes nothing");
+    assert_eq!(s.structural_revision, rev, "stale advance bumps nothing");
+    assert_eq!(s.action_log.len(), log_len, "stale advance logs nothing");
+    // Skip past the head: the next item plays from 0, unpaused.
+    s.playback.paused = true;
+    let outcome = advance(&mut s, &a, AdvanceReason::Skip, &c).expect("skip applies");
+    assert!(matches!(outcome, AdvanceOutcome::Advanced { index: 0 }));
+    assert_eq!(s.playlist.len(), 1);
+    assert_eq!(s.playlist[0].id, b);
+    assert!(!s.playback.paused);
+    assert_eq!(s.playback.timeline_anchor_ms, 0);
+    // The last item is never removed by advance.
+    let rev = s.structural_revision;
+    assert!(matches!(
+        advance(&mut s, &b, AdvanceReason::Skip, &c),
+        Ok(AdvanceOutcome::Noop)
+    ));
+    assert_eq!(s.playlist.len(), 1);
+    assert_eq!(s.structural_revision, rev);
 }
 
 #[test]
@@ -170,7 +194,7 @@ fn reorder_tracks_current_item() {
     add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
     add_ready(&mut s, &c, "https://cdn.example/c.mp4");
-    select(&mut s, 1, &c).expect("select b");
+    s.current_index = 1;
     reorder(&mut s, 1, 0, &c).expect("reorder");
     assert_eq!(s.playlist[0].id, b, "b moved to the front");
     assert_eq!(s.current_index, 0, "index tracks the current item");
@@ -185,7 +209,7 @@ fn remove_current_item_adjusts_index() {
     let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
     let cc = add_ready(&mut s, &c, "https://cdn.example/c.mp4");
-    select(&mut s, 1, &c).expect("select b");
+    s.current_index = 1;
     remove(&mut s, &b, &c).expect("remove current");
     assert_eq!(s.playlist.len(), 2);
     assert_eq!(s.current_index, 1, "index now points at the next item");
@@ -240,8 +264,9 @@ fn every_mutation_appends_action_log() {
     let mut s = state();
     let c = ctx();
     let rev0 = s.structural_revision;
-    let id = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
-    select(&mut s, 0, &c).expect("select");
+    let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    let id = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
+    advance(&mut s, &a, AdvanceReason::Skip, &c).expect("advance");
     rename(&mut s, &id, "Renamed", &c).expect("rename");
     item_title(&mut s, &id, "Player Title", &c).expect("title");
     item_duration(&mut s, &id, 42.0, &c).expect("duration");
@@ -253,7 +278,9 @@ fn every_mutation_appends_action_log() {
         [
             "playlist.add",
             "playlist.resolve",
-            "playlist.select",
+            "playlist.add",
+            "playlist.resolve",
+            "playlist.advance",
             "playlist.rename",
             "playlist.item_title",
             "playlist.item_duration",

@@ -171,6 +171,16 @@ fn playlist_types_route_to_playlist_for_mutators() {
             router.route(msg, None, SessionKind::Control, Role::Owner),
             RouteOutcome::Playlist
         ));
+        // `playlist:advance` is reason-gated in the transport (a guest's
+        // end-of-media report must reach the handler); every other type
+        // still nacks guests here.
+        if msg == "playlist:advance" {
+            assert!(matches!(
+                router.route(msg, None, SessionKind::Room, Role::Guest),
+                RouteOutcome::Playlist
+            ));
+            continue;
+        }
         let RouteOutcome::Reply(events) = router.route(msg, None, SessionKind::Room, Role::Guest)
         else {
             panic!("{msg} by guest must nack, not dispatch");

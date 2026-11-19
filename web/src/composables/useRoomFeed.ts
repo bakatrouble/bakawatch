@@ -7,6 +7,8 @@
 import { storeToRefs } from 'pinia'
 import { nextTick, onBeforeUnmount, watch } from 'vue'
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
+import { observeServerNowMs } from '../player/server-clock'
+import type { WireMessage } from '../realtime/ws'
 import { type PresenceUser, useRoomStore } from '../stores/room'
 import type { PlaylistSnapshotItem } from './usePlaylist'
 
@@ -62,6 +64,15 @@ export function useRoomFeed(
     store.onCapabilities(message)
   }
 
+  // Session clock ticks (~1/s) blend the client estimate of server time;
+  // handled here with the other S2C frames so the page stays declarative.
+  function onClock(message: WireMessage): void {
+    const stamp = message.serverNowMs
+    if (typeof stamp === 'number') {
+      observeServerNowMs(stamp)
+    }
+  }
+
   function onPlayerReady(): void {
     store.onPlayerReady(getPlayer())
   }
@@ -71,6 +82,7 @@ export function useRoomFeed(
     currentIndex,
     currentItem,
     currentName,
+    advanceOnEndedId,
     currentSrc,
     isHls,
     roomRate,
@@ -87,6 +99,7 @@ export function useRoomFeed(
     currentIndex,
     currentItem,
     currentName,
+    advanceOnEndedId,
     currentSrc,
     isHls,
     roomRate,
@@ -100,6 +113,7 @@ export function useRoomFeed(
     onControl,
     onPresence,
     onCapabilities,
+    onClock,
     onPlayerReady,
   }
 }

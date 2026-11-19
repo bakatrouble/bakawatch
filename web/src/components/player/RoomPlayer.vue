@@ -35,8 +35,19 @@ Playback corrections arrive imperatively // through applyActions.
       captionId?: string | null
       // MIME type for extensionless local sources; null keeps old behavior.
       mimeType?: string | null
+      // Queue advance (SYNC-144/146): the current item's id when a next
+      // item exists, else null. End-of-media emits `local-ended` instead
+      // of the seek+pause stop; Embed/Player omit it (legacy).
+      advanceOnEnded?: string | null
     }>(),
-    { streams: () => [], captions: () => [], streamId: null, captionId: null, mimeType: null },
+    {
+      streams: () => [],
+      captions: () => [],
+      streamId: null,
+      captionId: null,
+      mimeType: null,
+      advanceOnEnded: null,
+    },
   )
 
   const emit = defineEmits<{
@@ -44,6 +55,7 @@ Playback corrections arrive imperatively // through applyActions.
     (e: 'local-play'): void
     (e: 'local-pause'): void
     (e: 'local-seek', positionSec: number): void
+    (e: 'local-ended', itemId: string): void
     (e: 'presence-change'): void
     (e: 'seek-preview', active: boolean, targetMs: number | null): void
     (e: 'stream-change' | 'caption-change', id: string | null): void
@@ -192,11 +204,10 @@ Playback corrections arrive imperatively // through applyActions.
   }
 
   function onEnded(): void {
-    // The clip reached its end: report the end position, then the pause,
-    // so an unpaused room stops instead of replaying the tail. Both use
-    // the existing emits (the room page maps them to playback:seek +
-    // playback:pause), and neither is suppression-gated: end-of-media is
-    // genuine even right after a remote action.
+    // The clip reached its end. With a next item queued the room advances
+    // (`local-ended` for `playlist:advance` reason `ended`); otherwise the
+    // end position plus the pause stop the room instead of replaying the
+    // tail. Neither path is suppression-gated.
     const media = mediaElement()
     const duration = media?.duration
     const endSec =
@@ -205,8 +216,12 @@ Playback corrections arrive imperatively // through applyActions.
         : readTimeSec()
     playerLog('local', 'ended', { t: endSec, ...mediaSnapshot(media) })
     logPlayerTransition('pause', endSec)
-    emit('local-seek', Math.max(0, endSec))
-    emit('local-pause')
+    if (props.advanceOnEnded) {
+      emit('local-ended', props.advanceOnEnded)
+    } else {
+      emit('local-seek', Math.max(0, endSec))
+      emit('local-pause')
+    }
     emit('presence-change')
   }
 
@@ -336,10 +351,12 @@ Playback corrections arrive imperatively // through applyActions.
       :video-id="youtubeVideoId"
       :playback-rate="props.playbackRate"
       :remote-seeker="props.remoteSeeker"
+      :advance-on-ended="props.advanceOnEnded"
       @ready="$emit('ready')"
       @local-play="$emit('local-play')"
       @local-pause="$emit('local-pause')"
       @local-seek="$emit('local-seek', $event)"
+      @local-ended="$emit('local-ended', $event)"
       @presence-change="$emit('presence-change')"
       @seek-preview="(active, target) => $emit('seek-preview', active, target)"
     />

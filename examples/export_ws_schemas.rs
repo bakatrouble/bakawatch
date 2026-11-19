@@ -14,7 +14,7 @@ use bakasync::ws_schema::{
     LocalMediaSignalMessage, LocalMediaSignalReceiveMessage, ParticipantRoleUpdateMessage,
     ParticipantUpdateMessage, PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage,
     PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
-    PlaylistAddLocalMessage, PlaylistAddUrlMessage, PlaylistImportMessage,
+    PlaylistAddLocalMessage, PlaylistAddUrlMessage, PlaylistAdvanceMessage, PlaylistImportMessage,
     PlaylistItemDurationMessage, PlaylistItemErrorMessage, PlaylistItemTitleMessage,
     PlaylistPreviewMessage, PlaylistRemoveMessage, PlaylistRenameMessage, PlaylistReorderMessage,
     PlaylistRetryMessage, PlaylistSelectMessage, PresenceBatchMessage, PreviewResultMessage,
@@ -30,7 +30,7 @@ fn main() {
     let dir: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/asyncapi/schemas");
     std::fs::create_dir_all(&dir).expect("create schemas dir");
     // (file stem, schema, fixed `type` value, display title)
-    let cases: [(&str, schemars::Schema, &str, &str); 49] = [
+    let cases: [(&str, schemars::Schema, &str, &str); 50] = [
         (
             "room-join",
             schemars::schema_for!(RoomJoinMessage),
@@ -126,6 +126,12 @@ fn main() {
             schemars::schema_for!(PlaylistSelectMessage),
             "playlist:select",
             "playlist:select envelope (C2S)",
+        ),
+        (
+            "playlist-advance",
+            schemars::schema_for!(PlaylistAdvanceMessage),
+            "playlist:advance",
+            "playlist:advance envelope (C2S)",
         ),
         (
             "playlist-reorder",

@@ -1,14 +1,13 @@
 //! Resolve-on-first-play for imported items (S10, PLAN §2.9).
 //!
 //! An import adds one item per entry with `ingestStatus: resolving` and no
-//! per-entry extract. `playlist:select` points `currentIndex` at such an item;
-//! [`apply_sync_op`](super::playlist_live::apply_sync_op) reports that select
-//! as [`SyncOutcome::Resolve`](super::playlist_live::SyncOutcome), and
-//! [`resolve_item_once`] runs the single resolve: it re-loads the room, skips
+//! per-entry extract. `playlist:advance` onto such an item (or add/retry)
+//! reports it through [`SyncOutcome::Resolve`](super::playlist_live::SyncOutcome),
+//! and [`resolve_item_once`] runs the single resolve: it re-loads the room, skips
 //! items that are no longer `resolving`, takes the N02 resolve lease with an
-//! atomic `SET NX` so two concurrent selects trigger at most one resolve,
+//! atomic `SET NX` so two concurrent advances trigger at most one resolve,
 //! runs the resolver closure, mints through S05, and saves. The lease loser —
-//! or a select of a ready/error item — resolves nothing.
+//! or an advance onto a ready/error item — resolves nothing.
 //!
 //! Guard choice: the N02 resolve lease (`media:ytdlp:resolve-lease:{room}:{item}`,
 //! [`LeaseBackend`](crate::media::ytdlp::lease::LeaseBackend)) is the single-flight

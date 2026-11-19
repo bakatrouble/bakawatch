@@ -4,6 +4,7 @@ YouTube branding, title and links. State changes map to the same local-* emits a
 so sync logic does not fork; no mouseover/touch handlers (the control bar is the only layer).
 <script setup lang="ts">
   import { onMounted, onUnmounted, ref, watch } from 'vue'
+  import { useSeekPreview } from '../../composables/useSeekPreview'
   import { useYoutubeMenus } from '../../composables/useYoutubeMenus'
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync'
@@ -24,6 +25,10 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     videoId: string
     playbackRate: number
     remoteSeeker?: string | null
+    // Queue advance (SYNC-144/146): the current item's id when a next item
+    // exists, else null. Ended media emits `local-ended` with this id
+    // instead of the seek+pause stop.
+    advanceOnEnded?: string | null
   }>()
 
   const emit = defineEmits<{
@@ -31,6 +36,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     (e: 'local-play'): void
     (e: 'local-pause'): void
     (e: 'local-seek', positionSec: number): void
+    (e: 'local-ended', itemId: string): void
     (e: 'presence-change'): void
     (e: 'seek-preview', active: boolean, targetMs: number | null): void
   }>()
@@ -41,13 +47,14 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
   let suppressUntil = 0
   let buffering = false
   let mediaError: string | null = null
-  let lastPreviewSentAt = 0
-  let seekEndTimer: number | null = null
   let pollTimer: number | null = null
 
-  const SEEK_PREVIEW_THROTTLE_MS = 200
-  const SEEK_END_DEBOUNCE_MS = 250
   const POLL_MS = 500
+  const {
+    onScrub,
+    scheduleSeekEnd,
+    dispose: disposeSeekPreview,
+  } = useSeekPreview((active, target) => emit('seek-preview', active, target))
 
   // Control-bar state, polled from the player on a timer.
   const playing = ref(false)
@@ -114,8 +121,12 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     buffering = state === YOUTUBE_PLAYER_STATE.buffering
     const syncEvent = youtubeStateToSyncEvent(state)
     if (syncEvent !== null) {
-      // Ended media bypasses the lockout; its end goes first so the room stops.
-      if (ended || Date.now() >= suppressUntil) {
+      // Ended media bypasses the lockout. With a next item queued the room
+      // advances instead of stopping: `local-ended` replaces the end seek
+      // plus pause; otherwise the end goes first so the room stops.
+      if (ended && props.advanceOnEnded) {
+        emit('local-ended', props.advanceOnEnded)
+      } else if (ended || Date.now() >= suppressUntil) {
         if (ended) emit('local-seek', Math.max(0, currentSec.value))
         if (syncEvent === 'local-play') emit('local-play')
         else emit('local-pause')
@@ -123,26 +134,6 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
       logPlayerTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value)
     }
     emit('presence-change')
-  }
-
-  function scheduleSeekEnd(): void {
-    if (seekEndTimer !== null) {
-      window.clearTimeout(seekEndTimer)
-    }
-    seekEndTimer = window.setTimeout(() => {
-      seekEndTimer = null
-      lastPreviewSentAt = 0
-      emit('seek-preview', false, null)
-    }, SEEK_END_DEBOUNCE_MS)
-  }
-
-  function onScrub(targetSec: number): void {
-    const now = Date.now()
-    if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
-      return
-    }
-    lastPreviewSentAt = now
-    emit('seek-preview', true, Math.max(0, Math.round(targetSec * 1000)))
   }
 
   function onSeekCommit(targetSec: number): void {
@@ -345,10 +336,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
       window.clearInterval(pollTimer)
       pollTimer = null
     }
-    if (seekEndTimer !== null) {
-      window.clearTimeout(seekEndTimer)
-      seekEndTimer = null
-    }
+    disposeSeekPreview()
     try {
       player?.destroy()
     } catch {

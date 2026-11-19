@@ -33,6 +33,7 @@ const MESSAGES = [
   { key: "playlistAddUrl", name: "playlist:add:url", file: "playlist-add-url.json", action: "send" },
   { key: "playlistAddLocal", name: "playlist:add:local", file: "playlist-add-local.json", action: "send" },
   { key: "playlistSelect", name: "playlist:select", file: "playlist-select.json", action: "send" },
+  { key: "playlistAdvance", name: "playlist:advance", file: "playlist-advance.json", action: "send" },
   { key: "playlistReorder", name: "playlist:reorder", file: "playlist-reorder.json", action: "send" },
   { key: "playlistRename", name: "playlist:rename", file: "playlist-rename.json", action: "send" },
   { key: "playlistRemove", name: "playlist:remove", file: "playlist-remove.json", action: "send" },

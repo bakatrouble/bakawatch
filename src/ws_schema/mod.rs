@@ -30,7 +30,7 @@ pub use c2s_playback::{
     PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
 };
 pub use c2s_playlist::{
-    PlaylistAddLocalMessage, PlaylistAddUrlMessage, PlaylistImportMessage,
+    PlaylistAddLocalMessage, PlaylistAddUrlMessage, PlaylistAdvanceMessage, PlaylistImportMessage,
     PlaylistItemDurationMessage, PlaylistItemErrorMessage, PlaylistItemTitleMessage,
     PlaylistPreviewMessage, PlaylistRemoveMessage, PlaylistRenameMessage, PlaylistReorderMessage,
     PlaylistRetryMessage, PlaylistSelectMessage,

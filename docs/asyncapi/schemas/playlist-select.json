@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Point `currentIndex` at `index` (bounds-checked).",
+  "description": "Point `currentIndex` at `index` (bounds-checked).\n\nRejected since SYNC-144: the playlist is a queue and row clicks must\nnever switch the playing item. The server answers `room:error` /\n`selection_locked`; use `playlist:advance` to move the playing item.",
   "properties": {
     "index": {
       "description": "0-based playlist position.",

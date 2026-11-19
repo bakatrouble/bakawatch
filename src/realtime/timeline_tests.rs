@@ -7,8 +7,21 @@ use std::collections::HashMap;
 use serde_json::json;
 
 use super::playback::{PlaybackOp, apply_pause, projected_ms};
-use super::playlist_cmd::{PlaylistCtx, remove, reorder, select};
+use super::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
+use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
+use super::playlist_live::apply_sync_op;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
+use crate::media::url_safety::AllowList;
+use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
+
+/// DNS that never resolves: the select/advance arms never reach it.
+struct NoDns;
+
+impl DnsLookup for NoDns {
+    fn lookup(&self, _hostname: &str) -> Result<Vec<std::net::IpAddr>, DnsLookupError> {
+        Err(DnsLookupError::Failed("no network in tests".to_owned()))
+    }
+}
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
 /// cap: the six C2S playback commands round-trip through their wire names.
@@ -82,40 +95,175 @@ fn projection_uncapped_without_duration() {
     assert_eq!(state.playback.timeline_anchor_ms, 600_000);
 }
 
-/// Selecting another item restarts the timeline at 0, keeps the paused
-/// flag, advances the clock, and bumps the revision like other mutations.
+/// Advancing past the current item removes it, hands playback to the next
+/// item from 0, unpauses so it plays, and bumps the revision like other
+/// mutations.
 #[test]
-fn select_resets_timeline_and_keeps_paused_flag() {
+fn advance_with_next_removes_current_and_plays_next() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW - 600_000);
     state.playlist.push(item("item-1", Some(10.0)));
     state.playlist.push(item("item-2", Some(20.0)));
-    state.playback.paused = false;
+    state.playback.paused = true;
     state.playback.timeline_anchor_ms = 580_000;
     state.playback.server_now_ms = NOW - 600_000;
     let before = state.structural_revision;
 
-    select(&mut state, 1, &ctx()).expect("select in range");
+    let outcome = advance(&mut state, "item-1", AdvanceReason::Skip, &ctx())
+        .expect("advance with a next item applies");
 
-    assert_eq!(state.current_index, 1);
+    assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
+    assert_eq!(state.playlist.len(), 1);
+    assert_eq!(state.playlist[0].id, "item-2");
+    assert_eq!(state.current_index, 0);
     assert_eq!(state.playback.timeline_anchor_ms, 0);
     assert_eq!(state.playback.server_now_ms, NOW);
     assert!(!state.playback.paused);
     assert_eq!(state.structural_revision, before + 1);
+    let last = state.action_log.last().expect("advance is logged");
+    assert_eq!(last.action, "playlist.advance");
+    assert_eq!(
+        last.detail,
+        Some(json!({"itemId": "item-1", "reason": "skip"}))
+    );
 }
 
-/// Re-selecting the current item restarts it from 0 as well.
+/// End-of-media advances exactly like skip (permission differs at the
+/// transport, not in the op).
 #[test]
-fn select_same_index_restarts_timeline() {
+fn advance_ended_behaves_like_skip() {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW - 600_000);
+    state.playlist.push(item("item-1", Some(10.0)));
+    state.playlist.push(item("item-2", Some(20.0)));
+    state.playback.paused = false;
+    state.playback.timeline_anchor_ms = 9_000;
+    state.playback.server_now_ms = NOW - 600_000;
+
+    let outcome =
+        advance(&mut state, "item-1", AdvanceReason::Ended, &ctx()).expect("ended advance applies");
+
+    assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
+    assert_eq!(state.playlist.len(), 1);
+    assert_eq!(state.playlist[0].id, "item-2");
+    assert_eq!(state.playback.timeline_anchor_ms, 0);
+    assert!(!state.playback.paused);
+    let last = state.action_log.last().expect("advance is logged");
+    assert_eq!(
+        last.detail,
+        Some(json!({"itemId": "item-1", "reason": "ended"}))
+    );
+}
+
+/// A stale item id (already advanced past, or never current) is a no-op:
+/// the state, revision, and log are untouched.
+#[test]
+fn advance_stale_item_id_is_noop() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", Some(10.0)));
-    state.playback.paused = true;
-    state.playback.timeline_anchor_ms = 9_000;
+    state.playlist.push(item("item-2", Some(20.0)));
+    let before = state.clone();
 
-    select(&mut state, 0, &ctx()).expect("select in range");
+    let outcome = advance(&mut state, "item-2", AdvanceReason::Ended, &ctx())
+        .expect("stale advance never errors");
 
-    assert_eq!(state.current_index, 0);
-    assert_eq!(state.playback.timeline_anchor_ms, 0);
-    assert!(state.playback.paused);
+    assert_eq!(outcome, AdvanceOutcome::Noop);
+    assert_eq!(state, before);
+}
+
+/// A duplicate end-of-media report for the removed item is a no-op.
+#[test]
+fn advance_duplicate_after_apply_is_noop() {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
+    state.playlist.push(item("item-1", Some(10.0)));
+    state.playlist.push(item("item-2", Some(20.0)));
+    advance(&mut state, "item-1", AdvanceReason::Ended, &ctx()).expect("first applies");
+    let after_first = state.clone();
+
+    let outcome = advance(&mut state, "item-1", AdvanceReason::Ended, &ctx())
+        .expect("duplicate never errors");
+
+    assert_eq!(outcome, AdvanceOutcome::Noop);
+    assert_eq!(state, after_first);
+}
+
+/// The last item is never removed by advance: skip on it is a no-op, and
+/// so are advances on a one-item or empty playlist.
+#[test]
+fn advance_on_last_item_is_noop() {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
+    state.playlist.push(item("item-1", Some(10.0)));
+    state.playlist.push(item("item-2", Some(20.0)));
+    state.current_index = 1;
+    let before = state.clone();
+
+    let outcome = advance(&mut state, "item-2", AdvanceReason::Skip, &ctx())
+        .expect("last-item advance never errors");
+
+    assert_eq!(outcome, AdvanceOutcome::Noop);
+    assert_eq!(state, before);
+
+    let mut solo = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
+    solo.playlist.push(item("item-1", Some(10.0)));
+    let solo_before = solo.clone();
+    let outcome = advance(&mut solo, "item-1", AdvanceReason::Skip, &ctx())
+        .expect("solo advance never errors");
+    assert_eq!(outcome, AdvanceOutcome::Noop);
+    assert_eq!(solo, solo_before);
+
+    let mut empty = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
+    let empty_before = empty.clone();
+    let outcome = advance(&mut empty, "item-9", AdvanceReason::Ended, &ctx())
+        .expect("empty advance never errors");
+    assert_eq!(outcome, AdvanceOutcome::Noop);
+    assert_eq!(empty, empty_before);
+}
+
+/// `playlist:select` no longer switches the playing item: the wire op is
+/// rejected with `selection_locked`, enforced here (both backends), not
+/// only in the UI.
+#[test]
+fn select_is_rejected_with_selection_locked() {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
+    state.playlist.push(item("item-1", Some(10.0)));
+    state.playlist.push(item("item-2", Some(20.0)));
+    let before = state.clone();
+
+    let Err(err) = apply_sync_op(
+        &mut state,
+        "playlist:select",
+        &json!({"index": 1}),
+        &ctx(),
+        &NoDns,
+        &AllowList::empty(),
+    ) else {
+        panic!("select must be rejected");
+    };
+
+    assert_eq!(err, PlaylistCmdError::SelectLocked);
+    assert_eq!(err.code(), SELECT_LOCKED_CODE);
+    assert_eq!(state, before);
+}
+
+/// `playlist:advance` with an unknown reason is a bad payload.
+#[test]
+fn advance_unknown_reason_is_invalid_payload() {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
+    state.playlist.push(item("item-1", Some(10.0)));
+    state.playlist.push(item("item-2", Some(20.0)));
+    let before = state.clone();
+
+    let Err(err) = apply_sync_op(
+        &mut state,
+        "playlist:advance",
+        &json!({"itemId": "item-1", "reason": "bogus"}),
+        &ctx(),
+        &NoDns,
+        &AllowList::empty(),
+    ) else {
+        panic!("unknown reason must be rejected");
+    };
+
+    assert_eq!(err, PlaylistCmdError::BadPayload);
+    assert_eq!(state, before);
 }
 
 /// Removing the playing item hands playback to the next item from 0.

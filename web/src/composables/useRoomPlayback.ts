@@ -43,5 +43,15 @@ export function useRoomPlayback(options: {
     })
   }
 
-  return { sendPlayback, sendSeekPreview }
+  // playlist:advance {itemId, reason:'ended'} — end-of-media from any
+  // joined member (guests included), so unlike sendPlayback this is not
+  // canSend-gated: connected plus a seen snapshot is the join check.
+  function sendAdvanceEnded(itemId: string): void {
+    if (!isConnected() || !isSnapshotSeen() || itemId === '') {
+      return
+    }
+    socket.send({ type: 'playlist:advance', roomId: getRoomId(), itemId, reason: 'ended' })
+  }
+
+  return { sendPlayback, sendSeekPreview, sendAdvanceEnded }
 }

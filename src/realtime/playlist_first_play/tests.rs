@@ -64,7 +64,20 @@ fn ctx() -> PlaylistCtx<'static> {
 }
 
 fn seeded_state(status: &str) -> RoomState {
+    // A ready head item with the probed item behind it: queue order is
+    // head-current, so `advance` onto the second item is what triggers the
+    // first-play resolve (SYNC-144/145/146).
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
+    state.playlist.push(PlaylistItem {
+        id: "i0".to_owned(),
+        name: "head".to_owned(),
+        source_kind: "remote_url".to_owned(),
+        playback_mode: "direct".to_owned(),
+        source_url: "https://cdn.example/head.mp4".to_owned(),
+        playable_url: "https://cdn.example/head.mp4".to_owned(),
+        ingest_status: "ready".to_owned(),
+        extra: HashMap::new(),
+    });
     state.playlist.push(PlaylistItem {
         id: "i1".to_owned(),
         name: "seed".to_owned(),
@@ -154,19 +167,19 @@ fn saved_item(rooms: &FakeRooms) -> PlaylistItem {
 }
 
 #[tokio::test]
-async fn select_resolving_item_resolves_once_and_ends_ready() {
+async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
     let mut state = seeded_state("resolving");
     let outcome = apply_sync_op(
         &mut state,
-        "playlist:select",
-        &json!({"index": 0}),
+        "playlist:advance",
+        &json!({"itemId": "i0", "reason": "skip"}),
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
     )
-    .expect("select applies");
+    .expect("advance applies");
     let SyncOutcome::Resolve { item_id, url, name } = outcome else {
-        panic!("resolving select must ask for a resolve, got Done");
+        panic!("advancing onto a resolving item must ask for a resolve, got Done");
     };
     assert_eq!(item_id, "i1");
     assert_eq!(url, "https://cdn.example/x.mp4");
@@ -188,24 +201,24 @@ async fn select_resolving_item_resolves_once_and_ends_ready() {
     assert_eq!(item.name, "Ready Title");
     assert_eq!(item.playable_url, "https://cdn.example/x.mp4");
 
-    // Sequential second select sees `ready` and resolves nothing.
+    // Sequential second resolve sees `ready` and resolves nothing.
     let second = drive(&rooms, &leases, &tokens, &serve, &allow, &calls).await;
     assert!(matches!(second, ResolveOnce::Skipped));
     assert_eq!(calls.load(Ordering::SeqCst), 1, "no second resolve");
 }
 
 #[tokio::test]
-async fn select_ready_item_does_not_resolve() {
+async fn advance_onto_ready_item_does_not_resolve() {
     let mut state = seeded_state("ready");
     let outcome = apply_sync_op(
         &mut state,
-        "playlist:select",
-        &json!({"index": 0}),
+        "playlist:advance",
+        &json!({"itemId": "i0", "reason": "skip"}),
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
     )
-    .expect("select applies");
+    .expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
     let rooms = FakeRooms::default();
@@ -225,17 +238,17 @@ async fn select_ready_item_does_not_resolve() {
 }
 
 #[tokio::test]
-async fn select_error_item_does_not_resolve() {
+async fn advance_onto_error_item_does_not_resolve() {
     let mut state = seeded_state("error");
     let outcome = apply_sync_op(
         &mut state,
-        "playlist:select",
-        &json!({"index": 0}),
+        "playlist:advance",
+        &json!({"itemId": "i0", "reason": "skip"}),
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
     )
-    .expect("select applies");
+    .expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
     let rooms = FakeRooms::default();
@@ -255,24 +268,24 @@ async fn select_error_item_does_not_resolve() {
 }
 
 #[tokio::test]
-async fn select_local_resolving_item_without_url_does_not_resolve() {
+async fn advance_onto_local_resolving_item_without_url_does_not_resolve() {
     let mut state = seeded_state("resolving");
-    state.playlist[0].source_kind = "local_file".to_owned();
-    state.playlist[0].source_url.clear();
+    state.playlist[1].source_kind = "local_file".to_owned();
+    state.playlist[1].source_url.clear();
     let outcome = apply_sync_op(
         &mut state,
-        "playlist:select",
-        &json!({"index": 0}),
+        "playlist:advance",
+        &json!({"itemId": "i0", "reason": "skip"}),
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
     )
-    .expect("select applies");
+    .expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 }
 
 #[tokio::test]
-async fn concurrent_selects_resolve_only_once() {
+async fn concurrent_resolves_run_only_once() {
     let rooms = FakeRooms::default();
     rooms
         .save_room(&seeded_state("resolving"))
@@ -283,7 +296,7 @@ async fn concurrent_selects_resolve_only_once() {
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));
-    // Slow resolver forces the two selects to overlap while `resolving`.
+    // Slow resolver forces the two advances to overlap while `resolving`.
     let slow = |calls: Arc<AtomicU64>| {
         move |url: String, _name: Option<String>| {
             calls.fetch_add(1, Ordering::SeqCst);
@@ -323,7 +336,7 @@ async fn concurrent_selects_resolve_only_once() {
         .iter()
         .filter(|got| matches!(got, ResolveOnce::Applied(_)))
         .count();
-    assert_eq!(applied, 1, "exactly one select applies the resolve");
+    assert_eq!(applied, 1, "exactly one resolve applies");
     assert_eq!(calls.load(Ordering::SeqCst), 1, "one resolve total");
     assert_eq!(saved_item(&rooms).ingest_status, "ready");
 }

@@ -15,7 +15,9 @@ pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 
 /// Mutation class of a C2S message type: general mutations need owner or
 /// moderator; security ops need the owner. `None` (via [`op_class_for`]) is
-/// not a mutation at all (`room:join`, unknown types) and is never gated.
+/// not a mutation at all (`room:join`, unknown types) and is never gated —
+/// except `playlist:advance`, whose `reason` splits permission out of the
+/// router's reach (see [`authorize_advance`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpClass {
     /// Playback, playlist, presence, local-media, import/preview.
@@ -26,6 +28,10 @@ pub enum OpClass {
 
 /// Classify a C2S message type (§2.3). Returns `None` for `room:join` and for
 /// unknown types, which the router nacks with `invalid_payload` as today.
+/// `playlist:advance` is also `None`: its `reason` field splits
+/// permission (`skip` needs [`can_mutate`], `ended` is open to every
+/// role), which the router cannot see, so [`authorize_advance`] runs in
+/// the transport instead (SYNC-144/146).
 #[must_use]
 pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
     match msg_type {
@@ -47,6 +53,9 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "playback:loop:video"
         | "playback:loop:playlist" => Some(OpClass::Mutate),
         // Playlist state, preview, and import (§2.9: owner/moderator only).
+        // `playlist:select` stays Mutate-gated (defense in depth: the op
+        // itself also rejects with `selection_locked`); `playlist:advance`
+        // is reason-gated in the transport instead (see [`authorize_advance`]).
         "playlist:add:url"
         | "playlist:add:local"
         | "playlist:select"
@@ -81,6 +90,25 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
 #[must_use]
 pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
     matches!(role, Role::Owner | Role::Moderator)
+}
+
+/// Whether `role` may send `playlist:advance` with `reason` (SYNC-144/146).
+///
+/// The router cannot gate `playlist:advance` by role: `skip` needs the
+/// mutation permission while `ended` must reach the server from every
+/// joined member (each viewer's player reports end-of-media, including
+/// guests on the room/player/embed surfaces, and the server dedupes by
+/// item id). So the type is never role-gated in [`op_class_for`], and the
+/// transport ([`crate::ws::inbound`]) enforces this predicate before
+/// dispatching to either backend. Unknown reasons are rejected, never
+/// allowed.
+#[must_use]
+pub fn authorize_advance(role: Role, reason: &str) -> bool {
+    match reason {
+        "skip" => can_mutate(SessionKind::Room, role),
+        "ended" => true,
+        _ => false,
+    }
 }
 
 /// Whether `role` may run owner-only security ops (passwords, default role,
@@ -160,6 +188,32 @@ mod tests {
             assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
             assert!(!authorize(SessionKind::Room, Role::Moderator, op));
             assert!(authorize(SessionKind::Room, Role::Owner, op));
+        }
+    }
+
+    #[test]
+    fn advance_is_reason_gated_not_role_gated() {
+        // The router cannot see the payload reason, so the type itself is
+        // never role-gated; the transport enforces `authorize_advance`.
+        assert_eq!(op_class_for("playlist:advance"), None);
+        for session in SESSIONS {
+            for role in ROLES {
+                assert!(authorize(session, role, "playlist:advance"));
+            }
+        }
+        // Skip needs the mutation permission on every session kind.
+        assert!(authorize_advance(Role::Owner, "skip"));
+        assert!(authorize_advance(Role::Moderator, "skip"));
+        assert!(!authorize_advance(Role::Guest, "skip"));
+        // Ended reports come from every joined member, guests included
+        // (each viewer's player reports; the op dedupes by item id).
+        for role in ROLES {
+            assert!(authorize_advance(role, "ended"), "{role:?} ended");
+        }
+        // Unknown reasons are never allowed.
+        for role in ROLES {
+            assert!(!authorize_advance(role, "bogus"), "{role:?} bogus");
+            assert!(!authorize_advance(role, ""), "{role:?} empty");
         }
     }
 

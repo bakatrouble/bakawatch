@@ -160,9 +160,16 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
     return url.trim() === '' ? false : send('playlist:add:url', { url: url.trim() })
   }
 
-  // playlist:select {index}.
-  function selectIndex(index: number): boolean {
-    return Number.isInteger(index) && index >= 0 ? send('playlist:select', { index }) : false
+  // playlist:select {index} — removed (SYNC-144): the playlist is a
+  // queue and row clicks must never switch the playing item (the server
+  // rejects select with `selection_locked`).
+
+  // playlist:advance {itemId, reason} — the only playing-item switch
+  // (SYNC-144/145/146). Skip from the panel, ended from end-of-media.
+  function advanceItem(itemId: string, reason: 'skip' | 'ended'): boolean {
+    return itemId === '' || (reason !== 'skip' && reason !== 'ended')
+      ? false
+      : send('playlist:advance', { itemId, reason })
   }
 
   // playlist:reorder {from, to} — up/down buttons, no drag and drop.
@@ -199,7 +206,7 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
     confirmImport,
     clearPreview,
     addUrl,
-    selectIndex,
+    advanceItem,
     moveItem,
     renameItem,
     removeItem,

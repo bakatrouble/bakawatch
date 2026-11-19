@@ -1,19 +1,20 @@
 //! Live playlist wiring: Live store + T19 resolver for `playlist:*` (T12).
 //!
-//! Pure ops live in [`super::playlist_cmd`]. [`apply_sync_op`] applies every
-//! command except the resolver run and reports whether resolution is needed
-//! ([`SyncOutcome::Resolve`]); the transport drives it for both backends.
-//! Snapshots fan out to the room; `room:error` goes back to the sender only.
-//! On the Fake (in-memory test) backend the resolver never runs: add/retry
-//! leave the item `resolving`.
+//! Pure ops live in [`super::playlist_cmd`] and [`super::playlist_advance`];
+//! [`apply_sync_op`] applies every command except the resolver run and
+//! reports whether resolution is needed ([`SyncOutcome::Resolve`]); the
+//! transport drives it for both backends. Snapshots fan out to the room;
+//! `room:error` goes back to the sender only. On the Fake (in-memory test)
+//! backend the resolver never runs: add/retry leave the item `resolving`.
 
 use serde_json::Value;
 
 use super::dispatch::router::error_event;
 use super::dispatch::snapshot::build_snapshot_value;
+use super::playlist_advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance, payload_reason};
 use super::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, item_duration, item_error, item_title, remove,
-    rename, reorder, retry_reset, select,
+    rename, reorder, retry_reset,
 };
 use super::playlist_local::{add_local, parse_add_local};
 use super::state::RoomState;
@@ -110,23 +111,37 @@ pub fn apply_sync_op(
             Ok(SyncOutcome::Resolve { item_id, url, name })
         }
         "playlist:select" => {
-            let index = payload_index(payload, "index")?;
-            select(state, index, ctx)?;
-            let item = state
-                .playlist
-                .get(index)
-                .expect("select bounds-checked the index");
-            // Imported items sit at `resolving` until first play (§2.9):
-            // resolve once, like add/retry. Local files carry no source URL
-            // (the provider publishes `local-media:ready`), so they stay Done.
-            if item.ingest_status == "resolving" && !item.source_url.trim().is_empty() {
-                Ok(SyncOutcome::Resolve {
-                    item_id: item.id.clone(),
-                    url: item.source_url.clone(),
-                    name: Some(item.name.clone()),
-                })
-            } else {
-                Ok(SyncOutcome::Done)
+            // The queue has no click-to-play (SYNC-144): the playing item
+            // moves only through `playlist:advance`. The type stays
+            // registered so old clients get `selection_locked`, and the
+            // Rust gate (here, both backends) enforces it, not the UI.
+            Err(PlaylistCmdError::SelectLocked)
+        }
+        "playlist:advance" => {
+            debug_assert_eq!(msg_type, ADVANCE_MESSAGE_TYPE);
+            let item_id = payload_text(payload, "itemId")?.to_owned();
+            let reason = payload_reason(payload)?;
+            match advance(state, &item_id, reason, ctx)? {
+                AdvanceOutcome::Noop => Ok(SyncOutcome::Done),
+                AdvanceOutcome::Advanced { index } => {
+                    let item = state
+                        .playlist
+                        .get(index)
+                        .expect("advance leaves a current item");
+                    // Imported items sit at `resolving` until first play:
+                    // resolve once, like add/retry. Local files carry no
+                    // source URL (the provider publishes
+                    // `local-media:ready`), so they stay Done.
+                    if item.ingest_status == "resolving" && !item.source_url.trim().is_empty() {
+                        Ok(SyncOutcome::Resolve {
+                            item_id: item.id.clone(),
+                            url: item.source_url.clone(),
+                            name: Some(item.name.clone()),
+                        })
+                    } else {
+                        Ok(SyncOutcome::Done)
+                    }
+                }
             }
         }
         "playlist:reorder" => {
@@ -251,7 +266,7 @@ pub async fn handle_playlist_live(
         SyncOutcome::Resolve { item_id, .. } => {
             let mut events = vec![build_snapshot_value(&state, serve.youtube_iframe_default)];
             // Single-flight through the N02 resolve lease: a concurrent
-            // select (or add/retry) of the same item takes the lease instead
+            // advance (or add/retry) of the same item takes the lease instead
             // of running a second resolve.
             let resolve_allow = allow.clone();
             let target = super::playlist_first_play::FirstPlayTarget {

@@ -296,7 +296,13 @@ export type PlaylistAddLocalMessage = { readonly type: "playlist:add:local" } & 
   type: "playlist:add:local";
 };
 
-/** Point `currentIndex` at `index` (bounds-checked). */
+/**
+ * Point `currentIndex` at `index` (bounds-checked).
+ * 
+ * Rejected since SYNC-144: the playlist is a queue and row clicks must
+ * never switch the playing item. The server answers `room:error` /
+ * `selection_locked`; use `playlist:advance` to move the playing item.
+ */
 export type PlaylistSelectMessage = { readonly type: "playlist:select" } & {
   /** 0-based playlist position. */
   index: number;
@@ -308,6 +314,29 @@ export type PlaylistSelectMessage = { readonly type: "playlist:select" } & {
   sourceUserId?: (string | null);
   /** Message name, fixed to `playlist:select`. */
   type: "playlist:select";
+};
+
+/**
+ * Advance the queue past its current item (SYNC-144/145/146).
+ * 
+ * Applies only when `itemId` is the current item's id (duplicates and
+ * stale reports are no-ops); the last item is never removed. `reason` is
+ * `skip` (the skip button, owner/moderator only) or `ended` (a viewer's
+ * end-of-media report, accepted from any joined member and deduped by id).
+ */
+export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & {
+  /** Id of the item expected to be current. */
+  itemId: string;
+  /** `skip` or `ended`. */
+  reason: string;
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room id; falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+  /** Message name, fixed to `playlist:advance`. */
+  type: "playlist:advance";
 };
 
 /** Move the item at `from` to `to`, tracking the current item by id. */
@@ -933,7 +962,7 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | ParticipantRoleUpdateMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemTitleMessage | PlaylistItemDurationMessage | PlaylistItemErrorMessage | PlaylistPreviewMessage | PlaylistImportMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | WebrtcSignalMessage;
+export type ClientMessage = RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | ParticipantRoleUpdateMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemTitleMessage | PlaylistItemDurationMessage | PlaylistItemErrorMessage | PlaylistPreviewMessage | PlaylistImportMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | WebrtcSignalMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = RoomSnapshotMessage | RoomStateMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];

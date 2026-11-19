@@ -260,20 +260,7 @@ the useLocalShare controller prop.
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5">
-            <u-button
-              v-if="props.canMutate"
-              class="h-auto min-w-0 flex-1 cursor-inherit justify-start whitespace-normal break-words p-0 text-left text-xs font-bold text-foreground"
-              variant="link"
-              color="neutral"
-              :style="{ cursor: 'inherit' }"
-              type="button"
-              :title="item.name"
-              @click="props.controller.selectIndex(index)"
-            >
-              {{ item.name }}
-            </u-button>
             <span
-              v-else
               class="min-w-0 flex-1 cursor-inherit break-words text-xs font-bold text-foreground"
               :title="item.name"
             >
@@ -346,7 +333,7 @@ the useLocalShare controller prop.
           aria-label="skip"
           title="Skip to next"
           :disabled="index >= props.items.length - 1"
-          @click="props.controller.selectIndex(index + 1)"
+          @click="props.controller.advanceItem(item.id, 'skip')"
         >
           <skip-forward-icon class="size-3.5" aria-hidden="true" />
         </u-button>

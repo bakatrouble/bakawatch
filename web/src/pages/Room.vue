@@ -34,7 +34,6 @@
   import { useSession } from '../composables/useSession'
   import { useSidebarCollapsed } from '../composables/useSidebarCollapsed'
   import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences'
-  import { observeServerNowMs } from '../player/server-clock'
   import { toRoomRole } from '../player/sync'
   import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
 
@@ -119,6 +118,7 @@
     currentIndex,
     currentItem,
     currentName,
+    advanceOnEndedId,
     currentSrc,
     isHls,
     roomRate,
@@ -130,6 +130,7 @@
     onCapabilities: onCapabilitiesFeed,
     onControl,
     onPresence,
+    onClock: onClockFeed,
     onPlayerReady: feedOnPlayerReady,
   } = feed
   const reporter = usePresenceReporter({
@@ -197,15 +198,8 @@
     onCapabilitiesFeed(message)
   }
 
-  function onClock(message: WireMessage): void {
-    const stamp = message.serverNowMs
-    if (typeof stamp === 'number') {
-      observeServerNowMs(stamp)
-    }
-  }
-
-  // Playback/seek-preview senders live in useRoomPlayback (same behaviour).
-  const { sendPlayback, sendSeekPreview } = useRoomPlayback({
+  // Playback/seek-preview/advance senders live in useRoomPlayback.
+  const { sendPlayback, sendSeekPreview, sendAdvanceEnded } = useRoomPlayback({
     socket,
     getRoomId: () => roomId.value,
     canSend: () => canMutate.value,
@@ -232,7 +226,7 @@
     socket.on('room:control', onControl)
     socket.on('presence:batch', onPresence)
     socket.on('session:capabilities', onCapabilities)
-    socket.on('session:clock', onClock)
+    socket.on('session:clock', onClockFeed)
     socket.on('room:deleted', () => void handleRoomDeleted())
     socket.on('room:error', onRoomError)
     socket.on('room:join:rejected', onJoinRejected)
@@ -313,6 +307,7 @@
               :youtube-iframe="youtubeIframe"
               :source-url="currentItem?.sourceUrl ?? ''"
               :remote-seeker="seekPreviewText"
+              :advance-on-ended="advanceOnEndedId"
               :streams="streams"
               :captions="captions"
               :stream-id="preferredStreamId"
@@ -323,6 +318,7 @@
               @local-play="sendPlayback('playback:play')"
               @local-pause="sendPlayback('playback:pause')"
               @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
+              @local-ended="sendAdvanceEnded"
               @presence-change="reporter.reportNow()"
               @seek-preview="sendSeekPreview"
             />

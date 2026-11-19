@@ -45,6 +45,8 @@ channels:
         $ref: '#/components/messages/playlistAddLocal'
       playlistSelect:
         $ref: '#/components/messages/playlistSelect'
+      playlistAdvance:
+        $ref: '#/components/messages/playlistAdvance'
       playlistReorder:
         $ref: '#/components/messages/playlistReorder'
       playlistRename:
@@ -224,6 +226,13 @@ operations:
       $ref: '#/channels/roomChannel'
     messages:
       - $ref: '#/channels/roomChannel/messages/playlistSelect'
+  sendPlaylistAdvance:
+    action: send
+    summary: "playlist:advance envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/playlistAdvance'
   sendPlaylistReorder:
     action: send
     summary: "playlist:reorder envelope (C2S)"
@@ -550,9 +559,15 @@ components:
     playlistSelect:
       name: playlist:select
       title: "playlist:select envelope (C2S)"
-      summary: "Point `currentIndex` at `index` (bounds-checked)."
+      summary: "Point `currentIndex` at `index` (bounds-checked).\n\nRejected since SYNC-144: the playlist is a queue and row clicks must\nnever switch the playing item. The server answers `room:error` /\n`selection_locked`; use `playlist:advance` to move the playing item."
       payload:
         $ref: './schemas/playlist-select.json'
+    playlistAdvance:
+      name: playlist:advance
+      title: "playlist:advance envelope (C2S)"
+      summary: "Advance the queue past its current item (SYNC-144/145/146).\n\nApplies only when `itemId` is the current item's id (duplicates and\nstale reports are no-ops); the last item is never removed. `reason` is\n`skip` (the skip button, owner/moderator only) or `ended` (a viewer's\nend-of-media report, accepted from any joined member and deduped by id)."
+      payload:
+        $ref: './schemas/playlist-advance.json'
     playlistReorder:
       name: playlist:reorder
       title: "playlist:reorder envelope (C2S)"

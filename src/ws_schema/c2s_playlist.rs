@@ -63,6 +63,10 @@ pub struct PlaylistAddLocalMessage {
 }
 
 /// Point `currentIndex` at `index` (bounds-checked).
+///
+/// Rejected since SYNC-144: the playlist is a queue and row clicks must
+/// never switch the playing item. The server answers `room:error` /
+/// `selection_locked`; use `playlist:advance` to move the playing item.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistSelectMessage {
@@ -80,6 +84,33 @@ pub struct PlaylistSelectMessage {
     pub room_id: Option<String>,
     /// 0-based playlist position.
     pub index: u64,
+}
+
+/// Advance the queue past its current item (SYNC-144/145/146).
+///
+/// Applies only when `itemId` is the current item's id (duplicates and
+/// stale reports are no-ops); the last item is never removed. `reason` is
+/// `skip` (the skip button, owner/moderator only) or `ended` (a viewer's
+/// end-of-media report, accepted from any joined member and deduped by id).
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistAdvanceMessage {
+    /// Message name, fixed to `playlist:advance`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// Id of the item expected to be current.
+    pub item_id: String,
+    /// `skip` or `ended`.
+    pub reason: String,
 }
 
 /// Move the item at `from` to `to`, tracking the current item by id.
