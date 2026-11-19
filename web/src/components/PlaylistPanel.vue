@@ -236,27 +236,31 @@ the useLocalShare controller prop.
         @drop="onDrop"
         @dragend="onDragEnd"
       >
-        <img
-          v-if="thumbnailFor(item.sourceUrl)"
-          :src="thumbnailFor(item.sourceUrl) ?? undefined"
-          alt=""
-          loading="lazy"
-          class="h-12 w-20 shrink-0 rounded object-cover"
-        >
-        <div
-          v-else
-          class="flex h-12 w-20 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground"
-          aria-hidden="true"
-        >
-          <play-icon class="size-4" />
+        <div class="relative h-12 w-20 shrink-0">
+          <img
+            v-if="thumbnailFor(item.sourceUrl)"
+            :src="thumbnailFor(item.sourceUrl) ?? undefined"
+            alt=""
+            loading="lazy"
+            class="h-full w-full rounded object-cover"
+          >
+          <div
+            v-else
+            class="flex h-full w-full items-center justify-center rounded bg-muted text-muted-foreground"
+            aria-hidden="true"
+          >
+            <play-icon class="size-4" />
+          </div>
+          <div
+            v-if="index === props.currentIndex"
+            class="absolute inset-0 flex items-center justify-center rounded bg-black/40"
+            aria-hidden="true"
+          >
+            <play-icon class="size-5 text-white" />
+          </div>
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5">
-            <play-icon
-              v-if="index === props.currentIndex"
-              class="size-3.5 shrink-0 text-primary"
-              aria-hidden="true"
-            />
             <u-button
               v-if="props.canMutate"
               class="h-auto min-w-0 flex-1 justify-start whitespace-normal break-words p-0 text-left text-sm font-medium"
