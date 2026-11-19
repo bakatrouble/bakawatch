@@ -288,17 +288,18 @@ fn empty_valkey_is_reported_missing() {
 }
 
 #[test]
-fn database_url_accepts_sqlite_and_rejects_the_rest() {
+fn database_url_accepts_sqlite_and_postgres_and_rejects_the_rest() {
     serve_cfg(&["--valkey-url", VALKEY_URL]).validate().unwrap();
-    serve_cfg(&[
-        "--valkey-url",
-        VALKEY_URL,
-        "--database-url",
+    for good in [
         "sqlite:///tmp/x.db",
-    ])
-    .validate()
-    .unwrap();
-    for bad in ["", "   ", "postgres://db:5432/app", "mysql://db/app"] {
+        "postgres://db:5432/app",
+        "postgres://user:pass@db:5432/app?sslmode=require",
+    ] {
+        serve_cfg(&["--valkey-url", VALKEY_URL, "--database-url", good])
+            .validate()
+            .unwrap();
+    }
+    for bad in ["", "   ", "mysql://db/app", "redis://db/0"] {
         let mut cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
         cfg.database_url = bad.to_owned();
         assert!(

@@ -65,8 +65,9 @@ async fn run_admin_create(username: String, serve: ServeConfig) {
             std::process::exit(1);
         }
     };
-    // Accounts live in SQLite by default (SYNC-163); the CLI writes the
-    // same metadata backend the server reads.
+    // Accounts live in the SQL metadata backend (SYNC-163 SQLite,
+    // SYNC-165 Postgres); the CLI writes the same metadata backend the
+    // server reads.
     let meta = bakasync::storage::sql::SqlStore::connect(&serve.database_url_resolved(), store)
         .await
         .unwrap_or_else(|err| {

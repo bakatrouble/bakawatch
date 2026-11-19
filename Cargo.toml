@@ -46,10 +46,10 @@ opentelemetry-otlp = "0.33.1"
 axum-reverse-proxy = "2.4.0"
 rustls = "0.23"
 
-# SYNC-163: SQLite metadata backend (SeaORM). SQLite only for now; Postgres
-# lands in SYNC-165. rustls (not OpenSSL) matches the repo's TLS stack.
-sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "sqlx-sqlite", "runtime-tokio-rustls"] }
-sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
+# SYNC-163: SQLite metadata backend (SeaORM). SYNC-165 adds Postgres
+# behind the same traits. rustls (not OpenSSL) matches the repo's TLS stack.
+sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
+sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
 
 [dev-dependencies]
 kevy = "=7.0.0"

@@ -1,9 +1,16 @@
-//! Versioned SQL migrations, run at startup (SYNC-163).
+//! Versioned SQL migrations, run at startup (SYNC-163 SQLite, SYNC-165
+//! Postgres).
 //!
 //! [`Migrator::up`] applies every pending migration in order; SeaORM
 //! tracks them in the `seaql_migrations` table, so restarts are no-ops.
 //! One migration exists today (`m20261119_000001_init`); later schema
-//! changes (including Postgres in SYNC-165) add new ones, never edits.
+//! changes add new ones, never edits. The migration uses only builder
+//! types that map cleanly to both SQLite and Postgres (string/text,
+//! boolean, big integers, an autoincrement big-integer audit key), so the
+//! same set applies unchanged on both backends — no dialect-specific
+//! statements (no `AUTOINCREMENT`, no expression index: the
+//! case-insensitive claim rests on the plain unique `username_lower`
+//! column index, populated by the repository code).
 
 use sea_orm_migration::prelude::*;
 

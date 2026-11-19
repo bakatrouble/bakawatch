@@ -1,4 +1,5 @@
-//! SQLite metadata backend over SeaORM (SYNC-163).
+//! SQLite and Postgres metadata backend over SeaORM (SYNC-163 SQLite,
+//! SYNC-165 Postgres).
 //!
 //! [`SqlStore`] implements the four storage traits ([`AccountRepo`],
 //! [`IdentityRepo`], [`RoomRegistry`], [`AuditLog`]) against SQLite, plus
@@ -50,7 +51,7 @@ pub enum SqlStoreError {
     Valkey(crate::store::StoreError),
     /// Room record JSON failure (read or write).
     Json(serde_json::Error),
-    /// Bad `DATABASE_URL` (non-SQLite scheme until SYNC-165).
+    /// Bad `DATABASE_URL` (anything but a `sqlite:` or `postgres://` URL).
     Config(String),
     /// The store was built without Valkey and a Valkey-backed half was
     /// called (unit tests only; the server always wires Valkey).
@@ -115,8 +116,9 @@ impl std::fmt::Debug for SqlStore {
 }
 
 impl SqlStore {
-    /// Connect to `database_url`, create the file and parent dirs when
-    /// missing, and run the pending migrations. `valkey` serves the
+    /// Connect to `database_url` (`sqlite:` creates the file and parent
+    /// dirs when missing; `postgres://` connects to the existing
+    /// database) and run the pending migrations. `valkey` serves the
     /// ephemeral halves; the server always passes its live handle.
     pub async fn connect(database_url: &str, valkey: Store) -> Result<Self, SqlStoreError> {
         Ok(Self {
@@ -152,18 +154,36 @@ impl SqlStore {
 
 /// `true` when `err` is a unique-constraint violation (a lost claim race:
 /// the caller re-reads to tell a taken name from a uid collision).
+/// SQLite reports `UNIQUE constraint failed`; Postgres reports
+/// `duplicate key value violates unique constraint`.
 fn is_unique_violation(err: &sea_orm::DbErr) -> bool {
-    err.to_string().contains("UNIQUE constraint failed")
+    let msg = err.to_string();
+    msg.contains("UNIQUE constraint failed") || msg.contains("duplicate key")
 }
 
-/// Open the SQLite database and run [`migration::Migrator`] to the head.
+/// Open the SQL database picked by the URL scheme (`sqlite:` as before,
+/// `postgres://` since SYNC-165) and run [`migration::Migrator`] to the
+/// head. The same entity and repository code serves both backends; the
+/// migration uses only SeaORM builder types that map cleanly to both
+/// (text/boolean/big-integer columns, a unique index on `username_lower`
+/// for the case-insensitive claim, an autoincrement big-integer audit
+/// key), so the one migration set applies unchanged on Postgres.
 async fn connect_db(database_url: &str) -> Result<DatabaseConnection, SqlStoreError> {
     let url = database_url.trim();
-    if !url.starts_with("sqlite:") {
-        return Err(SqlStoreError::Config(format!(
-            "only sqlite: URLs are supported (Postgres lands in SYNC-165): {url:?}"
-        )));
+    if url.starts_with("sqlite:") {
+        return connect_sqlite(url).await;
     }
+    if url.starts_with("postgres://") {
+        return connect_postgres(url).await;
+    }
+    Err(SqlStoreError::Config(format!(
+        "only sqlite: and postgres:// URLs are supported: {url:?}"
+    )))
+}
+
+/// SQLite path: create the file and parent dirs when missing, then
+/// migrate.
+async fn connect_sqlite(url: &str) -> Result<DatabaseConnection, SqlStoreError> {
     if let Some(path) = sqlite_file_path(url)
         && let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
@@ -173,6 +193,18 @@ async fn connect_db(database_url: &str) -> Result<DatabaseConnection, SqlStoreEr
         })?;
     }
     let mut opt = ConnectOptions::new(with_create_mode(url));
+    opt.sqlx_logging(false).max_connections(8);
+    let db = Database::connect(opt).await?;
+    migration::Migrator::up(&db, None).await?;
+    Ok(db)
+}
+
+/// Postgres path (SYNC-165): the database must already exist (created by
+/// whoever provisions the server, or by the contract test per run); the
+/// migrator brings an empty one to the head, and re-runs are no-ops via
+/// the `seaql_migrations` table, exactly like SQLite.
+async fn connect_postgres(url: &str) -> Result<DatabaseConnection, SqlStoreError> {
+    let mut opt = ConnectOptions::new(url.to_owned());
     opt.sqlx_logging(false).max_connections(8);
     let db = Database::connect(opt).await?;
     migration::Migrator::up(&db, None).await?;

@@ -30,12 +30,12 @@ pub struct ServeConfig {
     #[arg(long, env = "VALKEY_URL")]
     pub valkey_url: Option<String>,
 
-    /// SQL metadata database URL (SYNC-163): SQLite by default
-    /// (`sqlite://data/bakasync.db`, relative to the server working
-    /// directory, created with its parent dirs on first start). Accounts,
-    /// identities, the room registry, and the audit log live here;
-    /// sessions, room state, presence, and everything else stay in Valkey.
-    /// Only `sqlite:` URLs are accepted; Postgres lands in SYNC-165.
+    /// SQL metadata database URL (SYNC-163 SQLite, SYNC-165 Postgres):
+    /// `sqlite://data/bakasync.db` by default (relative to the server
+    /// working directory, created with its parent dirs on first start),
+    /// or any `postgres://` URL. Accounts, identities, the room registry,
+    /// and the audit log live here; sessions, room state, presence, and
+    /// everything else stay in Valkey. Other schemes are rejected.
     #[arg(
         long,
         env = "DATABASE_URL",
@@ -333,7 +333,7 @@ impl ServeConfig {
                 reason: "must start with redis:// or rediss://",
             });
         }
-        // SQLite by default; Postgres is rejected until SYNC-165.
+        // SQLite by default; Postgres since SYNC-165.
         let database_url = self.database_url.trim();
         if database_url.is_empty() {
             return Err(ConfigError::Invalid {
@@ -342,11 +342,11 @@ impl ServeConfig {
                 reason: "must not be empty",
             });
         }
-        if !database_url.starts_with("sqlite:") {
+        if !database_url.starts_with("sqlite:") && !database_url.starts_with("postgres://") {
             return Err(ConfigError::Invalid {
                 key: "DATABASE_URL",
                 value: database_url.to_owned(),
-                reason: "only sqlite: URLs are supported (Postgres lands in SYNC-165)",
+                reason: "only sqlite: and postgres:// URLs are supported",
             });
         }
         if self.uptrace_input().is_some() && self.uptrace().is_none() {
