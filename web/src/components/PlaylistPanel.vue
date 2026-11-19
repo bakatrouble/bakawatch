@@ -9,7 +9,6 @@ the useLocalShare controller prop.
     CopyIcon,
     EllipsisIcon,
     FileUpIcon,
-    GripVerticalIcon,
     LoaderCircleIcon,
     PlayIcon,
     PlusIcon,
@@ -224,7 +223,8 @@ the useLocalShare controller prop.
       <li
         v-for="{ item, index } in rows"
         :key="item.id"
-        class="group flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
+        class="group relative flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
+        :style="props.canMutate ? { paddingRight: '2.25rem' } : undefined"
         :class="[
           index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : '',
           canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
@@ -236,7 +236,6 @@ the useLocalShare controller prop.
         @drop="onDrop"
         @dragend="onDragEnd"
       >
-        <grip-vertical-icon class="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <img
           v-if="thumbnailFor(item.sourceUrl)"
           :src="thumbnailFor(item.sourceUrl) ?? undefined"
@@ -311,9 +310,11 @@ the useLocalShare controller prop.
             {{ statusLabel(item) }}
           </p>
         </div>
-        <div v-if="props.canMutate" class="flex shrink-0 flex-col gap-0.5">
+        <div
+          v-if="props.canMutate && item.ingestStatus === 'error'"
+          class="flex shrink-0 flex-col gap-0.5"
+        >
           <u-button
-            v-if="item.ingestStatus === 'error'"
             class="size-6 text-muted-foreground hover:text-foreground"
             type="button"
             color="neutral"
@@ -325,35 +326,34 @@ the useLocalShare controller prop.
           >
             <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
           </u-button>
-          <u-button
-            v-if="index === props.currentIndex"
-            class="h-6 px-1.5 text-xs"
-            type="button"
-            color="neutral"
-            variant="subtle"
-            size="sm"
-            aria-label="skip"
-            title="Skip to next"
-            :disabled="index >= props.items.length - 1"
-            @click="props.controller.selectIndex(index + 1)"
-          >
-            <skip-forward-icon class="size-3.5" aria-hidden="true" />
-            Skip
-          </u-button>
-          <u-button
-            v-else
-            class="size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-            type="button"
-            color="error"
-            variant="ghost"
-            square
-            aria-label="remove"
-            title="Remove"
-            @click="props.controller.removeItem(item.id)"
-          >
-            <trash2-icon class="size-3.5" aria-hidden="true" />
-          </u-button>
         </div>
+        <u-button
+          v-if="props.canMutate && index === props.currentIndex"
+          class="absolute right-1 top-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          type="button"
+          color="neutral"
+          variant="subtle"
+          square
+          aria-label="skip"
+          title="Skip to next"
+          :disabled="index >= props.items.length - 1"
+          @click="props.controller.selectIndex(index + 1)"
+        >
+          <skip-forward-icon class="size-3.5" aria-hidden="true" />
+        </u-button>
+        <u-button
+          v-if="props.canMutate && index !== props.currentIndex"
+          class="absolute right-1 top-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          type="button"
+          color="error"
+          variant="ghost"
+          square
+          aria-label="remove"
+          title="Remove"
+          @click="props.controller.removeItem(item.id)"
+        >
+          <trash2-icon class="size-3.5" aria-hidden="true" />
+        </u-button>
       </li>
     </ul>
     <p v-else class="text-sm text-muted-foreground">No items yet.</p>
