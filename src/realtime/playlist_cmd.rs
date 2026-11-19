@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::actionlog::append_with_limit;
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
+use super::gate::UNAUTHORIZED_CODE;
 use super::state::{ActionLogEntry, PlaylistItem, RoomState};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::assert_public_http_url_resolved_with_allowlist;
@@ -35,6 +36,10 @@ pub enum PlaylistCmdError {
     BadPayload,
     /// `playlist:select` no longer switches the playing item (SYNC-144).
     SelectLocked,
+    /// The sender may not advance this way: guest `skip`, or an `ended`
+    /// report whose item has not ended on the server clock (SYNC-151).
+    /// Nacks as `room:error` / `unauthorized`, like the transport gate.
+    Unauthorized,
 }
 
 impl PlaylistCmdError {
@@ -46,6 +51,7 @@ impl PlaylistCmdError {
             Self::Ssrf(_) => SSRF_BLOCKED_CODE,
             Self::NotFound => ITEM_NOT_FOUND_CODE,
             Self::SelectLocked => SELECT_LOCKED_CODE,
+            Self::Unauthorized => UNAUTHORIZED_CODE,
             Self::OutOfRange | Self::BadPayload => INVALID_PAYLOAD_CODE,
         }
     }

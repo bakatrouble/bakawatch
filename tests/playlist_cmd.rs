@@ -163,7 +163,7 @@ fn advance_stale_or_last_item_is_noop() {
     let log_len = s.action_log.len();
     // The head item is current: advancing past the other id is stale.
     assert!(matches!(
-        advance(&mut s, &b, AdvanceReason::Ended, &c),
+        advance(&mut s, &b, AdvanceReason::Ended, &c, false),
         Ok(AdvanceOutcome::Noop)
     ));
     assert_eq!(s.playlist.len(), 2, "stale advance removes nothing");
@@ -171,7 +171,7 @@ fn advance_stale_or_last_item_is_noop() {
     assert_eq!(s.action_log.len(), log_len, "stale advance logs nothing");
     // Skip past the head: the next item plays from 0, unpaused.
     s.playback.paused = true;
-    let outcome = advance(&mut s, &a, AdvanceReason::Skip, &c).expect("skip applies");
+    let outcome = advance(&mut s, &a, AdvanceReason::Skip, &c, true).expect("skip applies");
     assert!(matches!(outcome, AdvanceOutcome::Advanced { index: 0 }));
     assert_eq!(s.playlist.len(), 1);
     assert_eq!(s.playlist[0].id, b);
@@ -180,7 +180,7 @@ fn advance_stale_or_last_item_is_noop() {
     // The last item is never removed by advance.
     let rev = s.structural_revision;
     assert!(matches!(
-        advance(&mut s, &b, AdvanceReason::Skip, &c),
+        advance(&mut s, &b, AdvanceReason::Skip, &c, true),
         Ok(AdvanceOutcome::Noop)
     ));
     assert_eq!(s.playlist.len(), 1);
@@ -266,7 +266,7 @@ fn every_mutation_appends_action_log() {
     let rev0 = s.structural_revision;
     let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let id = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
-    advance(&mut s, &a, AdvanceReason::Skip, &c).expect("advance");
+    advance(&mut s, &a, AdvanceReason::Skip, &c, true).expect("advance");
     rename(&mut s, &id, "Renamed", &c).expect("rename");
     item_title(&mut s, &id, "Player Title", &c).expect("title");
     item_duration(&mut s, &id, 42.0, &c).expect("duration");

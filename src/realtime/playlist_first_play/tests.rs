@@ -176,6 +176,7 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
+        true,
     )
     .expect("advance applies");
     let SyncOutcome::Resolve { item_id, url, name } = outcome else {
@@ -217,6 +218,7 @@ async fn advance_onto_ready_item_does_not_resolve() {
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
+        true,
     )
     .expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
@@ -247,6 +249,7 @@ async fn advance_onto_error_item_does_not_resolve() {
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
+        true,
     )
     .expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
@@ -279,6 +282,7 @@ async fn advance_onto_local_resolving_item_without_url_does_not_resolve() {
         &ctx(),
         &FakeDns,
         &AllowList::empty(),
+        true,
     )
     .expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));

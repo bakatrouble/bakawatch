@@ -7,7 +7,7 @@ use crate::media::proxy::SystemDns;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
-use crate::realtime::gate::{UNAUTHORIZED_CODE, authorize_advance};
+use crate::realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
 use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_import;
 use crate::realtime::playlist_live;
@@ -44,10 +44,13 @@ pub(super) async fn handle_playlist(
     let serve = state.serve_config();
     let payload = envelope.payload();
     // `playlist:advance` is reason-gated, not role-gated (SYNC-144/146):
-    // `skip` needs the mutation permission, `ended` is open to every role
-    // so each viewer's player can report end-of-media (the op dedupes by
-    // item id). Unknown reasons fall through to the op's `invalid_payload`.
-    // This check sits before both backends: the single choke point.
+    // `skip` needs the mutation permission, `ended` passes this coarse gate
+    // for every role so each viewer's player can report end-of-media — the
+    // op itself then enforces the SYNC-151 rule (projection at the known
+    // duration, or the mutation permission when the duration is unknown)
+    // and nacks with the same `unauthorized` code. Unknown reasons fall
+    // through to the op's `invalid_payload`. This check sits before both
+    // backends: the single choke point.
     if envelope.msg_type == "playlist:advance" {
         let reason = payload
             .get("reason")
@@ -57,6 +60,10 @@ pub(super) async fn handle_playlist(
             return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
         }
     }
+    // The sender's mutation permission, enforced by the advance op for
+    // `skip` and for uncorroborated `ended` reports (SYNC-151). Threaded
+    // into both backends so Fake and Live reject identically.
+    let can_mutate = can_mutate(sock.session_kind, sock.role);
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let ctx = PlaylistCtx {
@@ -77,6 +84,7 @@ pub(super) async fn handle_playlist(
                 &ctx,
                 &SystemDns,
                 &allow,
+                can_mutate,
             ) {
                 Ok(_) => {
                     tracing::debug!(msg_type = %envelope.msg_type, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
@@ -99,6 +107,7 @@ pub(super) async fn handle_playlist(
                 &payload,
                 actor_opt,
                 now,
+                can_mutate,
             )
             .await;
             let mut direct = Vec::new();

@@ -12,10 +12,16 @@
 
 use serde_json::{Value, json};
 
+use super::playback::{item_duration_ms, projected_ms};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
 use super::state::RoomState;
 
 pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
+
+/// How close to the known duration the server projection must be for an
+/// `ended` report to count (SYNC-151): 1.5 s covers end-of-media detection
+/// drift between the reporter's player and the server clock.
+pub const ENDED_TOLERANCE_MS: i64 = 1_500;
 
 /// Why the queue advances: the skip button (`skip`, mutators only) or a
 /// viewer's end-of-media report (`ended`, any joined member).
@@ -56,14 +62,24 @@ pub enum AdvanceOutcome {
     Noop,
 }
 
-/// Advance the queue past its current item. Both reasons behave the same
-/// here; permission (`skip` needs [`super::gate::can_mutate`], `ended` is
-/// open to every role) is enforced by the transport before this runs.
+/// Advance the queue past its current item. Stale or duplicate `itemId`s and
+/// the last item are no-ops (state untouched), checked before permission so
+/// a repeated end-of-media report never errors. Otherwise permission is
+/// enforced here, identically for both backends: `skip` needs the mutation
+/// permission; `ended` needs the room's own projection
+/// ([`projected_ms`](super::playback::projected_ms), already capped at the
+/// item's known duration) to have reached that duration minus
+/// [`ENDED_TOLERANCE_MS`]. An `ended` report for an item whose duration is
+/// unknown on the server is only accepted from a member with the mutation
+/// permission — a guest must never advance the queue on its word alone
+/// (SYNC-151). Rejections are [`PlaylistCmdError::Unauthorized`] (`room:error`
+/// / `unauthorized`) and change nothing.
 pub fn advance(
     state: &mut RoomState,
     item_id: &str,
     reason: AdvanceReason,
     ctx: &PlaylistCtx<'_>,
+    can_mutate: bool,
 ) -> Result<AdvanceOutcome, PlaylistCmdError> {
     let current_id = state
         .playlist
@@ -74,6 +90,29 @@ pub fn advance(
     }
     if state.current_index + 1 >= state.playlist.len() {
         return Ok(AdvanceOutcome::Noop);
+    }
+    match reason {
+        AdvanceReason::Skip => {
+            if !can_mutate {
+                return Err(PlaylistCmdError::Unauthorized);
+            }
+        }
+        AdvanceReason::Ended => match state
+            .playlist
+            .get(state.current_index)
+            .and_then(item_duration_ms)
+        {
+            Some(duration_ms) => {
+                if projected_ms(state, ctx.now_ms) < (duration_ms - ENDED_TOLERANCE_MS) as f64 {
+                    return Err(PlaylistCmdError::Unauthorized);
+                }
+            }
+            None => {
+                if !can_mutate {
+                    return Err(PlaylistCmdError::Unauthorized);
+                }
+            }
+        },
     }
     let removed = state.playlist.remove(state.current_index);
     state.playback.paused = false;

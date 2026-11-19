@@ -92,16 +92,22 @@ pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
     matches!(role, Role::Owner | Role::Moderator)
 }
 
-/// Whether `role` may send `playlist:advance` with `reason` (SYNC-144/146).
+/// Whether `role` may send `playlist:advance` with `reason` (SYNC-144/146,
+/// SYNC-151).
 ///
 /// The router cannot gate `playlist:advance` by role: `skip` needs the
 /// mutation permission while `ended` must reach the server from every
 /// joined member (each viewer's player reports end-of-media, including
 /// guests on the room/player/embed surfaces, and the server dedupes by
-/// item id). So the type is never role-gated in [`op_class_for`], and the
-/// transport ([`crate::ws::inbound`]) enforces this predicate before
-/// dispatching to either backend. Unknown reasons are rejected, never
-/// allowed.
+/// item id). So the type is never role-gated in [`op_class_for`], and this
+/// coarse predicate runs in the transport
+/// ([`crate::ws::inbound`]) before dispatching to either backend — it is
+/// not the whole `ended` rule. The advance op itself additionally requires
+/// the room's own projection to have reached the item's known duration
+/// (minus tolerance), and only accepts an `ended` report for an unknown
+/// duration from a member with the mutation permission; anything else nacks
+/// `unauthorized` without changing state. Unknown reasons are rejected,
+/// never allowed.
 #[must_use]
 pub fn authorize_advance(role: Role, reason: &str) -> bool {
     match reason {
@@ -206,7 +212,9 @@ mod tests {
         assert!(authorize_advance(Role::Moderator, "skip"));
         assert!(!authorize_advance(Role::Guest, "skip"));
         // Ended reports come from every joined member, guests included
-        // (each viewer's player reports; the op dedupes by item id).
+        // (each viewer's player reports; the op dedupes by item id and
+        // enforces the SYNC-151 projection rule). This coarse gate stays
+        // open; the op nacks uncorroborated reports as `unauthorized`.
         for role in ROLES {
             assert!(authorize_advance(role, "ended"), "{role:?} ended");
         }

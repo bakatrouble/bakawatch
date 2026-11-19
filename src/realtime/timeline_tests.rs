@@ -108,7 +108,7 @@ fn advance_with_next_removes_current_and_plays_next() {
     state.playback.server_now_ms = NOW - 600_000;
     let before = state.structural_revision;
 
-    let outcome = advance(&mut state, "item-1", AdvanceReason::Skip, &ctx())
+    let outcome = advance(&mut state, "item-1", AdvanceReason::Skip, &ctx(), true)
         .expect("advance with a next item applies");
 
     assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
@@ -127,8 +127,11 @@ fn advance_with_next_removes_current_and_plays_next() {
     );
 }
 
-/// End-of-media advances exactly like skip (permission differs at the
-/// transport, not in the op).
+/// End-of-media advances exactly like skip once the room's own projection
+/// has reached the item's known duration (SYNC-151): here the unpaused room
+/// clamps the projection at the 10 s item, so even a guest report applies.
+/// Permission (`skip` needs `can_mutate`, early/unknown-duration `ended`
+/// needs it too) lives in the op alongside the projection check.
 #[test]
 fn advance_ended_behaves_like_skip() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW - 600_000);
@@ -138,8 +141,8 @@ fn advance_ended_behaves_like_skip() {
     state.playback.timeline_anchor_ms = 9_000;
     state.playback.server_now_ms = NOW - 600_000;
 
-    let outcome =
-        advance(&mut state, "item-1", AdvanceReason::Ended, &ctx()).expect("ended advance applies");
+    let outcome = advance(&mut state, "item-1", AdvanceReason::Ended, &ctx(), false)
+        .expect("ended advance applies");
 
     assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
     assert_eq!(state.playlist.len(), 1);
@@ -162,23 +165,26 @@ fn advance_stale_item_id_is_noop() {
     state.playlist.push(item("item-2", Some(20.0)));
     let before = state.clone();
 
-    let outcome = advance(&mut state, "item-2", AdvanceReason::Ended, &ctx())
+    let outcome = advance(&mut state, "item-2", AdvanceReason::Ended, &ctx(), false)
         .expect("stale advance never errors");
 
     assert_eq!(outcome, AdvanceOutcome::Noop);
     assert_eq!(state, before);
 }
 
-/// A duplicate end-of-media report for the removed item is a no-op.
+/// A duplicate end-of-media report for the removed item is a no-op. The
+/// first report applies because the paused room sits at the item end.
 #[test]
 fn advance_duplicate_after_apply_is_noop() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", Some(10.0)));
     state.playlist.push(item("item-2", Some(20.0)));
-    advance(&mut state, "item-1", AdvanceReason::Ended, &ctx()).expect("first applies");
+    state.playback.paused = true;
+    state.playback.timeline_anchor_ms = 10_000;
+    advance(&mut state, "item-1", AdvanceReason::Ended, &ctx(), false).expect("first applies");
     let after_first = state.clone();
 
-    let outcome = advance(&mut state, "item-1", AdvanceReason::Ended, &ctx())
+    let outcome = advance(&mut state, "item-1", AdvanceReason::Ended, &ctx(), false)
         .expect("duplicate never errors");
 
     assert_eq!(outcome, AdvanceOutcome::Noop);
@@ -195,7 +201,7 @@ fn advance_on_last_item_is_noop() {
     state.current_index = 1;
     let before = state.clone();
 
-    let outcome = advance(&mut state, "item-2", AdvanceReason::Skip, &ctx())
+    let outcome = advance(&mut state, "item-2", AdvanceReason::Skip, &ctx(), true)
         .expect("last-item advance never errors");
 
     assert_eq!(outcome, AdvanceOutcome::Noop);
@@ -204,14 +210,14 @@ fn advance_on_last_item_is_noop() {
     let mut solo = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     solo.playlist.push(item("item-1", Some(10.0)));
     let solo_before = solo.clone();
-    let outcome = advance(&mut solo, "item-1", AdvanceReason::Skip, &ctx())
+    let outcome = advance(&mut solo, "item-1", AdvanceReason::Skip, &ctx(), true)
         .expect("solo advance never errors");
     assert_eq!(outcome, AdvanceOutcome::Noop);
     assert_eq!(solo, solo_before);
 
     let mut empty = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     let empty_before = empty.clone();
-    let outcome = advance(&mut empty, "item-9", AdvanceReason::Ended, &ctx())
+    let outcome = advance(&mut empty, "item-9", AdvanceReason::Ended, &ctx(), false)
         .expect("empty advance never errors");
     assert_eq!(outcome, AdvanceOutcome::Noop);
     assert_eq!(empty, empty_before);
@@ -234,6 +240,7 @@ fn select_is_rejected_with_selection_locked() {
         &ctx(),
         &NoDns,
         &AllowList::empty(),
+        true,
     ) else {
         panic!("select must be rejected");
     };
@@ -258,6 +265,7 @@ fn advance_unknown_reason_is_invalid_payload() {
         &ctx(),
         &NoDns,
         &AllowList::empty(),
+        false,
     ) else {
         panic!("unknown reason must be rejected");
     };

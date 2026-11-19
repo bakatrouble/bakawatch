@@ -208,6 +208,7 @@ async fn concurrent_play_and_playlist_add_both_survive() {
                 &ctx,
                 &PublicDns,
                 &allow,
+                true,
             )
         },
     )

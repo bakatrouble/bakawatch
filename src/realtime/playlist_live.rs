@@ -30,6 +30,7 @@ use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::store::Store;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
+#[derive(Debug)]
 pub enum SyncOutcome {
     Done,
     Resolve {
@@ -65,6 +66,10 @@ pub fn allowlist(serve: &ServeConfig) -> AllowList {
 
 /// Apply one playlist command without resolving. Pure state mutation +
 /// revision bump + action log; persistence and emission stay with the caller.
+/// `can_mutate` is the sender's mutation permission (from
+/// [`super::gate::can_mutate`]): the `playlist:advance` op enforces it for
+/// `skip` and for `ended` reports the server clock cannot corroborate, so
+/// both backends reject identically (SYNC-151).
 pub fn apply_sync_op(
     state: &mut RoomState,
     msg_type: &str,
@@ -72,6 +77,7 @@ pub fn apply_sync_op(
     ctx: &PlaylistCtx<'_>,
     dns: &dyn DnsLookup,
     allow: &AllowList,
+    can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
     match msg_type {
         "playlist:add:url" => {
@@ -121,7 +127,7 @@ pub fn apply_sync_op(
             debug_assert_eq!(msg_type, ADVANCE_MESSAGE_TYPE);
             let item_id = payload_text(payload, "itemId")?.to_owned();
             let reason = payload_reason(payload)?;
-            match advance(state, &item_id, reason, ctx)? {
+            match advance(state, &item_id, reason, ctx, can_mutate)? {
                 AdvanceOutcome::Noop => Ok(SyncOutcome::Done),
                 AdvanceOutcome::Advanced { index } => {
                     let item = state
@@ -228,7 +234,9 @@ pub(crate) async fn run_resolver(
 /// writers retry on the winner's record instead of last-writer-wins. A
 /// resolve follow-up still loads and saves through
 /// [`super::playlist_first_play::resolve_item_once`] (single-flight guarded
-/// by the N02 lease), unchanged.
+/// by the N02 lease), unchanged. `can_mutate` is the sender's mutation
+/// permission, enforced by the advance op (SYNC-151).
+#[allow(clippy::too_many_arguments)]
 pub async fn handle_playlist_live(
     store: &Store,
     serve: &ServeConfig,
@@ -237,6 +245,7 @@ pub async fn handle_playlist_live(
     payload: &Value,
     actor_id: Option<&str>,
     now_ms: i64,
+    can_mutate: bool,
 ) -> Vec<Value> {
     let ctx = PlaylistCtx {
         actor_id,
@@ -246,7 +255,9 @@ pub async fn handle_playlist_live(
     };
     let allow = allowlist(serve);
     let updated = room_state_update(store, room_id, |state| {
-        apply_sync_op(state, msg_type, payload, &ctx, &SystemDns, &allow)
+        apply_sync_op(
+            state, msg_type, payload, &ctx, &SystemDns, &allow, can_mutate,
+        )
     })
     .await;
     let (state, outcome) = match updated {

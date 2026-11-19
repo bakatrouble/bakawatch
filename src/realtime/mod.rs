@@ -34,6 +34,8 @@ pub mod state;
 pub mod store;
 
 #[cfg(test)]
+mod advance_gate_tests;
+#[cfg(test)]
 mod timeline_tests;
 
 pub use actionlog::{

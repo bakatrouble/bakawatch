@@ -156,7 +156,8 @@ fn next_server_now_ms(previous: i64, now_ms: i64) -> i64 {
 
 /// Current item duration in ms when known: `durationSeconds` (old wire name)
 /// or `durationMs` in the item extras. Non-positive/non-finite is unknown.
-fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
+/// `pub(crate)` so the advance op reuses the same duration source.
+pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
     let seconds = item.extra.get("durationSeconds").and_then(Value::as_f64);
     let millis = item.extra.get("durationMs").and_then(Value::as_f64);
     let ms = match (seconds, millis) {
