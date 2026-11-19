@@ -390,8 +390,5 @@ the useLocalShare controller prop.
       </li>
     </ul>
     <p v-else class="text-sm text-muted-foreground">No items yet.</p>
-    <p v-if="!props.canMutate" class="text-xs text-muted-foreground">
-      Guests watch along; only owners and moderators change the playlist.
-    </p>
   </section>
 </template>

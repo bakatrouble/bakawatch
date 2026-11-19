@@ -333,9 +333,6 @@
               {{ currentName }}
             </div>
           </section>
-          <p v-if="!canMutate" class="shrink-0 text-xs text-muted-foreground">
-            Guests watch along; only owners and moderators control playback.
-          </p>
         </div>
         <aside
           class="flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width,max-height,opacity] duration-200 motion-reduce:transition-none lg:max-h-none"
