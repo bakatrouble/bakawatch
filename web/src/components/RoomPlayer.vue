@@ -1,5 +1,5 @@
-// Room video player: hand-rolled video.js v8 wrapper for HLS/progressive, // IFrame player for
-YouTube items. Playback corrections arrive imperatively // through applyActions.
+// Room video player: Video.js v10 wrapper for HLS/progressive, // IFrame player for YouTube items.
+Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
   import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
   import type { CaptionChoice, StreamChoice } from '../player/media-choices'
@@ -54,7 +54,7 @@ YouTube items. Playback corrections arrive imperatively // through applyActions.
   const youtubeVideoId = computed(() =>
     props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
   )
-  // The active child: the IFrame player when chosen, else the video.js one.
+  // The active child: the IFrame player when chosen, else the Video.js one.
   const activePlayer = computed<RoomPlayerApi | null>(() => {
     if (youtubeVideoId.value !== null) {
       return youtubePlayer.value

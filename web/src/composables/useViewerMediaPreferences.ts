@@ -91,8 +91,8 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
   }
 
   // Show the stored choice (or the server default when none is stored) on
-  // the player-owned caption tracks. The video.js wrapper adds the
-  // <track> elements through the remote-track API, so this only flips the
+  // the player-owned caption tracks. The v10 wrapper adds the <track>
+  // elements for same-origin sources, so this only flips the
   // showing/disabled mode and never touches the DOM: modes converge from
   // both this call and the player's own watcher.
   function applyCaptionToPlayer(): void {

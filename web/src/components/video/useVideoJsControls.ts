@@ -1,31 +1,38 @@
-// Playback controls for the VideoJsPlayer wrapper (extracted from
-// VideoJsPlayer.vue to keep the component under the file cap): the
+// Playback controls for the Video.js v10 wrapper (VideoJsPlayer.vue):
 // play/pause/seek/rate primitives plus the state readers RoomPlayer maps
-// upward. The engine instance is read through `getPlayer`, so mount and
-// dispose in the component stay the single owner; autoplay-blocked retries
-// report through `notifyAutoplayBlocked`.
-import type Player from 'video.js/dist/types/player'
+// upward. The media element (a native video element or hlsjs-video, which
+// forwards the same media API) is read through `getMedia`, so mount/dispose in the
+// component stay the single owner; autoplay-blocked retries report through
+// `notifyAutoplayBlocked`.
+export interface PlayableMedia extends HTMLElement {
+  play(): Promise<void>
+  pause(): void
+  muted: boolean
+  paused: boolean
+  currentTime: number
+  playbackRate: number
+}
 
 export function useVideoJsControls(
-  getPlayer: () => Player | null,
+  getMedia: () => PlayableMedia | null,
   notifyAutoplayBlocked: () => void,
 ) {
   function play(): void {
-    const player = getPlayer()
-    if (!player) {
+    const media = getMedia()
+    if (!media) {
       return
     }
     try {
-      const result = player.play()
-      if (result && typeof (result as Promise<void>).catch === 'function') {
-        ;(result as Promise<void>).catch((error: unknown) => {
-          if ((error as { name?: string } | null)?.name === 'NotAllowedError' && player) {
-            player.muted(true)
+      const result = media.play()
+      if (result && typeof result.catch === 'function') {
+        result.catch((error: unknown) => {
+          if ((error as { name?: string } | null)?.name === 'NotAllowedError' && media) {
+            media.muted = true
             notifyAutoplayBlocked()
             try {
-              const retry = player.play()
-              if (retry && typeof (retry as Promise<void>).catch === 'function') {
-                ;(retry as Promise<void>).catch(() => {})
+              const retry = media.play()
+              if (retry && typeof retry.catch === 'function') {
+                retry.catch(() => {})
               }
             } catch {
               // The room shows a play prompt; the next tick retries.
@@ -34,46 +41,46 @@ export function useVideoJsControls(
         })
       }
     } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
+      // Media mid-rebuild; the next room:control tick retries.
     }
   }
 
   function pause(): void {
-    const player = getPlayer()
+    const media = getMedia()
     try {
-      player?.pause()
+      media?.pause()
     } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
+      // Media mid-rebuild; the next room:control tick retries.
     }
   }
 
   function seek(targetSec: number): void {
-    const player = getPlayer()
-    if (!player) {
+    const media = getMedia()
+    if (!media) {
       return
     }
     try {
-      player.currentTime(Math.max(0, targetSec))
+      media.currentTime = Math.max(0, targetSec)
     } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
+      // Media mid-rebuild; the next room:control tick retries.
     }
   }
 
   function setPlaybackRate(rate: number): void {
-    const player = getPlayer()
-    if (!player || !Number.isFinite(rate) || rate <= 0) {
+    const media = getMedia()
+    if (!media || !Number.isFinite(rate) || rate <= 0) {
       return
     }
     try {
-      player.playbackRate(rate)
+      media.playbackRate = rate
     } catch {
-      // Tech mid-rebuild; the next room:control tick retries.
+      // Media mid-rebuild; the next room:control tick retries.
     }
   }
 
   function paused(): boolean {
     try {
-      return getPlayer()?.paused() ?? true
+      return getMedia()?.paused ?? true
     } catch {
       return true
     }
@@ -81,7 +88,7 @@ export function useVideoJsControls(
 
   function currentTimeSec(): number {
     try {
-      const time = Number(getPlayer()?.currentTime())
+      const time = Number(getMedia()?.currentTime)
       return Number.isFinite(time) ? time : 0
     } catch {
       return 0
@@ -90,7 +97,7 @@ export function useVideoJsControls(
 
   function playbackRateValue(): number {
     try {
-      const rate = Number(getPlayer()?.playbackRate())
+      const rate = Number(getMedia()?.playbackRate)
       return Number.isFinite(rate) && rate > 0 ? rate : 1
     } catch {
       return 1
@@ -98,8 +105,19 @@ export function useVideoJsControls(
   }
 
   function getMediaElement(): HTMLVideoElement | null {
-    const tech = getPlayer()?.el()?.querySelector('video')
-    return tech instanceof HTMLVideoElement ? tech : null
+    const media = getMedia()
+    if (media instanceof HTMLVideoElement) {
+      return media
+    }
+    // <hlsjs-video> is an autonomous element with an open shadow root
+    // wrapping the real <video>; hand that out so callers keep the
+    // HTMLVideoElement contract (textTracks, error, instanceof checks).
+    try {
+      const inner = media?.shadowRoot?.querySelector('video') ?? null
+      return inner instanceof HTMLVideoElement ? inner : null
+    } catch {
+      return null
+    }
   }
 
   return {

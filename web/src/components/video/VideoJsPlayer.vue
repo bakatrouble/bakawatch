@@ -1,21 +1,18 @@
-// Hand-rolled video.js v8 wrapper (replaces videojs-vue): classic player // on a video element, HLS
-through bundled VHS, two ControlBar MenuButtons // (quality, captions). Emits the playback signals
-RoomPlayer maps upward.
+/* Video.js v10 wrapper: the default video preset, video-player around video-skin, with hlsjs-video
+for HLS and a native video element for progressive sources. The skin already owns the settings menu
+(quality, captions, playback rate), so there are no custom control-bar pickers. Emits the playback
+signals RoomPlayer maps upward; stream and caption choices from props or the skin menu converge
+through the player store. */
 <script setup lang="ts">
-  import videojs from 'video.js'
-  import 'video.js/dist/video-js.css'
-  import type Player from 'video.js/dist/types/player'
-  import type HtmlTrackElement from 'video.js/dist/types/tracks/html-track-element'
-  import 'videojs-contrib-quality-levels'
-  import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+  import '@videojs/html/media/hlsjs-video'
+  import '@videojs/html/video/player'
+  import '@videojs/html/video/skin'
+  import { selectQuality, selectTextTrack, type VideoPlayerStore } from '@videojs/html'
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import type { CaptionChoice, StreamChoice } from '../../player/media-choices'
-  import {
-    heightForStreamId,
-    type PinnableLevelList,
-    pinQualityLevel,
-  } from '../../player/videojs-choices'
-  import { useVideoJsControls } from './useVideoJsControls'
-  import { ensurePickerComponents } from './videojs-menus'
+  import { heightForStreamId } from '../../player/videojs-choices'
+  import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls'
+  import { isHlsMime, sourceForLoaded } from './video-source'
 
   export interface VideoJsPlayerApi {
     play: () => void
@@ -69,81 +66,38 @@ RoomPlayer maps upward.
     (e: 'autoplay-blocked'): void
   }>()
 
-  // The quality-level list the HLS engine (VHS) populates after the
-  // manifest loads (documented videojs-contrib-quality-levels API:
-  // player.qualityLevels() is array-like, selectedIndex is -1 when none).
-  interface EngineQualityList extends PinnableLevelList {
-    readonly selectedIndex: number
-    on: (type: string, listener: () => void) => void
+  // The v10 player element owns the store; the media element (a native
+  // video element or hlsjs-video, which forwards the same media API) plays.
+  interface HlsJsMedia extends PlayableMedia {
+    source: { src: string; type?: string } | null
   }
 
-  type EnginePlayer = Player & {
-    qualityLevels?: () => EngineQualityList
-  }
+  type PlayerElement = HTMLElement & { readonly store: VideoPlayerStore }
 
-  const videoRef = ref<HTMLVideoElement | null>(null)
-  let player: EnginePlayer | null = null
-  let remoteTracks: HtmlTrackElement[] = []
+  const playerRef = ref<PlayerElement | null>(null)
+  const mediaRef = ref<PlayableMedia | null>(null)
   let ready = false
+  let unsubscribe: (() => void) | null = null
+  // Last selection we enforced ourselves, so store updates can tell our
+  // pins apart from the user's skin-menu picks (which we adopt + emit).
+  let appliedHeight: number | null = null
+  let appliedCaption: string | null = null
 
-  function engineLevels(): EngineQualityList | null {
-    if (!player || typeof player.qualityLevels !== 'function') {
-      return null
-    }
+  // Caption tracks must be same-origin: the server still puts raw upstream
+  // URLs (e.g. youtube.com/api/timedtext, no CORS headers) on the wire, and
+  // handing one to a track element fails the fetch with a console CORS
+  // error. Skipped tracks stay out of the player until they are proxied.
+  function isSameOriginUrl(src: string): boolean {
     try {
-      return player.qualityLevels() ?? null
+      return new URL(src, window.location.href).origin === window.location.origin
     } catch {
-      return null
+      return false
     }
   }
 
-  // Pin the engine rendition matching the chosen stream (auto releases
-  // all levels so ABR decides again).
-  function applyQualityPin(): void {
-    const list = engineLevels()
-    if (list && list.length > 0) {
-      pinQualityLevel(list, heightForStreamId(props.streams, props.streamId))
-    }
-  }
-
-  // Rebuild the control-bar pickers from the current props; each hides by
-  // absence when its list is empty. Removing and re-adding is the
-  // documented way to refresh a MenuButton's rows (addChild/removeChild).
-  function rebuildPickers(): void {
-    if (!player || !ready) {
-      return
-    }
-    const bar = player.getChild('controlBar')
-    if (!bar) {
-      return
-    }
-    for (const name of ['RoomStreamMenu', 'RoomCaptionMenu']) {
-      const existing = bar.getChild(name)
-      if (existing) {
-        bar.removeChild(existing)
-      }
-    }
-    const position = Math.max(0, bar.children().length - 1)
-    if (props.streams.length > 0) {
-      const rows = [
-        { id: null, label: 'Auto' },
-        ...props.streams.map((item) => ({ id: item.id as string | null, label: item.label })),
-      ]
-      bar.addChild('RoomStreamMenu', { rows, current: props.streamId }, position)
-    }
-    if (props.captions.length > 0) {
-      const rows = [
-        { id: null, label: 'Default' },
-        ...props.captions.map((item) => ({ id: item.id as string | null, label: item.label })),
-      ]
-      bar.addChild(
-        'RoomCaptionMenu',
-        { rows, current: props.captionId },
-        position + (props.streams.length > 0 ? 1 : 0),
-      )
-    }
-    applyQualityPin()
-  }
+  const playableCaptions = computed(() =>
+    props.captions.filter((track) => track.src !== '' && isSameOriginUrl(track.src)),
+  )
 
   function wantedCaptionLabel(): string | null {
     if (props.captionId !== null) {
@@ -152,123 +106,169 @@ RoomPlayer maps upward.
     return props.captions.find((track) => track.isDefault)?.label ?? null
   }
 
-  // Server caption tracks are added through the documented remote-track
-  // API so the player (not direct DOM edits) owns them; selection only
-  // flips the showing/disabled mode, never remounts the player.
-  function rebuildTextTracks(): void {
-    if (!player || !ready) {
-      return
-    }
-    for (const track of remoteTracks) {
-      try {
-        player.removeRemoteTextTrack(track)
-      } catch {
-        // Already gone with a previous source.
-      }
-    }
-    remoteTracks = []
-    for (const track of props.captions) {
-      if (track.src === '') {
-        continue
-      }
-      try {
-        const node = player.addRemoteTextTrack(
-          {
-            kind: track.kind === 'captions' ? 'captions' : 'subtitles',
-            label: track.label,
-            language: track.language ?? undefined,
-            src: track.src,
-          },
-          true,
-        )
-        remoteTracks.push(node)
-      } catch {
-        // A malformed track must not break playback.
-      }
-    }
-    applyCaptionMode()
+  function captionIdForLabel(label: string): string | null {
+    return props.captions.find((track) => track.label === label)?.id ?? null
   }
 
-  function applyCaptionMode(): void {
-    if (!player || !ready) {
-      return
-    }
-    const wanted = wantedCaptionLabel()
-    const managed = new Set(props.captions.map((track) => track.label))
-    const list = player.textTracks() as unknown as {
-      length: number
-      [index: number]: { label?: string; mode: string }
-    }
-    for (let index = 0; index < list.length; index += 1) {
-      const track = list[index]
-      if (typeof track.label !== 'string' || !managed.has(track.label)) {
-        continue
-      }
-      track.mode = wanted !== null && track.label === wanted ? 'showing' : 'disabled'
-    }
-  }
-
-  // Extensionless local sources need an explicit MIME type or the
-  // engine rejects them before any byte loads; HLS keeps its own type.
-  function sourceFor(
-    src: string,
-    hls: boolean,
-    mimeType: string | null,
-  ): { src: string; type?: string } {
-    if (hls) {
-      return { src, type: 'application/x-mpegURL' }
-    }
-    return mimeType ? { src, type: mimeType } : { src }
-  }
-
-  // Progressive proxy URLs (`/api/media/proxy/{token}`) have no extension and
-  // no MIME type, and Video.js rejects them. Ask the proxy for the upstream
-  // Content-Type with a HEAD request first.
-  async function proxyContentType(src: string): Promise<string | null> {
-    try {
-      const res = await fetch(src, { method: 'HEAD', credentials: 'same-origin' })
-      const type = res.headers.get('content-type')?.split(';')[0].trim() ?? ''
-      const playable =
-        type.startsWith('video/') ||
-        type.startsWith('audio/') ||
-        type === 'application/vnd.apple.mpegurl' ||
-        type === 'application/x-mpegurl'
-      return playable ? type : null
-    } catch {
+  function streamIdForHeight(height: number | null | undefined): string | null {
+    if (height === null || height === undefined) {
       return null
     }
+    return props.streams.find((stream) => stream.height === height)?.id ?? null
   }
 
-  async function sourceForLoaded(
-    src: string,
-    hls: boolean,
-    mimeType: string | null,
-  ): Promise<{ src: string; type?: string }> {
-    if (hls || mimeType || !src.startsWith('/api/media/proxy/')) {
-      return sourceFor(src, hls, mimeType)
+  // Pin the engine rendition matching the chosen stream (auto releases the
+  // pin so ABR decides again). A skin-menu pick made while our props say
+  // otherwise is adopted and emitted so the room persists the preference.
+  function syncQuality(): void {
+    const player = playerRef.value
+    if (!player || !isHlsMedia.value) {
+      return
     }
-    const type = await proxyContentType(src)
-    return type ? { src, type } : { src }
+    let quality: ReturnType<typeof selectQuality>
+    try {
+      quality = selectQuality(player.store.state)
+    } catch {
+      return
+    }
+    if (!quality || quality.videoRenditionList.length === 0) {
+      return
+    }
+    const wanted = heightForStreamId(props.streams, props.streamId)
+    const selected = quality.videoRenditionList.find((rendition) => rendition.selected) ?? null
+    try {
+      if (selected && selected.height !== appliedHeight) {
+        appliedHeight = selected.height ?? null
+        emit('stream-change', streamIdForHeight(selected.height))
+        return
+      }
+      if (wanted === appliedHeight) {
+        return
+      }
+      const match =
+        wanted !== null
+          ? (quality.videoRenditionList.find((rendition) => rendition.height === wanted) ?? null)
+          : null
+      quality.selectVideoRendition(match ? match.id : 'auto')
+      appliedHeight = wanted
+    } catch {
+      // Engine mid-rebuild; the next store update retries.
+    }
   }
+
+  // Server caption tracks render as track children; selection flips the
+  // showing track through the store. In-manifest tracks the server did not
+  // list are left alone; a skin-menu pick is adopted and emitted.
+  function syncCaptions(): void {
+    const player = playerRef.value
+    if (!player || props.captions.length === 0) {
+      return
+    }
+    let text: ReturnType<typeof selectTextTrack>
+    try {
+      text = selectTextTrack(player.store.state)
+    } catch {
+      return
+    }
+    if (!text) {
+      return
+    }
+    const managed = new Set(props.captions.map((track) => track.label))
+    const wanted = wantedCaptionLabel()
+    const showing =
+      text.textTrackList.find(
+        (track) =>
+          (track.kind === 'captions' || track.kind === 'subtitles') && track.mode === 'showing',
+      ) ?? null
+    try {
+      if (showing && showing.label !== appliedCaption && managed.has(showing.label)) {
+        appliedCaption = showing.label
+        emit('caption-change', captionIdForLabel(showing.label))
+        return
+      }
+      if (wanted === appliedCaption) {
+        return
+      }
+      const entry =
+        wanted !== null
+          ? (text.textTrackList.find(
+              (track) =>
+                (track.kind === 'captions' || track.kind === 'subtitles') && track.label === wanted,
+            ) ?? null)
+          : null
+      if (entry) {
+        text.selectSubtitlesTrack(entry.id)
+        appliedCaption = wanted
+      } else if (wanted === null && showing && managed.has(showing.label)) {
+        text.selectSubtitlesTrack(null)
+        appliedCaption = null
+      }
+      // A wanted track with no entry yet (cross-origin skipped, or cues
+      // still loading) waits for the next store update.
+    } catch {
+      // Engine mid-rebuild; the next store update retries.
+    }
+  }
+
+  function onStoreChange(): void {
+    syncQuality()
+    syncCaptions()
+  }
+
+  // The resolved playback engine: the useHls prop (extension-based URLs)
+  // plus extensionless proxy URLs whose probed Content-Type is an HLS
+  // manifest. The old player derived the same decision from the probe.
+  const isHlsMedia = ref(props.useHls)
 
   // Latest request wins: a slow HEAD for an old source never overwrites a newer one.
   let sourceSeq = 0
   function applySource(src: string): void {
+    if (src === '') {
+      return
+    }
     const seq = ++sourceSeq
-    void sourceForLoaded(src, props.useHls, props.mimeType).then((source) => {
-      if (seq !== sourceSeq || !player) {
+    void sourceForLoaded(src, props.useHls, props.mimeType).then(async (source) => {
+      if (seq !== sourceSeq) {
+        return
+      }
+      // An HLS manifest behind an extensionless proxy URL needs the hlsjs
+      // engine, which native playback cannot handle.
+      const hls = props.useHls || isHlsMime(source.type)
+      if (hls !== isHlsMedia.value) {
+        isHlsMedia.value = hls
+        await nextTick()
+        if (seq !== sourceSeq) {
+          return
+        }
+      }
+      const media = mediaRef.value
+      if (!media) {
         return
       }
       try {
-        player.src(source)
+        if (isHlsMedia.value) {
+          ;(media as HlsJsMedia).source = { src: source.src, type: source.type }
+        } else {
+          ;(media as HTMLVideoElement).src = source.src
+        }
       } catch {
-        // Tech mid-rebuild; the next snapshot retries.
+        // Media mid-rebuild; the next snapshot retries.
       }
     })
   }
 
-  // Play/pause/seek/rate primitives live in useVideoJsControls (same
-  // exposed handle); the component keeps mount/dispose ownership here.
+  function onLoadedMetadata(): void {
+    // A remounted media element (engine flip) resets to the default rate.
+    setPlaybackRate(props.playbackRate)
+    if (!ready) {
+      ready = true
+      emit('ready')
+    }
+    onStoreChange()
+  }
+
+  // Play/pause/seek/rate primitives (same exposed handle); the component
+  // keeps mount/dispose ownership here.
   const {
     play,
     pause,
@@ -279,68 +279,36 @@ RoomPlayer maps upward.
     playbackRateValue,
     getMediaElement,
   } = useVideoJsControls(
-    () => player,
+    () => mediaRef.value,
     () => emit('autoplay-blocked'),
   )
 
   onMounted(() => {
-    if (!videoRef.value) {
-      return
-    }
-    ensurePickerComponents()
-    const instance = videojs(videoRef.value, {
-      controls: true,
-      autoplay: false,
-      preload: 'auto',
-      fill: true,
-      responsive: true,
-      playsinline: true,
-      playbackRates: [0.5, 1, 1.25, 1.5, 2],
-      userActions: { hotkeys: true },
-    }) as EnginePlayer
-    player = instance
-    applySource(props.src)
-    instance.on('play', () => emit('play'))
-    instance.on('pause', () => emit('pause'))
-    instance.on('seeking', () => emit('seeking'))
-    instance.on('seeked', () => emit('seeked'))
-    instance.on('waiting', () => emit('waiting'))
-    instance.on('stalled', () => emit('stalled'))
-    instance.on('playing', () => emit('playing'))
-    instance.on('canplay', () => emit('canplay'))
-    instance.on('loadstart', () => emit('loadstart'))
-    instance.on('timeupdate', () => emit('timeupdate'))
-    instance.on('ended', () => emit('ended'))
-    instance.on('error', () => emit('error'))
-    instance.on('room-stream-select', (event: unknown) => {
-      emit('stream-change', (event as { id?: string | null } | null)?.id ?? null)
-    })
-    instance.on('room-caption-select', (event: unknown) => {
-      emit('caption-change', (event as { id?: string | null } | null)?.id ?? null)
-    })
-    instance.ready(() => {
-      ready = true
+    const player = playerRef.value
+    if (player) {
       try {
-        instance.playbackRate(props.playbackRate)
+        unsubscribe = player.store.subscribe(onStoreChange)
       } catch {
-        // Default rate stands; sync actions converge it.
+        unsubscribe = null
       }
-      rebuildTextTracks()
-      rebuildPickers()
-      const levels = engineLevels()
-      levels?.on('addqualitylevel', () => applyQualityPin())
-      emit('ready')
-    })
+    }
+    applySource(props.src)
+  })
+
+  watch(mediaRef, (media) => {
+    if (media) {
+      applySource(props.src)
+    }
   })
 
   watch(
     () => props.src,
-    (next) => {
-      if (!player || !ready || next === '') {
-        return
-      }
-      applySource(next)
-    },
+    (next) => applySource(next),
+  )
+
+  watch(
+    () => props.useHls,
+    () => applySource(props.src),
   )
 
   watch(
@@ -348,23 +316,23 @@ RoomPlayer maps upward.
     (next) => setPlaybackRate(next),
   )
 
-  watch([() => props.streams, () => props.streamId], () => rebuildPickers())
+  watch([() => props.streams, () => props.streamId], () => syncQuality())
 
   watch([() => props.captions, () => props.captionId], () => {
-    rebuildTextTracks()
-    rebuildPickers()
+    appliedCaption = null
+    syncCaptions()
   })
 
   onBeforeUnmount(() => {
     ready = false
-    remoteTracks = []
-    if (player) {
+    sourceSeq += 1
+    if (unsubscribe) {
       try {
-        player.dispose()
+        unsubscribe()
       } catch {
-        // Already disposed.
+        // Already torn down.
       }
-      player = null
+      unsubscribe = null
     }
   })
 
@@ -381,7 +349,39 @@ RoomPlayer maps upward.
 </script>
 
 <template>
-  <div class="w-full bg-black [&_.video-js]:h-full [&_.video-js]:w-full">
-    <video ref="videoRef" class="video-js vjs-fill vjs-big-play-centered" playsinline />
+  <div class="h-full w-full bg-black">
+    <video-player ref="playerRef" class="block h-full w-full">
+      <video-skin class="block h-full w-full">
+        <component
+          :is="isHlsMedia ? 'hlsjs-video' : 'video'"
+          ref="mediaRef"
+          playsinline
+          preload="auto"
+          class="h-full w-full"
+          @loadedmetadata="onLoadedMetadata"
+          @play="$emit('play')"
+          @pause="$emit('pause')"
+          @seeking="$emit('seeking')"
+          @seeked="$emit('seeked')"
+          @waiting="$emit('waiting')"
+          @stalled="$emit('stalled')"
+          @playing="$emit('playing')"
+          @canplay="$emit('canplay')"
+          @loadstart="$emit('loadstart')"
+          @timeupdate="$emit('timeupdate')"
+          @ended="$emit('ended')"
+          @error="$emit('error')"
+        >
+          <track
+            v-for="track in playableCaptions"
+            :key="track.id"
+            :kind="track.kind === 'captions' ? 'captions' : 'subtitles'"
+            :label="track.label"
+            :srclang="track.language ?? undefined"
+            :src="track.src"
+          >
+        </component>
+      </video-skin>
+    </video-player>
   </div>
 </template>
