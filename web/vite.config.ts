@@ -31,6 +31,7 @@ const videoJsElements = new Set([
   'media-menu-content',
   'media-menu-item',
   'media-menu-item-indicator',
+  'media-menu-radio-group',
   'media-menu-radio-item',
   'media-menu-separator',
   'media-mute-button',
