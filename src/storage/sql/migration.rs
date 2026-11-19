@@ -1,0 +1,186 @@
+//! Versioned SQL migrations, run at startup (SYNC-163).
+//!
+//! [`Migrator::up`] applies every pending migration in order; SeaORM
+//! tracks them in the `seaql_migrations` table, so restarts are no-ops.
+//! One migration exists today (`m20261119_000001_init`); later schema
+//! changes (including Postgres in SYNC-165) add new ones, never edits.
+
+use sea_orm_migration::prelude::*;
+
+pub struct Migrator;
+
+#[async_trait::async_trait]
+impl MigratorTrait for Migrator {
+    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+        vec![Box::new(m20261119_000001_init::Migration)]
+    }
+}
+
+#[derive(DeriveIden)]
+enum Accounts {
+    Table,
+    Uid,
+    Username,
+    UsernameLower,
+    PasswordHash,
+    SiteRole,
+    Disabled,
+    CreatedAt,
+}
+
+#[derive(DeriveIden)]
+enum Identities {
+    Table,
+    Provider,
+    Subject,
+    Uid,
+    CreatedAt,
+}
+
+#[derive(DeriveIden)]
+enum Rooms {
+    Table,
+    Slug,
+    OwnerId,
+    OwnerKind,
+    Permanent,
+    DisplayName,
+    EmptySinceMs,
+    StateJson,
+    CreatedAt,
+    UpdatedAt,
+}
+
+#[derive(DeriveIden)]
+enum Audits {
+    Table,
+    Id,
+    Entry,
+}
+
+mod m20261119_000001_init {
+    use super::*;
+
+    pub struct Migration;
+
+    impl MigrationName for Migration {
+        fn name(&self) -> &str {
+            "m20261119_000001_init"
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl MigrationTrait for Migration {
+        async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+            manager
+                .create_table(
+                    Table::create()
+                        .table(Accounts::Table)
+                        .col(
+                            ColumnDef::new(Accounts::Uid)
+                                .string()
+                                .not_null()
+                                .primary_key(),
+                        )
+                        .col(ColumnDef::new(Accounts::Username).string().not_null())
+                        .col(ColumnDef::new(Accounts::UsernameLower).string().not_null())
+                        .col(ColumnDef::new(Accounts::PasswordHash).string().not_null())
+                        .col(ColumnDef::new(Accounts::SiteRole).string().not_null())
+                        .col(ColumnDef::new(Accounts::Disabled).boolean().not_null())
+                        .col(ColumnDef::new(Accounts::CreatedAt).string().not_null())
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_index(
+                    Index::create()
+                        .table(Accounts::Table)
+                        .col(Accounts::UsernameLower)
+                        .unique()
+                        .name("idx_accounts_username_lower")
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_table(
+                    Table::create()
+                        .table(Identities::Table)
+                        .col(ColumnDef::new(Identities::Provider).string().not_null())
+                        .col(ColumnDef::new(Identities::Subject).string().not_null())
+                        .col(ColumnDef::new(Identities::Uid).string().not_null())
+                        .col(ColumnDef::new(Identities::CreatedAt).string().not_null())
+                        .primary_key(
+                            Index::create()
+                                .col(Identities::Provider)
+                                .col(Identities::Subject),
+                        )
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_index(
+                    Index::create()
+                        .table(Identities::Table)
+                        .col(Identities::Uid)
+                        .name("idx_identities_uid")
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_table(
+                    Table::create()
+                        .table(Rooms::Table)
+                        .col(
+                            ColumnDef::new(Rooms::Slug)
+                                .string()
+                                .not_null()
+                                .primary_key(),
+                        )
+                        .col(ColumnDef::new(Rooms::OwnerId).string().not_null())
+                        .col(ColumnDef::new(Rooms::OwnerKind).string().not_null())
+                        .col(ColumnDef::new(Rooms::Permanent).boolean().not_null())
+                        .col(ColumnDef::new(Rooms::DisplayName).string())
+                        .col(ColumnDef::new(Rooms::EmptySinceMs).big_integer())
+                        .col(ColumnDef::new(Rooms::StateJson).text().not_null())
+                        .col(ColumnDef::new(Rooms::CreatedAt).big_integer().not_null())
+                        .col(ColumnDef::new(Rooms::UpdatedAt).big_integer().not_null())
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_index(
+                    Index::create()
+                        .table(Rooms::Table)
+                        .col(Rooms::OwnerId)
+                        .name("idx_rooms_owner")
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_index(
+                    Index::create()
+                        .table(Rooms::Table)
+                        .col(Rooms::EmptySinceMs)
+                        .name("idx_rooms_empty_since")
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_table(
+                    Table::create()
+                        .table(Audits::Table)
+                        .col(
+                            ColumnDef::new(Audits::Id)
+                                .big_integer()
+                                .not_null()
+                                .auto_increment()
+                                .primary_key(),
+                        )
+                        .col(ColumnDef::new(Audits::Entry).text().not_null())
+                        .to_owned(),
+                )
+                .await?;
+            Ok(())
+        }
+    }
+}

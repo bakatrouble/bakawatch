@@ -47,6 +47,8 @@ fn defaults_match_plan_section_5() {
     assert_eq!(cfg.password_min_length, 12);
     assert_eq!(cfg.valkey_op_timeout_ms, 2000);
     assert!(cfg.proxy_allow_private_hosts.is_empty());
+    assert_eq!(cfg.database_url, "sqlite://data/bakasync.db");
+    assert_eq!(cfg.database_url_resolved(), "sqlite://data/bakasync.db");
     assert!(!cfg.oidc_enabled());
     assert!(cfg.local_auth_enabled);
     assert!(cfg.allow_anonymous);
@@ -283,6 +285,33 @@ fn empty_valkey_is_reported_missing() {
         cfg.validate().unwrap_err(),
         ConfigError::Missing("VALKEY_URL")
     );
+}
+
+#[test]
+fn database_url_accepts_sqlite_and_rejects_the_rest() {
+    serve_cfg(&["--valkey-url", VALKEY_URL]).validate().unwrap();
+    serve_cfg(&[
+        "--valkey-url",
+        VALKEY_URL,
+        "--database-url",
+        "sqlite:///tmp/x.db",
+    ])
+    .validate()
+    .unwrap();
+    for bad in ["", "   ", "postgres://db:5432/app", "mysql://db/app"] {
+        let mut cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
+        cfg.database_url = bad.to_owned();
+        assert!(
+            matches!(
+                cfg.validate(),
+                Err(ConfigError::Invalid {
+                    key: "DATABASE_URL",
+                    ..
+                })
+            ),
+            "{bad:?} should fail"
+        );
+    }
 }
 
 #[test]

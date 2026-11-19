@@ -99,6 +99,7 @@ mod tests {
         ServeConfig {
             port: 3000,
             valkey_url: None,
+            database_url: "sqlite://data/bakasync.db".to_owned(),
             public_domain: None,
             embed_frame_ancestors: None,
             ytdlp_bin: "yt-dlp".to_owned(),

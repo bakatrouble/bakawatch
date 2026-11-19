@@ -30,6 +30,19 @@ pub struct ServeConfig {
     #[arg(long, env = "VALKEY_URL")]
     pub valkey_url: Option<String>,
 
+    /// SQL metadata database URL (SYNC-163): SQLite by default
+    /// (`sqlite://data/bakasync.db`, relative to the server working
+    /// directory, created with its parent dirs on first start). Accounts,
+    /// identities, the room registry, and the audit log live here;
+    /// sessions, room state, presence, and everything else stay in Valkey.
+    /// Only `sqlite:` URLs are accepted; Postgres lands in SYNC-165.
+    #[arg(
+        long,
+        env = "DATABASE_URL",
+        default_value = "sqlite://data/bakasync.db"
+    )]
+    pub database_url: String,
+
     #[arg(long, env = "PUBLIC_DOMAIN")]
     pub public_domain: Option<String>,
 
@@ -242,6 +255,12 @@ impl ServeConfig {
             .unwrap_or_else(|_| "info".into())
     }
 
+    /// `DATABASE_URL` trimmed (always present: clap fills the default).
+    #[must_use]
+    pub fn database_url_resolved(&self) -> String {
+        self.database_url.trim().to_owned()
+    }
+
     /// `VALKEY_URL` with any `user:pass@` credentials redacted.
     #[must_use]
     pub fn redacted_valkey_url(&self) -> String {
@@ -312,6 +331,22 @@ impl ServeConfig {
                 key: "VALKEY_URL",
                 value: valkey_url.to_owned(),
                 reason: "must start with redis:// or rediss://",
+            });
+        }
+        // SQLite by default; Postgres is rejected until SYNC-165.
+        let database_url = self.database_url.trim();
+        if database_url.is_empty() {
+            return Err(ConfigError::Invalid {
+                key: "DATABASE_URL",
+                value: String::new(),
+                reason: "must not be empty",
+            });
+        }
+        if !database_url.starts_with("sqlite:") {
+            return Err(ConfigError::Invalid {
+                key: "DATABASE_URL",
+                value: database_url.to_owned(),
+                reason: "only sqlite: URLs are supported (Postgres lands in SYNC-165)",
             });
         }
         if self.uptrace_input().is_some() && self.uptrace().is_none() {

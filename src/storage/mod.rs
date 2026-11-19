@@ -21,6 +21,7 @@ pub mod audit;
 pub mod contract;
 pub mod identities;
 pub mod rooms;
+pub mod sql;
 
 pub use accounts::AccountRepo;
 pub use audit::AuditLog;

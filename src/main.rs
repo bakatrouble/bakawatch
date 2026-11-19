@@ -65,6 +65,14 @@ async fn run_admin_create(username: String, serve: ServeConfig) {
             std::process::exit(1);
         }
     };
+    // Accounts live in SQLite by default (SYNC-163); the CLI writes the
+    // same metadata backend the server reads.
+    let meta = bakasync::storage::sql::SqlStore::connect(&serve.database_url_resolved(), store)
+        .await
+        .unwrap_or_else(|err| {
+            eprintln!("admin create: metadata database unavailable: {err}");
+            std::process::exit(1)
+        });
 
     struct StdinLine;
     impl bakasync::cli::admin::PasswordReader for StdinLine {
@@ -77,14 +85,14 @@ async fn run_admin_create(username: String, serve: ServeConfig) {
     // line, no second prompt. A terminal gets the no-echo double prompt.
     let outcome = if std::io::stdin().is_terminal() {
         ensure_admin(
-            &store,
+            &meta,
             &TerminalTwicePrompt,
             &username,
             serve.password_min_length,
         )
         .await
     } else {
-        ensure_admin(&store, &StdinLine, &username, serve.password_min_length).await
+        ensure_admin(&meta, &StdinLine, &username, serve.password_min_length).await
     };
     match outcome {
         Ok(AdminOutcome::Promoted) => println!("admin {username}: promoted to admin"),
@@ -240,24 +248,36 @@ async fn run_serve(mut config: ServeConfig) {
     // reports the outage).
     match store {
         Some(store) => {
+            // Metadata backend (SYNC-163, one place): accounts, identities,
+            // the room registry, and the audit log live in SQLite via
+            // `SqlStore`; sessions, room state, presence, throttle counters,
+            // and everything else stay in Valkey through the inner handle.
+            // A dead metadata database refuses to start (fail-closed).
+            let meta = bakasync::storage::sql::SqlStore::connect(
+                &config.database_url_resolved(),
+                store.clone(),
+            )
+            .await
+            .unwrap_or_else(|err| {
+                tracing::error!("metadata database unavailable: {err}");
+                std::process::exit(1)
+            });
             let session_layer =
                 bakasync::auth::sessions::session_layer(&store, config.public_domain.as_deref());
-            let auth_state =
-                bakasync::auth::routes::AuthState::new(store.clone(), (&config).into());
-            let me_state = bakasync::routes::me::MeState::new(store.clone(), (&config).into());
-            let my_rooms_state = bakasync::routes::my_rooms::MyRoomsState::new(store.clone());
+            let auth_state = bakasync::auth::routes::AuthState::new(meta.clone(), (&config).into());
+            let me_state = bakasync::routes::me::MeState::new(meta.clone(), (&config).into());
+            let my_rooms_state = bakasync::routes::my_rooms::MyRoomsState::new(meta.clone());
             let password_state = bakasync::auth::account_routes::PasswordState::new(
-                store.clone(),
+                meta.clone(),
                 bakasync::auth::sessions::ValkeySessionStore::new(store.clone()),
                 (&config).into(),
             );
             let oidc_state =
-                bakasync::auth::oidc_routes::OidcState::new(store.clone(), (&config).into());
-            let rooms_state =
-                bakasync::routes::rooms::RoomsState::new(store.clone(), store.clone())
-                    .with_ws(ws_state.clone());
+                bakasync::auth::oidc_routes::OidcState::new(meta.clone(), (&config).into());
+            let rooms_state = bakasync::routes::rooms::RoomsState::new(store.clone(), meta.clone())
+                .with_ws(ws_state.clone());
             let admin_state = bakasync::routes::admin::AdminState::new(
-                store.clone(),
+                meta.clone(),
                 bakasync::auth::sessions::ValkeySessionStore::new(store.clone()),
             );
             // Local-file range route (L01): needs the store for caps, meta,
