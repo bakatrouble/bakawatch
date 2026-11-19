@@ -263,15 +263,20 @@ the useLocalShare controller prop.
           <div class="flex items-center gap-1.5">
             <u-button
               v-if="props.canMutate"
-              class="h-auto min-w-0 flex-1 justify-start whitespace-normal break-words p-0 text-left text-sm font-medium"
+              class="h-auto min-w-0 flex-1 cursor-inherit justify-start whitespace-normal break-words p-0 text-left text-xs font-bold text-foreground"
               variant="link"
+              color="neutral"
               type="button"
               :title="item.name"
               @click="props.controller.selectIndex(index)"
             >
               {{ item.name }}
             </u-button>
-            <span v-else class="min-w-0 flex-1 break-words text-sm font-medium" :title="item.name">
+            <span
+              v-else
+              class="min-w-0 flex-1 cursor-inherit break-words text-xs font-bold text-foreground"
+              :title="item.name"
+            >
               {{ item.name }}
             </span>
             <span
