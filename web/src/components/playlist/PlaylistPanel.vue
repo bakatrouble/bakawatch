@@ -20,7 +20,7 @@ the useLocalShare controller prop.
   import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
   import UInput from '@nuxt/ui/components/Input.vue'
   import { computed, ref } from 'vue'
-  import { thumbnailFor, usePlaylistDrag } from '../../composables/playlistDrag'
+  import { thumbnailForItem, usePlaylistDrag } from '../../composables/playlistDrag'
   import { isPlaylistLink } from '../../composables/playlistImport'
   import type { LocalShareController } from '../../composables/useLocalShare'
   import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist'
@@ -237,8 +237,8 @@ the useLocalShare controller prop.
       >
         <div class="relative h-12 w-20 shrink-0">
           <img
-            v-if="thumbnailFor(item.sourceUrl)"
-            :src="thumbnailFor(item.sourceUrl) ?? undefined"
+            v-if="thumbnailForItem(item)"
+            :src="thumbnailForItem(item) ?? undefined"
             alt=""
             loading="lazy"
             class="h-full w-full rounded object-cover"

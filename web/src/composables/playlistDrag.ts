@@ -11,6 +11,25 @@ export function thumbnailFor(sourceUrl: string | null | undefined): string | nul
   return id === null ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
 }
 
+// One playlist row's thumbnail: the server frame wins when the item has
+// one, YouTube falls back to the video-id image, anything else gets the
+// placeholder (null).
+export interface ThumbnailItem {
+  thumbnailUrl?: string | null
+  sourceUrl?: string | null
+}
+
+export function thumbnailForItem(item: ThumbnailItem | null | undefined): string | null {
+  const server =
+    typeof item?.thumbnailUrl === 'string' && item.thumbnailUrl.trim() !== ''
+      ? item.thumbnailUrl
+      : null
+  if (server !== null) {
+    return server
+  }
+  return thumbnailFor(item?.sourceUrl)
+}
+
 export interface PlaylistRow<T> {
   item: T
   index: number

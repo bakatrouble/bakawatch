@@ -34,7 +34,8 @@ export interface PlaylistImportResult {
 }
 
 // One playlist row as seen in room:snapshot: the core camelCase fields plus
-// the flattened extras (ingestError, isLive) the server keeps in `extra`.
+// the flattened extras (ingestError, isLive, thumbnailUrl) the server keeps
+// in `extra`.
 export interface PlaylistSnapshotItem {
   id: string
   name: string
@@ -43,6 +44,9 @@ export interface PlaylistSnapshotItem {
   isLive: boolean
   sourceUrl: string
   playableUrl: string
+  // Server-grabbed frame for non-YouTube videos (SYNC-147); absent until
+  // the generation finishes.
+  thumbnailUrl: string | null
   // Local-file MIME from the server's flattened `localMimeType` extra
   // (extensionless range-route URLs need it for the player source type).
   mimeType: string | null
@@ -194,6 +198,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
     isLive: record.isLive === true,
     sourceUrl: asString(record.sourceUrl) ?? '',
     playableUrl: asString(record.playableUrl) ?? '',
+    thumbnailUrl: asString(record.thumbnailUrl),
     mimeType: asString(record.localMimeType),
   }
 }

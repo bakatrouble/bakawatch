@@ -196,6 +196,9 @@ async fn run_serve(mut config: ServeConfig) {
         }
         None => tracing::warn!("media proxy disabled: valkey unavailable at startup"),
     };
+    // Playlist thumbnails (SYNC-147): disk-cached JPEG frames at
+    // `GET /api/thumbnails/{key}`. Needs no store; always mounted.
+    app = app.merge(bakasync::routes::thumbnails::router());
     // Local upload (T22): always 410; the provider browser holds the File.
     app = app.merge(bakasync::routes::local::router());
     // Media check (T22): SSRF-gated playability probe, 10/min per IP. The

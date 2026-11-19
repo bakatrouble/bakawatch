@@ -17,6 +17,7 @@ use super::playlist_cmd::{
     rename, reorder, retry_reset,
 };
 use super::playlist_local::{add_local, parse_add_local};
+use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::state::RoomState;
 use super::store::{RoomStateUpdateError, room_state_update};
 use crate::config::ServeConfig;
@@ -229,7 +230,10 @@ pub(crate) async fn run_resolver(
 }
 
 /// Run one playlist C2S message against the Live store. Returns the S2C
-/// events: snapshots (fan out to the room) or a `room:error` (sender only).
+/// events (snapshots fan out to the room; `room:error` goes back to the
+/// sender) plus a thumbnail job when a resolve just finished and the item
+/// wants a server frame (SYNC-147): the caller spawns the generation and
+/// fans out the stamped snapshot when it lands.
 /// The sync mutation commits through [`room_state_update`]: concurrent
 /// writers retry on the winner's record instead of last-writer-wins. A
 /// resolve follow-up still loads and saves through
@@ -246,7 +250,7 @@ pub async fn handle_playlist_live(
     actor_id: Option<&str>,
     now_ms: i64,
     can_mutate: bool,
-) -> Vec<Value> {
+) -> (Vec<Value>, Option<ThumbnailJob>) {
     let ctx = PlaylistCtx {
         actor_id,
         now_ms,
@@ -262,9 +266,11 @@ pub async fn handle_playlist_live(
     .await;
     let (state, outcome) = match updated {
         Ok(ok) => ok,
-        Err(RoomStateUpdateError::Mutate(e)) => return vec![e.event()],
-        Err(RoomStateUpdateError::NotFound) => return vec![error_event("room_not_found", None)],
-        Err(_) => return vec![error_event("internal", None)],
+        Err(RoomStateUpdateError::Mutate(e)) => return (vec![e.event()], None),
+        Err(RoomStateUpdateError::NotFound) => {
+            return (vec![error_event("room_not_found", None)], None);
+        }
+        Err(_) => return (vec![error_event("internal", None)], None),
     };
     tracing::debug!(
         msg_type = %msg_type,
@@ -273,9 +279,11 @@ pub async fn handle_playlist_live(
         "playlist command"
     );
     match outcome {
-        SyncOutcome::Done => vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
+        SyncOutcome::Done => (
+            vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
+            None,
+        ),
         SyncOutcome::Resolve { item_id, .. } => {
-            let mut events = vec![build_snapshot_value(&state, serve.youtube_iframe_default)];
             // Single-flight through the N02 resolve lease: a concurrent
             // advance (or add/retry) of the same item takes the lease instead
             // of running a second resolve.
@@ -300,14 +308,23 @@ pub async fn handle_playlist_live(
             .await;
             match outcome {
                 super::playlist_first_play::ResolveOnce::Applied(saved) => {
-                    events.push(build_snapshot_value(&saved, serve.youtube_iframe_default));
+                    let job = thumbnail_job_for(&saved, room_id, &item_id);
+                    (
+                        vec![
+                            build_snapshot_value(&state, serve.youtube_iframe_default),
+                            build_snapshot_value(&saved, serve.youtube_iframe_default),
+                        ],
+                        job,
+                    )
                 }
-                super::playlist_first_play::ResolveOnce::Skipped => {}
+                super::playlist_first_play::ResolveOnce::Skipped => (
+                    vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
+                    None,
+                ),
                 super::playlist_first_play::ResolveOnce::Failed => {
-                    events.push(error_event("internal", None));
+                    (vec![error_event("internal", None)], None)
                 }
             }
-            events
         }
     }
 }

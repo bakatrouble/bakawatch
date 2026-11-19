@@ -108,6 +108,7 @@
         isLive: item.isLive,
         sourceUrl: '',
         playableUrl: '',
+        thumbnailUrl: null,
         mimeType: null,
       })),
     () => roomId.value,

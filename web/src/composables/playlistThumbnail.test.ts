@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { thumbnailForItem } from './playlistDrag'
+
+describe('thumbnailForItem', () => {
+  it('prefers the server thumbnail when the item has one', () => {
+    expect(
+      thumbnailForItem({
+        thumbnailUrl: '/api/thumbnails/abc123',
+        sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      }),
+    ).toBe('/api/thumbnails/abc123')
+  })
+
+  it('falls back to the YouTube image for YouTube items without a server frame', () => {
+    expect(
+      thumbnailForItem({
+        thumbnailUrl: null,
+        sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      }),
+    ).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg')
+  })
+
+  it('treats a blank server url as absent and falls back', () => {
+    expect(
+      thumbnailForItem({
+        thumbnailUrl: '   ',
+        sourceUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      }),
+    ).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg')
+  })
+
+  it('returns null when neither source exists', () => {
+    expect(
+      thumbnailForItem({ thumbnailUrl: null, sourceUrl: 'https://cdn.example/v.mp4' }),
+    ).toBeNull()
+    expect(thumbnailForItem({ thumbnailUrl: null, sourceUrl: '' })).toBeNull()
+    expect(thumbnailForItem(null)).toBeNull()
+    expect(thumbnailForItem(undefined)).toBeNull()
+  })
+})

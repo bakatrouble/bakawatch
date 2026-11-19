@@ -8,6 +8,8 @@ pub mod upstream;
 
 pub mod proxy;
 
+pub mod thumbnail;
+
 pub mod url_safety;
 
 pub mod resolve;

@@ -99,7 +99,7 @@ pub(super) async fn handle_playlist(
             }
         }
         RoomBackend::Live(store) => {
-            let events = playlist_live::handle_playlist_live(
+            let (events, thumbnail_job) = playlist_live::handle_playlist_live(
                 store,
                 serve,
                 &envelope.msg_type,
@@ -110,6 +110,26 @@ pub(super) async fn handle_playlist(
                 can_mutate,
             )
             .await;
+            // A finished resolve may want a server frame (SYNC-147): generate
+            // in the background and fan out the stamped snapshot when it
+            // lands, the same way playlist mutations fan out.
+            if let Some(job) = thumbnail_job {
+                let fanout = state.fanout().clone();
+                let store = store.clone();
+                let serve = serve.clone();
+                let room = room.clone();
+                tokio::spawn(async move {
+                    if let Some(saved) =
+                        crate::realtime::playlist_thumbnail::run_thumbnail_job(&store, &serve, &job)
+                            .await
+                    {
+                        fanout.publish(FanoutEvent::room(
+                            &room,
+                            build_snapshot_value(&saved, serve.youtube_iframe_default),
+                        ));
+                    }
+                });
+            }
             let mut direct = Vec::new();
             for event in events {
                 if event["type"].as_str() == Some("room:error") {

@@ -25,8 +25,10 @@ pub mod playlist_import;
 pub mod playlist_live;
 pub mod playlist_local;
 pub mod playlist_mint;
+
 pub mod playlist_preview;
 pub mod playlist_reclaim;
+pub mod playlist_thumbnail;
 pub mod presence;
 pub mod room_security;
 pub mod slugs;

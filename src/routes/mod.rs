@@ -14,5 +14,6 @@ pub mod origin_guard;
 pub mod otlp;
 pub mod proxy;
 pub mod rooms;
+pub mod thumbnails;
 
 pub use health::HealthState;
