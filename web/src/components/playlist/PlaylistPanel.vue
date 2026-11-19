@@ -22,6 +22,7 @@ the useLocalShare controller prop.
   import { computed, ref } from 'vue'
   import { thumbnailForItem, usePlaylistDrag } from '../../composables/playlistDrag'
   import { isPlaylistLink } from '../../composables/playlistImport'
+  import { describePlaylistRow } from '../../composables/playlistMessages'
   import type { LocalShareController } from '../../composables/useLocalShare'
   import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist'
   import PlaylistImportInline from './PlaylistImportInline.vue'
@@ -115,17 +116,17 @@ the useLocalShare controller prop.
     }
   }
 
-  function statusLabel(item: PlaylistSnapshotItem): string {
-    if (item.ingestStatus === 'ready') {
-      return 'ready'
+  function rowLabel(item: PlaylistSnapshotItem): string {
+    return describePlaylistRow(item).label
+  }
+
+  // Server or YouTube frame only once the item is ready (SYNC-148):
+  // resolving rows keep the placeholder + spinner, never a thumbnail.
+  function rowThumbnail(item: PlaylistSnapshotItem): string | null {
+    if (!describePlaylistRow(item).showThumbnail) {
+      return null
     }
-    if (item.ingestStatus === 'error') {
-      return 'error'
-    }
-    if (item.ingestStatus === 'resolving') {
-      return 'Resolving…'
-    }
-    return item.ingestStatus === '' ? 'unknown' : item.ingestStatus
+    return thumbnailForItem(item)
   }
 </script>
 
@@ -237,8 +238,8 @@ the useLocalShare controller prop.
       >
         <div class="relative h-12 w-20 shrink-0">
           <img
-            v-if="thumbnailForItem(item)"
-            :src="thumbnailForItem(item) ?? undefined"
+            v-if="rowThumbnail(item)"
+            :src="rowThumbnail(item) ?? undefined"
             alt=""
             loading="lazy"
             class="h-full w-full rounded object-cover"
@@ -262,9 +263,9 @@ the useLocalShare controller prop.
           <div class="flex items-center gap-1.5">
             <span
               class="min-w-0 flex-1 cursor-inherit break-words text-xs font-bold text-foreground"
-              :title="item.name"
+              :title="rowLabel(item)"
             >
-              {{ item.name }}
+              {{ rowLabel(item) }}
             </span>
             <span
               v-if="item.isLive"
@@ -291,19 +292,22 @@ the useLocalShare controller prop.
               <copy-icon v-else class="size-3.5" aria-hidden="true" />
             </button>
           </div>
-          <p v-if="item.ingestError" class="mt-0.5 break-words text-xs text-destructive">
-            {{ item.ingestError }}
+          <p
+            v-if="describePlaylistRow(item).statusKind === 'error'"
+            class="mt-0.5 break-words text-xs text-destructive"
+          >
+            {{ describePlaylistRow(item).statusText }}
           </p>
           <p
-            v-else-if="item.ingestStatus !== 'ready'"
+            v-else-if="describePlaylistRow(item).statusKind !== 'ready'"
             class="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"
           >
             <loader-circle-icon
-              v-if="item.ingestStatus === 'resolving'"
+              v-if="describePlaylistRow(item).statusKind === 'resolving'"
               class="size-3 animate-spin"
               aria-hidden="true"
             />
-            {{ statusLabel(item) }}
+            {{ describePlaylistRow(item).statusText }}
           </p>
         </div>
         <div
@@ -321,6 +325,18 @@ the useLocalShare controller prop.
             @click="props.controller.retryItem(item.id)"
           >
             <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
+          </u-button>
+          <u-button
+            class="size-6 text-muted-foreground hover:text-destructive"
+            type="button"
+            color="error"
+            variant="ghost"
+            square
+            aria-label="remove"
+            title="Remove"
+            @click="props.controller.removeItem(item.id)"
+          >
+            <trash2-icon class="size-3.5" aria-hidden="true" />
           </u-button>
         </div>
         <u-button

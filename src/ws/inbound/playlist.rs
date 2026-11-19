@@ -99,7 +99,12 @@ pub(super) async fn handle_playlist(
             }
         }
         RoomBackend::Live(store) => {
-            let (events, thumbnail_job) = playlist_live::handle_playlist_live(
+            // SYNC-148: the sync mutation fans out first so the new row (status
+            // `resolving`, URL as name) appears before metadata finishes; the
+            // resolve follow-up fans out the same id updated (ready) or
+            // errored. `publish` is a non-blocking broadcast, so viewers see
+            // the resolving row while this task still awaits the resolver.
+            let (room_state, outcome) = match playlist_live::begin_playlist_live(
                 store,
                 serve,
                 &envelope.msg_type,
@@ -109,7 +114,22 @@ pub(super) async fn handle_playlist(
                 now,
                 can_mutate,
             )
-            .await;
+            .await
+            {
+                Ok(ok) => ok,
+                Err(event) => return send_values(out_tx, &[event]).await,
+            };
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(&room_state, serve.youtube_iframe_default),
+            ));
+            let (final_events, thumbnail_job) = match outcome {
+                playlist_live::SyncOutcome::Done => (vec![], None),
+                playlist_live::SyncOutcome::Resolve { item_id, .. } => {
+                    playlist_live::finish_playlist_resolve(store, serve, &room, actor_opt, &item_id)
+                        .await
+                }
+            };
             // A finished resolve may want a server frame (SYNC-147): generate
             // in the background and fan out the stamped snapshot when it
             // lands, the same way playlist mutations fan out.
@@ -131,7 +151,7 @@ pub(super) async fn handle_playlist(
                 });
             }
             let mut direct = Vec::new();
-            for event in events {
+            for event in final_events {
                 if event["type"].as_str() == Some("room:error") {
                     direct.push(event);
                 } else {

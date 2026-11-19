@@ -14,9 +14,12 @@ import type {
   PlaylistImportResult,
   PlaylistPreviewEntry,
   PlaylistPreviewState,
+  PlaylistRowInput,
+  PlaylistRowView,
   PlaylistSnapshotItem,
 } from './playlistMessages'
 import {
+  describePlaylistRow,
   messagePayload,
   parsePlaylistImportResult,
   parsePlaylistPreview,
@@ -32,9 +35,12 @@ export type {
   PlaylistImportResult,
   PlaylistPreviewEntry,
   PlaylistPreviewState,
+  PlaylistRowInput,
+  PlaylistRowView,
   PlaylistSnapshotItem,
 }
 export {
+  describePlaylistRow,
   messagePayload,
   parsePlaylistImportResult,
   parsePlaylistPreview,

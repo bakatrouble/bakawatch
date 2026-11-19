@@ -229,6 +229,97 @@ pub(crate) async fn run_resolver(
     }
 }
 
+/// Sync mutation only: persists the playlist op and returns the saved state
+/// plus whether a resolve must run. `Err` is the direct `room:error`.
+/// The caller fans out the resolving snapshot immediately and then awaits
+/// [`finish_playlist_resolve`]: that split is what makes a new `add:url` row
+/// appear before its metadata finishes (SYNC-148).
+#[allow(clippy::too_many_arguments)]
+pub async fn begin_playlist_live(
+    store: &Store,
+    serve: &ServeConfig,
+    msg_type: &str,
+    room_id: &str,
+    payload: &Value,
+    actor_id: Option<&str>,
+    now_ms: i64,
+    can_mutate: bool,
+) -> Result<(RoomState, SyncOutcome), Value> {
+    let ctx = PlaylistCtx {
+        actor_id,
+        now_ms,
+        playlist_limit: serve.room_playlist_limit,
+        action_log_limit: serve.room_action_log_limit,
+    };
+    let allow = allowlist(serve);
+    let updated = room_state_update(store, room_id, |state| {
+        apply_sync_op(
+            state, msg_type, payload, &ctx, &SystemDns, &allow, can_mutate,
+        )
+    })
+    .await;
+    match updated {
+        Ok(ok) => {
+            tracing::debug!(
+                msg_type = %msg_type,
+                room = %crate::telemetry::redact("roomId", room_id),
+                revision = ok.0.revision,
+                "playlist command"
+            );
+            Ok(ok)
+        }
+        Err(RoomStateUpdateError::Mutate(e)) => Err(e.event()),
+        Err(RoomStateUpdateError::NotFound) => Err(error_event("room_not_found", None)),
+        Err(_) => Err(error_event("internal", None)),
+    }
+}
+
+/// Run the pending resolve for `item_id` after its resolving snapshot already
+/// fanned out. Returns the final events only: `[snapshot]` when the resolve
+/// applied (ready or error, same id), `[]` when skipped, `[room:error]` when
+/// the store step failed. Single-flight through the N02 resolve lease.
+pub async fn finish_playlist_resolve(
+    store: &Store,
+    serve: &ServeConfig,
+    room_id: &str,
+    actor_id: Option<&str>,
+    item_id: &str,
+) -> (Vec<Value>, Option<ThumbnailJob>) {
+    let allow = allowlist(serve);
+    let resolve_allow = allow.clone();
+    let target = super::playlist_first_play::FirstPlayTarget {
+        serve,
+        allow: &allow,
+        actor_id,
+        room_id,
+        item_id,
+    };
+    let outcome = super::playlist_first_play::resolve_item_once(
+        store,
+        store,
+        store,
+        &SystemDns,
+        &target,
+        |url: String, name: Option<String>| async move {
+            run_resolver(serve, &resolve_allow, &url, name.as_deref()).await
+        },
+    )
+    .await;
+    match outcome {
+        super::playlist_first_play::ResolveOnce::Applied(saved) => {
+            let job = thumbnail_job_for(&saved, room_id, item_id);
+            (
+                vec![build_snapshot_value(&saved, serve.youtube_iframe_default)],
+                job,
+            )
+        }
+        super::playlist_first_play::ResolveOnce::Skipped => (vec![], None),
+        super::playlist_first_play::ResolveOnce::Failed => {
+            (vec![error_event("internal", None)], None)
+        }
+    }
+}
+
 /// Run one playlist C2S message against the Live store. Returns the S2C
 /// events (snapshots fan out to the room; `room:error` goes back to the
 /// sender) plus a thumbnail job when a resolve just finished and the item
@@ -251,80 +342,28 @@ pub async fn handle_playlist_live(
     now_ms: i64,
     can_mutate: bool,
 ) -> (Vec<Value>, Option<ThumbnailJob>) {
-    let ctx = PlaylistCtx {
-        actor_id,
-        now_ms,
-        playlist_limit: serve.room_playlist_limit,
-        action_log_limit: serve.room_action_log_limit,
-    };
-    let allow = allowlist(serve);
-    let updated = room_state_update(store, room_id, |state| {
-        apply_sync_op(
-            state, msg_type, payload, &ctx, &SystemDns, &allow, can_mutate,
-        )
-    })
-    .await;
-    let (state, outcome) = match updated {
+    let (state, outcome) = match begin_playlist_live(
+        store, serve, msg_type, room_id, payload, actor_id, now_ms, can_mutate,
+    )
+    .await
+    {
         Ok(ok) => ok,
-        Err(RoomStateUpdateError::Mutate(e)) => return (vec![e.event()], None),
-        Err(RoomStateUpdateError::NotFound) => {
-            return (vec![error_event("room_not_found", None)], None);
-        }
-        Err(_) => return (vec![error_event("internal", None)], None),
+        Err(event) => return (vec![event], None),
     };
-    tracing::debug!(
-        msg_type = %msg_type,
-        room = %crate::telemetry::redact("roomId", room_id),
-        revision = state.revision,
-        "playlist command"
-    );
     match outcome {
         SyncOutcome::Done => (
             vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
             None,
         ),
         SyncOutcome::Resolve { item_id, .. } => {
-            // Single-flight through the N02 resolve lease: a concurrent
-            // advance (or add/retry) of the same item takes the lease instead
-            // of running a second resolve.
-            let resolve_allow = allow.clone();
-            let target = super::playlist_first_play::FirstPlayTarget {
-                serve,
-                allow: &allow,
-                actor_id,
-                room_id,
-                item_id: &item_id,
-            };
-            let outcome = super::playlist_first_play::resolve_item_once(
-                store,
-                store,
-                store,
-                &SystemDns,
-                &target,
-                |url: String, name: Option<String>| async move {
-                    run_resolver(serve, &resolve_allow, &url, name.as_deref()).await
-                },
-            )
-            .await;
-            match outcome {
-                super::playlist_first_play::ResolveOnce::Applied(saved) => {
-                    let job = thumbnail_job_for(&saved, room_id, &item_id);
-                    (
-                        vec![
-                            build_snapshot_value(&state, serve.youtube_iframe_default),
-                            build_snapshot_value(&saved, serve.youtube_iframe_default),
-                        ],
-                        job,
-                    )
-                }
-                super::playlist_first_play::ResolveOnce::Skipped => (
-                    vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
-                    None,
-                ),
-                super::playlist_first_play::ResolveOnce::Failed => {
-                    (vec![error_event("internal", None)], None)
-                }
-            }
+            let (final_events, job) =
+                finish_playlist_resolve(store, serve, room_id, actor_id, &item_id).await;
+            let mut events = vec![build_snapshot_value(&state, serve.youtube_iframe_default)];
+            events.extend(final_events);
+            (events, job)
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

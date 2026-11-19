@@ -179,17 +179,19 @@ export function parsePlaylistImportResult(message: WireMessage): PlaylistImportR
   return { added, skipped, failed }
 }
 
-// One snapshot playlist row, tolerant of missing extras.
+// One snapshot playlist row, tolerant of missing extras. The name may be
+// empty while metadata is fetching (SYNC-148); the row label falls back to
+// the URL, so the id alone is required here.
 export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
   const record = asRecord(raw)
   if (!record) {
     return null
   }
   const id = asString(record.id)
-  const name = asString(record.name)
-  if (!id || !name) {
+  if (!id) {
     return null
   }
+  const name = asString(record.name) ?? ''
   return {
     id,
     name,
@@ -255,4 +257,72 @@ export function snapshotDisplayNames(frame: WireMessage): Map<string, string> {
     }
   }
   return names
+}
+
+// One playlist row's display state (SYNC-148): the label falls back to the
+// URL while metadata is fetching, the status text is loading while
+// resolving and the ingest error when failed, and thumbnail/duration stay
+// hidden until the item is ready. Pure: the panel renders from this.
+export interface PlaylistRowView {
+  label: string
+  statusKind: 'ready' | 'resolving' | 'error' | 'unknown'
+  statusText: string
+  showThumbnail: boolean
+  showDuration: boolean
+}
+
+export interface PlaylistRowInput {
+  name?: string | null
+  ingestStatus?: string | null
+  ingestError?: string | null
+  sourceUrl?: string | null
+  playableUrl?: string | null
+}
+
+function nonBlank(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+export function describePlaylistRow(item: PlaylistRowInput | null | undefined): PlaylistRowView {
+  const label =
+    nonBlank(item?.name) ?? nonBlank(item?.sourceUrl) ?? nonBlank(item?.playableUrl) ?? ''
+  const status = nonBlank(item?.ingestStatus) ?? ''
+  if (status === 'ready') {
+    return {
+      label,
+      statusKind: 'ready',
+      statusText: 'ready',
+      showThumbnail: true,
+      showDuration: true,
+    }
+  }
+  if (status === 'resolving') {
+    return {
+      label,
+      statusKind: 'resolving',
+      statusText: 'Resolving…',
+      showThumbnail: false,
+      showDuration: false,
+    }
+  }
+  if (status === 'error') {
+    return {
+      label,
+      statusKind: 'error',
+      statusText: nonBlank(item?.ingestError) ?? 'error',
+      showThumbnail: false,
+      showDuration: false,
+    }
+  }
+  return {
+    label,
+    statusKind: 'unknown',
+    statusText: status === '' ? 'unknown' : status,
+    showThumbnail: false,
+    showDuration: false,
+  }
 }
