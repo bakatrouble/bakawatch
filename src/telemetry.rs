@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
-use crate::config::ServeConfig;
+use crate::config::{ServeConfig, serve::otlp_signal_url};
 
 /// Same-origin browser proxy paths (see `routes::otlp`).
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
@@ -164,7 +164,7 @@ pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
 
     let span_exporter = match SpanExporter::builder()
         .with_http()
-        .with_endpoint(endpoint.clone())
+        .with_endpoint(otlp_signal_url(&endpoint, "/v1/traces"))
         .with_headers(cfg.otlp_headers().into_iter().collect())
         .build()
     {
@@ -184,7 +184,7 @@ pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
 
     let log_exporter = match LogExporter::builder()
         .with_http()
-        .with_endpoint(endpoint)
+        .with_endpoint(otlp_signal_url(&endpoint, "/v1/logs"))
         .with_headers(cfg.otlp_headers().into_iter().collect())
         .build()
     {

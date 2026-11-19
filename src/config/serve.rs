@@ -11,6 +11,13 @@ use super::cli::parse_bool_strict;
 use super::uptrace::{DsnInput, UPTRACE_DSN_HEADER, UptraceDsn};
 use super::validate::ConfigError;
 
+/// Full OTLP/HTTP URL for one signal. A programmatic exporter endpoint is
+/// used verbatim, so the signal path must be appended here.
+#[must_use]
+pub fn otlp_signal_url(base: &str, path: &str) -> String {
+    format!("{}{path}", base.trim_end_matches('/'))
+}
+
 /// Settings for `serve` (and the top-level flags when no subcommand is given).
 #[derive(Debug, Clone, Args)]
 pub struct ServeConfig {

@@ -355,3 +355,16 @@ fn log_filter_defaults_to_info_and_parses_both_forms() {
     blank.log_filter = "[[[not a filter".to_owned();
     let _ = blank.parse_log_filter();
 }
+
+#[test]
+fn otlp_signal_url_appends_each_path_once() {
+    use super::serve::otlp_signal_url;
+    assert_eq!(
+        otlp_signal_url("https://api.uptrace.dev/", "/v1/traces"),
+        "https://api.uptrace.dev/v1/traces"
+    );
+    assert_eq!(
+        otlp_signal_url("http://alloy:4318", "/v1/logs"),
+        "http://alloy:4318/v1/logs"
+    );
+}
