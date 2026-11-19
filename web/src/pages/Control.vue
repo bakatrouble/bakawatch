@@ -64,10 +64,10 @@
     const item = index !== null ? (list[index] ?? null) : null
     const name = item?.name
     currentName.value = typeof name === 'string' && name !== '' ? name : 'Nothing queued'
-    logSnapshotReceived(undefined, list.length)
+    logSnapshotReceived(undefined, list.length, roomId.value)
     if (!joinLogged) {
       joinLogged = true
-      logRoomJoin('accepted')
+      logRoomJoin('accepted', undefined, roomId.value)
     }
   }
 
@@ -98,7 +98,7 @@
   function onJoinRejected(message: WireMessage): void {
     const marker = message.reason ?? message.code
     const reason = typeof marker === 'string' && marker !== '' ? marker : 'rejected'
-    logRoomJoin('rejected', reason)
+    logRoomJoin('rejected', reason, roomId.value)
     onRoomError(message)
   }
 

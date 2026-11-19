@@ -129,6 +129,20 @@ impl InboundEnvelope {
     }
 }
 
+/// The sender's room slug: the payload's `roomId` when present (the join
+/// payload carries it before the socket has joined anything), else the
+/// socket's joined room. Every value here is a slug or a join attempt.
+pub(crate) fn room_for_envelope(sock: &SocketState, envelope: &InboundEnvelope) -> Option<String> {
+    envelope
+        .fields
+        .get("roomId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| sock.rooms.iter().next().cloned())
+}
+
 /// Queue-cap shutdown: `false` when `out_tx` is full and the socket must die
 /// with close code 1013 (see `transport`).
 async fn send_values(out_tx: &mpsc::Sender<axum::extract::ws::Message>, events: &[Value]) -> bool {
@@ -181,14 +195,7 @@ pub async fn dispatch_inbound_envelope(
     if envelope.msg_type == "viewer:remint" {
         return handle_viewer_remint(state, out_tx, sock, &envelope).await;
     }
-    let room = envelope
-        .fields
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .or_else(|| sock.rooms.iter().next().cloned());
+    let room = room_for_envelope(sock, &envelope);
     let user = sock.user_id.clone().or_else(|| {
         envelope
             .source_user_id
@@ -207,6 +214,12 @@ pub async fn dispatch_inbound_envelope(
         _ => None,
     };
     let started = std::time::Instant::now();
+    // The `ws.inbound` span (created by the transport) carries the room slug
+    // when it was known up front; fill it in here otherwise so every
+    // dispatched message records its room (SYNC-149).
+    if let Some(room) = room.as_deref() {
+        tracing::Span::current().record("room", room);
+    }
     // Site admins may set the YouTube iframe option in any room; resolved only
     // for that message type so ordinary traffic never reads the account store.
     let site_admin = envelope.msg_type == "room:youtube-iframe:set"

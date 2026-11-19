@@ -54,8 +54,8 @@ router.beforeEach(async (to) => {
   return true
 })
 
-// Route name plus duration; the path is never logged raw (room ids hash to
-// room.id-hash instead).
+// Route name plus duration and the raw room slug; the path is never logged
+// raw (room ids ship as room.id instead).
 let navigationStartedAt = 0
 
 router.afterEach((to) => {

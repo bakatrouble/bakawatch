@@ -4,7 +4,12 @@
 //! [`init`] installs nothing OpenTelemetry-related and returns `None` (no
 //! exporter, panic, or network). When set, a span layer plus an
 //! event-to-OTel-logs bridge export OTLP/HTTP protobuf to `{base}/v1/*`.
-//! Verbosity comes from `BAKASYNC_LOG` (default `info`); values pass [`redact`].
+//! Verbosity comes from `BAKASYNC_LOG` (default `info`); values pass
+//! [`redact`].
+//!
+//! Room ids are petname slugs and ship raw; see [`redact`] for the policy.
+
+mod redact;
 
 use axum::extract::{MatchedPath, Request};
 use axum::middleware::Next;
@@ -15,11 +20,12 @@ use opentelemetry_otlp::{LogExporter, SpanExporter, WithExportConfig as _, WithH
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::logs::{SdkLogger, SdkLoggerProvider};
 use opentelemetry_sdk::trace::SdkTracerProvider;
-use sha2::{Digest, Sha256};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
 use crate::config::{ServeConfig, serve::otlp_signal_url};
+
+pub use redact::redact;
 
 /// Same-origin browser proxy paths (see `routes::otlp`).
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
@@ -27,90 +33,6 @@ pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
 pub const OTLP_LOGS_PATH: &str = "/api/otlp/v1/logs";
 /// Browser OTLP POST bodies above this are rejected with 413.
 pub const OTLP_BODY_LIMIT_BYTES: usize = 256 * 1024;
-
-/// Redact one telemetry value: `[REDACTED]`, `[REDACTED_EMAIL]`, a
-/// `user:` / `room:` hash pseudonym, or a host-only URL. Key matching is
-/// case-insensitive; value-shape checks apply regardless of key.
-#[must_use]
-pub fn redact(key: &str, value: &str) -> String {
-    let k = key.to_lowercase();
-    // Secret-bearing keys: credentials, tokens, sessions, capabilities.
-    if [
-        "usersecret",
-        "joinpassword",
-        "password",
-        "passwd",
-        "token",
-        "secret",
-    ]
-    .iter()
-    .chain(["session", "cookie", "authorization", "capabilit"].iter())
-    .any(|s| k.contains(s))
-    {
-        return "[REDACTED]".to_owned();
-    }
-    // Media proxy token path segments: keep the shape, drop the token.
-    if value.contains("/api/media/proxy/") {
-        return redact_proxy_path(value);
-    }
-    // User ids and usernames hash to a stable pseudonym.
-    if k.contains("user") || k.contains("username") || k.contains("displayname") {
-        return pseudonym("user", value);
-    }
-    // Room ids hash to a stable pseudonym.
-    if k.contains("room") {
-        return pseudonym("room", value);
-    }
-    // Email addresses never leave the process.
-    if k.contains("email") || contains_email(value) {
-        return "[REDACTED_EMAIL]".to_owned();
-    }
-    // Full media URLs collapse to scheme://host[:port].
-    if let Some(host) = host_of_url(value) {
-        return host;
-    }
-    value.to_owned()
-}
-
-fn pseudonym(kind: &str, value: &str) -> String {
-    let digest = Sha256::digest(value.as_bytes());
-    let hex: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
-    format!("{kind}:{hex}")
-}
-
-fn redact_proxy_path(value: &str) -> String {
-    let marker = "/api/media/proxy/";
-    let Some(start) = value.find(marker) else {
-        return value.to_owned();
-    };
-    let after = &value[start + marker.len()..];
-    let end = after.find('/').unwrap_or(after.len());
-    format!("{}{marker}[REDACTED]{}", &value[..start], &after[end..])
-}
-
-fn contains_email(value: &str) -> bool {
-    value.split_whitespace().any(|token| {
-        let token = token.trim_matches(|c: char| c.is_ascii_punctuation() && c != '@');
-        match token.split_once('@') {
-            Some((local, domain)) => {
-                !local.is_empty() && domain.contains('.') && !domain.starts_with('.')
-            }
-            None => false,
-        }
-    })
-}
-
-fn host_of_url(value: &str) -> Option<String> {
-    let url = url::Url::parse(value.trim()).ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return None;
-    }
-    let host = url.host_str()?;
-    Some(match url.port() {
-        Some(port) => format!("{}://{host}:{port}", url.scheme()),
-        None => format!("{}://{host}", url.scheme()),
-    })
-}
 
 /// Whether OTLP export is configured (endpoint set and non-blank).
 #[must_use]
@@ -290,7 +212,11 @@ impl tracing::field::Visit for FieldVisitor {
 }
 
 /// Axum middleware: one `http.server` span per request carrying the method,
-/// the matched route template (or `unknown`, never the raw path), and status.
+///
+/// the matched route template (or `unknown`, never the raw path), the room
+/// slug when the route template names one (`/api/rooms/{id}`), and status.
+/// `room` stays empty on every other route: those templates carry media ids,
+/// proxy tokens, or thumbnail keys, never room slugs.
 pub async fn http_span_middleware(req: Request, next: Next) -> Response {
     use tracing::Instrument as _;
     let method = req.method().to_string();
@@ -299,20 +225,55 @@ pub async fn http_span_middleware(req: Request, next: Next) -> Response {
         .get::<MatchedPath>()
         .map(|m| m.as_str().to_owned())
         .unwrap_or_else(|| "unknown".to_owned());
-    let span = tracing::info_span!("http.server", http_method = %method, http_route = %route);
+    let room = room_slug_for_route(&route, req.uri().path());
+    let span = tracing::info_span!(
+        "http.server",
+        http_method = %method,
+        http_route = %route,
+        room = tracing::field::Empty
+    );
+    if let Some(slug) = room.as_deref() {
+        span.record("room", slug);
+    }
     let response = next.run(req).instrument(span.clone()).await;
     span.record("http_status", response.status().as_u16());
     response
 }
 
-/// One span per inbound WS message (type only, never payload); dispatch
-/// records the outcome (`ok`, nack code, `queue_full`) into `ws_outcome`.
-pub fn ws_message_span(msg_type: &str) -> tracing::Span {
-    tracing::info_span!(
-        "ws.inbound",
-        ws_message_type = %msg_type,
-        ws_outcome = tracing::field::Empty
-    )
+/// The room slug for a request whose route template names one. Only
+/// `/api/rooms/{id}` (room deletion) carries a room slug; every other
+/// template carries a media id, proxy token, thumbnail key, or uid, so this
+/// returns `None` and the `http.server` span keeps `room` empty there.
+fn room_slug_for_route(route: &str, path: &str) -> Option<String> {
+    if route != "/api/rooms/{id}" {
+        return None;
+    }
+    path.rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+/// One span per inbound WS message: the message type (never the payload)
+/// plus the room slug when the sender's room is known (the join payload for
+/// the first message, the socket's joined room after that). Dispatch records
+/// the outcome (`ok`, nack code, `queue_full`) into `ws_outcome` and fills
+/// in `room` when the transport could not resolve it yet.
+pub fn ws_message_span(msg_type: &str, room: Option<&str>) -> tracing::Span {
+    match room {
+        Some(room) => tracing::info_span!(
+            "ws.inbound",
+            ws_message_type = %msg_type,
+            room = %room,
+            ws_outcome = tracing::field::Empty
+        ),
+        None => tracing::info_span!(
+            "ws.inbound",
+            ws_message_type = %msg_type,
+            room = tracing::field::Empty,
+            ws_outcome = tracing::field::Empty
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -376,7 +337,7 @@ mod tests {
     }
 
     #[test]
-    fn redact_email_username_room_user() {
+    fn redact_email_username_user() {
         assert_eq!(redact("email", "a@b.com"), "[REDACTED_EMAIL]");
         assert_eq!(
             redact("note", "contact alice@example.com please"),
@@ -388,13 +349,46 @@ mod tests {
         // Key-spelling variants hash to the same stable pseudonym.
         assert_eq!(redact("displayName", "alice"), user);
         assert_ne!(redact("username", "alice"), redact("username", "bob"));
-        let room = redact("roomId", "room-9");
-        assert!(room.starts_with("room:") && room.len() == 13, "{room}");
+    }
+
+    #[test]
+    fn redact_room_slug_passthrough() {
+        // Room ids are petname slugs and ship raw (SYNC-149): the slug is
+        // also the room's join link, so it is not hashed.
+        let slug = "breathlessly-affable-adjutant";
+        assert_eq!(redact("roomId", slug), slug);
+        assert_eq!(redact("room", slug), slug);
+        assert_eq!(redact("room_id", slug), slug);
     }
 
     #[test]
     fn redact_passthrough() {
         assert_eq!(redact("http_method", "POST"), "POST");
         assert_eq!(redact("http_route", "/api/health"), "/api/health");
+    }
+
+    #[test]
+    fn room_slug_for_route_only_rooms_delete() {
+        let slug = "breathlessly-affable-adjutant";
+        assert_eq!(
+            room_slug_for_route("/api/rooms/{id}", &format!("/api/rooms/{slug}")),
+            Some(slug.to_owned())
+        );
+        // Any other template keeps the span's `room` empty: those segments
+        // are media ids, tokens, keys, or uids, never room slugs.
+        for route in [
+            "unknown",
+            "/api/health",
+            "/api/media/local/{id}",
+            "/api/media/proxy/{token}",
+            "/api/thumbnails/{key}",
+            "/api/admin/users/{uid}",
+        ] {
+            assert_eq!(
+                room_slug_for_route(route, "/api/media/local/abc"),
+                None,
+                "{route}"
+            );
+        }
     }
 }

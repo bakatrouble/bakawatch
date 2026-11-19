@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { emitTelemetryEvent } from './browser'
+import {
+  hashId,
+  logPlayerTransition,
+  logPreferenceSend,
+  logRoomJoin,
+  logRouteNavigation,
+  logSnapshotReceived,
+  logSyncDecision,
+} from './events'
+
+vi.mock('./browser', () => ({ emitTelemetryEvent: vi.fn() }))
+
+const emit = vi.mocked(emitTelemetryEvent)
+
+function lastAttributes(): Record<string, unknown> {
+  expect(emit).toHaveBeenCalled()
+  return emit.mock.calls[emit.mock.calls.length - 1][1] as Record<string, unknown>
+}
+
+beforeEach(() => {
+  emit.mockClear()
+})
+
+describe('room slug telemetry (SYNC-149)', () => {
+  it('route navigation carries room.id equal to the slug and no room.id-hash', () => {
+    logRouteNavigation('room', 12, 'breathlessly-affable-adjutant')
+    const attrs = lastAttributes()
+    expect(attrs['room.id']).toBe('breathlessly-affable-adjutant')
+    expect(attrs).not.toHaveProperty('room.id-hash')
+  })
+
+  it('route navigation omits room.id when there is no room', () => {
+    logRouteNavigation('landing', 5)
+    expect(lastAttributes()).not.toHaveProperty('room.id')
+    expect(lastAttributes()).not.toHaveProperty('room.id-hash')
+  })
+
+  it('room.join and room.snapshot-received carry the raw slug', () => {
+    logRoomJoin('accepted', undefined, 'breathlessly-affable-adjutant')
+    expect(lastAttributes()['room.id']).toBe('breathlessly-affable-adjutant')
+    emit.mockClear()
+    logSnapshotReceived(3, 7, 'breathlessly-affable-adjutant')
+    const attrs = lastAttributes()
+    expect(attrs['room.id']).toBe('breathlessly-affable-adjutant')
+    expect(attrs).not.toHaveProperty('room.id-hash')
+  })
+
+  it('sync decisions and player transitions carry the raw slug', () => {
+    logSyncDecision({ actions: [], driftSec: null }, 'breathlessly-affable-adjutant')
+    expect(lastAttributes()['room.id']).toBe('breathlessly-affable-adjutant')
+    emit.mockClear()
+    logPlayerTransition('play', 4.2, undefined, 'breathlessly-affable-adjutant')
+    expect(lastAttributes()['room.id']).toBe('breathlessly-affable-adjutant')
+  })
+
+  it('item ids stay FNV-1a hashes under item.id-hash', () => {
+    logPreferenceSend('item-9', 'streamId')
+    const attrs = lastAttributes()
+    expect(attrs['item.id-hash']).toBe(hashId('item-9'))
+    expect(JSON.stringify(attrs)).not.toContain('item-9')
+  })
+})

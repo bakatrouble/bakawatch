@@ -92,6 +92,7 @@
       wsError.value = text
     },
     onRoomError,
+    () => roomId.value,
   )
   const { confirmDelete, deleteBusy, deleteError, openDeleteDialog, onConfirmDelete } =
     useRoomDelete(() => room.value, router)
@@ -305,6 +306,7 @@
               :use-hls="isHls"
               :mime-type="currentItem?.mimeType ?? null"
               :playback-rate="roomRate"
+              :room-id="roomId"
               :youtube-iframe="youtubeIframe"
               :source-url="currentItem?.sourceUrl ?? ''"
               :remote-seeker="seekPreviewText"

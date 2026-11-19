@@ -18,7 +18,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     readVolume,
     type YTPlayer,
   } from '../../player/youtube-api'
-  import { logPlayerTransition } from '../../telemetry/events'
+  import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events'
   import YoutubeControls from './YoutubeControls.vue'
 
   const props = defineProps<{
@@ -29,6 +29,8 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     // exists, else null. Ended media emits `local-ended` with this id
     // instead of the seek+pause stop.
     advanceOnEnded?: string | null
+    // Room slug attached to player.transition telemetry (SYNC-149).
+    roomId?: string | null
   }>()
 
   const emit = defineEmits<{
@@ -48,6 +50,15 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
   let buffering = false
   let mediaError: string | null = null
   let pollTimer: number | null = null
+
+  // Every player transition carries the parent player's room slug (SYNC-149).
+  function logTransition(
+    transition: PlayerTransition,
+    timeSec: number,
+    mediaErrorCode?: number,
+  ): void {
+    logPlayerTransition(transition, timeSec, mediaErrorCode, props.roomId ?? undefined)
+  }
 
   const POLL_MS = 500
   const {
@@ -131,7 +142,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
         if (syncEvent === 'local-play') emit('local-play')
         else emit('local-pause')
       }
-      logPlayerTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value)
+      logTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value)
     }
     emit('presence-change')
   }
@@ -318,7 +329,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
               buffering = false
               mediaError =
                 typeof event.data === 'number' ? `youtube error ${event.data}` : 'youtube error'
-              logPlayerTransition('error', currentSec.value, 0)
+              logTransition('error', currentSec.value, 0)
               emit('presence-change')
             },
           },

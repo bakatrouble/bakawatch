@@ -24,7 +24,7 @@ use tracing::Instrument as _;
 use super::{
     MaybeSession, RequestIdDedupe, WsState, clock_message,
     heartbeat::HeartbeatConfig,
-    inbound::{SocketState, dispatch_inbound_envelope},
+    inbound::{SocketState, dispatch_inbound_envelope, room_for_envelope},
     now_ms,
     queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
 };
@@ -142,9 +142,12 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                             // Duplicate requestIds are silently ignored: no
                             // ack, no dispatch. Kept simple per T08; no cached
                             // ack is stored. The span carries the message type
-                            // only, never the payload.
-                            let ws_span =
-                                crate::telemetry::ws_message_span(&envelope.msg_type);
+                            // and the room slug only, never the payload.
+                            let room = room_for_envelope(&sock, &envelope);
+                            let ws_span = crate::telemetry::ws_message_span(
+                                &envelope.msg_type,
+                                room.as_deref(),
+                            );
                             if fresh && !dispatch_inbound_envelope(
                                 &state, &out_tx, &mut sock, &session, envelope,
                             )
@@ -164,9 +167,11 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // provider read. Malformed frames are dropped inside
                         // the handler (documented in relay); only a full
                         // outbound queue closes the socket.
+                        let room = sock.rooms.iter().next().cloned();
                         if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data)
                             .instrument(crate::telemetry::ws_message_span(
                                 "local-media:chunk",
+                                room.as_deref(),
                             ))
                             .await
                         {
@@ -351,24 +356,43 @@ mod tests {
         }
     }
 
-    #[test]
-    fn ws_message_span_carries_type_and_outcome() {
+    /// Run `f` under the probe subscriber and return the captured fields.
+    fn span_fields(f: impl FnOnce()) -> Vec<(String, String)> {
         let probe = FieldProbe::default();
         let seen = probe.seen.clone();
         let subscriber = tracing_subscriber::registry().with(probe);
-        tracing::subscriber::with_default(subscriber, || {
-            let span = crate::telemetry::ws_message_span("room:join");
+        tracing::subscriber::with_default(subscriber, f);
+        seen.lock().expect("probe").clone()
+    }
+
+    #[test]
+    fn ws_message_span_carries_type_room_and_outcome() {
+        let slug = "breathlessly-affable-adjutant";
+        let seen = span_fields(|| {
+            let span = crate::telemetry::ws_message_span("room:join", Some(slug));
             span.record("ws_outcome", "ok");
         });
-        let seen = seen.lock().expect("probe");
         assert!(
             seen.iter()
                 .any(|(k, v)| k == "ws_message_type" && v == "room:join"),
             "{seen:?}"
         );
         assert!(
+            seen.iter().any(|(k, v)| k == "room" && v == slug),
+            "{seen:?}"
+        );
+        assert!(
             seen.iter().any(|(k, v)| k == "ws_outcome" && v == "ok"),
             "{seen:?}"
+        );
+        // Unknown room leaves the field empty instead of hashing anything.
+        let seen = span_fields(|| {
+            let span = crate::telemetry::ws_message_span("room:join", None);
+            span.record("ws_outcome", "ok");
+        });
+        assert!(
+            seen.iter().all(|(k, _)| k != "room"),
+            "room must stay empty when unknown: {seen:?}"
         );
     }
 }

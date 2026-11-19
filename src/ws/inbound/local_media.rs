@@ -99,13 +99,7 @@ pub(super) async fn handle_local_ready(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned);
-    let room = payload
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .or_else(|| sock.rooms.iter().next().cloned());
+    let room = super::room_for_envelope(sock, envelope);
     let (Some(media_id), Some(room), Some(owner)) = (media_id, room, sock.user_id.clone()) else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };

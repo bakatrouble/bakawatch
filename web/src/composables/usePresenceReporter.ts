@@ -75,7 +75,7 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
       lastSent = { ...state }
       lastSentAt = Date.now()
       lastRoomId = roomId
-      notePresenceSend()
+      notePresenceSend(undefined, roomId)
     }
     return ok
   }

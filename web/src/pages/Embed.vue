@@ -85,16 +85,16 @@
     const target = playerRef.value
     const roomState = playback.value
     if (!target || !roomState) {
-      logSyncSkipped(!target ? 'no-player' : 'no-room-state')
+      logSyncSkipped(!target ? 'no-player' : 'no-room-state', roomId.value)
       return
     }
     const local = target.getLocalState()
     if (!local) {
-      logSyncSkipped('no-local-state')
+      logSyncSkipped('no-local-state', roomId.value)
       return
     }
     const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
-    logSyncDecision(decision)
+    logSyncDecision(decision, roomId.value)
     if (decision.actions.length > 0) {
       target.applyActions(decision.actions)
     }
@@ -112,10 +112,10 @@
     } else if (currentIndex.value >= items.value.length && items.value.length > 0) {
       currentIndex.value = 0
     }
-    logSnapshotReceived(undefined, items.value.length)
+    logSnapshotReceived(undefined, items.value.length, roomId.value)
     if (!joinLogged) {
       joinLogged = true
-      logRoomJoin('accepted')
+      logRoomJoin('accepted', undefined, roomId.value)
     }
     void nextTick().then(() => applyControlToPlayer())
   }
@@ -157,17 +157,17 @@
     const reason = typeof marker === 'string' ? marker : ''
     if (reason === 'media_unsupported' || reason === 'media_url_unsupported') {
       mediaUnsupported.value = true
-      logRoomJoin('rejected', reason)
+      logRoomJoin('rejected', reason, roomId.value)
       return
     }
     if (reason === 'password_required' || reason === 'invalid_password') {
       needsPassword.value = true
       passwordInvalid.value = reason === 'invalid_password'
       error.value = ''
-      logRoomJoin(reason)
+      logRoomJoin(reason, undefined, roomId.value)
       return
     }
-    logRoomJoin('rejected', reason === '' ? 'room-error' : reason)
+    logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value)
     onRoomError(message)
   }
 
@@ -258,6 +258,7 @@
       :src="currentSrc"
       :use-hls="isHls"
       :playback-rate="roomRate"
+      :room-id="roomId"
       @ready="onPlayerReady"
       @local-play="sendPlayback('playback:play')"
       @local-pause="sendPlayback('playback:pause')"

@@ -43,8 +43,10 @@ resolve/fetch, session lifecycle):
   (very noisy, off by default).
 
 Every telemetry field passes through `redact` (below): usernames hash to
-`user:<sha256-8>`, room ids to `room:<hash>`, media URLs collapse to
-`host`, tokens and passwords become `[REDACTED]`.
+`user:<sha256-8>`, room ids ship as the raw petname slug (the slug is also
+the room's join link, so hashing it adds no privacy; item ids are not slugs
+and stay hashed client-side), media URLs collapse to `host`, tokens and
+passwords become `[REDACTED]`.
 
 Telemetry is OFF when the endpoint is unset or blank: no exporter is
 installed, no span/log pipeline runs, startup never panics and opens no
@@ -68,8 +70,9 @@ batch pipelines flush on graceful shutdown. Browser proxy details:
 - Per-IP rate limit: 120/min (`otlp_ip_limit`); over → `429`.
 - When the endpoint is unset the proxy routes do not exist (404).
 
-HTTP spans carry method, route template and status only. WS spans carry
-the inbound message type only. Log records carry `trace_id`/`span_id`
+HTTP spans carry method, route template, the room slug on the one route that
+names one (`DELETE /api/rooms/{id}`), and status only. WS spans carry the
+inbound message type and the room slug only. Log records carry `trace_id`/`span_id`
 when emitted inside a span. SigNoz also surfaces errors from span events
 and exception logs. Browser telemetry is sent through the `/api/otlp`
 proxy below.
@@ -86,7 +89,8 @@ attribute sent to the collector:
 - Full media URLs → `scheme://host[:port]` only.
 - Email addresses (any field) → `[REDACTED_EMAIL]`.
 - Usernames and user ids → `user:<sha256-8>` pseudonym.
-- Room ids → `room:<sha256-8>` pseudonym.
+- Room ids → the raw petname slug. The slug is also the room's join link,
+  so it is not hashed; the browser sends the same slug as `room.id`.
 
 ## Minimal OpenTelemetry Collector config (exports to SigNoz)
 

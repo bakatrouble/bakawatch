@@ -7,7 +7,7 @@ Playback corrections arrive imperatively // through applyActions.
   import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync'
   import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync'
   import { extractYouTubeVideoId } from '../../player/youtube'
-  import { logPlayerTransition } from '../../telemetry/events'
+  import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events'
   import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue'
   import VideoJsPlayer from './video/VideoJsPlayer.vue'
   import YoutubeIframePlayer from './YoutubeIframePlayer.vue'
@@ -39,6 +39,8 @@ Playback corrections arrive imperatively // through applyActions.
       // item exists, else null. End-of-media emits `local-ended` instead
       // of the seek+pause stop; Embed/Player omit it (legacy).
       advanceOnEnded?: string | null
+      // Room slug attached to player.transition telemetry (SYNC-149).
+      roomId?: string | null
     }>(),
     {
       streams: () => [],
@@ -84,6 +86,14 @@ Playback corrections arrive imperatively // through applyActions.
     }
   })
   let suppressUntil = 0
+  // Every player transition carries the page's room slug (SYNC-149).
+  function logTransition(
+    transition: PlayerTransition,
+    timeSec: number,
+    mediaErrorCode?: number,
+  ): void {
+    logPlayerTransition(transition, timeSec, mediaErrorCode, props.roomId ?? undefined)
+  }
   // Buffering/error state for the presence heartbeat (polled, not rendered).
   let buffering = false
   let mediaError: string | null = null
@@ -115,7 +125,7 @@ Playback corrections arrive imperatively // through applyActions.
     if (!isSuppressed()) {
       emit('local-play')
     }
-    logPlayerTransition('play', readTimeSec())
+    logTransition('play', readTimeSec())
     emit('presence-change')
   }
 
@@ -126,7 +136,7 @@ Playback corrections arrive imperatively // through applyActions.
     if (!isSuppressed() && mediaElement()?.ended !== true) {
       emit('local-pause')
     }
-    logPlayerTransition('pause', readTimeSec())
+    logTransition('pause', readTimeSec())
     emit('presence-change')
   }
 
@@ -160,7 +170,7 @@ Playback corrections arrive imperatively // through applyActions.
 
   function onWaiting(): void {
     if (!buffering) {
-      logPlayerTransition('loading-start', readTimeSec())
+      logTransition('loading-start', readTimeSec())
     }
     buffering = true
     emit('presence-change')
@@ -168,7 +178,7 @@ Playback corrections arrive imperatively // through applyActions.
 
   function onStalled(): void {
     if (!buffering) {
-      logPlayerTransition('loading-start', readTimeSec())
+      logTransition('loading-start', readTimeSec())
     }
     buffering = true
     emit('presence-change')
@@ -176,7 +186,7 @@ Playback corrections arrive imperatively // through applyActions.
 
   function onPlaying(): void {
     if (buffering) {
-      logPlayerTransition('loading-end', readTimeSec())
+      logTransition('loading-end', readTimeSec())
     }
     buffering = false
     emit('presence-change')
@@ -184,14 +194,14 @@ Playback corrections arrive imperatively // through applyActions.
 
   function onCanplay(): void {
     if (buffering) {
-      logPlayerTransition('loading-end', readTimeSec())
+      logTransition('loading-end', readTimeSec())
     }
     buffering = false
     emit('presence-change')
   }
 
   function onLoadstart(): void {
-    logPlayerTransition('loading-start', readTimeSec())
+    logTransition('loading-start', readTimeSec())
     buffering = true
     mediaError = null
   }
@@ -199,7 +209,7 @@ Playback corrections arrive imperatively // through applyActions.
   function onMediaError(): void {
     buffering = false
     mediaError = describeError()
-    logPlayerTransition('error', readTimeSec(), mediaElement()?.error?.code ?? 0)
+    logTransition('error', readTimeSec(), mediaElement()?.error?.code ?? 0)
     emit('presence-change')
   }
 
@@ -215,7 +225,7 @@ Playback corrections arrive imperatively // through applyActions.
         ? duration
         : readTimeSec()
     playerLog('local', 'ended', { t: endSec, ...mediaSnapshot(media) })
-    logPlayerTransition('pause', endSec)
+    logTransition('pause', endSec)
     if (props.advanceOnEnded) {
       emit('local-ended', props.advanceOnEnded)
     } else {
@@ -352,6 +362,7 @@ Playback corrections arrive imperatively // through applyActions.
       :playback-rate="props.playbackRate"
       :remote-seeker="props.remoteSeeker"
       :advance-on-ended="props.advanceOnEnded"
+      :room-id="props.roomId ?? null"
       @ready="$emit('ready')"
       @local-play="$emit('local-play')"
       @local-pause="$emit('local-pause')"

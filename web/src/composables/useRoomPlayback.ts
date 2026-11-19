@@ -34,7 +34,7 @@ export function useRoomPlayback(options: {
     if (!canSend() || !isConnected() || !isSnapshotSeen()) {
       return
     }
-    logSeekPreview(active, targetMs)
+    logSeekPreview(active, targetMs, getRoomId())
     socket.send({
       type: 'seek:preview',
       roomId: getRoomId(),

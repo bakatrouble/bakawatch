@@ -176,16 +176,17 @@ export const useRoomStore = defineStore('room', () => {
 
   function applyToPlayer(player: RoomPlayerApi | null): void {
     const roomState = playback.value
+    const room = activeRoomId.value ?? undefined
     if (!player || !roomState) {
       return
     }
     const local = player.getLocalState()
     if (!local) {
-      logSyncSkipped('no-local-state')
+      logSyncSkipped('no-local-state', room)
       return
     }
     const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
-    logSyncDecision(decision)
+    logSyncDecision(decision, room)
     if (decision.actions.length > 0) {
       playerLog('sync', 'decide', { local, room: roomState, actions: decision.actions })
       player.applyActions(decision.actions)
@@ -271,10 +272,10 @@ export const useRoomStore = defineStore('room', () => {
     } else if (currentIndex.value >= items.length && items.length > 0) {
       currentIndex.value = 0
     }
-    logSnapshotReceived(participantInfo.value.size, items.length)
+    logSnapshotReceived(participantInfo.value.size, items.length, activeRoomId.value ?? undefined)
     if (joinLoggedFor !== activeRoomId.value) {
       joinLoggedFor = activeRoomId.value
-      logRoomJoin('accepted')
+      logRoomJoin('accepted', undefined, activeRoomId.value ?? undefined)
     }
     const id = frame.roomId
     return typeof id === 'string' && id !== '' ? id : null
