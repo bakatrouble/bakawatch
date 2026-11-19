@@ -190,21 +190,21 @@ async fn run_serve(mut config: ServeConfig) {
     // Media proxy (T20): needs Valkey for its 7 d sliding token keys. Without
     // a store the route stays unmounted and token fetches 404 at the router.
     // (Cloned: the auth mount below needs the handle too.)
-    match store.clone() {
-        Some(store) => {
-            match bakasync::routes::proxy::router_with_metrics(store, &config, rate_metrics.clone())
-            {
-                Ok(proxy) => {
-                    app = app.merge(proxy);
-                }
-                Err(err) => {
-                    tracing::error!("media proxy disabled: {err}");
-                    std::process::exit(1);
-                }
+    if let Some(store) = store.clone() {
+        let fanout = ws_state.fanout().clone();
+        let metrics = rate_metrics.clone();
+        match bakasync::routes::proxy::router_with_metrics(store, &config, fanout, metrics) {
+            Ok(proxy) => {
+                app = app.merge(proxy);
+            }
+            Err(err) => {
+                tracing::error!("media proxy disabled: {err}");
+                std::process::exit(1);
             }
         }
-        None => tracing::warn!("media proxy disabled: valkey unavailable at startup"),
-    };
+    } else {
+        tracing::warn!("media proxy disabled: valkey unavailable at startup");
+    }
     // Playlist thumbnails (SYNC-147): disk-cached JPEG frames at
     // `GET /api/thumbnails/{key}`. Needs no store; always mounted.
     app = app.merge(bakasync::routes::thumbnails::router());

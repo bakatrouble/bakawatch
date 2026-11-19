@@ -9,14 +9,23 @@
 use axum::Router;
 
 use crate::config::ServeConfig;
-use crate::media::proxy::{NoopStaleRefresh, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
+use crate::media::proxy::{ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use crate::media::url_safety::AllowList;
+use crate::realtime::playlist_stale_refresh::StaleRefresh;
 use crate::store::Store;
+use crate::ws::Fanout;
 
 /// Build the proxy route for a connected store. Fails startup on a
-/// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud).
-pub fn router(store: Store, config: &ServeConfig) -> Result<Router, String> {
-    router_with_metrics(store, config, crate::ratelimit::RateLimitMetrics::new())
+/// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud). The
+/// stale-refresh hook re-resolves expired items through the T19 resolver and
+/// fans out `room:snapshot` on `fanout`.
+pub fn router(store: Store, config: &ServeConfig, fanout: Fanout) -> Result<Router, String> {
+    router_with_metrics(
+        store,
+        config,
+        fanout,
+        crate::ratelimit::RateLimitMetrics::new(),
+    )
 }
 
 /// Build the proxy route counting 429s into `metrics` (the handle
@@ -24,6 +33,7 @@ pub fn router(store: Store, config: &ServeConfig) -> Result<Router, String> {
 pub fn router_with_metrics(
     store: Store,
     config: &ServeConfig,
+    fanout: Fanout,
     metrics: crate::ratelimit::RateLimitMetrics,
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
@@ -34,7 +44,7 @@ pub fn router_with_metrics(
             dns: SystemDns,
             upstream: ReqwestUpstream::new(),
             rooms: store.clone(),
-            stale_hook: NoopStaleRefresh,
+            stale_hook: StaleRefresh::live(&store, &fanout, config),
             hls: ProxyHls::new(store, SystemDns, allow.clone()),
             allow,
         },
