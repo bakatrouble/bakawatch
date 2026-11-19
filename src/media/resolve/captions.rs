@@ -17,7 +17,9 @@
 //!   `isDefault`; otherwise the first track is the default (old behavior);
 //! * capped at [`MAX_TEXT_TRACKS`]; `src` stays the raw upstream URL with
 //!   `needs_mint` set — T20 mints the proxy token, mirroring the T19 relay
-//!   pattern of raw URLs + deferred minting.
+//!   pattern of raw URLs + deferred minting — except YouTube timedtext URLs
+//!   (no CORS headers; browsers refuse them), which the mint layer proxies
+//!   same-origin (see [`is_youtube_timedtext_url`]).
 
 use serde::Serialize;
 use yt_dlp::model::caption::{Extension, Subtitle};
@@ -65,6 +67,28 @@ pub struct TextTrack {
 
 fn is_fetchable_http(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
+}
+
+/// True when `src` is a YouTube timedtext caption URL.
+///
+/// Timedtext serves no `Access-Control-Allow-Origin`, so browsers refuse
+/// the raw upstream URL (CORS). The mint layer routes these through the
+/// same-origin media proxy instead of leaving them raw on the wire. The
+/// host match is exact (`youtube.com` or `*.youtube.com`) so lookalikes
+/// like `notyoutube.com` or `youtube.com.evil.com` never match.
+#[must_use]
+pub fn is_youtube_timedtext_url(src: &str) -> bool {
+    let Ok(url) = url::Url::parse(src) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    if host != "youtube.com" && !host.ends_with(".youtube.com") {
+        return false;
+    }
+    url.path().starts_with("/api/timedtext")
 }
 
 fn short_label(raw: &str, fallback: &str) -> String {
@@ -302,6 +326,37 @@ mod tests {
             .expect("es track");
         assert_eq!(es.kind, TrackKind::Captions);
         assert!(es.needs_mint);
+    }
+
+    #[test]
+    fn youtube_timedtext_detection() {
+        assert!(is_youtube_timedtext_url(
+            "https://www.youtube.com/api/timedtext?v=abc&lang=en&fmt=vtt"
+        ));
+        assert!(is_youtube_timedtext_url(
+            "https://youtube.com/api/timedtext?v=abc&lang=en&fmt=vtt"
+        ));
+        assert!(is_youtube_timedtext_url(
+            "https://m.youtube.com/api/timedtext?v=abc&lang=en&fmt=vtt"
+        ));
+        // Same host but not a caption endpoint: untouched.
+        assert!(!is_youtube_timedtext_url(
+            "https://www.youtube.com/watch?v=abc"
+        ));
+        // Non-YouTube caption hosts: untouched.
+        assert!(!is_youtube_timedtext_url("https://cdn.example/en.vtt"));
+        // Host lookalikes must never match.
+        assert!(!is_youtube_timedtext_url(
+            "https://notyoutube.com/api/timedtext?lang=en"
+        ));
+        assert!(!is_youtube_timedtext_url(
+            "https://youtube.com.evil.example/api/timedtext?lang=en"
+        ));
+        // Unfetchable or unparsable input: no match.
+        assert!(!is_youtube_timedtext_url(
+            "ftp://www.youtube.com/api/timedtext?lang=en"
+        ));
+        assert!(!is_youtube_timedtext_url("not a url"));
     }
 
     #[test]

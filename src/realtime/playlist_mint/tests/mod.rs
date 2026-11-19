@@ -9,12 +9,16 @@ use crate::media::resolve::{SourceKind, TextTrack};
 use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 
+mod caption_tracks;
+
 struct FakeDns;
 
 impl DnsLookup for FakeDns {
     fn lookup(&self, hostname: &str) -> Result<Vec<std::net::IpAddr>, DnsLookupError> {
         match hostname {
-            "cdn.example" => Ok(vec!["93.184.216.34".parse().expect("fixture ip")]),
+            "cdn.example" | "www.youtube.com" => {
+                Ok(vec!["93.184.216.34".parse().expect("fixture ip")])
+            }
             _ => Err(DnsLookupError::Failed(hostname.to_owned())),
         }
     }

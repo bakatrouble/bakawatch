@@ -4,7 +4,10 @@
 //! through the T20 path ([`mint_or_reuse`]: SSRF-gated, deduped by URL, 7 d
 //! sliding TTL, room + item context) and the item `playableUrl` becomes the
 //! same-origin `/api/media/proxy/{token}` URL; `sourceUrl` keeps the
-//! original. Direct plans keep their direct URL.
+//! original. Direct plans keep their direct URL. YouTube timedtext caption
+//! tracks (no CORS headers; browsers refuse them cross-origin) are minted
+//! the same way via [`mint_caption_tracks`]; a failed caption mint drops
+//! that track, never the item. Other caption tracks stay raw.
 //!
 //! A mint failure marks the item `error` with the mint message and clears
 //! `playableUrl`, so a raw (possibly private) upstream URL never lands on
@@ -28,7 +31,8 @@ use crate::media::proxy::mint::{
 };
 use crate::media::proxy::store::TokenStore;
 use crate::media::proxy::token::MintMeta;
-use crate::media::resolve::{PlaybackMode, ResolveFailure, ResolvedMedia};
+use crate::media::resolve::captions::is_youtube_timedtext_url;
+use crate::media::resolve::{PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::reclaim::ReclaimDecision;
@@ -122,6 +126,52 @@ where
     Ok(proxy_url(&token))
 }
 
+/// Mint YouTube timedtext caption tracks through the same-origin proxy.
+///
+/// `youtube.com/api/timedtext` serves no CORS headers, so browsers refuse
+/// the raw upstream URL. Each timedtext track is minted through T20
+/// ([`mint_or_reuse`]: SSRF-gated, deduped, room + item context) and its
+/// `src` becomes the same-origin `/api/media/proxy/{token}` URL with
+/// `needs_mint` cleared. A track whose mint fails is dropped (warning
+/// logged) — captions are best-effort, and a raw cross-origin URL must
+/// never take its place. Non-YouTube tracks keep their raw `src` untouched.
+pub async fn mint_caption_tracks<S, D>(
+    store: &S,
+    dns: &D,
+    tracks: Vec<TextTrack>,
+    target: &MintTarget<'_>,
+) -> Vec<TextTrack>
+where
+    S: TokenStore,
+    D: DnsLookup,
+{
+    let mut out = Vec::with_capacity(tracks.len());
+    for mut track in tracks {
+        if !is_youtube_timedtext_url(&track.src) {
+            out.push(track);
+            continue;
+        }
+        let meta = MintMeta {
+            playlist_body: None,
+            referer: None,
+            user_agent: None,
+            room_id: Some(target.room_id.clone()),
+            media_id: Some(target.item_id.clone()),
+        };
+        match mint_or_reuse(store, dns, target.allow, &track.src, meta, target.now_ms).await {
+            Ok(token) => {
+                track.src = proxy_url(&token);
+                track.needs_mint = false;
+                out.push(track);
+            }
+            Err(e) => {
+                tracing::warn!(src = %track.src, error = %e, "caption track mint failed; dropping track");
+            }
+        }
+    }
+    out
+}
+
 /// Apply a resolver outcome to `item_id`, minting relay plans first (see
 /// module docs). Pure state mutation + revision bump; persisting stays with
 /// the caller.
@@ -142,6 +192,8 @@ where
             Ok(playable) => {
                 let mut minted = media;
                 minted.playable_url = playable;
+                minted.text_tracks =
+                    mint_caption_tracks(store, dns, minted.text_tracks, target).await;
                 apply_resolved(state, &target.item_id, &minted, ctx)
             }
             Err(message) => {
@@ -184,22 +236,18 @@ where
     let item = item_id.clone();
     handle_abandoned_resolve(rooms, serve, room_id, item_id, |url, name| async move {
         let media = resolve(url, name).await?;
-        match mint_playable_url(
-            tokens,
-            dns,
-            &media,
-            &MintTarget {
-                room_id: room,
-                item_id: item,
-                allow,
-                now_ms,
-            },
-        )
-        .await
-        {
+        let target = MintTarget {
+            room_id: room.clone(),
+            item_id: item.clone(),
+            allow,
+            now_ms,
+        };
+        match mint_playable_url(tokens, dns, &media, &target).await {
             Ok(playable) => {
                 let mut minted = media;
                 minted.playable_url = playable;
+                minted.text_tracks =
+                    mint_caption_tracks(tokens, dns, minted.text_tracks, &target).await;
                 Ok(minted)
             }
             Err(message) => Err(ResolveFailure::MetadataFailed(format!(
