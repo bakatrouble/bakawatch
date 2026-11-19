@@ -34,13 +34,12 @@ the useLocalShare controller prop.
     share?: LocalShareController | null
   }>()
 
-  const { rows, dragId, hoverId, canDrag, onDragStart, onDragOver, onDrop, onDragEnd } =
-    usePlaylistDrag<PlaylistSnapshotItem>({
-      canMutate: () => props.canMutate,
-      items: () => props.items,
-      currentIndex: () => props.currentIndex,
-      moveItem: (from, to) => props.controller.moveItem(from, to),
-    })
+  const { rows, dragId, canDrag, bindRow, onPointerDown } = usePlaylistDrag<PlaylistSnapshotItem>({
+    canMutate: () => props.canMutate,
+    items: () => props.items,
+    currentIndex: () => props.currentIndex,
+    moveItem: (from, to) => props.controller.moveItem(from, to),
+  })
 
   const addUrl = ref('')
   const copiedId = ref<string | null>(null)
@@ -224,17 +223,17 @@ the useLocalShare controller prop.
         v-for="{ item, index } in rows"
         :key="item.id"
         class="group relative flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
-        :style="props.canMutate ? { paddingRight: '2.25rem' } : undefined"
+        :style="[
+          props.canMutate ? { paddingRight: '2.25rem' } : {},
+          canDrag(index) ? { touchAction: 'none' } : {},
+        ]"
         :class="[
           index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : '',
           canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
-          hoverId === item.id && dragId !== null && dragId !== item.id ? 'border-primary' : '',
+          dragId === item.id ? 'relative z-20 shadow-lg' : '',
         ]"
-        :draggable="canDrag(index)"
-        @dragstart="onDragStart($event, item.id)"
-        @dragover="onDragOver($event, item.id)"
-        @drop="onDrop"
-        @dragend="onDragEnd"
+        :ref="(el) => bindRow(item.id, el)"
+        @pointerdown="onPointerDown($event, item.id, index)"
       >
         <div class="relative h-12 w-20 shrink-0">
           <img
