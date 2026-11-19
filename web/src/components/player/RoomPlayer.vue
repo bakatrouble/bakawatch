@@ -99,6 +99,7 @@ Playback corrections arrive imperatively // through applyActions.
   let mediaError: string | null = null
   // Live seek-preview: throttled while scrubbing, debounced on release.
   let lastPreviewSentAt = 0
+  let lastLocalSeekAt = 0
   let seekEndTimer: number | null = null
 
   const SEEK_PREVIEW_THROTTLE_MS = 200
@@ -150,6 +151,12 @@ Playback corrections arrive imperatively // through applyActions.
 
   function onSeeking(): void {
     const now = Date.now()
+    // Report the user's seek while it is in progress: a room update that
+    // arrives before `seeked` would otherwise pull the playhead back.
+    if (!isSuppressed() && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
+      lastLocalSeekAt = now
+      emit('local-seek', readTimeSec())
+    }
     if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
       return
     }
@@ -254,6 +261,11 @@ Playback corrections arrive imperatively // through applyActions.
   function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
     suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
     for (const action of actions) {
+      // A seek already in progress (the user's, or a previous remote one)
+      // wins: a stale room position must not restart it.
+      if (action.kind === 'seek' && mediaElementOf(handle)?.seeking === true) {
+        continue
+      }
       playerLog('remote', action.kind, {
         action: { ...action },
         lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
