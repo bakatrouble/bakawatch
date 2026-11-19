@@ -98,6 +98,17 @@ export function readPlayerState(player: YTPlayer | null): number {
   }
 }
 
+// Finite positive duration in seconds, or null when unknown (SYNC-143:
+// the sync decision clamps to it and stops replaying ended clips).
+export function readDuration(player: YTPlayer | null): number | null {
+  try {
+    const raw = player?.getDuration()
+    return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null
+  } catch {
+    return null
+  }
+}
+
 export interface PlayerClock {
   timeSec: number
   rate: number

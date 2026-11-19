@@ -109,7 +109,9 @@ Playback corrections arrive imperatively // through applyActions.
 
   function onPause(): void {
     playerLog('local', 'pause', { suppressed: isSuppressed(), ...mediaSnapshot(mediaElement()) })
-    if (!isSuppressed()) {
+    // After `ended` the pause is already reported by onEnded (with the end
+    // position); a second bare pause would only double-send.
+    if (!isSuppressed() && mediaElement()?.ended !== true) {
       emit('local-pause')
     }
     logPlayerTransition('pause', readTimeSec())
@@ -190,6 +192,21 @@ Playback corrections arrive imperatively // through applyActions.
   }
 
   function onEnded(): void {
+    // The clip reached its end: report the end position, then the pause,
+    // so an unpaused room stops instead of replaying the tail. Both use
+    // the existing emits (the room page maps them to playback:seek +
+    // playback:pause), and neither is suppression-gated: end-of-media is
+    // genuine even right after a remote action.
+    const media = mediaElement()
+    const duration = media?.duration
+    const endSec =
+      typeof duration === 'number' && Number.isFinite(duration) && duration > 0
+        ? duration
+        : readTimeSec()
+    playerLog('local', 'ended', { t: endSec, ...mediaSnapshot(media) })
+    logPlayerTransition('pause', endSec)
+    emit('local-seek', Math.max(0, endSec))
+    emit('local-pause')
     emit('presence-change')
   }
 
@@ -238,10 +255,15 @@ Playback corrections arrive imperatively // through applyActions.
     if (!Number.isFinite(time)) {
       return null
     }
+    const media = mediaElementOf(handle)
+    const duration = media?.duration
     return {
       paused: handle.paused(),
       currentTimeSec: time,
       playbackRate: handle.playbackRateValue(),
+      ended: media?.ended ?? false,
+      durationSec:
+        typeof duration === 'number' && Number.isFinite(duration) && duration > 0 ? duration : null,
     }
   }
 

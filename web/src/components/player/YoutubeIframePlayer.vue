@@ -1,8 +1,7 @@
-// YouTube IFrame player (SYNC-115): official IFrame Player API instead of // the proxy/HLS path.
-Chromeless (controls=0, our bar covers the standard // features); the top strip stays clear for
-YouTube branding, title and // links. State changes map to the same local-* emits as the HLS player
-so // sync logic does not fork. No mouseover/touch handlers: the control bar // is the only
-interactive layer.
+// YouTube IFrame player (SYNC-115): official IFrame Player API instead of the proxy/HLS path. //
+Chromeless (controls=0; our bar covers the standard features); the top strip stays clear for //
+YouTube branding, title and links. State changes map to the same local-* emits as the HLS player //
+so sync logic does not fork; no mouseover/touch handlers (the control bar is the only layer).
 <script setup lang="ts">
   import { onMounted, onUnmounted, ref, watch } from 'vue'
   import { useYoutubeMenus } from '../../composables/useYoutubeMenus'
@@ -13,6 +12,7 @@ interactive layer.
     loadYouTubeApi,
     readAvailableRates,
     readClock,
+    readDuration,
     readPlayerState,
     readVolume,
     type YTPlayer,
@@ -109,16 +109,16 @@ interactive layer.
 
   function onStateChange(data: unknown): void {
     const state = typeof data === 'number' ? data : YOUTUBE_PLAYER_STATE.unstarted
+    const ended = state === YOUTUBE_PLAYER_STATE.ended
     playing.value = state === YOUTUBE_PLAYER_STATE.playing
     buffering = state === YOUTUBE_PLAYER_STATE.buffering
     const syncEvent = youtubeStateToSyncEvent(state)
     if (syncEvent !== null) {
-      if (Date.now() >= suppressUntil) {
-        if (syncEvent === 'local-play') {
-          emit('local-play')
-        } else {
-          emit('local-pause')
-        }
+      // Ended media bypasses the lockout; its end goes first so the room stops.
+      if (ended || Date.now() >= suppressUntil) {
+        if (ended) emit('local-seek', Math.max(0, currentSec.value))
+        if (syncEvent === 'local-play') emit('local-play')
+        else emit('local-pause')
       }
       logPlayerTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value)
     }
@@ -251,10 +251,13 @@ interactive layer.
     if (!clock) {
       return null
     }
+    const state = readPlayerState(player)
     return {
-      paused: readPlayerState(player) !== YOUTUBE_PLAYER_STATE.playing,
+      paused: state !== YOUTUBE_PLAYER_STATE.playing,
       currentTimeSec: clock.timeSec,
       playbackRate: clock.rate,
+      ended: state === YOUTUBE_PLAYER_STATE.ended,
+      durationSec: readDuration(player),
     }
   }
 

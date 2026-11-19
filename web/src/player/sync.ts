@@ -31,6 +31,12 @@ export interface LocalPlayback {
   paused: boolean
   currentTimeSec: number
   playbackRate: number
+  // True once the media element fired `ended` (or the player reports the
+  // ended state); the sync decision must not restart it past the end.
+  ended: boolean
+  // Local clip length in seconds when known (media element duration or
+  // the player API); null for live/unknown so behaviour is unchanged.
+  durationSec: number | null
 }
 
 // Local presence heartbeat snapshot (SYNC-94): what the player reports via
@@ -118,12 +124,28 @@ export function readCurrentIndex(message: WireMessage): number | null {
 // clock: pause/play first, a hard seek past the threshold, rate
 // catch-up while behind inside the band, and room-rate restore once
 // converged. Never seeks while paused beyond clamping to the anchor.
+// Once the local clip has ended, no play and no seek at/past its end:
+// the room pauses through the `ended` sender instead of looping play +
+// clamp-to-end. Seek targets clamp to the local duration when known.
 export function decideSyncAction(
   local: LocalPlayback,
   room: RoomPlayback,
   nowMs: number,
   rttMs: number,
 ): SyncDecision {
+  const durationSec =
+    typeof local.durationSec === 'number' &&
+    Number.isFinite(local.durationSec) &&
+    local.durationSec > 0
+      ? local.durationSec
+      : null
+  const localEnded =
+    local.ended === true || (durationSec !== null && local.currentTimeSec >= durationSec)
+  // Best-known end of the local clip: its duration when known, else the
+  // frozen playhead of an ended element (whose duration is unknown).
+  const endSec =
+    durationSec ??
+    (local.ended === true && Number.isFinite(local.currentTimeSec) ? local.currentTimeSec : null)
   const expectedSec = expectedTimeSec(
     {
       paused: room.paused,
@@ -134,10 +156,13 @@ export function decideSyncAction(
     nowMs,
   )
   const actions: SyncAction[] = []
+  // A clip at its end stays put while the room still runs past it: the
+  // `ended` sender pauses the room instead of replaying the tail.
+  const atEnd = localEnded && endSec !== null && expectedSec >= endSec
   if (room.paused && !local.paused) {
     actions.push({ kind: 'pause' })
   }
-  if (!room.paused && local.paused) {
+  if (!room.paused && local.paused && !atEnd) {
     actions.push({ kind: 'play' })
   }
   const driftSec =
@@ -146,7 +171,13 @@ export function decideSyncAction(
       : null
   const threshold = driftThresholdSec(rttMs)
   if (driftSec !== null && isBeyondThreshold(local.currentTimeSec, expectedSec, threshold)) {
-    actions.push({ kind: 'seek', targetSec: Math.max(0, expectedSec) })
+    const targetSec =
+      durationSec !== null
+        ? Math.min(Math.max(0, expectedSec), durationSec)
+        : Math.max(0, expectedSec)
+    if (!(localEnded && endSec !== null && targetSec >= endSec)) {
+      actions.push({ kind: 'seek', targetSec })
+    }
   } else if (driftSec !== null && !room.paused) {
     const catchUp = catchUpRate(room.playbackRate, driftSec)
     if (catchUp !== null && Math.abs(local.playbackRate - catchUp) > 0.01) {

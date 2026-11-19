@@ -194,7 +194,17 @@ pub fn apply_resolve_error(
     Ok(())
 }
 
-/// Point `currentIndex` at `index` (bounds-checked).
+/// Restart the room timeline at 0 without touching the paused flag: the
+/// newly playing item starts from its beginning. `server_now_ms` advances
+/// monotonically, like the playback mutations do.
+fn reset_timeline(state: &mut RoomState, now_ms: i64) {
+    state.playback.timeline_anchor_ms = 0;
+    state.playback.server_now_ms = state.playback.server_now_ms.saturating_add(1).max(now_ms);
+}
+
+/// Point `currentIndex` at `index` (bounds-checked) and restart the room
+/// timeline at 0, keeping the paused flag. The new item plays from its
+/// start, never from the previous item's offset.
 pub fn select(
     state: &mut RoomState,
     index: usize,
@@ -204,11 +214,13 @@ pub fn select(
         return Err(PlaylistCmdError::OutOfRange);
     }
     state.current_index = index;
+    reset_timeline(state, ctx.now_ms);
     touch(state, ctx, "playlist.select", json!({"index": index}));
     Ok(())
 }
 
-/// Move the item at `from` to `to`, tracking the current item by id.
+/// Move the item at `from` to `to`, tracking the current item by id. The
+/// same item keeps playing, so the timeline is untouched (no reset).
 pub fn reorder(
     state: &mut RoomState,
     from: usize,
@@ -257,7 +269,10 @@ pub fn rename(
     Ok(())
 }
 
-/// Remove an item by id, keeping `currentIndex` valid.
+/// Remove an item by id, keeping `currentIndex` valid. Removing the item
+/// that is playing hands playback to the next item (or to nothing), so the
+/// timeline restarts at 0; removing any other item leaves the playing item
+/// and its timeline untouched.
 pub fn remove(
     state: &mut RoomState,
     item_id: &str,
@@ -268,6 +283,7 @@ pub fn remove(
         .iter()
         .position(|i| i.id == item_id)
         .ok_or(PlaylistCmdError::NotFound)?;
+    let removed_current = at == state.current_index;
     state.playlist.remove(at);
     if state.playlist.is_empty() {
         state.current_index = 0;
@@ -276,6 +292,9 @@ pub fn remove(
             state.current_index -= 1;
         }
         state.current_index = state.current_index.min(state.playlist.len() - 1);
+    }
+    if removed_current {
+        reset_timeline(state, ctx.now_ms);
     }
     touch(state, ctx, "playlist.remove", json!({"itemId": item_id}));
     Ok(())

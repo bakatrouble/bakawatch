@@ -32,6 +32,9 @@ pub mod slugs;
 pub mod state;
 pub mod store;
 
+#[cfg(test)]
+mod timeline_tests;
+
 pub use actionlog::{
     ActionLogSnapshotEntry, TransferReason, action_log_limit, action_log_newest_first,
     append_with_limit, persisted_newest_first, record_ownership_transfer, snapshot_entry,

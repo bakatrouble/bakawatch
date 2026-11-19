@@ -14,7 +14,14 @@ function room(overrides: Partial<RoomPlayback> = {}): RoomPlayback {
 }
 
 function local(overrides: Partial<LocalPlayback> = {}): LocalPlayback {
-  return { paused: false, currentTimeSec: 5, playbackRate: 1, ...overrides }
+  return {
+    paused: false,
+    currentTimeSec: 5,
+    playbackRate: 1,
+    ended: false,
+    durationSec: null,
+    ...overrides,
+  }
 }
 
 describe('decideSyncAction', () => {
@@ -70,5 +77,68 @@ describe('decideSyncAction', () => {
       4000,
     )
     expect(decision.actions).toEqual([])
+  })
+
+  it('issues no play or seek when the local clip ended and the target is past its end', () => {
+    // The reported loop: room runs at 580 s, the 10 s clip already ended.
+    const decision = decideSyncAction(
+      local({ paused: true, currentTimeSec: 10, ended: true, durationSec: 10 }),
+      room({ positionSec: 580 }),
+      1000,
+      0,
+    )
+    expect(decision.actions).toEqual([])
+  })
+
+  it('treats currentTime at the duration as ended even without the ended flag', () => {
+    const decision = decideSyncAction(
+      local({ paused: true, currentTimeSec: 10, durationSec: 10 }),
+      room({ positionSec: 580 }),
+      1000,
+      0,
+    )
+    expect(decision.actions).toEqual([])
+  })
+
+  it('suppresses play and seek at the end with an unknown duration too', () => {
+    const decision = decideSyncAction(
+      local({ paused: true, currentTimeSec: 10, ended: true, durationSec: null }),
+      room({ positionSec: 580 }),
+      1000,
+      0,
+    )
+    expect(decision.actions).toEqual([])
+  })
+
+  it('clamps a seek target to the local duration instead of chasing past the end', () => {
+    const decision = decideSyncAction(
+      local({ currentTimeSec: 5, durationSec: 10 }),
+      room({ positionSec: 580 }),
+      1000,
+      0,
+    )
+    expect(decision.actions).toEqual([{ kind: 'seek', targetSec: 10 }])
+  })
+
+  it('plays and seeks from 0 when the room reset after a media change', () => {
+    // Ended 10 s clip, but the room (reset to 0 on select) targets the start.
+    const decision = decideSyncAction(
+      local({ paused: true, currentTimeSec: 10, ended: true, durationSec: 10 }),
+      room({ positionSec: 0 }),
+      1000,
+      0,
+    )
+    expect(decision.actions).toContainEqual({ kind: 'play' })
+    expect(decision.actions).toContainEqual({ kind: 'seek', targetSec: 0 })
+  })
+
+  it('keeps pausing a playing element when the room is paused at the end', () => {
+    const decision = decideSyncAction(
+      local({ currentTimeSec: 10, ended: true, durationSec: 10 }),
+      room({ paused: true, positionSec: 10 }),
+      1000,
+      0,
+    )
+    expect(decision.actions).toContainEqual({ kind: 'pause' })
   })
 })

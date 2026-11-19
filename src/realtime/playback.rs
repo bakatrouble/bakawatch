@@ -130,13 +130,23 @@ pub fn parse_loop_mode(payload: &Value) -> Result<LoopMode, PlaybackError> {
 }
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
-/// elapsed wall-clock × rate (old `resolveCurrentTimelineMs`).
-fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
+/// elapsed wall-clock × rate (old `resolveCurrentTimelineMs`), capped at the
+/// current item's known duration so an unpaused room never runs past the end
+/// of the clip. Unknown durations (no `durationSeconds`/`durationMs` extra)
+/// behave as before.
+pub(crate) fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     if state.playback.paused {
         return state.playback.timeline_anchor_ms as f64;
     }
     let elapsed = now_ms.saturating_sub(state.playback.server_now_ms).max(0) as f64;
-    state.playback.timeline_anchor_ms as f64 + elapsed * state.playback.playback_rate
+    let raw = state.playback.timeline_anchor_ms as f64 + elapsed * state.playback.playback_rate;
+    if let Some(item) = state.playlist.get(state.current_index)
+        && let Some(duration) = item_duration_ms(item)
+    {
+        raw.min(duration as f64)
+    } else {
+        raw
+    }
 }
 
 /// Monotonic server clock: never moves backwards (old `nextMonotonicMs`).
@@ -382,18 +392,4 @@ pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
             "serverWallNowMs": server_wall_now_ms,
         },
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn op_message_types_round_trip() {
-        assert_eq!(PlaybackOp::ALL.len(), 6);
-        for op in PlaybackOp::ALL {
-            assert_eq!(PlaybackOp::from_message_type(op.message_type()), Some(op));
-        }
-        assert_eq!(PlaybackOp::from_message_type("playlist:select"), None);
-    }
 }
