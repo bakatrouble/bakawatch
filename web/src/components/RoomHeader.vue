@@ -1,37 +1,57 @@
-// Room top bar (reference layout): brand, room slug with a "Copy room // link" button, then
-icon-style controls for Embeds, Settings and // panel visibility, a Playlist/Logs segmented toggle,
-the Control QR // trigger for owner/moderator identities, and the owner/admin delete // action (PLAN
-§2.10). Emits only; the page owns every dialog and the socket.
+// Room top bar: brand, room name with Copy room link, playback state and media name on the left;
+the sidebar toggle and the account control on the right. Room actions (Embeds, Settings, Delete
+room) live in the sidebar. Emits only; the page owns every dialog and the socket.
 <script setup lang="ts">
   import {
     CheckIcon,
     CopyIcon,
     PanelRightCloseIcon,
     PanelRightOpenIcon,
-    SettingsIcon,
-    Trash2Icon,
+    UserIcon,
   } from '@lucide/vue'
   import UButton from '@nuxt/ui/components/Button.vue'
+  import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
   import { type ComponentPublicInstance, computed, nextTick, ref, watch } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { useLogoutMutation } from '../api/mutations'
   import { useCopiedFlag } from '../composables/useCopiedFlag'
-  import EmbedsPopover from './EmbedsPopover.vue'
+  import { useSession } from '../composables/useSession'
+  import { useAuthModalStore } from '../stores/auth-modal'
 
   const props = defineProps<{
     slug: string
-    roomId: string
-    canDelete: boolean
-    canMutate: boolean
-    canSettings: boolean
     panelOpen: boolean
     paused: boolean | null
     mediaName: string
   }>()
 
-  const emit = defineEmits<{
-    (e: 'delete-click'): void
-    (e: 'settings-click'): void
-    (e: 'toggle-panel'): void
-  }>()
+  const emit = defineEmits<(e: 'toggle-panel') => void>()
+
+  const router = useRouter()
+  const { session, fetchMe } = useSession()
+  const authModal = useAuthModalStore()
+  const logoutMutation = useLogoutMutation()
+  const isLoggedIn = computed(() => session.value.status === 'logged-in')
+  const accountItems = computed(() => [
+    [
+      {
+        label: 'Profile',
+        onSelect: () => void router.push('/account'),
+      },
+    ],
+    [
+      {
+        label: 'Log out',
+        onSelect: () => void onLogout(),
+      },
+    ],
+  ])
+
+  async function onLogout(): Promise<void> {
+    await logoutMutation.mutateAsync()
+    await fetchMe()
+    await router.push('/')
+  }
 
   const { copied, set: setCopied } = useCopiedFlag()
   const copyButton = ref<ComponentPublicInstance | null>(null)
@@ -111,20 +131,6 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
       <span class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
     </div>
     <div class="flex items-center gap-1.5">
-      <embeds-popover :room-id="props.roomId" :can-mutate="props.canMutate" />
-      <u-button
-        v-if="props.canSettings"
-        type="button"
-        color="neutral"
-        variant="outline"
-        square
-        size="sm"
-        aria-label="Settings"
-        title="Settings"
-        @click="emit('settings-click')"
-      >
-        <settings-icon class="size-4" aria-hidden="true" />
-      </u-button>
       <u-button
         type="button"
         color="neutral"
@@ -139,16 +145,34 @@ the Control QR // trigger for owner/moderator identities, and the owner/admin de
         <panel-right-close-icon v-if="props.panelOpen" class="size-4" aria-hidden="true" />
         <panel-right-open-icon v-else class="size-4" aria-hidden="true" />
       </u-button>
-      <u-button
-        v-if="props.canDelete"
-        type="button"
-        color="error"
-        size="sm"
-        @click="emit('delete-click')"
-      >
-        <trash2-icon class="size-3.5" aria-hidden="true" />
-        Delete room
-      </u-button>
+      <template v-if="isLoggedIn">
+        <u-dropdown-menu :items="accountItems" :content="{ align: 'end' }">
+          <u-button type="button" color="neutral" variant="outline" size="sm">
+            <user-icon class="size-3.5" aria-hidden="true" />
+            {{ session.username }}
+          </u-button>
+        </u-dropdown-menu>
+      </template>
+      <template v-else>
+        <u-button
+          type="button"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          @click="authModal.openLogin()"
+        >
+          Log in
+        </u-button>
+        <u-button
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="authModal.openRegister()"
+        >
+          Register
+        </u-button>
+      </template>
     </div>
   </div>
 </template>

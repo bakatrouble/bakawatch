@@ -15,6 +15,7 @@
   import RoomPlayer from '../components/RoomPlayer.vue'
   import RoomPresence from '../components/RoomPresence.vue'
   import RoomSettingsDialog from '../components/RoomSettingsDialog.vue'
+  import RoomSidebarActions from '../components/RoomSidebarActions.vue'
   import RoomSidebarTabs from '../components/RoomSidebarTabs.vue'
   import { useJoinPassword } from '../composables/useJoinPassword'
   import { useLocalShare } from '../composables/useLocalShare'
@@ -274,15 +275,9 @@
       v-if="room"
       class="shrink-0"
       :slug="room.slug"
-      :room-id="roomId"
-      :can-delete="canDelete"
-      :can-mutate="canMutate"
-      :can-settings="canSettings"
       :panel-open="panelOpen"
       :paused="playback?.paused ?? null"
       :media-name="currentItem?.name ?? 'None'"
-      @delete-click="openDeleteDialog"
-      @settings-click="settingsOpen = true"
       @toggle-panel="toggleSidebar"
     />
     <div class="shrink-0 space-y-1">
@@ -353,6 +348,14 @@
         >
           <div class="flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-[22rem] lg:shrink-0">
             <room-sidebar-tabs :panel-tab="panelTab" @update:tab="panelTab = $event" />
+            <room-sidebar-actions
+              :room-id="roomId"
+              :can-mutate="canMutate"
+              :can-settings="canSettings"
+              :can-delete="canDelete"
+              @settings-click="settingsOpen = true"
+              @delete-click="openDeleteDialog"
+            />
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
               <playlist-panel
                 v-if="panelTab === 'playlist'"
