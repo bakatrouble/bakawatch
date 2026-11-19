@@ -1,16 +1,17 @@
-/* Video.js v10 wrapper: the default video preset, video-player around video-skin, with hlsjs-video
-for HLS and a native video element for progressive sources. The skin already owns the settings menu
-(quality, captions, playback rate), so there are no custom control-bar pickers. Emits the playback
-signals RoomPlayer maps upward; stream and caption choices from props or the skin menu converge
-through the player store. */
+/* Video.js v10 wrapper: the default video preset, video-player around our own Vue skin
+(skin/VideoSkin.vue, pixel-identical to the packaged video-skin), with hlsjs-video for HLS and a
+native video element for progressive sources. The skin already owns the settings menu (quality,
+captions, playback rate), so there are no custom control-bar pickers. Emits the playback signals
+RoomPlayer maps upward; stream and caption choices from props or the skin menu converge through the
+player store. */
 <script setup lang="ts">
   import '@videojs/html/media/hlsjs-video'
   import '@videojs/html/video/player'
-  import '@videojs/html/video/skin'
   import { selectQuality, selectTextTrack, type VideoPlayerStore } from '@videojs/html'
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import type { CaptionChoice, StreamChoice } from '../../../player/media-choices'
   import { heightForStreamId } from '../../../player/videojs-choices'
+  import CustomVideoSkin from '../skin/VideoSkin.vue'
   import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls'
   import { isHlsMime, sourceForLoaded } from './video-source'
 
@@ -351,7 +352,7 @@ through the player store. */
 <template>
   <div class="h-full w-full bg-black">
     <video-player ref="playerRef" class="block h-full w-full">
-      <video-skin class="block h-full w-full">
+      <custom-video-skin class="block h-full w-full">
         <component
           :is="isHlsMedia ? 'hlsjs-video' : 'video'"
           ref="mediaRef"
@@ -381,7 +382,7 @@ through the player store. */
             :src="track.src"
           >
         </component>
-      </video-skin>
+      </custom-video-skin>
     </video-player>
   </div>
 </template>
