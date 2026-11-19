@@ -11,7 +11,6 @@ the useLocalShare controller prop.
     FileUpIcon,
     GripVerticalIcon,
     LoaderCircleIcon,
-    PencilIcon,
     PlayIcon,
     PlusIcon,
     RotateCcwIcon,
@@ -27,11 +26,6 @@ the useLocalShare controller prop.
   import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist'
   import PlaylistImportInline from './PlaylistImportInline.vue'
 
-  const { dragFrom, dropAt, onDragStart, onDragOver, onDrop, onDragEnd } = usePlaylistDrag(
-    () => props.canMutate,
-    (from, to) => props.controller.moveItem(from, to),
-  )
-
   const props = defineProps<{
     items: PlaylistSnapshotItem[]
     canMutate: boolean
@@ -40,9 +34,15 @@ the useLocalShare controller prop.
     share?: LocalShareController | null
   }>()
 
+  const { rows, dragId, hoverId, canDrag, onDragStart, onDragOver, onDrop, onDragEnd } =
+    usePlaylistDrag<PlaylistSnapshotItem>({
+      canMutate: () => props.canMutate,
+      items: () => props.items,
+      currentIndex: () => props.currentIndex,
+      moveItem: (from, to) => props.controller.moveItem(from, to),
+    })
+
   const addUrl = ref('')
-  const editingId = ref<string | null>(null)
-  const draftName = ref('')
   const copiedId = ref<string | null>(null)
 
   const shareBusy = computed(() => props.share?.sharing.value ?? false)
@@ -93,22 +93,6 @@ the useLocalShare controller prop.
 
   function onRegrant(): void {
     void props.share?.regrantAccess()
-  }
-
-  function startRename(item: PlaylistSnapshotItem): void {
-    editingId.value = item.id
-    draftName.value = item.name
-  }
-
-  function cancelRename(): void {
-    editingId.value = null
-    draftName.value = ''
-  }
-
-  function saveRename(itemId: string): void {
-    if (props.controller.renameItem(itemId, draftName.value)) {
-      cancelRename()
-    }
   }
 
   function displayUrl(item: PlaylistSnapshotItem): string {
@@ -237,24 +221,21 @@ the useLocalShare controller prop.
     </p>
     <ul v-if="props.items.length > 0" class="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
       <li
-        v-for="(item, index) in props.items"
+        v-for="{ item, index } in rows"
         :key="item.id"
         class="flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
         :class="[
           index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : '',
-          dropAt === index && dragFrom !== null && dragFrom !== index ? 'border-primary' : '',
+          canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
+          hoverId === item.id && dragId !== null && dragId !== item.id ? 'border-primary' : '',
         ]"
-        :draggable="props.canMutate"
-        @dragstart="onDragStart($event, index)"
-        @dragover="onDragOver($event, index)"
-        @drop="onDrop($event, index)"
+        :draggable="canDrag(index)"
+        @dragstart="onDragStart($event, item.id)"
+        @dragover="onDragOver($event, item.id)"
+        @drop="onDrop"
         @dragend="onDragEnd"
       >
-        <grip-vertical-icon
-          class="mt-1 size-4 shrink-0 text-muted-foreground"
-          :class="props.canMutate ? 'cursor-grab active:cursor-grabbing' : ''"
-          aria-hidden="true"
-        />
+        <grip-vertical-icon class="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <img
           v-if="thumbnailFor(item.sourceUrl)"
           :src="thumbnailFor(item.sourceUrl) ?? undefined"
@@ -328,29 +309,6 @@ the useLocalShare controller prop.
             />
             {{ statusLabel(item) }}
           </p>
-          <form
-            v-if="props.canMutate && editingId === item.id"
-            class="mt-1.5 flex gap-1.5"
-            @submit.prevent="saveRename(item.id)"
-          >
-            <u-input
-              v-model="draftName"
-              class="h-7 min-w-0 flex-1 text-sm"
-              type="text"
-              aria-label="new name"
-            />
-            <u-button class="h-7 px-2 text-xs" type="submit" size="sm">Save</u-button>
-            <u-button
-              class="h-7 px-2 text-xs"
-              type="button"
-              color="neutral"
-              variant="subtle"
-              size="sm"
-              @click="cancelRename"
-            >
-              Cancel
-            </u-button>
-          </form>
         </div>
         <div v-if="props.canMutate" class="flex shrink-0 flex-col gap-0.5">
           <u-button
@@ -365,18 +323,6 @@ the useLocalShare controller prop.
             @click="props.controller.retryItem(item.id)"
           >
             <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
-          </u-button>
-          <u-button
-            class="size-6 text-muted-foreground hover:text-foreground"
-            type="button"
-            color="neutral"
-            variant="ghost"
-            square
-            aria-label="rename"
-            title="Rename"
-            @click="startRename(item)"
-          >
-            <pencil-icon class="size-3.5" aria-hidden="true" />
           </u-button>
           <u-button
             class="size-6"
