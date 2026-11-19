@@ -19,12 +19,12 @@ use serde::Deserialize;
 use serde_json::json;
 use tower_sessions::Session;
 
-use crate::auth::accounts::AccountStore;
 use crate::auth::caller;
 use crate::realtime::admission::Caller;
 use crate::realtime::delete::{self, DeleteError};
 use crate::realtime::delete_store::DeleteStore;
 use crate::realtime::dispatch::s2c::room_deleted_event;
+use crate::storage::AccountRepo;
 use crate::store::Store;
 use crate::ws::{FanoutEvent, WsState};
 
@@ -102,7 +102,7 @@ pub async fn delete_room_handler<S, A>(
 ) -> Response
 where
     S: DeleteStore + Clone + Send + Sync + 'static,
-    A: AccountStore + Clone + Send + Sync + 'static,
+    A: AccountRepo + Clone + Send + Sync + 'static,
 {
     let saved = match state.rooms.load_state(&room_id).await {
         Ok(Some(saved)) => saved,
@@ -156,7 +156,7 @@ where
 pub fn router<S, A>(state: RoomsState<S, A>) -> Router
 where
     S: DeleteStore + Clone + Send + Sync + 'static,
-    A: AccountStore + Clone + Send + Sync + 'static,
+    A: AccountRepo + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/rooms/{id}", delete(delete_room_handler::<S, A>))

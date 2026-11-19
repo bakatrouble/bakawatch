@@ -29,6 +29,7 @@ use tower_sessions::{Session, SessionStore};
 use super::admin_store::{AdminBackend, audit_entry, revoke_all_sessions};
 use crate::auth::accounts::StoredAccount;
 use crate::auth::caller;
+use crate::storage::{AccountRepo, AuditLog};
 
 /// Default page size for `GET /api/admin/users` (§2.2).
 pub const ADMIN_LIST_DEFAULT_LIMIT: u64 = 50;
@@ -114,7 +115,7 @@ pub(crate) fn internal_error() -> Response {
 /// The acting admin's uid, or the `401`/`403` response. A disabled account
 /// (or a missing row) resolves to anonymous, hence `401` like an absent
 /// session; a live non-admin account gets `403`.
-pub(crate) async fn require_admin<A: AdminBackend>(
+pub(crate) async fn require_admin<A: AdminBackend + AccountRepo>(
     backend: &A,
     session: &Session,
 ) -> Result<String, Box<Response>> {
@@ -176,7 +177,7 @@ pub async fn list_users<A, T>(
     Query(query): Query<ListQuery>,
 ) -> Response
 where
-    A: AdminBackend + Clone + Send + Sync + 'static,
+    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     if let Err(response) = require_admin(&state.backend, &session).await {
@@ -222,7 +223,7 @@ pub async fn patch_user<A, T>(
     Json(body): Json<PatchUser>,
 ) -> Response
 where
-    A: AdminBackend + Clone + Send + Sync + 'static,
+    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     let actor = match require_admin(&state.backend, &session).await {
@@ -266,11 +267,12 @@ where
         {
             return internal_error();
         }
-        if state
-            .backend
-            .append_audit(&audit_entry(&actor, "admin.set_role", &target.uid))
-            .await
-            .is_err()
+        if AuditLog::append_audit(
+            &state.backend,
+            &audit_entry(&actor, "admin.set_role", &target.uid),
+        )
+        .await
+        .is_err()
         {
             return internal_error();
         }
@@ -279,17 +281,15 @@ where
     if let Some(disabled) = body.disabled
         && disabled != target.disabled
     {
-        if state
-            .backend
-            .set_disabled(&target.uid, disabled)
+        if AdminBackend::set_disabled(&state.backend, &target.uid, disabled)
             .await
             .is_err()
         {
             return internal_error();
         }
-        if state
-            .backend
-            .append_audit(&audit_entry(
+        if AuditLog::append_audit(
+            &state.backend,
+            &audit_entry(
                 &actor,
                 if disabled {
                     "admin.disable"
@@ -297,9 +297,10 @@ where
                     "admin.enable"
                 },
                 &target.uid,
-            ))
-            .await
-            .is_err()
+            ),
+        )
+        .await
+        .is_err()
         {
             return internal_error();
         }
@@ -327,7 +328,7 @@ where
 /// the [`session_layer`](crate::auth::sessions::session_layer) middleware.
 pub fn router<A, T>(state: AdminState<A, T>) -> Router
 where
-    A: AdminBackend + Clone + Send + Sync + 'static,
+    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()

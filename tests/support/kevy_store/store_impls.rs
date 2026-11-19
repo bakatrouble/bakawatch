@@ -187,3 +187,154 @@ impl PreviewStore for KevyStore {
         Ok(self.get(key))
     }
 }
+
+/// SYNC-162 repositories over the same commands and scripts: the shared
+/// contract suite runs against this backend.
+impl bakasync::storage::AccountRepo for KevyStore {
+    type Error = String;
+    async fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<bakasync::auth::accounts::RegisterOutcome, String> {
+        register_account(self, username, password_hash).await
+    }
+    async fn find_by_username(
+        &self,
+        username: &str,
+    ) -> Result<Option<StoredAccount>, String> {
+        find_account_by_name(self, username).await
+    }
+    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, String> {
+        self.account_row(uid)
+    }
+    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), String> {
+        self.hset(
+            &keys::user(uid),
+            "disabled",
+            if disabled { "true" } else { "false" },
+        );
+        Ok(())
+    }
+    async fn password_hash(&self, uid: &str) -> Result<Option<String>, String> {
+        Ok(self.account_row(uid)?.map(|row| row.password_hash))
+    }
+    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), String> {
+        self.hset(&keys::user(uid), "password_hash", hash);
+        Ok(())
+    }
+}
+
+impl bakasync::storage::IdentityRepo for KevyStore {
+    type Error = String;
+    async fn find_identity(
+        &self,
+        provider: &str,
+        sub: &str,
+    ) -> Result<Option<String>, String> {
+        OidcStore::lookup_identity(self, provider, sub).await
+    }
+    async fn link_identity(
+        &self,
+        provider: &str,
+        sub: &str,
+        uid: &str,
+    ) -> Result<bakasync::auth::oidc_link::LinkOutcome, String> {
+        OidcLinkStore::link_identity(self, provider, sub, uid).await
+    }
+    async fn unlink_identity(
+        &self,
+        provider: &str,
+        uid: &str,
+    ) -> Result<bakasync::auth::oidc_link::UnlinkOutcome, String> {
+        OidcLinkStore::unlink_identity(self, provider, uid).await
+    }
+    async fn list_identities(&self, uid: &str) -> Result<Vec<String>, String> {
+        OidcStore::load_identities(self, uid).await
+    }
+}
+
+impl bakasync::storage::RoomRegistry for KevyStore {
+    type Error = String;
+    async fn register_room(
+        &self,
+        reg: bakasync::storage::RoomRegistration<'_>,
+    ) -> Result<Option<RoomState>, String> {
+        // Same shape as the Valkey claim: normalized slug, state JSON,
+        // `room:index`, and the owner's `user:{uid}:rooms` member.
+        let slug = reg.slug.trim().to_lowercase();
+        if slug.is_empty() || slug.len() > 128 {
+            return Ok(None);
+        }
+        if self.has_key(&keys::room_state(&slug)) {
+            return Ok(None);
+        }
+        let mut state =
+            bakasync::realtime::state::create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
+        state.permanent = reg.permanent;
+        state.display_name = reg.display_name.map(str::to_owned);
+        self.set(
+            &keys::room_state(&slug),
+            &serde_json::to_string(&state).map_err(|err| err.to_string())?,
+        );
+        self.sadd(keys::room_index(), &slug);
+        if reg.owner_kind == OwnerKind::User {
+            self.sadd(&keys::user_rooms(reg.owner_id), &slug);
+        }
+        Ok(Some(state))
+    }
+    async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, String> {
+        Ok(match self.get(&keys::room_state(slug)) {
+            None => None,
+            Some(json) => Some(serde_json::from_str(&json).map_err(|_| "corrupt room state")?),
+        })
+    }
+    async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, String> {
+        let ids = self.set_members(&keys::user_rooms(uid));
+        Ok(ids
+            .iter()
+            .filter_map(|id| self.read_state("my rooms", id))
+            .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
+            .collect())
+    }
+    async fn remove_room(&self, room_id: &str) -> Result<(), String> {
+        let owner = self
+            .get(&keys::room_state(room_id))
+            .and_then(|json| serde_json::from_str::<RoomState>(&json).ok())
+            .filter(|state| state.owner_kind == OwnerKind::User)
+            .map(|state| state.owner_id);
+        self.srem(keys::room_index(), room_id);
+        if let Some(uid) = owner {
+            self.srem(&keys::user_rooms(&uid), room_id);
+        }
+        self.del(&keys::room_state(room_id));
+        Ok(())
+    }
+    async fn sweep_candidates(&self, empty_older_than_ms: i64) -> Result<Vec<RoomState>, String> {
+        let ids = self.set_members(keys::room_index());
+        Ok(ids
+            .iter()
+            .filter_map(|id| self.read_state("sweep", id))
+            .filter(|state| {
+                state
+                    .empty_since_ms
+                    .is_some_and(|since| since <= empty_older_than_ms)
+            })
+            .collect())
+    }
+}
+
+impl bakasync::storage::AuditLog for KevyStore {
+    type Error = String;
+    async fn append_audit(&self, entry_json: &str) -> Result<(), String> {
+        AdminBackend::append_audit(self, entry_json).await
+    }
+    async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, String> {
+        let entries = self.audit_entries();
+        Ok(entries
+            .into_iter()
+            .skip(offset)
+            .take(limit)
+            .collect())
+    }
+}

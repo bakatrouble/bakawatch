@@ -19,6 +19,7 @@ use tower_sessions::Session;
 use crate::auth::caller;
 use crate::auth::oidc_identity::OidcStore;
 use crate::config::ServeConfig;
+use crate::storage::AccountRepo;
 use crate::store::Store;
 
 /// The logged-in user block of the response.
@@ -92,7 +93,7 @@ impl<S> MeState<S> {
 )]
 pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> (StatusCode, Json<Value>)
 where
-    S: OidcStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
 {
     let account = match caller::session_account(&state.accounts, &session).await {
         Ok(account) => account,
@@ -148,7 +149,7 @@ where
 /// [`session_layer`](crate::auth::sessions::session_layer) middleware.
 pub fn router<S>(state: MeState<S>) -> Router
 where
-    S: OidcStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/me", get(me::<S>))

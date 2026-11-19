@@ -39,6 +39,7 @@ use super::oidc_provider::{
 };
 use super::routes::AuthUser;
 use super::sessions::login_session;
+use crate::storage::{AccountRepo, IdentityRepo};
 use crate::store::Store;
 
 /// Shared handler state: the account/identity backend plus OIDC config.
@@ -197,7 +198,7 @@ pub async fn callback<S>(
     Query(query): Query<CallbackQuery>,
 ) -> OidcResponse
 where
-    S: OidcLinkStore + Clone + Send + Sync + 'static,
+    S: OidcStore + OidcLinkStore + AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
 {
     if !state.config.enabled {
         return oidc_missing();
@@ -314,7 +315,7 @@ where
 /// routes answer 404 themselves when OIDC is disabled.
 pub fn router<S>(state: OidcState<S>) -> Router
 where
-    S: OidcLinkStore + Clone + Send + Sync + 'static,
+    S: OidcStore + OidcLinkStore + AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/auth/oidc/login", get(login::<S>))

@@ -18,12 +18,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tower_sessions::Session;
 
-use super::accounts::{self, AccountStore, RegisterOutcome};
+use super::accounts::{self, RegisterOutcome};
 use super::local;
 use super::sessions;
 use crate::config::ServeConfig;
 use crate::ratelimit::throttle::{self, ThrottleStore};
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
+use crate::storage::AccountRepo;
 use crate::store::Store;
 
 /// Shared `invalid username or password` error code: identical for unknown
@@ -165,7 +166,7 @@ pub async fn register<S>(
     Json(body): Json<RegisterRequest>,
 ) -> AuthResponse
 where
-    S: AccountStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + Clone + Send + Sync + 'static,
 {
     if !state.config.local_auth_enabled {
         return err(
@@ -189,7 +190,7 @@ where
         Ok(hash) => hash,
         Err(_) => return internal_error(),
     };
-    let outcome = match accounts::register_account(&state.accounts, &body.username, &hash).await {
+    let outcome = match state.accounts.create_account(&body.username, &hash).await {
         Ok(outcome) => outcome,
         Err(_) => return internal_error(),
     };
@@ -241,7 +242,7 @@ pub async fn login<S>(
     Json(body): Json<LoginRequest>,
 ) -> AuthResponse
 where
-    S: AccountStore + ThrottleStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,
 {
     if !state.config.local_auth_enabled {
         return err(
@@ -277,7 +278,7 @@ where
         }
         Ok(_) => {}
     }
-    let account = match accounts::find_account_by_name(&state.accounts, &body.username).await {
+    let account = match state.accounts.find_by_username(&body.username).await {
         Err(_) => return internal_error(),
         Ok(None) => {
             record_failure(&state.accounts, &ip, &body.username).await;
@@ -341,7 +342,7 @@ where
 )]
 pub async fn logout<S>(State(state): State<AuthState<S>>, session: Session) -> AuthResponse
 where
-    S: AccountStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + Clone + Send + Sync + 'static,
 {
     if !state.config.local_auth_enabled {
         return err(
@@ -376,7 +377,7 @@ async fn record_failure<S: ThrottleStore>(store: &S, ip: &str, username: &str) {
 /// app in the [`session_layer`](sessions::session_layer) middleware.
 pub fn router<S>(state: AuthState<S>) -> Router
 where
-    S: AccountStore + ThrottleStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/auth/register", post(register::<S>))

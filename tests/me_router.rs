@@ -12,6 +12,7 @@ use bakasync::auth::accounts::{RegisterOutcome, register_account};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync::routes::admin_store::AdminBackend;
 use bakasync::routes::me::{MeConfig, MeState, router};
+use bakasync::storage::AccountRepo;
 
 mod support;
 
@@ -182,6 +183,56 @@ impl bakasync::auth::oidc_identity::OidcStore for FailStore {
     }
 
     async fn load_identities(&self, _uid: &str) -> Result<Vec<String>, String> {
+        Err("down".to_owned())
+    }
+}
+
+/// SYNC-162 repository over the same failing backend: the session-lookup
+/// path fails closed through the repository trait.
+impl AccountRepo for FailStore {
+    type Error = String;
+
+    async fn create_account(
+        &self,
+        _username: &str,
+        _password_hash: &str,
+    ) -> Result<bakasync::auth::accounts::RegisterOutcome, String> {
+        Err("down".to_owned())
+    }
+
+    async fn find_by_username(
+        &self,
+        _username: &str,
+    ) -> Result<Option<bakasync::auth::accounts::StoredAccount>, String> {
+        Err("down".to_owned())
+    }
+
+    async fn find_by_uid(
+        &self,
+        uid: &str,
+    ) -> Result<Option<bakasync::auth::accounts::StoredAccount>, String> {
+        match self.0 {
+            FailMode::SessionLookup => Err("down".to_owned()),
+            FailMode::Identities => Ok(Some(bakasync::auth::accounts::StoredAccount {
+                uid: uid.to_owned(),
+                username: "Zed".to_owned(),
+                password_hash: "hash".to_owned(),
+                site_role: "user".to_owned(),
+                disabled: false,
+                created_at: "1".to_owned(),
+            })),
+        }
+    }
+
+    async fn set_disabled(&self, _uid: &str, _disabled: bool) -> Result<(), String> {
+        Err("down".to_owned())
+    }
+
+    async fn password_hash(&self, _uid: &str) -> Result<Option<String>, String> {
+        Err("down".to_owned())
+    }
+
+    async fn set_password_hash(&self, _uid: &str, _hash: &str) -> Result<(), String> {
         Err("down".to_owned())
     }
 }

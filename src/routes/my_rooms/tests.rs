@@ -7,6 +7,7 @@ use super::*;
 use crate::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
 };
+use crate::routes::admin_store::AdminBackend;
 
 use crate::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use crate::auth::sessions::{login_session, test_session};
@@ -134,6 +135,141 @@ impl AdminBackend for FakeMyRoomsBackend {
             .iter()
             .filter_map(|id| rooms.get(id))
             .filter(is_owned)
+            .cloned()
+            .collect())
+    }
+}
+
+/// SYNC-162 repositories: the account rows delegate to the in-process
+/// test backend, the rooms to the fake maps above.
+impl crate::storage::AccountRepo for FakeMyRoomsBackend {
+    type Error = String;
+
+    async fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<RegisterOutcome, Self::Error> {
+        register_account(self, username, password_hash).await
+    }
+
+    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        crate::auth::accounts::find_account_by_name(self, username).await
+    }
+
+    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        self.accounts.load_account(uid).await
+    }
+
+    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
+        AdminBackend::set_disabled(&self.accounts, uid, disabled).await
+    }
+
+    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
+        Ok(self
+            .accounts
+            .load_account(uid)
+            .await?
+            .map(|row| row.password_hash))
+    }
+
+    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
+        self.accounts
+            .hset(&crate::store::keys::user(uid), "password_hash", hash);
+        Ok(())
+    }
+}
+
+impl crate::storage::RoomRegistry for FakeMyRoomsBackend {
+    type Error = String;
+
+    async fn register_room(
+        &self,
+        reg: crate::storage::RoomRegistration<'_>,
+    ) -> Result<Option<crate::realtime::state::RoomState>, Self::Error> {
+        let slug = reg.slug.trim().to_lowercase();
+        if slug.is_empty() || slug.len() > 128 {
+            return Ok(None);
+        }
+        let mut rooms = self.rooms.lock().expect("fake rooms lock");
+        if rooms.contains_key(&slug) {
+            return Ok(None);
+        }
+        let mut state = crate::realtime::state::create_room_state(
+            &slug,
+            reg.owner_id,
+            reg.owner_kind,
+            reg.now_ms,
+        );
+        state.permanent = reg.permanent;
+        state.display_name = reg.display_name.map(str::to_owned);
+        rooms.insert(slug.clone(), state.clone());
+        drop(rooms);
+        if reg.owner_kind == crate::realtime::state::OwnerKind::User {
+            self.owner_rooms
+                .lock()
+                .expect("fake owner index lock")
+                .entry(reg.owner_id.to_owned())
+                .or_default()
+                .insert(slug);
+        }
+        Ok(Some(state))
+    }
+
+    async fn find_room(
+        &self,
+        slug: &str,
+    ) -> Result<Option<crate::realtime::state::RoomState>, Self::Error> {
+        Ok(self
+            .rooms
+            .lock()
+            .expect("fake rooms lock")
+            .get(slug)
+            .cloned())
+    }
+
+    async fn list_owned_rooms(
+        &self,
+        uid: &str,
+    ) -> Result<Vec<crate::realtime::state::RoomState>, Self::Error> {
+        AdminBackend::list_owned_room_states(self, uid).await
+    }
+
+    async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
+        let owner = self
+            .rooms
+            .lock()
+            .expect("fake rooms lock")
+            .get(room_id)
+            .filter(|state| state.owner_kind == crate::realtime::state::OwnerKind::User)
+            .map(|state| state.owner_id.clone());
+        self.rooms.lock().expect("fake rooms lock").remove(room_id);
+        if let Some(uid) = owner
+            && let Some(set) = self
+                .owner_rooms
+                .lock()
+                .expect("fake owner index lock")
+                .get_mut(&uid)
+        {
+            set.remove(room_id);
+        }
+        Ok(())
+    }
+
+    async fn sweep_candidates(
+        &self,
+        empty_older_than_ms: i64,
+    ) -> Result<Vec<crate::realtime::state::RoomState>, Self::Error> {
+        Ok(self
+            .rooms
+            .lock()
+            .expect("fake rooms lock")
+            .values()
+            .filter(|state| {
+                state
+                    .empty_since_ms
+                    .is_some_and(|since| since <= empty_older_than_ms)
+            })
             .cloned()
             .collect())
     }

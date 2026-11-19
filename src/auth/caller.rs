@@ -20,9 +20,10 @@
 mod kevy_store;
 use tower_sessions::Session;
 
-use super::accounts::{AccountStore, StoredAccount};
+use super::accounts::StoredAccount;
 use super::sessions::session_user;
 use crate::realtime::admission::{Caller, SiteRole};
+use crate::storage::AccountRepo;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
 /// to `User`: the admin role is only ever written as `"admin"` (§2.10).
@@ -68,20 +69,20 @@ pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<Stri
 /// The session's account row, or `None` for anonymous sessions (no uid,
 /// unknown uid, disabled account). Store errors propagate so callers can
 /// fail closed instead of silently downgrading.
-pub async fn session_account<S: AccountStore>(
+pub async fn session_account<S: AccountRepo>(
     accounts: &S,
     session: &Session,
 ) -> Result<Option<StoredAccount>, S::Error> {
     let Some(uid) = session_user(session).await else {
         return Ok(None);
     };
-    let account = accounts.load_account(&uid).await?;
+    let account = accounts.find_by_uid(&uid).await?;
     Ok(account.filter(|row| !row.disabled))
 }
 
 /// The session's account [`Caller`], or `None` for anonymous sessions
 /// (see [`session_account`]).
-pub async fn session_caller<S: AccountStore>(
+pub async fn session_caller<S: AccountRepo>(
     accounts: &S,
     session: &Session,
 ) -> Result<Option<Caller>, S::Error> {
@@ -96,7 +97,7 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
-    use crate::auth::accounts::{RegisterOutcome, register_account};
+    use crate::auth::accounts::{AccountStore, RegisterOutcome, register_account};
     use crate::routes::admin_store::AdminBackend;
 
     use crate::auth::sessions::{login_session, test_session};

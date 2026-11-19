@@ -26,6 +26,7 @@ use bakasync::auth::routes::{AuthConfig, AuthState, ClientIp, LoginRequest, logi
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync::routes::admin::{AdminState, router};
 use bakasync::routes::admin_store::AdminBackend;
+use bakasync::storage::{AccountRepo, AuditLog};
 use support::kevy_store::KevyStore;
 
 /// Fake admin backend: [`KevyStore`] rows, a recorded `audit:admin`
@@ -144,6 +145,66 @@ impl AdminBackend for Backend {
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
         self.audit.lock().unwrap().push(entry_json.to_owned());
         Ok(())
+    }
+}
+
+/// SYNC-162 repositories over the same wrapper: account rows delegate to
+/// the in-process backend, the audit list goes to the recorded list.
+impl AccountRepo for Backend {
+    type Error = String;
+
+    async fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<RegisterOutcome, Self::Error> {
+        match register_account(&self.accounts, username, password_hash).await? {
+            RegisterOutcome::Created { uid } => {
+                self.uids.lock().unwrap().push(uid.clone());
+                Ok(RegisterOutcome::Created { uid })
+            }
+            RegisterOutcome::NameTaken => Ok(RegisterOutcome::NameTaken),
+        }
+    }
+
+    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        self.accounts.find_by_username(username).await
+    }
+
+    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        self.accounts.find_by_uid(uid).await
+    }
+
+    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
+        AdminBackend::set_disabled(&self.accounts, uid, disabled).await
+    }
+
+    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
+        self.accounts.password_hash(uid).await
+    }
+
+    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
+        AccountRepo::set_password_hash(&self.accounts, uid, hash).await
+    }
+}
+
+impl AuditLog for Backend {
+    type Error = String;
+
+    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
+        AdminBackend::append_audit(self, entry_json).await
+    }
+
+    async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
+        Ok(self
+            .audit
+            .lock()
+            .unwrap()
+            .iter()
+            .skip(offset)
+            .take(limit)
+            .cloned()
+            .collect())
     }
 }
 

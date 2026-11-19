@@ -25,6 +25,7 @@ use super::local;
 use super::routes::AuthConfig;
 use super::sessions::user_sessions_key;
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
+use crate::storage::AccountRepo;
 use crate::store::{Store, keys};
 
 /// `POST /api/account/password` request body (camelCase, §2.10).
@@ -162,7 +163,7 @@ pub async fn change_password<A, T>(
     Json(body): Json<PasswordRequest>,
 ) -> Response
 where
-    A: PasswordStore + Clone + Send + Sync + 'static,
+    A: AccountRepo + PasswordStore + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     if !state.config.local_auth_enabled {
@@ -219,9 +220,7 @@ where
         Ok(hash) => hash,
         Err(_) => return internal_error(),
     };
-    if state
-        .backend
-        .set_password_hash(&account.uid, &hash)
+    if PasswordStore::set_password_hash(&state.backend, &account.uid, &hash)
         .await
         .is_err()
     {
@@ -276,7 +275,7 @@ where
 /// [`session_layer`](super::sessions::session_layer) middleware.
 pub fn router<A, T>(state: PasswordState<A, T>) -> Router
 where
-    A: PasswordStore + Clone + Send + Sync + 'static,
+    A: AccountRepo + PasswordStore + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()

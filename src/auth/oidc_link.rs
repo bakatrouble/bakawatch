@@ -17,6 +17,7 @@ use super::oidc_identity::{OIDC_IDENTITY_MEMBER, OIDC_PROVIDER, OidcStore};
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
 use super::routes::AuthUser;
 use super::sessions::session_user;
+use crate::storage::{AccountRepo, IdentityRepo};
 use crate::store::{Store, keys};
 
 /// Session key for the pending link target. Consumed one-time by the
@@ -179,7 +180,7 @@ pub async fn link_callback<S>(
     sub: &str,
 ) -> OidcResponse
 where
-    S: OidcLinkStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
 {
     // The session must still belong to the link target: a mid-flow logout
     // must not attach the identity to a stale uid.
@@ -190,7 +191,7 @@ where
             "session changed during linking; start again",
         );
     }
-    let account = match state.accounts.load_account(link_uid).await {
+    let account = match state.accounts.find_by_uid(link_uid).await {
         Err(_) => return internal_error(),
         Ok(None) => return unauthenticated(),
         Ok(Some(row)) => row,
@@ -241,7 +242,7 @@ where
 )]
 pub async fn link<S>(State(state): State<OidcState<S>>, session: Session) -> Response
 where
-    S: OidcLinkStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
 {
     if !state.config.enabled {
         return oidc_missing().into_response();
@@ -287,7 +288,7 @@ pub async fn unlink<S>(
     body: Option<Json<ProviderSelect>>,
 ) -> OidcResponse
 where
-    S: OidcLinkStore + Clone + Send + Sync + 'static,
+    S: AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
 {
     if !state.config.enabled {
         return oidc_missing();
@@ -308,7 +309,7 @@ where
         Ok(None) => return unauthenticated(),
         Ok(Some(row)) => row,
     };
-    let identities = match state.accounts.load_identities(&account.uid).await {
+    let identities = match state.accounts.list_identities(&account.uid).await {
         Err(_) => return internal_error(),
         Ok(members) => members,
     };

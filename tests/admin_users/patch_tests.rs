@@ -152,10 +152,14 @@ async fn live_valkey_admin_list_and_disable() {
     };
     let rows = store.list_accounts().await.expect("list");
     assert!(rows.iter().any(|row| row.uid == uid));
-    store.set_disabled(&uid, true).await.expect("disable");
+    AdminBackend::set_disabled(&store, &uid, true)
+        .await
+        .expect("disable");
     let row = store.load_account(&uid).await.expect("load").unwrap();
     assert!(row.disabled);
-    store.set_disabled(&uid, false).await.expect("enable");
+    AdminBackend::set_disabled(&store, &uid, false)
+        .await
+        .expect("enable");
     // Cleanup: remove the name claim and the row.
     let name_key = bakasync::store::keys::user_name(&name);
     let user_key = bakasync::store::keys::user(&uid);

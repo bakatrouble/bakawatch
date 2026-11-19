@@ -22,9 +22,9 @@ use serde_json::json;
 use tower_sessions::Session;
 
 use super::admin::{err, internal_error};
-use super::admin_store::AdminBackend;
 use crate::auth::caller;
 use crate::realtime::state::OwnerKind;
+use crate::storage::{AccountRepo, RoomRegistry};
 use crate::store::Store;
 
 /// Maximum rows returned by `GET /api/me/rooms`.
@@ -95,7 +95,7 @@ impl<S> MyRoomsState<S> {
 )]
 pub async fn list_my_rooms<S>(State(state): State<MyRoomsState<S>>, session: Session) -> Response
 where
-    S: AdminBackend + Clone + Send + Sync + 'static,
+    S: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
 {
     let account = match caller::session_account(&state.backend, &session).await {
         Ok(Some(row)) => row,
@@ -108,11 +108,11 @@ where
         }
         Err(_) => return internal_error(),
     };
-    let states = match state.backend.list_owned_room_states(&account.uid).await {
+    let states = match state.backend.list_owned_rooms(&account.uid).await {
         Ok(states) => states,
         Err(_) => return internal_error(),
     };
-    // `list_owned_room_states` already returns only this account's
+    // `list_owned_rooms` already returns only this account's
     // user-owned rooms; the filter re-asserts the contract below.
     let mut rows: Vec<MyRoomRow> = states
         .into_iter()
@@ -142,7 +142,7 @@ where
 /// Route for `GET /api/me/rooms`, mounted under the session layer.
 pub fn router<S>(state: MyRoomsState<S>) -> Router
 where
-    S: AdminBackend + Clone + Send + Sync + 'static,
+    S: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/me/rooms", get(list_my_rooms::<S>))

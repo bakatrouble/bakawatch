@@ -22,6 +22,7 @@ use tower_sessions::SessionStore;
 use super::admin::{ADMIN_LIST_MAX_LIMIT, AdminState, ListQuery, internal_error, require_admin};
 use super::admin_store::AdminBackend;
 use crate::realtime::state::OwnerKind;
+use crate::storage::{AccountRepo, AuditLog};
 
 /// One row of `GET /api/admin/rooms`: the room record projected to the list shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
@@ -59,7 +60,7 @@ pub async fn list_rooms<A, T>(
     Query(query): Query<ListQuery>,
 ) -> Response
 where
-    A: AdminBackend + Clone + Send + Sync + 'static,
+    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     if let Err(response) = require_admin(&state.backend, &session).await {
@@ -95,7 +96,7 @@ where
 /// Route for `GET /api/admin/rooms`, mounted under the session layer.
 pub fn router<A, T>(state: AdminState<A, T>) -> Router
 where
-    A: AdminBackend + Clone + Send + Sync + 'static,
+    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()
@@ -235,6 +236,66 @@ mod tests {
                 }
             }
             Ok(out)
+        }
+    }
+
+    /// SYNC-162 repositories: the account rows delegate to the in-process
+    /// test backend; the audit list is a no-op like the [`AdminBackend`]
+    /// writer above.
+    impl crate::storage::AccountRepo for FakeAdminBackend {
+        type Error = String;
+
+        async fn create_account(
+            &self,
+            username: &str,
+            password_hash: &str,
+        ) -> Result<RegisterOutcome, Self::Error> {
+            register_account(&self.accounts, username, password_hash).await
+        }
+
+        async fn find_by_username(
+            &self,
+            username: &str,
+        ) -> Result<Option<StoredAccount>, Self::Error> {
+            crate::auth::accounts::find_account_by_name(&self.accounts, username).await
+        }
+
+        async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+            self.accounts.load_account(uid).await
+        }
+
+        async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
+            AdminBackend::set_disabled(&self.accounts, uid, disabled).await
+        }
+
+        async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
+            Ok(self
+                .accounts
+                .load_account(uid)
+                .await?
+                .map(|row| row.password_hash))
+        }
+
+        async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
+            self.accounts
+                .hset(&crate::store::keys::user(uid), "password_hash", hash);
+            Ok(())
+        }
+    }
+
+    impl crate::storage::AuditLog for FakeAdminBackend {
+        type Error = String;
+
+        async fn append_audit(&self, _entry_json: &str) -> Result<(), Self::Error> {
+            Ok(())
+        }
+
+        async fn list_audit(
+            &self,
+            _offset: usize,
+            _limit: usize,
+        ) -> Result<Vec<String>, Self::Error> {
+            Ok(Vec::new())
         }
     }
 
