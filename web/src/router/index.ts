@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useSession } from '../composables/useSession'
+import { useAccountDialogStore } from '../stores/account-dialog'
 import { logRouteNavigation } from '../telemetry/events'
 
 export const routes: RouteRecordRaw[] = [
@@ -17,8 +18,26 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/account',
     name: 'account',
-    component: () => import('../pages/Account.vue'),
     meta: { requiresAuth: true },
+    // Entry point only: nothing renders here. The guard opens the
+    // account dialog and replaces the route with the page the user came
+    // from (or '/'), so the URL never sticks on /account. The route is
+    // kept for bookmarks and the OIDC link flow; the server link
+    // callback itself answers JSON and never redirects anywhere.
+    component: { render: () => null },
+    beforeEnter: (to, from) => {
+      useAccountDialogStore().show()
+      const back = from.fullPath
+      if (
+        from.name === undefined ||
+        back === to.path ||
+        back.startsWith('/login') ||
+        back.startsWith('/register')
+      ) {
+        return { path: '/' }
+      }
+      return { path: back }
+    },
   },
   {
     path: '/admin',

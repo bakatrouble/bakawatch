@@ -16,6 +16,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   import { useLogoutMutation } from '../../api/mutations'
   import { useCopiedFlag } from '../../composables/useCopiedFlag'
   import { useSession } from '../../composables/useSession'
+  import { useAccountDialogStore } from '../../stores/account-dialog'
   import { useAuthModalStore } from '../../stores/auth-modal'
   import { useMyRoomsStore } from '../../stores/my-rooms'
   import { useRoomStore } from '../../stores/room'
@@ -33,6 +34,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   const router = useRouter()
   const { session, fetchMe } = useSession()
   const authModal = useAuthModalStore()
+  const accountDialog = useAccountDialogStore()
   const myRooms = useMyRoomsStore()
   const roomStore = useRoomStore()
   // SYNC-150: the display name when set, otherwise the slug.
@@ -43,7 +45,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     [
       {
         label: 'Profile',
-        onSelect: () => void router.push('/account'),
+        onSelect: () => accountDialog.show(),
       },
     ],
     [

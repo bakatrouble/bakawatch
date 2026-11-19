@@ -3,7 +3,9 @@
   import { computed } from 'vue'
   import { useRoute } from 'vue-router'
   import AuthModal from './components/auth/AuthModal.vue'
+  import AccountDialog from './components/dialogs/AccountDialog.vue'
   import MyRoomsDialog from './components/dialogs/MyRoomsDialog.vue'
+  import { useAccountDialogStore } from './stores/account-dialog'
   import { useAuthModalStore } from './stores/auth-modal'
   import { useMyRoomsStore } from './stores/my-rooms'
   import { useSessionStore } from './stores/session'
@@ -12,6 +14,7 @@
   // global shell chrome hides there and stays everywhere else.
   const route = useRoute()
   const authModal = useAuthModalStore()
+  const accountDialog = useAccountDialogStore()
   const sessionStore = useSessionStore()
   const myRooms = useMyRoomsStore()
   const isRoom = computed(() => route.name === 'room')
@@ -68,6 +71,7 @@
         </div>
       </footer>
       <auth-modal />
+      <account-dialog v-model:open="accountDialog.open" />
       <my-rooms-dialog v-model:open="myRooms.open" />
     </div>
   </u-app>
