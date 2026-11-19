@@ -172,6 +172,8 @@ pub fn apply_resolved(
         .insert("mediaStreams".to_owned(), json!(resolved.streams));
     item.extra
         .insert("textTracks".to_owned(), json!(resolved.text_tracks));
+    item.extra
+        .insert("audioTracks".to_owned(), json!(resolved.audio_tracks));
     item.extra.insert(
         "defaultStreamId".to_owned(),
         json!(resolved.default_stream_id),

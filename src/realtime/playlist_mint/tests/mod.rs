@@ -35,6 +35,7 @@ fn relay_media(playable: &str) -> ResolvedMedia {
         streams: Vec::new(),
         default_stream_id: None,
         text_tracks: Vec::<TextTrack>::new(),
+        audio_tracks: Vec::new(),
         is_live: false,
         paired_hls: None,
     }
@@ -204,11 +205,7 @@ async fn paired_hls_mints_only_the_master() {
     let mut media = relay_media("https://cdn.example/master.m3u8");
     media.paired_hls = Some(PairedHls {
         videos: Vec::new(),
-        audio: PairedAudio {
-            id: "a".to_owned(),
-            src: "https://cdn.example/a.m3u8".to_owned(),
-            codec: "mp4a.40.2".to_owned(),
-        },
+        audios: vec![public_audio("https://cdn.example/a.m3u8")],
         master_playlist: "#EXTM3U\n#PAIRED\n".to_owned(),
     });
     let allow = AllowList::empty();
@@ -252,6 +249,8 @@ fn public_audio(src: &str) -> PairedAudio {
         id: "a".to_owned(),
         src: src.to_owned(),
         codec: "mp4a.40.2".to_owned(),
+        language: Some("en".to_owned()),
+        label: "English".to_owned(),
     }
 }
 
@@ -266,7 +265,7 @@ async fn finalized_paired_body(
     media.paired_hls = Some(PairedHls {
         master_playlist: master,
         videos,
-        audio,
+        audios: vec![audio],
     });
     let allow = AllowList::empty();
     finalize_resolve(
@@ -302,7 +301,7 @@ async fn paired_master_children_become_proxy_urls() {
         public_video("v360", 360, "https://cdn.example/v360.m3u8"),
     ];
     let audio = public_audio("https://cdn.example/a.m3u8");
-    let master = build_paired_master(&videos, &audio);
+    let master = build_paired_master(&videos, std::slice::from_ref(&audio));
     let body = finalized_paired_body(&store, master, videos, audio).await;
     assert!(
         !body.contains("https://") && !body.contains("http://"),
@@ -320,7 +319,7 @@ async fn paired_master_private_child_is_dropped_not_leaked() {
     let store = MemoryTokenStore::with_clock(1_000);
     let videos = vec![public_video("v720", 720, "https://cdn.example/v720.m3u8")];
     let audio = public_audio("https://cdn.example/a.m3u8");
-    let mut master = build_paired_master(&videos, &audio);
+    let mut master = build_paired_master(&videos, std::slice::from_ref(&audio));
     master.push_str(
         "#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080\nhttp://192.168.1.20/v1080.m3u8\n",
     );

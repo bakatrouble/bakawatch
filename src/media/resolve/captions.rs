@@ -13,14 +13,17 @@
 //! * non-HTTP(S) or empty track URLs are skipped (unfetchable);
 //! * tracks without a language code are skipped (no dedupe key, no id,
 //!   no default selection);
-//! * the original-language track (video `language`) sorts first and takes
-//!   `isDefault`; otherwise the first track is the default (old behavior);
+//! * the original-language track (video `language`) takes `isDefault`
+//!   (else the first track is the default); order is default first, other
+//!   embedded tracks next, automatic captions last (each bucket in language
+//!   order for determinism);
 //! * no count cap (every usable track is kept); `src` stays the raw upstream URL with
 //!   `needs_mint` set — T20 mints the proxy token, mirroring the T19 relay
 //!   pattern of raw URLs + deferred minting — except YouTube timedtext URLs
 //!   (no CORS headers; browsers refuse them), which the mint layer proxies
 //!   same-origin (see [`is_youtube_timedtext_url`]).
 
+use super::track_order::order_tracks;
 use serde::Serialize;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
@@ -108,7 +111,7 @@ fn is_original_language(track_lang: &str, original: &str) -> bool {
     track.eq_ignore_ascii_case(original.trim()) || base(track) == base(original)
 }
 
-/// Build the capped track list from flattened extractor subtitles
+/// Build the full track list from flattened extractor subtitles
 /// (manual first, then automatic — see `VideoInfo::subtitles`).
 /// `original_language` is the video's own `language`, if reported.
 pub fn build_text_tracks(
@@ -148,28 +151,9 @@ pub fn build_text_tracks(
         }
     }
 
-    // Default-language track first (so it survives the cap), the rest in
-    // language order for determinism.
-    picks.sort_by(|a, b| {
-        let rank = |s: &Subtitle| match original_language {
-            Some(original)
-                if is_original_language(
-                    s.language_code.as_deref().unwrap_or_default(),
-                    original,
-                ) =>
-            {
-                0
-            }
-            _ => 1,
-        };
-        rank(a).cmp(&rank(b)).then_with(|| {
-            a.language_code
-                .as_deref()
-                .unwrap_or_default()
-                .cmp(b.language_code.as_deref().unwrap_or_default())
-        })
-    });
-
+    // Default first, other embedded tracks next, automatic captions last
+    // (each bucket in language order); the default survives even when it
+    // is itself automatic.
     let default_index = original_language
         .and_then(|original| {
             picks.iter().position(|s| {
@@ -177,6 +161,12 @@ pub fn build_text_tracks(
             })
         })
         .unwrap_or(0);
+    let picks = order_tracks(
+        picks,
+        default_index,
+        |s: &Subtitle| s.is_automatic,
+        |s: &Subtitle| s.language_code.as_deref().unwrap_or_default().to_owned(),
+    );
     picks
         .into_iter()
         .enumerate()
@@ -201,7 +191,7 @@ pub fn build_text_tracks(
                     TrackKind::Subtitles
                 },
                 track_type: track.extension.as_str().to_owned(),
-                is_default: index == default_index,
+                is_default: index == 0,
                 needs_mint: true,
             }
         })
@@ -251,6 +241,28 @@ mod tests {
         assert_eq!(tracks[0].language.as_deref(), Some("en"));
         assert!(tracks[0].is_default);
         assert!(!tracks[1].is_default);
+    }
+
+    #[test]
+    fn automatic_captions_sort_after_embedded() {
+        let tracks = build_text_tracks(
+            &[
+                automatic("ar", Extension::Vtt),
+                manual("es", Extension::Vtt),
+                manual("en", Extension::Vtt),
+                automatic("de", Extension::Vtt),
+            ],
+            Some("en"),
+        );
+        let langs: Vec<_> = tracks
+            .iter()
+            .map(|t| t.language.as_deref().unwrap_or_default())
+            .collect();
+        assert_eq!(langs, vec!["en", "es", "ar", "de"]);
+        assert!(tracks[0].is_default);
+        assert_eq!(tracks.iter().filter(|t| t.is_default).count(), 1);
+        assert_eq!(tracks[2].kind, TrackKind::Captions);
+        assert_eq!(tracks[3].kind, TrackKind::Captions);
     }
 
     #[test]

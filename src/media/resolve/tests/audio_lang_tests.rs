@@ -67,15 +67,15 @@ fn real_extract_prefers_english_original_audio() {
     assert_eq!(formats[0].language.as_deref(), Some("ar"));
 
     let paired = super::paired_hls::pick_paired_hls(&formats, 1080, video_language).expect("pairs");
-    assert_ne!(paired.audio.id, "233-0", "dubbed track must not win");
+    assert_ne!(paired.audios[0].id, "233-0", "dubbed track must not win");
     assert!(
-        paired.audio.id.ends_with("-19"),
+        paired.audios[0].id.ends_with("-19"),
         "original itag family, got {}",
-        paired.audio.id
+        paired.audios[0].id
     );
     let chosen = formats
         .iter()
-        .find(|f| f.format_id == paired.audio.id)
+        .find(|f| f.format_id == paired.audios[0].id)
         .expect("chosen audio is a listed format");
     assert_eq!(chosen.language.as_deref(), Some("en-US"));
     assert!(
@@ -102,7 +102,7 @@ fn falls_back_to_first_track_without_language_data() {
         hls_audio("a-second", None, None, false),
     ];
     let paired = super::paired_hls::pick_paired_hls(&formats, 1080, None).expect("pairs");
-    assert_eq!(paired.audio.id, "a-first");
+    assert_eq!(paired.audios[0].id, "a-first");
 }
 
 /// The original wins even when yt-dlp lists a dubbed track first.
@@ -119,7 +119,7 @@ fn original_track_wins_even_when_not_first() {
     assert!(audio_lang_mod::is_original_audio(&original, Some("en-US")));
     let formats = vec![hls_video("v720", 720), dubbed, original];
     let paired = super::paired_hls::pick_paired_hls(&formats, 1080, Some("en-US")).expect("pairs");
-    assert_eq!(paired.audio.id, "a-original");
+    assert_eq!(paired.audios[0].id, "a-original");
 }
 
 /// A `dubbed-auto` track never beats an original, whichever signal marks the
@@ -134,7 +134,7 @@ fn dubbed_auto_never_wins_over_original() {
         hls_audio("a-original", Some("en-US"), Some("English, medium"), false),
     ];
     let paired = super::paired_hls::pick_paired_hls(&by_language, 1080, Some("en-US")).expect("pairs");
-    assert_eq!(paired.audio.id, "a-original");
+    assert_eq!(paired.audios[0].id, "a-original");
 
     // Original visible only through the default flag.
     let by_default = vec![
@@ -143,7 +143,7 @@ fn dubbed_auto_never_wins_over_original() {
         hls_audio("a-original", None, Some("Audio, medium"), true),
     ];
     let paired = super::paired_hls::pick_paired_hls(&by_default, 1080, Some("en-US")).expect("pairs");
-    assert_eq!(paired.audio.id, "a-original");
+    assert_eq!(paired.audios[0].id, "a-original");
 }
 
 /// End to end through the shared resolver: the Fake extractor reports the
@@ -177,5 +177,5 @@ async fn pipeline_prefers_original_paired_audio() {
     .await
     .expect("split AV resolves");
     let paired = resolved.paired_hls.as_ref().expect("paired master");
-    assert_eq!(paired.audio.id, "a-original");
+    assert_eq!(paired.audios[0].id, "a-original");
 }

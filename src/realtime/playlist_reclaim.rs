@@ -238,6 +238,7 @@ mod tests {
             streams: Vec::new(),
             default_stream_id: None,
             text_tracks: Vec::new(),
+            audio_tracks: Vec::new(),
             is_live: false,
             paired_hls: None,
         }

@@ -2,6 +2,7 @@
 <script setup lang="ts">
   import SkinItemTemplate from './SkinItemTemplate'
   import SkinTopControls from './SkinTopControls.vue'
+  import SkinTrackMenu from './SkinTrackMenu.vue'
 
   const CHAPTERS_TEMPLATE = `<div class="media-time-slider-chapter">
 <media-slider-track class="media-slider-track media-time-slider-chapter-track">
@@ -27,28 +28,8 @@
 </media-menu-item-indicator>
 </media-menu-radio-item>
 `
-  const AUDIO_ITEM_TEMPLATE = `<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-`
   const RATE_ITEM_TEMPLATE = `<media-menu-radio-item class="media-menu-radio-item">
 <span data-part="label">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-`
-  const CAPTIONS_ITEM_TEMPLATE = `<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<span data-part="badge" class="media-menu-badge">
 </span>
 <media-menu-item-indicator force-mount class="media-menu-item-indicator">
 <media-icon name="check" class="media-menu-radio-item-icon">
@@ -261,11 +242,7 @@
                 <media-text token="menu.audio">Audio</media-text>
               </media-menu-item>
               <media-menu-separator class="media-menu-separator"> </media-menu-separator>
-              <media-audio-track-radio-group
-                class="media-menu-radio-group flex flex-col gap-[calc(var(--media-spacing)*0.5)]"
-              >
-                <skin-item-template :html="AUDIO_ITEM_TEMPLATE" />
-              </media-audio-track-radio-group>
+              <skin-track-menu kind="audio" />
             </media-menu-content>
             <media-menu-item commandfor="vjs-8B_qQK6x-0-content" class="media-menu-trigger-item">
               <media-icon name="speed" class="media-menu-trigger-item-icon"> </media-icon>
@@ -301,11 +278,7 @@
                 <media-text token="menu.captions">Captions</media-text>
               </media-menu-item>
               <media-menu-separator class="media-menu-separator"> </media-menu-separator>
-              <media-captions-radio-group
-                class="media-menu-radio-group flex flex-col gap-[calc(var(--media-spacing)*0.5)]"
-              >
-                <skin-item-template :html="CAPTIONS_ITEM_TEMPLATE" />
-              </media-captions-radio-group>
+              <skin-track-menu kind="captions" />
             </media-menu-content>
           </media-menu-content>
         </media-menu>

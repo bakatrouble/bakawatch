@@ -14,7 +14,7 @@ export interface StreamChoice {
   adaptive: boolean
 }
 
-// One caption track for an item (server `textTracks` entries, ≤20).
+// One caption track for an item (server `textTracks` entries).
 export interface CaptionChoice {
   id: string
   label: string
@@ -24,9 +24,20 @@ export interface CaptionChoice {
   src: string
 }
 
+// One audio rendition for an item (server `audioTracks` entries, default
+// first; the paired HLS master carries the playable alternates and the
+// player switches them per-viewer without touching room state).
+export interface AudioChoice {
+  id: string
+  label: string
+  language: string | null
+  isDefault: boolean
+}
+
 export interface ItemMediaChoices {
   streams: StreamChoice[]
   captions: CaptionChoice[]
+  audios: AudioChoice[]
   defaultStreamId: string | null
 }
 
@@ -54,7 +65,7 @@ function asId(value: unknown): string | null {
 // yield empty lists so items without resolver output behave as before.
 export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
   const record = asRecord(raw)
-  const empty: ItemMediaChoices = { streams: [], captions: [], defaultStreamId: null }
+  const empty: ItemMediaChoices = { streams: [], captions: [], audios: [], defaultStreamId: null }
   if (!record) {
     return empty
   }
@@ -97,7 +108,35 @@ export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
       })
     }
   }
-  return { streams, captions, defaultStreamId: asId(record.defaultStreamId) }
+  return {
+    streams,
+    captions,
+    audios: parseAudioChoices(record.audioTracks),
+    defaultStreamId: asId(record.defaultStreamId),
+  }
+}
+
+// One snapshot `audioTracks` entry: server order (default first) is kept;
+// unknown shapes are skipped like the caption parser above.
+function parseAudioChoices(raw: unknown): AudioChoice[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+  const audios: AudioChoice[] = []
+  for (const entry of raw) {
+    const item = asRecord(entry)
+    const id = item ? asId(item.id) : null
+    if (!item || !id) {
+      continue
+    }
+    audios.push({
+      id,
+      label: asString(item.label) ?? id,
+      language: asString(item.language),
+      isDefault: item.isDefault === true,
+    })
+  }
+  return audios
 }
 
 // Stored preference for one item. Absent or cleared (`null`) keys stay null;

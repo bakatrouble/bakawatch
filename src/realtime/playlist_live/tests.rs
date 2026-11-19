@@ -64,6 +64,7 @@ fn resolved_media() -> ResolvedMedia {
         streams: Vec::new(),
         default_stream_id: None,
         text_tracks: Vec::<TextTrack>::new(),
+        audio_tracks: Vec::new(),
         is_live: false,
         paired_hls: None,
     }

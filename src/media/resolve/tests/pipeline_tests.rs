@@ -229,7 +229,7 @@ async fn youtube_split_av_resolves_to_paired_master_anchor() {
     // ladder leftover and never the audio-only manifest.
     assert_eq!(resolved.playable_url, paired.videos[0].src);
     assert!(resolved.playable_url.contains("v1080"));
-    assert_ne!(resolved.playable_url, paired.audio.src);
+    assert_ne!(resolved.playable_url, paired.audios[0].src);
     assert_eq!(resolved.default_stream_id.as_deref(), Some("auto"));
     let auto = resolved.streams.first().expect("auto stream");
     assert_eq!(auto.id, "auto");
@@ -238,7 +238,7 @@ async fn youtube_split_av_resolves_to_paired_master_anchor() {
         resolved
             .streams
             .iter()
-            .all(|s| s.src != paired.audio.src),
+            .all(|s| s.src != paired.audios[0].src),
         "audio-only manifest is not selectable"
     );
     assert!(paired.master_playlist.contains("CODECS=\"avc1.640028,mp4a.40.2\""));

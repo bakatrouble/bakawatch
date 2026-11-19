@@ -48,8 +48,8 @@ fn pairs_crate_style_split_av() {
         paired.videos.iter().map(|v| v.height).collect::<Vec<_>>(),
         vec![1080, 144]
     );
-    assert_eq!(paired.audio.id, "a233");
-    assert_eq!(paired.audio.codec, "mp4a.40.2");
+    assert_eq!(paired.audios[0].id, "a233");
+    assert_eq!(paired.audios[0].codec, "mp4a.40.2");
 }
 
 #[test]
@@ -80,6 +80,8 @@ fn master_omits_resolution_without_width() {
         id: "a".to_owned(),
         src: "https://cdn.example/a.m3u8".to_owned(),
         codec: "mp4a.40.2".to_owned(),
+        language: Some("en".to_owned()),
+        label: "English".to_owned(),
     };
     let with_width = PairedVideo {
         id: "v".to_owned(),
@@ -94,9 +96,9 @@ fn master_omits_resolution_without_width() {
         ..with_width.clone()
     };
     assert!(
-        build_paired_master(&[with_width], &audio).contains("RESOLUTION=1280x720")
+        build_paired_master(&[with_width], std::slice::from_ref(&audio)).contains("RESOLUTION=1280x720")
     );
-    assert!(!build_paired_master(&[without_width], &audio).contains("RESOLUTION"));
+    assert!(!build_paired_master(&[without_width], std::slice::from_ref(&audio)).contains("RESOLUTION"));
 }
 
 #[test]

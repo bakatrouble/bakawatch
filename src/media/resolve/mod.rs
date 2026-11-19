@@ -1,26 +1,24 @@
 //! Remote media resolve pipeline (T19, PLAN §2.5).
 //!
-//! Order: SSRF gate → `.ts` progressive reject → Jellyfin/Emby HLS shape →
-//! native YouTube/Vimeo fast path (no yt-dlp unless forced) → yt-dlp extract
-//! (T16) → selectable ladder (capped by [`ladder::PLAYBACK_MAX_HEIGHT`]) →
-//! paired HLS master for split AV → CORS probe → `direct`|`relay` plan.
+//! Order: SSRF gate → `.ts` reject → Jellyfin/Emby HLS shape → native
+//! fast path → yt-dlp extract (T16) → ladder → paired HLS master → probe.
 //!
-//! Relay token minting is T20: relay URLs are returned as source URLs with
-//! `playback_mode: relay`, plus the [`PairedHls`] payload when split AV was
-//! found. Text track `src` URLs stay raw with `needs_mint` set until T20
-//! mints them; background enrichment for native fast-path items is N03
-//! ([`enrich`], gated on `YOUTUBE_CAPTION_ENRICH` from `ServeConfig`).
+//! Relay token minting is T20; native fast-path enrichment is N03
+//! ([`enrich`], `YOUTUBE_CAPTION_ENRICH`).
 
 pub mod audio_lang;
+pub mod audio_tracks;
 pub mod captions;
 pub mod cors_probe;
 pub mod enrich;
 pub mod ladder;
 pub mod paired_hls;
 pub mod stream_plan;
+pub mod track_order;
 
 use serde::Serialize;
 
+pub use self::audio_tracks::AudioTrack;
 pub use self::captions::{TextTrack, TrackKind};
 
 use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
@@ -94,6 +92,9 @@ pub struct ResolvedMedia {
     /// Caption tracks from the extract (no count cap); empty on
     /// the native fast path until N03 enrichment fills them.
     pub text_tracks: Vec<TextTrack>,
+    /// Audio renditions (one per language, default first); empty without
+    /// paired HLS audio. The choice stays per-viewer, never room state.
+    pub audio_tracks: Vec<AudioTrack>,
     /// True for currently-live broadcasts.
     pub is_live: bool,
     /// Split-AV pairing for T20 (YouTube-style separate video/audio HLS).
@@ -282,8 +283,7 @@ pub(crate) fn shape_jellyfin_emby(raw_url: &str) -> String {
     url.to_string()
 }
 
-/// Run the PLAN §2.5 pipeline. Never touches the network except through the
-/// injected `extractor`, `dns`, and `cors` dependencies.
+/// Run the PLAN §2.5 pipeline (network only via injected dependencies).
 pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     input: ResolveInput<'_, E, T>,
 ) -> Result<ResolvedMedia, ResolveFailure> {
@@ -321,6 +321,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
             streams: vec![stream],
             default_stream_id: Some("default".to_owned()),
             text_tracks: Vec::new(),
+            audio_tracks: Vec::new(),
             is_live: false,
             paired_hls: None,
         });
@@ -387,6 +388,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         streams,
         default_stream_id,
         text_tracks: captions::build_text_tracks(&info.subtitles, info.language.as_deref()),
+        audio_tracks: audio_tracks::build_audio_tracks(&info.formats, info.language.as_deref()),
         is_live: info.is_live,
         paired_hls: paired,
     })

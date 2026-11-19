@@ -3,7 +3,7 @@
 //! caption mint drops the track without failing the item.
 
 use super::*;
-use crate::media::resolve::TrackKind;
+use crate::media::resolve::{AudioTrack, TrackKind};
 use crate::realtime::state::RoomState;
 use serde_json::Value;
 
@@ -149,4 +149,54 @@ async fn direct_item_still_proxies_timedtext() {
     let srcs = wire_srcs(&state);
     assert_eq!(srcs.len(), 1);
     assert!(srcs[0].starts_with(PROXY_PATH_PREFIX));
+}
+
+fn audio_track(
+    id: &str,
+    label: &str,
+    lang: &str,
+    is_default: bool,
+    auto_dubbed: bool,
+) -> AudioTrack {
+    AudioTrack {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        language: Some(lang.to_owned()),
+        is_default,
+        auto_dubbed,
+    }
+}
+
+#[tokio::test]
+async fn finalized_item_carries_audio_tracks_on_the_wire() {
+    let store = MemoryTokenStore::with_clock(1_000);
+    let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
+    let mut media = relay_media("https://cdn.example/master.m3u8");
+    media.audio_tracks = vec![
+        audio_track("a-en", "American English", "en-US", true, false),
+        audio_track("a-ar", "Arabic", "ar", false, true),
+    ];
+    let allow = AllowList::empty();
+    finalize_resolve(
+        &mut state,
+        &store,
+        &FakeDns,
+        Ok(media),
+        &ctx(),
+        &target(&allow),
+    )
+    .await
+    .expect("applies");
+    let tracks = state.playlist[0]
+        .extra
+        .get("audioTracks")
+        .expect("audioTracks on the item")
+        .as_array()
+        .expect("audioTracks is an array");
+    assert_eq!(tracks.len(), 2);
+    assert_eq!(tracks[0]["id"], "a-en");
+    assert_eq!(tracks[0]["label"], "American English");
+    assert_eq!(tracks[0]["language"], "en-US");
+    assert_eq!(tracks[0]["isDefault"], true);
+    assert_eq!(tracks[1]["id"], "a-ar");
 }

@@ -1,14 +1,16 @@
 //! Split-AV HLS pairing (T19, PLAN §2.5).
 //!
 //! YouTube serves separate single-track HLS playlists (no muxed master), so
-//! one H.264 video rung per height is paired with one AAC audio playlist in a
-//! generated master (mirrors the old `hls-pairing.ts`). Parsing uses the
-//! `m3u8-rs` crate; nothing here is handrolled.
+//! one H.264 video rung per height is paired with every AAC audio rendition
+//! in a generated master (mirrors the old `hls-pairing.ts`). The default
+//! (original-language, else first) rendition is the `DEFAULT=YES` alternate;
+//! the player switches the rest per-viewer via hls.js, so room playback
+//! state never changes. Parsing uses `m3u8-rs`; nothing here is handrolled.
 //!
 //! The generated master is returned as content for T20 (proxy-token minting);
 //! this ticket returns source URLs and the plan, not tokens.
 
-use super::audio_lang::is_original_audio;
+use super::audio_tracks::{is_pairable_audio, ordered_pairable_audio};
 use super::ladder::Selectable;
 use crate::media::resolve::MediaStream;
 use crate::media::ytdlp::FormatInfo;
@@ -31,7 +33,7 @@ pub struct PairedVideo {
     pub codec: String,
 }
 
-/// The shared AAC audio-only HLS playlist.
+/// One shared AAC audio-only HLS rendition (one per language).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairedAudio {
@@ -41,16 +43,20 @@ pub struct PairedAudio {
     pub src: String,
     /// Audio codec string.
     pub codec: String,
+    /// BCP-47 language tag, when reported (becomes `LANGUAGE`).
+    pub language: Option<String>,
+    /// Display name (becomes `NAME`).
+    pub label: String,
 }
 
-/// A video ladder plus its audio track, with the generated master content.
+/// A video ladder plus its audio renditions, with the generated master.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairedHls {
     /// One rung per height, tallest first.
     pub videos: Vec<PairedVideo>,
-    /// The shared audio playlist.
-    pub audio: PairedAudio,
+    /// Audio renditions, default (original-language, else first) first.
+    pub audios: Vec<PairedAudio>,
     /// Generated master playlist (T20 serves/mints this).
     pub master_playlist: String,
 }
@@ -113,38 +119,11 @@ fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
     })
 }
 
-/// Choose the paired audio track: the first original-language candidate in
-/// yt-dlp order, else the first pairable candidate (the previous behaviour).
-/// A `dubbed-auto` track therefore only wins when no original can be
-/// determined from any candidate.
-fn pick_audio<'a>(
-    formats: &'a [FormatInfo],
-    video_language: Option<&str>,
-) -> Option<&'a FormatInfo> {
-    let mut fallback: Option<&'a FormatInfo> = None;
-    for format in formats {
-        if to_audio(format).is_none() {
-            continue;
-        }
-        if fallback.is_none() {
-            fallback = Some(format);
-        }
-        if is_original_audio(format, video_language) {
-            return Some(format);
-        }
-    }
-    fallback
-}
-
 fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
+    if !is_pairable_audio(format) {
+        return None;
+    }
     let url = format.url.as_deref()?;
-    if !is_hls_format(format) || !is_safe_playlist_url(url) {
-        return None;
-    }
-    // Audio-only: no usable video codec (explicit `none` arrives as `None`).
-    if !is_missing_codec(format.video_codec.as_deref()) {
-        return None;
-    }
     let codec = match format.audio_codec.as_deref() {
         // YouTube itag 233/234 report no audio codec: AAC renditions.
         None => DEFAULT_AUDIO_CODEC.to_owned(),
@@ -152,18 +131,29 @@ fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
         // Explicit `none`, opus, …: not a pairable AAC track.
         Some(_) => return None,
     };
+    let label = format
+        .format_note
+        .as_deref()
+        .map(|note| note.split(" - ").next().unwrap_or_default().trim())
+        .filter(|s| !s.is_empty())
+        .or(format.language.as_deref())
+        .unwrap_or("Audio")
+        .chars()
+        .take(64)
+        .collect();
     Some(PairedAudio {
         id: format.format_id.clone(),
         src: url.to_owned(),
         codec,
+        language: format.language.clone(),
+        label,
     })
 }
 
-/// Pick one H.264 rung per height plus the best AAC audio playlist.
-/// `video_language` is the extract's original language (`Video::language`);
-/// the audio choice prefers the original-language track (SYNC-153) and falls
-/// back to the first pairable track when no original can be determined.
-/// Returns `None` unless both video and audio exist (mirrors `pickPairedHls`).
+/// Pick one H.264 rung per height plus every AAC audio rendition, default
+/// (original-language, else first) first. `video_language` is the extract's
+/// original language (`Video::language`). Returns `None` unless both video
+/// and audio exist (mirrors `pickPairedHls`).
 pub fn pick_paired_hls(
     formats: &[FormatInfo],
     cap_height: u32,
@@ -179,30 +169,51 @@ pub fn pick_paired_hls(
         }
     }
 
-    let picked = pick_audio(formats, video_language)?;
-    let audio = to_audio(picked)?;
-    if by_height.is_empty() {
+    let audios: Vec<PairedAudio> = ordered_pairable_audio(formats, video_language)
+        .into_iter()
+        .filter_map(to_audio)
+        .collect();
+    if audios.is_empty() || by_height.is_empty() {
         return None;
     }
     let mut videos: Vec<PairedVideo> = by_height.into_values().collect();
     videos.sort_by_key(|v| std::cmp::Reverse(v.height));
-    let master_playlist = build_paired_master(&videos, &audio);
+    let master_playlist = build_paired_master(&videos, &audios);
     Some(PairedHls {
         videos,
-        audio,
+        audios,
         master_playlist,
     })
 }
 
 /// Generate the paired master playlist text from source URLs (the mint layer
-/// rewrites the children to proxy URLs before serving, S09).
+/// rewrites the children to proxy URLs before serving, S09). One
+/// `EXT-X-MEDIA` alternate per audio rendition, default first.
 #[must_use]
-pub fn build_paired_master(videos: &[PairedVideo], audio: &PairedAudio) -> String {
+pub fn build_paired_master(videos: &[PairedVideo], audios: &[PairedAudio]) -> String {
     let mut out = String::from("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n");
-    out.push_str(&format!(
-        "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"Audio\",DEFAULT=YES,AUTOSELECT=YES,URI=\"{}\"\n",
-        audio.src
-    ));
+    let default_codec = audios.first().map(|a| a.codec.clone()).unwrap_or_else(|| {
+        // Unreachable: callers only build masters with at least one audio.
+        DEFAULT_AUDIO_CODEC.to_owned()
+    });
+    for (index, audio) in audios.iter().enumerate() {
+        let name = audio.label.replace('"', "'");
+        let name = if name.trim().is_empty() {
+            "Audio".to_owned()
+        } else {
+            name
+        };
+        let language = audio
+            .language
+            .as_deref()
+            .map(|l| format!(",LANGUAGE=\"{l}\""))
+            .unwrap_or_default();
+        let default = if index == 0 { "YES" } else { "NO" };
+        out.push_str(&format!(
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"{name}\"{language},DEFAULT={default},AUTOSELECT=YES,URI=\"{}\"\n",
+            audio.src
+        ));
+    }
     let mut ordered: Vec<&PairedVideo> = videos.iter().collect();
     ordered.sort_by_key(|v| std::cmp::Reverse(v.height));
     for video in ordered {
@@ -212,24 +223,25 @@ pub fn build_paired_master(videos: &[PairedVideo], audio: &PairedAudio) -> Strin
         };
         out.push_str(&format!(
             "#EXT-X-STREAM-INF:BANDWIDTH={}{resolution},CODECS=\"{},{}\",AUDIO=\"audio\"\n{}\n",
-            video.bandwidth, video.codec, audio.codec, video.src
+            video.bandwidth, video.codec, default_codec, video.src
         ));
     }
     out
 }
 
 /// Pre-mint playable for a paired master: the anchor child URL (first video
-/// rung, else the audio track) plus the Auto stream that points at it. The
-/// resolver has no token store, so it returns source URLs; T20 anchors the
-/// synthetic token at the anchor child and the served master replaces this
-/// URL at mint time.
+/// rung, else the default audio rendition) plus the Auto stream that points
+/// at it. The resolver has no token store, so it returns source URLs; T20
+/// anchors the synthetic token at the anchor child and the served master
+/// replaces this URL at mint time.
 #[must_use]
 pub fn paired_anchor(paired: &PairedHls) -> (String, MediaStream) {
     let anchor = paired
         .videos
         .first()
         .map(|v| v.src.clone())
-        .unwrap_or_else(|| paired.audio.src.clone());
+        .or_else(|| paired.audios.first().map(|a| a.src.clone()))
+        .unwrap_or_default();
     let auto = MediaStream {
         id: "auto".to_owned(),
         src: anchor.clone(),
@@ -346,7 +358,8 @@ mod tests {
         let paired = pick_paired_hls(&formats, 1080, None).expect("pairs");
         assert_eq!(paired.videos.len(), 2);
         assert_eq!(paired.videos[0].height, 720);
-        assert_eq!(paired.audio.id, "a");
+        assert_eq!(paired.audios.len(), 1);
+        assert_eq!(paired.audios[0].id, "a");
         assert!(paired.master_playlist.contains("#EXT-X-STREAM-INF"));
         assert!(paired.master_playlist.contains("GROUP-ID=\"audio\""));
     }
