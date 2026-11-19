@@ -20,6 +20,7 @@ mod room_cache;
 mod rooms;
 pub(crate) mod security;
 pub(crate) mod signal;
+pub(crate) mod slug_rename;
 mod ticker;
 mod transport;
 

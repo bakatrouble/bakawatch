@@ -285,6 +285,10 @@ pub async fn dispatch_inbound_envelope(
             super::security::handle_room_security(state, out_tx, sock, &envelope, site_admin).await,
             "room_security".to_owned(),
         ),
+        RouteOutcome::RoomSlugSet => (
+            super::slug_rename::handle_room_slug_set(state, out_tx, sock, &envelope).await,
+            "room_slug_set".to_owned(),
+        ),
     };
     tracing::Span::current().record("ws_outcome", &outcome);
     tracing::debug!(

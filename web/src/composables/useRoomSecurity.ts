@@ -65,6 +65,9 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
   // SYNC-150: room display name from room:snapshot (null means the slug
   // shows). The slug stays the room id; the name never leaves this tab.
   const displayName = ref<string | null>(null)
+  // SYNC-161: current room slug from room:snapshot (the rename target moves
+  // here, so the page can navigate after an upgrade).
+  const slug = ref<string | null>(null)
 
   function send(type: string, fields: Record<string, unknown>): boolean {
     return socket.send({ type, roomId: getRoomId(), ...fields })
@@ -75,8 +78,13 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     if (Object.keys(partial).length > 0) {
       security.value = { ...security.value, ...partial }
     }
-    // SYNC-115: snapshot-only fields (admission frames carry no change).
+    // SYNC-161: track the room slug so the settings form pre-fills it and
+    // the page can navigate after an upgrade.
     const frame = unwrapPayload(message)
+    if (typeof frame.roomId === 'string' && frame.roomId !== '') {
+      slug.value = frame.roomId
+    }
+    // SYNC-115: snapshot-only fields (admission frames carry no change).
     if (typeof frame.youtubeIframe === 'boolean') {
       youtubeIframe.value = frame.youtubeIframe
     }
@@ -200,6 +208,21 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     return true
   }
 
+  // room:slug:set {slug} (SYNC-161): signed-in owner only. Moves the room
+  // to the new slug and makes it permanent; the old slug stops resolving.
+  function setSlug(next: string): boolean {
+    const trimmed = next.trim()
+    if (trimmed === '' || trimmed === slug.value) {
+      return false
+    }
+    markPending()
+    if (!send('room:slug:set', { slug: trimmed })) {
+      markOffline()
+      return false
+    }
+    return true
+  }
+
   return {
     security,
     settingsError,
@@ -207,11 +230,13 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
     youtubeIframe,
     youtubeIframeOverride,
     displayName,
+    slug,
     setPassword,
     clearPassword,
     setDefaultRole,
     setYoutubeIframe,
     setDisplayName,
+    setSlug,
     dispose,
   }
 }

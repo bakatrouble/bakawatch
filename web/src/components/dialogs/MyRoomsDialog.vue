@@ -1,9 +1,10 @@
 <script setup lang="ts">
-  import UBadge from '@nuxt/ui/components/Badge.vue'
-  import UModal from '@nuxt/ui/components/Modal.vue'
+  import { EyeIcon, PlayIcon } from '@lucide/vue'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
+  import type { MyRoomRow } from '../../api/http/rooms'
   import { useMyRoomsStore } from '../../stores/my-rooms'
+  import { currentlyPlaying, partitionRooms } from '../../utils/myRooms'
   import { roomTitle } from '../../utils/roomTitle'
 
   const props = defineProps<{ open: boolean }>()
@@ -25,8 +26,35 @@
     emit('update:open', false)
   }
 
-  function formatDate(createdAt: number): string {
-    return new Date(createdAt).toLocaleString()
+  interface RoomSection {
+    key: string
+    title: string
+    emptyNote: string
+    rooms: MyRoomRow[]
+  }
+
+  const sections = computed<RoomSection[]>(() => {
+    const { permanent, temporary } = partitionRooms(rooms.value)
+    return [
+      {
+        key: 'permanent',
+        title: 'Permanent Rooms',
+        emptyNote: 'No permanent rooms yet.',
+        rooms: permanent,
+      },
+      {
+        key: 'temporary',
+        title: 'Temporary Rooms',
+        emptyNote: 'No temporary rooms yet.',
+        rooms: temporary,
+      },
+    ]
+  })
+
+  // Server thumbnail of the current item, if one was generated.
+  function thumbnail(room: MyRoomRow): string | null {
+    const url = room.currentItem?.thumbnailUrl?.trim() ?? ''
+    return url === '' ? null : url
   }
 </script>
 
@@ -45,32 +73,64 @@
       <p v-else-if="rooms.length === 0" class="py-4 text-center text-sm text-muted-foreground">
         You do not own any rooms yet.
       </p>
-      <ul v-else class="max-h-80 space-y-1 overflow-y-auto">
-        <li v-for="room in rooms" :key="room.roomId">
-          <router-link
-            :to="{ name: 'room', params: { id: room.roomId } }"
-            class="flex items-center justify-between gap-2 rounded px-2 py-2 hover:bg-muted"
-            @click="close"
-          >
-            <span class="min-w-0">
-              <span class="block truncate text-sm font-medium">{{
-                roomTitle(room.roomId, room.displayName)
-              }}</span>
-              <span
-                v-if="room.displayName"
-                class="block truncate font-mono text-xs text-muted-foreground"
+      <div v-else class="max-h-80 space-y-4 overflow-y-auto">
+        <section v-for="section in sections" :key="section.key" :aria-label="section.title">
+          <h3 class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {{ section.title }} ({{ section.rooms.length }})
+          </h3>
+          <p v-if="section.rooms.length === 0" class="py-1 text-xs text-muted-foreground">
+            {{ section.emptyNote }}
+          </p>
+          <ul v-else class="space-y-1">
+            <li v-for="room in section.rooms" :key="room.roomId">
+              <router-link
+                :to="{ name: 'room', params: { id: room.roomId } }"
+                class="flex items-center gap-3 rounded px-2 py-2 hover:bg-muted"
+                @click="close"
               >
-                {{ room.roomId }}
-              </span>
-              <span class="block text-xs text-muted-foreground">
-                {{ formatDate(room.createdAt) }} · {{ room.defaultJoinRole }}
-              </span>
-            </span>
-            <u-badge v-if="room.hasPassword" color="neutral" variant="subtle">Protected</u-badge>
-            <u-badge v-if="!room.permanent" color="neutral" variant="outline">Temporary</u-badge>
-          </router-link>
-        </li>
-      </ul>
+                <span
+                  class="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-muted"
+                >
+                  <img
+                    v-if="thumbnail(room) !== null"
+                    :src="thumbnail(room) ?? ''"
+                    :alt="`Currently playing in ${roomTitle(room.roomId, room.displayName)}`"
+                    class="h-full w-full object-cover"
+                  >
+                  <play-icon v-else class="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">{{
+                    roomTitle(room.roomId, room.displayName)
+                  }}</span>
+                  <span
+                    v-if="room.displayName"
+                    class="block truncate font-mono text-xs text-muted-foreground"
+                  >
+                    {{ room.roomId }}
+                  </span>
+                  <span
+                    v-if="currentlyPlaying(room) !== null"
+                    class="block truncate text-xs text-muted-foreground"
+                  >
+                    Currently playing: {{ currentlyPlaying(room) }}
+                  </span>
+                  <span v-else class="block truncate text-xs text-muted-foreground">
+                    Nothing queued yet.
+                  </span>
+                </span>
+                <span
+                  class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+                  :aria-label="`${room.viewerCount} viewers`"
+                >
+                  <eye-icon class="h-3.5 w-3.5" aria-hidden="true" />
+                  {{ room.viewerCount }}
+                </span>
+              </router-link>
+            </li>
+          </ul>
+        </section>
+      </div>
     </template>
   </u-modal>
 </template>

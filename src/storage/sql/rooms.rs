@@ -7,13 +7,14 @@
 //! lookup filters on the extracted `empty_since_ms` column.
 
 use sea_orm::entity::prelude::*;
-use sea_orm::{Condition, Set};
+use sea_orm::sea_query::Expr;
+use sea_orm::{Condition, Set, TransactionTrait};
 
 use super::entities::room;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::realtime::slugs::normalize_custom_slug;
 use crate::realtime::state::{OwnerKind, RoomState, create_room_state};
-use crate::storage::{RoomRegistration, RoomRegistry};
+use crate::storage::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
 
 fn owner_kind_str(kind: OwnerKind) -> &'static str {
     match kind {
@@ -99,6 +100,76 @@ impl RoomRegistry for SqlStore {
         Ok(())
     }
 
+    async fn rename_room(
+        &self,
+        old_slug: &str,
+        new_slug: &str,
+        now_ms: i64,
+    ) -> Result<RenameOutcome, Self::Error> {
+        // One transaction: the row keeps its owner and history, gains the
+        // new slug plus permanence, and the new `state_json` already
+        // carries the moved record. Slugs normalize like the room-creation
+        // path; the primary key stays unique, so a lost claim race surfaces
+        // as a violation and the old row is untouched.
+        let old_slug = match normalize_custom_slug(old_slug) {
+            Ok(slug) => slug,
+            Err(_) => return Ok(RenameOutcome::NotFound),
+        };
+        let new_slug = match normalize_custom_slug(new_slug) {
+            Ok(slug) => slug,
+            Err(_) => return Ok(RenameOutcome::Taken),
+        };
+        let txn = self.db.begin().await?;
+        let old = room::Entity::find_by_id(&old_slug).one(&txn).await?;
+        let Some(old) = old else {
+            txn.rollback().await?;
+            return Ok(RenameOutcome::NotFound);
+        };
+        if old.slug == new_slug {
+            txn.rollback().await?;
+            let state: RoomState = serde_json::from_str(&old.state_json)?;
+            return Ok(RenameOutcome::Renamed(state.into()));
+        }
+        if room::Entity::find_by_id(&new_slug)
+            .one(&txn)
+            .await?
+            .is_some()
+        {
+            txn.rollback().await?;
+            return Ok(RenameOutcome::Taken);
+        }
+        let mut state: RoomState = serde_json::from_str(&old.state_json)?;
+        state.room_id = new_slug.clone();
+        state.permanent = true;
+        state.updated_at = now_ms;
+        let state_json = serde_json::to_string(&state)?;
+        let updated = room::Entity::update_many()
+            .col_expr(room::Column::Slug, Expr::value(new_slug))
+            .col_expr(room::Column::StateJson, Expr::value(state_json))
+            .col_expr(room::Column::Permanent, Expr::value(true))
+            .col_expr(room::Column::UpdatedAt, Expr::value(now_ms))
+            .filter(room::Column::Slug.eq(old_slug))
+            .exec(&txn)
+            .await;
+        let updated = match updated {
+            Ok(updated) => updated,
+            Err(err) if is_unique_violation(&err) => {
+                txn.rollback().await?;
+                return Ok(RenameOutcome::Taken);
+            }
+            Err(err) => {
+                txn.rollback().await?;
+                return Err(err.into());
+            }
+        };
+        if updated.rows_affected != 1 {
+            txn.rollback().await?;
+            return Ok(RenameOutcome::NotFound);
+        }
+        txn.commit().await?;
+        Ok(RenameOutcome::Renamed(state.into()))
+    }
+
     async fn sweep_candidates(
         &self,
         empty_older_than_ms: i64,
@@ -114,5 +185,22 @@ impl RoomRegistry for SqlStore {
             .into_iter()
             .filter_map(parse_room)
             .collect())
+    }
+}
+
+impl LiveRoomState for SqlStore {
+    type Error = SqlStoreError;
+
+    async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
+        // The inner Valkey handle holds the canonical record; without it
+        // (unit tests) the caller falls back to the registry row.
+        let Some(valkey) = self.valkey.as_ref() else {
+            return Ok(None);
+        };
+        match valkey.get_room_state(slug).await {
+            Ok(state) => Ok(state),
+            Err(crate::realtime::store::RoomStoreError::Store(err)) => Err(err.into()),
+            Err(crate::realtime::store::RoomStoreError::Json(err)) => Err(SqlStoreError::Json(err)),
+        }
     }
 }

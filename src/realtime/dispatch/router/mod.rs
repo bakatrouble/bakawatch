@@ -44,6 +44,10 @@ pub enum HandlerId {
     Playback(PlaybackOp),
     /// A T12 playlist command (see [`crate::realtime::playlist_cmd`]).
     Playlist,
+    /// A room slug upgrade: `room:slug:set` (see [`crate::ws::slug_rename`]).
+    /// Owner-only like the security ops, but handled separately: the move
+    /// touches the registry and the socket membership, not just the state.
+    RoomSlugSet,
     /// A T24 playlist import (see [`crate::realtime::playlist_import`]).
     PlaylistImport,
     /// A room-security op: `room:password:set`, `room:password:clear`,
@@ -107,6 +111,12 @@ pub enum RouteOutcome {
     /// out `room:snapshot` plus `room:admission:changed`. The payload is
     /// re-read from the inbound envelope.
     RoomSecurity,
+    /// Run a room slug upgrade (`room:slug:set`, SYNC-161): the transport
+    /// checks the signed-in owner, moves the room to the new slug, marks it
+    /// permanent, and fans out `room:snapshot` (with the new `roomId`) plus
+    /// `room:admission:changed`. Refusals nack `unauthorized`,
+    /// `slug_invalid`, `slug_taken`, or `room_not_found`.
+    RoomSlugSet,
     /// Run `participant:update`: patch the sender's presence fields,
     /// persist, and fan out `presence:batch` to the room.
     ParticipantUpdate,
@@ -166,6 +176,7 @@ impl Router {
         ] {
             handlers.insert(msg_type.to_owned(), HandlerId::RoomSecurity);
         }
+        handlers.insert("room:slug:set".to_owned(), HandlerId::RoomSlugSet);
         handlers.insert(
             "participant:update".to_owned(),
             HandlerId::ParticipantUpdate,
@@ -237,6 +248,7 @@ impl Router {
         }
         match self.handler_for(msg_type) {
             Some(HandlerId::Join) => RouteOutcome::Join,
+            Some(HandlerId::RoomSlugSet) => RouteOutcome::RoomSlugSet,
             Some(HandlerId::Playback(op)) => RouteOutcome::Playback(op),
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,
             Some(HandlerId::PlaylistImport) => RouteOutcome::PlaylistImport,

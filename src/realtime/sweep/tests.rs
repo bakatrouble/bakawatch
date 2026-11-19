@@ -274,3 +274,66 @@ async fn stale_registry_row_without_live_state_is_cleaned() {
         "stale row is cleaned"
     );
 }
+
+#[tokio::test]
+async fn upgraded_room_is_not_swept_but_control_is() {
+    use crate::storage::{RenameOutcome, RoomRegistry};
+
+    let store = KevyStore::default();
+    // An empty temporary room, old enough to sweep...
+    let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
+    temp.empty_since_ms = Some(T0);
+    let old = temp.room_id.clone();
+    put_room(&store, &temp);
+    // ... plus one that stays temporary as the control.
+    let mut control = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
+    control.empty_since_ms = Some(T0);
+    let control_id = control.room_id.clone();
+    put_room(&store, &control);
+
+    // The SYNC-161 upgrade moves the record and marks it permanent.
+    let outcome = store
+        .rename_room(&old, "upgraded-room", T0 + 1)
+        .await
+        .expect("rename");
+    assert!(
+        matches!(outcome, RenameOutcome::Renamed(_)),
+        "rename must succeed"
+    );
+    let moved = store
+        .find_room("upgraded-room")
+        .await
+        .expect("find")
+        .expect("renamed room reads back");
+    assert!(is_permanent(&moved), "upgraded room is permanent");
+    assert!(
+        store.find_room(&old).await.expect("find").is_none(),
+        "old slug stops resolving"
+    );
+
+    // Past the TTL only the control is deleted: the upgraded room is
+    // permanent, and the old slug is no candidate.
+    let outcome = sweep_once(
+        &store,
+        &store,
+        T0 + TEMP_ROOM_EMPTY_TTL_MS + 1,
+        &nobody_live,
+    )
+    .await
+    .expect("sweep");
+    assert_eq!(
+        outcome,
+        SweepOutcome {
+            checked: 2,
+            deleted: 1
+        }
+    );
+    assert!(
+        store.has_key(&keys::room_state("upgraded-room")),
+        "upgraded room survives the sweep"
+    );
+    assert!(
+        !store.has_key(&keys::room_state(&control_id)),
+        "temporary control is swept"
+    );
+}

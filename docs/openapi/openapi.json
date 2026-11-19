@@ -1731,6 +1731,26 @@
           }
         }
       },
+      "CurrentItem": {
+        "type": "object",
+        "description": "The current playlist item of one `GET /api/me/rooms` row (SYNC-167):\nthe name (or the URL when the item has no name) plus the server\nthumbnail when one was generated. Null when the room has nothing queued.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Item name, or the source URL when the item has no name."
+          },
+          "thumbnailUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Served thumbnail (`/api/thumbnails/{key}`), null when none."
+          }
+        }
+      },
       "DeleteRequest": {
         "type": "object",
         "description": "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their\nbrowser-kept pair; logged-in callers only need `confirm`.",
@@ -1911,13 +1931,25 @@
           "createdAt",
           "hasPassword",
           "permanent",
-          "defaultJoinRole"
+          "defaultJoinRole",
+          "viewerCount"
         ],
         "properties": {
           "createdAt": {
             "type": "integer",
             "format": "int64",
             "description": "`ownerUpdatedAt` in unix millis."
+          },
+          "currentItem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrentItem",
+                "description": "Current playlist item (SYNC-167); null when nothing is queued."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "defaultJoinRole": {
             "type": "string",
@@ -1941,6 +1973,11 @@
           "roomId": {
             "type": "string",
             "description": "Room slug."
+          },
+          "viewerCount": {
+            "type": "integer",
+            "description": "Joined viewers (SYNC-167): the live participant count.",
+            "minimum": 0
           }
         }
       },

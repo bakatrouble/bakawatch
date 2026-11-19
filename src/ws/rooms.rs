@@ -76,6 +76,18 @@ impl RoomRegistry {
         self.inner.read().await.get(room).map_or(0, HashSet::len)
     }
 
+    /// Remove `socket` from one room. Empty rooms are dropped (same as
+    /// [`leave_all`](Self::leave_all): membership only, the room persists).
+    pub async fn leave(&self, room: &str, socket: SocketId) {
+        let mut inner = self.inner.write().await;
+        if let Some(members) = inner.get_mut(room) {
+            members.remove(&socket);
+            if members.is_empty() {
+                inner.remove(room);
+            }
+        }
+    }
+
     /// Drop the room entry immediately after deletion (T25). Closing
     /// sockets call [`leave_all`](Self::leave_all) on disconnect, which is
     /// a no-op afterwards.
@@ -132,5 +144,25 @@ mod tests {
         registry.leave_all(b).await;
         assert!(registry.is_empty("room-1").await);
         assert!(registry.is_empty("room-unknown").await);
+    }
+
+    /// Leaving one room keeps the socket in the others; the last member
+    /// out drops the room entry (SYNC-161 slug upgrade moves one socket).
+    #[tokio::test]
+    async fn leave_one_room_keeps_other_memberships() {
+        let registry = RoomRegistry::default();
+        let a = registry.alloc_socket();
+        let b = registry.alloc_socket();
+        registry.join("old-room", a).await;
+        registry.join("old-room", b).await;
+        registry.join("other-room", a).await;
+
+        registry.leave("old-room", a).await;
+        assert_eq!(registry.member_count("old-room").await, 1);
+        assert_eq!(registry.member_count("other-room").await, 1);
+
+        registry.leave("old-room", b).await;
+        assert!(registry.is_empty("old-room").await);
+        assert_eq!(registry.member_count("other-room").await, 1);
     }
 }

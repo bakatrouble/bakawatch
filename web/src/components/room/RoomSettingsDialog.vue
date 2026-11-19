@@ -11,6 +11,7 @@ section did.
     controller: RoomSecurityController
     open: boolean
     isOwner?: boolean
+    signedIn?: boolean
   }>()
 
   const emit = defineEmits<{ close: [] }>()
@@ -26,12 +27,16 @@ section did.
   <u-modal
     :open="props.open"
     title="Room settings"
-    description="Display name, join password, default join role, and YouTube player for this room."
+    description="Display name, room slug, join password, default join role, and YouTube player for this room."
     :ui="{ content: 'max-h-[80vh] overflow-y-auto sm:max-w-lg' }"
     @update:open="onOpenChange"
   >
     <template #body>
-      <room-settings :controller="props.controller" :is-owner="props.isOwner ?? true" />
+      <room-settings
+        :controller="props.controller"
+        :is-owner="props.isOwner ?? true"
+        :signed-in="props.signedIn ?? false"
+      />
     </template>
     <template #footer>
       <u-button type="button" color="neutral" variant="subtle" @click="emit('close')">

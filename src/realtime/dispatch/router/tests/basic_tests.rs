@@ -196,6 +196,37 @@ fn display_name_routes_to_security_for_owner_and_moderator() {
 }
 
 #[test]
+fn slug_set_routes_to_slug_handler_for_owner_only() {
+    let router = Router::new();
+    assert_eq!(
+        router.handler_for("room:slug:set"),
+        Some(HandlerId::RoomSlugSet)
+    );
+    // Guests and moderators never reach the handler (the handler itself
+    // additionally requires a session-account caller).
+    for role in [Role::Guest, Role::Moderator] {
+        let RouteOutcome::Reply(denied) =
+            router.route("room:slug:set", None, SessionKind::Room, role)
+        else {
+            panic!("{role:?} must not pass the security gate");
+        };
+        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
+    }
+    // Owners route to the slug handler on every session kind.
+    for session in [
+        SessionKind::Room,
+        SessionKind::Player,
+        SessionKind::Control,
+        SessionKind::Embed,
+    ] {
+        assert_eq!(
+            router.route("room:slug:set", None, session, Role::Owner),
+            RouteOutcome::RoomSlugSet
+        );
+    }
+}
+
+#[test]
 fn participant_role_update_is_owner_only_security() {
     let router = Router::new();
     assert_eq!(

@@ -19,6 +19,7 @@
 pub mod accounts;
 pub mod audit;
 pub mod contract;
+mod contract_rename;
 pub mod identities;
 pub mod rooms;
 pub mod sql;
@@ -26,7 +27,7 @@ pub mod sql;
 pub use accounts::AccountRepo;
 pub use audit::AuditLog;
 pub use identities::IdentityRepo;
-pub use rooms::{RoomRegistration, RoomRegistry};
+pub use rooms::{LiveRoomState, RENAME_ROOM_SCRIPT, RenameOutcome, RoomRegistration, RoomRegistry};
 
 /// Compile-time wiring check: the Valkey [`Store`](crate::store::Store)
 /// implements every repository trait, so the server states (`AuthState`,

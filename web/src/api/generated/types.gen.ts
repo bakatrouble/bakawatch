@@ -109,6 +109,22 @@ export type CheckSuccess = {
 };
 
 /**
+ * The current playlist item of one `GET /api/me/rooms` row (SYNC-167):
+ * the name (or the URL when the item has no name) plus the server
+ * thumbnail when one was generated. Null when the room has nothing queued.
+ */
+export type CurrentItem = {
+    /**
+     * Item name, or the source URL when the item has no name.
+     */
+    name: string;
+    /**
+     * Served thumbnail (`/api/thumbnails/{key}`), null when none.
+     */
+    thumbnailUrl?: string | null;
+};
+
+/**
  * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their
  * browser-kept pair; logged-in callers only need `confirm`.
  */
@@ -229,6 +245,7 @@ export type MyRoomRow = {
      * `ownerUpdatedAt` in unix millis.
      */
     createdAt: number;
+    currentItem?: CurrentItem | null;
     /**
      * Role newcomers join with (`guest` or `moderator`).
      */
@@ -251,6 +268,10 @@ export type MyRoomRow = {
      * Room slug.
      */
     roomId: string;
+    /**
+     * Joined viewers (SYNC-167): the live participant count.
+     */
+    viewerCount: number;
 };
 
 /**

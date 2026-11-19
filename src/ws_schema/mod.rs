@@ -38,7 +38,7 @@ pub use c2s_playlist::{
 pub use c2s_room::{
     ParticipantRoleUpdateMessage, RoomDefaultRoleSetMessage, RoomDeleteMessage,
     RoomDisplayNameSetMessage, RoomJoinMessage, RoomPasswordClearMessage, RoomPasswordSetMessage,
-    RoomYoutubeIframeSetMessage,
+    RoomSlugSetMessage, RoomYoutubeIframeSetMessage,
 };
 pub use s2c::{
     AdmissionChangedMessage, PresenceBatchMessage, RoomControlMessage, RoomDeletedMessage,

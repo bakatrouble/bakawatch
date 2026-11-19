@@ -6,6 +6,8 @@
 //! with the same `unauthenticated` shape as the admin routes.
 
 #[cfg(test)]
+mod fake;
+#[cfg(test)]
 #[allow(dead_code)]
 #[allow(clippy::duplicate_mod)]
 #[path = "../../../tests/support/kevy_store.rs"]
@@ -23,12 +25,41 @@ use tower_sessions::Session;
 
 use super::admin::{err, internal_error};
 use crate::auth::caller;
-use crate::realtime::state::OwnerKind;
-use crate::storage::{AccountRepo, RoomRegistry};
+use crate::realtime::playlist_thumbnail::item_thumbnail_url;
+use crate::realtime::state::{OwnerKind, RoomState};
+use crate::storage::{AccountRepo, LiveRoomState, RoomRegistry};
 use crate::store::Store;
 
 /// Maximum rows returned by `GET /api/me/rooms`.
 pub const MY_ROOMS_MAX: usize = 200;
+
+/// The current playlist item of one `GET /api/me/rooms` row (SYNC-167):
+/// the name (or the URL when the item has no name) plus the server
+/// thumbnail when one was generated. Null when the room has nothing queued.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentItem {
+    /// Item name, or the source URL when the item has no name.
+    pub name: String,
+    /// Served thumbnail (`/api/thumbnails/{key}`), null when none.
+    pub thumbnail_url: Option<String>,
+}
+
+/// Build the card's current-item projection from live room state: the item
+/// at `current_index`, with the name falling back to the source URL and
+/// the server thumbnail when one was stamped (SYNC-147).
+fn current_item_of(state: &RoomState) -> Option<CurrentItem> {
+    let item = state.playlist.get(state.current_index)?;
+    let name = if item.name.trim().is_empty() {
+        item.source_url.clone()
+    } else {
+        item.name.clone()
+    };
+    Some(CurrentItem {
+        name,
+        thumbnail_url: item_thumbnail_url(item).map(str::to_owned),
+    })
+}
 
 /// One row of `GET /api/me/rooms`: the owned room projected to the list
 /// shape the web modal depends on.
@@ -58,6 +89,12 @@ pub struct MyRoomRow {
     /// Role newcomers join with (`guest` or `moderator`).
     #[serde(rename = "defaultJoinRole")]
     pub default_join_role: String,
+    /// Current playlist item (SYNC-167); null when nothing is queued.
+    #[serde(rename = "currentItem")]
+    pub current_item: Option<CurrentItem>,
+    /// Joined viewers (SYNC-167): the live participant count.
+    #[serde(rename = "viewerCount")]
+    pub viewer_count: usize,
 }
 
 /// `GET /api/me/rooms` response body.
@@ -95,7 +132,7 @@ impl<S> MyRoomsState<S> {
 )]
 pub async fn list_my_rooms<S>(State(state): State<MyRoomsState<S>>, session: Session) -> Response
 where
-    S: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
+    S: AccountRepo + RoomRegistry + LiveRoomState + Clone + Send + Sync + 'static,
 {
     let account = match caller::session_account(&state.backend, &session).await {
         Ok(Some(row)) => row,
@@ -113,11 +150,19 @@ where
         Err(_) => return internal_error(),
     };
     // `list_owned_rooms` already returns only this account's
-    // user-owned rooms; the filter re-asserts the contract below.
-    let mut rows: Vec<MyRoomRow> = states
+    // user-owned rooms; the filter re-asserts the contract below. The card
+    // fields (SYNC-167) read the live record — the registry row goes stale
+    // after creation — falling back to it when the live state is gone.
+    let mut rows: Vec<MyRoomRow> = Vec::with_capacity(states.len());
+    for saved in states
         .into_iter()
         .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == account.uid)
-        .map(|saved| MyRoomRow {
+    {
+        let live = match state.backend.live_room_state(&saved.room_id).await {
+            Ok(Some(live)) => live,
+            _ => saved.clone(),
+        };
+        rows.push(MyRoomRow {
             room_id: saved.room_id.clone(),
             display_name: saved.display_name.clone(),
             created_at: saved.owner_updated_at,
@@ -128,8 +173,10 @@ where
                 .as_str()
                 .unwrap_or("guest")
                 .to_owned(),
-        })
-        .collect();
+            current_item: current_item_of(&live),
+            viewer_count: live.participants.len(),
+        });
+    }
     rows.sort_by(|a, b| {
         b.created_at
             .cmp(&a.created_at)
@@ -142,7 +189,7 @@ where
 /// Route for `GET /api/me/rooms`, mounted under the session layer.
 pub fn router<S>(state: MyRoomsState<S>) -> Router
 where
-    S: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
+    S: AccountRepo + RoomRegistry + LiveRoomState + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/me/rooms", get(list_my_rooms::<S>))

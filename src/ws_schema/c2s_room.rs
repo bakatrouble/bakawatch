@@ -195,6 +195,34 @@ pub struct RoomDisplayNameSetMessage {
     pub display_name: Option<String>,
 }
 
+/// Room slug upgrade (SYNC-161). Only the signed-in room owner.
+///
+/// The trimmed `slug` is validated with the custom-slug rules and must be
+/// free (case-insensitive); a taken slug nacks `room:error` / `slug_taken`
+/// with nothing changed, an invalid one `slug_invalid`. Anonymous owners
+/// and non-owners nack `unauthorized`. Success moves the room to the new
+/// slug, marks it permanent (the old slug stops resolving), and fans out
+/// `room:snapshot` (carrying the new `roomId`) plus
+/// `room:admission:changed`.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomSlugSetMessage {
+    /// Message name, fixed to `room:slug:set`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+    /// Room id; falls back to the socket's joined room when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<String>,
+    /// New custom slug for the room.
+    pub slug: String,
+}
+
 /// Owner-only participant role change (§2.4).
 ///
 /// Success persists the new role on the participant entry and fans out

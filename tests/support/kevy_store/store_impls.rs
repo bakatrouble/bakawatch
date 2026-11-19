@@ -310,6 +310,65 @@ impl bakasync::storage::RoomRegistry for KevyStore {
         self.del(&keys::room_state(room_id));
         Ok(())
     }
+    async fn rename_room(
+        &self,
+        old_slug: &str,
+        new_slug: &str,
+        now_ms: i64,
+    ) -> Result<bakasync::storage::RenameOutcome, String> {
+        // Same move as the Valkey backend, through the production script
+        // (taken/not-found covered here without a live server).
+        use bakasync::storage::RENAME_ROOM_SCRIPT;
+        let old_slug = old_slug.trim().to_lowercase();
+        let new_slug = new_slug.trim().to_lowercase();
+        if old_slug.is_empty() || old_slug.len() > 128 {
+            return Ok(bakasync::storage::RenameOutcome::NotFound);
+        }
+        if new_slug.is_empty() || new_slug.len() > 128 {
+            return Ok(bakasync::storage::RenameOutcome::Taken);
+        }
+        let Some(raw) = self.get(&keys::room_state(&old_slug)) else {
+            return Ok(bakasync::storage::RenameOutcome::NotFound);
+        };
+        let mut fresh: RoomState = serde_json::from_str(&raw).map_err(|_| "corrupt room state")?;
+        if old_slug == new_slug {
+            return Ok(bakasync::storage::RenameOutcome::Renamed(fresh.into()));
+        }
+        fresh.room_id = new_slug.to_owned();
+        fresh.permanent = true;
+        fresh.updated_at = now_ms;
+        fresh.revision = fresh.revision.saturating_add(1);
+        let json = serde_json::to_string(&fresh).map_err(|err| err.to_string())?;
+        let owner_key =
+            (fresh.owner_kind == OwnerKind::User).then(|| keys::user_rooms(&fresh.owner_id));
+        let owner_set = owner_key.as_deref().unwrap_or("");
+        let moved: i64 = cv(self.eval(
+            RENAME_ROOM_SCRIPT,
+            &[
+                keys::room_state(&old_slug).as_str(),
+                keys::room_state(&new_slug).as_str(),
+                keys::room_index(),
+                owner_set,
+                keys::room_identity(&old_slug).as_str(),
+                keys::room_identity(&new_slug).as_str(),
+                keys::room_presence(&old_slug).as_str(),
+                keys::room_presence(&new_slug).as_str(),
+                keys::room_pending_prunes(),
+                keys::playlist_room_previews(&old_slug).as_str(),
+                keys::playlist_room_previews(&new_slug).as_str(),
+                keys::local_media_room_ids(&old_slug).as_str(),
+                keys::local_media_room_ids(&new_slug).as_str(),
+                keys::viewer_room_members(&old_slug).as_str(),
+                keys::viewer_room_members(&new_slug).as_str(),
+            ],
+            &[old_slug.as_str(), new_slug.as_str(), json.as_str()],
+        ))?;
+        Ok(match moved {
+            1 => bakasync::storage::RenameOutcome::Renamed(fresh.into()),
+            0 => bakasync::storage::RenameOutcome::Taken,
+            _ => bakasync::storage::RenameOutcome::NotFound,
+        })
+    }
     async fn sweep_candidates(&self, empty_older_than_ms: i64) -> Result<Vec<RoomState>, String> {
         let ids = self.set_members(keys::room_index());
         Ok(ids

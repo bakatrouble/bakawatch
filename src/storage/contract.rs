@@ -10,7 +10,7 @@ use crate::auth::accounts::RegisterOutcome;
 use crate::auth::oidc_link::{LinkOutcome, UnlinkOutcome};
 use crate::realtime::state::OwnerKind;
 
-fn fail(check: &str, detail: impl std::fmt::Display) -> String {
+pub(super) fn fail(check: &str, detail: impl std::fmt::Display) -> String {
     format!("contract {check}: {detail}")
 }
 
@@ -315,6 +315,9 @@ where
     {
         return Err(fail("room_sweep", "fresh rooms must not qualify"));
     }
+
+    // --- Rename (SYNC-161): move to a new slug, mark permanent. ---
+    super::contract_rename::check_room_rename(repo, &uid, &other).await?;
 
     // --- Remove: the room and its owner entry go away. ---
     repo.remove_room("contract-room")

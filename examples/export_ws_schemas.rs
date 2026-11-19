@@ -20,8 +20,8 @@ use bakasync::ws_schema::{
     PlaylistRetryMessage, PlaylistSelectMessage, PresenceBatchMessage, PreviewResultMessage,
     RoomControlMessage, RoomDefaultRoleSetMessage, RoomDeleteMessage, RoomDeletedMessage,
     RoomDisplayNameSetMessage, RoomErrorMessage, RoomJoinMessage, RoomJoinRejectedMessage,
-    RoomPasswordClearMessage, RoomPasswordSetMessage, RoomSnapshotMessage, RoomStateMessage,
-    RoomYoutubeIframeSetMessage, SeekPreviewMessage, SessionCapabilitiesMessage,
+    RoomPasswordClearMessage, RoomPasswordSetMessage, RoomSlugSetMessage, RoomSnapshotMessage,
+    RoomStateMessage, RoomYoutubeIframeSetMessage, SeekPreviewMessage, SessionCapabilitiesMessage,
     SessionClockMessage, ViewerMediaPreferencesMessage, ViewerRemintMessage,
     WebrtcSignalLegacyMessage,
 };
@@ -31,7 +31,7 @@ fn main() {
     let dir: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/asyncapi/schemas");
     std::fs::create_dir_all(&dir).expect("create schemas dir");
     // (file stem, schema, fixed `type` value, display title)
-    let cases: [(&str, schemars::Schema, &str, &str); 51] = [
+    let cases: [(&str, schemars::Schema, &str, &str); 52] = [
         (
             "room-join",
             schemars::schema_for!(RoomJoinMessage),
@@ -79,6 +79,12 @@ fn main() {
             schemars::schema_for!(RoomDisplayNameSetMessage),
             "room:display-name:set",
             "room:display-name:set envelope (C2S)",
+        ),
+        (
+            "room-slug-set",
+            schemars::schema_for!(RoomSlugSetMessage),
+            "room:slug:set",
+            "room:slug:set envelope (C2S)",
         ),
         (
             "playback-play",

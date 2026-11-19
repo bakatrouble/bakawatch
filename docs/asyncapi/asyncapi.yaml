@@ -27,6 +27,8 @@ channels:
         $ref: '#/components/messages/roomYoutubeIframeSet'
       roomDisplayNameSet:
         $ref: '#/components/messages/roomDisplayNameSet'
+      roomSlugSet:
+        $ref: '#/components/messages/roomSlugSet'
       participantRoleUpdate:
         $ref: '#/components/messages/participantRoleUpdate'
       playbackPlay:
@@ -165,6 +167,13 @@ operations:
       $ref: '#/channels/roomChannel'
     messages:
       - $ref: '#/channels/roomChannel/messages/roomDisplayNameSet'
+  sendRoomSlugSet:
+    action: send
+    summary: "room:slug:set envelope (C2S)"
+    channel:
+      $ref: '#/channels/roomChannel'
+    messages:
+      - $ref: '#/channels/roomChannel/messages/roomSlugSet'
   sendParticipantRoleUpdate:
     action: send
     summary: "participant:role:update envelope (C2S)"
@@ -517,6 +526,12 @@ components:
       summary: "Room display-name set (SYNC-150). Owner or moderator.\n\nThe trimmed `displayName` becomes the room's display name (header and My\nrooms); an absent, null, or blank value clears back to the slug. Names\nlonger than 64 characters or containing control characters are rejected\nwith `room:error` / `invalid_payload`. Success persists and fans out\n`room:snapshot` (which carries `displayName`, null when unset) plus\n`room:admission:changed`. The slug stays the room id, the URL, and the\ntelemetry key; the name never reaches telemetry or logs."
       payload:
         $ref: './schemas/room-display-name-set.json'
+    roomSlugSet:
+      name: room:slug:set
+      title: "room:slug:set envelope (C2S)"
+      summary: "Room slug upgrade (SYNC-161). Only the signed-in room owner.\n\nThe trimmed `slug` is validated with the custom-slug rules and must be\nfree (case-insensitive); a taken slug nacks `room:error` / `slug_taken`\nwith nothing changed, an invalid one `slug_invalid`. Anonymous owners\nand non-owners nack `unauthorized`. Success moves the room to the new\nslug, marks it permanent (the old slug stops resolving), and fans out\n`room:snapshot` (carrying the new `roomId`) plus\n`room:admission:changed`."
+      payload:
+        $ref: './schemas/room-slug-set.json'
     participantRoleUpdate:
       name: participant:role:update
       title: "participant:role:update envelope (C2S)"

@@ -172,11 +172,13 @@
     snapshotSeen.value = true
     wsError.value = ''
     const createdId = onSnapshot(message)
-    if (createdId !== null && room.value !== null && room.value.id !== createdId) {
-      room.value = { ...room.value, id: createdId, slug: createdId }
-    }
     if (creationPending.value && createdId !== null) {
       creationPending.value = false
+      void router.replace({ name: 'room', params: { id: createdId } })
+    } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
+      // SYNC-161: the room moved (slug upgrade). Adopt the new slug so
+      // later sends address the room, and move the URL with it.
+      room.value = { ...room.value, id: createdId, slug: createdId }
       void router.replace({ name: 'room', params: { id: createdId } })
     }
   }
@@ -384,6 +386,7 @@
         v-if="canSettings"
         :controller="security"
         :is-owner="isOwner"
+        :signed-in="session.userId !== null"
         :open="settingsOpen"
         @close="settingsOpen = false"
       />

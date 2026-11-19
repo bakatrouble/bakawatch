@@ -14,8 +14,12 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
   } from '../../composables/useRoomSecurity'
 
   const props = withDefaults(
-    defineProps<{ controller: RoomSecurityController; isOwner?: boolean }>(),
-    { isOwner: true },
+    defineProps<{
+      controller: RoomSecurityController
+      isOwner?: boolean
+      signedIn?: boolean
+    }>(),
+    { isOwner: true, signedIn: false },
   )
 
   const security = computed(() => props.controller.security.value)
@@ -28,11 +32,21 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
   )
   // SYNC-150: pre-filled with the current name; blank clears to the slug.
   const nameDraft = ref(props.controller.displayName.value ?? '')
+  // SYNC-161: pre-filled with the current slug; saving moves the room and
+  // makes it permanent. Only the signed-in owner sees this field.
+  const slugDraft = ref(props.controller.slug.value ?? '')
 
   watch(
     () => props.controller.displayName.value,
     (name) => {
       nameDraft.value = name ?? ''
+    },
+  )
+
+  watch(
+    () => props.controller.slug.value,
+    (slug) => {
+      slugDraft.value = slug ?? ''
     },
   )
 
@@ -73,6 +87,10 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
 
   function onSaveName(): void {
     props.controller.setDisplayName(nameDraft.value)
+  }
+
+  function onSaveSlug(): void {
+    props.controller.setSlug(slugDraft.value)
   }
 
   function onClearPassword(): void {
@@ -131,6 +149,21 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     <p class="mb-2 text-xs text-muted-foreground">
       Shown in the header and My rooms instead of the room id. Blank clears back to the id. Owners
       and moderators can change it.
+    </p>
+    <div v-if="isOwner && signedIn" class="mb-2 flex gap-2">
+      <u-input
+        v-model="slugDraft"
+        type="text"
+        placeholder="Room slug"
+        aria-label="room slug"
+        maxlength="128"
+        :disabled="settingsPending"
+      />
+      <u-button type="button" :disabled="settingsPending" @click="onSaveSlug"> Save slug </u-button>
+    </div>
+    <p v-if="isOwner && signedIn" class="mb-2 text-xs text-muted-foreground">
+      Moves the room to this address and makes it permanent. Letters, numbers, dashes and
+      underscores, up to 128 characters.
     </p>
     <div v-if="isOwner" class="mb-2 flex gap-2">
       <u-input

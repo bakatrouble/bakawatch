@@ -55,3 +55,40 @@ describe('useRoomSecurity display name', () => {
     controller.dispose()
   })
 })
+
+describe('useRoomSecurity slug', () => {
+  it('sends the trimmed slug', () => {
+    const sent: unknown[] = []
+    const handlers = new Map<string, Handler>()
+    const controller = useRoomSecurity(socketStub(sent, handlers), () => 'room-1')
+    expect(controller.setSlug('  my-room  ')).toBe(true)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ type: 'room:slug:set', slug: 'my-room' })
+    controller.dispose()
+  })
+
+  it('refuses blank and unchanged slugs without sending', () => {
+    const sent: unknown[] = []
+    const handlers = new Map<string, Handler>()
+    const controller = useRoomSecurity(socketStub(sent, handlers), () => 'room-1')
+    expect(controller.setSlug('   ')).toBe(false)
+    expect(sent).toHaveLength(0)
+    emit(handlers, { type: 'room:snapshot', roomId: 'room-1', payload: {} })
+    expect(controller.slug.value).toBe('room-1')
+    expect(controller.setSlug('room-1')).toBe(false)
+    expect(sent).toHaveLength(0)
+    controller.dispose()
+  })
+
+  it('tracks the snapshot room id for navigation after an upgrade', () => {
+    const sent: unknown[] = []
+    const handlers = new Map<string, Handler>()
+    const controller = useRoomSecurity(socketStub(sent, handlers), () => 'old-room')
+    expect(controller.slug.value).toBeNull()
+    emit(handlers, { type: 'room:snapshot', roomId: 'old-room', payload: {} })
+    expect(controller.slug.value).toBe('old-room')
+    emit(handlers, { type: 'room:snapshot', roomId: 'new-room', payload: {} })
+    expect(controller.slug.value).toBe('new-room')
+    controller.dispose()
+  })
+})

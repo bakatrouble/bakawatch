@@ -394,6 +394,63 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             Ok(())
         }
 
+        async fn rename_room(
+            &self,
+            old_slug: &str,
+            new_slug: &str,
+            now_ms: i64,
+        ) -> Result<bakasync::storage::RenameOutcome, Self::Error> {
+            use bakasync::storage::RenameOutcome;
+            let old_slug = old_slug.trim().to_lowercase();
+            let new_slug = new_slug.trim().to_lowercase();
+            if old_slug.is_empty() {
+                return Ok(RenameOutcome::NotFound);
+            }
+            if new_slug.is_empty() {
+                return Ok(RenameOutcome::Taken);
+            }
+            if old_slug == new_slug {
+                return Ok(match self.load_state(&old_slug).await? {
+                    Some(state) => RenameOutcome::Renamed(state.into()),
+                    None => RenameOutcome::NotFound,
+                });
+            }
+            let mut strings = self.strings.lock().unwrap();
+            if !strings.contains_key(&keys::room_state(&old_slug)) {
+                return Ok(RenameOutcome::NotFound);
+            }
+            if strings.contains_key(&keys::room_state(&new_slug)) {
+                return Ok(RenameOutcome::Taken);
+            }
+            let mut state: RoomState = serde_json::from_str(
+                strings
+                    .remove(&keys::room_state(&old_slug))
+                    .expect("old state exists")
+                    .as_str(),
+            )
+            .unwrap();
+            state.room_id = new_slug.clone();
+            state.permanent = true;
+            state.updated_at = now_ms;
+            strings.insert(
+                keys::room_state(&new_slug),
+                serde_json::to_string(&state).unwrap(),
+            );
+            drop(strings);
+            let mut sets = self.sets.lock().unwrap();
+            if let Some(members) = sets.get_mut(keys::room_index()) {
+                members.remove(&old_slug);
+                members.insert(new_slug.clone());
+            }
+            if state.owner_kind == OwnerKind::User
+                && let Some(members) = sets.get_mut(keys::user_rooms(&state.owner_id).as_str())
+            {
+                members.remove(&old_slug);
+                members.insert(new_slug);
+            }
+            Ok(RenameOutcome::Renamed(state.into()))
+        }
+
         async fn sweep_candidates(&self, _: i64) -> Result<Vec<RoomState>, Self::Error> {
             Ok(Vec::new())
         }
