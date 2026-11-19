@@ -31,7 +31,6 @@ async fn resolver_passes_1080_capped_args_to_extract() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect("extract resolves");
@@ -66,7 +65,6 @@ async fn extracted_path_fills_text_tracks_with_default() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect("extract resolves");

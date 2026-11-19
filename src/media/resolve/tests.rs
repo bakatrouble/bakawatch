@@ -123,12 +123,10 @@ fn input<'a, E: Extractor, T: ProbeTransport>(
     dns: &'a FakeDns,
     extractor: &'a E,
     cors: &'a CorsProbe<T>,
-    force_ytdlp: bool,
 ) -> ResolveInput<'a, E, T> {
     ResolveInput {
         url,
         name: None,
-        force_ytdlp,
         allow,
         dns,
         extractor,

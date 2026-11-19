@@ -152,8 +152,6 @@ pub struct MediaCheckDeps<E: Extractor, T: ProbeTransport, D: DnsLookup> {
     pub dns: D,
     /// `PROXY_ALLOW_PRIVATE_HOSTS` exemptions.
     pub allow: AllowList,
-    /// `YOUTUBE_FORCE_YTDLP`: run yt-dlp even for native providers.
-    pub force_ytdlp: bool,
 }
 
 /// Manual `Clone`: the shared prober is re-shared, never rebuilt, so `T`
@@ -170,7 +168,6 @@ where
             cors: Arc::clone(&self.cors),
             dns: self.dns.clone(),
             allow: self.allow.clone(),
-            force_ytdlp: self.force_ytdlp,
         }
     }
 }
@@ -236,12 +233,10 @@ where
         cors,
         dns,
         allow,
-        force_ytdlp,
     } = deps;
     let resolved = resolve_media_source(ResolveInput {
         url: &url,
         name: None,
-        force_ytdlp,
         allow: &allow,
         dns: &dns,
         extractor: &extractor,
@@ -337,7 +332,6 @@ pub fn production_router_with_metrics(
             cors: Arc::new(CorsProbe::new(ReqwestTransport::with_upstream(config))),
             dns: SystemDns,
             allow,
-            force_ytdlp: config.youtube_force_ytdlp,
         },
         metrics,
     ))

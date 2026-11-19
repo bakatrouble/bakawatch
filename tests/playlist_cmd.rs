@@ -222,7 +222,6 @@ async fn retry_resets_and_resolver_marks_ready() {
     let media = resolve_media_source(ResolveInput {
         url,
         name: None,
-        force_ytdlp: false,
         allow: &allow,
         dns: &dns,
         extractor: &extractor,

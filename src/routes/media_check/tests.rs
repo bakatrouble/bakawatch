@@ -55,7 +55,6 @@ fn deps() -> MediaCheckDeps<FakeExtractor, FakeProbe, FakeDns> {
         cors: Arc::new(CorsProbe::new(FakeProbe)),
         dns: FakeDns,
         allow: AllowList::empty(),
-        force_ytdlp: false,
     }
 }
 
@@ -92,7 +91,9 @@ fn bare_host_gets_https_prefix() {
 }
 
 #[tokio::test]
-async fn playable_native_response_shape() {
+async fn youtube_check_goes_through_ytdlp() {
+    // YouTube always resolves through yt-dlp now; the fake extractor fails, so
+    // the check reports not playable and never claims a native fast path.
     let response = router(deps())
         .oneshot(post_check(
             "192.0.2.1",
@@ -102,14 +103,9 @@ async fn playable_native_response_shape() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_body(response).await;
-    assert_eq!(body["playable"], true);
+    assert_eq!(body["playable"], false);
     assert_eq!(body["url"], "https://www.youtube.com/watch?v=abc123");
-    assert!(body["title"].is_string());
-    assert_eq!(body["playbackMode"], "direct");
-    assert!(body.get("durationSeconds").is_some());
-    assert_eq!(body["isLive"], false);
-    assert_eq!(body["native"], true);
-    assert_eq!(body["streamCount"], 1);
+    assert!(body["failureReason"].is_string());
     assert!(body["message"].is_string());
 }
 
@@ -124,9 +120,7 @@ async fn bare_host_is_normalized() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = json_body(response).await;
-    assert_eq!(body["playable"], true);
     assert_eq!(body["url"], "https://youtube.com/watch?v=abc123");
-    assert_eq!(body["native"], true);
 }
 
 #[tokio::test]

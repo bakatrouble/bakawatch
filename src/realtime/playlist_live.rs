@@ -194,7 +194,6 @@ pub(crate) async fn run_resolver(
             resolve_media_source(ResolveInput {
                 url,
                 name,
-                force_ytdlp: serve.youtube_force_ytdlp,
                 allow,
                 dns: &dns,
                 extractor: &extractor,

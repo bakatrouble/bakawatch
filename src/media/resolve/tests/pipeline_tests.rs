@@ -1,29 +1,5 @@
 #[tokio::test]
-async fn native_youtube_path_skips_ytdlp() {
-    let allow = AllowList::empty();
-    let dns = FakeDns;
-    let (extractor, called) = FakeExtractor::ok(vec![progressive(720)]);
-    let cors = CorsProbe::new(FakeProbe {
-        verdict: Verdict::Unreachable,
-    });
-    let resolved = resolve_media_source(input(
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        &allow,
-        &dns,
-        &extractor,
-        &cors,
-        false,
-    ))
-    .await
-    .expect("native resolves");
-    assert!(!called.load(Ordering::SeqCst));
-    assert_eq!(resolved.source_kind, SourceKind::Native);
-    assert_eq!(resolved.playback_mode, PlaybackMode::Direct);
-    assert_eq!(resolved.text_tracks, Vec::new());
-}
-
-#[tokio::test]
-async fn force_ytdlp_runs_extractor_for_native() {
+async fn native_youtube_always_runs_ytdlp() {
     let allow = AllowList::empty();
     let dns = FakeDns;
     let (extractor, called) = FakeExtractor::ok(vec![progressive(720)]);
@@ -36,13 +12,14 @@ async fn force_ytdlp_runs_extractor_for_native() {
         &dns,
         &extractor,
         &cors,
-        true,
     ))
     .await
-    .expect("forced extract resolves");
+    .expect("native resolves");
     assert!(called.load(Ordering::SeqCst));
     assert_eq!(resolved.source_kind, SourceKind::Extracted);
+    assert_eq!(resolved.text_tracks, Vec::new());
 }
+
 
 #[tokio::test]
 async fn ssrf_blocks_private_literal_before_extract() {
@@ -58,7 +35,6 @@ async fn ssrf_blocks_private_literal_before_extract() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect_err("loopback is blocked");
@@ -80,7 +56,6 @@ async fn ssrf_blocks_resolved_private_ip() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect_err("resolved private IP is blocked");
@@ -102,7 +77,6 @@ async fn ts_progressive_is_rejected() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect_err("ts progressive is rejected");
@@ -124,7 +98,6 @@ async fn relay_for_soundcloud_despite_cors_allowed() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect("soundcloud resolves");
@@ -145,7 +118,6 @@ async fn relay_when_cors_blocked() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect("blocked resolves to relay");
@@ -166,7 +138,6 @@ async fn direct_when_cors_allowed() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect("allowed resolves direct");
@@ -189,7 +160,6 @@ async fn extract_failure_is_metadata_failed() {
         &dns,
         &extractor,
         &cors,
-        false,
     ))
     .await
     .expect_err("extract failure surfaces");

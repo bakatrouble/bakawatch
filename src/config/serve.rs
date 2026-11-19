@@ -53,10 +53,6 @@ pub struct ServeConfig {
         value_parser = clap::value_parser!(u64).range(1..=60000))]
     pub valkey_op_timeout_ms: u64,
 
-    #[arg(long, env = "YOUTUBE_FORCE_YTDLP", default_value = "false", default_missing_value = "true", num_args = 0..=1,
-        value_parser = parse_bool_strict)]
-    pub youtube_force_ytdlp: bool,
-
     #[arg(long, env = "YOUTUBE_CAPTION_ENRICH", default_value = "false", default_missing_value = "true", num_args = 0..=1,
         value_parser = parse_bool_strict)]
     pub youtube_caption_enrich: bool,
@@ -262,7 +258,7 @@ impl ServeConfig {
     pub fn summary(&self) -> String {
         format!(
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
-             ytdlp_timeout_ms={} youtube_force_ytdlp={} youtube_caption_enrich={} youtube_iframe_default={} \
+             ytdlp_timeout_ms={} youtube_caption_enrich={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} \
              proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
@@ -272,7 +268,6 @@ impl ServeConfig {
             self.ytdlp_bin,
             self.ytdlp_max_concurrent,
             self.ytdlp_timeout_ms,
-            self.youtube_force_ytdlp,
             self.youtube_caption_enrich,
             self.youtube_iframe_default,
             self.room_participants_limit,

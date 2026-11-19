@@ -37,7 +37,6 @@ fn defaults_match_plan_section_5() {
     assert_eq!(cfg.ytdlp_bin, "yt-dlp");
     assert_eq!(cfg.ytdlp_max_concurrent, 2);
     assert_eq!(cfg.ytdlp_timeout_ms, 30_000);
-    assert!(!cfg.youtube_force_ytdlp);
     assert!(!cfg.youtube_caption_enrich);
     assert!(!cfg.youtube_iframe_default);
     assert_eq!(cfg.room_participants_limit, 100);

@@ -167,8 +167,6 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub url: &'a str,
     /// Seed name used when the extractor reports no title.
     pub name: Option<&'a str>,
-    /// `YOUTUBE_FORCE_YTDLP`: run yt-dlp even for native providers.
-    pub force_ytdlp: bool,
     /// `PROXY_ALLOW_PRIVATE_HOSTS` exemption list.
     pub allow: &'a AllowList,
     /// DNS for the SSRF re-resolve check. `Send + Sync` so the pipeline
@@ -299,7 +297,9 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
 
     let title_fallback = input.name.unwrap_or(input.url).to_owned();
     let native = can_play_natively(&shaped);
-    let use_native_fast_path = native && !input.force_ytdlp;
+    // Native providers (YouTube, Vimeo) always resolve through yt-dlp; the
+    // room's YouTube iframe option decides playback, not the resolver.
+    let use_native_fast_path = native && !is_native_provider(&shaped);
     if use_native_fast_path {
         tracing::debug!(branch = "native", media_host = %crate::telemetry::redact("url", input.url), "media resolve");
         let stream = MediaStream {
@@ -358,12 +358,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     };
     let playback_mode = match &paired {
         Some(_) => PlaybackMode::Relay,
-        None => plan(
-            &selected.playable_url,
-            input.url,
-            is_native_provider(&shaped) && !input.force_ytdlp,
-            cors_allowed,
-        ),
+        None => plan(&selected.playable_url, input.url, false, cors_allowed),
     };
 
     Ok(ResolvedMedia {
