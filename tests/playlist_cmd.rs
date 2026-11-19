@@ -107,6 +107,7 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
         streams: vec![],
         default_stream_id: None,
         text_tracks: vec![],
+        audio_tracks: vec![],
         is_live: false,
         paired_hls: None,
     };
