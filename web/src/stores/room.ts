@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PresenceBatch, PresenceEntry } from '../api/ws-types'
-import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
+import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
 import {
   type PlaylistSnapshotItem,
   parseSnapshotItems,

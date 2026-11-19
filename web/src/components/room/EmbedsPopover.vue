@@ -6,9 +6,9 @@
   import UPopover from '@nuxt/ui/components/Popover.vue'
   import QrCode from 'qrcode.vue'
   import { computed, ref } from 'vue'
-  import { controlUrlFor } from '../composables/controlUrl'
-  import { useCopiedFlag } from '../composables/useCopiedFlag'
-  import { useSession } from '../composables/useSession'
+  import { controlUrlFor } from '../../composables/controlUrl'
+  import { useCopiedFlag } from '../../composables/useCopiedFlag'
+  import { useSession } from '../../composables/useSession'
 
   const props = defineProps<{ roomId: string; canMutate: boolean }>()
 

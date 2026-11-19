@@ -20,10 +20,10 @@ the useLocalShare controller prop.
   import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
   import UInput from '@nuxt/ui/components/Input.vue'
   import { computed, ref } from 'vue'
-  import { thumbnailFor, usePlaylistDrag } from '../composables/playlistDrag'
-  import { isPlaylistLink } from '../composables/playlistImport'
-  import type { LocalShareController } from '../composables/useLocalShare'
-  import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist'
+  import { thumbnailFor, usePlaylistDrag } from '../../composables/playlistDrag'
+  import { isPlaylistLink } from '../../composables/playlistImport'
+  import type { LocalShareController } from '../../composables/useLocalShare'
+  import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist'
   import PlaylistImportInline from './PlaylistImportInline.vue'
 
   const props = defineProps<{

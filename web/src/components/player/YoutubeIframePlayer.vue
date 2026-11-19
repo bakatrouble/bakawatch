@@ -5,10 +5,10 @@ so // sync logic does not fork. No mouseover/touch handlers: the control bar // 
 interactive layer.
 <script setup lang="ts">
   import { onMounted, onUnmounted, ref, watch } from 'vue'
-  import { useYoutubeMenus } from '../composables/useYoutubeMenus'
-  import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
-  import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
-  import { YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from '../player/youtube'
+  import { useYoutubeMenus } from '../../composables/useYoutubeMenus'
+  import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync'
+  import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync'
+  import { YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from '../../player/youtube'
   import {
     loadYouTubeApi,
     readAvailableRates,
@@ -16,8 +16,8 @@ interactive layer.
     readPlayerState,
     readVolume,
     type YTPlayer,
-  } from '../player/youtube-api'
-  import { logPlayerTransition } from '../telemetry/events'
+  } from '../../player/youtube-api'
+  import { logPlayerTransition } from '../../telemetry/events'
   import YoutubeControls from './YoutubeControls.vue'
 
   const props = defineProps<{

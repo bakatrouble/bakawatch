@@ -4,7 +4,7 @@ so the URL never sticks on // a dialog route. The router guard in src/router/ind
 <script setup lang="ts">
   import { onMounted, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import LoginForm from '../components/LoginForm.vue'
+  import LoginForm from '../components/auth/LoginForm.vue'
   import { useSession } from '../composables/useSession'
   import { useAuthModalStore } from '../stores/auth-modal'
 

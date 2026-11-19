@@ -13,11 +13,11 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
   import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue'
   import { type ComponentPublicInstance, computed, nextTick, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
-  import { useLogoutMutation } from '../api/mutations'
-  import { useCopiedFlag } from '../composables/useCopiedFlag'
-  import { useSession } from '../composables/useSession'
-  import { useAuthModalStore } from '../stores/auth-modal'
-  import { useMyRoomsStore } from '../stores/my-rooms'
+  import { useLogoutMutation } from '../../api/mutations'
+  import { useCopiedFlag } from '../../composables/useCopiedFlag'
+  import { useSession } from '../../composables/useSession'
+  import { useAuthModalStore } from '../../stores/auth-modal'
+  import { useMyRoomsStore } from '../../stores/my-rooms'
 
   const props = defineProps<{
     slug: string

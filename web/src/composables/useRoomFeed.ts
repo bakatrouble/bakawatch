@@ -6,7 +6,7 @@
 
 import { storeToRefs } from 'pinia'
 import { nextTick, onBeforeUnmount, watch } from 'vue'
-import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
+import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
 import { type PresenceUser, useRoomStore } from '../stores/room'
 import type { PlaylistSnapshotItem } from './usePlaylist'
 

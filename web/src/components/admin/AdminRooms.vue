@@ -4,10 +4,10 @@ real backend.
 <script setup lang="ts">
   import UButton from '@nuxt/ui/components/Button.vue'
   import { computed, ref } from 'vue'
-  import { type AdminRoomRow, ApiError } from '../api'
-  import { useDeleteRoomMutation } from '../api/mutations'
-  import { useAdminRoomsQuery } from '../api/queries'
-  import DeleteRoomDialog from './DeleteRoomDialog.vue'
+  import { type AdminRoomRow, ApiError } from '../../api'
+  import { useDeleteRoomMutation } from '../../api/mutations'
+  import { useAdminRoomsQuery } from '../../api/queries'
+  import DeleteRoomDialog from '../room/DeleteRoomDialog.vue'
 
   const roomsQuery = useAdminRoomsQuery()
   const deleteRoomMutation = useDeleteRoomMutation()

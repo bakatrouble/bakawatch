@@ -2,8 +2,8 @@
 /api/me siteRole): anyone else sees // the not-allowed message instead of the tables.
 <script setup lang="ts">
   import { onMounted, ref } from 'vue'
-  import AdminRooms from '../components/AdminRooms.vue'
-  import AdminUsers from '../components/AdminUsers.vue'
+  import AdminRooms from '../components/admin/AdminRooms.vue'
+  import AdminUsers from '../components/admin/AdminUsers.vue'
   import { useSession } from '../composables/useSession'
 
   const { session, fetchMe } = useSession()

@@ -3,8 +3,8 @@ renders the read-only LogPanel inside a // collapsible section, so Room.vue stay
 cap. When // embedded as the side-panel Logs tab the page passes default-open.
 <script setup lang="ts">
   import { ref } from 'vue'
-  import { useActionLog } from '../composables/useActionLog'
-  import type { RoomSocket } from '../realtime/ws'
+  import { useActionLog } from '../../composables/useActionLog'
+  import type { RoomSocket } from '../../realtime/ws'
   import LogPanel from './LogPanel.vue'
 
   const props = defineProps<{ socket: RoomSocket; defaultOpen?: boolean }>()

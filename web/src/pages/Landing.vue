@@ -7,7 +7,7 @@
   import * as v from 'valibot'
   import { onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import MediaTester from '../components/MediaTester.vue'
+  import MediaTester from '../components/playlist/MediaTester.vue'
   import { useSession } from '../composables/useSession'
 
   const router = useRouter()

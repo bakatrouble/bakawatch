@@ -3,9 +3,9 @@
   import UCheckbox from '@nuxt/ui/components/Checkbox.vue'
   import USelect from '@nuxt/ui/components/Select.vue'
   import { computed, ref } from 'vue'
-  import type { AdminUser } from '../api'
-  import { useUpdateUserMutation } from '../api/mutations'
-  import { useAdminUsersQuery } from '../api/queries'
+  import type { AdminUser } from '../../api'
+  import { useUpdateUserMutation } from '../../api/mutations'
+  import { useAdminUsersQuery } from '../../api/queries'
 
   const usersQuery = useAdminUsersQuery()
   const updateUserMutation = useUpdateUserMutation()

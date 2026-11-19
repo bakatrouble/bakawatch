@@ -3,7 +3,7 @@
   // Mounted once on the room page; registers its open function with the
   // localMediaFiles module so the composables can open it.
   import { onBeforeUnmount, onMounted, ref } from 'vue'
-  import { registerFileInput } from '../composables/localMediaFiles'
+  import { registerFileInput } from '../../composables/localMediaFiles'
 
   const input = ref<HTMLInputElement | null>(null)
   let settle: ((files: File[]) => void) | null = null

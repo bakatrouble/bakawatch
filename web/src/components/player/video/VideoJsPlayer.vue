@@ -9,8 +9,8 @@ through the player store. */
   import '@videojs/html/video/skin'
   import { selectQuality, selectTextTrack, type VideoPlayerStore } from '@videojs/html'
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-  import type { CaptionChoice, StreamChoice } from '../../player/media-choices'
-  import { heightForStreamId } from '../../player/videojs-choices'
+  import type { CaptionChoice, StreamChoice } from '../../../player/media-choices'
+  import { heightForStreamId } from '../../../player/videojs-choices'
   import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls'
   import { isHlsMime, sourceForLoaded } from './video-source'
 

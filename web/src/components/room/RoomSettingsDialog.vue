@@ -4,7 +4,7 @@ section did.
 <script setup lang="ts">
   import UButton from '@nuxt/ui/components/Button.vue'
   import UModal from '@nuxt/ui/components/Modal.vue'
-  import type { RoomSecurityController } from '../composables/useRoomSecurity'
+  import type { RoomSecurityController } from '../../composables/useRoomSecurity'
   import RoomSettings from './RoomSettings.vue'
 
   const props = defineProps<{

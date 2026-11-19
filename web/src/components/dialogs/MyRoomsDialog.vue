@@ -3,7 +3,7 @@
   import UModal from '@nuxt/ui/components/Modal.vue'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
-  import { useMyRoomsStore } from '../stores/my-rooms'
+  import { useMyRoomsStore } from '../../stores/my-rooms'
 
   const props = defineProps<{ open: boolean }>()
   const emit = defineEmits<(event: 'update:open', value: boolean) => void>()

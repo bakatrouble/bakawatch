@@ -2,7 +2,7 @@
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import type { RoomRole } from '../api/ws-types'
-  import ControlPanel from '../components/ControlPanel.vue'
+  import ControlPanel from '../components/room/ControlPanel.vue'
   import { readHashIdentity } from '../composables/useHashIdentity'
   import { useSession } from '../composables/useSession'
   import { expectedTimeSec } from '../player/playback-sync'

@@ -6,10 +6,10 @@ the session refresh lives here.
   import UInput from '@nuxt/ui/components/Input.vue'
   import * as v from 'valibot'
   import { computed, ref } from 'vue'
-  import { api } from '../api'
-  import { useRegisterMutation } from '../api/mutations'
-  import { useSession } from '../composables/useSession'
-  import { PASSWORD_MIN_LENGTH } from '../constants'
+  import { api } from '../../api'
+  import { useRegisterMutation } from '../../api/mutations'
+  import { useSession } from '../../composables/useSession'
+  import { PASSWORD_MIN_LENGTH } from '../../constants'
 
   const props = defineProps<{ idPrefix?: string }>()
 

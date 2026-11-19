@@ -4,7 +4,7 @@ sticks on a dialog route.
 <script setup lang="ts">
   import { onMounted, watch } from 'vue'
   import { useRouter } from 'vue-router'
-  import RegisterForm from '../components/RegisterForm.vue'
+  import RegisterForm from '../components/auth/RegisterForm.vue'
   import { useAuthModalStore } from '../stores/auth-modal'
 
   const router = useRouter()

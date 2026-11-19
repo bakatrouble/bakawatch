@@ -4,8 +4,8 @@
   import UButton from '@nuxt/ui/components/Button.vue'
   import UInput from '@nuxt/ui/components/Input.vue'
   import { ref } from 'vue'
-  import type { MediaCheckResult } from '../api'
-  import { useCheckMediaMutation } from '../api/mutations'
+  import type { MediaCheckResult } from '../../api'
+  import { useCheckMediaMutation } from '../../api/mutations'
 
   const url = ref('')
   const busy = ref(false)

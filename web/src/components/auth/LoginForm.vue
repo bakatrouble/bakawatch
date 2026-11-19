@@ -8,9 +8,9 @@ imported // explicitly from @nuxt/ui.
   import UInput from '@nuxt/ui/components/Input.vue'
   import * as v from 'valibot'
   import { computed, ref } from 'vue'
-  import { api } from '../api'
-  import { useLoginMutation } from '../api/mutations'
-  import { useSession } from '../composables/useSession'
+  import { api } from '../../api'
+  import { useLoginMutation } from '../../api/mutations'
+  import { useSession } from '../../composables/useSession'
 
   const props = defineProps<{ idPrefix?: string }>()
 

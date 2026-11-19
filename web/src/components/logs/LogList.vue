@@ -1,7 +1,7 @@
 // Action-log list: newest-first rows with local time, actor name, // action, and the error when
 set. Read-only; the server caps the length.
 <script setup lang="ts">
-  import { type ActionLogEntry, formatLogTime } from '../composables/useActionLog'
+  import { type ActionLogEntry, formatLogTime } from '../../composables/useActionLog'
 
   const props = defineProps<{ entries: ActionLogEntry[] }>()
 

@@ -14,7 +14,7 @@ box; the top strip stays clear for YouTube branding, title and links.
     VolumeX,
   } from '@lucide/vue'
   import { computed, ref, watch } from 'vue'
-  import type { QualityLevelInfo } from '../player/youtube-api'
+  import type { QualityLevelInfo } from '../../player/youtube-api'
 
   export interface CaptionTrack {
     code: string

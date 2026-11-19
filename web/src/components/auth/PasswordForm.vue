@@ -5,8 +5,8 @@ set; minimum length from a shared constant.
   import UInput from '@nuxt/ui/components/Input.vue'
   import * as v from 'valibot'
   import { computed, ref } from 'vue'
-  import { useChangePasswordMutation } from '../api/mutations'
-  import { PASSWORD_MIN_LENGTH } from '../constants'
+  import { useChangePasswordMutation } from '../../api/mutations'
+  import { PASSWORD_MIN_LENGTH } from '../../constants'
 
   const props = defineProps<{ hasPassword: boolean }>()
 

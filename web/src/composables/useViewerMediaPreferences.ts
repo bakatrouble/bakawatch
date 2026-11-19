@@ -6,7 +6,7 @@
 // directly so captions never remount the player. The chosen non-default
 // stream surfaces as `preferredSrc` for the page to feed the player.
 import { computed, onUnmounted, ref, watch } from 'vue'
-import type { RoomPlayerApi } from '../components/RoomPlayer.vue'
+import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
 import {
   type CaptionChoice,
   parseItemMediaChoices,

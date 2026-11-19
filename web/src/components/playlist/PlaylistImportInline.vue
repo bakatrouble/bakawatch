@@ -7,8 +7,8 @@ controller via the W03 // client subscription.
 <script setup lang="ts">
   import UButton from '@nuxt/ui/components/Button.vue'
   import { computed, ref, watch } from 'vue'
-  import { selectableEntryIds, toggleSelected } from '../composables/playlistImport'
-  import type { PlaylistController } from '../composables/usePlaylist'
+  import { selectableEntryIds, toggleSelected } from '../../composables/playlistImport'
+  import type { PlaylistController } from '../../composables/usePlaylist'
 
   const props = defineProps<{ controller: PlaylistController }>()
 

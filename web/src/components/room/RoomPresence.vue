@@ -2,7 +2,7 @@
 badge. Read-only; data comes from the // room feed's presenceUsers (snapshot participants + presence
 batch).
 <script setup lang="ts">
-  import type { PresenceUser } from '../composables/useRoomFeed'
+  import type { PresenceUser } from '../../composables/useRoomFeed'
 
   const props = defineProps<{ users: PresenceUser[] }>()
 

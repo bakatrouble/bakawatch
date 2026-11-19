@@ -6,7 +6,7 @@ UI components (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp 
   import UModal from '@nuxt/ui/components/Modal.vue'
   import { storeToRefs } from 'pinia'
   import { computed } from 'vue'
-  import { useAuthModalStore } from '../stores/auth-modal'
+  import { useAuthModalStore } from '../../stores/auth-modal'
   import LoginForm from './LoginForm.vue'
   import RegisterForm from './RegisterForm.vue'
 

@@ -11,7 +11,7 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     DefaultJoinRole,
     RoomSecurityController,
     YoutubeIframeOverride,
-  } from '../composables/useRoomSecurity'
+  } from '../../composables/useRoomSecurity'
 
   const props = withDefaults(
     defineProps<{ controller: RoomSecurityController; isOwner?: boolean }>(),

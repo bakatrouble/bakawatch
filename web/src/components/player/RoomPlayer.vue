@@ -2,11 +2,11 @@
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
   import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
-  import type { CaptionChoice, StreamChoice } from '../player/media-choices'
-  import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../player/sync'
-  import { REMOTE_SEEK_LOCKOUT_MS } from '../player/sync'
-  import { extractYouTubeVideoId } from '../player/youtube'
-  import { logPlayerTransition } from '../telemetry/events'
+  import type { CaptionChoice, StreamChoice } from '../../player/media-choices'
+  import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync'
+  import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync'
+  import { extractYouTubeVideoId } from '../../player/youtube'
+  import { logPlayerTransition } from '../../telemetry/events'
   import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue'
   import VideoJsPlayer from './video/VideoJsPlayer.vue'
   import YoutubeIframePlayer from './YoutubeIframePlayer.vue'

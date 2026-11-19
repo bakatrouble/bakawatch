@@ -1,7 +1,7 @@
 // Action-log panel (PLAN §2.4): the full room action log from room:snapshot, // newest first, with
 no filters. Read-only; no mutations are sent from the log.
 <script setup lang="ts">
-  import type { ActionLogController } from '../composables/useActionLog'
+  import type { ActionLogController } from '../../composables/useActionLog'
   import LogList from './LogList.vue'
 
   const props = defineProps<{ controller: ActionLogController }>()

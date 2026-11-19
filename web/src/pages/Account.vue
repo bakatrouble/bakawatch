@@ -7,7 +7,7 @@
   import { useRouter } from 'vue-router'
   import { api } from '../api'
   import { useLogoutMutation, useUnlinkOidcMutation } from '../api/mutations'
-  import PasswordForm from '../components/PasswordForm.vue'
+  import PasswordForm from '../components/auth/PasswordForm.vue'
   import { useSession } from '../composables/useSession'
 
   const router = useRouter()
