@@ -28,7 +28,7 @@ counts as unset. A malformed value stops startup with an error that does not
 print the DSN. The token is never logged.
 
 Set the deployment environment with `OTEL_RESOURCE_ATTRIBUTES`, for example
-`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`.
+`OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`.
 
 ## Log levels
 
