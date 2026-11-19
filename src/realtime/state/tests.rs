@@ -17,6 +17,15 @@ fn create_sets_owner_creator_and_counters() {
     assert!(s.participants.is_empty());
     assert!(s.action_log.is_empty());
     assert_eq!(s.youtube_iframe, None, "override unset by default");
+    assert!(
+        !s.permanent,
+        "new rooms start temporary until claimed custom"
+    );
+    assert_eq!(
+        s.empty_since_ms,
+        Some(1_700_000_000_000),
+        "created with no participants: empty from the start"
+    );
 }
 
 #[test]
@@ -44,12 +53,21 @@ fn action_log_is_bounded_oldest_first() {
 fn add_remove_participant_leaves_owner_alone() {
     let mut s = sample_state();
     add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
+    assert_eq!(s.empty_since_ms, None, "join clears the empty age");
     add_participant(&mut s, "guest-1", Participant::new(Role::Guest, 12), 13);
     assert_eq!(s.participants.len(), 2);
     let removed = remove_participant(&mut s, "owner-1", 14);
     assert_eq!(removed.map(|p| p.role), Some(Role::Owner));
     assert_eq!(s.owner_id, "owner-1", "presence must not move ownership");
+    assert_eq!(s.empty_since_ms, None, "one member left: still not empty");
     assert_eq!(remove_participant(&mut s, "nobody", 15), None);
+    assert_eq!(s.empty_since_ms, None, "miss changes nothing");
+    remove_participant(&mut s, "guest-1", 16);
+    assert_eq!(
+        s.empty_since_ms,
+        Some(16),
+        "last leave stamps the empty age"
+    );
 }
 
 #[test]
@@ -105,6 +123,41 @@ fn old_records_without_youtube_iframe_still_parse() {
 }
 
 #[test]
+fn old_records_without_permanence_still_parse() {
+    // Pre-SYNC-160 Valkey JSON has no permanent / emptySinceMs fields.
+    let json = serde_json::json!({
+        "roomId": "my-room",
+        "ownerId": "owner-1",
+        "ownerKind": "user",
+        "ownerUpdatedAt": 1,
+        "creator": {"id": "owner-1", "kind": "user"},
+        "playlist": [],
+        "currentIndex": 0,
+        "playback": {"paused": true, "playbackRate": 1.0, "timelineAnchorMs": 0,
+            "serverNowMs": 0, "videoLoop": "off", "playlistLoop": "off"},
+        "participants": {},
+        "actionLog": [],
+        "roomSecurity": {"joinPasswordEnabled": false, "admissionVersion": 1,
+            "defaultJoinRole": "guest"},
+        "updatedAt": 1,
+        "generation": 1,
+        "structuralRevision": 1,
+        "revision": 0,
+    });
+    let state: RoomState = serde_json::from_value(json).expect("old record parses");
+    assert!(!state.permanent, "serde default backfills false");
+    assert_eq!(state.empty_since_ms, None, "serde default backfills None");
+    // Migration rule: a custom slug counts as permanent despite the flag.
+    assert!(is_permanent(&state));
+    let mut random = state.clone();
+    random.room_id = crate::realtime::slugs::generate_random_slug();
+    assert!(
+        !is_permanent(&random),
+        "random-shaped slugs rely on the flag"
+    );
+}
+
+#[test]
 fn json_round_trip_uses_camel_case_names() {
     let mut s = sample_state();
     s.owner_kind = OwnerKind::Anonymous;
@@ -133,6 +186,8 @@ fn json_round_trip_uses_camel_case_names() {
     s.room_security.join_password_hash = Some("$argon2id$v=19$test".to_owned());
     s.room_security.join_password_salt = Some("dGVzdA".to_owned());
     s.display_name = Some("Lounge".to_owned());
+    s.permanent = true;
+    s.empty_since_ms = Some(45);
 
     let json = serde_json::to_string(&s).expect("serialize room state");
     for name in [
@@ -163,6 +218,8 @@ fn json_round_trip_uses_camel_case_names() {
         "joinPasswordSalt",
         "youtubeIframe",
         "displayName",
+        "permanent",
+        "emptySinceMs",
         "updatedAt",
         "generation",
         "structuralRevision",

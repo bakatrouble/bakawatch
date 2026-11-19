@@ -112,6 +112,7 @@ mod tests {
             playlist_import_max_items: 50,
             password_min_length: 12,
             valkey_op_timeout_ms: 2000,
+            temp_room_sweep_interval_secs: 600,
             proxy_allow_private_hosts: vec![],
             http_proxy: None,
             https_proxy: None,

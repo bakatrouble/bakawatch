@@ -36,6 +36,7 @@ pub mod room_security;
 pub mod slugs;
 pub mod state;
 pub mod store;
+pub mod sweep;
 
 #[cfg(test)]
 mod advance_gate_tests;
@@ -68,8 +69,8 @@ pub use room_security::{
 };
 pub use state::{
     ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, Playback, PlaylistItem, Role,
-    RoomSecurity, RoomState, add_participant, append_action_log, create_room_state, now_ms,
-    remove_participant,
+    RoomSecurity, RoomState, add_participant, append_action_log, create_room_state, is_permanent,
+    now_ms, remove_participant,
 };
 pub use store::{
     CasOutcome, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, RoomStoreError,

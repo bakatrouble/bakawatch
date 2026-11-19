@@ -140,16 +140,17 @@ pub fn handle_join_fake(
         }
         Admission::Reject(reason) => vec![rejected_event(reason.into(), requested)],
         Admission::Create { slug_mode } => {
-            let slug = match slug_mode {
+            let (slug, permanent) = match slug_mode {
                 SlugMode::Random => match claim_random_fake(store) {
-                    Some(slug) => slug,
+                    Some(slug) => (slug, false),
                     None => return vec![rejected_event(JoinReject::SlugTaken, requested)],
                 },
-                SlugMode::Custom(slug) => slug,
+                SlugMode::Custom(slug) => (slug, true),
             };
             create_and_join(
                 store,
                 &slug,
+                permanent,
                 &parsed,
                 &caller,
                 config.youtube_iframe_default,
@@ -215,15 +216,19 @@ fn join_existing(
 }
 
 /// Create a fresh room owned by the caller, then join it the same way.
+/// Custom slugs are permanent, random slugs temporary (SYNC-160, mirroring
+/// the live [`create_room`](super::super::admission::create_room) path).
 fn create_and_join(
     store: &mut FakeStore,
     slug: &str,
+    permanent: bool,
     payload: &JoinPayload,
     caller: &Caller,
     youtube_iframe_default: bool,
     now_ms: i64,
 ) -> Vec<Value> {
-    let state = create_room_state(slug, caller.user_id(), caller.owner_kind(), now_ms);
+    let mut state = create_room_state(slug, caller.user_id(), caller.owner_kind(), now_ms);
+    state.permanent = permanent;
     store.rooms.insert(slug.to_owned(), state);
     if let Caller::Anonymous { user_secret, .. } = caller {
         let _ = store.check_or_store_identity(slug, caller.user_id(), user_secret);

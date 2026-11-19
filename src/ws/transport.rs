@@ -273,6 +273,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
     };
 
     state.registry().leave_all(sock.id).await;
+    state.note_rooms_quiet(&sock.rooms).await; // SYNC-160: stamp emptied rooms.
     tracing::info!(
         socket_id = sock.id,
         close_code = reason.code,

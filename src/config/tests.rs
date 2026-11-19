@@ -40,6 +40,7 @@ fn defaults_match_plan_section_5() {
     assert!(!cfg.youtube_caption_enrich);
     assert!(!cfg.youtube_iframe_default);
     assert_eq!(cfg.room_participants_limit, 100);
+    assert_eq!(cfg.temp_room_sweep_interval_secs, 600);
     assert_eq!(cfg.room_playlist_limit, 50);
     assert_eq!(cfg.room_action_log_limit, 500);
     assert_eq!(cfg.playlist_import_max_items, 50);

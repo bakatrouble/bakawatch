@@ -242,6 +242,12 @@ export type MyRoomRow = {
      */
     hasPassword: boolean;
     /**
+     * Room permanence (SYNC-160): custom-slug rooms are permanent and never
+     * swept; random-slug rooms are temporary and cleaned up after 24 h empty.
+     * Effective value (old custom-slug records migrate to permanent).
+     */
+    permanent: boolean;
+    /**
      * Room slug.
      */
     roomId: string;

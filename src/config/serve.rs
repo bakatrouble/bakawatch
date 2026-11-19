@@ -53,6 +53,12 @@ pub struct ServeConfig {
         value_parser = clap::value_parser!(u64).range(1..=60000))]
     pub valkey_op_timeout_ms: u64,
 
+    /// Temporary-room sweep interval in seconds (SYNC-160): how often the
+    /// server deletes random-slug rooms empty for 24 h. Default 600 (10 min).
+    #[arg(long, env = "TEMP_ROOM_SWEEP_INTERVAL_SECS", default_value = "600",
+        value_parser = clap::value_parser!(u64).range(60..=86400))]
+    pub temp_room_sweep_interval_secs: u64,
+
     #[arg(long, env = "YOUTUBE_CAPTION_ENRICH", default_value = "false", default_missing_value = "true", num_args = 0..=1,
         value_parser = parse_bool_strict)]
     pub youtube_caption_enrich: bool,
@@ -259,7 +265,7 @@ impl ServeConfig {
         format!(
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
              ytdlp_timeout_ms={} youtube_caption_enrich={} youtube_iframe_default={} \
-             room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} \
+             room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} temp_room_sweep_interval_secs={} \
              proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
             self.port,
@@ -276,6 +282,7 @@ impl ServeConfig {
             self.playlist_import_max_items,
             self.password_min_length,
             self.valkey_op_timeout_ms,
+            self.temp_room_sweep_interval_secs,
             self.proxy_allow_private_hosts,
             self.http_proxy.is_some(),
             self.https_proxy.is_some(),

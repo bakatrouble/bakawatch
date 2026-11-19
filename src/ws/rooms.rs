@@ -60,6 +60,17 @@ impl RoomRegistry {
             .is_none_or(HashSet::is_empty)
     }
 
+    /// Every room id with at least one member (SYNC-160 sweep liveness).
+    pub async fn live_rooms(&self) -> HashSet<String> {
+        self.inner
+            .read()
+            .await
+            .iter()
+            .filter(|(_, members)| !members.is_empty())
+            .map(|(room, _)| room.clone())
+            .collect()
+    }
+
     /// Member count of `room` (0 when unknown). Used by tests.
     pub async fn member_count(&self, room: &str) -> usize {
         self.inner.read().await.get(room).map_or(0, HashSet::len)
@@ -105,6 +116,13 @@ mod tests {
 
         registry.leave_all(a).await;
         assert_eq!(registry.member_count("room-1").await, 1);
+
+        let mut live = registry.live_rooms().await;
+        assert_eq!(live, ["room-1".to_owned()].into_iter().collect());
+        registry.leave_all(b).await;
+        assert!(registry.is_empty("room-1").await);
+        live = registry.live_rooms().await;
+        assert!(live.is_empty(), "empty rooms are not live");
 
         assert!(registry.claim_ticker("room-1"));
         assert!(!registry.claim_ticker("room-1"));

@@ -1910,6 +1910,7 @@
           "roomId",
           "createdAt",
           "hasPassword",
+          "permanent",
           "defaultJoinRole"
         ],
         "properties": {
@@ -1932,6 +1933,10 @@
           "hasPassword": {
             "type": "boolean",
             "description": "Whether a join password is set."
+          },
+          "permanent": {
+            "type": "boolean",
+            "description": "Room permanence (SYNC-160): custom-slug rooms are permanent and never\nswept; random-slug rooms are temporary and cleaned up after 24 h empty.\nEffective value (old custom-slug records migrate to permanent)."
           },
           "roomId": {
             "type": "string",

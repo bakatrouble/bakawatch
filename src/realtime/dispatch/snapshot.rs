@@ -9,16 +9,20 @@
 
 use serde_json::{Value, json};
 
-use super::super::{actionlog, room_security, state::RoomState, state::youtube_iframe_effective};
+use super::super::{
+    actionlog, room_security, state::RoomState, state::is_permanent,
+    state::youtube_iframe_effective,
+};
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///
 /// Shape: `{type: "room:snapshot", roomId, payload: {...}}`. The payload
 /// carries the public security view (no hash/salt), the effective YouTube
 /// IFrame value (room override over `youtube_iframe_default`, SYNC-115),
-/// the display name (null when unset, SYNC-150), and the action log
-/// newest-first. Unknown future state fields ride along via the normal
-/// struct serialization of the whitelisted fields below.
+/// the display name (null when unset, SYNC-150), the permanence flag
+/// (SYNC-160), and the action log newest-first. Unknown future state fields
+/// ride along via the normal struct serialization of the whitelisted fields
+/// below.
 #[must_use]
 pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
     json!({
@@ -36,6 +40,7 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
             "roomSecurity": room_security::public_projection(state),
             "youtubeIframe": youtube_iframe_effective(state, youtube_iframe_default),
             "youtubeIframeOverride": state.youtube_iframe,
+            "permanent": is_permanent(state),
             "updatedAt": state.updated_at,
             "generation": state.generation,
             "structuralRevision": state.structural_revision,
@@ -59,6 +64,21 @@ mod tests {
         }
         assert!(text.contains("joinPasswordEnabled"));
         assert!(text.contains("\"type\":\"room:snapshot\""));
+    }
+
+    #[test]
+    fn snapshot_carries_permanent() {
+        let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
+        // Custom slug: effectively permanent even without the flag.
+        let snap = build_snapshot_value(&s, false);
+        assert_eq!(snap["payload"]["permanent"], true);
+        // Random shape: the flag decides.
+        s.room_id = crate::realtime::slugs::generate_random_slug();
+        let snap = build_snapshot_value(&s, false);
+        assert_eq!(snap["payload"]["permanent"], false);
+        s.permanent = true;
+        let snap = build_snapshot_value(&s, false);
+        assert_eq!(snap["payload"]["permanent"], true);
     }
 
     #[test]

@@ -97,10 +97,76 @@ impl RoomBackend {
             Self::Live(_) | Self::Disabled => 0,
         }
     }
+
+    /// Mark `room_id` empty as of `now_ms` (SYNC-160 leave path): the caller
+    /// (socket disconnect) already verified no member is left. Fake mutates
+    /// in place; Live persists through the fenced write, best-effort
+    /// (a deleted room simply misses); Disabled is a no-op. Joins clear the
+    /// stamp through [`add_participant`](crate::realtime::add_participant).
+    pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
+        match self {
+            Self::Fake(fake) => {
+                let mut guard = fake.lock().await;
+                if guard.rooms.contains_key(room_id) {
+                    if let Some(state) = guard.rooms.get_mut(room_id) {
+                        state.empty_since_ms = Some(now_ms);
+                    }
+                    guard.commit_fake_write(room_id);
+                }
+            }
+            Self::Live(store) => {
+                let _ = crate::realtime::store::room_state_update(store, room_id, |state| {
+                    state.empty_since_ms = Some(now_ms);
+                    Ok::<(), std::convert::Infallible>(())
+                })
+                .await;
+            }
+            Self::Disabled => {}
+        }
+    }
 }
 
 impl Default for RoomBackend {
     fn default() -> Self {
         Self::fake()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::realtime::state::{OwnerKind, create_room_state};
+
+    #[tokio::test]
+    async fn fake_note_room_quiet_stamps_empty_age() {
+        let backend = RoomBackend::fake();
+        let RoomBackend::Fake(fake) = backend.clone() else {
+            panic!("fake backend")
+        };
+        {
+            let mut guard = fake.lock().await;
+            let mut state = create_room_state("room-1", "u1", OwnerKind::User, 1000);
+            state.empty_since_ms = None;
+            guard.rooms.insert("room-1".to_owned(), state);
+        }
+        backend.note_room_quiet("room-1", 2000).await;
+        assert_eq!(
+            fake.lock()
+                .await
+                .rooms
+                .get("room-1")
+                .expect("room")
+                .empty_since_ms,
+            Some(2000)
+        );
+        // Unknown rooms are ignored.
+        backend.note_room_quiet("missing", 3000).await;
+    }
+
+    #[tokio::test]
+    async fn disabled_note_room_quiet_is_noop() {
+        RoomBackend::disabled()
+            .note_room_quiet("room-1", 2000)
+            .await;
     }
 }

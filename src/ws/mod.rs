@@ -337,6 +337,18 @@ impl WsState {
         let _ = self.shutdown_tx.send(true);
     }
 
+    /// SYNC-160 leave path: stamp the empty age on every room in
+    /// `sock_rooms` that has no members left (the caller already removed
+    /// the socket from the registry). Rooms with members left are untouched;
+    /// joins clear the stamp through `add_participant`.
+    pub async fn note_rooms_quiet(&self, sock_rooms: &std::collections::HashSet<String>) {
+        let now = crate::realtime::state::now_ms();
+        for room in sock_rooms {
+            if self.registry.is_empty(room).await {
+                self.backend.note_room_quiet(room, now).await;
+            }
+        }
+    }
     /// Drain flag, readable by `/api/ready` later.
     pub fn is_draining(&self) -> bool {
         *self.shutdown_tx.borrow()

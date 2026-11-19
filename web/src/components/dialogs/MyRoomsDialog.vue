@@ -67,6 +67,7 @@
               </span>
             </span>
             <u-badge v-if="room.hasPassword" color="neutral" variant="subtle">Protected</u-badge>
+            <u-badge v-if="!room.permanent" color="neutral" variant="outline">Temporary</u-badge>
           </router-link>
         </li>
       </ul>

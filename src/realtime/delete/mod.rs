@@ -135,44 +135,7 @@ pub async fn delete_room<S: DeleteStore>(
     if !owner && !admin {
         return Err(DeleteError::Forbidden);
     }
-    let mut garbage = vec![
-        keys::room_state(room_id),
-        keys::room_identity(room_id),
-        keys::room_presence(room_id),
-    ];
-    for id in store
-        .take_room_media(room_id)
-        .await
-        .map_err(|err| DeleteError::Store(store_error(&err)))?
-    {
-        garbage.push(keys::local_media(&id));
-        garbage.push(keys::local_media_blocks(&id));
-    }
-    for id in store
-        .take_room_previews(room_id)
-        .await
-        .map_err(|err| DeleteError::Store(store_error(&err)))?
-    {
-        garbage.push(keys::playlist_preview(&id));
-    }
-    store
-        .delete_keys(&garbage)
-        .await
-        .map_err(|err| DeleteError::Store(store_error(&err)))?;
-    // The state was loaded above for the ownership check, so the owner uid
-    // is still known here even though the state key is already gone.
-    // Anonymous owners were never indexed (`None` skips the owner set).
-    let owner_uid = if state.owner_kind == OwnerKind::User {
-        Some(state.owner_id.as_str())
-    } else {
-        None
-    };
-    store
-        .remove_from_index(room_id, owner_uid)
-        .await
-        .map_err(|err| DeleteError::Store(store_error(&err)))?;
-    store
-        .remove_from_pending(room_id)
+    remove_room_data(store, room_id, &state)
         .await
         .map_err(|err| DeleteError::Store(store_error(&err)))?;
     if admin && actor.user_id() != state.owner_id {
@@ -189,6 +152,45 @@ pub async fn delete_room<S: DeleteStore>(
         "room deleted"
     );
     Ok(DeleteOutcome::Deleted)
+}
+
+/// Remove every key family of `room_id` plus its index entries without any
+/// ownership check (SYNC-160 temporary-room sweeper): the state JSON, the
+/// identity and presence hashes, the local-media meta/block/owner sets and
+/// playlist previews (swept via their per-room index sets, never SCAN), the
+/// `room:index` member, the owner's `user:{uid}:rooms` member for user-owned
+/// rooms, and the `room:pending-prunes` member. The caller loads the state
+/// first (the owner kind decides the owner-set removal) and audits when its
+/// own path requires it.
+pub async fn remove_room_data<S: DeleteStore>(
+    store: &S,
+    room_id: &str,
+    state: &RoomState,
+) -> Result<(), S::Error> {
+    let mut garbage = vec![
+        keys::room_state(room_id),
+        keys::room_identity(room_id),
+        keys::room_presence(room_id),
+    ];
+    for id in store.take_room_media(room_id).await? {
+        garbage.push(keys::local_media(&id));
+        garbage.push(keys::local_media_blocks(&id));
+    }
+    for id in store.take_room_previews(room_id).await? {
+        garbage.push(keys::playlist_preview(&id));
+    }
+    store.delete_keys(&garbage).await?;
+    // The state was loaded by the caller, so the owner uid is still known
+    // even though the state key is already gone. Anonymous owners were never
+    // indexed (`None` skips the owner set).
+    let owner_uid = if state.owner_kind == OwnerKind::User {
+        Some(state.owner_id.as_str())
+    } else {
+        None
+    };
+    store.remove_from_index(room_id, owner_uid).await?;
+    store.remove_from_pending(room_id).await?;
+    Ok(())
 }
 
 fn store_error(err: &impl Debug) -> String {

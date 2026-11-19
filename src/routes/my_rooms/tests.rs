@@ -206,6 +206,7 @@ async fn owner_sees_own_rooms_only() {
             "createdAt": 2000,
             "hasPassword": true,
             "defaultJoinRole": "moderator",
+            "permanent": true,
         }])
     );
 }
@@ -235,15 +236,46 @@ async fn rows_carry_display_name_when_set() {
                 "createdAt": 2000,
                 "hasPassword": false,
                 "defaultJoinRole": "guest",
+                "permanent": true,
             },
             {
                 "roomId": "plain-room",
                 "createdAt": 1000,
                 "hasPassword": false,
                 "defaultJoinRole": "guest",
+                "permanent": true,
             },
         ])
     );
+}
+
+#[tokio::test]
+async fn rows_carry_permanent() {
+    use crate::realtime::slugs::generate_random_slug;
+    let backend = FakeMyRoomsBackend::default();
+    let (session, uid) = account_in(&backend, "Alice").await;
+    // Custom slug: permanent even without the flag (migration rule).
+    let custom = create_room_state("my-room", &uid, OwnerKind::User, 2000);
+    // Random shape: the flag decides.
+    let mut temp = create_room_state(&generate_random_slug(), &uid, OwnerKind::User, 1000);
+    temp.permanent = false;
+    backend.put_room(&custom);
+    backend.put_room(&temp);
+    let temp_id = temp.room_id.clone();
+
+    let (status, body) = call(backend, session).await;
+    assert_eq!(status, StatusCode::OK);
+    let by_id = |id: &str| {
+        body["rooms"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["roomId"] == id)
+            .cloned()
+            .expect("row present")
+    };
+    assert_eq!(by_id("my-room")["permanent"], json!(true));
+    assert_eq!(by_id(&temp_id)["permanent"], json!(false));
 }
 
 #[tokio::test]

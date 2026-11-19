@@ -156,7 +156,7 @@ async fn run_serve(mut config: ServeConfig) {
             let interval = bakasync::realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
             let leases = live.clone();
             bakasync::media::ytdlp::spawn_reclaim_task_with_shutdown(
-                live,
+                live.clone(),
                 interval,
                 ws_state.shutdown_watcher(),
                 move |room_id: String, item_id: String| {
@@ -168,6 +168,21 @@ async fn run_serve(mut config: ServeConfig) {
                         )
                         .await
                     }
+                },
+            );
+        }
+        // Temporary-room sweep (SYNC-160): delete random-slug rooms empty for
+        // 24 h, every `TEMP_ROOM_SWEEP_INTERVAL_SECS`. Only with live Valkey.
+        {
+            let sweep = live.clone();
+            let registry = ws_state.registry().clone();
+            bakasync::realtime::sweep::spawn_sweep_task_with_shutdown(
+                sweep,
+                std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
+                ws_state.shutdown_watcher(),
+                move || {
+                    let registry = registry.clone();
+                    async move { registry.live_rooms().await }
                 },
             );
         }

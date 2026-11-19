@@ -118,6 +118,28 @@ pub fn generate_random_slug() -> String {
     petname::petname(RANDOM_SLUG_WORDS, RANDOM_SLUG_SEPARATOR).unwrap_or_default()
 }
 
+/// `true` when `slug` has the random-petname shape: adverb–adjective–noun
+/// from the bundled `petname` word lists (SYNC-160 migration: old room
+/// records without the permanence flag count as permanent unless they look
+/// like this). Membership-tested against the default (medium) lists, so a
+/// custom slug that merely has two dashes (`my-cool-room`) still counts as
+/// custom unless its words happen to be petname words in order.
+#[must_use]
+pub fn looks_like_random_slug(slug: &str) -> bool {
+    let mut parts = slug.split(RANDOM_SLUG_SEPARATOR);
+    let (Some(adverb), Some(adjective), Some(noun)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    if parts.next().is_some() {
+        return false;
+    }
+    let lists = petname::Petnames::default();
+    lists.adverbs.contains(&adverb)
+        && lists.adjectives.contains(&adjective)
+        && lists.nouns.contains(&noun)
+}
+
 /// Run [`CLAIM_SCRIPT`]: `true` when this caller won the slug.
 async fn claim(store: &Store, slug: &str, state_json: &str) -> Result<bool, SlugError> {
     let state_key = keys::room_state(slug);
@@ -235,6 +257,18 @@ mod tests {
             let slug = generate_random_slug();
             assert!(is_valid_slug(&slug), "{slug:?} must match [a-z0-9_-]");
             assert_eq!(slug.to_lowercase(), slug, "{slug:?} must be lowercase");
+            assert!(looks_like_random_slug(&slug), "{slug:?} must look random");
+        }
+        // Custom slugs fail the shape check (membership, not dash count).
+        for custom in [
+            "my-room",
+            "a-b-c",
+            "my-cool-room",
+            "UPPER-X-Y",
+            "x-y",
+            "a-b-c-d",
+        ] {
+            assert!(!looks_like_random_slug(custom), "{custom:?} is custom");
         }
     }
 

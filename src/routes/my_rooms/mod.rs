@@ -50,6 +50,11 @@ pub struct MyRoomRow {
     /// Whether a join password is set.
     #[serde(rename = "hasPassword")]
     pub has_password: bool,
+    /// Room permanence (SYNC-160): custom-slug rooms are permanent and never
+    /// swept; random-slug rooms are temporary and cleaned up after 24 h empty.
+    /// Effective value (old custom-slug records migrate to permanent).
+    #[serde(rename = "permanent")]
+    pub permanent: bool,
     /// Role newcomers join with (`guest` or `moderator`).
     #[serde(rename = "defaultJoinRole")]
     pub default_join_role: String,
@@ -117,6 +122,7 @@ where
             display_name: saved.display_name.clone(),
             created_at: saved.owner_updated_at,
             has_password: saved.room_security.join_password_hash.is_some(),
+            permanent: crate::realtime::state::is_permanent(&saved),
             default_join_role: serde_json::to_value(saved.room_security.default_join_role)
                 .expect("Role serializes to a string")
                 .as_str()

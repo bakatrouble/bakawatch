@@ -206,6 +206,18 @@ pub struct RoomState {
     /// the slug. Never logged or shipped to telemetry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
+    /// `true` for rooms created with a custom slug (SYNC-160): they are
+    /// never swept. Random-slug rooms are temporary. Absent in older
+    /// records (`serde(default)` backfills `false`); the migration rule in
+    /// [`is_permanent`] treats custom-slug records as permanent anyway.
+    #[serde(default)]
+    pub permanent: bool,
+    /// Unix millis when the room last became empty (SYNC-160): set when the
+    /// last participant leaves (or at creation, which has no participants),
+    /// cleared when someone joins. Absent in older records (`serde(default)`
+    /// backfills `None`, which the sweeper treats as "unknown, keep").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_since_ms: Option<i64>,
     pub playlist: Vec<PlaylistItem>,
     pub current_index: usize,
     pub playback: Playback,
@@ -227,6 +239,15 @@ pub struct RoomState {
 #[must_use]
 pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
     state.youtube_iframe.unwrap_or(default)
+}
+
+/// Effective permanence (SYNC-160 migration): the stored flag, or a
+/// custom (non-random-petname) slug. Old records predate the flag and parse
+/// it as `false`, so custom-slug rooms stay permanent without a rewrite;
+/// only random-shaped slugs rely on the flag.
+#[must_use]
+pub fn is_permanent(state: &RoomState) -> bool {
+    state.permanent || !super::slugs::looks_like_random_slug(&state.room_id)
 }
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
@@ -257,6 +278,10 @@ pub fn create_room_state(
         },
         youtube_iframe: None,
         display_name: None,
+        permanent: false,
+        // Created with no participants: empty from the start (SYNC-160).
+        // The creator's join clears this through `add_participant`.
+        empty_since_ms: Some(now_ms),
         playlist: Vec::new(),
         current_index: 0,
         playback: Playback {
@@ -273,7 +298,8 @@ pub fn create_room_state(
     }
 }
 
-/// Insert or replace a participant. Never touches owner fields.
+/// Insert or replace a participant. Never touches owner fields. Someone
+/// joined, so the room is not empty (SYNC-160 clears `empty_since_ms`).
 pub fn add_participant(
     state: &mut RoomState,
     user_id: &str,
@@ -281,10 +307,12 @@ pub fn add_participant(
     now_ms: i64,
 ) {
     state.participants.insert(user_id.to_owned(), participant);
+    state.empty_since_ms = None;
     state.updated_at = now_ms;
 }
 
 /// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
+/// When the last participant leaves, the room becomes empty (SYNC-160 stamps `empty_since_ms`).
 pub fn remove_participant(
     state: &mut RoomState,
     user_id: &str,
@@ -292,6 +320,9 @@ pub fn remove_participant(
 ) -> Option<Participant> {
     let removed = state.participants.remove(user_id);
     if removed.is_some() {
+        if state.participants.is_empty() {
+            state.empty_since_ms = Some(now_ms);
+        }
         state.updated_at = now_ms;
     }
     removed

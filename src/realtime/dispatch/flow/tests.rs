@@ -52,6 +52,15 @@ fn anonymous_join_creates_with_random_slug_then_rejoins() {
         store.rooms.get(&room_id).expect("persisted").owner_id,
         "anon-1"
     );
+    assert!(
+        !store.rooms.get(&room_id).expect("persisted").permanent,
+        "random-slug rooms are temporary"
+    );
+    assert_eq!(
+        store.rooms.get(&room_id).expect("persisted").empty_since_ms,
+        None,
+        "the creator's join clears the empty age"
+    );
 
     // Rejoin with the same pair succeeds; a wrong secret does not.
     let again = handle_join_fake(
@@ -101,6 +110,10 @@ fn anonymous_custom_slug_needs_login_and_bare_join_rejects() {
     assert_eq!(
         join_types(&created),
         vec!["room:snapshot", "session:capabilities", "room:control"]
+    );
+    assert!(
+        store.rooms.get("my-room").expect("persisted").permanent,
+        "custom-slug rooms are permanent"
     );
 
     // No identity pair and no session: identity_mismatch, never anonymous.

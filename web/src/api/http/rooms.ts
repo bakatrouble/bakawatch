@@ -16,6 +16,9 @@ export interface MyRoomRow {
   createdAt: number
   hasPassword: boolean
   defaultJoinRole: string
+  // SYNC-160: custom-slug rooms are permanent; random-slug rooms without it
+  // are temporary and cleaned up after 24 h empty.
+  permanent: boolean
 }
 
 // GET /api/me/rooms through plain fetch: the generated client has no
@@ -64,6 +67,7 @@ function isMyRoomRow(row: unknown): row is MyRoomRow {
     return false
   }
   const displayName = (row as { displayName?: unknown }).displayName
+  const permanent = (row as { permanent?: unknown }).permanent
   return (
     'createdAt' in row &&
     typeof (row as { createdAt: unknown }).createdAt === 'number' &&
@@ -71,6 +75,8 @@ function isMyRoomRow(row: unknown): row is MyRoomRow {
     typeof (row as { hasPassword: unknown }).hasPassword === 'boolean' &&
     'defaultJoinRole' in row &&
     typeof (row as { defaultJoinRole: unknown }).defaultJoinRole === 'string' &&
+    'permanent' in row &&
+    typeof permanent === 'boolean' &&
     (displayName === undefined || displayName === null || typeof displayName === 'string')
   )
 }
