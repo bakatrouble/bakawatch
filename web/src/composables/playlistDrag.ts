@@ -143,13 +143,28 @@ export function usePlaylistDrag<T extends { id: string }>(
 
   // Keep the dragged row under the pointer, on the vertical rail. The layout
   // shift caused by reorders is subtracted so it does not jump.
+  // Keep the dragged row inside the list: from the top of the first
+  // draggable row to the bottom of the last row. A transform past that
+  // edge would extend the scroll area and show a scrollbar.
   function placeDragged(clientY: number): void {
     const el = dragEl
     if (el === null) {
       return
     }
-    const shift = el.offsetTop - startOffsetTop
-    el.style.transform = `translateY(${clientY - startClientY - shift}px)`
+    const pinned = pinnedId()
+    let top = Number.POSITIVE_INFINITY
+    let bottom = Number.NEGATIVE_INFINITY
+    for (const [rowId, row] of rowEls) {
+      if (rowId === pinned) {
+        continue
+      }
+      top = Math.min(top, row.offsetTop)
+      bottom = Math.max(bottom, row.offsetTop + row.offsetHeight)
+    }
+    const wanted = startOffsetTop + (clientY - startClientY)
+    const maxTop = Math.max(top, bottom - el.offsetHeight)
+    const clamped = Math.min(Math.max(wanted, top), maxTop)
+    el.style.transform = `translateY(${clamped - el.offsetTop}px)`
   }
 
   // Insertion index among the other rows from the dragged row's centre.

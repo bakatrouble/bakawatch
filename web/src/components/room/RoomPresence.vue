@@ -40,11 +40,14 @@ batch).
 <template>
   <section class="rounded-xl border border-border bg-card p-3" aria-label="presence">
     <h2 class="mb-2 text-sm font-semibold text-card-foreground">Users</h2>
-    <ul v-if="props.users.length > 0" class="flex flex-wrap gap-2">
+    <ul
+      v-if="props.users.length > 0"
+      class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-2"
+    >
       <li
         v-for="user in props.users"
         :key="user.userId"
-        class="flex min-w-52 items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2"
+        class="flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2"
       >
         <span
           class="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"

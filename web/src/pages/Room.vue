@@ -353,16 +353,22 @@
               @settings-click="settingsOpen = true"
               @delete-click="openDeleteDialog"
             />
-            <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div class="flex min-h-0 flex-1 flex-col">
               <playlist-panel
                 v-if="panelTab === 'playlist'"
+                class="min-h-0 flex-1"
                 :items="panelItems"
                 :can-mutate="canMutate"
                 :current-index="currentIndex"
                 :controller="playlist"
                 :share="localShare"
               />
-              <room-action-log v-else :socket="socket" :default-open="true" />
+              <room-action-log
+                v-else
+                class="min-h-0 flex-1"
+                :socket="socket"
+                :default-open="true"
+              />
             </div>
             <room-presence
               class="max-h-40 shrink-0 overflow-y-auto border-t border-border pt-2"
