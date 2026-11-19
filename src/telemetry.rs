@@ -11,7 +11,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use opentelemetry::KeyValue;
 use opentelemetry::logs::{LogRecord as _, Logger as _, LoggerProvider as _, Severity};
-use opentelemetry_otlp::{LogExporter, SpanExporter, WithExportConfig as _};
+use opentelemetry_otlp::{LogExporter, SpanExporter, WithExportConfig as _, WithHttpConfig as _};
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::logs::{SdkLogger, SdkLoggerProvider};
 use opentelemetry_sdk::trace::SdkTracerProvider;
@@ -165,6 +165,7 @@ pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
     let span_exporter = match SpanExporter::builder()
         .with_http()
         .with_endpoint(endpoint.clone())
+        .with_headers(cfg.otlp_headers().into_iter().collect())
         .build()
     {
         Ok(exporter) => exporter,
@@ -184,6 +185,7 @@ pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
     let log_exporter = match LogExporter::builder()
         .with_http()
         .with_endpoint(endpoint)
+        .with_headers(cfg.otlp_headers().into_iter().collect())
         .build()
     {
         Ok(exporter) => exporter,

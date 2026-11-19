@@ -8,6 +8,7 @@
 use clap::Args;
 
 use super::cli::parse_bool_strict;
+use super::uptrace::{DsnInput, UPTRACE_DSN_HEADER, UptraceDsn};
 use super::validate::ConfigError;
 
 /// Settings for `serve` (and the top-level flags when no subcommand is given).
@@ -127,6 +128,13 @@ pub struct ServeConfig {
     #[arg(long, env = "OTEL_SERVICE_NAME", default_value = "bakasync")]
     pub otel_service_name: String,
 
+    /// Uptrace DSN (`UPTRACE_DSN`). When set it replaces the endpoint above:
+    /// the OTLP base URL comes from the DSN and the DSN is sent in the
+    /// `uptrace-dsn` header. Blank counts as unset; a malformed value stops
+    /// startup in [`ServeConfig::validate`].
+    #[arg(long, env = "UPTRACE_DSN")]
+    pub uptrace_dsn: Option<DsnInput>,
+
     /// Log filter (tracing `EnvFilter` syntax, default `info`). Applied to
     /// both stdout and the OTel log/span layers. Verbose backend tracing:
     /// `info,bakasync=debug` (decision points), `info,bakasync=trace`
@@ -166,11 +174,37 @@ impl ServeConfig {
     /// telemetry stays OFF (no exporter, no network).
     #[must_use]
     pub fn otlp_endpoint(&self) -> Option<String> {
+        if self.uptrace_input().is_some() {
+            return self.uptrace().map(|dsn| dsn.endpoint().to_owned());
+        }
         self.otel_exporter_otlp_endpoint
             .as_deref()
             .map(str::trim)
             .filter(|v| !v.is_empty())
             .map(str::to_owned)
+    }
+
+    /// Headers for every OTLP request: `uptrace-dsn` when Uptrace is set.
+    #[must_use]
+    pub fn otlp_headers(&self) -> Vec<(String, String)> {
+        self.uptrace()
+            .map(|dsn| (UPTRACE_DSN_HEADER.to_owned(), dsn.dsn().to_owned()))
+            .into_iter()
+            .collect()
+    }
+
+    /// `UPTRACE_DSN` as typed, or `None` when unset or blank.
+    fn uptrace_input(&self) -> Option<&DsnInput> {
+        self.uptrace_dsn
+            .as_ref()
+            .filter(|raw| !raw.0.trim().is_empty())
+    }
+
+    /// Parsed Uptrace DSN; `None` when unset or malformed.
+    #[must_use]
+    pub fn uptrace(&self) -> Option<UptraceDsn> {
+        self.uptrace_input()
+            .and_then(|raw| raw.0.parse::<UptraceDsn>().ok())
     }
 
     /// Telemetry is enabled only when a collector endpoint is configured.
@@ -269,6 +303,13 @@ impl ServeConfig {
                 key: "VALKEY_URL",
                 value: valkey_url.to_owned(),
                 reason: "must start with redis:// or rediss://",
+            });
+        }
+        if self.uptrace_input().is_some() && self.uptrace().is_none() {
+            return Err(ConfigError::Invalid {
+                key: "UPTRACE_DSN",
+                value: "[redacted]".to_owned(),
+                reason: "expected https://<token>@<host>[:port][?grpc=port]",
             });
         }
         if !self.oidc_enabled() && !self.local_auth_enabled && !self.allow_anonymous {
