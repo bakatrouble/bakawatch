@@ -48,6 +48,7 @@ impl Extractor for FakeExtractor {
         Ok(VideoInfo {
             title: "Fake Video".to_owned(),
             duration_secs: Some(120),
+            author: None,
             is_live: false,
             formats: vec![FormatInfo {
                 format_id: "f720".to_owned(),
@@ -102,6 +103,7 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
         playable_url: "https://cdn.example/720.mp4".to_owned(),
         title: format!("title for {url}"),
         duration_secs: Some(120),
+        author: None,
         playback_mode: PlaybackMode::Direct,
         source_kind: SourceKind::Extracted,
         streams: vec![],
