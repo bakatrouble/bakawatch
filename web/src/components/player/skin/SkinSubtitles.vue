@@ -140,9 +140,25 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
     outline: none;
 }`;
 
+    // One constructed sheet, shared by every shadow root that adopts it. Browsers without
+    // adoptedStyleSheets get a <style> element in the root instead.
+    let cueSheet: CSSStyleSheet | null = null;
+
     function hideShadowCues(el: Element): void {
         const root = el.shadowRoot;
-        if (!root || root.getElementById(CUE_STYLE_ID)) {
+        if (!root) {
+            return;
+        }
+        if (Array.isArray((root as ShadowRoot).adoptedStyleSheets)) {
+            cueSheet ??= new CSSStyleSheet();
+            cueSheet.replaceSync(CUE_RULE);
+            const adopted = (root as ShadowRoot).adoptedStyleSheets;
+            if (!adopted.includes(cueSheet)) {
+                (root as ShadowRoot).adoptedStyleSheets = [...adopted, cueSheet];
+            }
+            return;
+        }
+        if (root.getElementById(CUE_STYLE_ID)) {
             return;
         }
         const style = document.createElement('style');
