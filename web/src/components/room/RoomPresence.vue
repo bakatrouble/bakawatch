@@ -23,7 +23,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
             return 'Error';
         }
         if (user.loading) {
-            return 'Loading';
+            return 'Buffering';
         }
         return user.paused ? 'Paused' : 'Playing';
     }
@@ -68,7 +68,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                 v-for="user in props.users"
                 :key="user.userId"
                 class="room-presence-user"
-                :title="`${user.name} · ${roleLabel(user.role)}`"
+                :title="`${user.name} · ${roleLabel(user.role)} · ${stateLabel(user)}`"
             >
                 <span class="room-presence-name">{{ user.name }}</span>
                 <span
@@ -82,6 +82,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                     class="room-presence-status"
                     :class="user.error ? 'text-destructive' : ''"
                     :title="user.error ?? undefined"
+                    :aria-label="stateLabel(user)"
                 >
                     <component
                         :is="statusIcon(user)"
