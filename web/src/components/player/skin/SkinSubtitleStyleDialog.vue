@@ -77,7 +77,8 @@ shown.
         :portal="portal"
         :ui="{
             overlay: 'bg-black/60 backdrop-blur-lg backdrop-saturate-125',
-            content: 'skin-surface bg-skin-surface rounded-[20px] text-white',
+            content:
+                'subtitle-style-light rounded-[20px] bg-background/90 text-foreground backdrop-blur-lg backdrop-saturate-125',
         }"
     >
         <template #body>
@@ -89,7 +90,7 @@ shown.
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-white/65">Font</span>
+                    <span class="text-sm text-muted-foreground">Font</span>
                     <u-radio-group
                         v-model="font"
                         :items="FONTS"
@@ -100,7 +101,7 @@ shown.
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-white/65"
+                    <span class="text-sm text-muted-foreground"
                         >Size · {{ subtitleStyle.sizePercent }}%</span
                     >
                     <u-slider
@@ -114,8 +115,11 @@ shown.
 
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
-                        <span class="text-sm text-white/65">Text colour</span>
-                        <u-popover :portal="portal">
+                        <span class="text-sm text-muted-foreground">Text colour</span>
+                        <u-popover
+                            :portal="portal"
+                            :ui="{ content: 'subtitle-style-light bg-card text-card-foreground' }"
+                        >
                             <u-button
                                 color="neutral"
                                 variant="outline"
@@ -136,8 +140,11 @@ shown.
                         </u-popover>
                     </div>
                     <div class="flex flex-col gap-2">
-                        <span class="text-sm text-white/65">Background</span>
-                        <u-popover :portal="portal">
+                        <span class="text-sm text-muted-foreground">Background</span>
+                        <u-popover
+                            :portal="portal"
+                            :ui="{ content: 'subtitle-style-light bg-card text-card-foreground' }"
+                        >
                             <u-button
                                 color="neutral"
                                 variant="outline"
@@ -161,7 +168,7 @@ shown.
                         </u-popover>
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
-                        <span class="text-sm text-white/65">
+                        <span class="text-sm text-muted-foreground">
                             Opacity · {{ subtitleStyle.backgroundOpacity }}%
                         </span>
                         <u-slider
@@ -175,7 +182,7 @@ shown.
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-white/65">Alignment</span>
+                    <span class="text-sm text-muted-foreground">Alignment</span>
                     <u-radio-group
                         v-model="align"
                         :items="ALIGNS"

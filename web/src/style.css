@@ -184,6 +184,29 @@ hlsjs-video::cue {
     visibility: hidden;
 }
 
+/* A light palette for one surface (the subtitle style modal and its popovers). The utilities
+   read these variables directly (@theme inline), so redefining them on the element is enough. */
+.subtitle-style-light {
+    --background: oklch(0.98 0.005 80);
+    --foreground: oklch(0.2 0.02 276);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.2 0.02 276);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.2 0.02 276);
+    --primary: oklch(0.7 0.18 52);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.94 0.01 276);
+    --secondary-foreground: oklch(0.25 0.03 276);
+    --muted: oklch(0.95 0.01 276);
+    --muted-foreground: oklch(0.5 0.02 270);
+    --accent: oklch(0.95 0.03 52);
+    --accent-foreground: oklch(0.2 0.02 276);
+    --destructive: oklch(0.577 0.245 27);
+    --border: oklch(0 0 0 / 12%);
+    --input: oklch(0 0 0 / 14%);
+    --ring: oklch(0.7 0.17 52);
+}
+
 /* Shared app shell: near-black base, a warm amber glow top right, a cooler
    rose glow bottom left, and a dot pattern instead of grid lines. */
 @utility app-shell {
