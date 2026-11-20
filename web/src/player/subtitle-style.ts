@@ -11,6 +11,8 @@ export interface SubtitleStyle {
     font: SubtitleFont;
     /** 50 to 200 in steps of 10; 100 matches the default cue size. */
     sizePercent: number;
+    /** Hex #rrggbb text colour. */
+    color: string;
     /** Hex #rrggbb cue-box background. */
     background: string;
     /** 0 to 100. */
@@ -23,6 +25,7 @@ export const SUBTITLE_STYLE_KEY = 'bakasync.subtitleStyle';
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
     font: 'sans',
     sizePercent: 100,
+    color: '#ffffff',
     background: '#000000',
     backgroundOpacity: 75,
     align: 'center',
@@ -30,6 +33,10 @@ export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
 
 const FONTS: readonly SubtitleFont[] = ['sans', 'serif', 'mono'];
 const ALIGNS: readonly SubtitleAlign[] = ['left', 'center', 'right'];
+
+function isHexColor(value: unknown): value is string {
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+}
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -50,10 +57,10 @@ export function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     let sizePercent = clampInt(input.sizePercent, 50, 200, DEFAULT_SUBTITLE_STYLE.sizePercent);
     // Snap to the 10-step the range input produces.
     sizePercent = Math.min(200, Math.max(50, Math.round(sizePercent / 10) * 10));
-    const background =
-        typeof input.background === 'string' && /^#[0-9a-fA-F]{6}$/.test(input.background)
-            ? input.background
-            : DEFAULT_SUBTITLE_STYLE.background;
+    const color = isHexColor(input.color) ? input.color : DEFAULT_SUBTITLE_STYLE.color;
+    const background = isHexColor(input.background)
+        ? input.background
+        : DEFAULT_SUBTITLE_STYLE.background;
     const backgroundOpacity = clampInt(
         input.backgroundOpacity,
         0,
@@ -63,13 +70,14 @@ export function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     const align = ALIGNS.includes(input.align as SubtitleAlign)
         ? (input.align as SubtitleAlign)
         : DEFAULT_SUBTITLE_STYLE.align;
-    return { font, sizePercent, background, backgroundOpacity, align };
+    return { font, sizePercent, color, background, backgroundOpacity, align };
 }
 
 export function serializeSubtitleStyle(style: SubtitleStyle): string {
     return JSON.stringify({
         font: style.font,
         sizePercent: style.sizePercent,
+        color: style.color,
         background: style.background,
         backgroundOpacity: style.backgroundOpacity,
         align: style.align,
@@ -147,7 +155,7 @@ export function subtitleOverlayStyle(style: SubtitleStyle): CSSProperties {
         fontFamily: FONT_STACKS[style.font],
         fontSize: `calc(1.125rem * ${style.sizePercent / 100})`,
         backgroundColor: `rgba(${r}, ${g}, ${b}, ${alpha})`,
-        color: '#fff',
+        color: style.color,
         textAlign: style.align,
     };
 }

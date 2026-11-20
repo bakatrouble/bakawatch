@@ -5,6 +5,7 @@ visible in fullscreen; the overlay is blurred.
     import UButton from '@nuxt/ui/components/Button.vue';
     import UColorPicker from '@nuxt/ui/components/ColorPicker.vue';
     import UModal from '@nuxt/ui/components/Modal.vue';
+    import UPopover from '@nuxt/ui/components/Popover.vue';
     import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
     import USlider from '@nuxt/ui/components/Slider.vue';
     import { computed } from 'vue';
@@ -102,8 +103,51 @@ visible in fullscreen; the overlay is blurred.
 
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
+                        <span class="text-sm text-white/65">Text colour</span>
+                        <u-popover :portal="false">
+                            <u-button
+                                color="neutral"
+                                variant="outline"
+                                type="button"
+                                aria-label="Text colour"
+                            >
+                                <span
+                                    class="inline-block size-4 rounded-full border border-white/40"
+                                    :style="{ backgroundColor: subtitleStyle.color }"
+                                />
+                                {{ subtitleStyle.color }}
+                            </u-button>
+                            <template #content>
+                                <div class="p-3">
+                                    <u-color-picker v-model="subtitleStyle.color" format="hex" />
+                                </div>
+                            </template>
+                        </u-popover>
+                    </div>
+                    <div class="flex flex-col gap-2">
                         <span class="text-sm text-white/65">Background</span>
-                        <u-color-picker v-model="subtitleStyle.background" format="hex" />
+                        <u-popover :portal="false">
+                            <u-button
+                                color="neutral"
+                                variant="outline"
+                                type="button"
+                                aria-label="Background colour"
+                            >
+                                <span
+                                    class="inline-block size-4 rounded-full border border-white/40"
+                                    :style="{ backgroundColor: subtitleStyle.background }"
+                                />
+                                {{ subtitleStyle.background }}
+                            </u-button>
+                            <template #content>
+                                <div class="p-3">
+                                    <u-color-picker
+                                        v-model="subtitleStyle.background"
+                                        format="hex"
+                                    />
+                                </div>
+                            </template>
+                        </u-popover>
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <span class="text-sm text-white/65">

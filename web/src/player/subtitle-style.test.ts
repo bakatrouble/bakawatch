@@ -98,6 +98,7 @@ describe('parseSubtitleStyle', () => {
         const valid: SubtitleStyle = {
             font: 'mono',
             sizePercent: 150,
+            color: '#fedcba',
             background: '#112233',
             backgroundOpacity: 40,
             align: 'left',
@@ -111,6 +112,7 @@ describe('serializeSubtitleStyle', () => {
         const style: SubtitleStyle = {
             font: 'serif',
             sizePercent: 80,
+            color: '#101010',
             background: '#a1b2c3',
             backgroundOpacity: 10,
             align: 'right',
@@ -133,7 +135,7 @@ describe('localStorage persistence', () => {
     it('loads stored values and ignores malformed JSON', () => {
         const stored = memoryStorage({
             [SUBTITLE_STYLE_KEY]:
-                '{"font":"mono","sizePercent":150,"background":"#112233","backgroundOpacity":40,"align":"left"}',
+                '{"font":"mono","sizePercent":150,"color":"#ffffff","background":"#112233","backgroundOpacity":40,"align":"left"}',
         });
         vi.stubGlobal('localStorage', stored);
         expect(loadSubtitleStyle()).toMatchObject({ font: 'mono', sizePercent: 150 });
@@ -201,10 +203,17 @@ describe('subtitleOverlayStyle', () => {
         ).toBe('rgba(0, 0, 0, 0)');
     });
 
-    it('maps alignment to text-align with white text', () => {
+    it('maps alignment to text-align and the text colour', () => {
         const left = subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, align: 'left' });
         expect(left.textAlign).toBe('left');
-        expect(left.color).toBe('#fff');
+        expect(left.color).toBe('#ffffff');
         expect(subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE }).textAlign).toBe('center');
+        expect(subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, color: '#ff0000' }).color).toBe(
+            '#ff0000',
+        );
+    });
+
+    it('rejects a non-hex text colour', () => {
+        expect(parseSubtitleStyle({ color: 'red' }).color).toBe(DEFAULT_SUBTITLE_STYLE.color);
     });
 });
