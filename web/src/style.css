@@ -215,11 +215,11 @@ hlsjs-video::cue {
     --ui-border-accented: var(--ui-color-neutral-300);
     --ui-border-muted: var(--ui-color-neutral-200);
     --ui-border-inverted: var(--ui-color-neutral-900);
-    --ui-text: var(--ui-color-neutral-700);
-    --ui-text-toned: var(--ui-color-neutral-600);
-    --ui-text-muted: var(--ui-color-neutral-500);
-    --ui-text-dimmed: var(--ui-color-neutral-500);
-    --ui-text-highlighted: var(--ui-color-neutral-900);
+    --ui-text: #fff;
+    --ui-text-toned: #fff;
+    --ui-text-muted: #fff;
+    --ui-text-dimmed: #fff;
+    --ui-text-highlighted: #fff;
     --ui-text-inverted: #fff;
 }
 
