@@ -57,7 +57,23 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     // Hides the controls and the centre button in the same frame as the pause, with transitions
     // off for that frame, so no part of them is seen fading while the notification appears.
     const snapHidden = ref(false);
+    // The controls stay visible while the video is paused: only playback hides them.
+    function isPaused(): boolean {
+        const store = playerEl.value?.store;
+        if (!store) {
+            return false;
+        }
+        try {
+            return selectPlayback(store.state)?.paused ?? false;
+        } catch {
+            return false;
+        }
+    }
+
     function hideControls(): void {
+        if (isPaused()) {
+            return;
+        }
         clearIdle();
         snapHidden.value = true;
         visible.value = false;
@@ -69,8 +85,11 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     function show(): void {
         visible.value = true;
         clearIdle();
+        if (isPaused()) {
+            return;
+        }
         idleTimer = window.setTimeout(() => {
-            if (!menuOpen.value) {
+            if (!menuOpen.value && !isPaused()) {
                 visible.value = false;
             }
             idleTimer = null;
