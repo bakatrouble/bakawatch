@@ -197,7 +197,13 @@ shown.
         </template>
         <template #footer>
             <div class="flex w-full items-center justify-between">
-                <u-button color="neutral" variant="ghost" type="button" @click="resetSubtitleStyle">
+                <u-button
+                    color="neutral"
+                    variant="outline"
+                    type="button"
+                    class="bg-white/15 hover:bg-white/25"
+                    @click="resetSubtitleStyle"
+                >
                     Reset
                 </u-button>
                 <u-button color="neutral" type="button" @click="open = false">Done</u-button>
