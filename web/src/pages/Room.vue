@@ -59,7 +59,7 @@
     const selfUid = ref<string | null>(null);
     const playerRef = ref<RoomPlayerApi | null>(null);
     const { sidebarCollapsed, panelOpen, toggleSidebar } = useSidebarCollapsed();
-    const panelTab = ref<'playlist' | 'users' | 'logs'>('playlist');
+    const panelTab = ref<'playlist' | 'logs'>('playlist');
     const settingsOpen = ref(false);
     const snapshotSeen = ref(false);
 
@@ -352,11 +352,7 @@
                     :inert="sidebarCollapsed"
                 >
                     <div class="room-sidebar-inner">
-                        <room-sidebar-tabs
-                            :panel-tab="panelTab"
-                            :user-count="presenceUsers.length"
-                            @update:tab="panelTab = $event"
-                        />
+                        <room-sidebar-tabs :panel-tab="panelTab" @update:tab="panelTab = $event" />
                         <room-sidebar-actions
                             :room-id="roomId"
                             :can-mutate="canMutate"
@@ -375,13 +371,9 @@
                                 :controller="playlist"
                                 :share="localShare"
                             />
-                            <room-presence
-                                v-else-if="panelTab === 'users'"
-                                class="min-h-0 flex-1 overflow-y-auto"
-                                :users="presenceUsers"
-                            />
                             <room-action-log v-else class="min-h-0 flex-1" :default-open="true" />
                         </div>
+                        <room-presence :users="presenceUsers" />
                     </div>
                 </aside>
             </div>

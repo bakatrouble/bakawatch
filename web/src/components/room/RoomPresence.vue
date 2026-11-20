@@ -1,7 +1,8 @@
-// Users strip for the room page: avatar cards with display name, // position/state line, and a role
-badge. Read-only; data comes from the // room feed's presenceUsers (snapshot participants + presence
-batch).
+// Viewers at the bottom of the room sidebar: the total count, then one row per viewer with the //
+name, an accent dot for "You", a status pill (icon plus position) and a coloured line on the right
+// edge for the role. Read-only; data comes from the room feed's presenceUsers.
 <script setup lang="ts">
+    import { CircleAlertIcon, LoaderCircleIcon, PauseIcon, PlayIcon, UsersIcon } from '@lucide/vue';
     import type { PresenceUser } from '../../composables/useRoomFeed';
 
     const props = defineProps<{ users: PresenceUser[] }>();
@@ -27,51 +28,74 @@ batch).
         return user.paused ? 'Paused' : 'Playing';
     }
 
-    function roleLabel(role: string): string {
-        return role.length > 0 ? role.charAt(0).toUpperCase() + role.slice(1) : role;
+    function statusIcon(user: PresenceUser) {
+        if (user.error) {
+            return CircleAlertIcon;
+        }
+        if (user.loading) {
+            return LoaderCircleIcon;
+        }
+        return user.paused ? PauseIcon : PlayIcon;
     }
 
-    function initial(name: string): string {
-        const first = name.trim().charAt(0);
-        return first === '' ? '?' : first.toUpperCase();
+    function roleLabel(role: string | null): string {
+        if (!role) {
+            return 'Viewer';
+        }
+        return role.charAt(0).toUpperCase() + role.slice(1);
+    }
+
+    // Owner red, moderator orange (the app's primary), everyone else neutral.
+    function roleClass(role: string | null): string {
+        if (role === 'owner') {
+            return 'bg-destructive';
+        }
+        if (role === 'moderator') {
+            return 'bg-primary';
+        }
+        return 'bg-muted-foreground';
     }
 </script>
 
 <template>
-    <section class="room-presence" aria-label="presence">
-        <ul
-            v-if="props.users.length > 0"
-            class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-2"
-        >
+    <section class="room-presence" aria-label="Viewers">
+        <p class="room-presence-total" :aria-label="`${props.users.length} viewers`">
+            <users-icon class="size-3.5" aria-hidden="true" />
+            {{ props.users.length }}
+        </p>
+        <ul v-if="props.users.length > 0" class="room-presence-list">
             <li v-for="user in props.users" :key="user.userId" class="room-presence-user">
-                <span class="room-presence-avatar" aria-hidden="true">
-                    {{ initial(user.name) }}
+                <span class="room-presence-name" :title="user.name">{{ user.name }}</span>
+                <span
+                    v-if="user.isSelf"
+                    class="room-presence-self"
+                    role="img"
+                    aria-label="You"
+                    title="You"
+                />
+                <span
+                    class="room-presence-status"
+                    :class="user.error ? 'text-destructive' : ''"
+                    :title="user.error ?? stateLabel(user)"
+                >
+                    <component
+                        :is="statusIcon(user)"
+                        class="size-3"
+                        :class="user.loading ? 'animate-spin' : ''"
+                        aria-hidden="true"
+                    />
+                    {{ formatMs(user.positionMs) }}
                 </span>
-                <span class="min-w-0 flex-1">
-                    <span class="row-2">
-                        <span
-                            class="truncate text-sm font-medium text-card-foreground"
-                            :title="user.name"
-                        >
-                            {{ user.name }}
-                        </span>
-                        <span v-if="user.isSelf" class="room-presence-self-badge"> You </span>
-                    </span>
-                    <span
-                        class="block text-xs text-muted-foreground"
-                        :class="user.error ? 'text-destructive' : ''"
-                        :title="user.error ?? undefined"
-                    >
-                        {{ formatMs(user.positionMs) }}
-                        · {{ stateLabel(user) }}
-                    </span>
-                </span>
-                <span v-if="user.role" class="room-presence-role-badge">
-                    {{ roleLabel(user.role) }}
-                </span>
+                <span
+                    class="room-presence-role"
+                    :class="roleClass(user.role)"
+                    role="img"
+                    :aria-label="roleLabel(user.role)"
+                    :title="roleLabel(user.role)"
+                />
             </li>
         </ul>
-        <p v-else class="text-sm text-muted-foreground">No presence yet.</p>
+        <p v-else class="text-sm text-muted-foreground">No viewers yet.</p>
     </section>
 </template>
 
@@ -79,22 +103,34 @@ batch).
     @reference "../../style.css";
 
     .room-presence {
-        @apply rounded-xl border border-border bg-card p-3;
+        @apply flex shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-3;
+    }
+
+    .room-presence-total {
+        @apply m-0 flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground;
+    }
+
+    .room-presence-list {
+        @apply m-0 flex max-h-40 flex-col gap-1.5 overflow-y-auto p-0 list-none;
     }
 
     .room-presence-user {
-        @apply flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2;
+        @apply relative flex items-center gap-2 rounded-lg bg-muted/40 py-2 pr-4 pl-3 text-sm;
     }
 
-    .room-presence-avatar {
-        @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground;
+    .room-presence-name {
+        @apply min-w-0 flex-1 truncate font-medium text-card-foreground;
     }
 
-    .room-presence-self-badge {
-        @apply shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground;
+    .room-presence-self {
+        @apply size-1.5 shrink-0 rounded-full bg-primary;
     }
 
-    .room-presence-role-badge {
-        @apply shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground;
+    .room-presence-status {
+        @apply flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums;
+    }
+
+    .room-presence-role {
+        @apply absolute inset-y-1.5 right-1 w-1 rounded-full;
     }
 </style>
