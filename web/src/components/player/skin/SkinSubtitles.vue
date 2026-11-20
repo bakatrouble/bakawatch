@@ -1,7 +1,8 @@
-// Vue-rendered subtitle overlay (SYNC-181): reads the active cues of the // media element's showing
-caption/subtitle tracks and draws them centred // above the control bar. The native drawing is
-hidden globally // (video::cue in style.css); track selection still flows through the player //
-store (usePlayerSkin.selectTextTrack), this component only mirrors.
+// Vue-rendered subtitle overlay (SYNC-181): reads the active cues of the media element's showing //
+caption/subtitle tracks and draws them centred above the control bar. Words whose WebVTT timing //
+tag has not been reached yet are greyed out (karaoke reveal). The native drawing is hidden //
+(video::cue in style.css and the shadow-root copy below); track selection still flows through // the
+player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { subtitleOverlayStyle, subtitleStyle } from '../../../player/subtitle-style';
@@ -14,15 +15,85 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
         { visible: true },
     );
 
+    interface Word {
+        text: string;
+        future: boolean;
+    }
+
+    interface Piece {
+        text: string;
+        start: number;
+    }
+
     const rootRef = ref<HTMLDivElement | null>(null);
-    const lines = ref<string[]>([]);
+    const lines = ref<Word[][]>([]);
+    let lastKey = '';
     let media: HTMLMediaElement | null = null;
     let boundTracks: TextTrack[] = [];
     let observer: MutationObserver | null = null;
 
     const overlayStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
 
-    function cueText(cue: TextTrackCue): string {
+    // WebVTT timestamp tag (<hh:mm:ss.mmm> or <mm:ss.mmm>) or any other tag (<c.class>, </c>, <v>).
+    const TAG = /<((?:\d{2}:)?\d{2}:\d{2}\.\d{3})>|<[^>]*>/g;
+
+    function parseTime(stamp: string): number {
+        const parts = stamp.split(':');
+        const seconds = Number.parseFloat(parts.pop() ?? '0');
+        const minutes = Number.parseInt(parts.pop() ?? '0', 10);
+        const hours = Number.parseInt(parts.pop() ?? '0', 10);
+        return hours * 3600 + minutes * 60 + seconds;
+    }
+
+    function decode(text: string): string {
+        return new DOMParser().parseFromString(text, 'text/html').documentElement.textContent ?? '';
+    }
+
+    // Splits a cue payload into text pieces, each with the time it starts at. The text before
+    // the first timestamp starts with the cue.
+    function pieces(payload: string, cueStart: number): Piece[] {
+        const out: Piece[] = [];
+        let start = cueStart;
+        let last = 0;
+        const push = (raw: string): void => {
+            if (raw !== '') {
+                out.push({ text: decode(raw), start });
+            }
+        };
+        for (const match of payload.matchAll(TAG)) {
+            const at = match.index ?? 0;
+            push(payload.slice(last, at));
+            if (match[1] !== undefined) {
+                start = parseTime(match[1]);
+            }
+            last = at + match[0].length;
+        }
+        push(payload.slice(last));
+        return out;
+    }
+
+    // One cue as lines of words. A word is future when its start time is still ahead.
+    function cueLines(cue: TextTrackCue, now: number): Word[][] {
+        const vtt = cue as VTTCue;
+        const source: Piece[] =
+            typeof vtt.text === 'string'
+                ? pieces(vtt.text, cue.startTime)
+                : [{ text: cueFallback(cue), start: cue.startTime }];
+        const out: Word[][] = [[]];
+        for (const piece of source) {
+            piece.text.split('\n').forEach((part, index) => {
+                if (index > 0) {
+                    out.push([]);
+                }
+                if (part !== '') {
+                    out[out.length - 1]?.push({ text: part, future: piece.start > now });
+                }
+            });
+        }
+        return out.filter((words) => words.some((word) => word.text.trim() !== ''));
+    }
+
+    function cueFallback(cue: TextTrackCue): string {
         try {
             if (typeof (cue as VTTCue).getCueAsHTML === 'function') {
                 const holder = document.createElement('div');
@@ -30,17 +101,19 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
                 return holder.textContent ?? '';
             }
         } catch {
-            // Fall through to the raw payload.
+            // No cue HTML; show nothing for this cue.
         }
-        return (cue as VTTCue).text ?? '';
+        return '';
     }
 
     function refresh(): void {
         if (!media || typeof media.textTracks === 'undefined') {
             lines.value = [];
+            lastKey = '';
             return;
         }
-        const next: string[] = [];
+        const now = media.currentTime;
+        const next: Word[][] = [];
         for (const track of Array.from(media.textTracks)) {
             if (track.kind !== 'captions' && track.kind !== 'subtitles') {
                 continue;
@@ -50,18 +123,12 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
             }
             const active = track.activeCues ? Array.from(track.activeCues) : [];
             for (const cue of active) {
-                for (const line of cueText(cue).split('\n')) {
-                    const trimmed = line.trim();
-                    if (trimmed !== '') {
-                        next.push(trimmed);
-                    }
-                }
+                next.push(...cueLines(cue, now));
             }
         }
-        const same =
-            next.length === lines.value.length &&
-            next.every((line, at) => line === lines.value[at]);
-        if (!same) {
+        const key = JSON.stringify(next);
+        if (key !== lastKey) {
+            lastKey = key;
             lines.value = next;
         }
     }
@@ -76,6 +143,11 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
         }
         boundTracks = [];
         try {
+            media?.removeEventListener('timeupdate', refresh);
+        } catch {
+            // Already torn down.
+        }
+        try {
             media?.textTracks?.removeEventListener('change', rebind);
         } catch {
             // Already torn down.
@@ -86,6 +158,7 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
         unbind();
         if (!media || typeof media.textTracks === 'undefined') {
             lines.value = [];
+            lastKey = '';
             return;
         }
         for (const track of Array.from(media.textTracks)) {
@@ -98,6 +171,11 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
             } catch {
                 // Track does not support events.
             }
+        }
+        try {
+            media.addEventListener('timeupdate', refresh);
+        } catch {
+            // Element does not support events.
         }
         try {
             media.textTracks.addEventListener('change', rebind);
@@ -179,7 +257,14 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
     >
         <div v-if="lines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
             <p v-for="(line, at) in lines" :key="at" class="skin-subtitles-line">
-                {{ line }}
+                <span
+                    v-for="(word, wordAt) in line"
+                    :key="wordAt"
+                    :class="word.future ? 'opacity-40' : ''"
+                    >{{
+                        word.text
+                    }}</span
+                >
             </p>
         </div>
     </div>
