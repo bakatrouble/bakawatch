@@ -17,7 +17,7 @@ export function useRoomPlayback(options: {
 }) {
     const { socket, getRoomId, canSend, isConnected, isSnapshotSeen } = options;
 
-    function sendPlayback(type: PlaybackSendType, positionMs?: number): void {
+    function sendPlayback(type: PlaybackSendType, positionMs?: number, inProgress = false): void {
         if (!canSend()) {
             return;
         }
@@ -27,6 +27,7 @@ export function useRoomPlayback(options: {
             type,
             roomId: getRoomId(),
             ...(positionMs !== undefined ? { [field]: positionMs } : {}),
+            ...(inProgress ? { inProgress: true } : {}),
         });
     }
 

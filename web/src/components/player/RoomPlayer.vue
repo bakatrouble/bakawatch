@@ -57,6 +57,8 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'local-play'): void;
         (e: 'local-pause'): void;
         (e: 'local-seek', positionSec: number): void;
+        // A viewer's seek still in progress (throttled); the server applies it without a log entry.
+        (e: 'local-seek-progress', positionSec: number): void;
         (e: 'local-ended', itemId: string): void;
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
@@ -99,6 +101,7 @@ Playback corrections arrive imperatively // through applyActions.
     let mediaError: string | null = null;
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
+    let lastLocalSeekAt = 0;
     // Until this time, remote seek actions are held back: the room has not yet
     // seen the user's final seek position, so an older room position must not win.
     let seekGuardUntil = 0;
@@ -166,6 +169,12 @@ Playback corrections arrive imperatively // through applyActions.
 
     function onSeeking(): void {
         const now = Date.now();
+        // Report the viewer's seek while it is in progress (throttled), so the room
+        // follows the scrub. Seeks applied from the room are skipped.
+        if (!remoteSeekPending && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
+            lastLocalSeekAt = now;
+            emit('local-seek-progress', readTimeSec());
+        }
         if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
             return;
         }

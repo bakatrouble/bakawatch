@@ -79,6 +79,11 @@ pub struct PlaybackSeekMessage {
     pub room_id: Option<String>,
     /// Seek target in ms, `0..=86400000`; clamped to the item duration.
     pub target_ms: f64,
+    /// `true` for a scrub report made while the seek is still in progress. The
+    /// room position moves, but no action-log entry is written; the final seek
+    /// (without this flag) is logged once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_progress: Option<bool>,
 }
 
 /// Change the playback rate (T11). Out-of-range rates are rejected.

@@ -259,6 +259,20 @@ pub fn apply_pause(
 /// Seek: snap the anchor to `target_ms`, clamped to the item duration when
 /// known. Infallible once parsed.
 pub fn apply_seek(state: &mut RoomState, target_ms: f64, actor: &str, now_ms: i64, limit: u32) {
+    apply_seek_logged(state, target_ms, actor, now_ms, limit, true);
+}
+
+/// Seek with an explicit log decision. `log_entry == false` is an in-progress
+/// scrub report: the position still moves for everyone (so the room follows the
+/// scrub), but no action-log entry is written, so one scrub is one entry at its end.
+pub fn apply_seek_logged(
+    state: &mut RoomState,
+    target_ms: f64,
+    actor: &str,
+    now_ms: i64,
+    limit: u32,
+    log_entry: bool,
+) {
     let from_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
     let mut to_ms = target_ms.floor() as i64;
     if let Some(item) = state.playlist.get(state.current_index)
@@ -269,14 +283,16 @@ pub fn apply_seek(state: &mut RoomState, target_ms: f64, actor: &str, now_ms: i6
     state.playback.timeline_anchor_ms = to_ms;
     state.playback.server_now_ms = next_server_now_ms(state.playback.server_now_ms, now_ms);
     bump(state, now_ms);
-    log(
-        state,
-        "playback:seek",
-        actor,
-        now_ms,
-        json!({ "fromMs": from_ms, "toMs": to_ms }),
-        limit,
-    );
+    if log_entry {
+        log(
+            state,
+            "playback:seek",
+            actor,
+            now_ms,
+            json!({ "fromMs": from_ms, "toMs": to_ms }),
+            limit,
+        );
+    }
 }
 
 /// Rate change: freeze the projected playhead as the anchor first so time
@@ -365,7 +381,18 @@ pub fn apply_op(
         PlaybackOp::Pause => {
             apply_pause(state, parse_current_time_ms(payload)?, actor, now_ms, limit)
         }
-        PlaybackOp::Seek => apply_seek(state, parse_target_ms(payload)?, actor, now_ms, limit),
+        PlaybackOp::Seek => {
+            // `inProgress: true` marks a scrub report from the player (not logged).
+            let log_entry = payload.get("inProgress").and_then(Value::as_bool) != Some(true);
+            apply_seek_logged(
+                state,
+                parse_target_ms(payload)?,
+                actor,
+                now_ms,
+                limit,
+                log_entry,
+            );
+        }
         PlaybackOp::Rate => apply_rate(state, parse_rate(payload)?, actor, now_ms, limit),
         PlaybackOp::LoopVideo => {
             apply_loop_video(state, parse_loop_mode(payload)?, actor, now_ms, limit)

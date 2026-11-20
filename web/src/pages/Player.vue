@@ -165,6 +165,7 @@
     function sendPlayback(
         type: 'playback:play' | 'playback:pause' | 'playback:seek',
         positionMs?: number,
+        inProgress = false,
     ): void {
         if (!canMutate.value) {
             return;
@@ -175,6 +176,7 @@
             ...(positionMs !== undefined
                 ? { [type === 'playback:seek' ? 'targetMs' : 'currentTimeMs']: positionMs }
                 : {}),
+            ...(inProgress ? { inProgress: true } : {}),
         });
     }
 
@@ -256,6 +258,7 @@
             @local-play="sendPlayback('playback:play')"
             @local-pause="sendPlayback('playback:pause')"
             @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
+            @local-seek-progress="sendPlayback('playback:seek', Math.round($event * 1000), true)"
         />
         <div
             v-else-if="connected"

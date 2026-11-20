@@ -42,6 +42,8 @@ pub mod sweep;
 #[cfg(test)]
 mod advance_gate_tests;
 #[cfg(test)]
+mod seek_log_tests;
+#[cfg(test)]
 mod timeline_tests;
 
 pub use actionlog::{

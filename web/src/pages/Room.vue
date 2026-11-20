@@ -326,6 +326,9 @@
                             @local-play="sendPlayback('playback:play')"
                             @local-pause="sendPlayback('playback:pause')"
                             @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
+                            @local-seek-progress="
+                                sendPlayback('playback:seek', Math.round($event * 1000), true)
+                            "
                             @local-ended="sendAdvanceEnded"
                             @presence-change="reporter.reportNow()"
                             @seek-preview="sendSeekPreview"
