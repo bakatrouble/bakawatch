@@ -121,6 +121,7 @@ shown.
                             <u-button
                                 color="neutral"
                                 variant="outline"
+                                class="bg-white/15 hover:bg-white/25"
                                 type="button"
                                 aria-label="Text colour"
                             >
@@ -146,6 +147,7 @@ shown.
                             <u-button
                                 color="neutral"
                                 variant="outline"
+                                class="bg-white/15 hover:bg-white/25"
                                 type="button"
                                 aria-label="Background colour"
                             >
