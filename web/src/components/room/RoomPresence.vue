@@ -74,7 +74,12 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
             {{ props.users.length }}
         </p>
         <ul v-if="props.users.length > 0" class="room-presence-list">
-            <u-tooltip v-for="user in props.users" :key="user.userId" :text="tooltipText(user)">
+            <u-tooltip
+                v-for="user in props.users"
+                :key="user.userId"
+                :text="tooltipText(user)"
+                :delay-duration="0"
+            >
                 <li class="room-presence-user">
                     <span class="room-presence-name">{{ user.name }}</span>
                     <span
@@ -125,7 +130,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
     }
 
     .room-presence-user {
-        @apply relative flex items-center gap-2 rounded-lg bg-muted/40 py-2 pr-4 pl-3 text-sm;
+        @apply relative flex cursor-pointer items-center gap-2 rounded-lg bg-muted/40 py-2 pr-4 pl-3 text-sm;
     }
 
     .room-presence-name {
