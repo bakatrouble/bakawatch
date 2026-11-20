@@ -67,15 +67,9 @@ SkinTrackMenu.
         open.value = false;
     }
 
-    async function openSub(name: 'quality' | 'audio' | 'speed' | 'captions'): Promise<void> {
+    // Opening a submenu selects nothing: focus stays on the row that was clicked.
+    function openSub(name: 'quality' | 'audio' | 'speed' | 'captions'): void {
         submenu.value = name;
-        await nextTick();
-        const first = menuRef.value?.querySelectorAll<HTMLElement>(
-            '.skin-submenu:not(.hidden) [data-menu-item]:not([data-menu-back])',
-        )[0];
-        if (first instanceof HTMLElement) {
-            first.focus();
-        }
     }
 
     function goBack(): void {
