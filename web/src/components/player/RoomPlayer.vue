@@ -1,9 +1,10 @@
 // Room video player: Video.js v10 wrapper for HLS/progressive, // IFrame player for YouTube items.
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
-    import { computed, onUnmounted, ref, useTemplateRef } from 'vue';
+    import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
+    import { scrubbing } from '../../player/scrubbing';
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
     import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
     import { extractYouTubeVideoId } from '../../player/youtube';
@@ -104,6 +105,8 @@ Playback corrections arrive imperatively // through applyActions.
     let seekGuardUntil = 0;
     // Set when a remote seek is applied, cleared by the `seeked` it causes.
     let remoteSeekPending = false;
+    // Seeks made while the viewer holds the time slider; reported once, at release.
+    let scrubSeekPending = false;
     let seekEndTimer: number | null = null;
 
     const SEEK_PREVIEW_THROTTLE_MS = 200;
@@ -156,6 +159,8 @@ Playback corrections arrive imperatively // through applyActions.
         // applied from the room is marked when it is applied and is not reported.
         if (remoteSeekPending) {
             remoteSeekPending = false;
+        } else if (scrubbing.value) {
+            scrubSeekPending = true;
         } else {
             seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
             emit('local-seek', readTimeSec());
@@ -163,6 +168,18 @@ Playback corrections arrive imperatively // through applyActions.
         emit('presence-change');
         scheduleSeekEnd();
     }
+
+    // The scrub ended: report the final position once, if the scrub moved it.
+    watch(scrubbing, (active) => {
+        if (active || !scrubSeekPending) {
+            return;
+        }
+        scrubSeekPending = false;
+        if (!isSuppressed()) {
+            seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+            emit('local-seek', readTimeSec());
+        }
+    });
 
     function onSeeking(): void {
         const now = Date.now();
