@@ -1,26 +1,32 @@
-// YouTube IFrame player (SYNC-115): official IFrame Player API instead of the proxy/HLS path. //
-Chromeless (controls=0; our bar covers the standard features); the top strip stays clear for //
-YouTube branding, title and links. State changes map to the same local-* emits as the HLS player //
-so sync logic does not fork; no mouseover/touch handlers (the control bar is the only layer).
+// YouTube IFrame player (SYNC-115): official IFrame Player API instead of the proxy/HLS path. // //
+The provider surface is exposed to the shared skin (skin/VideoSkin.vue) through a youtube-media //
+adapter: the video-player store reads currentTime/duration/paused/volume/muted/playbackRate/ //
+readyState/quality/captions off the adapter and drives it back through the controller below, so //
+the YouTube path renders the same skin as the HTML video path. Room sync (local-* emits, //
+applyActions, suppressUntil, drift correction via getLocalState) is unchanged; only the // control
+bar moved into the skin.
 <script setup lang="ts">
-    import { useEventListener, useIntervalFn } from '@vueuse/core';
+    import '@videojs/html/video/player';
+    import { useIntervalFn } from '@vueuse/core';
     import { onMounted, onUnmounted, ref, watch } from 'vue';
     import { useSeekPreview } from '../../composables/useSeekPreview';
-    import { useYoutubeMenus } from '../../composables/useYoutubeMenus';
+    import { scrubbing } from '../../player/scrubbing';
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
     import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
     import { YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from '../../player/youtube';
     import {
         loadYouTubeApi,
-        readAvailableRates,
         readClock,
         readDuration,
         readPlayerState,
-        readVolume,
         type YTPlayer,
     } from '../../player/youtube-api';
     import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events';
-    import YoutubeControls from './YoutubeControls.vue';
+    import CustomVideoSkin from './skin/VideoSkin.vue';
+    import type { YoutubeMediaElement } from './youtube/youtube-media';
+    import { createYoutubeMediaBridge } from './youtube/youtube-media-bridge';
+    import { snapshotFromPlayer, type YoutubeMediaError } from './youtube/youtube-media-state';
+    import './youtube/youtube-media';
 
     const props = defineProps<{
         videoId: string;
@@ -39,17 +45,24 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
         (e: 'local-play'): void;
         (e: 'local-pause'): void;
         (e: 'local-seek', positionSec: number): void;
+        // A viewer's seek while scrubbing (throttled); the final position
+        // arrives as local-seek on release, like the HTML path.
+        (e: 'local-seek-progress', positionSec: number): void;
         (e: 'local-ended', itemId: string): void;
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
     }>();
 
-    const boxRef = ref<HTMLDivElement | null>(null);
     const mountRef = ref<HTMLDivElement | null>(null);
+    const mediaRef = ref<YoutubeMediaElement | null>(null);
     let player: YTPlayer | null = null;
     let suppressUntil = 0;
     let buffering = false;
     let mediaError: string | null = null;
+    // A scrub in progress whose final position still needs its local-seek.
+    let scrubSeekPending = false;
+    let lastProgressAt = 0;
+    const SEEK_PROGRESS_THROTTLE_MS = 250;
 
     // Every player transition carries the parent player's room slug (SYNC-149).
     function logTransition(
@@ -66,75 +79,56 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     const { pause: pausePoll, resume: resumePoll } = useIntervalFn(pollPlayer, POLL_MS, {
         immediate: false,
     });
-    useEventListener(document, 'fullscreenchange', onFullscreenChange);
     const {
-        onScrub,
+        onScrub: onScrubPreview,
         scheduleSeekEnd,
         dispose: disposeSeekPreview,
     } = useSeekPreview((active, target) => emit('seek-preview', active, target));
 
-    // Control-bar state, polled from the player on a timer.
-    const playing = ref(false);
-    const currentSec = ref(0);
-    const durationSec = ref(0);
-    const volume = ref(100);
-    const muted = ref(false);
-    const rate = ref(1);
-    const availableRates = ref<number[]>([0.25, 0.5, 1, 1.5, 2]);
-    const {
-        captionTracks,
-        captionSelected,
-        qualityLevels,
-        qualitySelected,
-        refreshMenus,
-        chooseCaption,
-        chooseQuality,
-    } = useYoutubeMenus(() => player);
-    const isFullscreen = ref(false);
-
-    function applyRoomRate(): void {
-        if (player && Number.isFinite(props.playbackRate) && props.playbackRate > 0) {
-            try {
-                player.setPlaybackRate(props.playbackRate);
-                rate.value = props.playbackRate;
-            } catch {
-                // Default rate stands; sync actions converge it.
-            }
-        }
+    function toMediaError(): YoutubeMediaError | null {
+        return mediaError === null ? null : { code: 0, message: mediaError };
     }
+
+    // Store writes arrive through the adapter controller (bridge); room sync
+    // stays here.
+    const { controller, syncMedia, cueVideo, applyRoomRate } = createYoutubeMediaBridge({
+        getPlayer: () => player,
+        getVideoId: () => props.videoId,
+        getPlaybackRate: () => props.playbackRate,
+        getMedia: () => mediaRef.value,
+        getMediaError: () => toMediaError(),
+        markRemoteAction: () => {
+            suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+        },
+        clearMediaError: () => {
+            mediaError = null;
+        },
+        play: () => setPlaying(true),
+        pause: () => setPlaying(false),
+        commitSeek: (targetSec: number) => onSeekCommit(targetSec),
+    });
 
     function pollPlayer(): void {
         if (!player) {
             return;
         }
-        refreshMenus();
         const clock = readClock(player);
         if (clock) {
             currentSec.value = clock.timeSec;
         }
-        try {
-            const duration = player.getDuration();
-            if (Number.isFinite(duration) && duration > 0) {
-                durationSec.value = duration;
-            }
-        } catch {
-            // Not ready yet; next tick retries.
-        }
-        const snapshot = readVolume(player);
-        if (snapshot) {
-            volume.value = snapshot.volume;
-            muted.value = snapshot.muted;
-        }
-        const rates = readAvailableRates(player);
-        if (rates) {
-            availableRates.value = rates;
+        syncMedia();
+        if (scrubbing.value) {
+            onScrubPreview(mediaRef.value?.currentTime ?? currentSec.value);
         }
     }
+
+    // Playhead for the ended/stop emits and telemetry (the adapter carries
+    // its own copy for the skin).
+    const currentSec = ref(0);
 
     function onStateChange(data: unknown): void {
         const state = typeof data === 'number' ? data : YOUTUBE_PLAYER_STATE.unstarted;
         const ended = state === YOUTUBE_PLAYER_STATE.ended;
-        playing.value = state === YOUTUBE_PLAYER_STATE.playing;
         buffering = state === YOUTUBE_PLAYER_STATE.buffering;
         const syncEvent = youtubeStateToSyncEvent(state);
         if (syncEvent !== null) {
@@ -151,19 +145,32 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
             logTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value);
         }
         emit('presence-change');
+        syncMedia();
     }
 
     function onSeekCommit(targetSec: number): void {
         if (!player) {
             return;
         }
+        const target = Math.max(0, targetSec);
         try {
-            player.seekTo(Math.max(0, targetSec), true);
+            player.seekTo(target, true);
         } catch {
             return;
         }
-        if (Date.now() >= suppressUntil) {
-            emit('local-seek', Math.max(0, targetSec));
+        currentSec.value = target;
+        if (scrubbing.value) {
+            // One report per move would flood the room; throttle the
+            // in-progress frames and report the final position on release,
+            // like the HTML path.
+            scrubSeekPending = true;
+            const now = Date.now();
+            if (now - lastProgressAt >= SEEK_PROGRESS_THROTTLE_MS) {
+                lastProgressAt = now;
+                emit('local-seek-progress', target);
+            }
+        } else if (Date.now() >= suppressUntil) {
+            emit('local-seek', target);
         }
         emit('presence-change');
         scheduleSeekEnd();
@@ -179,57 +186,6 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
         } catch {
             // Provider mid-rebuild; the next room:control tick retries.
         }
-    }
-
-    function onVolume(level: number): void {
-        if (!player) {
-            return;
-        }
-        try {
-            player.setVolume(level);
-            if (level > 0 && player.isMuted()) {
-                player.unMute();
-            }
-            pollPlayer();
-        } catch {
-            // Next poll converges.
-        }
-    }
-
-    function onToggleMute(): void {
-        if (!player) {
-            return;
-        }
-        try {
-            if (player.isMuted()) {
-                player.unMute();
-            } else {
-                player.mute();
-            }
-            pollPlayer();
-        } catch {
-            // Next poll converges.
-        }
-    }
-
-    function onToggleFullscreen(): void {
-        const box = boxRef.value;
-        if (!box) {
-            return;
-        }
-        try {
-            if (document.fullscreenElement) {
-                void document.exitFullscreen();
-            } else {
-                void box.requestFullscreen();
-            }
-        } catch {
-            // Fullscreen unavailable; the inline player keeps working.
-        }
-    }
-
-    function onFullscreenChange(): void {
-        isFullscreen.value = document.fullscreenElement === boxRef.value;
     }
 
     function applyActions(actions: SyncAction[]): void {
@@ -286,24 +242,41 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
         return null;
     }
 
+    // The scrub ends: report the final position once, if the scrub moved it.
+    // Not gated by the remote lockout: remote seeks are marked when applied,
+    // so this is always the viewer's own seek and must reach the room.
+    watch(scrubbing, (active) => {
+        if (!active) {
+            if (scrubSeekPending) {
+                scrubSeekPending = false;
+                emit('local-seek', Math.max(0, mediaRef.value?.currentTime ?? currentSec.value));
+            }
+            scheduleSeekEnd();
+        }
+    });
+
     watch(
         () => props.videoId,
         (next, prev) => {
-            if (next !== prev && player && next !== '') {
-                suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
-                try {
-                    player.cueVideoById(next);
-                    mediaError = null;
-                    applyRoomRate();
-                } catch {
-                    // The next snapshot rebuilds the player.
-                }
+            if (next === prev || next === '') {
+                return;
+            }
+            if (mediaRef.value) {
+                mediaRef.value.videoId = next;
+            } else {
+                cueVideo(next);
             }
         },
     );
 
     onMounted(() => {
         resumePoll();
+        if (mediaRef.value) {
+            mediaRef.value.controller = controller;
+            // Seed the adapter with the source before the provider loads so
+            // the skin shows loadstart rather than an empty pipeline.
+            mediaRef.value.pushSnapshot(snapshotFromPlayer(null, props.videoId, null));
+        }
         if (!mountRef.value) {
             return;
         }
@@ -314,9 +287,9 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
                 }
                 player = new api.Player(mountRef.value, {
                     videoId: props.videoId,
-                    // Chromeless: our bar covers the standard features. modestbranding
-                    // is deprecated (no effect, left unset); origin is the documented
-                    // anti-hijack measure; rel=0 keeps endscreens on-channel.
+                    // Chromeless (controls=0; the skin covers the standard features);
+                    // modestbranding is deprecated (no effect, left unset); origin is the
+                    // documented anti-hijack measure; rel=0 keeps endscreens on-channel.
                     playerVars: {
                         controls: 0,
                         playsinline: 1,
@@ -327,15 +300,11 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
                         onReady: () => {
                             applyRoomRate();
                             pollPlayer();
-                            refreshMenus();
                             emit('ready');
                         },
                         onStateChange: (event) => onStateChange(event.data),
-                        onPlaybackRateChange: (event) => {
-                            if (typeof event.data === 'number' && event.data > 0)
-                                rate.value = event.data;
-                        },
-                        onApiChange: () => refreshMenus(),
+                        onPlaybackRateChange: () => syncMedia(),
+                        onApiChange: () => syncMedia(),
                         onError: (event) => {
                             buffering = false;
                             mediaError =
@@ -344,6 +313,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
                                     : 'youtube error';
                             logTransition('error', currentSec.value, 0);
                             emit('presence-change');
+                            syncMedia();
                         },
                     },
                 });
@@ -351,6 +321,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
             .catch(() => {
                 mediaError = 'youtube api failed to load';
                 emit('presence-change');
+                syncMedia();
             });
     });
 
@@ -369,37 +340,16 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
 </script>
 
 <template>
-    <div ref="boxRef" class="youtube-iframe-box">
-        <div ref="mountRef" class="absolute inset-0 [&_iframe]:size-full" />
-        <div class="youtube-iframe-stack">
-            <p v-if="props.remoteSeeker" class="youtube-iframe-remote">
-                {{ props.remoteSeeker }}
-            </p>
-            <youtube-controls
-                :playing="playing"
-                :current-sec="currentSec"
-                :duration-sec="durationSec"
-                :volume="volume"
-                :muted="muted"
-                :playback-rate="rate"
-                :available-rates="availableRates"
-                :caption-tracks="captionTracks"
-                :caption-selected="captionSelected"
-                :quality-levels="qualityLevels"
-                :quality-selected="qualitySelected"
-                :is-fullscreen="isFullscreen"
-                @play="setPlaying(true)"
-                @pause="setPlaying(false)"
-                @scrub="onScrub"
-                @seek="onSeekCommit"
-                @volume="onVolume"
-                @toggle-mute="onToggleMute"
-                @rate="player?.setPlaybackRate($event)"
-                @caption="chooseCaption"
-                @quality="chooseQuality"
-                @toggle-fullscreen="onToggleFullscreen"
-            />
-        </div>
+    <div class="youtube-iframe-box">
+        <div ref="mountRef" class="absolute inset-0 [&_iframe]:size-full"></div>
+        <video-player class="absolute inset-0 block">
+            <custom-video-skin class="block size-full">
+                <youtube-media ref="mediaRef" class="hidden"></youtube-media>
+            </custom-video-skin>
+        </video-player>
+        <p v-if="props.remoteSeeker" class="youtube-iframe-remote">
+            {{ props.remoteSeeker }}
+        </p>
     </div>
 </template>
 
@@ -410,11 +360,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
         @apply relative size-full min-h-0 overflow-hidden bg-black;
     }
 
-    .youtube-iframe-stack {
-        @apply pointer-events-none absolute inset-0 flex flex-col justify-end;
-    }
-
     .youtube-iframe-remote {
-        @apply pointer-events-none mx-2 mb-1 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
+        @apply pointer-events-none absolute bottom-20 left-2 z-40 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
     }
 </style>

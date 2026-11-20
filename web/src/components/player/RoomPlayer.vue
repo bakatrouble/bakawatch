@@ -58,6 +58,9 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'local-play'): void;
         (e: 'local-pause'): void;
         (e: 'local-seek', positionSec: number): void;
+        // A viewer's seek while scrubbing (throttled); the YouTube path
+        // reports it, like the HTML path.
+        (e: 'local-seek-progress', positionSec: number): void;
         // A viewer's seek still in progress (throttled); the server applies it without a log entry.
         (e: 'local-seek-progress', positionSec: number): void;
         (e: 'local-ended', itemId: string): void;
@@ -433,6 +436,7 @@ Playback corrections arrive imperatively // through applyActions.
             @local-play="$emit('local-play')"
             @local-pause="$emit('local-pause')"
             @local-seek="$emit('local-seek', $event)"
+            @local-seek-progress="$emit('local-seek-progress', $event)"
             @local-ended="$emit('local-ended', $event)"
             @presence-change="$emit('presence-change')"
             @seek-preview="(active, target) => $emit('seek-preview', active, target)"
