@@ -1,6 +1,7 @@
 // Subtitle style dialog (SYNC-182): a Nuxt UI modal that edits the shared subtitle overlay style //
-live (persisted to localStorage). portal is off so the modal renders inside the player and stays //
-visible in fullscreen; the overlay is blurred.
+live (persisted to localStorage). It portals to the body, so its blurred backdrop covers the whole
+// page; while the player is fullscreen it portals into the fullscreen element, the only thing
+shown.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UColorPicker from '@nuxt/ui/components/ColorPicker.vue';
@@ -8,7 +9,8 @@ visible in fullscreen; the overlay is blurred.
     import UPopover from '@nuxt/ui/components/Popover.vue';
     import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
     import USlider from '@nuxt/ui/components/Slider.vue';
-    import { computed } from 'vue';
+    import { useEventListener } from '@vueuse/core';
+    import { computed, onMounted, ref } from 'vue';
     import {
         resetSubtitleStyle,
         type SubtitleAlign,
@@ -18,6 +20,15 @@ visible in fullscreen; the overlay is blurred.
     } from '../../../player/subtitle-style';
 
     const open = defineModel<boolean>('open', { required: true });
+
+    // Body by default; the fullscreen element while the player is fullscreen.
+    const inFullscreen = ref(false);
+    const portal = computed<boolean | string>(() => (inFullscreen.value ? ':fullscreen' : true));
+    function syncFullscreen(): void {
+        inFullscreen.value = document.fullscreenElement !== null;
+    }
+    onMounted(syncFullscreen);
+    useEventListener(document, 'fullscreenchange', syncFullscreen);
 
     const FONTS = [
         { value: 'sans', label: 'Sans' },
@@ -63,7 +74,7 @@ visible in fullscreen; the overlay is blurred.
         v-model:open="open"
         title="Subtitle style"
         description="Changes apply to subtitles at once and are saved on this device."
-        :portal="false"
+        :portal="portal"
         :ui="{
             overlay: 'bg-black/60 backdrop-blur-lg backdrop-saturate-125',
             content: 'skin-surface bg-skin-surface rounded-[20px] text-white',
@@ -104,7 +115,7 @@ visible in fullscreen; the overlay is blurred.
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
                         <span class="text-sm text-white/65">Text colour</span>
-                        <u-popover portal="#skin-subtitle-popovers">
+                        <u-popover :portal="portal">
                             <u-button
                                 color="neutral"
                                 variant="outline"
@@ -126,7 +137,7 @@ visible in fullscreen; the overlay is blurred.
                     </div>
                     <div class="flex flex-col gap-2">
                         <span class="text-sm text-white/65">Background</span>
-                        <u-popover portal="#skin-subtitle-popovers">
+                        <u-popover :portal="portal">
                             <u-button
                                 color="neutral"
                                 variant="outline"
@@ -185,5 +196,4 @@ visible in fullscreen; the overlay is blurred.
         </template>
     </u-modal>
     <!-- Popover content lands here, after the modal, so it paints above it (element order). -->
-    <div id="skin-subtitle-popovers" />
 </template>
