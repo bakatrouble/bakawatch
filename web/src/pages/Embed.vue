@@ -1,7 +1,6 @@
 <script setup lang="ts">
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { useRoute } from 'vue-router';
-    import type { RoomRole } from '../api/ws-types';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import RoomPlayer from '../components/player/RoomPlayer.vue';
     import MediaUnsupportedView from '../components/playlist/MediaUnsupportedView.vue';
@@ -15,6 +14,7 @@
         toRoomPlayback,
         toRoomRole,
     } from '../player/sync';
+    import type { RoomRole } from '../realtime/generated/client';
     import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
     import {
         logRoomJoin,

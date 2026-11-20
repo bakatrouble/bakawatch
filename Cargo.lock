@@ -385,45 +385,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "asyncapi-rust"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b78e4b1b517a0ed363afe4ce5f3c654f9dad71ae219b493326edd0fba90931e8"
-dependencies = [
- "asyncapi-rust-codegen",
- "asyncapi-rust-models",
- "indexmap 2.14.2",
- "schemars 1.2.3",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "asyncapi-rust-codegen"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4cfe26564ef0eb43900f482d827f5a2d6360bd0361de4fd1c77d87e0f7517e2c"
-dependencies = [
- "proc-macro2",
- "quote",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "asyncapi-rust-models"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ff7f79a0864d5c8f1fbd83f9c7eb5c07d623cf50196ea54213e6592ae4ec341"
-dependencies = [
- "indexmap 2.14.2",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "atoi"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -620,7 +581,6 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
- "asyncapi-rust",
  "axum",
  "axum-reverse-proxy",
  "axum-vite-spa-bundle",

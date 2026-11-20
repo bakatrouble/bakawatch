@@ -1,10 +1,7 @@
-//! Legacy spike payloads, retained for the `export_asyncapi_rust` evaluation
-//! example only.
-//!
-//! These model the four spike messages with a nested `payload` object, which
-//! does NOT match the flat wire envelope (`PLAN.md` §2.3); new code must use
-//! the flat message structs in the sibling modules instead. They stay so the
-//! eval example keeps compiling with no behaviour change.
+//! Legacy payload structs from the AsyncAPI spike. `RoomRole` and `SessionKind` are
+//! still used by the flat message structs. The rest models the spike's nested envelope,
+//! which does not match the flat wire envelope (`PLAN.md` §2.3); new code must use the
+//! flat message structs in the sibling modules instead.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

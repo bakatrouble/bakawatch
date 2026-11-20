@@ -17,6 +17,41 @@ export type LoopMode = ("off" | "once" | "always");
 /** Loop scope mode. Wire strings match the old app's `loopModeSchema`. */
 export type LoopMode2 = ("off" | "once" | "always");
 
+/** `presence:batch` payload: one entry per participant. */
+export type PresenceBatchBody = {
+  entries: ({
+    connectedAt: number;
+    currentTimeMs: number;
+    /** Client error text, or null when the viewer has none. */
+    error?: (string | null);
+    loading: boolean;
+    paused: boolean;
+    /** `owner`, `moderator` or `guest`. */
+    role: string;
+    /** Server clock (ms) of the viewer's last presence update. */
+    updatedAt: number;
+    userId: string;
+    username?: (string | null);
+  })[];
+  roomId: string;
+};
+
+/** One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders. */
+export type PresenceEntry = {
+  connectedAt: number;
+  currentTimeMs: number;
+  /** Client error text, or null when the viewer has none. */
+  error?: (string | null);
+  loading: boolean;
+  paused: boolean;
+  /** `owner`, `moderator` or `guest`. */
+  role: string;
+  /** Server clock (ms) of the viewer's last presence update. */
+  updatedAt: number;
+  userId: string;
+  username?: (string | null);
+};
+
 /**
  * Client-to-server room join / room creation request (PLAN §2.3).
  * 
@@ -247,6 +282,12 @@ export type PlaybackPauseMessage = { readonly type: "playback:pause" } & {
 
 /** Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7). */
 export type PlaybackSeekMessage = { readonly type: "playback:seek" } & {
+  /**
+   * `true` for a scrub report made while the seek is still in progress. The
+   * room position moves, but no action-log entry is written; the final seek
+   * (without this flag) is logged once.
+   */
+  inProgress?: (boolean | null);
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
   /** Room id; falls back to the socket's joined room when absent. */
@@ -886,8 +927,24 @@ export type SessionClockMessage = { readonly type: "session:clock" } & {
  * write-back lands; the ticker builds them from room participants.
  */
 export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
-  /** `{roomId, entries}` — one entry per participant. */
-  payload: unknown;
+  /** `presence:batch` payload: one entry per participant. */
+  payload: {
+    entries: ({
+      connectedAt: number;
+      currentTimeMs: number;
+      /** Client error text, or null when the viewer has none. */
+      error?: (string | null);
+      loading: boolean;
+      paused: boolean;
+      /** `owner`, `moderator` or `guest`. */
+      role: string;
+      /** Server clock (ms) of the viewer's last presence update. */
+      updatedAt: number;
+      userId: string;
+      username?: (string | null);
+    })[];
+    roomId: string;
+  };
   /** Room the batch belongs to. */
   roomId: string;
   /** Message name, fixed to `presence:batch`. */

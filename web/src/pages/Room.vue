@@ -3,7 +3,6 @@
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { RoomDetail } from '../api';
-    import type { RoomRole } from '../api/ws-types';
     import RoomActionLog from '../components/logs/RoomActionLog.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import RoomPlayer from '../components/player/RoomPlayer.vue';
@@ -37,6 +36,7 @@
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
     import { providePlaybackRights } from '../player/playback-rights';
     import { toRoomRole } from '../player/sync';
+    import type { RoomRole } from '../realtime/generated/client';
     import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
 
     const route = useRoute();

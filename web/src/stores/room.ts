@@ -4,7 +4,6 @@
 // Presence parsing helpers live in ./room-presence.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { PresenceBatch, PresenceEntry } from '../api/ws-types';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
 import { type ActionLogEntry, parseActionLog } from '../composables/actionLogParse';
 import {
@@ -24,6 +23,7 @@ import {
     toRoomPlayback,
     toSeekPreview,
 } from '../player/sync';
+import type { PresenceBatchBody, PresenceEntry } from '../realtime/generated/client';
 import type { WireMessage } from '../realtime/ws';
 import {
     logRoomJoin,
@@ -343,7 +343,8 @@ export const useRoomStore = defineStore('room', () => {
     }
 
     function onPresence(message: WireMessage): void {
-        const batch = message as unknown as PresenceBatch;
+        // The frame's entries; serverTimeMs is not sent today, so that branch is a fallback.
+        const batch = message as unknown as PresenceBatchBody & { serverTimeMs?: number };
         if (typeof batch.serverTimeMs === 'number') {
             observeServerNowMs(batch.serverTimeMs);
         }

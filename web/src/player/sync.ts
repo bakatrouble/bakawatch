@@ -1,7 +1,7 @@
 // Applies room:control to the player: parses the flat S2C frames the
 // generated union does not cover, decides the minimal correction, and
 // carries the remote-seek lockout the player component enforces.
-import type { RoomRole } from '../api/ws-types';
+import type { RoomRole } from '../realtime/generated/client';
 import type { WireMessage } from '../realtime/ws';
 import {
     CATCH_UP_CLEAR_SEC,

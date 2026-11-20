@@ -56,7 +56,6 @@ kevy = "=7.0.0"
 tempfile = "3"
 tower = { version = "0.5.3", features = ["util"] }
 tokio-tungstenite = "=0.30.0"
-asyncapi-rust = "=0.5.0"
 hmac = "=0.13.0"
 
 [[test]]

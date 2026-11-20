@@ -7,7 +7,6 @@
   "scripts": {
     "schemas": "cargo run --manifest-path ../../Cargo.toml --example export_ws_schemas",
     "build": "/usr/bin/bun build.mjs",
-    "gen:ws-types": "/usr/bin/bun gen-ts-types.mjs",
     "validate": "./node_modules/.bin/asyncapi validate asyncapi.yaml",
     "generate": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml @asyncapi/html-template -o out --force-write",
     "gen:ws-client": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml ../../../asyncapi-websocket-ts-client-template -o ../../web/src/realtime/generated --force-write"
@@ -18,6 +17,5 @@
     "@asyncapi/html-template": "3.5.6"
   },
   "devDependencies": {
-    "@asyncapi/modelina": "5.10.1"
   }
 }
