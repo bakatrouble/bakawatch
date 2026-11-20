@@ -11,7 +11,8 @@ indicator object; the parent keys this component so each flash restarts.
         key: number;
     }
 
-    defineProps<{ indicator: SkinIndicatorState }>();
+    // Null once the notification has timed out: the leave transition below still plays.
+    defineProps<{ indicator: SkinIndicatorState | null }>();
 </script>
 
 <template>
@@ -23,14 +24,26 @@ indicator object; the parent keys this component so each flash restarts.
             enter-from-class="opacity-0 scale-90"
             leave-to-class="opacity-0 scale-90"
         >
-            <span v-if="indicator.kind === 'playback'" class="skin-indicator-playback">
+            <span
+                v-if="indicator?.kind === 'playback'"
+                :key="indicator.key"
+                class="skin-indicator-playback"
+            >
                 <skin-icon :name="indicator.icon" class="block size-6.75" />
             </span>
-            <span v-else-if="indicator.kind === 'seek'" class="skin-indicator-seek">
+            <span
+                v-else-if="indicator?.kind === 'seek'"
+                :key="indicator.key"
+                class="skin-indicator-seek"
+            >
                 <skin-icon name="chevron" class="block size-6.75" />
                 <span class="text-[13px] tabular-nums">{{ indicator.value }}</span>
             </span>
-            <span v-else class="skin-indicator-status skin-surface">
+            <span
+                v-else-if="indicator"
+                :key="indicator.key"
+                class="skin-indicator-status skin-surface"
+            >
                 <skin-icon :name="indicator.icon" class="block size-4.5" />
                 <span v-if="indicator.value !== ''" class="text-[13px] tabular-nums">{{
                     indicator.value

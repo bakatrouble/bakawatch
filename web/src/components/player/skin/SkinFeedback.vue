@@ -399,6 +399,6 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {{ announceMessage }}
         </div>
-        <skin-indicator v-if="indicator" :key="indicator.key" :indicator="indicator" />
+        <skin-indicator :indicator="indicator" />
     </div>
 </template>
