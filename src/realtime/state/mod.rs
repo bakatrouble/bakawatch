@@ -61,6 +61,7 @@ pub struct PlaylistItem {
 }
 
 /// Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`.
+/// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LoopMode {
@@ -71,6 +72,7 @@ pub enum LoopMode {
 }
 
 /// Playback anchor block of the room state.
+/// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Playback {

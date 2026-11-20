@@ -22,6 +22,7 @@ pub const MAX_ERROR_LEN: usize = 300;
 pub const MAX_ID_LEN: usize = 128;
 
 /// Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release.
+/// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeekPreview {

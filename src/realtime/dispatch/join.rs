@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use super::super::admission::{Caller, RejectReason};
 use super::super::state::{Role, RoomState};
+use crate::ws_schema::s2c::{RoomControlMessage, RoomControlPayload, RoomStructurePayload};
 
 /// Session kind from `room:join` (§2.3). Defaults to `room`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -185,16 +186,17 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
 /// (join included). Instant, per §2.3.
 #[must_use]
 pub fn control_event(state: &RoomState) -> Value {
-    json!({
-        "type": "room:control",
-        "roomId": state.room_id,
-        "payload": {
-            "roomId": state.room_id,
-            "currentIndex": state.current_index,
-            "playback": state.playback,
-            "structuralRevision": state.structural_revision,
-        },
-    })
+    let message = RoomControlMessage {
+        msg_type: "room:control".to_owned(),
+        room_id: state.room_id.clone(),
+        payload: RoomControlPayload::Structure(RoomStructurePayload {
+            room_id: state.room_id.clone(),
+            current_index: state.current_index,
+            playback: state.playback.clone(),
+            structural_revision: state.structural_revision,
+        }),
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 #[cfg(test)]

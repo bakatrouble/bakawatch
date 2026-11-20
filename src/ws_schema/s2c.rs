@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::realtime::state::Playback;
+
 /// Room structure snapshot (PLAN §2.3).
 ///
 /// The payload carries the public security view (never hash/salt) and the
@@ -65,8 +67,51 @@ pub struct RoomControlMessage {
     pub msg_type: String,
     /// Room the event belongs to.
     pub room_id: String,
-    /// Revision-scoped room state (shape varies by emitter, see above).
-    pub payload: serde_json::Value,
+    /// Revision-scoped room state; one of the two emitter shapes.
+    pub payload: RoomControlPayload,
+}
+
+/// `room:control` payload from the join and ticker emitters.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct RoomStructurePayload {
+    /// Room the state belongs to.
+    pub room_id: String,
+    /// Index of the current playlist item.
+    pub current_index: usize,
+    /// Playback anchor block of the room state.
+    pub playback: Playback,
+    /// Structure revision that moved.
+    pub structural_revision: u64,
+}
+
+/// `room:control` payload from the playback-mutation emitter.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct RoomPlaybackPayload {
+    /// Room generation.
+    pub generation: u64,
+    /// Playback anchor block of the room state.
+    pub playback: Playback,
+    /// Index of the current playlist item.
+    pub current_index: usize,
+    /// Server clock (ms) of the room's last update.
+    pub updated_at: i64,
+    /// Server wall clock (ms) when the event was published.
+    pub server_wall_now_ms: i64,
+}
+
+/// The two `room:control` payload shapes, told apart by their keys.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+/// @openapi
+pub enum RoomControlPayload {
+    /// Join and ticker shape.
+    Structure(RoomStructurePayload),
+    /// Playback-mutation shape.
+    Playback(RoomPlaybackPayload),
 }
 
 /// The room is gone (T25).

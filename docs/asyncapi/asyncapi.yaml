@@ -950,13 +950,6 @@ components:
         Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
 
         Rebuilt from the validated C2S fields with the sender as `fromUserId`; unknown C2S fields are stripped. Delivered to the target user's sockets only — never fanned out to the room.
-    LoopMode:
-      type: string
-      enum:
-      - "off"
-      - once
-      - always
-      description: Loop scope mode. Wire strings match the old app's `loopModeSchema`.
     ParticipantRoleUpdateMessage:
       type: object
       properties:
@@ -1044,6 +1037,37 @@ components:
         Presence heartbeat: per-viewer playback write-back (`paused`, `loading`, `error`, `currentTimeMs`; all optional, provided fields patch).
 
         Stored on the sender's participant entry and fanned out as `presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be finite and `>= 0`; `error: null`/`""` clears the error.
+    Playback:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        playbackRate:
+          type: number
+          format: double
+        timelineAnchorMs:
+          type: integer
+          format: int64
+        serverNowMs:
+          type: integer
+          format: int64
+        videoLoop:
+          $ref: "#/components/schemas/bakasync.realtime.state.LoopMode"
+        playlistLoop:
+          $ref: "#/components/schemas/bakasync.realtime.state.LoopMode"
+        seekPreview:
+          anyOf:
+          - $ref: "#/components/schemas/SeekPreview"
+          - type: "null"
+          description: Live seek-bar probe; `None` while nobody previews (SYNC-95).
+      required:
+      - paused
+      - playbackRate
+      - timelineAnchorMs
+      - serverNowMs
+      - videoLoop
+      - playlistLoop
+      description: Playback anchor block of the room state.
     PlaybackLoopPlaylistMessage:
       type: object
       properties:
@@ -1067,7 +1091,7 @@ components:
           - "null"
           description: Room id; falls back to the socket's joined room when absent.
         mode:
-          $ref: "#/components/schemas/LoopMode"
+          $ref: "#/components/schemas/bakasync.ws_schema.c2s_playback.LoopMode"
           description: "Loop mode: `off` / `once` / `always`."
       required:
       - type
@@ -1096,7 +1120,7 @@ components:
           - "null"
           description: Room id; falls back to the socket's joined room when absent.
         mode:
-          $ref: "#/components/schemas/LoopMode"
+          $ref: "#/components/schemas/bakasync.ws_schema.c2s_playback.LoopMode"
           description: "Loop mode: `off` / `once` / `always`."
       required:
       - type
@@ -1807,7 +1831,8 @@ components:
           type: string
           description: Room the event belongs to.
         payload:
-          description: Revision-scoped room state (shape varies by emitter, see above).
+          $ref: "#/components/schemas/RoomControlPayload"
+          description: Revision-scoped room state; one of the two emitter shapes.
       required:
       - type
       - roomId
@@ -1816,6 +1841,13 @@ components:
         Room structure-change notice (PLAN §2.3).
 
         Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, currentIndex, playback, structuralRevision}`; the playback-mutation shape carries `{generation, playback, currentIndex, updatedAt, serverWallNowMs}`.
+    RoomControlPayload:
+      anyOf:
+      - $ref: "#/components/schemas/RoomStructurePayload"
+        description: Join and ticker shape.
+      - $ref: "#/components/schemas/RoomPlaybackPayload"
+        description: Playback-mutation shape.
+      description: The two `room:control` payload shapes, told apart by their keys.
     RoomDefaultRoleSetMessage:
       type: object
       properties:
@@ -2088,6 +2120,37 @@ components:
         Owner-only join-password set (§2.4).
 
         Success persists the hash and fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
+    RoomPlaybackPayload:
+      type: object
+      properties:
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Room generation.
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+        updatedAt:
+          type: integer
+          format: int64
+          description: Server clock (ms) of the room's last update.
+        serverWallNowMs:
+          type: integer
+          format: int64
+          description: Server wall clock (ms) when the event was published.
+      required:
+      - generation
+      - playback
+      - currentIndex
+      - updatedAt
+      - serverWallNowMs
+      description: "`room:control` payload from the playback-mutation emitter."
     RoomRole:
       type: string
       enum:
@@ -2167,6 +2230,31 @@ components:
         Legacy alias of the snapshot with the same payload.
 
         New code emits `room:snapshot`; kept because the old client accepted both names.
+    RoomStructurePayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the state belongs to.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Structure revision that moved.
+      required:
+      - roomId
+      - currentIndex
+      - playback
+      - structuralRevision
+      description: "`room:control` payload from the join and ticker emitters."
     RoomYoutubeIframeSetMessage:
       type: object
       properties:
@@ -2200,6 +2288,25 @@ components:
         YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.
 
         `true`/`false` pins the room to the IFrame player or the proxy/HLS path; `null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT` server setting. Success persists and fans out `room:snapshot` (which carries the effective value) plus `room:admission:changed`.
+    SeekPreview:
+      type: object
+      properties:
+        userId:
+          type: string
+        targetMs:
+          type: number
+          format: double
+        active:
+          type: boolean
+        updatedAt:
+          type: integer
+          format: int64
+      required:
+      - userId
+      - targetMs
+      - active
+      - updatedAt
+      description: "Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release."
     SeekPreviewMessage:
       type: object
       properties:
@@ -2394,3 +2501,18 @@ components:
         P2P WebRTC signal, legacy bare name (L02, C2S only).
 
         Accepted like the canonical name; the S2C echo always uses the canonical `local-media:webrtc:signal` name.
+    bakasync.realtime.state.LoopMode:
+      type: string
+      enum:
+      - "off"
+      - once
+      - always
+      default: "off"
+      description: "Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`."
+    bakasync.ws_schema.c2s_playback.LoopMode:
+      type: string
+      enum:
+      - "off"
+      - once
+      - always
+      description: Loop scope mode. Wire strings match the old app's `loopModeSchema`.

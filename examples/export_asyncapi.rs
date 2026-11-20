@@ -12,7 +12,7 @@ use oas_forge::{Generator, OutputKind};
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     Generator::new()
-        .input(root.join("src/ws_schema"))
+        .input(root.join("src"))
         .output_as(
             OutputKind::AsyncApi,
             root.join("docs/asyncapi/asyncapi.yaml"),

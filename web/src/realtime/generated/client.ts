@@ -580,8 +580,60 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
   type: "room:control";
   /** Room the event belongs to. */
   roomId: string;
-  /** Revision-scoped room state (shape varies by emitter, see above). */
-  payload: unknown;
+  /** The two `room:control` payload shapes, told apart by their keys. */
+  payload: ({
+    /** Room the state belongs to. */
+    roomId: string;
+    /** Index of the current playlist item. */
+    currentIndex: number;
+    /** Playback anchor block of the room state. */
+    playback: {
+      paused: boolean;
+      playbackRate: number;
+      timelineAnchorMs: number;
+      serverNowMs: number;
+      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      videoLoop: ("off" | "once" | "always");
+      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      playlistLoop: ("off" | "once" | "always");
+      /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+      seekPreview?: ({
+        userId: string;
+        targetMs: number;
+        active: boolean;
+        updatedAt: number;
+      } | null);
+    };
+    /** Structure revision that moved. */
+    structuralRevision: number;
+  } | {
+    /** Room generation. */
+    generation: number;
+    /** Playback anchor block of the room state. */
+    playback: {
+      paused: boolean;
+      playbackRate: number;
+      timelineAnchorMs: number;
+      serverNowMs: number;
+      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      videoLoop: ("off" | "once" | "always");
+      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      playlistLoop: ("off" | "once" | "always");
+      /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+      seekPreview?: ({
+        userId: string;
+        targetMs: number;
+        active: boolean;
+        updatedAt: number;
+      } | null);
+    };
+    /** Index of the current playlist item. */
+    currentIndex: number;
+    /** Server clock (ms) of the room's last update. */
+    updatedAt: number;
+    /** Server wall clock (ms) when the event was published. */
+    serverWallNowMs: number;
+  });
 };
 
 export type RoomDeletedMessage = { readonly type: "room:deleted" } & {

@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::actionlog::append_with_limit;
 use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
+use crate::ws_schema::s2c::{RoomControlMessage, RoomControlPayload, RoomPlaybackPayload};
 
 /// Position cap (ms): one day, as in the old zod bounds. Larger is rejected.
 pub const MAX_POSITION_MS: f64 = 86_400_000.0;
@@ -409,15 +410,16 @@ pub fn apply_op(
 /// time — never the playback timeline stamp.
 #[must_use]
 pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
-    json!({
-        "type": "room:control",
-        "roomId": state.room_id,
-        "payload": {
-            "generation": state.generation,
-            "playback": state.playback,
-            "currentIndex": state.current_index,
-            "updatedAt": state.updated_at,
-            "serverWallNowMs": server_wall_now_ms,
-        },
-    })
+    let message = RoomControlMessage {
+        msg_type: "room:control".to_owned(),
+        room_id: state.room_id.clone(),
+        payload: RoomControlPayload::Playback(RoomPlaybackPayload {
+            generation: state.generation,
+            playback: state.playback.clone(),
+            current_index: state.current_index,
+            updated_at: state.updated_at,
+            server_wall_now_ms,
+        }),
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
