@@ -79,6 +79,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                 :key="user.userId"
                 :text="tooltipText(user)"
                 :delay-duration="0"
+                :content="{ side: 'top' }"
             >
                 <li class="room-presence-user">
                     <span class="room-presence-name">{{ user.name }}</span>

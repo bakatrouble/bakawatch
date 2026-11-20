@@ -121,6 +121,7 @@ shown.
                             :ui="{
                                 content: 'light select-none bg-card text-card-foreground',
                             }"
+                            :content="{ side: 'top' }"
                         >
                             <u-button
                                 color="neutral"
@@ -149,6 +150,7 @@ shown.
                             :ui="{
                                 content: 'light select-none bg-card text-card-foreground',
                             }"
+                            :content="{ side: 'top' }"
                         >
                             <u-button
                                 color="neutral"
