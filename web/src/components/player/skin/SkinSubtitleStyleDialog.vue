@@ -41,17 +41,18 @@ shown.
         { value: 'right', label: 'Right' },
     ];
 
-    // The slider works on arrays; the settings store a single number.
+    // The slider reads an array but emits a plain number when it has one thumb; the settings
+    // store a single number. Both forms are accepted.
     const sizeValue = computed({
         get: () => [subtitleStyle.value.sizePercent],
-        set: (value: number[]) => {
-            subtitleStyle.value.sizePercent = value[0] ?? 100;
+        set: (value: number | number[]) => {
+            subtitleStyle.value.sizePercent = (Array.isArray(value) ? value[0] : value) ?? 100;
         },
     });
     const opacityValue = computed({
         get: () => [subtitleStyle.value.backgroundOpacity],
-        set: (value: number[]) => {
-            subtitleStyle.value.backgroundOpacity = value[0] ?? 75;
+        set: (value: number | number[]) => {
+            subtitleStyle.value.backgroundOpacity = (Array.isArray(value) ? value[0] : value) ?? 75;
         },
     });
     const font = computed({
