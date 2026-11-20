@@ -136,7 +136,7 @@ pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response
 /// @scope http
 /// @security none
 /// @operation-id oidc_login
-/// @return 302 "Redirect to the identity provider"
+/// @return 302: () "Redirect to the identity provider"
 /// @return-header 302 Location: String required "IdP authorize URL"
 /// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"
 /// @return 500: $ProblemBody application/problem+json "Session unwritable"

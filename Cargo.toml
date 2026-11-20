@@ -50,6 +50,10 @@ rustls = "0.23"
 sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
 sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
 
+[build-dependencies]
+oas-forge = "=0.2.1"
+serde_json = "1.0.154"
+
 [dev-dependencies]
 oas-forge = "=0.2.1"
 kevy = "=7.0.0"

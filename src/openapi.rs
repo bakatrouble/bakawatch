@@ -1,8 +1,8 @@
 //! HTTP OpenAPI document (PLAN §3): served at `GET /api.json`.
 //!
 //! The document is generated at build time by oas-forge from the doc
-//! annotations next to the handlers (`cargo run --example export_openapi`
-//! writes `docs/openapi/openapi.json`); this module only serves that
+//! annotations next to the handlers (`build.rs` writes
+//! `docs/openapi/openapi.json`); this module only serves that
 //! committed file with the version set to the crate version.
 //!
 //! Scoping: every HTTP route block carries `/// @scope http` and the
@@ -72,9 +72,8 @@ async fn api_json() -> Json<Value> {
 }
 
 /// Committed YAML exports, served for the `/docs` reference page (Scalar).
-/// The OpenAPI YAML is written next to `openapi.json` by
-/// `cargo run --example export_openapi`; the AsyncAPI YAML by
-/// `cargo run --example export_asyncapi`. Both carry the crate version from
+/// The OpenAPI YAML is written next to `openapi.json` by `build.rs`; the
+/// AsyncAPI YAML likewise. Both carry the crate version from
 /// their last export; `api_json` above re-asserts it at serve time for JSON.
 const OPENAPI_YAML: &str = include_str!("../docs/openapi/openapi.yaml");
 const ASYNCAPI_YAML: &str = include_str!("../docs/asyncapi/asyncapi.yaml");

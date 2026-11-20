@@ -231,7 +231,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Found",
+            "description": "Redirect to the identity provider",
             "headers": {
               "Location": {
                 "schema": {
@@ -385,7 +385,7 @@
         "security": [],
         "responses": {
           "302": {
-            "description": "Found",
+            "description": "Redirect to the identity provider",
             "headers": {
               "Location": {
                 "schema": {

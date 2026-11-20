@@ -8,8 +8,8 @@
 //! field.
 //!
 //! These types run at runtime: emitters serialise them and handlers decode
-//! them (`cargo run --example export_asyncapi` reads the doc comments
-//! (`@openapi`, `@channel`) and writes `docs/asyncapi/asyncapi.yaml`).
+//! them (`build.rs` reads the doc comments (`@openapi`, `@channel`) and
+//! writes `docs/asyncapi/asyncapi.yaml`).
 //! Doc comments become schema descriptions, and each message's `type` is
 //! pinned to its wire name with a `const`.
 

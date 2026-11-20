@@ -232,7 +232,7 @@ where
 /// @scope http
 /// @security sessionCookie
 /// @operation-id oidc_link
-/// @return 302 "Redirect to the identity provider"
+/// @return 302: () "Redirect to the identity provider"
 /// @return-header 302 Location: String required "IdP authorize URL"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"

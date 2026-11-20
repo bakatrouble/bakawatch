@@ -8,7 +8,7 @@
 //!
 //! `committed_document_matches_annotations` regenerates the document from
 //! the current annotations into a temp dir and diffs it against
-//! `docs/openapi/openapi.json`: re-run `cargo run --example export_openapi`
+//! `docs/openapi/openapi.json`: `cargo build` rewrites the committed files
 //! (and `pnpm gen:api` in `web/`) whenever this fails.
 
 use axum::body::Body;
@@ -312,6 +312,6 @@ fn committed_document_matches_annotations() {
     assert_eq!(
         committed(),
         generated(),
-        "docs/openapi/openapi.json is stale: run `cargo run --example export_openapi`"
+        "docs/openapi/openapi.json is stale: run `cargo build` to regenerate"
     );
 }

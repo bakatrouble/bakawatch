@@ -1,5 +1,5 @@
 //! The `/api/ws` channel for the AsyncAPI document. oas-forge reads the doc blocks below
-//! (`cargo run --example export_asyncapi`); nothing here runs.
+//! (`build.rs` regenerates the document on every build); nothing here runs.
 
 #![allow(dead_code)]
 
