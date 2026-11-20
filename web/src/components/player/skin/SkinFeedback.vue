@@ -340,15 +340,9 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         lastTapAt = now;
         lastTapX = event.clientX;
         if (downPointerType === 'mouse') {
-            // A click anywhere on the video toggles playback; clicks on the
-            // controls, or on modal UI above them (e.g. the subtitle style
-            // dialog), do not: only targets over the video but under the
-            // control bar toggle.
-            if (
-                !(event.target as Element | null)?.closest?.(
-                    '.video-controls, .skin-subtitle-style-layer',
-                )
-            ) {
+            // Only the click layer over the video toggles playback. Everything
+            // above it (controls, overlays, dialogs) takes its own clicks.
+            if ((event.target as Element | null)?.hasAttribute?.('data-click-layer')) {
                 doTogglePaused();
             }
             return;

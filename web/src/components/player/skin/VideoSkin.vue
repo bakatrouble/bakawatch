@@ -202,6 +202,9 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         :data-controls-visible="visible || undefined"
     >
         <slot />
+        <!-- Transparent click target over the whole video. Clicks that land here toggle
+             playback; the overlays, controls and dialogs above it take their own clicks. -->
+        <div data-click-layer class="absolute inset-0 z-0" />
         <skin-overlays />
         <skin-subtitles :visible="visible" />
         <skin-subtitle-style-dialog v-if="subtitleDialogOpen" @close="closeSubtitleDialog" />
