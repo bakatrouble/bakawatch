@@ -86,6 +86,12 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                 }"
             >
                 <li class="room-presence-user">
+                    <span
+                        class="room-presence-role"
+                        :class="roleClass(user.role)"
+                        role="img"
+                        :aria-label="roleLabel(user.role)"
+                    />
                     <span class="room-presence-name">{{ user.name }}</span>
                     <span
                         v-if="user.isSelf"
@@ -106,12 +112,6 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                         />
                         {{ formatMs(user.positionMs) }}
                     </span>
-                    <span
-                        class="room-presence-role"
-                        :class="roleClass(user.role)"
-                        role="img"
-                        :aria-label="roleLabel(user.role)"
-                    />
                 </li>
             </u-tooltip>
         </ul>
@@ -135,7 +135,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
     }
 
     .room-presence-user {
-        @apply relative flex cursor-pointer items-center gap-2 rounded-lg bg-muted/40 py-2 pr-4 pl-3 text-sm;
+        @apply flex cursor-pointer items-center gap-2 rounded-lg bg-muted/60 py-2 px-3 text-sm;
     }
 
     .room-presence-name {
@@ -151,6 +151,6 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
     }
 
     .room-presence-role {
-        @apply absolute inset-y-1.5 right-1 w-1 rounded-full;
+        @apply my-1.5 w-1 shrink-0 self-stretch rounded-full;
     }
 </style>
