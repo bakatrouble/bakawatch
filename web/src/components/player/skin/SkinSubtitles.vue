@@ -130,7 +130,6 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 
     // Document styles do not reach an open shadow root, and <hlsjs-video> draws its cues inside
     // one. The same ::cue rule as style.css (which covers a plain <video>) is added there.
-    const CUE_STYLE_ID = 'skin-cue-hide';
     const CUE_RULE = `video::cue {
     visibility: hidden;
     opacity: 0;
@@ -140,8 +139,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
     outline: none;
 }`;
 
-    // One constructed sheet, shared by every shadow root that adopts it. Browsers without
-    // adoptedStyleSheets get a <style> element in the root instead.
+    // One constructed sheet, shared by every shadow root that adopts it.
     let cueSheet: CSSStyleSheet | null = null;
 
     function hideShadowCues(el: Element): void {
@@ -149,22 +147,12 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
         if (!root) {
             return;
         }
-        if (Array.isArray((root as ShadowRoot).adoptedStyleSheets)) {
-            cueSheet ??= new CSSStyleSheet();
-            cueSheet.replaceSync(CUE_RULE);
-            const adopted = (root as ShadowRoot).adoptedStyleSheets;
-            if (!adopted.includes(cueSheet)) {
-                (root as ShadowRoot).adoptedStyleSheets = [...adopted, cueSheet];
-            }
-            return;
+        cueSheet ??= new CSSStyleSheet();
+        cueSheet.replaceSync(CUE_RULE);
+        const adopted = root.adoptedStyleSheets;
+        if (!adopted.includes(cueSheet)) {
+            root.adoptedStyleSheets = [...adopted, cueSheet];
         }
-        if (root.getElementById(CUE_STYLE_ID)) {
-            return;
-        }
-        const style = document.createElement('style');
-        style.id = CUE_STYLE_ID;
-        style.textContent = CUE_RULE;
-        root.append(style);
     }
 
     function findMedia(): void {
