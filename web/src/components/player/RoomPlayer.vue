@@ -91,7 +91,11 @@ Playback corrections arrive imperatively // through applyActions.
             getMediaElement: () => mediaElementOf(handle),
         };
     });
-    let suppressUntil = 0;
+    // The play or pause this viewer just applied from the room. Its echo event (the
+    // media element reporting the change) is not sent back; any other local play or
+    // pause is sent, even right after a remote one.
+    let echoKind: 'play' | 'pause' | null = null;
+    let echoUntil = 0;
     // Every player transition carries the page's room slug (SYNC-149).
     function logTransition(
         transition: PlayerTransition,
@@ -124,8 +128,11 @@ Playback corrections arrive imperatively // through applyActions.
     const SEEK_PROGRESS_THROTTLE_MS = 250;
     const SEEK_END_DEBOUNCE_MS = 250;
 
-    function isSuppressed(): boolean {
-        return Date.now() < suppressUntil;
+    // True (and consumed) when a local play/pause event is the echo of a remote one.
+    function takeEcho(kind: 'play' | 'pause'): boolean {
+        const echo = echoKind === kind && Date.now() < echoUntil;
+        echoKind = null;
+        return echo;
     }
 
     function mediaElement(): HTMLVideoElement | null {
@@ -141,11 +148,9 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onPlay(): void {
-        playerLog('local', 'play', {
-            suppressed: isSuppressed(),
-            ...mediaSnapshot(mediaElement()),
-        });
-        if (!isSuppressed()) {
+        const echo = takeEcho('play');
+        playerLog('local', 'play', { echo, ...mediaSnapshot(mediaElement()) });
+        if (!echo) {
             emit('local-play');
         }
         logTransition('play', readTimeSec());
@@ -153,13 +158,11 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onPause(): void {
-        playerLog('local', 'pause', {
-            suppressed: isSuppressed(),
-            ...mediaSnapshot(mediaElement()),
-        });
+        const echo = takeEcho('pause');
+        playerLog('local', 'pause', { echo, ...mediaSnapshot(mediaElement()) });
         // After `ended` the pause is already reported by onEnded (with the end
         // position); a second bare pause would only double-send.
-        if (!isSuppressed() && mediaElement()?.ended !== true) {
+        if (!echo && mediaElement()?.ended !== true) {
             emit('local-pause');
         }
         logTransition('pause', readTimeSec());
@@ -303,7 +306,6 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
-        suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
         for (const action of actions) {
             // A seek already in progress (the user's, or a previous remote one)
             // wins: a stale room position must not restart it.
@@ -321,6 +323,10 @@ Playback corrections arrive imperatively // through applyActions.
                 ...mediaSnapshot(mediaElementOf(handle)),
             });
             try {
+                if (action.kind === 'play' || action.kind === 'pause') {
+                    echoKind = action.kind;
+                    echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+                }
                 if (action.kind === 'play') {
                     handle.play();
                 } else if (action.kind === 'pause') {

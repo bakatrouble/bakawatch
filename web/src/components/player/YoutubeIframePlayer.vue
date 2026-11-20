@@ -57,6 +57,15 @@ bar moved into the skin.
     const mediaRef = ref<YoutubeMediaElement | null>(null);
     let player: YTPlayer | null = null;
     let suppressUntil = 0;
+    // The play or pause this viewer just applied from the room: its echo state
+    // change is not sent back. Other local play/pause changes are sent at once.
+    let echoKind: 'play' | 'pause' | null = null;
+    let echoUntil = 0;
+    function takeEcho(kind: 'play' | 'pause'): boolean {
+        const echo = echoKind === kind && Date.now() < echoUntil;
+        echoKind = null;
+        return echo;
+    }
     let buffering = false;
     let mediaError: string | null = null;
     // A scrub in progress whose final position still needs its local-seek.
@@ -137,10 +146,14 @@ bar moved into the skin.
             // plus pause; otherwise the end goes first so the room stops.
             if (ended && props.advanceOnEnded) {
                 emit('local-ended', props.advanceOnEnded);
-            } else if (ended || Date.now() >= suppressUntil) {
+            } else {
+                const kind = syncEvent === 'local-play' ? 'play' : 'pause';
+                const echo = takeEcho(kind);
                 if (ended) emit('local-seek', Math.max(0, currentSec.value));
-                if (syncEvent === 'local-play') emit('local-play');
-                else emit('local-pause');
+                if (ended || !echo) {
+                    if (syncEvent === 'local-play') emit('local-play');
+                    else emit('local-pause');
+                }
             }
             logTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value);
         }
@@ -195,6 +208,10 @@ bar moved into the skin.
         suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
         for (const action of actions) {
             try {
+                if (action.kind === 'play' || action.kind === 'pause') {
+                    echoKind = action.kind;
+                    echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+                }
                 if (action.kind === 'play') {
                     player.playVideo();
                 } else if (action.kind === 'pause') {
