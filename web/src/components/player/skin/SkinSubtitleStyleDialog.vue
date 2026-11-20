@@ -236,12 +236,7 @@ shown.
                 >
                     Reset
                 </u-button>
-                <u-button
-                    color="neutral"
-                    type="button"
-                    class="bg-white/80 text-black hover:bg-white/90 active:bg-white/70"
-                    @click="open = false"
-                    >Done</u-button
+                <u-button color="neutral" type="button" @click="open = false">Done</u-button>
                 >
             </div>
         </template>
