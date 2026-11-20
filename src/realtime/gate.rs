@@ -77,14 +77,16 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "playlist:item:title"
         | "playlist:preview"
         | "playlist:import" => Some(OpClass::Mutate),
-        // Presence, preferences, and local-media relay chunks/ready/abr.
+        // Preferences and local-media relay chunks/ready/abr.
         // P2P signaling (`local-media:webrtc:signal`, `webrtc:signal`) is
         // deliberately NOT gated: it carries no room state, and a guest
         // viewer must be able to offer/answer to the provider or P2P never
         // starts (L02 deviation from this matrix). The signal handler still
         // checks that the target is a participant of the same room.
-        "participant:update"
-        | "seek:preview"
+        // `participant:update` is not gated: it patches only the sender's own
+        // presence entry (time, paused, loading), so every joined viewer's state
+        // reaches the room.
+        "seek:preview"
         | "viewer:media:preferences"
         | "local-media:chunk"
         | "local-media:ready"
@@ -305,6 +307,12 @@ mod tests {
     }
 
     #[test]
+    fn presence_update_is_open_to_every_joined_member() {
+        // Presence patches only the sender's own entry, so no role gate applies.
+        assert_eq!(op_class_for("participant:update"), None);
+    }
+
+    #[test]
     fn every_mutating_table_type_is_classified() {
         let mutate = [
             "playback:play",
@@ -325,7 +333,6 @@ mod tests {
             "playlist:item:title",
             "playlist:preview",
             "playlist:import",
-            "participant:update",
             "seek:preview",
             "viewer:media:preferences",
             "local-media:chunk",

@@ -67,6 +67,11 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
         for role in [Role::Owner, Role::Moderator] {
             assert_eq!(router.route(msg, None, SessionKind::Room, role), outcome);
         }
+        if msg == "participant:update" {
+            // Presence is open to every joined member, guests included.
+            assert_eq!(router.route(msg, None, SessionKind::Room, Role::Guest), outcome);
+            continue;
+        }
         let RouteOutcome::Reply(events) = router.route(msg, None, SessionKind::Room, Role::Guest)
         else {
             panic!("{msg} by guest must nack, not dispatch");
@@ -85,7 +90,7 @@ fn future_handlers_register_generically() {
 #[test]
 fn guest_mutation_nacks_unauthorized() {
     let router = Router::new();
-    for msg in ["playback:play", "playlist:select", "participant:update"] {
+    for msg in ["playback:play", "playlist:select"] {
         let RouteOutcome::Reply(events) = router.route(msg, None, SessionKind::Room, Role::Guest)
         else {
             panic!("{msg} by guest must reply, not dispatch");

@@ -146,7 +146,8 @@
         getRoomId: () => roomId.value,
         getPlayer: () => playerRef.value,
         isJoined: () => connected.value && snapshotSeen.value,
-        canSend: () => canMutate.value,
+        // Every joined viewer reports its own presence (server: participant:update is open).
+        canSend: () => true,
     });
     const {
         streams,
