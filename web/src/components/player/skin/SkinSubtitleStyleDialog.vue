@@ -132,7 +132,7 @@ shown.
                         <u-popover
                             :portal="portal"
                             :ui="{
-                                content: 'light select-none bg-card text-card-foreground',
+                                content: 'select-none bg-card text-card-foreground',
                             }"
                             :content="{ side: 'top' }"
                         >
@@ -161,7 +161,7 @@ shown.
                         <u-popover
                             :portal="portal"
                             :ui="{
-                                content: 'light select-none bg-card text-card-foreground',
+                                content: 'select-none bg-card text-card-foreground',
                             }"
                             :content="{ side: 'top' }"
                         >

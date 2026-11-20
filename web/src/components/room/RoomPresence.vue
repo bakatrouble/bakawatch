@@ -80,6 +80,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                 :text="tooltipText(user)"
                 :delay-duration="0"
                 :content="{ side: 'top' }"
+                :ui="{ content: 'light bg-white text-black', arrow: 'fill-white' }"
             >
                 <li class="room-presence-user">
                     <span class="room-presence-name">{{ user.name }}</span>
