@@ -352,10 +352,14 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         lastTapAt = now;
         lastTapX = event.clientX;
         if (downPointerType === 'mouse') {
-            // Only the click layer over the video toggles playback. Everything
-            // above it (controls, overlays, dialogs) takes its own clicks.
+            // Only the click layer over the video acts. A double click enters fullscreen and
+            // does not toggle playback a second time; a single click toggles playback.
             if ((event.target as Element | null)?.hasAttribute?.('data-click-layer')) {
-                doTogglePaused();
+                if (isDouble) {
+                    doToggleFullscreen();
+                } else {
+                    doTogglePaused();
+                }
             }
             return;
         }
