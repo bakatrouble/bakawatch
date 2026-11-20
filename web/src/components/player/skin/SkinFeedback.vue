@@ -252,7 +252,12 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         }
         const tag = target.tagName;
         return (
-            tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+            tag === 'INPUT' ||
+            tag === 'TEXTAREA' ||
+            tag === 'SELECT' ||
+            target.isContentEditable ||
+            // Sliders, radio groups and dialogs take their own keys (arrows, space).
+            target.closest('[role="dialog"], [role="slider"], [role="radiogroup"]') !== null
         );
     }
 

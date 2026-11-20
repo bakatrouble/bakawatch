@@ -3,7 +3,7 @@ live (persisted to localStorage). portal is off so the modal renders inside the 
 visible in fullscreen; the overlay is blurred.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
+    import UColorPicker from '@nuxt/ui/components/ColorPicker.vue';
     import UModal from '@nuxt/ui/components/Modal.vue';
     import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
     import USlider from '@nuxt/ui/components/Slider.vue';
@@ -103,12 +103,7 @@ visible in fullscreen; the overlay is blurred.
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
                         <span class="text-sm text-white/65">Background</span>
-                        <u-input
-                            v-model="subtitleStyle.background"
-                            type="color"
-                            class="w-14"
-                            aria-label="Background colour"
-                        />
+                        <u-color-picker v-model="subtitleStyle.background" format="hex" />
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <span class="text-sm text-white/65">
