@@ -99,10 +99,9 @@ Playback corrections arrive imperatively // through applyActions.
     let mediaError: string | null = null;
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
-    let lastLocalSeekAt = 0;
-    // Last seek position reported to the room, and the distance that counts as a new seek.
-    let lastSentSeekSec = -Infinity;
-    const SEEK_SETTLE_SEC = 0.25;
+    // Until this time, remote seek actions are held back: the room has not yet
+    // seen the user's final seek position, so an older room position must not win.
+    let seekGuardUntil = 0;
     let seekEndTimer: number | null = null;
 
     const SEEK_PREVIEW_THROTTLE_MS = 200;
@@ -151,12 +150,10 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onSeeked(): void {
-        // onSeeking already reported this seek; report the completion only when
-        // the playhead moved past what was sent, so one seek is one log entry.
-        const pos = readTimeSec();
-        if (!isSuppressed() && Math.abs(pos - lastSentSeekSec) >= SEEK_SETTLE_SEC) {
-            lastSentSeekSec = pos;
-            emit('local-seek', pos);
+        // Only the final position of a seek is reported; a seek in progress is not.
+        if (!isSuppressed()) {
+            seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+            emit('local-seek', readTimeSec());
         }
         emit('presence-change');
         scheduleSeekEnd();
@@ -164,13 +161,6 @@ Playback corrections arrive imperatively // through applyActions.
 
     function onSeeking(): void {
         const now = Date.now();
-        // Report the user's seek while it is in progress: a room update that
-        // arrives before `seeked` would otherwise pull the playhead back.
-        if (!isSuppressed() && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
-            lastLocalSeekAt = now;
-            lastSentSeekSec = readTimeSec();
-            emit('local-seek', lastSentSeekSec);
-        }
         if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
             return;
         }
@@ -278,6 +268,11 @@ Playback corrections arrive imperatively // through applyActions.
             // A seek already in progress (the user's, or a previous remote one)
             // wins: a stale room position must not restart it.
             if (action.kind === 'seek' && mediaElementOf(handle)?.seeking === true) {
+                continue;
+            }
+            // Just after the user's final seek, the room may still hold the old
+            // position; hold the remote seek back until the room has the new one.
+            if (action.kind === 'seek' && Date.now() < seekGuardUntil) {
                 continue;
             }
             playerLog('remote', action.kind, {
