@@ -3,7 +3,6 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 <script setup lang="ts">
     import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-    import { scrubbing } from '../../../player/scrubbing';
     import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 
     const rootRef = ref<HTMLDivElement | null>(null);
@@ -62,7 +61,6 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             return;
         }
         dragging.value = true;
-        scrubbing.value = true;
         pointerPercent.value = percentFromEvent(event);
         seekToAction(store, pointerPercent.value * duration.value);
         (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
@@ -78,7 +76,6 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 
     function onPointerUp(event: PointerEvent): void {
         dragging.value = false;
-        scrubbing.value = false;
         pointerPercent.value = percentFromEvent(event);
     }
 
