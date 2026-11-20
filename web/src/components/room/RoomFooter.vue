@@ -1,16 +1,17 @@
 <script setup>
-const _window = window;
+    const _window = window;
 </script>
 
 <template>
     <footer class="room-footer">
         <p>&copy; 2026 bakasync</p>
         <nav class="row-3" aria-label="legal">
-
             <a
                 href="#"
                 class="hover:text-foreground"
-                @click.prevent="_window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank')"
+                @click.prevent="
+                    _window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank')
+                "
             >
                 Terms and conditions
             </a>
