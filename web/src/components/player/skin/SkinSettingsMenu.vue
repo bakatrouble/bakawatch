@@ -71,7 +71,7 @@ SkinTrackMenu.
         submenu.value = name;
         await nextTick();
         const first = menuRef.value?.querySelectorAll<HTMLElement>(
-            '.skin-submenu:not(.hidden) [data-menu-item]',
+            '.skin-submenu:not(.hidden) [data-menu-item]:not([data-menu-back])',
         )[0];
         if (first instanceof HTMLElement) {
             first.focus();
@@ -350,6 +350,7 @@ SkinTrackMenu.
                             <button
                                 type="button"
                                 data-menu-item
+                                data-menu-back
                                 role="menuitem"
                                 class="mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                 @click="goBack"
