@@ -30,26 +30,18 @@ sticks on a dialog route.
 
 <template>
     <main class="mx-auto flex max-w-sm flex-col px-4 pb-16">
-        <section class="flex flex-col items-center pt-16 text-center sm:pt-24">
+        <section class="page-hero">
             <h1 class="text-4xl font-bold tracking-tight">Register</h1>
-            <p class="mt-3 max-w-xs text-balance text-sm text-muted-foreground">
+            <p class="mt-3 max-w-xs text-sm text-balance text-muted-foreground">
                 Create an account to host rooms with a custom slug.
             </p>
         </section>
-        <section
-            class="mt-8 rounded-2xl border border-border bg-card p-6 shadow-lg"
-            aria-label="register"
-        >
+        <section class="mt-8 panel-card" aria-label="register">
             <register-form @success="onSuccess" />
         </section>
-        <p class="mt-4 text-center text-sm text-muted-foreground">
+        <p class="form-note">
             Have an account?
-            <router-link
-                class="underline underline-offset-4 hover:text-foreground"
-                :to="{ name: 'login' }"
-            >
-                Log in
-            </router-link>
+            <router-link class="link-inline" :to="{ name: 'login' }"> Log in </router-link>
         </p>
     </main>
 </template>

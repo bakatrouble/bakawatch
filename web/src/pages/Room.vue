@@ -309,7 +309,7 @@
                         <room-player
                             v-if="currentSrc !== ''"
                             ref="playerRef"
-                            class="h-full min-h-0 w-full"
+                            class="size-full min-h-0"
                             :src="playerSrc"
                             :use-hls="isHls"
                             :mime-type="currentItem?.mimeType ?? null"
@@ -338,7 +338,7 @@
                         />
                         <div
                             v-else
-                            class="flex h-full w-full items-center justify-center px-4 text-center text-sm text-muted-foreground"
+                            class="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground"
                         >
                             {{ currentName }}
                         </div>
@@ -349,11 +349,11 @@
                     :class="
                         sidebarCollapsed
                             ? 'max-h-0 border-0 opacity-0 lg:w-0'
-                            : 'max-h-72 opacity-100 lg:w-[22rem]'
+                            : 'max-h-72 opacity-100 lg:w-88'
                     "
                     :inert="sidebarCollapsed"
                 >
-                    <div class="flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-[22rem] lg:shrink-0">
+                    <div class="flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-88 lg:shrink-0">
                         <room-sidebar-tabs
                             :panel-tab="panelTab"
                             :user-count="presenceUsers.length"

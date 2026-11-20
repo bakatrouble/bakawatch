@@ -127,7 +127,7 @@ box; the top strip stays clear for YouTube branding, title and links.
 
 <template>
     <div
-        class="pointer-events-auto flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-gradient-to-t from-black/85 to-black/20 px-2 pb-1.5 pt-6 text-white"
+        class="pointer-events-auto flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-linear-to-t from-black/85 to-black/20 px-2 pt-6 pb-1.5 text-white"
         role="toolbar"
         aria-label="player controls"
     >
@@ -137,10 +137,10 @@ box; the top strip stays clear for YouTube branding, title and links.
             :aria-label="props.playing ? 'Pause' : 'Play'"
             @click="props.playing ? emit('pause') : emit('play')"
         >
-            <pause v-if="props.playing" class="h-5 w-5" />
-            <play v-else class="h-5 w-5" />
+            <pause v-if="props.playing" class="size-5" />
+            <play v-else class="size-5" />
         </button>
-        <span class="min-w-24 text-xs tabular-nums text-white/90">
+        <span class="min-w-24 text-xs text-white/90 tabular-nums">
             {{ timeLabel }}
         </span>
         <input
@@ -160,8 +160,8 @@ box; the top strip stays clear for YouTube branding, title and links.
             :aria-label="props.muted ? 'Unmute' : 'Mute'"
             @click="emit('toggle-mute')"
         >
-            <volume-x v-if="props.muted" class="h-5 w-5" />
-            <volume-2 v-else class="h-5 w-5" />
+            <volume-x v-if="props.muted" class="size-5" />
+            <volume-2 v-else class="size-5" />
         </button>
         <input
             type="range"
@@ -174,7 +174,7 @@ box; the top strip stays clear for YouTube branding, title and links.
             @input="onVolumeInput"
         >
         <select
-            class="rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
+            class="rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20"
             aria-label="playback speed"
             :value="props.playbackRate"
             @change="onRateSelect"
@@ -190,7 +190,7 @@ box; the top strip stays clear for YouTube branding, title and links.
         </select>
         <span v-if="props.qualityLevels.length > 0" class="flex items-center gap-1">
             <select
-                class="max-w-24 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
+                class="max-w-24 rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20"
                 aria-label="video quality"
                 :value="qualityValue"
                 @change="onQualitySelect"
@@ -207,10 +207,10 @@ box; the top strip stays clear for YouTube branding, title and links.
             </select>
         </span>
         <span class="flex items-center gap-1">
-            <captions-off v-if="props.captionSelected === null" class="h-5 w-5 text-white/70" />
-            <captions v-else class="h-5 w-5" />
+            <captions-off v-if="props.captionSelected === null" class="size-5 text-white/70" />
+            <captions v-else class="size-5" />
             <select
-                class="max-w-28 rounded bg-white/10 px-1 py-1 text-xs text-white hover:bg-white/20"
+                class="max-w-28 rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20"
                 aria-label="caption track"
                 :value="captionValue"
                 @change="onCaptionSelect"
@@ -232,8 +232,8 @@ box; the top strip stays clear for YouTube branding, title and links.
             :aria-label="props.isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
             @click="emit('toggle-fullscreen')"
         >
-            <minimize v-if="props.isFullscreen" class="h-5 w-5" />
-            <maximize v-else class="h-5 w-5" />
+            <minimize v-if="props.isFullscreen" class="size-5" />
+            <maximize v-else class="size-5" />
         </button>
     </div>
 </template>

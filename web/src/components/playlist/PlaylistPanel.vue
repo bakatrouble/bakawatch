@@ -155,7 +155,7 @@ the useLocalShare controller prop.
                 </u-button>
             </div>
             <playlist-import-inline v-if="importActive" :controller="props.controller" />
-            <div class="flex items-center gap-2">
+            <div class="row-2">
                 <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
                     <legend class="sr-only">Share local media</legend>
                     <u-button
@@ -249,11 +249,11 @@ the useLocalShare controller prop.
                         :src="rowThumbnail(item) ?? undefined"
                         alt=""
                         loading="lazy"
-                        class="h-full w-full rounded object-cover"
+                        class="size-full rounded object-cover"
                     >
                     <div
                         v-else
-                        class="flex h-full w-full items-center justify-center rounded bg-muted text-muted-foreground"
+                        class="flex size-full items-center justify-center rounded bg-muted text-muted-foreground"
                         aria-hidden="true"
                     >
                         <play-icon class="size-4" />
@@ -269,7 +269,7 @@ the useLocalShare controller prop.
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span
-                            class="min-w-0 flex-1 cursor-inherit break-words text-xs font-bold text-foreground"
+                            class="min-w-0 flex-1 cursor-[inherit] text-xs font-bold wrap-break-word text-foreground"
                             :title="rowLabel(item)"
                         >
                             {{ rowLabel(item) }}
@@ -308,7 +308,7 @@ the useLocalShare controller prop.
                     </div>
                     <p
                         v-if="describePlaylistRow(item).statusKind === 'error'"
-                        class="mt-0.5 break-words text-xs text-destructive"
+                        class="mt-0.5 text-xs wrap-break-word text-destructive"
                     >
                         {{ describePlaylistRow(item).statusText }}
                     </p>
@@ -355,7 +355,7 @@ the useLocalShare controller prop.
                 </div>
                 <u-button
                     v-if="props.canMutate && index === props.currentIndex"
-                    class="absolute right-1 top-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    class="absolute top-1 right-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                     type="button"
                     color="neutral"
                     variant="subtle"
@@ -369,7 +369,7 @@ the useLocalShare controller prop.
                 </u-button>
                 <u-button
                     v-if="props.canMutate && index !== props.currentIndex"
-                    class="absolute right-1 top-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    class="absolute top-1 right-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                     type="button"
                     color="error"
                     variant="ghost"

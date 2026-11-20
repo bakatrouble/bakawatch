@@ -98,52 +98,45 @@ overlays; the spinner uses the shared spin animation.
 
 <template>
     <div ref="rootRef" class="contents">
-        <div v-if="poster !== ''" class="media-poster pointer-events-none absolute inset-0 z-[5]">
-            <img
-                :src="poster"
-                alt=""
-                decoding="async"
-                class="media-poster-image block h-full w-full object-contain"
-            >
+        <div v-if="poster !== ''" class="pointer-events-none absolute inset-0 z-5">
+            <img :src="poster" alt="" decoding="async" class="block size-full object-contain">
         </div>
         <div
             v-if="waiting"
-            class="media-buffering-indicator pointer-events-none absolute inset-0 z-30 grid place-items-center"
+            class="pointer-events-none absolute inset-0 z-30 grid place-items-center"
             role="status"
             aria-label="Loading"
         >
             <span
-                class="grid h-16 w-16 place-items-center rounded-full bg-[rgb(0,0,0,0.35)] backdrop-blur-sm"
+                class="grid size-16 place-items-center rounded-full bg-[rgb(0,0,0,0.35)] backdrop-blur-sm"
             >
                 <skin-icon
                     name="spinner"
-                    class="block h-4.5 w-4.5 animate-spin text-white drop-shadow-[0_1px_0_#00000026]"
+                    class="block size-4.5 animate-spin text-white drop-shadow-[0_1px_0_#00000026]"
                 />
             </span>
         </div>
         <div
             v-if="errorMessage !== ''"
-            class="media-dialog-root absolute inset-0 z-40 grid place-items-center p-6"
+            class="absolute inset-0 z-40 grid place-items-center p-6"
             role="alertdialog"
             aria-modal="true"
             :aria-label="errorTitle"
         >
+            <div class="absolute inset-0 bg-black/60 backdrop-blur-lg backdrop-saturate-125" />
             <div
-                class="media-dialog-backdrop absolute inset-0 bg-black/60 backdrop-blur-lg backdrop-saturate-125"
-            />
-            <div
-                class="media-dialog-popup relative w-[calc(100%-24px)] max-w-[288px] rounded-[28px] bg-[#ffffff1a] p-6 text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026] backdrop-blur-lg backdrop-saturate-125"
+                class="relative w-[calc(100%-24px)] max-w-72 rounded-[28px] bg-[#ffffff1a] p-6 text-white skin-surface"
             >
-                <div class="media-dialog-content">
-                    <p class="media-dialog-title text-[15px] font-semibold">{{ errorTitle }}</p>
-                    <p class="media-dialog-description mt-1 text-[13px] text-white/65">
+                <div>
+                    <p class="text-[15px] font-semibold">{{ errorTitle }}</p>
+                    <p class="mt-1 text-[13px] text-white/65">
                         {{ errorMessage }}
                     </p>
                 </div>
-                <div class="media-dialog-actions mt-4 flex justify-end">
+                <div class="mt-4 flex justify-end">
                     <button
                         type="button"
-                        class="media-dialog-close cursor-pointer rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 outline-transparent -outline-offset-2 transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        class="cursor-pointer rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 -outline-offset-2 outline-transparent transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                         @click="dismissError"
                     >
                         OK
@@ -153,7 +146,7 @@ overlays; the spinner uses the shared spin animation.
         </div>
         <div
             v-if="title !== ''"
-            class="media-title pointer-events-none absolute top-2 left-4 z-10 max-w-[60%] truncate text-[13px] text-white/85"
+            class="pointer-events-none absolute top-2 left-4 z-10 max-w-[60%] truncate text-[13px] text-white/85"
         >
             {{ title }}
         </div>

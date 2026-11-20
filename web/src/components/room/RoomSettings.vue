@@ -192,7 +192,7 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
                 Clear
             </u-button>
         </div>
-        <div v-if="isOwner" class="mb-2 flex items-center gap-2">
+        <div v-if="isOwner" class="row-2 mb-2">
             <span class="text-xs text-muted-foreground" id="default-join-role-label"
                 >Default join role</span
             >
@@ -206,7 +206,7 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
                 @update:model-value="onRoleSelect"
             />
         </div>
-        <div class="mb-2 flex items-center gap-2">
+        <div class="row-2 mb-2">
             <span class="text-xs text-muted-foreground" id="youtube-iframe-label"
                 >YouTube player</span
             >

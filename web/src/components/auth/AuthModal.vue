@@ -36,24 +36,16 @@ UI components (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp 
         <template #body>
             <login-form v-if="mode === 'login'" id-prefix="modal-login" @success="onSuccess" />
             <register-form v-else id-prefix="modal-register" @success="onSuccess" />
-            <p class="mt-4 text-center text-sm text-muted-foreground">
+            <p class="form-note">
                 <template v-if="mode === 'login'">
                     No account?
-                    <button
-                        class="underline underline-offset-4 hover:text-foreground"
-                        type="button"
-                        @click="store.setMode('register')"
-                    >
+                    <button class="link-inline" type="button" @click="store.setMode('register')">
                         Register
                     </button>
                 </template>
                 <template v-else>
                     Have an account?
-                    <button
-                        class="underline underline-offset-4 hover:text-foreground"
-                        type="button"
-                        @click="store.setMode('login')"
-                    >
+                    <button class="link-inline" type="button" @click="store.setMode('login')">
                         Log in
                     </button>
                 </template>

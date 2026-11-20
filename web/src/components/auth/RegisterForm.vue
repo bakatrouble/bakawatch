@@ -66,21 +66,21 @@ the session refresh lives here.
 <template>
     <div>
         <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
-            <label class="flex flex-col gap-1.5 text-sm font-medium" :for="usernameId">
+            <label class="field-label" :for="usernameId">
                 Username (3–32 chars, letters/digits/_ . -)
                 <u-input
                     v-model="username"
-                    class="rounded-xl border-border bg-black/40"
+                    class="input-tint"
                     :id="usernameId"
                     type="text"
                     autocomplete="username"
                 />
             </label>
-            <label class="flex flex-col gap-1.5 text-sm font-medium" :for="passwordId">
+            <label class="field-label" :for="passwordId">
                 Password (min {{ PASSWORD_MIN_LENGTH }} chars)
                 <u-input
                     v-model="password"
-                    class="rounded-xl border-border bg-black/40"
+                    class="input-tint"
                     :id="passwordId"
                     type="password"
                     autocomplete="new-password"

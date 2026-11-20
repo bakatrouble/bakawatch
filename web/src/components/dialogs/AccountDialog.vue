@@ -201,18 +201,18 @@ route.
                         class="mt-3 flex max-w-sm flex-col gap-2"
                         @submit.prevent="onSaveDisplayName"
                     >
-                        <label class="flex flex-col gap-1.5" for="account-display-name">
+                        <label class="field-stack" for="account-display-name">
                             Display name
                             <u-input
                                 id="account-display-name"
                                 v-model="displayDraft"
-                                class="rounded-xl border-border bg-black/40"
+                                class="input-tint"
                                 maxlength="64"
                                 placeholder="Optional display name"
                                 autocomplete="nickname"
                             />
                         </label>
-                        <div class="flex items-center gap-2">
+                        <div class="row-2">
                             <u-button
                                 type="submit"
                                 color="neutral"
@@ -286,25 +286,21 @@ route.
                     Owned rooms: {{ deleteRooms.join(', ') }}. Delete or transfer them first.
                 </p>
                 <p v-if="deleteError !== ''" class="text-sm text-red-400">{{ deleteError }}</p>
-                <label class="flex flex-col gap-1.5" for="account-delete-name">
+                <label class="field-stack" for="account-delete-name">
                     Username
                     <u-input
                         id="account-delete-name"
                         v-model="typedName"
-                        class="rounded-xl border-border bg-black/40"
+                        class="input-tint"
                         autocomplete="off"
                     />
                 </label>
-                <label
-                    v-if="session.hasPassword"
-                    class="flex flex-col gap-1.5"
-                    for="account-delete-password"
-                >
+                <label v-if="session.hasPassword" class="field-stack" for="account-delete-password">
                     Current password
                     <u-input
                         id="account-delete-password"
                         v-model="deletePassword"
-                        class="rounded-xl border-border bg-black/40"
+                        class="input-tint"
                         type="password"
                         autocomplete="current-password"
                     />

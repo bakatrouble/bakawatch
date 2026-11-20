@@ -67,19 +67,14 @@ mirrors the packaged time element.
 </script>
 
 <template>
-    <span
-        v-if="part === 'current'"
-        ref="rootRef"
-        class="video-controls-current-time-value tabular-nums"
-        >{{
-            formatTime(currentTime, duration)
-        }}</span
-    >
+    <span v-if="part === 'current'" ref="rootRef" class="video-controls-current-time-value">{{
+        formatTime(currentTime, duration)
+    }}</span>
     <button
         v-else
         ref="rootRef"
         type="button"
-        class="video-controls-remaining-time-value cursor-pointer rounded outline-2 outline-transparent -outline-offset-2 transition-[outline-color,outline-offset] duration-150 ease-out tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        class="cursor-pointer rounded video-controls-remaining-time-value outline-2 -outline-offset-2 outline-transparent transition-[outline-color,outline-offset] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         :aria-label="showDuration ? 'Show remaining time' : 'Show duration'"
         @click="toggle"
     >

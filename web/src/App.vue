@@ -23,7 +23,7 @@
 
 <template>
     <u-app :toaster="{ position: 'bottom-center' }">
-        <div class="app-shell flex min-h-screen flex-col bg-background text-foreground">
+        <div class="flex min-h-screen flex-col app-shell bg-background text-foreground">
             <header v-if="!isRoom" class="border-b border-border">
                 <div class="mx-auto flex h-12 max-w-5xl items-center justify-between px-4">
                     <router-link to="/" class="text-sm font-semibold tracking-tight">
@@ -65,7 +65,7 @@
                     class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground"
                 >
                     <p>&copy; 2026 bakasync</p>
-                    <nav class="flex items-center gap-3" aria-label="legal">
+                    <nav class="row-3" aria-label="legal">
                         <router-link to="/imprint" class="hover:text-foreground"
                             >Imprint</router-link
                         >

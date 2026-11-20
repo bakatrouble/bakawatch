@@ -420,7 +420,7 @@ Playback corrections arrive imperatively // through applyActions.
 </script>
 
 <template>
-    <div class="relative h-full min-h-0 w-full overflow-hidden bg-black">
+    <div class="relative size-full min-h-0 overflow-hidden bg-black">
         <youtube-iframe-player
             v-if="youtubeVideoId !== null"
             ref="youtubePlayer"
@@ -448,7 +448,7 @@ Playback corrections arrive imperatively // through applyActions.
             :stream-id="props.streamId"
             :caption-id="props.captionId"
             :mime-type="props.mimeType"
-            class="h-full w-full"
+            class="size-full"
             @ready="onReady"
             @play="onPlay"
             @pause="onPause"
@@ -467,7 +467,7 @@ Playback corrections arrive imperatively // through applyActions.
         />
         <p
             v-if="props.remoteSeeker"
-            class="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs text-white"
+            class="absolute top-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-white"
         >
             {{ props.remoteSeeker }}
         </p>

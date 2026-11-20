@@ -219,7 +219,7 @@ export function usePlaylistDrag<T extends { id: string }>(
         const at = anchor === null ? next.length : next.indexOf(anchor);
         next.splice(at, 0, id);
         dragOrder.value = next;
-        void nextTick(() => {
+        nextTick().then(() => {
             slideOthers(before, id);
             placeDragged(lastClientY);
         });

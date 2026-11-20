@@ -59,11 +59,11 @@ imported // explicitly from @nuxt/ui.
 <template>
     <div>
         <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
-            <label class="flex flex-col gap-1.5 text-sm font-medium" :for="usernameId">
+            <label class="field-label" :for="usernameId">
                 Username
                 <u-input v-model="username" :id="usernameId" type="text" autocomplete="username" />
             </label>
-            <label class="flex flex-col gap-1.5 text-sm font-medium" :for="passwordId">
+            <label class="field-label" :for="passwordId">
                 Password
                 <u-input
                     v-model="password"

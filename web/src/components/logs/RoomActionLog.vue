@@ -15,7 +15,7 @@ cap. When // embedded as the side-panel Logs tab the page passes default-open.
 <template>
     <section class="flex min-h-0 flex-col" aria-label="action log section">
         <button
-            class="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left"
+            class="flex w-full items-center justify-between gap-2 rounded-lg p-1 text-left"
             type="button"
             :aria-expanded="open"
             @click="open = !open"

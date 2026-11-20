@@ -78,33 +78,32 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 
     // Animates the copy button width from its old size to the size the new
     // label needs. Runs on every change of `copied`, including the timed revert.
-    watch(copied, () => {
+    watch(copied, async () => {
         const el = copyButton.value?.$el as HTMLElement | undefined;
         const from = el?.offsetWidth ?? 0;
-        void nextTick(() => {
-            if (el === undefined || from === 0) {
-                return;
-            }
-            el.style.width = 'auto';
-            const to = el.offsetWidth;
-            if (to === from) {
+        await nextTick();
+        if (el === undefined || from === 0) {
+            return;
+        }
+        el.style.width = 'auto';
+        const to = el.offsetWidth;
+        if (to === from) {
+            el.style.width = '';
+            return;
+        }
+        el.style.transition = 'none';
+        el.style.width = `${from}px`;
+        void el.offsetWidth;
+        el.style.transition = 'width 200ms ease';
+        el.style.width = `${to}px`;
+        el.addEventListener(
+            'transitionend',
+            () => {
                 el.style.width = '';
-                return;
-            }
-            el.style.transition = 'none';
-            el.style.width = `${from}px`;
-            void el.offsetWidth;
-            el.style.transition = 'width 200ms ease';
-            el.style.width = `${to}px`;
-            el.addEventListener(
-                'transitionend',
-                () => {
-                    el.style.width = '';
-                    el.style.transition = '';
-                },
-                { once: true },
-            );
-        });
+                el.style.transition = '';
+            },
+            { once: true },
+        );
     });
 
     async function copyRoomLink(): Promise<void> {
@@ -118,7 +117,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-2">
+    <div class="flex flex-wrap items-center gap-2">
         <router-link to="/" class="text-sm font-semibold tracking-tight text-foreground">
             bakasync
         </router-link>

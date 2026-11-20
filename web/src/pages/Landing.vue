@@ -83,9 +83,9 @@
 
 <template>
     <main class="mx-auto flex max-w-2xl flex-col px-4 pb-16">
-        <section class="flex flex-col items-center pt-16 text-center sm:pt-24">
+        <section class="page-hero">
             <h1 class="text-5xl font-bold tracking-tight">bakasync</h1>
-            <p class="mt-4 max-w-md text-balance text-xl text-muted-foreground">
+            <p class="mt-4 max-w-md text-xl text-balance text-muted-foreground">
                 Watch together, in sync.
             </p>
         </section>
@@ -128,7 +128,7 @@
             >
                 <u-input
                     v-model="customSlug"
-                    class="min-w-0 flex-1 rounded-xl border-border bg-black/40 px-3"
+                    class="min-w-0 flex-1 input-tint px-3"
                     type="text"
                     placeholder="Custom slug (logged in)"
                     aria-label="custom slug"
@@ -137,7 +137,7 @@
             </form>
         </section>
         <section class="mt-16 flex flex-col items-center" aria-label="media compatibility check">
-            <div class="flex items-center gap-3">
+            <div class="row-3">
                 <h2 class="text-base font-semibold">Will it play?</h2>
                 <div
                     class="flex rounded-lg border border-border bg-black/40 p-0.5 text-sm"
@@ -167,7 +167,7 @@
             <div v-if="mediaTab === 'url'" class="mt-4 w-full">
                 <media-tester />
             </div>
-            <p v-else class="mt-4 text-center text-sm text-muted-foreground">
+            <p v-else class="form-note">
                 Local files are shared from inside a room after you join.
             </p>
         </section>

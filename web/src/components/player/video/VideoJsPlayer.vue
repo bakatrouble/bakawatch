@@ -354,15 +354,15 @@ player store. */
 </script>
 
 <template>
-    <div class="h-full w-full bg-black">
-        <video-player ref="playerRef" class="block h-full w-full">
-            <custom-video-skin class="block h-full w-full">
+    <div class="size-full bg-black">
+        <video-player ref="playerRef" class="block size-full">
+            <custom-video-skin class="block size-full">
                 <component
                     :is="isHlsMedia ? 'hlsjs-video' : 'video'"
                     ref="mediaRef"
                     playsinline
                     preload="auto"
-                    class="block h-full w-full object-contain"
+                    class="block size-full object-contain"
                     @loadedmetadata="onLoadedMetadata"
                     @play="$emit('play')"
                     @pause="$emit('pause')"

@@ -131,13 +131,134 @@
 
 /* Shared app shell: near-black base, a warm amber glow top right, a cooler
    rose glow bottom left, and a dot pattern instead of grid lines. */
-@layer utilities {
-  .app-shell {
+@utility app-shell {
     background-color: var(--background);
     background-image:
-      radial-gradient(900px 480px at 88% -8%, oklch(0.5 0.15 48 / 20%), transparent 70%),
-      radial-gradient(720px 460px at 4% 108%, oklch(0.42 0.12 15 / 15%), transparent 72%),
-      radial-gradient(oklch(1 0 0 / 7%) 1px, transparent 1.2px);
+        radial-gradient(900px 480px at 88% -8%, oklch(0.5 0.15 48 / 20%), transparent 70%),
+        radial-gradient(720px 460px at 4% 108%, oklch(0.42 0.12 15 / 15%), transparent 72%),
+        radial-gradient(oklch(1 0 0 / 7%) 1px, transparent 1.2px);
     background-size: auto, auto, 22px 22px;
-  }
+}
+
+/* Class groups repeated across templates, extracted so each stays defined
+   once. Bodies use the canonical utility forms; the computed styles are the
+   same as the groups they replace. */
+@utility skin-ctrl-btn {
+    @apply grid size-9 shrink-0 touch-manipulation place-items-center rounded-full border-0 p-0 outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
+}
+
+@utility skin-btn-icon {
+    @apply col-start-1 row-start-1 block size-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150;
+}
+
+@utility skin-play-icon {
+    @apply col-start-1 row-start-1 block drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out;
+}
+
+@utility skin-menu-item {
+    @apply flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+}
+
+@utility skin-menu-icon {
+    @apply block shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)];
+}
+
+@utility skin-menu-hint {
+    @apply max-w-24 truncate opacity-65;
+}
+
+@utility skin-menu-tail {
+    @apply ml-auto inline-flex items-center gap-1 pl-2;
+}
+
+@utility skin-anchor {
+    @apply relative inline-flex;
+}
+
+@utility skin-surface {
+    @apply shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026] backdrop-blur-lg backdrop-saturate-125;
+}
+
+/* Selector hooks with no styles of their own. Each absorbs one declaration
+   from its element (removed there) so the utility is non-empty; styles are
+   unchanged. video-skin is the fullscreen-zoom anchor, the
+   video-controls-* hooks are hidden/shown by ancestor selectors. */
+@utility video-skin {
+    @apply block;
+}
+
+@utility video-controls-time-slider {
+    @apply relative;
+}
+
+@utility skin-volume-track {
+    @apply relative h-full w-1 rounded-full;
+}
+
+@utility skin-slider-track {
+    @apply relative h-1 w-full rounded-full;
+}
+
+@utility skin-menu-root {
+    @apply flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out;
+}
+
+@utility skin-submenu {
+    @apply flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out;
+}
+
+@utility video-controls {
+    @apply min-[1280px]:[.video-skin:fullscreen_&]:zoom-[1.25] min-[1536px]:[.video-skin:fullscreen_&]:zoom-[1.5] min-[1920px]:[.video-skin:fullscreen_&]:zoom-[1.75];
+}
+
+@utility video-controls-current-time-value {
+    @apply tabular-nums;
+}
+
+@utility video-controls-remaining-time-value {
+    @apply tabular-nums;
+}
+
+@utility input-tint {
+    @apply rounded-xl border-border bg-black/40;
+}
+
+@utility panel-card {
+    @apply rounded-2xl border border-border bg-card p-6 shadow-lg;
+}
+
+@utility page-hero {
+    @apply flex flex-col items-center pt-16 text-center sm:pt-24;
+}
+
+@utility form-note {
+    @apply mt-4 text-center text-sm text-muted-foreground;
+}
+
+@utility form-error {
+    @apply mt-2 text-sm text-red-400;
+}
+
+@utility link-inline {
+    @apply underline underline-offset-4 hover:text-foreground;
+}
+
+@utility meta-muted {
+    @apply shrink-0 text-xs text-muted-foreground;
+}
+
+@utility field-label {
+    @apply flex flex-col gap-1.5 text-sm font-medium;
+}
+
+@utility field-stack {
+    @apply flex flex-col gap-1.5;
+}
+
+@utility row-2 {
+    @apply flex items-center gap-2;
+}
+
+@utility row-3 {
+    @apply flex items-center gap-3;
 }

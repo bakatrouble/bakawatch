@@ -62,9 +62,9 @@ real backend.
 </script>
 
 <template>
-    <section class="rounded-2xl border border-border bg-card p-6 shadow-lg">
+    <section class="panel-card">
         <h2 class="text-lg font-semibold">All rooms</h2>
-        <p v-if="error !== ''" class="mt-2 text-sm text-red-400">{{ error }}</p>
+        <p v-if="error !== ''" class="form-error">{{ error }}</p>
         <ul class="mt-3 space-y-2 text-sm">
             <li
                 v-for="room in rooms"

@@ -53,21 +53,21 @@ captions button availability.
 </script>
 
 <template>
-    <span v-if="available" ref="rootRef" class="group relative inline-flex">
+    <span v-if="available" ref="rootRef" class="group skin-anchor">
         <button
             type="button"
             :aria-label="active ? 'Disable captions' : 'Enable captions'"
-            class="media-button media-captions-button video-controls-captions-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-transparent p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
             @click="toggleSubtitlesAction(store)"
         >
             <skin-icon
                 name="captions-off"
-                class="media-button-icon col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
+                class="skin-btn-icon ease-out"
                 :class="active ? 'scale-0 opacity-0' : 'scale-100 opacity-100'"
             />
             <skin-icon
                 name="captions-on"
-                class="media-button-icon col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
+                class="skin-btn-icon ease-out"
                 :class="active ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
         </button>

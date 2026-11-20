@@ -38,26 +38,18 @@ so the URL never sticks on // a dialog route. The router guard in src/router/ind
 
 <template>
     <main class="mx-auto flex max-w-sm flex-col px-4 pb-16">
-        <section class="flex flex-col items-center pt-16 text-center sm:pt-24">
+        <section class="page-hero">
             <h1 class="text-4xl font-bold tracking-tight">Log in</h1>
-            <p class="mt-3 max-w-xs text-balance text-sm text-muted-foreground">
+            <p class="mt-3 max-w-xs text-sm text-balance text-muted-foreground">
                 Welcome back — log in to manage rooms and settings.
             </p>
         </section>
-        <section
-            class="mt-8 rounded-2xl border border-border bg-card p-6 shadow-lg"
-            aria-label="log in"
-        >
+        <section class="mt-8 panel-card" aria-label="log in">
             <login-form @success="onSuccess" />
         </section>
-        <p class="mt-4 text-center text-sm text-muted-foreground">
+        <p class="form-note">
             No account?
-            <router-link
-                class="underline underline-offset-4 hover:text-foreground"
-                :to="{ name: 'register' }"
-            >
-                Register
-            </router-link>
+            <router-link class="link-inline" :to="{ name: 'register' }"> Register </router-link>
         </p>
     </main>
 </template>

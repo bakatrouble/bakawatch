@@ -55,7 +55,7 @@ pill and a top secondary pill.
 <template>
     <div class="contents" @pointermove="emit('poke')">
         <div
-            class="video-controls-backdrop pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,oklch(from_#000_l_c_h/0.6),oklch(from_#000_l_c_h/0.507)_25%,oklch(from_#000_l_c_h/0.3)_50%,oklch(from_#000_l_c_h/0.093)_75%,transparent)] bg-[length:100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out"
+            class="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,oklch(from_#000_l_c_h/0.6),oklch(from_#000_l_c_h/0.507)_25%,oklch(from_#000_l_c_h/0.3)_50%,oklch(from_#000_l_c_h/0.093)_75%,transparent)] bg-size-[100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out"
             :class="visible && started ? 'opacity-100' : 'invisible opacity-0'"
             aria-hidden="true"
         >
@@ -66,48 +66,44 @@ pill and a top secondary pill.
             />
         </div>
         <div
-            class="video-controls-content video-controls text-shadow-[0_1px_0_#00000026] transition-[filter,opacity,scale,translate] duration-50 ease-out"
+            class="transition-[filter,opacity,scale,translate] duration-50 ease-out text-shadow-[0_1px_0_#00000026]"
             :class="[
                 narrow
                     ? 'contents'
                     : 'absolute inset-x-3 bottom-3 z-30 flex items-center rounded-full p-1 text-white',
                 !started ? 'invisible opacity-0' : '',
                 started && !visible
-                    ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
+                    ? 'pointer-events-none translate-y-1 scale-95 opacity-0 pointer-fine:blur-sm pointer-fine:duration-150'
                     : '',
             ]"
         >
             <div v-if="!narrow" aria-hidden="true" :class="SURFACE_BG" />
             <div
-                class="video-controls-primary video-controls-compact-primary"
                 :class="
                     narrow
                         ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           (started && !visible
-                              ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
+                              ? 'pointer-events-none translate-y-1 scale-95 opacity-0 pointer-fine:blur-sm pointer-fine:duration-150'
                               : '')
                         : 'contents'
                 "
             >
                 <div v-if="narrow" aria-hidden="true" :class="SURFACE_BG" />
                 <skin-play-button />
-                <skin-volume-control class="video-controls-volume-button ml-px" />
+                <skin-volume-control class="ml-px" />
                 <div
-                    class="video-time-slider-group flex flex-1 items-center gap-2.5"
+                    class="flex flex-1 items-center gap-2.5"
                     :class="[
                         narrow ? 'px-2' : 'px-3',
                         lt200
-                            ? 'flex-none pr-0 pl-0 [&_.video-controls-time-slider]:hidden [&_.video-controls-current-time-value]:hidden [&_.video-controls-remaining-time-value]:hidden'
+                            ? 'flex-none px-0 [&_.video-controls-current-time-value]:hidden [&_.video-controls-remaining-time-value]:hidden [&_.video-controls-time-slider]:hidden'
                             : '',
-                        lt240 && !lt200 ? 'pr-[14px]' : '',
+                        lt240 && !lt200 ? 'pr-3.5' : '',
                         lt384 ? '[&_.video-controls-remaining-time-value]:hidden' : '',
                     ]"
                 >
                     <skin-time-display part="current" />
-                    <skin-time-slider
-                        class="video-controls-time-slider"
-                        :class="lt200 ? 'hidden' : 'min-w-0'"
-                    />
+                    <skin-time-slider :class="lt200 ? 'hidden' : 'min-w-0'" />
                     <skin-time-display part="remaining" />
                 </div>
                 <skin-captions-button v-if="!narrow" />
@@ -118,12 +114,11 @@ pill and a top secondary pill.
                 />
             </div>
             <div
-                class="video-controls-secondary video-controls-top-controls"
                 :class="
                     narrow
                         ? 'absolute top-2 right-2 z-30 flex items-center gap-px rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           (started && !visible
-                              ? 'pointer-events-none -translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
+                              ? 'pointer-events-none -translate-y-1 scale-95 opacity-0 pointer-fine:blur-sm pointer-fine:duration-150'
                               : '')
                         : 'static flex items-center gap-px p-0'
                 "

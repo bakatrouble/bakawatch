@@ -55,7 +55,7 @@ batch).
                     {{ initial(user.name) }}
                 </span>
                 <span class="min-w-0 flex-1">
-                    <span class="flex items-center gap-2">
+                    <span class="row-2">
                         <span
                             class="truncate text-sm font-medium text-card-foreground"
                             :title="user.name"

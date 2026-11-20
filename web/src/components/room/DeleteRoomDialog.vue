@@ -46,7 +46,7 @@ server 400 confirm_mismatch // comes back as `serverError` and keeps the dialog 
                 placeholder="room slug"
                 aria-label="confirm slug"
             />
-            <p v-if="props.serverError" class="mt-2 text-sm text-red-400">
+            <p v-if="props.serverError" class="form-error">
                 {{ props.serverError }}
             </p>
         </template>

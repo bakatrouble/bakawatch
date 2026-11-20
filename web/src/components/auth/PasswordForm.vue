@@ -70,40 +70,36 @@ set; minimum length from a shared constant.
 </script>
 
 <template>
-    <section class="rounded-2xl border border-border bg-card p-6 shadow-lg">
+    <section class="panel-card">
         <h2 class="text-lg font-semibold">
             {{ props.hasPassword ? 'Change password' : 'Add password' }}
         </h2>
         <form class="mt-3 flex max-w-sm flex-col gap-3" @submit.prevent="onSubmit">
-            <label
-                v-if="props.hasPassword"
-                class="flex flex-col gap-1.5 text-sm"
-                for="account-current"
-            >
+            <label v-if="props.hasPassword" class="field-stack text-sm" for="account-current">
                 Current password
                 <u-input
                     v-model="currentPassword"
-                    class="rounded-xl border-border bg-black/40"
+                    class="input-tint"
                     id="account-current"
                     type="password"
                     autocomplete="current-password"
                 />
             </label>
-            <label class="flex flex-col gap-1.5 text-sm" for="account-new">
+            <label class="field-stack text-sm" for="account-new">
                 New password (min {{ PASSWORD_MIN_LENGTH }} chars)
                 <u-input
                     v-model="newPassword"
-                    class="rounded-xl border-border bg-black/40"
+                    class="input-tint"
                     id="account-new"
                     type="password"
                     autocomplete="new-password"
                 />
             </label>
-            <label class="flex flex-col gap-1.5 text-sm" for="account-confirm">
+            <label class="field-stack text-sm" for="account-confirm">
                 Confirm new password
                 <u-input
                     v-model="confirmPassword"
-                    class="rounded-xl border-border bg-black/40"
+                    class="input-tint"
                     id="account-confirm"
                     type="password"
                     autocomplete="new-password"

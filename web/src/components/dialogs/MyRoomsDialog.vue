@@ -92,7 +92,7 @@
                         <li v-for="room in section.rooms" :key="room.roomId">
                             <router-link
                                 :to="{ name: 'room', params: { id: room.roomId } }"
-                                class="flex items-center gap-3 rounded px-2 py-2 hover:bg-muted"
+                                class="flex items-center gap-3 rounded p-2 hover:bg-muted"
                                 @click="close"
                             >
                                 <span
@@ -102,11 +102,11 @@
                                         v-if="thumbnail(room) !== null"
                                         :src="thumbnail(room) ?? ''"
                                         :alt="`Currently playing in ${roomTitle(room.roomId, room.displayName)}`"
-                                        class="h-full w-full object-cover"
+                                        class="size-full object-cover"
                                     >
                                     <play-icon
                                         v-else
-                                        class="h-5 w-5 text-muted-foreground"
+                                        class="size-5 text-muted-foreground"
                                         aria-hidden="true"
                                     />
                                 </span>
@@ -137,7 +137,7 @@
                                     class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
                                     :aria-label="`${room.viewerCount} viewers`"
                                 >
-                                    <eye-icon class="h-3.5 w-3.5" aria-hidden="true" />
+                                    <eye-icon class="size-3.5" aria-hidden="true" />
                                     {{ room.viewerCount }}
                                 </span>
                             </router-link>

@@ -9,9 +9,7 @@ no filters. Read-only; no mutations are sent from the log.
 
 <template>
     <section class="flex min-h-0 flex-col gap-2" aria-label="action log">
-        <p class="shrink-0 text-xs text-muted-foreground">
-            {{ props.controller.entries.value.length }} actions
-        </p>
+        <p class="meta-muted">{{ props.controller.entries.value.length }} actions</p>
         <log-list :entries="props.controller.entries.value" />
     </section>
 </template>

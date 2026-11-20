@@ -369,8 +369,8 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
 </script>
 
 <template>
-    <div ref="boxRef" class="relative h-full min-h-0 w-full overflow-hidden bg-black">
-        <div ref="mountRef" class="absolute inset-0 [&_iframe]:h-full [&_iframe]:w-full" />
+    <div ref="boxRef" class="relative size-full min-h-0 overflow-hidden bg-black">
+        <div ref="mountRef" class="absolute inset-0 [&_iframe]:size-full" />
         <div class="pointer-events-none absolute inset-0 flex flex-col justify-end">
             <p
                 v-if="props.remoteSeeker"

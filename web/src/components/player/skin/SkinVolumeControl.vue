@@ -147,34 +147,34 @@ volume popover behaviour and styling.
 <template>
     <span
         ref="rootRef"
-        class="group relative inline-flex"
+        class="group skin-anchor"
         @pointerenter="scheduleOpen"
         @pointerleave="scheduleClose"
     >
         <button
             type="button"
             :aria-label="muted ? 'Unmute' : 'Mute'"
-            class="media-button media-mute-button video-controls-volume-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-transparent p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
             @click="onMuteClick"
         >
             <skin-icon
                 name="volume-off"
-                class="media-button-icon col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
+                class="skin-btn-icon ease-out"
                 :class="level() === 'off' ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
             <skin-icon
                 name="volume-low"
-                class="media-button-icon col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
+                class="skin-btn-icon ease-out"
                 :class="level() === 'low' ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
             <skin-icon
                 name="volume-high"
-                class="media-button-icon col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
+                class="skin-btn-icon ease-out"
                 :class="level() === 'high' ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
         </button>
         <span
-            class="media-volume-popover absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026] backdrop-blur-lg backdrop-saturate-125 transition-[opacity,scale] duration-150 ease-out"
+            class="absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#ffffff1a] text-white skin-surface transition-[opacity,scale] duration-150 ease-out"
             :class="
                 popoverOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
             "
@@ -183,7 +183,7 @@ volume popover behaviour and styling.
         >
             <span class="flex flex-col items-center px-0 py-3">
                 <span
-                    class="media-slider media-volume-slider relative flex h-[72px] w-8 min-w-0 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none"
+                    class="relative flex h-18 w-8 min-w-0 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none"
                     role="slider"
                     aria-label="Volume"
                     :aria-valuemin="0"
@@ -195,9 +195,7 @@ volume popover behaviour and styling.
                     @pointerup="onSliderUp"
                     @keydown="onSliderKeyDown"
                 >
-                    <span
-                        class="skin-volume-track media-slider-track relative h-full w-1 rounded-full"
-                    >
+                    <span class="skin-volume-track">
                         <span
                             class="pointer-events-none absolute inset-0 rounded-full bg-white/20"
                         />
@@ -207,7 +205,7 @@ volume popover behaviour and styling.
                         />
                     </span>
                     <span
-                        class="media-slider-thumb absolute left-1/2 top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-100 shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000059,0_1px_2px_-1px_#00000059] transition-[opacity,height,width,scale] duration-100 ease-out select-none"
+                        class="absolute top-1/2 left-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000059,0_1px_2px_-1px_#00000059] transition-[opacity,height,width,scale] duration-100 ease-out select-none"
                         :style="{ top: `${(1 - (muted ? 0 : volume)) * 100}%` }"
                     />
                 </span>

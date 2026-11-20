@@ -64,7 +64,7 @@
             {{ formatSec(props.positionSec) }} · {{ props.playbackRate }}× ·
             {{ props.paused ? 'paused' : 'playing' }}
         </p>
-        <div class="flex items-center gap-3">
+        <div class="row-3">
             <button
                 class="rounded bg-gray-700 px-4 py-2 text-lg font-semibold disabled:opacity-40"
                 type="button"

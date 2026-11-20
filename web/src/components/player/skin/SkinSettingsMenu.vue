@@ -186,18 +186,18 @@ SkinTrackMenu.
 </script>
 
 <template>
-    <span v-if="!tiny" ref="rootRef" class="group relative inline-flex">
+    <span v-if="!tiny" ref="rootRef" class="group skin-anchor">
         <button
             type="button"
             aria-label="Settings"
             :aria-expanded="open"
-            class="group/cog media-button video-controls-settings-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+            class="group/cog skin-ctrl-btn cursor-pointer text-inherit hover:bg-[#ffffff1a] hover:text-current"
             :class="open ? 'bg-[#ffffff1a]' : 'bg-transparent'"
             @click="toggleMenu"
         >
             <skin-icon
                 name="gear"
-                class="media-button-icon block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-transform duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] group-aria-expanded/cog:rotate-90"
+                class="block size-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-transform duration-150 ease-in-out group-aria-expanded/cog:rotate-90"
             />
             <span class="sr-only">Settings</span>
         </button>
@@ -213,9 +213,9 @@ SkinTrackMenu.
                 aria-label="Settings"
                 tabindex="-1"
                 @keydown="onRootKeyDown"
-                class="media-menu-popup absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-[224px] min-w-[176px] overflow-hidden rounded-[12px] border-0 bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] [transition-duration:100ms,100ms,100ms,250ms,250ms]"
+                class="absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-56 min-w-44 overflow-hidden rounded-[12px] border-0 bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms]"
             >
-                <div ref="contentRef" class="relative max-h-[216px] overflow-y-auto p-1">
+                <div ref="contentRef" class="relative max-h-54 overflow-y-auto p-1">
                     <transition
                         enter-from-class="opacity-0 translate-x-3"
                         leave-to-class="opacity-0 -translate-x-3"
@@ -226,7 +226,7 @@ SkinTrackMenu.
                             key="root"
                             role="menu"
                             aria-label="Settings options"
-                            class="skin-menu-root media-menu-content flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out"
+                            class="skin-menu-root"
                             @keydown="onListKeyDown($event, rootItems)"
                         >
                             <button
@@ -234,25 +234,14 @@ SkinTrackMenu.
                                 type="button"
                                 data-menu-item
                                 role="menuitem"
-                                class="flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                class="skin-menu-item"
                                 @click="openSub('quality')"
                             >
-                                <skin-icon
-                                    name="switches"
-                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                />
+                                <skin-icon name="switches" class="skin-menu-icon size-4.5" />
                                 <span class="flex-1">Quality</span>
-                                <span class="ml-auto inline-flex items-center gap-1 pl-2">
-                                    <span
-                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
-                                        >{{
-                                            qualityHint
-                                        }}</span
-                                    >
-                                    <skin-icon
-                                        name="chevron"
-                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                    />
+                                <span class="skin-menu-tail">
+                                    <span class="skin-menu-hint">{{ qualityHint }}</span>
+                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
                                 </span>
                             </button>
                             <button
@@ -260,50 +249,28 @@ SkinTrackMenu.
                                 type="button"
                                 data-menu-item
                                 role="menuitem"
-                                class="flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                class="skin-menu-item"
                                 @click="openSub('audio')"
                             >
-                                <skin-icon
-                                    name="speech"
-                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                />
+                                <skin-icon name="speech" class="skin-menu-icon size-4.5" />
                                 <span class="flex-1">Audio</span>
-                                <span class="ml-auto inline-flex items-center gap-1 pl-2">
-                                    <span
-                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
-                                        >{{
-                                            audioHint
-                                        }}</span
-                                    >
-                                    <skin-icon
-                                        name="chevron"
-                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                    />
+                                <span class="skin-menu-tail">
+                                    <span class="skin-menu-hint">{{ audioHint }}</span>
+                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
                                 </span>
                             </button>
                             <button
                                 type="button"
                                 data-menu-item
                                 role="menuitem"
-                                class="flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                class="skin-menu-item"
                                 @click="openSub('speed')"
                             >
-                                <skin-icon
-                                    name="speed"
-                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                />
+                                <skin-icon name="speed" class="skin-menu-icon size-4.5" />
                                 <span class="flex-1">Speed</span>
-                                <span class="ml-auto inline-flex items-center gap-1 pl-2">
-                                    <span
-                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
-                                        >{{
-                                            speedHint
-                                        }}</span
-                                    >
-                                    <skin-icon
-                                        name="chevron"
-                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                    />
+                                <span class="skin-menu-tail">
+                                    <span class="skin-menu-hint">{{ speedHint }}</span>
+                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
                                 </span>
                             </button>
                             <button
@@ -311,25 +278,14 @@ SkinTrackMenu.
                                 type="button"
                                 data-menu-item
                                 role="menuitem"
-                                class="flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                class="skin-menu-item"
                                 @click="openSub('captions')"
                             >
-                                <skin-icon
-                                    name="captions-off"
-                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                />
+                                <skin-icon name="captions-off" class="skin-menu-icon size-4.5" />
                                 <span class="flex-1">Captions</span>
-                                <span class="ml-auto inline-flex items-center gap-1 pl-2">
-                                    <span
-                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
-                                        >{{
-                                            captionsHint
-                                        }}</span
-                                    >
-                                    <skin-icon
-                                        name="chevron"
-                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                                    />
+                                <span class="skin-menu-tail">
+                                    <span class="skin-menu-hint">{{ captionsHint }}</span>
+                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
                                 </span>
                             </button>
                         </div>
@@ -338,7 +294,7 @@ SkinTrackMenu.
                             key="sub"
                             role="menu"
                             aria-label="Settings submenu"
-                            class="skin-submenu media-menu-content flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out"
+                            class="skin-submenu"
                             @keydown="onListKeyDown($event, subItems)"
                         >
                             <button
@@ -346,12 +302,12 @@ SkinTrackMenu.
                                 data-menu-item
                                 data-menu-back
                                 role="menuitem"
-                                class="mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                class="mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-start leading-5 whitespace-nowrap outline-2 -outline-offset-2 outline-transparent transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                 @click="goBack"
                             >
                                 <skin-icon
                                     name="chevron"
-                                    class="block h-3.5 w-3.5 shrink-0 rotate-180 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                    class="skin-menu-icon size-3.5 rotate-180"
                                 />
                                 <span>{{
                                     submenu === 'quality'

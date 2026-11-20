@@ -23,13 +23,13 @@ the parent menu's keydown handler (data-menu-item).
         data-menu-item
         role="menuitemradio"
         :aria-checked="selected === item.value"
-        class="flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        class="skin-menu-item"
         @click="emit('select', item.value)"
     >
         <span>{{ item.label }}</span>
         <skin-icon
             name="check"
-            class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+            class="skin-menu-icon size-4.5"
             :class="selected === item.value ? 'opacity-100' : 'opacity-0'"
         />
     </button>

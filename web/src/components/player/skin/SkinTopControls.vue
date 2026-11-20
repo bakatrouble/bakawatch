@@ -111,14 +111,14 @@ button, mirroring the packaged buttons.
 </script>
 
 <template>
-    <div ref="rootRef" class="video-controls-top-controls contents">
-        <span v-if="isChrome" class="group relative inline-flex">
+    <div ref="rootRef" class="contents">
+        <span v-if="isChrome" class="group skin-anchor">
             <button
                 type="button"
                 :aria-label="castActive ? 'Stop casting' : 'Start casting'"
                 :aria-disabled="castSupported ? undefined : 'true'"
                 :disabled="castSupported ? undefined : true"
-                class="media-button media-cast-button grid h-9 w-9 shrink-0 touch-manipulation place-items-center rounded-full border-0 bg-transparent p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+                class="skin-ctrl-btn bg-transparent text-inherit"
                 :class="
                     castSupported
                         ? 'cursor-pointer hover:bg-[#ffffff1a] hover:text-current'
@@ -128,32 +128,32 @@ button, mirroring the packaged buttons.
             >
                 <skin-icon
                     name="cast-enter"
-                    class="col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150"
+                    class="skin-btn-icon"
                     :class="castActive ? 'scale-0 opacity-0' : 'scale-100 opacity-100'"
                 />
                 <skin-icon
                     name="cast-exit"
-                    class="col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150"
+                    class="skin-btn-icon"
                     :class="castActive ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
                 />
             </button>
             <skin-tooltip :label="castActive ? 'Stop casting' : 'Start casting'" />
         </span>
-        <span v-if="pipSupported" class="group relative inline-flex">
+        <span v-if="pipSupported" class="group skin-anchor">
             <button
                 type="button"
                 :aria-label="isPip ? 'Exit picture-in-picture' : 'Enter picture-in-picture'"
-                class="media-button media-pip-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-transparent p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
                 @click="togglePip"
             >
                 <skin-icon
                     name="pip-enter"
-                    class="col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150"
+                    class="skin-btn-icon"
                     :class="isPip ? 'scale-0 opacity-0' : 'scale-100 opacity-100'"
                 />
                 <skin-icon
                     name="pip-exit"
-                    class="col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150"
+                    class="skin-btn-icon"
                     :class="isPip ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
                 />
             </button>
@@ -162,21 +162,21 @@ button, mirroring the packaged buttons.
                 shortcut="I"
             />
         </span>
-        <span v-if="fullscreenSupported" class="group relative inline-flex">
+        <span v-if="fullscreenSupported" class="group skin-anchor">
             <button
                 type="button"
                 :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
-                class="media-button media-fullscreen-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-transparent p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
                 @click="emit('toggle-fullscreen')"
             >
                 <skin-icon
                     name="fullscreen-enter"
-                    class="col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150"
+                    class="skin-btn-icon"
                     :class="isFullscreen ? 'scale-0 opacity-0' : 'scale-100 opacity-100'"
                 />
                 <skin-icon
                     name="fullscreen-exit"
-                    class="col-start-1 row-start-1 block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150"
+                    class="skin-btn-icon"
                     :class="isFullscreen ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
                 />
             </button>

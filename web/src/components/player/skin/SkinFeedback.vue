@@ -383,12 +383,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
 
 <template>
     <div ref="rootRef" class="contents">
-        <div
-            class="media-status-announcer sr-only"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-        >
+        <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {{ announceMessage }}
         </div>
         <skin-indicator v-if="indicator" :key="indicator.key" :indicator="indicator" />

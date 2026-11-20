@@ -56,7 +56,7 @@ controller via the W03 // client subscription.
 </script>
 
 <template>
-    <section class="flex flex-col gap-1.5" aria-label="playlist import">
+    <section class="field-stack" aria-label="playlist import">
         <p v-if="previewPending" class="text-xs text-muted-foreground" role="status">
             Loading preview…
         </p>
@@ -70,7 +70,7 @@ controller via the W03 // client subscription.
                     of {{ preview.totalCount }}</template
                 >.
             </p>
-            <div class="flex items-center gap-2">
+            <div class="row-2">
                 <u-button
                     type="button"
                     color="neutral"
@@ -98,13 +98,8 @@ controller via the W03 // client subscription.
                     <span class="min-w-0 flex-1 truncate" :title="entry.title">{{
                         entry.title
                     }}</span>
-                    <span v-if="entry.duplicate" class="shrink-0 text-xs text-muted-foreground">
-                        already in playlist
-                    </span>
-                    <span
-                        v-else-if="entry.unavailable !== null"
-                        class="shrink-0 text-xs text-muted-foreground"
-                    >
+                    <span v-if="entry.duplicate" class="meta-muted"> already in playlist </span>
+                    <span v-else-if="entry.unavailable !== null" class="meta-muted">
                         {{ entry.unavailable }}
                     </span>
                 </li>

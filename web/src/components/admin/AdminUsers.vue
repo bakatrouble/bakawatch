@@ -54,9 +54,9 @@
 </script>
 
 <template>
-    <section class="rounded-2xl border border-border bg-card p-6 shadow-lg">
+    <section class="panel-card">
         <h2 class="text-lg font-semibold">Users</h2>
-        <p v-if="error !== ''" class="mt-2 text-sm text-red-400">{{ error }}</p>
+        <p v-if="error !== ''" class="form-error">{{ error }}</p>
         <table class="mt-2 w-full text-left text-sm">
             <thead>
                 <tr class="text-muted-foreground">
@@ -74,7 +74,7 @@
                         <u-select
                             :model-value="user.role"
                             :items="roleItems"
-                            class="rounded-xl border-border bg-black/40"
+                            class="input-tint"
                             :disabled="busyUid === user.uid"
                             :aria-label="`role for ${user.username}`"
                             placeholder="role"
