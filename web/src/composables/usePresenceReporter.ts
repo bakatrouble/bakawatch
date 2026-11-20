@@ -4,7 +4,7 @@
 // immediate send when paused/loading/error flips, and an immediate send when
 // currentTimeMs drifts by >= 750 ms from the last sent value. Nothing is sent
 // while not joined (no snapshot yet) or while sending is not allowed.
-import { onUnmounted } from 'vue';
+import { useIntervalFn } from '@vueuse/core';
 import type { PresenceSnapshot } from '../player/sync';
 import type { RoomSocket } from '../realtime/ws';
 import { notePresenceSend } from '../telemetry/events';
@@ -36,7 +36,6 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
     let lastSent: PresenceSnapshot | null = null;
     let lastSentAt = 0;
     let lastRoomId: string | null = null;
-    let timer: number | null = null;
 
     function readState(): PresenceSnapshot | null {
         try {
@@ -103,13 +102,9 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
         tick();
     }
 
-    timer = window.setInterval(tick, PRESENCE_POLL_MS);
-    onUnmounted(() => {
-        if (timer !== null) {
-            window.clearInterval(timer);
-            timer = null;
-        }
-    });
+    // Same 500 ms poll, started here and stopped on unmount, as the
+    // previous setInterval/clearInterval pair.
+    useIntervalFn(tick, PRESENCE_POLL_MS);
 
     return { reportNow };
 }

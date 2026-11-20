@@ -1,4 +1,5 @@
 <script setup lang="ts">
+    import { useIntervalFn } from '@vueuse/core';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute } from 'vue-router';
     import type { RoomRole } from '../api/ws-types';
@@ -28,7 +29,15 @@
     const nowMs = ref(Date.now());
     let joinLogged = false;
 
-    let timer: number | null = null;
+    // Display tick: same start point (onMounted) and period (500 ms) as the
+    // previous setInterval.
+    const { pause: pauseTick, resume: resumeTick } = useIntervalFn(
+        () => {
+            nowMs.value = Date.now();
+        },
+        500,
+        { immediate: false },
+    );
 
     const roomId = computed(() =>
         Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
@@ -157,9 +166,7 @@
         socket.on('session:clock', onClock);
         socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
-        timer = window.setInterval(() => {
-            nowMs.value = Date.now();
-        }, 500);
+        resumeTick();
         // Hash identity first (stripped from the address bar on read); without a
         // hash fall back to the room page's session/anonymous identity.
         const hash = readHashIdentity();
@@ -189,10 +196,7 @@
     });
 
     onBeforeUnmount(() => {
-        if (timer !== null) {
-            window.clearInterval(timer);
-            timer = null;
-        }
+        pauseTick();
         socket.close();
     });
 </script>

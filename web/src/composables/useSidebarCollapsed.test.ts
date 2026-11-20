@@ -36,4 +36,13 @@ describe('sidebar persistence', () => {
         expect(resolveSidebarCollapsed('', true)).toBe(false);
         expect(resolveSidebarCollapsed('OPEN', false)).toBe(true);
     });
+
+    it('round-trips through the stored format on any viewport', () => {
+        for (const collapsed of [true, false]) {
+            const stored = serializeSidebarState(collapsed);
+            expect(['open', 'collapsed']).toContain(stored);
+            expect(resolveSidebarCollapsed(stored, true)).toBe(collapsed);
+            expect(resolveSidebarCollapsed(stored, false)).toBe(collapsed);
+        }
+    });
 });

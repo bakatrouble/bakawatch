@@ -2,6 +2,7 @@
 // remote action, sync decision and playback command sent. Dev builds log by
 // default; production builds log when localStorage `bakasync.debugPlayer` is
 // "1". Console only: nothing here reaches the telemetry exporters.
+import { useEventListener } from '@vueuse/core';
 
 const MEDIA_EVENTS = [
     'loadstart',
@@ -87,15 +88,16 @@ export function installMediaDebugLog(): void {
         return;
     }
     mediaLogInstalled = true;
-    for (const type of MEDIA_EVENTS) {
-        document.addEventListener(
-            type,
-            (event) => {
-                if (playerDebugEnabled() && event.target instanceof HTMLMediaElement) {
-                    playerLog('media', type, mediaSnapshot(event.target));
-                }
-            },
-            true,
-        );
-    }
+    // One capture-phase listener for every non-bubbling media event, as
+    // before; event.type carries the same name the per-type closure logged.
+    useEventListener(
+        document,
+        [...MEDIA_EVENTS],
+        (event) => {
+            if (playerDebugEnabled() && event.target instanceof HTMLMediaElement) {
+                playerLog('media', event.type, mediaSnapshot(event.target));
+            }
+        },
+        { capture: true },
+    );
 }

@@ -37,6 +37,7 @@ import {
     type SpanExporter,
     WebTracerProvider,
 } from '@opentelemetry/sdk-trace-web';
+import { useEventListener } from '@vueuse/core';
 import { redactText, sanitizeAttributes, stripQuery } from './redact';
 
 const SERVICE_NAME = 'bakasync-web';
@@ -160,10 +161,10 @@ function reportError(kind: string, error: unknown): void {
 }
 
 function listenForErrors(): void {
-    window.addEventListener('error', (event) => {
+    useEventListener(window, 'error', (event) => {
         reportError('uncaught-error', event.error ?? event.message);
     });
-    window.addEventListener('unhandledrejection', (event) => {
+    useEventListener(window, 'unhandledrejection', (event) => {
         reportError('unhandled-rejection', event.reason);
     });
 }

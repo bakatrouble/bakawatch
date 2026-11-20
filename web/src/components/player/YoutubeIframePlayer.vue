@@ -3,6 +3,7 @@ Chromeless (controls=0; our bar covers the standard features); the top strip sta
 YouTube branding, title and links. State changes map to the same local-* emits as the HLS player //
 so sync logic does not fork; no mouseover/touch handlers (the control bar is the only layer).
 <script setup lang="ts">
+    import { useEventListener, useIntervalFn } from '@vueuse/core';
     import { onMounted, onUnmounted, ref, watch } from 'vue';
     import { useSeekPreview } from '../../composables/useSeekPreview';
     import { useYoutubeMenus } from '../../composables/useYoutubeMenus';
@@ -49,7 +50,6 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     let suppressUntil = 0;
     let buffering = false;
     let mediaError: string | null = null;
-    let pollTimer: number | null = null;
 
     // Every player transition carries the parent player's room slug (SYNC-149).
     function logTransition(
@@ -61,6 +61,12 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     }
 
     const POLL_MS = 500;
+    // Polled only while mounted: same start point (onMounted) and first tick
+    // (500 ms later) as the previous setInterval.
+    const { pause: pausePoll, resume: resumePoll } = useIntervalFn(pollPlayer, POLL_MS, {
+        immediate: false,
+    });
+    useEventListener(document, 'fullscreenchange', onFullscreenChange);
     const {
         onScrub,
         scheduleSeekEnd,
@@ -297,8 +303,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     );
 
     onMounted(() => {
-        document.addEventListener('fullscreenchange', onFullscreenChange);
-        pollTimer = window.setInterval(pollPlayer, POLL_MS);
+        resumePoll();
         if (!mountRef.value) {
             return;
         }
@@ -350,11 +355,7 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
     });
 
     onUnmounted(() => {
-        document.removeEventListener('fullscreenchange', onFullscreenChange);
-        if (pollTimer !== null) {
-            window.clearInterval(pollTimer);
-            pollTimer = null;
-        }
+        pausePoll();
         disposeSeekPreview();
         try {
             player?.destroy();

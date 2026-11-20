@@ -1,5 +1,7 @@
 // Collapsible room sidebar state, persisted per browser.
-import { computed, onMounted, ref } from 'vue';
+
+import { useLocalStorage, useMediaQuery } from '@vueuse/core';
+import { computed } from 'vue';
 
 export const SIDEBAR_STORAGE_KEY = 'bakasync.room.sidebar';
 
@@ -24,45 +26,43 @@ export function resolveSidebarCollapsed(stored: string | null, wideViewport: boo
     return !wideViewport;
 }
 
-export function useSidebarCollapsed() {
-    const sidebarCollapsed = ref(false);
-    const panelOpen = computed(() => !sidebarCollapsed.value);
+const WIDE_VIEWPORT_QUERY = '(min-width: 1024px)';
 
-    function persist(): void {
-        try {
-            window.localStorage.setItem(
-                SIDEBAR_STORAGE_KEY,
-                serializeSidebarState(sidebarCollapsed.value),
-            );
-        } catch {
-            // Private mode or blocked storage: keep the in-memory state.
-        }
-    }
+export function useSidebarCollapsed() {
+    // Read once, like the previous onMounted read, so later viewport resizes
+    // never flip the sidebar on their own.
+    const wideInitial = useMediaQuery(WIDE_VIEWPORT_QUERY).value;
+    // Same key and same raw string format as before. Writes happen only when
+    // the value changes (toggle/expand): no default write on mount, no
+    // cross-tab listener, synchronous writes, silent when storage fails.
+    const storedState = useLocalStorage<string>(
+        SIDEBAR_STORAGE_KEY,
+        serializeSidebarState(!wideInitial),
+        {
+            writeDefaults: false,
+            listenToStorageChanges: false,
+            flush: 'sync',
+            initOnMounted: true,
+            onError: () => undefined,
+        },
+    );
+    const sidebarCollapsed = computed<boolean>({
+        get: () => resolveSidebarCollapsed(storedState.value, wideInitial),
+        set: (collapsed: boolean) => {
+            storedState.value = serializeSidebarState(collapsed);
+        },
+    });
+    const panelOpen = computed(() => !sidebarCollapsed.value);
 
     function toggleSidebar(): void {
         sidebarCollapsed.value = !sidebarCollapsed.value;
-        persist();
     }
 
     function expandSidebar(): void {
         if (sidebarCollapsed.value) {
             sidebarCollapsed.value = false;
-            persist();
         }
     }
-
-    onMounted(() => {
-        let stored: string | null = null;
-        try {
-            stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-        } catch {
-            stored = null;
-        }
-        sidebarCollapsed.value = resolveSidebarCollapsed(
-            stored,
-            window.matchMedia('(min-width: 1024px)').matches,
-        );
-    });
 
     return { sidebarCollapsed, panelOpen, toggleSidebar, expandSidebar };
 }

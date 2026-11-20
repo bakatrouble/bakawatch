@@ -4,6 +4,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
 // element from VideoJsPlayer.
 <script setup lang="ts">
     import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
+    import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import SkinCenterControls from './SkinCenterControls.vue';
     import SkinControlBar from './SkinControlBar.vue';
@@ -19,9 +20,24 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     const menuOpen = ref(false);
     const isFullscreen = ref(false);
     const fullscreenSupported = ref(false);
-    const coarsePointer = ref(false);
+    // Same initial value (false until mounted) as the previous matchMedia
+    // read; reactive afterwards.
+    const coarsePointer = useMediaQuery('(pointer: coarse)');
     let idleTimer: number | null = null;
-    let observer: ResizeObserver | null = null;
+
+    // Same breakpoint source as the previous ResizeObserver: the root's
+    // content width.
+    useResizeObserver(rootRef, (entries) => {
+        const entry = entries[0];
+        if (entry) {
+            width.value = entry.contentRect.width;
+        }
+    });
+    // Same targets as the previous addEventListener calls, removed on
+    // unmount by the composable.
+    useEventListener(rootRef, 'pointermove', onPointerActivity);
+    useEventListener(rootRef, 'pointerdown', onPointerActivity);
+    useEventListener(document, 'fullscreenchange', onFullscreenChange);
 
     const lt200 = computed(() => width.value < 200);
     const lt240 = computed(() => width.value < 240);
@@ -122,26 +138,11 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         } catch {
             fullscreenSupported.value = false;
         }
-        try {
-            coarsePointer.value = window.matchMedia('(pointer: coarse)').matches;
-        } catch {
-            coarsePointer.value = false;
-        }
         const root = rootRef.value;
         if (root) {
-            observer = new ResizeObserver((entries) => {
-                const entry = entries[0];
-                if (entry) {
-                    width.value = entry.contentRect.width;
-                }
-            });
-            observer.observe(root);
             width.value = root.clientWidth;
-            root.addEventListener('pointermove', onPointerActivity);
-            root.addEventListener('pointerdown', onPointerActivity);
             show();
         }
-        document.addEventListener('fullscreenchange', onFullscreenChange);
     });
 
     onBeforeUnmount(() => {
@@ -152,11 +153,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
             // Already torn down.
         }
         storeUnsubscribe = null;
-        observer?.disconnect();
-        observer = null;
-        rootRef.value?.removeEventListener('pointermove', onPointerActivity);
-        rootRef.value?.removeEventListener('pointerdown', onPointerActivity);
-        document.removeEventListener('fullscreenchange', onFullscreenChange);
     });
 
     defineExpose({ toggleFullscreen, menuOpen, visible });

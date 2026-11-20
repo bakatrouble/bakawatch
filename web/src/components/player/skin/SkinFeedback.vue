@@ -9,6 +9,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         selectVolume,
         type VideoPlayerStore,
     } from '@videojs/html';
+    import { useEventListener } from '@vueuse/core';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
     import SkinIcon from './SkinIcon';
     import SkinIndicator from './SkinIndicator.vue';
@@ -326,6 +327,9 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         if (dt > 250 || moved > 12) {
             return;
         }
+        // The feedback root is display: contents and a sibling of the video, so pointer input is
+        // taken from the skin root, which contains the video and the controls.
+        const surface = rootRef.value?.parentElement ?? null;
         if (!surface) {
             return;
         }
@@ -357,20 +361,17 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
 
     // The feedback root is display: contents and a sibling of the video, so pointer input is
     // taken from the skin root, which contains the video and the controls.
-    let surface: HTMLElement | null = null;
+    // Same targets as the previous addEventListener calls; removed on unmount
+    // by the composable.
+    useEventListener(window, 'keydown', onKeyDown);
+    useEventListener(() => rootRef.value?.parentElement ?? null, 'pointerdown', onPointerDown);
+    useEventListener(() => rootRef.value?.parentElement ?? null, 'pointerup', onPointerUp);
 
     onMounted(() => {
         store = findPlayerStore(rootRef.value);
-        window.addEventListener('keydown', onKeyDown);
-        surface = rootRef.value?.parentElement ?? null;
-        surface?.addEventListener('pointerdown', onPointerDown);
-        surface?.addEventListener('pointerup', onPointerUp);
     });
 
     onBeforeUnmount(() => {
-        window.removeEventListener('keydown', onKeyDown);
-        surface?.removeEventListener('pointerdown', onPointerDown);
-        surface?.removeEventListener('pointerup', onPointerUp);
         if (indicatorTimer !== null) {
             window.clearTimeout(indicatorTimer);
         }

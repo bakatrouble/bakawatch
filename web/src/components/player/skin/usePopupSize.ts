@@ -1,7 +1,9 @@
 // Sizes a settings popup to its active panel and keeps it centred on its anchor inside the
 // player. The previous size is restored before the new one is set, so the width/height
 // transition runs between the two sizes whenever the panel changes.
-import { type Ref, watch } from 'vue';
+
+import { useResizeObserver } from '@vueuse/core';
+import type { Ref } from 'vue';
 import { fitInsidePlayer } from './fitInsidePlayer';
 
 export function usePopupSize(
@@ -28,13 +30,7 @@ export function usePopupSize(
         fitInsidePlayer(pop, true);
     }
 
-    let observer: ResizeObserver | null = null;
-    watch(contentRef, (el) => {
-        observer?.disconnect();
-        observer = null;
-        if (el) {
-            observer = new ResizeObserver(() => fitPopup());
-            observer.observe(el);
-        }
-    });
+    // Re-runs whenever the observed panel element changes, and stops on
+    // unmount: the same observe/disconnect behaviour as the previous watcher.
+    useResizeObserver(contentRef, () => fitPopup());
 }

@@ -2,6 +2,8 @@
 // reorder. The dragged row follows the pointer on a vertical rail; the other rows
 // slide (FLIP) to make space. On release one playlist:reorder is sent, computed
 // from the order at drag start and the final order.
+
+import { useEventListener } from '@vueuse/core';
 import { type ComputedRef, computed, nextTick, type Ref, ref, watch } from 'vue';
 import { extractYouTubeVideoId } from '../player/youtube';
 
@@ -121,9 +123,6 @@ export function usePlaylistDrag<T extends { id: string }>(
             return;
         }
         pending = { id, startY: event.clientY };
-        window.addEventListener('pointermove', onPointerMove);
-        window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('pointercancel', onPointerUp);
     }
 
     function onPointerMove(event: PointerEvent): void {
@@ -247,14 +246,7 @@ export function usePlaylistDrag<T extends { id: string }>(
         }
     }
 
-    function endListeners(): void {
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
-    }
-
     function onPointerUp(): void {
-        endListeners();
         const id = dragId.value;
         const el = dragEl;
         pending = null;
@@ -285,6 +277,12 @@ export function usePlaylistDrag<T extends { id: string }>(
             dragOrder.value = null;
         }
     }
+
+    // Registered for the component's lifetime; the pending/dragId guards
+    // make idle pointer traffic a no-op, matching the previous
+    // add-on-drag-start and remove-on-release behaviour.
+    useEventListener(window, 'pointermove', onPointerMove);
+    useEventListener(window, ['pointerup', 'pointercancel'], onPointerUp);
 
     return { rows, dragId, canDrag, bindRow, onPointerDown };
 }

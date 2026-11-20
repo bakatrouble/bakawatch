@@ -1,7 +1,8 @@
 // Hover tooltip: pill label with an optional shortcut kbd hint. Opens after the packaged 600 ms //
 delay on hover or keyboard focus of the wrapping control, and is kept inside the player.
 <script setup lang="ts">
-    import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { useEventListener } from '@vueuse/core';
+    import { ref } from 'vue';
     import { fitInsidePlayer } from './fitInsidePlayer';
 
     withDefaults(
@@ -13,7 +14,6 @@ delay on hover or keyboard focus of the wrapping control, and is kept inside the
     );
 
     const rootRef = ref<HTMLSpanElement | null>(null);
-    let anchor: HTMLElement | null = null;
 
     function fit(): void {
         if (rootRef.value) {
@@ -21,16 +21,9 @@ delay on hover or keyboard focus of the wrapping control, and is kept inside the
         }
     }
 
-    onMounted(() => {
-        anchor = rootRef.value?.parentElement ?? null;
-        anchor?.addEventListener('pointerenter', fit);
-        anchor?.addEventListener('focusin', fit);
-    });
-
-    onBeforeUnmount(() => {
-        anchor?.removeEventListener('pointerenter', fit);
-        anchor?.removeEventListener('focusin', fit);
-    });
+    // The anchor is the wrapping control (this tooltip's parent); listeners
+    // attach once it exists and are removed on unmount.
+    useEventListener(() => rootRef.value?.parentElement ?? null, ['pointerenter', 'focusin'], fit);
 </script>
 
 <template>
