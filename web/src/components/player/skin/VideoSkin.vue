@@ -202,6 +202,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     <media-container
         ref="rootRef"
         class="video-skin-root video-skin"
+        :class="visible ? '' : 'cursor-none'"
         data-theme="default"
         data-preset="video"
     >
