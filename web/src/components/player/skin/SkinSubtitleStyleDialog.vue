@@ -103,7 +103,7 @@ shown.
                             :aria-pressed="font === option.value"
                             :class="
                                 font === option.value
-                                    ? 'bg-white/40'
+                                    ? 'bg-primary text-primary-foreground'
                                     : 'bg-white/15 hover:bg-white/25'
                             "
                             class="flex-1 justify-center"
@@ -213,7 +213,7 @@ shown.
                             :aria-pressed="align === option.value"
                             :class="
                                 align === option.value
-                                    ? 'bg-white/40'
+                                    ? 'bg-primary text-primary-foreground'
                                     : 'bg-white/15 hover:bg-white/25'
                             "
                             class="flex-1 justify-center"
