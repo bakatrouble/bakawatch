@@ -133,10 +133,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         show();
     }
 
-    function closeSubtitleDialog(): void {
-        subtitleDialogOpen.value = false;
-    }
-
     async function toggleFullscreen(): Promise<void> {
         const root = rootRef.value;
         if (!root) {
@@ -207,7 +203,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         <div data-click-layer class="absolute inset-0 z-0" />
         <skin-overlays />
         <skin-subtitles :visible="visible" />
-        <skin-subtitle-style-dialog v-if="subtitleDialogOpen" @close="closeSubtitleDialog" />
+        <skin-subtitle-style-dialog v-model:open="subtitleDialogOpen" />
         <section
             class="video-controls"
             aria-label="Media player"
