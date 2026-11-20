@@ -166,12 +166,16 @@
 }
 
 /* SYNC-181: the native cue drawing is hidden; the Vue overlay
-   (SkinSubtitles.vue) renders active cues instead. Chrome ignores visibility
-   on ::cue, so the text, its background and its shadow are made transparent.
-   activeCues keep firing. Safari draws cues in its text-track display. */
-:is(video, hlsjs-video)::cue {
+   (SkinSubtitles.vue) renders active cues instead. Every property that hides
+   text is set, since browsers differ in which ::cue properties they apply
+   (MDN permitted list). activeCues keep firing. Safari draws cues in its
+   text-track display. */
+video::cue,
+hlsjs-video::cue {
+    visibility: hidden;
+    opacity: 0;
     color: transparent;
-    background-color: transparent;
+    background: transparent;
     text-shadow: none;
     outline: none;
 }
