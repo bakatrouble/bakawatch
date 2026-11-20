@@ -44,8 +44,12 @@ pill and a top secondary pill.
         (e: 'poke'): void;
     }>();
 
-    const SURFACE =
-        'bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125';
+    // Frosted pill background. Rendered as a sibling layer *behind* the controls rather
+    // than on the pill itself: a backdrop-filtered ancestor cancels backdrop-filter on the
+    // popups nested inside the bar (Chromium), so the settings menu, volume popover and
+    // tooltips would lose their blur.
+    const SURFACE_BG =
+        'pointer-events-none absolute inset-0 -z-10 rounded-full bg-[#ffffff1a] shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125';
 </script>
 
 <template>
@@ -66,25 +70,26 @@ pill and a top secondary pill.
             :class="[
                 narrow
                     ? 'contents'
-                    : `absolute inset-x-3 bottom-3 z-30 flex items-center rounded-full p-1 ${SURFACE}`,
+                    : 'absolute inset-x-3 bottom-3 z-30 flex items-center rounded-full p-1 text-white',
                 !started ? 'invisible opacity-0' : '',
                 started && !visible
                     ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
                     : '',
             ]"
         >
+            <div v-if="!narrow" aria-hidden="true" :class="SURFACE_BG" />
             <div
                 class="video-controls-primary video-controls-compact-primary"
                 :class="
                     narrow
-                        ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-full p-0.5 transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
-                          SURFACE +
+                        ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           (started && !visible
-                              ? ' pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
+                              ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
                               : '')
                         : 'contents'
                 "
             >
+                <div v-if="narrow" aria-hidden="true" :class="SURFACE_BG" />
                 <skin-play-button />
                 <skin-volume-control class="video-controls-volume-button ml-px" />
                 <div
@@ -116,14 +121,14 @@ pill and a top secondary pill.
                 class="video-controls-secondary video-controls-top-controls"
                 :class="
                     narrow
-                        ? 'absolute top-2 right-2 z-30 flex items-center gap-px rounded-full p-0.5 transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
-                          SURFACE +
+                        ? 'absolute top-2 right-2 z-30 flex items-center gap-px rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           (started && !visible
-                              ? ' pointer-events-none -translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
+                              ? 'pointer-events-none -translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
                               : '')
                         : 'static flex items-center gap-px p-0'
                 "
             >
+                <div v-if="narrow" aria-hidden="true" :class="SURFACE_BG" />
                 <skin-top-controls
                     :fullscreen-supported="fullscreenSupported"
                     :is-fullscreen="isFullscreen"

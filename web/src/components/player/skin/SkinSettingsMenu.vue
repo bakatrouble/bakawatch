@@ -221,7 +221,7 @@ SkinTrackMenu.
                 @keydown="onRootKeyDown"
                 class="media-menu-popup absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-[224px] min-w-[176px] overflow-hidden rounded-[12px] border-0 bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] [transition-duration:100ms,100ms,100ms,250ms,250ms]"
             >
-                <div ref="contentRef" class="relative max-h-[216px] overflow-y-auto">
+                <div ref="contentRef" class="relative max-h-[216px] overflow-y-auto p-1">
                     <transition
                         enter-from-class="opacity-0 translate-x-3"
                         leave-to-class="opacity-0 -translate-x-3"
