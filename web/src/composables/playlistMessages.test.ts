@@ -79,4 +79,27 @@ describe('describePlaylistRow', () => {
         expect(parsed).not.toBeNull();
         expect(describePlaylistRow(parsed).label).toBe('https://example.com/v.mp4');
     });
+
+    it('carries the author when the snapshot stamps one', () => {
+        const parsed = parseSnapshotItem({
+            id: 'item-1',
+            name: 'Some Video',
+            ingestStatus: 'ready',
+            sourceUrl: 'https://example.com/v.mp4',
+            playableUrl: 'https://example.com/v.mp4',
+            author: 'Some Channel',
+        });
+        expect(parsed?.author).toBe('Some Channel');
+    });
+
+    it('reads a missing author as null so old items stay readable', () => {
+        const parsed = parseSnapshotItem({
+            id: 'item-1',
+            name: 'Some Video',
+            ingestStatus: 'ready',
+            sourceUrl: 'https://example.com/v.mp4',
+            playableUrl: 'https://example.com/v.mp4',
+        });
+        expect(parsed?.author).toBeNull();
+    });
 });

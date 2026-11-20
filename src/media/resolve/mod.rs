@@ -79,6 +79,8 @@ pub struct ResolvedMedia {
     pub playable_url: String,
     /// Title (yt-dlp, else the seed name, else the URL).
     pub title: String,
+    /// Channel/uploader name from the extractor (playlist item `author` extra).
+    pub author: Option<String>,
     /// Duration in seconds, when known.
     pub duration_secs: Option<u64>,
     /// Playback plan for these URLs.
@@ -315,6 +317,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
             source_url: input.url.to_owned(),
             playable_url: shaped.clone(),
             title: title_fallback,
+            author: None,
             duration_secs: None,
             playback_mode: PlaybackMode::Direct,
             source_kind: SourceKind::Native,
@@ -383,6 +386,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
             info.title.clone()
         },
         duration_secs: info.duration_secs.and_then(|d| u64::try_from(d).ok()),
+        author: info.author.clone(),
         playback_mode,
         source_kind: SourceKind::Extracted,
         streams,

@@ -59,6 +59,7 @@ fn resolved_media() -> ResolvedMedia {
         playable_url: "https://example.com/v.mp4".to_owned(),
         title: "Real Title".to_owned(),
         duration_secs: Some(90),
+        author: None,
         playback_mode: PlaybackMode::Direct,
         source_kind: SourceKind::Direct,
         streams: Vec::new(),

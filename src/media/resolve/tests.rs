@@ -33,6 +33,7 @@ struct FakeExtractor {
     seen_args: Arc<Mutex<Vec<String>>>,
     subtitles: Vec<Subtitle>,
     language: Option<String>,
+    author: Option<String>,
 }
 
 impl FakeExtractor {
@@ -52,6 +53,7 @@ impl FakeExtractor {
                 seen_args: seen_args.clone(),
                 subtitles: Vec::new(),
                 language: None,
+                author: None,
             },
             called,
             seen_args,
@@ -78,6 +80,7 @@ impl Extractor for FakeExtractor {
         Ok(VideoInfo {
             title: "Fake Video".to_owned(),
             duration_secs: Some(120),
+            author: self.author.clone(),
             is_live: false,
             formats: self.formats.clone(),
             subtitles: self.subtitles.clone(),

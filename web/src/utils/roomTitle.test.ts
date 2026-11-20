@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomTitle } from './roomTitle';
+import { headerAuthor, roomTitle } from './roomTitle';
 
 describe('roomTitle', () => {
     it('falls back to the slug when no name is set', () => {
@@ -21,5 +21,19 @@ describe('roomTitle', () => {
 
     it('returns unicode names unchanged', () => {
         expect(roomTitle('plain-slug', 'カフェ ☕ night')).toBe('カフェ ☕ night');
+    });
+});
+
+describe('headerAuthor', () => {
+    it('returns the trimmed author name', () => {
+        expect(headerAuthor('Some Channel')).toBe('Some Channel');
+        expect(headerAuthor('  Some Channel  ')).toBe('Some Channel');
+    });
+
+    it('returns null when there is no author', () => {
+        expect(headerAuthor(null)).toBeNull();
+        expect(headerAuthor(undefined)).toBeNull();
+        expect(headerAuthor('')).toBeNull();
+        expect(headerAuthor('   ')).toBeNull();
     });
 });

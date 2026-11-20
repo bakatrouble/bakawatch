@@ -93,6 +93,24 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_carries_item_author_when_stamped() {
+        use std::collections::HashMap;
+        let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
+        s.playlist.push(super::super::super::state::PlaylistItem {
+            id: "item-1".to_owned(),
+            name: "Some Video".to_owned(),
+            source_kind: "remote_url".to_owned(),
+            playback_mode: "direct".to_owned(),
+            source_url: "https://example.com/v.mp4".to_owned(),
+            playable_url: "https://example.com/v.mp4".to_owned(),
+            ingest_status: "ready".to_owned(),
+            extra: HashMap::from([("author".to_owned(), serde_json::json!("Some Channel"))]),
+        });
+        let snap = build_snapshot_value(&s, false);
+        assert_eq!(snap["payload"]["playlist"][0]["author"], "Some Channel");
+    }
+
+    #[test]
     fn snapshot_action_log_is_newest_first() {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         for i in 0..3 {

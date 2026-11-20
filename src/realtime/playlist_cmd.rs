@@ -183,6 +183,14 @@ pub fn apply_resolved(
     if let Some(d) = resolved.duration_secs {
         item.extra.insert("durationSeconds".to_owned(), json!(d));
     }
+    match &resolved.author {
+        Some(author) => {
+            item.extra.insert("author".to_owned(), json!(author));
+        }
+        None => {
+            item.extra.remove("author");
+        }
+    }
     touch(
         state,
         ctx,

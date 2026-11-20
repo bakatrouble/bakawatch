@@ -74,6 +74,7 @@ impl StaleResolve for FakeResolve {
             playable_url: self.fresh_playable.clone(),
             title: "Refreshed Title".to_owned(),
             duration_secs: Some(100),
+            author: None,
             playback_mode: PlaybackMode::Relay,
             source_kind: SourceKind::Extracted,
             streams: Vec::new(),

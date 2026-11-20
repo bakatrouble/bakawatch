@@ -47,6 +47,9 @@ export interface PlaylistSnapshotItem {
     // Server-grabbed frame for non-YouTube videos (SYNC-147); absent until
     // the generation finishes.
     thumbnailUrl: string | null;
+    // Channel/uploader display name stamped by the resolver; null when the
+    // extractor reported none. The header shows it after the room title.
+    author: string | null;
     // Local-file MIME from the server's flattened `localMimeType` extra
     // (extensionless range-route URLs need it for the player source type).
     mimeType: string | null;
@@ -201,6 +204,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
         sourceUrl: asString(record.sourceUrl) ?? '',
         playableUrl: asString(record.playableUrl) ?? '',
         thumbnailUrl: asString(record.thumbnailUrl),
+        author: asString(record.author),
         mimeType: asString(record.localMimeType),
     };
 }

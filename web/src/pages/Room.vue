@@ -112,6 +112,7 @@
                 sourceUrl: '',
                 playableUrl: '',
                 thumbnailUrl: null,
+                author: null,
                 mimeType: null,
             })),
         () => roomId.value,
@@ -282,6 +283,7 @@
             :panel-open="panelOpen"
             :paused="playback?.paused ?? null"
             :media-name="currentItem?.name ?? 'None'"
+            :media-author="currentItem?.author ?? null"
             @toggle-panel="toggleSidebar"
         />
         <div class="shrink-0 space-y-1">

@@ -20,13 +20,14 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     import { useAuthModalStore } from '../../stores/auth-modal';
     import { useMyRoomsStore } from '../../stores/my-rooms';
     import { useRoomStore } from '../../stores/room';
-    import { roomTitle } from '../../utils/roomTitle';
+    import { headerAuthor, roomTitle } from '../../utils/roomTitle';
 
     const props = defineProps<{
         slug: string;
         panelOpen: boolean;
         paused: boolean | null;
         mediaName: string;
+        mediaAuthor: string | null;
     }>();
 
     const emit = defineEmits<(e: 'toggle-panel') => void>();
@@ -39,6 +40,8 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     const roomStore = useRoomStore();
     // SYNC-150: the display name when set, otherwise the slug.
     const title = computed(() => roomTitle(props.slug, roomStore.displayName));
+    // Current media author for the header suffix; null hides the suffix.
+    const authorName = computed(() => headerAuthor(props.mediaAuthor));
     const logoutMutation = useLogoutMutation();
     const isLoggedIn = computed(() => session.value.status === 'logged-in');
     const accountLabel = computed(() =>
@@ -122,7 +125,12 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             bakasync
         </router-link>
         <span class="room-header-divider" aria-hidden="true" />
-        <h1 class="room-header-title">Room {{ title }}</h1>
+        <h1 class="room-header-title">
+            Room {{ title
+            }}<span v-if="authorName !== null" class="font-normal text-muted-foreground">
+                - {{ authorName }}</span
+            >
+        </h1>
         <u-button
             ref="copyButton"
             type="button"

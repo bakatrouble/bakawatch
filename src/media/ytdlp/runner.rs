@@ -114,12 +114,28 @@ impl YtDlpConfig {
 
 pub use super::format_info::FormatInfo;
 
+/// Normalize a yt-dlp channel/uploader pair into an author name: channel
+/// wins, uploader is the fallback, and blank strings count as absent.
+fn video_author(channel: Option<&str>, uploader: Option<&str>) -> Option<String> {
+    for candidate in [channel, uploader] {
+        if let Some(name) = candidate.map(str::trim)
+            && !name.is_empty()
+        {
+            return Some(name.to_owned());
+        }
+    }
+    None
+}
+
 /// The metadata T19's ladder and N03's caption list need. Ladder selection
 /// itself is out of scope.
 #[derive(Debug, Clone)]
 pub struct VideoInfo {
     /// Video title.
     pub title: String,
+    /// Channel display name, else the uploader name; `None` when both are
+    /// absent or blank.
+    pub author: Option<String>,
     /// Duration in seconds, when the extractor reported one.
     pub duration_secs: Option<i64>,
     /// True for currently-live broadcasts.
@@ -157,6 +173,7 @@ impl From<yt_dlp::model::Video> for VideoInfo {
         }
         Self {
             title: v.title.clone(),
+            author: video_author(v.channel.as_deref(), v.uploader.as_deref()),
             duration_secs: v.duration,
             is_live: v.is_live.unwrap_or(false),
             formats: v.formats.iter().map(FormatInfo::from).collect(),
@@ -301,6 +318,25 @@ mod tests {
     #[test]
     fn proxy_none_when_unset() {
         assert!(test_config().proxy_config().is_none());
+    }
+
+    #[test]
+    fn video_author_prefers_channel_falls_back_to_uploader() {
+        assert_eq!(
+            video_author(Some("Some Channel"), Some("uploader-legacy")),
+            Some("Some Channel".to_owned())
+        );
+        assert_eq!(
+            video_author(None, Some("uploader-legacy")),
+            Some("uploader-legacy".to_owned())
+        );
+        assert_eq!(
+            video_author(Some("  "), Some("uploader-legacy")),
+            Some("uploader-legacy".to_owned())
+        );
+        assert_eq!(video_author(Some(""), None), None);
+        assert_eq!(video_author(None, None), None);
+        assert_eq!(video_author(Some("  "), Some(" ")), None);
     }
 
     #[test]

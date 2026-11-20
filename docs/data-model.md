@@ -118,7 +118,7 @@ classDiagram
     RoomState "1" *-- "0..*" Participant : participants
     RoomState "1" *-- "0..*" ActionLogEntry : actionLog (capped)
     RoomState "1" *-- "1" RoomSecurity
-    note for PlaylistItem "extra holds durationSeconds, ingestError, thumbnailUrl"
+    note for PlaylistItem "extra holds durationSeconds, ingestError, thumbnailUrl, author"
     LocalMediaMeta "0..*" --> "1" RoomState : roomId
     ViewerMediaPreference "0..*" --> "1" RoomState : roomId
 ```

@@ -147,6 +147,47 @@ async fn direct_when_cors_allowed() {
 }
 
 #[tokio::test]
+async fn resolved_carries_author_from_extract() {
+    let allow = AllowList::empty();
+    let dns = FakeDns;
+    let (mut extractor, _) = FakeExtractor::ok(vec![progressive(720)]);
+    extractor.author = Some("Some Channel".to_owned());
+    let cors = CorsProbe::new(FakeProbe {
+        verdict: Verdict::Allowed,
+    });
+    let resolved = resolve_media_source(input(
+        "https://example.com/watch?v=abc123",
+        &allow,
+        &dns,
+        &extractor,
+        &cors,
+    ))
+    .await
+    .expect("author resolves");
+    assert_eq!(resolved.author, Some("Some Channel".to_owned()));
+}
+
+#[tokio::test]
+async fn resolved_author_absent_without_extractor_author() {
+    let allow = AllowList::empty();
+    let dns = FakeDns;
+    let (extractor, _) = FakeExtractor::ok(vec![progressive(720)]);
+    let cors = CorsProbe::new(FakeProbe {
+        verdict: Verdict::Allowed,
+    });
+    let resolved = resolve_media_source(input(
+        "https://example.com/watch?v=abc123",
+        &allow,
+        &dns,
+        &extractor,
+        &cors,
+    ))
+    .await
+    .expect("resolves");
+    assert_eq!(resolved.author, None);
+}
+
+#[tokio::test]
 async fn extract_failure_is_metadata_failed() {
     let allow = AllowList::empty();
     let dns = FakeDns;

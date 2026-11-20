@@ -233,6 +233,7 @@ mod tests {
             playable_url: "https://cdn.example/x.mp4".to_owned(),
             title: "Ready Title".to_owned(),
             duration_secs: Some(120),
+            author: None,
             playback_mode: PlaybackMode::Direct,
             source_kind: SourceKind::Direct,
             streams: Vec::new(),

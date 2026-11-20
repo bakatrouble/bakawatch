@@ -110,6 +110,7 @@ mod tests {
             Ok(VideoInfo {
                 title: "Fake Video".to_owned(),
                 duration_secs: Some(60),
+                author: None,
                 is_live: false,
                 formats: Vec::new(),
                 subtitles: self.subtitles.clone(),
