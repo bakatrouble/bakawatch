@@ -107,14 +107,39 @@ store (usePlayerSkin.selectTextTrack), this component only mirrors.
         refresh();
     }
 
+    // Document styles do not reach an open shadow root, and <hlsjs-video> draws its cues inside
+    // one. The same ::cue rule as style.css (which covers a plain <video>) is added there.
+    const CUE_STYLE_ID = 'skin-cue-hide';
+    const CUE_RULE = `video::cue {
+    visibility: hidden;
+    opacity: 0;
+    color: transparent;
+    background: transparent;
+    text-shadow: none;
+    outline: none;
+}`;
+
+    function hideShadowCues(el: Element): void {
+        const root = el.shadowRoot;
+        if (!root || root.getElementById(CUE_STYLE_ID)) {
+            return;
+        }
+        const style = document.createElement('style');
+        style.id = CUE_STYLE_ID;
+        style.textContent = CUE_RULE;
+        root.append(style);
+    }
+
     function findMedia(): void {
         const host = rootRef.value?.closest('video-player');
-        const next =
-            (host?.querySelector('video, hlsjs-video') as unknown as HTMLMediaElement | null) ??
-            null;
-        if (next !== media) {
+        const next = (host?.querySelector('video, hlsjs-video') as Element | null) ?? null;
+        if (next !== null) {
+            hideShadowCues(next);
+        }
+        const mediaEl = next as unknown as HTMLMediaElement | null;
+        if (mediaEl !== media) {
             unbind();
-            media = next;
+            media = mediaEl;
             rebind();
         }
     }
