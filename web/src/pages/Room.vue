@@ -376,12 +376,7 @@
                                 class="min-h-0 flex-1 overflow-y-auto"
                                 :users="presenceUsers"
                             />
-                            <room-action-log
-                                v-else
-                                class="min-h-0 flex-1"
-                                :socket="socket"
-                                :default-open="true"
-                            />
+                            <room-action-log v-else class="min-h-0 flex-1" :default-open="true" />
                         </div>
                     </div>
                 </aside>

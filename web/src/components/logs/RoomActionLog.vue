@@ -4,12 +4,11 @@ cap. When // embedded as the side-panel Logs tab the page passes default-open.
 <script setup lang="ts">
     import { ref } from 'vue';
     import { useActionLog } from '../../composables/useActionLog';
-    import type { RoomSocket } from '../../realtime/ws';
     import LogPanel from './LogPanel.vue';
 
-    const props = defineProps<{ socket: RoomSocket; defaultOpen?: boolean }>();
+    const props = defineProps<{ defaultOpen?: boolean }>();
 
-    const log = useActionLog(props.socket);
+    const log = useActionLog();
     const open = ref(props.defaultOpen ?? false);
 </script>
 

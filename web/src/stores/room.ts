@@ -6,6 +6,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { PresenceBatch, PresenceEntry } from '../api/ws-types';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
+import { type ActionLogEntry, parseActionLog } from '../composables/actionLogParse';
 import {
     type PlaylistSnapshotItem,
     parseSnapshotItems,
@@ -83,6 +84,8 @@ export const useRoomStore = defineStore('room', () => {
     // page navigates to another room so no snapshot leaks across rooms.
     const activeRoomId = ref<string | null>(null);
     const snapshotItems = ref<PlaylistSnapshotItem[] | null>(null);
+    // Room action log from the latest snapshot (newest first); see useActionLog.
+    const actionLogEntries = ref<ActionLogEntry[]>([]);
     const currentIndex = ref(0);
     const playback = ref<RoomPlayback | null>(null);
     const presenceCount = ref(0);
@@ -200,6 +203,7 @@ export const useRoomStore = defineStore('room', () => {
         activeRoomId.value = null;
         joinLoggedFor = null;
         snapshotItems.value = null;
+        actionLogEntries.value = [];
         currentIndex.value = 0;
         playback.value = null;
         youtubeIframe.value = false;
@@ -262,6 +266,7 @@ export const useRoomStore = defineStore('room', () => {
         const frame = unwrapPayload(message);
         const items = parseSnapshotItems(frame);
         snapshotItems.value = items;
+        actionLogEntries.value = parseActionLog(frame);
         seekerNames.value = snapshotDisplayNames(frame);
         participantInfo.value = readParticipants(frame);
         if (typeof frame.youtubeIframe === 'boolean') {
@@ -365,6 +370,7 @@ export const useRoomStore = defineStore('room', () => {
     return {
         activeRoomId,
         snapshotItems,
+        actionLogEntries,
         currentIndex,
         playback,
         presenceCount,
