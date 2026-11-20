@@ -82,7 +82,7 @@ visibility rules.
 <template>
     <div ref="rootRef" class="contents">
         <div
-            class="pointer-events-none absolute top-1/2 left-1/2 z-30 flex -translate-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out"
+            class="skin-center-controls-cluster"
             :class="
                 centerShown
                     ? 'opacity-100 scale-100'
@@ -93,7 +93,7 @@ visibility rules.
                 v-if="coarse"
                 type="button"
                 aria-label="Seek backward 10 seconds"
-                class="pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
+                class="skin-center-controls-seek"
                 @click="seekBackward"
             >
                 <span class="relative grid">
@@ -101,10 +101,7 @@ visibility rules.
                         name="seek"
                         class="block size-4.5 -scale-x-100 drop-shadow-skin-icon"
                     />
-                    <span
-                        class="absolute -bottom-0.75 -left-px text-[9px] font-medium tracking-tighter tabular-nums"
-                        >10</span
-                    >
+                    <span class="skin-center-controls-seek-label-back">10</span>
                 </span>
             </button>
             <skin-play-button
@@ -116,17 +113,34 @@ visibility rules.
                 v-if="coarse"
                 type="button"
                 aria-label="Seek forward 10 seconds"
-                class="pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
+                class="skin-center-controls-seek"
                 @click="seekForward"
             >
                 <span class="relative grid">
                     <skin-icon name="seek" class="block size-4.5 drop-shadow-skin-icon" />
-                    <span
-                        class="absolute -right-px bottom-[-3px] text-[9px] font-medium tracking-tighter tabular-nums"
-                        >10</span
-                    >
+                    <span class="skin-center-controls-seek-label-forward">10</span>
                 </span>
             </button>
         </div>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-center-controls-cluster {
+        @apply pointer-events-none absolute top-1/2 left-1/2 z-30 flex -translate-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out;
+    }
+
+    .skin-center-controls-seek {
+        @apply pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
+    }
+
+    .skin-center-controls-seek-label-back {
+        @apply absolute -bottom-0.75 -left-px text-[9px] font-medium tracking-tighter tabular-nums;
+    }
+
+    .skin-center-controls-seek-label-forward {
+        @apply absolute -right-px bottom-[-3px] text-[9px] font-medium tracking-tighter tabular-nums;
+    }
+</style>

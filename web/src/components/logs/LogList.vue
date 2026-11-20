@@ -12,12 +12,8 @@ set. Read-only; the server caps the length.
 </script>
 
 <template>
-    <ul v-if="props.entries.length > 0" class="min-h-0 flex-1 space-y-1 overflow-y-auto text-sm">
-        <li
-            v-for="entry in props.entries"
-            :key="entry.id"
-            class="rounded-lg border border-border bg-muted/40 px-2 py-1.5"
-        >
+    <ul v-if="props.entries.length > 0" class="log-list">
+        <li v-for="entry in props.entries" :key="entry.id" class="log-list-item">
             <div class="flex flex-wrap items-baseline gap-x-2">
                 <span class="shrink-0 font-mono text-xs text-muted-foreground">{{
                     formatLogTime(entry.at)
@@ -36,3 +32,15 @@ set. Read-only; the server caps the length.
     </ul>
     <p v-else class="text-sm text-muted-foreground">No log entries yet.</p>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .log-list {
+        @apply min-h-0 flex-1 space-y-1 overflow-y-auto text-sm;
+    }
+
+    .log-list-item {
+        @apply rounded-lg border border-border bg-muted/40 px-2 py-1.5;
+    }
+</style>

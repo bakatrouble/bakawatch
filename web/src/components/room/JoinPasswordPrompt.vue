@@ -24,11 +24,7 @@ localStorage, never in the URL.
 </script>
 
 <template>
-    <form
-        class="mx-auto flex w-full max-w-sm flex-col gap-2 p-4"
-        aria-label="room password"
-        @submit.prevent="onSubmit"
-    >
+    <form class="join-password-form" aria-label="room password" @submit.prevent="onSubmit">
         <p class="text-center text-sm text-gray-300">
             {{ props.invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
         </p>
@@ -42,3 +38,11 @@ localStorage, never in the URL.
         <u-button type="submit" :disabled="password === ''"> Join room </u-button>
     </form>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .join-password-form {
+        @apply mx-auto flex w-full max-w-sm flex-col gap-2 p-4;
+    }
+</style>

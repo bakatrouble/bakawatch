@@ -170,7 +170,7 @@ and shows empty states.
         <input
             v-model="query"
             type="search"
-            class="mx-2 mb-1 rounded-md bg-white/10 px-2 py-1.5 text-sm outline-none placeholder:text-white/50 focus:bg-white/15"
+            class="skin-track-menu-search"
             placeholder="Search tracks"
             aria-label="Search tracks"
             @keydown="onSearchKeydown"
@@ -205,3 +205,11 @@ and shows empty states.
         </div>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-track-menu-search {
+        @apply mx-2 mb-1 rounded-md bg-white/10 px-2 py-1.5 text-sm outline-none placeholder:text-white/50 focus:bg-white/15;
+    }
+</style>

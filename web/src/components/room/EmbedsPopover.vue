@@ -45,10 +45,7 @@
                     <p class="px-2 pb-1 text-xs text-muted-foreground">Open in new window</p>
                     <ul class="flex flex-col">
                         <li>
-                            <span
-                                aria-disabled="true"
-                                class="flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground opacity-60"
-                            >
+                            <span aria-disabled="true" class="embeds-popover-disabled">
                                 <external-link-icon class="size-3.5" aria-hidden="true" />
                                 Room view
                             </span>
@@ -58,7 +55,7 @@
                                 :href="playerUrl"
                                 target="_blank"
                                 rel="noopener"
-                                class="flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted"
+                                class="embeds-popover-link"
                             >
                                 <external-link-icon class="size-3.5" aria-hidden="true" />
                                 Player embed
@@ -69,7 +66,7 @@
                                 :href="controlUrl"
                                 target="_blank"
                                 rel="noopener"
-                                class="flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted"
+                                class="embeds-popover-link"
                             >
                                 <external-link-icon class="size-3.5" aria-hidden="true" />
                                 Control embed
@@ -111,3 +108,15 @@
         </template>
     </u-popover>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .embeds-popover-disabled {
+        @apply flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground opacity-60;
+    }
+
+    .embeds-popover-link {
+        @apply flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted;
+    }
+</style>

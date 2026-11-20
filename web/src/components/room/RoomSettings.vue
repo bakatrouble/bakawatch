@@ -124,7 +124,7 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
 
 <template>
     <section class="flex flex-col gap-2" aria-label="room security">
-        <div class="mb-2 flex items-center justify-between gap-2">
+        <div class="room-settings-head">
             <h2 class="text-sm font-semibold">Room security</h2>
             <u-badge
                 :color="security.joinPasswordEnabled ? undefined : 'neutral'"
@@ -227,3 +227,11 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
         <p v-if="settingsError !== ''" class="mt-2 text-sm text-destructive">{{ settingsError }}</p>
     </section>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .room-settings-head {
+        @apply mb-2 flex items-center justify-between gap-2;
+    }
+</style>

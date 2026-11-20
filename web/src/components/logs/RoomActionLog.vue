@@ -15,7 +15,7 @@ cap. When // embedded as the side-panel Logs tab the page passes default-open.
 <template>
     <section class="flex min-h-0 flex-col" aria-label="action log section">
         <button
-            class="flex w-full items-center justify-between gap-2 rounded-lg p-1 text-left"
+            class="room-action-log-toggle"
             type="button"
             :aria-expanded="open"
             @click="open = !open"
@@ -26,3 +26,11 @@ cap. When // embedded as the side-panel Logs tab the page passes default-open.
         <log-panel v-if="open" class="min-h-0 flex-1" :controller="log" />
     </section>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .room-action-log-toggle {
+        @apply flex w-full items-center justify-between gap-2 rounded-lg p-1 text-left;
+    }
+</style>

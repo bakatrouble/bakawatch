@@ -191,13 +191,13 @@ SkinTrackMenu.
             type="button"
             aria-label="Settings"
             :aria-expanded="open"
-            class="group/cog skin-ctrl-btn cursor-pointer text-inherit hover:bg-skin-surface-hover hover:text-current"
+            class="skin-settings-menu-trigger group/cog skin-ctrl-btn"
             :class="open ? 'bg-skin-surface' : 'bg-transparent'"
             @click="toggleMenu"
         >
             <skin-icon
                 name="gear"
-                class="block size-4.5 drop-shadow-skin-icon transition-transform duration-150 ease-in-out group-aria-expanded/cog:rotate-90"
+                class="skin-settings-menu-trigger-icon group-aria-expanded/cog:rotate-90"
             />
             <span class="sr-only">Settings</span>
         </button>
@@ -213,7 +213,7 @@ SkinTrackMenu.
                 aria-label="Settings"
                 tabindex="-1"
                 @keydown="onRootKeyDown"
-                class="absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-56 min-w-44 overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms]"
+                class="skin-settings-menu-popover"
             >
                 <div ref="contentRef" class="relative max-h-54 overflow-y-auto p-1">
                     <transition
@@ -302,7 +302,7 @@ SkinTrackMenu.
                                 data-menu-item
                                 data-menu-back
                                 role="menuitem"
-                                class="mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-start leading-5 whitespace-nowrap outline-2 -outline-offset-2 outline-transparent transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                class="skin-settings-menu-back"
                                 @click="goBack"
                             >
                                 <skin-icon
@@ -319,9 +319,7 @@ SkinTrackMenu.
                                             : 'Captions'
                                 }}</span>
                             </button>
-                            <span
-                                class="my-1 block border-b border-skin-edge shadow-skin-divider"
-                            />
+                            <span class="skin-settings-menu-divider" />
                             <skin-radio-list
                                 v-if="submenu === 'quality'"
                                 :items="qualityItems"
@@ -343,3 +341,27 @@ SkinTrackMenu.
         </transition>
     </span>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-settings-menu-trigger {
+        @apply cursor-pointer text-inherit hover:bg-skin-surface-hover hover:text-current;
+    }
+
+    .skin-settings-menu-trigger-icon {
+        @apply block size-4.5 drop-shadow-skin-icon transition-transform duration-150 ease-in-out;
+    }
+
+    .skin-settings-menu-popover {
+        @apply absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-56 min-w-44 overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms];
+    }
+
+    .skin-settings-menu-back {
+        @apply mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-start leading-5 whitespace-nowrap outline-2 -outline-offset-2 outline-transparent transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+    }
+
+    .skin-settings-menu-divider {
+        @apply my-1 block border-b border-skin-edge shadow-skin-divider;
+    }
+</style>

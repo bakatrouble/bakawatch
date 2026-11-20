@@ -126,11 +126,7 @@ box; the top strip stays clear for YouTube branding, title and links.
 </script>
 
 <template>
-    <div
-        class="pointer-events-auto flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-linear-to-t from-black/85 to-black/20 px-2 pt-6 pb-1.5 text-white"
-        role="toolbar"
-        aria-label="player controls"
-    >
+    <div class="youtube-controls-bar" role="toolbar" aria-label="player controls">
         <button
             type="button"
             class="rounded p-1.5 hover:bg-white/15"
@@ -174,7 +170,7 @@ box; the top strip stays clear for YouTube branding, title and links.
             @input="onVolumeInput"
         >
         <select
-            class="rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20"
+            class="youtube-controls-select"
             aria-label="playback speed"
             :value="props.playbackRate"
             @change="onRateSelect"
@@ -190,7 +186,7 @@ box; the top strip stays clear for YouTube branding, title and links.
         </select>
         <span v-if="props.qualityLevels.length > 0" class="flex items-center gap-1">
             <select
-                class="max-w-24 rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20"
+                class="youtube-controls-select max-w-24"
                 aria-label="video quality"
                 :value="qualityValue"
                 @change="onQualitySelect"
@@ -210,7 +206,7 @@ box; the top strip stays clear for YouTube branding, title and links.
             <captions-off v-if="props.captionSelected === null" class="size-5 text-white/70" />
             <captions v-else class="size-5" />
             <select
-                class="max-w-28 rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20"
+                class="youtube-controls-select max-w-28"
                 aria-label="caption track"
                 :value="captionValue"
                 @change="onCaptionSelect"
@@ -237,3 +233,15 @@ box; the top strip stays clear for YouTube branding, title and links.
         </button>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .youtube-controls-bar {
+        @apply pointer-events-auto flex w-full flex-wrap items-center gap-x-2 gap-y-1 bg-linear-to-t from-black/85 to-black/20 px-2 pt-6 pb-1.5 text-white;
+    }
+
+    .youtube-controls-select {
+        @apply rounded bg-white/10 p-1 text-xs text-white hover:bg-white/20;
+    }
+</style>

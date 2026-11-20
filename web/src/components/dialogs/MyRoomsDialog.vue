@@ -80,9 +80,7 @@
             </p>
             <div v-else class="max-h-80 space-y-4 overflow-y-auto">
                 <section v-for="section in sections" :key="section.key" :aria-label="section.title">
-                    <h3
-                        class="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                    >
+                    <h3 class="my-rooms-section-title">
                         {{ section.title }} ({{ section.rooms.length }})
                     </h3>
                     <p v-if="section.rooms.length === 0" class="py-1 text-xs text-muted-foreground">
@@ -92,12 +90,10 @@
                         <li v-for="room in section.rooms" :key="room.roomId">
                             <router-link
                                 :to="{ name: 'room', params: { id: room.roomId } }"
-                                class="flex items-center gap-3 rounded p-2 hover:bg-muted"
+                                class="my-rooms-link"
                                 @click="close"
                             >
-                                <span
-                                    class="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-muted"
-                                >
+                                <span class="my-rooms-thumb">
                                     <img
                                         v-if="thumbnail(room) !== null"
                                         :src="thumbnail(room) ?? ''"
@@ -114,10 +110,7 @@
                                     <span class="block truncate text-sm font-medium">{{
                                         roomTitle(room.roomId, room.displayName)
                                     }}</span>
-                                    <span
-                                        v-if="room.displayName"
-                                        class="block truncate font-mono text-xs text-muted-foreground"
-                                    >
+                                    <span v-if="room.displayName" class="my-rooms-room-id">
                                         {{ room.roomId }}
                                     </span>
                                     <span
@@ -134,7 +127,7 @@
                                     </span>
                                 </span>
                                 <span
-                                    class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+                                    class="my-rooms-viewers"
                                     :aria-label="`${room.viewerCount} viewers`"
                                 >
                                     <eye-icon class="size-3.5" aria-hidden="true" />
@@ -148,3 +141,27 @@
         </template>
     </u-modal>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .my-rooms-section-title {
+        @apply mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase;
+    }
+
+    .my-rooms-link {
+        @apply flex items-center gap-3 rounded p-2 hover:bg-muted;
+    }
+
+    .my-rooms-thumb {
+        @apply flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-muted;
+    }
+
+    .my-rooms-room-id {
+        @apply block truncate font-mono text-xs text-muted-foreground;
+    }
+
+    .my-rooms-viewers {
+        @apply flex shrink-0 items-center gap-1 text-xs text-muted-foreground;
+    }
+</style>

@@ -143,7 +143,7 @@ button, mirroring the packaged buttons.
             <button
                 type="button"
                 :aria-label="isPip ? 'Exit picture-in-picture' : 'Enter picture-in-picture'"
-                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
+                class="skin-top-controls-button skin-ctrl-btn"
                 @click="togglePip"
             >
                 <skin-icon
@@ -166,7 +166,7 @@ button, mirroring the packaged buttons.
             <button
                 type="button"
                 :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
-                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
+                class="skin-top-controls-button skin-ctrl-btn"
                 @click="emit('toggle-fullscreen')"
             >
                 <skin-icon
@@ -187,3 +187,11 @@ button, mirroring the packaged buttons.
         </span>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-top-controls-button {
+        @apply cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
+    }
+</style>

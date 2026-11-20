@@ -273,7 +273,7 @@
 </script>
 
 <template>
-    <div class="flex h-dvh min-h-0 w-full flex-col gap-3 p-3 sm:p-4">
+    <div class="room-page">
         <local-file-picker />
         <room-header
             v-if="room"
@@ -298,14 +298,9 @@
             </p>
         </div>
         <template v-if="room">
-            <div
-                class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
-            >
-                <div class="flex min-h-0 min-w-0 flex-col gap-2">
-                    <section
-                        class="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black"
-                        aria-label="player"
-                    >
+            <div class="room-layout">
+                <div class="room-main">
+                    <section class="room-stage" aria-label="player">
                         <room-player
                             v-if="currentSrc !== ''"
                             ref="playerRef"
@@ -336,16 +331,13 @@
                             @presence-change="reporter.reportNow()"
                             @seek-preview="sendSeekPreview"
                         />
-                        <div
-                            v-else
-                            class="flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground"
-                        >
+                        <div v-else class="room-stage-empty">
                             {{ currentName }}
                         </div>
                     </section>
                 </div>
                 <aside
-                    class="flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width,max-height,opacity] duration-200 motion-reduce:transition-none lg:max-h-none"
+                    class="room-sidebar"
                     :class="
                         sidebarCollapsed
                             ? 'max-h-0 border-0 opacity-0 lg:w-0'
@@ -353,7 +345,7 @@
                     "
                     :inert="sidebarCollapsed"
                 >
-                    <div class="flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-88 lg:shrink-0">
+                    <div class="room-sidebar-inner">
                         <room-sidebar-tabs
                             :panel-tab="panelTab"
                             :user-count="presenceUsers.length"
@@ -408,3 +400,35 @@
         <p v-else class="text-sm text-muted-foreground">Loading room…</p>
     </div>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .room-page {
+        @apply flex h-dvh min-h-0 w-full flex-col gap-3 p-3 sm:p-4;
+    }
+
+    .room-layout {
+        @apply grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)];
+    }
+
+    .room-main {
+        @apply flex min-h-0 min-w-0 flex-col gap-2;
+    }
+
+    .room-stage {
+        @apply flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black;
+    }
+
+    .room-stage-empty {
+        @apply flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground;
+    }
+
+    .room-sidebar {
+        @apply flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width,max-height,opacity] duration-200 motion-reduce:transition-none lg:max-h-none;
+    }
+
+    .room-sidebar-inner {
+        @apply flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-88 lg:shrink-0;
+    }
+</style>

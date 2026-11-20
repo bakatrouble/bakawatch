@@ -37,12 +37,10 @@ so the URL never sticks on // a dialog route. The router guard in src/router/ind
 </script>
 
 <template>
-    <main class="mx-auto flex max-w-sm flex-col px-4 pb-16">
+    <main class="login-page">
         <section class="page-hero">
             <h1 class="text-4xl font-bold tracking-tight">Log in</h1>
-            <p class="mt-3 max-w-xs text-sm text-balance text-muted-foreground">
-                Welcome back — log in to manage rooms and settings.
-            </p>
+            <p class="login-tagline">Welcome back — log in to manage rooms and settings.</p>
         </section>
         <section class="mt-8 panel-card" aria-label="log in">
             <login-form @success="onSuccess" />
@@ -53,3 +51,15 @@ so the URL never sticks on // a dialog route. The router guard in src/router/ind
         </p>
     </main>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .login-page {
+        @apply mx-auto flex max-w-sm flex-col px-4 pb-16;
+    }
+
+    .login-tagline {
+        @apply mt-3 max-w-xs text-sm text-balance text-muted-foreground;
+    }
+</style>

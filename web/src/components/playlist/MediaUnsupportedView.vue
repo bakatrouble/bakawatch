@@ -3,8 +3,8 @@
 </script>
 
 <template>
-    <main class="flex min-h-screen items-center justify-center bg-background p-6 text-center">
-        <div class="w-full max-w-lg rounded-2xl border border-border bg-card p-8 shadow-lg">
+    <main class="media-unsupported-view">
+        <div class="media-unsupported-card">
             <h1 class="text-lg font-semibold text-foreground">Media URL not supported</h1>
             <p class="mt-2 text-sm text-muted-foreground">
                 This room could not be created because the media URL is invalid or blocked. Use a
@@ -17,3 +17,15 @@
         </div>
     </main>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .media-unsupported-view {
+        @apply flex min-h-screen items-center justify-center bg-background p-6 text-center;
+    }
+
+    .media-unsupported-card {
+        @apply w-full max-w-lg rounded-2xl border border-border bg-card p-8 shadow-lg;
+    }
+</style>

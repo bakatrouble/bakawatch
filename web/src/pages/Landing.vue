@@ -82,21 +82,16 @@
 </script>
 
 <template>
-    <main class="mx-auto flex max-w-2xl flex-col px-4 pb-16">
+    <main class="landing-page">
         <section class="page-hero">
             <h1 class="text-5xl font-bold tracking-tight">bakasync</h1>
-            <p class="mt-4 max-w-md text-xl text-balance text-muted-foreground">
-                Watch together, in sync.
-            </p>
+            <p class="landing-tagline">Watch together, in sync.</p>
         </section>
         <section class="mt-8" aria-label="join or create a room">
-            <form
-                class="flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg"
-                @submit.prevent="onPasteLink"
-            >
+            <form class="landing-search-form" @submit.prevent="onPasteLink">
                 <u-input
                     v-model="pasteLink"
-                    class="min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none"
+                    class="landing-search-input"
                     type="text"
                     placeholder="room-name-here"
                     aria-label="room link"
@@ -123,7 +118,7 @@
             <p v-if="error !== ''" class="mt-2 text-center text-sm text-red-400">{{ error }}</p>
             <form
                 v-if="session.status === 'logged-in' && session.canChooseSlug"
-                class="mx-auto mt-3 flex max-w-md gap-2"
+                class="landing-slug-form"
                 @submit.prevent="onCustomSlug"
             >
                 <u-input
@@ -139,11 +134,7 @@
         <section class="mt-16 flex flex-col items-center" aria-label="media compatibility check">
             <div class="row-3">
                 <h2 class="text-base font-semibold">Will it play?</h2>
-                <div
-                    class="flex rounded-lg border border-border bg-black/40 p-0.5 text-sm"
-                    role="tablist"
-                    aria-label="media source"
-                >
+                <div class="landing-media-tabs" role="tablist" aria-label="media source">
                     <button
                         type="button"
                         role="tab"
@@ -173,3 +164,31 @@
         </section>
     </main>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .landing-page {
+        @apply mx-auto flex max-w-2xl flex-col px-4 pb-16;
+    }
+
+    .landing-tagline {
+        @apply mt-4 max-w-md text-xl text-balance text-muted-foreground;
+    }
+
+    .landing-search-form {
+        @apply flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg;
+    }
+
+    .landing-search-input {
+        @apply min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none;
+    }
+
+    .landing-slug-form {
+        @apply mx-auto mt-3 flex max-w-md gap-2;
+    }
+
+    .landing-media-tabs {
+        @apply flex rounded-lg border border-border bg-black/40 p-0.5 text-sm;
+    }
+</style>

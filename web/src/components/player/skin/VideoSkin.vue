@@ -180,7 +180,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
 <template>
     <div
         ref="rootRef"
-        class="relative isolate video-skin size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:border-skin-edge"
+        class="video-skin-root video-skin"
         data-theme="default"
         data-preset="video"
         :data-controls-visible="visible || undefined"
@@ -222,3 +222,11 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         />
     </div>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .video-skin-root {
+        @apply relative isolate size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:border-skin-edge;
+    }
+</style>

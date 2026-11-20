@@ -84,7 +84,7 @@ imported // explicitly from @nuxt/ui.
             role="alert"
             :title="error"
         />
-        <div class="my-4 flex items-center gap-2 text-xs text-muted-foreground">
+        <div class="login-form-divider">
             <span class="h-px flex-1 bg-border" />
             or
             <span class="h-px flex-1 bg-border" />
@@ -101,3 +101,11 @@ imported // explicitly from @nuxt/ui.
         </u-button>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .login-form-divider {
+        @apply my-4 flex items-center gap-2 text-xs text-muted-foreground;
+    }
+</style>

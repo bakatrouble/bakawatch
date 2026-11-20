@@ -121,8 +121,8 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         <router-link to="/" class="text-sm font-semibold tracking-tight text-foreground">
             bakasync
         </router-link>
-        <span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
-        <h1 class="min-w-0 truncate text-sm font-semibold text-foreground">Room {{ title }}</h1>
+        <span class="room-header-divider" aria-hidden="true" />
+        <h1 class="room-header-title">Room {{ title }}</h1>
         <u-button
             ref="copyButton"
             type="button"
@@ -135,10 +135,8 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             <check-icon v-else class="size-3.5" aria-hidden="true" />
             {{ copied ? 'Copied' : 'Copy room link' }}
         </u-button>
-        <div class="flex min-w-0 flex-1 items-center gap-2 text-sm">
-            <span
-                class="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
-            >
+        <div class="room-header-status">
+            <span class="room-header-playback-badge">
                 {{ playbackLabel }}
             </span>
             <span class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
@@ -198,3 +196,23 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         </div>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .room-header-divider {
+        @apply hidden h-4 w-px bg-border sm:block;
+    }
+
+    .room-header-title {
+        @apply min-w-0 truncate text-sm font-semibold text-foreground;
+    }
+
+    .room-header-status {
+        @apply flex min-w-0 flex-1 items-center gap-2 text-sm;
+    }
+
+    .room-header-playback-badge {
+        @apply shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground;
+    }
+</style>

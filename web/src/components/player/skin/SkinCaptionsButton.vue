@@ -57,7 +57,7 @@ captions button availability.
         <button
             type="button"
             :aria-label="active ? 'Disable captions' : 'Enable captions'"
-            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
+            class="skin-captions-button skin-ctrl-btn"
             @click="toggleSubtitlesAction(store)"
         >
             <skin-icon
@@ -75,3 +75,11 @@ captions button availability.
     </span>
     <span v-else ref="rootRef" class="hidden" aria-hidden="true" />
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-captions-button {
+        @apply cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
+    }
+</style>

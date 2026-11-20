@@ -91,7 +91,7 @@ the session refresh lives here.
             </u-button>
         </form>
         <p v-if="error !== ''" class="mt-3 text-center text-sm text-red-400">{{ error }}</p>
-        <div class="my-4 flex items-center gap-2 text-xs text-muted-foreground">
+        <div class="register-form-divider">
             <span class="h-px flex-1 bg-border" />
             or
             <span class="h-px flex-1 bg-border" />
@@ -108,3 +108,11 @@ the session refresh lives here.
         </u-button>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .register-form-divider {
+        @apply my-4 flex items-center gap-2 text-xs text-muted-foreground;
+    }
+</style>

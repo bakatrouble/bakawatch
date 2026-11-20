@@ -56,17 +56,14 @@
 </script>
 
 <template>
-    <section
-        class="mx-auto flex w-full max-w-sm flex-col items-center gap-4 rounded border border-gray-700 bg-gray-900 p-4"
-        aria-label="playback controls"
-    >
+    <section class="control-panel" aria-label="playback controls">
         <p class="text-sm text-gray-300" aria-live="polite">
             {{ formatSec(props.positionSec) }} · {{ props.playbackRate }}× ·
             {{ props.paused ? 'paused' : 'playing' }}
         </p>
         <div class="row-3">
             <button
-                class="rounded bg-gray-700 px-4 py-2 text-lg font-semibold disabled:opacity-40"
+                class="control-panel-seek"
                 type="button"
                 aria-label="back 10 seconds"
                 :disabled="!props.canMutate"
@@ -75,7 +72,7 @@
                 −10s
             </button>
             <button
-                class="rounded bg-blue-700 px-6 py-2 text-lg font-semibold disabled:opacity-40"
+                class="control-panel-toggle"
                 type="button"
                 :aria-label="toggleLabel"
                 :disabled="!props.canMutate"
@@ -84,7 +81,7 @@
                 {{ toggleLabel }}
             </button>
             <button
-                class="rounded bg-gray-700 px-4 py-2 text-lg font-semibold disabled:opacity-40"
+                class="control-panel-seek"
                 type="button"
                 aria-label="forward 10 seconds"
                 :disabled="!props.canMutate"
@@ -93,12 +90,12 @@
                 +10s
             </button>
         </div>
-        <fieldset class="flex flex-wrap items-center justify-center gap-2">
+        <fieldset class="control-panel-rates">
             <legend class="sr-only">Playback rate</legend>
             <button
                 v-for="value in RATES"
                 :key="value"
-                class="rounded px-3 py-1 text-sm disabled:opacity-40"
+                class="control-panel-rate"
                 :class="value === props.playbackRate ? 'bg-blue-700 font-semibold' : 'bg-gray-700'"
                 type="button"
                 :aria-label="`rate ${value}`"
@@ -114,3 +111,27 @@
         </p>
     </section>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .control-panel {
+        @apply mx-auto flex w-full max-w-sm flex-col items-center gap-4 rounded border border-gray-700 bg-gray-900 p-4;
+    }
+
+    .control-panel-seek {
+        @apply rounded bg-gray-700 px-4 py-2 text-lg font-semibold disabled:opacity-40;
+    }
+
+    .control-panel-toggle {
+        @apply rounded bg-blue-700 px-6 py-2 text-lg font-semibold disabled:opacity-40;
+    }
+
+    .control-panel-rates {
+        @apply flex flex-wrap items-center justify-center gap-2;
+    }
+
+    .control-panel-rate {
+        @apply rounded px-3 py-1 text-sm disabled:opacity-40;
+    }
+</style>

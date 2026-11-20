@@ -27,18 +27,20 @@ delay on hover or keyboard focus of the wrapping control, and is kept inside the
 </script>
 
 <template>
-    <span
-        ref="rootRef"
-        class="pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 z-50 scale-95 rounded-full bg-skin-surface px-2.5 py-1 text-[13px] whitespace-nowrap text-white opacity-0 skin-surface blur-xs transition-[opacity,scale,filter] delay-0 duration-100 ease-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-hover:delay-[600ms] group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none group-focus-visible:delay-[600ms]"
-        role="tooltip"
-    >
+    <span ref="rootRef" class="skin-tooltip-bubble skin-surface" role="tooltip">
         <span>{{ label }}</span>
-        <span
-            v-if="shortcut !== ''"
-            class="ml-1 inline-block min-w-[1.5em] rounded-[4px] bg-skin-kbd p-[0.1em] text-center text-[11px] leading-tight font-semibold"
-            >{{
-                shortcut
-            }}</span
-        >
+        <span v-if="shortcut !== ''" class="skin-tooltip-kbd">{{ shortcut }}</span>
     </span>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-tooltip-bubble {
+        @apply pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 z-50 scale-95 rounded-full bg-skin-surface px-2.5 py-1 text-[13px] whitespace-nowrap text-white opacity-0 blur-xs transition-[opacity,scale,filter] delay-0 duration-100 ease-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-hover:delay-[600ms] group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none group-focus-visible:delay-[600ms];
+    }
+
+    .skin-tooltip-kbd {
+        @apply ml-1 inline-block min-w-[1.5em] rounded-[4px] bg-skin-kbd p-[0.1em] text-center text-[11px] leading-tight font-semibold;
+    }
+</style>

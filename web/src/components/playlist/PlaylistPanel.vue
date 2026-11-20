@@ -25,6 +25,7 @@ the useLocalShare controller prop.
     import { describePlaylistRow } from '../../composables/playlistMessages';
     import type { LocalShareController } from '../../composables/useLocalShare';
     import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
+    import './PlaylistPanel.css';
     import PlaylistImportInline from './PlaylistImportInline.vue';
 
     const props = defineProps<{
@@ -156,7 +157,7 @@ the useLocalShare controller prop.
             </div>
             <playlist-import-inline v-if="importActive" :controller="props.controller" />
             <div class="row-2">
-                <fieldset class="m-0 flex min-w-0 flex-1 items-center border-0 p-0">
+                <fieldset class="playlist-share-field">
                     <legend class="sr-only">Share local media</legend>
                     <u-button
                         class="min-w-0 flex-1 rounded-r-none"
@@ -219,18 +220,15 @@ the useLocalShare controller prop.
                 {{ restoreMessage }}
             </p>
         </div>
-        <p
-            v-if="resolvingCount > 0"
-            class="flex items-center gap-1.5 text-xs text-muted-foreground"
-        >
+        <p v-if="resolvingCount > 0" class="playlist-resolving">
             <loader-circle-icon class="size-3.5 animate-spin" aria-hidden="true" />
             Resolving {{ resolvingCount }} new URL…
         </p>
-        <ul v-if="props.items.length > 0" class="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+        <ul v-if="props.items.length > 0" class="playlist-list">
             <li
                 v-for="{ item, index } in rows"
                 :key="item.id"
-                class="group relative flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2"
+                class="playlist-row group"
                 :style="[
                     props.canMutate ? { paddingRight: '2.25rem' } : {},
                     canDrag(index) ? { touchAction: 'none' } : {},
@@ -251,16 +249,12 @@ the useLocalShare controller prop.
                         loading="lazy"
                         class="size-full rounded object-cover"
                     >
-                    <div
-                        v-else
-                        class="flex size-full items-center justify-center rounded bg-muted text-muted-foreground"
-                        aria-hidden="true"
-                    >
+                    <div v-else class="playlist-thumb-fallback" aria-hidden="true">
                         <play-icon class="size-4" />
                     </div>
                     <div
                         v-if="index === props.currentIndex"
-                        class="absolute inset-0 flex items-center justify-center rounded bg-black/40"
+                        class="playlist-thumb-playing"
                         aria-hidden="true"
                     >
                         <play-icon class="size-5 text-white" />
@@ -268,31 +262,17 @@ the useLocalShare controller prop.
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                        <span
-                            class="min-w-0 flex-1 cursor-[inherit] text-xs font-bold wrap-break-word text-foreground"
-                            :title="rowLabel(item)"
-                        >
+                        <span class="playlist-row-title" :title="rowLabel(item)">
                             {{ rowLabel(item) }}
                         </span>
-                        <span
-                            v-if="item.isLive"
-                            class="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground"
-                        >
-                            live
-                        </span>
+                        <span v-if="item.isLive" class="playlist-live-badge"> live </span>
                     </div>
-                    <div
-                        v-if="displayUrl(item) !== ''"
-                        class="mt-0.5 flex min-w-0 items-center gap-1"
-                    >
-                        <span
-                            class="min-w-0 flex-1 truncate text-xs text-muted-foreground"
-                            :title="displayUrl(item)"
-                        >
+                    <div v-if="displayUrl(item) !== ''" class="playlist-row-url">
+                        <span class="playlist-row-url-text" :title="displayUrl(item)">
                             {{ shortUrl(item) }}
                         </span>
                         <button
-                            class="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                            class="playlist-copy-button"
                             type="button"
                             aria-label="Copy media URL"
                             :title="copiedId === item.id ? 'Copied' : 'Copy media URL'"
@@ -314,7 +294,7 @@ the useLocalShare controller prop.
                     </p>
                     <p
                         v-else-if="describePlaylistRow(item).statusKind !== 'ready'"
-                        class="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"
+                        class="playlist-row-status"
                     >
                         <loader-circle-icon
                             v-if="describePlaylistRow(item).statusKind === 'resolving'"
@@ -355,7 +335,7 @@ the useLocalShare controller prop.
                 </div>
                 <u-button
                     v-if="props.canMutate && index === props.currentIndex"
-                    class="absolute top-1 right-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    class="playlist-item-action"
                     type="button"
                     color="neutral"
                     variant="subtle"
@@ -369,7 +349,7 @@ the useLocalShare controller prop.
                 </u-button>
                 <u-button
                     v-if="props.canMutate && index !== props.currentIndex"
-                    class="absolute top-1 right-1 size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    class="playlist-item-action"
                     type="button"
                     color="error"
                     variant="ghost"

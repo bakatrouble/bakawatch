@@ -23,16 +23,16 @@
 
 <template>
     <u-app :toaster="{ position: 'bottom-center' }">
-        <div class="flex min-h-screen flex-col app-shell bg-background text-foreground">
+        <div class="app-root app-shell">
             <header v-if="!isRoom" class="border-b border-border">
-                <div class="mx-auto flex h-12 max-w-5xl items-center justify-between px-4">
+                <div class="app-header-inner">
                     <router-link to="/" class="text-sm font-semibold tracking-tight">
                         bakasync
                     </router-link>
                     <nav class="flex items-center gap-1 text-sm" aria-label="account">
                         <button
                             v-if="isLoggedIn"
-                            class="rounded px-2 py-1 text-muted-foreground hover:text-foreground"
+                            class="app-nav-button"
                             type="button"
                             @click="myRooms.show()"
                         >
@@ -40,7 +40,7 @@
                         </button>
                         <button
                             v-if="!isLoggedIn"
-                            class="rounded px-2 py-1 text-muted-foreground hover:text-foreground"
+                            class="app-nav-button"
                             type="button"
                             @click="authModal.openLogin()"
                         >
@@ -48,7 +48,7 @@
                         </button>
                         <button
                             v-if="!isLoggedIn"
-                            class="rounded px-2 py-1 text-muted-foreground hover:text-foreground"
+                            class="app-nav-button"
                             type="button"
                             @click="authModal.openRegister()"
                         >
@@ -61,9 +61,7 @@
                 <router-view />
             </div>
             <footer v-if="!isRoom" class="border-t border-border">
-                <div
-                    class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground"
-                >
+                <div class="app-footer-inner">
                     <p>&copy; 2026 bakasync</p>
                     <nav class="row-3" aria-label="legal">
                         <router-link to="/imprint" class="hover:text-foreground"
@@ -82,3 +80,23 @@
         </div>
     </u-app>
 </template>
+
+<style scoped>
+    @reference "./style.css";
+
+    .app-root {
+        @apply flex min-h-screen flex-col bg-background text-foreground;
+    }
+
+    .app-header-inner {
+        @apply mx-auto flex h-12 max-w-5xl items-center justify-between px-4;
+    }
+
+    .app-nav-button {
+        @apply rounded px-2 py-1 text-muted-foreground hover:text-foreground;
+    }
+
+    .app-footer-inner {
+        @apply mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground;
+    }
+</style>

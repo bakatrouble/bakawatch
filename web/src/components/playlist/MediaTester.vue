@@ -29,13 +29,10 @@
 
 <template>
     <section aria-label="check a media url">
-        <form
-            class="flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg"
-            @submit.prevent="onCheck"
-        >
+        <form class="media-tester-form" @submit.prevent="onCheck">
             <u-input
                 v-model="url"
-                class="min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none"
+                class="media-tester-input"
                 type="url"
                 placeholder="https://…"
                 aria-label="media url"
@@ -58,3 +55,15 @@
         </div>
     </section>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .media-tester-form {
+        @apply flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg;
+    }
+
+    .media-tester-input {
+        @apply min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none;
+    }
+</style>

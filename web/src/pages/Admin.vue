@@ -17,7 +17,7 @@
 </script>
 
 <template>
-    <main class="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-16">
+    <main class="admin-page">
         <section class="pt-16 sm:pt-20">
             <h1 class="text-3xl font-bold tracking-tight">Admin</h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -34,3 +34,11 @@
         <p v-else class="text-sm text-muted-foreground">Loading…</p>
     </main>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .admin-page {
+        @apply mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-16;
+    }
+</style>

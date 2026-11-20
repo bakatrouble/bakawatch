@@ -7,9 +7,7 @@
 </script>
 
 <template>
-    <fieldset
-        class="m-0 flex items-center gap-0.5 self-start rounded-lg border border-border p-0.5"
-    >
+    <fieldset class="room-sidebar-tabs">
         <legend class="sr-only">Sidebar view</legend>
         <u-button
             type="button"
@@ -46,3 +44,11 @@
         </u-button>
     </fieldset>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .room-sidebar-tabs {
+        @apply m-0 flex items-center gap-0.5 self-start rounded-lg border border-border p-0.5;
+    }
+</style>

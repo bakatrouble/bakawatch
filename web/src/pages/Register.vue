@@ -29,12 +29,10 @@ sticks on a dialog route.
 </script>
 
 <template>
-    <main class="mx-auto flex max-w-sm flex-col px-4 pb-16">
+    <main class="register-page">
         <section class="page-hero">
             <h1 class="text-4xl font-bold tracking-tight">Register</h1>
-            <p class="mt-3 max-w-xs text-sm text-balance text-muted-foreground">
-                Create an account to host rooms with a custom slug.
-            </p>
+            <p class="register-tagline">Create an account to host rooms with a custom slug.</p>
         </section>
         <section class="mt-8 panel-card" aria-label="register">
             <register-form @success="onSuccess" />
@@ -45,3 +43,15 @@ sticks on a dialog route.
         </p>
     </main>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .register-page {
+        @apply mx-auto flex max-w-sm flex-col px-4 pb-16;
+    }
+
+    .register-tagline {
+        @apply mt-3 max-w-xs text-sm text-balance text-muted-foreground;
+    }
+</style>

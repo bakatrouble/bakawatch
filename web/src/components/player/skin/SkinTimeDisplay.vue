@@ -74,7 +74,7 @@ mirrors the packaged time element.
         v-else
         ref="rootRef"
         type="button"
-        class="cursor-pointer rounded video-controls-remaining-time-value outline-2 -outline-offset-2 outline-transparent transition-[outline-color,outline-offset] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        class="skin-time-display-toggle video-controls-remaining-time-value"
         :aria-label="showDuration ? 'Show remaining time' : 'Show duration'"
         @click="toggle"
     >
@@ -85,3 +85,11 @@ mirrors the packaged time element.
         }}
     </button>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-time-display-toggle {
+        @apply cursor-pointer rounded outline-2 -outline-offset-2 outline-transparent transition-[outline-color,outline-offset] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+    }
+</style>

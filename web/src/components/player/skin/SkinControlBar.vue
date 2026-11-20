@@ -55,15 +55,11 @@ pill and a top secondary pill.
 <template>
     <div class="contents" @pointermove="emit('poke')">
         <div
-            class="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,var(--color-skin-scrim-gradient-1),var(--color-skin-scrim-gradient-2)_25%,var(--color-skin-scrim-gradient-3)_50%,var(--color-skin-scrim-gradient-4)_75%,transparent)] bg-size-[100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out"
+            class="skin-control-bar-scrim"
             :class="visible && started ? 'opacity-100' : 'invisible opacity-0'"
             aria-hidden="true"
         >
-            <span
-                v-if="narrow"
-                class="absolute inset-x-0 top-0 h-[max(40%,160px)] bg-[linear-gradient(to_bottom_in_oklab,var(--color-skin-scrim-gradient-top-1),var(--color-skin-scrim-gradient-top-2)_25%,var(--color-skin-scrim-gradient-top-3)_50%,var(--color-skin-scrim-gradient-top-4)_75%,transparent)]"
-                aria-hidden="true"
-            />
+            <span v-if="narrow" class="skin-control-bar-top-scrim" aria-hidden="true" />
         </div>
         <div
             class="transition-[filter,opacity,scale,translate] duration-50 ease-out text-shadow-skin-bar"
@@ -133,3 +129,15 @@ pill and a top secondary pill.
         </div>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-control-bar-scrim {
+        @apply pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,var(--color-skin-scrim-gradient-1),var(--color-skin-scrim-gradient-2)_25%,var(--color-skin-scrim-gradient-3)_50%,var(--color-skin-scrim-gradient-4)_75%,transparent)] bg-size-[100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out;
+    }
+
+    .skin-control-bar-top-scrim {
+        @apply absolute inset-x-0 top-0 h-[max(40%,160px)] bg-[linear-gradient(to_bottom_in_oklab,var(--color-skin-scrim-gradient-top-1),var(--color-skin-scrim-gradient-top-2)_25%,var(--color-skin-scrim-gradient-top-3)_50%,var(--color-skin-scrim-gradient-top-4)_75%,transparent)];
+    }
+</style>

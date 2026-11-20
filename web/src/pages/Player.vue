@@ -260,11 +260,14 @@
             @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
             @local-seek-progress="sendPlayback('playback:seek', Math.round($event * 1000), true)"
         />
-        <div
-            v-else-if="connected"
-            class="flex flex-1 items-center justify-center text-sm text-muted-foreground"
-        >
-            Nothing queued yet.
-        </div>
+        <div v-else-if="connected" class="player-empty">Nothing queued yet.</div>
     </main>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .player-empty {
+        @apply flex flex-1 items-center justify-center text-sm text-muted-foreground;
+    }
+</style>

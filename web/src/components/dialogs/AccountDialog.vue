@@ -197,10 +197,7 @@ route.
                     <p class="mt-1 text-muted-foreground">
                         Login methods: {{ session.loginMethods.join(', ') || 'none' }}
                     </p>
-                    <form
-                        class="mt-3 flex max-w-sm flex-col gap-2"
-                        @submit.prevent="onSaveDisplayName"
-                    >
+                    <form class="account-display-form" @submit.prevent="onSaveDisplayName">
                         <label class="field-stack" for="account-display-name">
                             Display name
                             <u-input
@@ -329,3 +326,11 @@ route.
         </template>
     </u-modal>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .account-display-form {
+        @apply mt-3 flex max-w-sm flex-col gap-2;
+    }
+</style>

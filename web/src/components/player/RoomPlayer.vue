@@ -420,7 +420,7 @@ Playback corrections arrive imperatively // through applyActions.
 </script>
 
 <template>
-    <div class="relative size-full min-h-0 overflow-hidden bg-black">
+    <div class="room-player-box">
         <youtube-iframe-player
             v-if="youtubeVideoId !== null"
             ref="youtubePlayer"
@@ -465,11 +465,20 @@ Playback corrections arrive imperatively // through applyActions.
             @stream-change="$emit('stream-change', $event)"
             @caption-change="$emit('caption-change', $event)"
         />
-        <p
-            v-if="props.remoteSeeker"
-            class="absolute top-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-white"
-        >
+        <p v-if="props.remoteSeeker" class="room-player-remote">
             {{ props.remoteSeeker }}
         </p>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .room-player-box {
+        @apply relative size-full min-h-0 overflow-hidden bg-black;
+    }
+
+    .room-player-remote {
+        @apply absolute top-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-white;
+    }
+</style>

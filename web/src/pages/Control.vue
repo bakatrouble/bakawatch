@@ -202,19 +202,14 @@
 </script>
 
 <template>
-    <main class="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-black p-4">
+    <main class="control-page">
         <header class="flex items-center justify-between gap-2">
             <div class="min-w-0">
                 <p class="text-xs text-gray-500">Controlling room</p>
                 <h1 class="truncate text-base font-semibold text-white">{{ roomId }}</h1>
                 <p class="truncate text-xs text-gray-400">{{ currentName }}</p>
             </div>
-            <p
-                v-if="!canMutate"
-                class="shrink-0 rounded bg-gray-700 px-2 py-1 text-xs font-semibold text-gray-200"
-            >
-                View-only
-            </p>
+            <p v-if="!canMutate" class="control-page-viewonly">View-only</p>
         </header>
         <p v-if="error !== ''" class="text-center text-sm text-red-400">{{ error }}</p>
         <p v-if="!connected && error === ''" class="text-center text-sm text-gray-500">
@@ -232,3 +227,15 @@
         />
     </main>
 </template>
+
+<style scoped>
+    @reference "../style.css";
+
+    .control-page {
+        @apply mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-black p-4;
+    }
+
+    .control-page-viewonly {
+        @apply shrink-0 rounded bg-gray-700 px-2 py-1 text-xs font-semibold text-gray-200;
+    }
+</style>

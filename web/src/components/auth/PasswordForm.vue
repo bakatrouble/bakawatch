@@ -74,7 +74,7 @@ set; minimum length from a shared constant.
         <h2 class="text-lg font-semibold">
             {{ props.hasPassword ? 'Change password' : 'Add password' }}
         </h2>
-        <form class="mt-3 flex max-w-sm flex-col gap-3" @submit.prevent="onSubmit">
+        <form class="password-form" @submit.prevent="onSubmit">
             <label v-if="props.hasPassword" class="field-stack text-sm" for="account-current">
                 Current password
                 <u-input
@@ -113,3 +113,11 @@ set; minimum length from a shared constant.
         <p v-if="done !== ''" class="mt-3 text-sm text-green-400">{{ done }}</p>
     </section>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .password-form {
+        @apply mt-3 flex max-w-sm flex-col gap-3;
+    }
+</style>

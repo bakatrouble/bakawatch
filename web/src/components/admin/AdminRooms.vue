@@ -66,11 +66,7 @@ real backend.
         <h2 class="text-lg font-semibold">All rooms</h2>
         <p v-if="error !== ''" class="form-error">{{ error }}</p>
         <ul class="mt-3 space-y-2 text-sm">
-            <li
-                v-for="room in rooms"
-                :key="room.id"
-                class="flex items-center gap-2 rounded-xl border border-border bg-black/40 px-3 py-2"
-            >
+            <li v-for="room in rooms" :key="room.id" class="admin-rooms-row">
                 <span class="flex-1"
                     >{{ room.slug }}
                     ({{ room.participantCount }}
@@ -92,3 +88,11 @@ real backend.
         />
     </section>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .admin-rooms-row {
+        @apply flex items-center gap-2 rounded-xl border border-border bg-black/40 px-3 py-2;
+    }
+</style>

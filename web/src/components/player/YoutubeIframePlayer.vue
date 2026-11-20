@@ -369,13 +369,10 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
 </script>
 
 <template>
-    <div ref="boxRef" class="relative size-full min-h-0 overflow-hidden bg-black">
+    <div ref="boxRef" class="youtube-iframe-box">
         <div ref="mountRef" class="absolute inset-0 [&_iframe]:size-full" />
-        <div class="pointer-events-none absolute inset-0 flex flex-col justify-end">
-            <p
-                v-if="props.remoteSeeker"
-                class="pointer-events-none mx-2 mb-1 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white"
-            >
+        <div class="youtube-iframe-stack">
+            <p v-if="props.remoteSeeker" class="youtube-iframe-remote">
                 {{ props.remoteSeeker }}
             </p>
             <youtube-controls
@@ -405,3 +402,19 @@ so sync logic does not fork; no mouseover/touch handlers (the control bar is the
         </div>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .youtube-iframe-box {
+        @apply relative size-full min-h-0 overflow-hidden bg-black;
+    }
+
+    .youtube-iframe-stack {
+        @apply pointer-events-none absolute inset-0 flex flex-col justify-end;
+    }
+
+    .youtube-iframe-remote {
+        @apply pointer-events-none mx-2 mb-1 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
+    }
+</style>

@@ -137,7 +137,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 <template>
     <div
         ref="rootRef"
-        class="group video-controls-time-slider flex h-8 min-w-18 flex-1 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none"
+        class="skin-time-slider-root group video-controls-time-slider"
         role="slider"
         aria-label="Seek"
         :aria-valuemin="0"
@@ -154,18 +154,15 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
         @blur="focused = false"
     >
         <div class="skin-slider-track">
-            <span class="pointer-events-none absolute inset-0 rounded-full bg-white/20" />
+            <span class="skin-time-slider-rail" />
+            <span class="skin-time-slider-buffered" :style="{ width: `${bufferPercent}%` }" />
             <span
-                class="pointer-events-none absolute inset-y-0 left-0 min-w-1 rounded-full bg-white/20"
-                :style="{ width: `${bufferPercent}%` }"
-            />
-            <span
-                class="pointer-events-none absolute inset-y-0 left-0 min-w-1 rounded-full bg-white"
+                class="skin-time-slider-fill"
                 :style="{ width: `${dragging ? pointerPercent * 100 : fillPercent}%` }"
             />
         </div>
         <span
-            class="absolute top-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none"
+            class="skin-time-slider-thumb"
             :class="
                 dragging
                     ? 'scale-90 opacity-100'
@@ -174,16 +171,16 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             :style="{ left: `${dragging ? pointerPercent * 100 : fillPercent}%` }"
         />
         <span
-            class="pointer-events-none absolute top-1/2 z-1 size-1 -translate-1/2 rounded-full bg-current opacity-0 transition-[opacity,scale] duration-200 ease-out"
+            class="skin-time-slider-pointer"
             :class="pointing && !dragging ? 'scale-100 opacity-100' : 'scale-50'"
             :style="{ left: `${pointerPercent * 100}%` }"
         />
         <span
-            class="pointer-events-none absolute bottom-full left-0 z-20 mb-px h-4 w-full"
+            class="skin-time-slider-preview-zone"
             :class="pointing || dragging ? 'opacity-100' : 'opacity-0'"
         >
             <span
-                class="absolute bottom-[19px] -translate-x-1/2 whitespace-nowrap tabular-nums"
+                class="skin-time-slider-preview-label"
                 :style="{ left: `${pointerPercent * 100}%` }"
                 >{{
                     formatTime(pointerTime, duration)
@@ -192,3 +189,39 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
         </span>
     </div>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-time-slider-root {
+        @apply flex h-8 min-w-18 flex-1 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none;
+    }
+
+    .skin-time-slider-rail {
+        @apply pointer-events-none absolute inset-0 rounded-full bg-white/20;
+    }
+
+    .skin-time-slider-buffered {
+        @apply pointer-events-none absolute inset-y-0 left-0 min-w-1 rounded-full bg-white/20;
+    }
+
+    .skin-time-slider-fill {
+        @apply pointer-events-none absolute inset-y-0 left-0 min-w-1 rounded-full bg-white;
+    }
+
+    .skin-time-slider-thumb {
+        @apply absolute top-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
+    }
+
+    .skin-time-slider-pointer {
+        @apply pointer-events-none absolute top-1/2 z-1 size-1 -translate-1/2 rounded-full bg-current opacity-0 transition-[opacity,scale] duration-200 ease-out;
+    }
+
+    .skin-time-slider-preview-zone {
+        @apply pointer-events-none absolute bottom-full left-0 z-20 mb-px h-4 w-full;
+    }
+
+    .skin-time-slider-preview-label {
+        @apply absolute bottom-[19px] -translate-x-1/2 whitespace-nowrap tabular-nums;
+    }
+</style>

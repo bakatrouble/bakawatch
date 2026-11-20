@@ -68,7 +68,7 @@ state visibility, Tailwind styled.
             ref="rootRef"
             type="button"
             :aria-label="ended ? 'Replay' : paused ? 'Play' : 'Pause'"
-            class="grid shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 p-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
+            class="skin-play-button"
             :class="
                 center
                     ? [
@@ -111,3 +111,11 @@ state visibility, Tailwind styled.
         />
     </span>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-play-button {
+        @apply grid shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 p-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
+    }
+</style>

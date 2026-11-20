@@ -154,7 +154,7 @@ volume popover behaviour and styling.
         <button
             type="button"
             :aria-label="muted ? 'Unmute' : 'Mute'"
-            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
+            class="skin-volume-control-button skin-ctrl-btn"
             @click="onMuteClick"
         >
             <skin-icon
@@ -174,16 +174,16 @@ volume popover behaviour and styling.
             />
         </button>
         <span
-            class="absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-skin-surface text-white skin-surface transition-[opacity,scale] duration-150 ease-out"
+            class="skin-volume-control-popover skin-surface"
             :class="
                 popoverOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
             "
             @pointerenter="scheduleOpen"
             @pointerleave="scheduleClose"
         >
-            <span class="flex flex-col items-center px-0 py-3">
+            <span class="skin-volume-control-column">
                 <span
-                    class="relative flex h-18 w-8 min-w-0 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none"
+                    class="skin-volume-control-slider"
                     role="slider"
                     aria-label="Volume"
                     :aria-valuemin="0"
@@ -196,16 +196,14 @@ volume popover behaviour and styling.
                     @keydown="onSliderKeyDown"
                 >
                     <span class="skin-volume-track">
+                        <span class="skin-volume-control-rail" />
                         <span
-                            class="pointer-events-none absolute inset-0 rounded-full bg-white/20"
-                        />
-                        <span
-                            class="pointer-events-none absolute inset-x-0 bottom-0 min-h-1 rounded-full bg-white"
+                            class="skin-volume-control-fill"
                             :style="{ height: `${(muted ? 0 : volume) * 100}%` }"
                         />
                     </span>
                     <span
-                        class="absolute top-1/2 left-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none"
+                        class="skin-volume-control-thumb"
                         :style="{ top: `${(1 - (muted ? 0 : volume)) * 100}%` }"
                     />
                 </span>
@@ -213,3 +211,35 @@ volume popover behaviour and styling.
         </span>
     </span>
 </template>
+
+<style scoped>
+    @reference "../../../style.css";
+
+    .skin-volume-control-button {
+        @apply cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
+    }
+
+    .skin-volume-control-popover {
+        @apply absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-skin-surface text-white transition-[opacity,scale] duration-150 ease-out;
+    }
+
+    .skin-volume-control-column {
+        @apply flex flex-col items-center px-0 py-3;
+    }
+
+    .skin-volume-control-slider {
+        @apply relative flex h-18 w-8 min-w-0 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none;
+    }
+
+    .skin-volume-control-rail {
+        @apply pointer-events-none absolute inset-0 rounded-full bg-white/20;
+    }
+
+    .skin-volume-control-fill {
+        @apply pointer-events-none absolute inset-x-0 bottom-0 min-h-1 rounded-full bg-white;
+    }
+
+    .skin-volume-control-thumb {
+        @apply absolute top-1/2 left-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
+    }
+</style>

@@ -1,7 +1,5 @@
 <template>
-    <footer
-        class="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
-    >
+    <footer class="room-footer">
         <p>&copy; 2026 bakasync</p>
         <nav class="row-3" aria-label="legal">
             <router-link to="/imprint" class="hover:text-foreground">Imprint</router-link>
@@ -10,3 +8,11 @@
         </nav>
     </footer>
 </template>
+
+<style scoped>
+    @reference "../../style.css";
+
+    .room-footer {
+        @apply flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground;
+    }
+</style>
