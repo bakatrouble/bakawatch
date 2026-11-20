@@ -14,6 +14,8 @@ export interface PresenceUser {
     error: string | null;
     role: string | null;
     isSelf: boolean;
+    // Server clock (ms) of the viewer's last presence update; null when not sent.
+    updatedAt: number | null;
 }
 
 export type ParticipantInfo = Map<string, { name: string; role: string | null }>;
@@ -72,7 +74,8 @@ export function readParticipants(frame: WireMessage): ParticipantInfo {
 
 // presence:batch entries also carry the heartbeat error text (server
 // presence_entry); the local contract predates it, so read it defensively.
-type BatchEntry = PresenceEntry & { error?: unknown };
+// The server also sends updatedAt (ms, server clock) per entry; the generated type omits it.
+type BatchEntry = PresenceEntry & { error?: unknown; updatedAt?: number };
 
 function entryError(entry: PresenceEntry): string | null {
     const error = (entry as BatchEntry).error;
@@ -87,7 +90,7 @@ function entryPositionMs(entry: PresenceEntry): number {
 // rides along for the badge; a missing position stays NaN and renders as
 // "--:--" via formatMs.
 export function buildPresenceUsers(
-    entries: PresenceEntry[],
+    entries: BatchEntry[],
     info: ParticipantInfo,
     selfUid: string | null,
 ): PresenceUser[] {
@@ -102,6 +105,7 @@ export function buildPresenceUsers(
             error: entryError(entry),
             role: detail?.role ?? null,
             isSelf: selfUid !== null && entry.userId === selfUid,
+            updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : null,
         };
     });
 }

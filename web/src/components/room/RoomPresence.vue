@@ -4,9 +4,41 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
 <script setup lang="ts">
     import { CircleAlertIcon, LoaderCircleIcon, PauseIcon, PlayIcon, UsersIcon } from '@lucide/vue';
     import UTooltip from '@nuxt/ui/components/Tooltip.vue';
+    import { useIntervalFn } from '@vueuse/core';
+    import { computed, ref } from 'vue';
     import type { PresenceUser } from '../../composables/useRoomFeed';
+    import { serverNowEstimateMs } from '../../player/server-clock';
 
     const props = defineProps<{ users: PresenceUser[] }>();
+
+    // A viewer whose last update is older than STALE_MS is dimmed; older than HIDE_MS it is
+    // dropped from the list (a frozen background tab stops sending its heartbeat).
+    const STALE_MS = 10_000;
+    const HIDE_MS = 60_000;
+    const nowMs = ref(Date.now());
+    useIntervalFn(() => {
+        nowMs.value = Date.now();
+    }, 1000);
+
+    // Age of a viewer's last update on the server clock, in ms; null when not known.
+    function ageMs(user: PresenceUser): number | null {
+        if (user.updatedAt === null) {
+            return null;
+        }
+        return serverNowEstimateMs(nowMs.value) - user.updatedAt;
+    }
+
+    const shown = computed(() =>
+        props.users.filter((user) => {
+            const age = ageMs(user);
+            return age === null || age <= HIDE_MS;
+        }),
+    );
+
+    function isStale(user: PresenceUser): boolean {
+        const age = ageMs(user);
+        return age !== null && age > STALE_MS;
+    }
 
     // A missing position renders as "--:--", never "NaN:NaN".
     function formatMs(ms: number): string {
@@ -69,13 +101,13 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
 
 <template>
     <section class="room-presence" aria-label="Viewers">
-        <p class="room-presence-total" :aria-label="`${props.users.length} viewers`">
+        <p class="room-presence-total" :aria-label="`${shown.length} viewers`">
             <users-icon class="size-3.5" aria-hidden="true" />
-            {{ props.users.length }}
+            {{ shown.length }}
         </p>
-        <ul v-if="props.users.length > 0" class="room-presence-list">
+        <ul v-if="shown.length > 0" class="room-presence-list">
             <u-tooltip
-                v-for="user in props.users"
+                v-for="user in shown"
                 :key="user.userId"
                 :text="tooltipText(user)"
                 :delay-duration="0"
@@ -85,7 +117,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                     arrow: 'fill-white',
                 }"
             >
-                <li class="room-presence-user">
+                <li class="room-presence-user" :class="isStale(user) ? 'opacity-50' : ''">
                     <span
                         class="room-presence-role"
                         :class="roleClass(user.role)"
