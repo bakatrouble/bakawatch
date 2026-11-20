@@ -102,6 +102,8 @@ Playback corrections arrive imperatively // through applyActions.
     // Until this time, remote seek actions are held back: the room has not yet
     // seen the user's final seek position, so an older room position must not win.
     let seekGuardUntil = 0;
+    // Set when a remote seek is applied, cleared by the `seeked` it causes.
+    let remoteSeekPending = false;
     let seekEndTimer: number | null = null;
 
     const SEEK_PREVIEW_THROTTLE_MS = 200;
@@ -150,8 +152,11 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onSeeked(): void {
-        // Only the final position of a seek is reported; a seek in progress is not.
-        if (!isSuppressed()) {
+        // Only the final position of a viewer's own seek is reported. A seek
+        // applied from the room is marked when it is applied and is not reported.
+        if (remoteSeekPending) {
+            remoteSeekPending = false;
+        } else {
             seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
             emit('local-seek', readTimeSec());
         }
@@ -286,6 +291,12 @@ Playback corrections arrive imperatively // through applyActions.
                 } else if (action.kind === 'pause') {
                     handle.pause();
                 } else if (action.kind === 'seek') {
+                    // A remote seek that will really move the playhead: its `seeked`
+                    // must not be reported back as the viewer's own seek.
+                    const media = mediaElementOf(handle);
+                    if (media && Math.abs(media.currentTime - action.targetSec) > 0.05) {
+                        remoteSeekPending = true;
+                    }
                     handle.seek(action.targetSec);
                 } else {
                     handle.setPlaybackRate(action.rate);
