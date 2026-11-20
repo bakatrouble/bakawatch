@@ -19,19 +19,19 @@ use governor::{
 
 use crate::ratelimit::keys::RoomUser;
 
-/// `seek:preview`: 48 cells per 24 s (PLAN §2.7).
-pub const SEEK_PREVIEW_CELLS: u32 = 48;
+/// `seek:preview`: 480 cells per 24 s (10x) (PLAN §2.7).
+pub const SEEK_PREVIEW_CELLS: u32 = 480;
 /// `seek:preview` replenishment period: 24 s / 48.
-pub const SEEK_PREVIEW_PERIOD: Duration = Duration::from_millis(500);
-/// `playback:seek`: 60 cells, one per 100 ms (sustained 10 per second).
+pub const SEEK_PREVIEW_PERIOD: Duration = Duration::from_millis(50);
+/// `playback:seek`: 600 cells, one per 10 ms (sustained 100 per second, 10x).
 /// A scrub sends throttled in-progress seeks (one per 250 ms, ~4/s) plus one
 /// final seek on release, so a continuous 10 s scrub is ~41 messages: inside
 /// the 60-cell burst, and the 10/s refill outruns the client's ~4/s drain.
 /// Keep in step with the client's SEEK_PROGRESS_THROTTLE_MS in
 /// web/src/components/player/RoomPlayer.vue.
-pub const PLAYBACK_SEEK_CELLS: u32 = 60;
-/// `playback:seek` replenishment period: 1 cell per 100 ms (sustained 10/s).
-pub const PLAYBACK_SEEK_PERIOD: Duration = Duration::from_millis(100);
+pub const PLAYBACK_SEEK_CELLS: u32 = 600;
+/// `playback:seek` replenishment period: 1 cell per 10 ms (sustained 100/s).
+pub const PLAYBACK_SEEK_PERIOD: Duration = Duration::from_millis(10);
 /// `participant:update`: 30 cells per 15 s (PLAN §2.7).
 pub const PARTICIPANT_UPDATE_CELLS: u32 = 30;
 /// `participant:update` replenishment period: 15 s / 30.
@@ -59,7 +59,7 @@ fn quota(cells: u32, period: Duration) -> Quota {
 /// WS message kinds with a per-`(room, user)` bucket (PLAN §2.7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WsMessageKind {
-    /// `seek:preview`: 48 per 24 s.
+    /// `seek:preview`: 480 per 24 s.
     SeekPreview,
     /// `playback:seek`: 60 per 6 s (10 per second sustained).
     PlaybackSeek,

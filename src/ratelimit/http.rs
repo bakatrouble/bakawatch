@@ -15,13 +15,13 @@ use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder, key_extract
 use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
 
 /// Sustained rate for `GET/HEAD /api/media/proxy/[token]`, per client IP.
-pub const PROXY_IP_PER_MINUTE: u32 = 240;
+pub const PROXY_IP_PER_MINUTE: u32 = 2400;
 /// Burst for the proxy per-IP limit (one minute of quota).
-pub const PROXY_IP_BURST: u32 = 240;
+pub const PROXY_IP_BURST: u32 = 2400;
 /// Sustained rate for the proxy route, per token.
-pub const PROXY_TOKEN_PER_MINUTE: u32 = 120;
+pub const PROXY_TOKEN_PER_MINUTE: u32 = 1200;
 /// Burst for the proxy per-token limit (one minute of quota).
-pub const PROXY_TOKEN_BURST: u32 = 120;
+pub const PROXY_TOKEN_BURST: u32 = 1200;
 /// Sustained rate for `POST /api/media/check`, per client IP.
 pub const MEDIA_CHECK_PER_MINUTE: u32 = 10;
 /// Burst for the media-check limit (one minute of quota).
@@ -64,7 +64,7 @@ where
     config.finish().map(GovernorLayer::new)
 }
 
-/// Proxy per-IP limit: 240/min (PLAN §2.7).
+/// Proxy per-IP limit: 2400/min (10x PLAN §2.7 240/min) (PLAN §2.7).
 pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     keyed_limit(
         PROXY_IP_PER_MINUTE,
@@ -74,7 +74,7 @@ pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     .expect("proxy IP constants are nonzero")
 }
 
-/// Proxy per-token limit: 120/min (PLAN §2.7).
+/// Proxy per-token limit: 1200/min (10x) (PLAN §2.7).
 pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
     keyed_limit(
         PROXY_TOKEN_PER_MINUTE,

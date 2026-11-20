@@ -1,6 +1,6 @@
 //! `GET`/`HEAD /api/media/local/{id}` (L01, PLAN §2.2): capability-gated range
 //! reads over cached 256 KiB blocks (`private, max-age=15`), with provider
-//! fallback (504), 200/206/416, per-IP 240/min + per-viewer 120/min layers.
+//! fallback (504), 200/206/416, per-IP 2400/min + per-viewer 1200/min (10x) layers.
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
@@ -24,9 +24,9 @@ use crate::ws::{Fanout, FanoutEvent, WsState};
 /// Timeout for one provider block read (504 on expiry).
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Sustained per-viewer rate and burst (mirrors the proxy per-token 120/min).
-pub const LOCAL_VIEWER_PER_MINUTE: u32 = 120;
-pub const LOCAL_VIEWER_BURST: u32 = 120;
+/// Sustained per-viewer rate and burst (mirrors the proxy per-token 1200/min).
+pub const LOCAL_VIEWER_PER_MINUTE: u32 = 1200;
+pub const LOCAL_VIEWER_BURST: u32 = 1200;
 
 /// Shared range-route state over [`LocalStore`]; tests inject [`MemoryLocalStore`](crate::media::local::MemoryLocalStore).
 #[derive(Clone, Debug)]
@@ -376,7 +376,7 @@ where
     .await
 }
 
-/// Route for `GET`/`HEAD /api/media/local/{id}`: per-IP 240/min + per-viewer 120/min.
+/// Route for `GET`/`HEAD /api/media/local/{id}`: per-IP 2400/min + per-viewer 1200/min (10x).
 pub fn router<S>(state: LocalRangeState<S>) -> axum::Router
 where
     S: LocalStore + Clone + Send + Sync + 'static,
