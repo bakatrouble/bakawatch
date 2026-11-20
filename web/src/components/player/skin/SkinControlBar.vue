@@ -88,7 +88,7 @@ pill and a top secondary pill.
                 <skin-play-button />
                 <skin-volume-control class="ml-px" />
                 <div
-                    class="flex flex-1 items-center gap-2.5"
+                    class="relative flex flex-1 items-center gap-2.5"
                     :class="[
                         narrow ? 'px-2' : 'px-3',
                         lt200
