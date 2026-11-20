@@ -175,10 +175,10 @@ Playback corrections arrive imperatively // through applyActions.
             return;
         }
         scrubSeekPending = false;
-        if (!isSuppressed()) {
-            seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
-            emit('local-seek', readTimeSec());
-        }
+        // Not gated by the remote lockout: remote seeks are marked when applied, so
+        // this is always the viewer's own seek and must reach the room.
+        seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+        emit('local-seek', readTimeSec());
     });
 
     function onSeeking(): void {
