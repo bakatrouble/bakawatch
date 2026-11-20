@@ -154,7 +154,7 @@ volume popover behaviour and styling.
         <button
             type="button"
             :aria-label="muted ? 'Unmute' : 'Mute'"
-            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
+            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
             @click="onMuteClick"
         >
             <skin-icon
@@ -174,7 +174,7 @@ volume popover behaviour and styling.
             />
         </button>
         <span
-            class="absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#ffffff1a] text-white skin-surface transition-[opacity,scale] duration-150 ease-out"
+            class="absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-skin-surface text-white skin-surface transition-[opacity,scale] duration-150 ease-out"
             :class="
                 popoverOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
             "
@@ -205,7 +205,7 @@ volume popover behaviour and styling.
                         />
                     </span>
                     <span
-                        class="absolute top-1/2 left-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000059,0_1px_2px_-1px_#00000059] transition-[opacity,height,width,scale] duration-100 ease-out select-none"
+                        class="absolute top-1/2 left-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none"
                         :style="{ top: `${(1 - (muted ? 0 : volume)) * 100}%` }"
                     />
                 </span>

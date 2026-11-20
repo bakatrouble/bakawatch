@@ -165,7 +165,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             />
         </div>
         <span
-            class="absolute top-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000059,0_1px_2px_-1px_#00000059] transition-[opacity,height,width,scale] duration-100 ease-out select-none"
+            class="absolute top-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none"
             :class="
                 dragging
                     ? 'scale-90 opacity-100'

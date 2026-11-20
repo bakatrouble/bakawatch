@@ -180,7 +180,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
 <template>
     <div
         ref="rootRef"
-        class="relative isolate video-skin size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:border-[#0000001a]"
+        class="relative isolate video-skin size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:border-skin-edge"
         data-theme="default"
         data-preset="video"
         :data-controls-visible="visible || undefined"

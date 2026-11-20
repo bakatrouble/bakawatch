@@ -72,10 +72,10 @@ state visibility, Tailwind styled.
             :class="
                 center
                     ? [
-                          'h-auto w-auto rounded-full bg-white text-black hover:bg-[#d9d9d9]',
+                          'h-auto w-auto rounded-full bg-white text-black hover:bg-skin-hover-solid',
                           compact ? 'p-3' : 'p-4',
                       ]
-                    : 'h-9 w-9 bg-transparent text-inherit outline-2 outline-transparent -outline-offset-2 hover:bg-[#ffffff1a] hover:text-current'
+                    : 'h-9 w-9 bg-transparent text-inherit outline-2 outline-transparent -outline-offset-2 hover:bg-skin-surface-hover hover:text-current'
             "
             @click="onClick"
         >

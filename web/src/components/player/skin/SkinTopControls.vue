@@ -121,7 +121,7 @@ button, mirroring the packaged buttons.
                 class="skin-ctrl-btn bg-transparent text-inherit"
                 :class="
                     castSupported
-                        ? 'cursor-pointer hover:bg-[#ffffff1a] hover:text-current'
+                        ? 'cursor-pointer hover:bg-skin-surface-hover hover:text-current'
                         : 'cursor-not-allowed opacity-50'
                 "
                 @click="promptCast"
@@ -143,7 +143,7 @@ button, mirroring the packaged buttons.
             <button
                 type="button"
                 :aria-label="isPip ? 'Exit picture-in-picture' : 'Enter picture-in-picture'"
-                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
+                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
                 @click="togglePip"
             >
                 <skin-icon
@@ -166,7 +166,7 @@ button, mirroring the packaged buttons.
             <button
                 type="button"
                 :aria-label="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'"
-                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
+                class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
                 @click="emit('toggle-fullscreen')"
             >
                 <skin-icon

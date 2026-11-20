@@ -57,7 +57,7 @@ captions button availability.
         <button
             type="button"
             :aria-label="active ? 'Disable captions' : 'Enable captions'"
-            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-[#ffffff1a] hover:text-current"
+            class="skin-ctrl-btn cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current"
             @click="toggleSubtitlesAction(store)"
         >
             <skin-icon

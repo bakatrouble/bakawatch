@@ -108,11 +108,11 @@ overlays; the spinner uses the shared spin animation.
             aria-label="Loading"
         >
             <span
-                class="grid size-16 place-items-center rounded-full bg-[rgb(0,0,0,0.35)] backdrop-blur-sm"
+                class="grid size-16 place-items-center rounded-full bg-skin-scrim backdrop-blur-sm"
             >
                 <skin-icon
                     name="spinner"
-                    class="block size-4.5 animate-spin text-white drop-shadow-[0_1px_0_#00000026]"
+                    class="block size-4.5 animate-spin text-white drop-shadow-skin-spinner"
                 />
             </span>
         </div>
@@ -125,7 +125,7 @@ overlays; the spinner uses the shared spin animation.
         >
             <div class="absolute inset-0 bg-black/60 backdrop-blur-lg backdrop-saturate-125" />
             <div
-                class="relative w-[calc(100%-24px)] max-w-72 rounded-[28px] bg-[#ffffff1a] p-6 text-white skin-surface"
+                class="relative w-[calc(100%-24px)] max-w-72 rounded-[28px] bg-skin-surface p-6 text-white skin-surface"
             >
                 <div>
                     <p class="text-[15px] font-semibold">{{ errorTitle }}</p>

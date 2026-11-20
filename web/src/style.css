@@ -50,6 +50,42 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Player skin tokens (SYNC-177): every custom skin colour lives here and is
+   used through named classes (bg-skin-surface, border-skin-edge, ...). */
+@theme {
+    --color-skin-surface: #ffffff1a;
+    --color-skin-surface-hover: #ffffff1a;
+    --color-skin-surface-focus: #ffffff1a;
+    --color-skin-kbd: #ffffff26;
+    --color-skin-scrim: rgb(0,0,0,0.35);
+    --color-skin-scrim-soft: rgb(0,0,0,0.25);
+    --color-skin-edge: #0000001a;
+    --color-skin-shadow: #00000026;
+    --color-skin-shadow-strong: #00000059;
+    --color-skin-ring: #ffffff0d;
+    --color-skin-divider-highlight: #ffffff13;
+    --color-skin-hover-solid: #d9d9d9;
+    --color-skin-icon-shadow: rgb(0 0 0 / 0.15);
+    --color-skin-scrim-gradient-1: oklch(from #000 l c h / 0.6);
+    --color-skin-scrim-gradient-2: oklch(from #000 l c h / 0.507);
+    --color-skin-scrim-gradient-3: oklch(from #000 l c h / 0.3);
+    --color-skin-scrim-gradient-4: oklch(from #000 l c h / 0.093);
+    --color-skin-scrim-gradient-top-1: oklch(from #000 l c h / 0.55);
+    --color-skin-scrim-gradient-top-2: oklch(from #000 l c h / 0.4647);
+    --color-skin-scrim-gradient-top-3: oklch(from #000 l c h / 0.275);
+    --color-skin-scrim-gradient-top-4: oklch(from #000 l c h / 0.0853);
+
+    --shadow-skin-surface: 0 0 0 1px var(--color-skin-edge), 0 1px 3px 0 var(--color-skin-shadow), 0 1px 2px -1px var(--color-skin-shadow);
+    --shadow-skin-popover: 0 0 0 1px var(--color-skin-edge), 0 1px 3px 0 var(--color-skin-shadow), 0 1px 2px -1px var(--color-skin-shadow), inset 0 1px 0 0 var(--color-skin-surface), inset 0 0 0 1px var(--color-skin-ring);
+    --shadow-skin-knob: 0 0 0 1px var(--color-skin-edge), 0 1px 3px 0 var(--color-skin-shadow-strong), 0 1px 2px -1px var(--color-skin-shadow-strong);
+    --shadow-skin-divider: 0 1px 0 0 var(--color-skin-divider-highlight);
+
+    --drop-shadow-skin-icon: 0 1px 0 var(--color-skin-icon-shadow);
+    --drop-shadow-skin-spinner: 0 1px 0 var(--color-skin-shadow);
+
+    --text-shadow-skin-bar: 0 1px 0 var(--color-skin-shadow);
+}
+
 :root {
     --background: oklch(0.165 0.028 276);
     --foreground: oklch(0.93 0.012 270);
@@ -148,19 +184,19 @@
 }
 
 @utility skin-btn-icon {
-    @apply col-start-1 row-start-1 block size-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150;
+    @apply col-start-1 row-start-1 block size-4.5 drop-shadow-skin-icon transition-[opacity,scale] duration-150;
 }
 
 @utility skin-play-icon {
-    @apply col-start-1 row-start-1 block drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out;
+    @apply col-start-1 row-start-1 block drop-shadow-skin-icon transition-[opacity,scale] duration-150 ease-out;
 }
 
 @utility skin-menu-item {
-    @apply flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+    @apply flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
 }
 
 @utility skin-menu-icon {
-    @apply block shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)];
+    @apply block shrink-0 drop-shadow-skin-icon;
 }
 
 @utility skin-menu-hint {
@@ -176,7 +212,7 @@
 }
 
 @utility skin-surface {
-    @apply shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026] backdrop-blur-lg backdrop-saturate-125;
+    @apply shadow-skin-surface backdrop-blur-lg backdrop-saturate-125;
 }
 
 /* Selector hooks with no styles of their own. Each absorbs one declaration
@@ -208,7 +244,7 @@
 }
 
 @utility video-controls {
-    @apply min-[1280px]:[.video-skin:fullscreen_&]:zoom-[1.25] min-[1536px]:[.video-skin:fullscreen_&]:zoom-[1.5] min-[1920px]:[.video-skin:fullscreen_&]:zoom-[1.75];
+    @apply xl:[.video-skin:fullscreen_&]:zoom-[1.25] 2xl:[.video-skin:fullscreen_&]:zoom-[1.5] min-[1920px]:[.video-skin:fullscreen_&]:zoom-[1.75];
 }
 
 @utility video-controls-current-time-value {

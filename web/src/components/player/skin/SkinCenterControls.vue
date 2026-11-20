@@ -93,13 +93,13 @@ visibility rules.
                 v-if="coarse"
                 type="button"
                 aria-label="Seek backward 10 seconds"
-                class="pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-[rgb(0,0,0,0.35)] p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
+                class="pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
                 @click="seekBackward"
             >
                 <span class="relative grid">
                     <skin-icon
                         name="seek"
-                        class="block size-4.5 -scale-x-100 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                        class="block size-4.5 -scale-x-100 drop-shadow-skin-icon"
                     />
                     <span
                         class="absolute -bottom-0.75 -left-px text-[9px] font-medium tracking-tighter tabular-nums"
@@ -116,14 +116,11 @@ visibility rules.
                 v-if="coarse"
                 type="button"
                 aria-label="Seek forward 10 seconds"
-                class="pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-[rgb(0,0,0,0.35)] p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
+                class="pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97"
                 @click="seekForward"
             >
                 <span class="relative grid">
-                    <skin-icon
-                        name="seek"
-                        class="block size-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
-                    />
+                    <skin-icon name="seek" class="block size-4.5 drop-shadow-skin-icon" />
                     <span
                         class="absolute -right-px bottom-[-3px] text-[9px] font-medium tracking-tighter tabular-nums"
                         >10</span
