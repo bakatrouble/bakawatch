@@ -118,7 +118,10 @@ shown.
                         <span class="text-sm text-white">Text colour</span>
                         <u-popover
                             :portal="portal"
-                            :ui="{ content: 'subtitle-style-light bg-card text-card-foreground' }"
+                            :ui="{
+                                content:
+                                    'subtitle-style-light select-none bg-card text-card-foreground',
+                            }"
                         >
                             <u-button
                                 color="neutral"
@@ -144,7 +147,10 @@ shown.
                         <span class="text-sm text-white">Background</span>
                         <u-popover
                             :portal="portal"
-                            :ui="{ content: 'subtitle-style-light bg-card text-card-foreground' }"
+                            :ui="{
+                                content:
+                                    'subtitle-style-light select-none bg-card text-card-foreground',
+                            }"
                         >
                             <u-button
                                 color="neutral"
