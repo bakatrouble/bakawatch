@@ -13,15 +13,18 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, RoomBackend, WsState};
-use super::{InboundEnvelope, SocketState, send_values};
+use super::{InboundEnvelope, SocketState, decode_envelope, send_values};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::{presence_batch_event, s2c::presence_entries};
 use crate::realtime::playback::control_event;
 use crate::realtime::presence::{
-    apply_participant_update, apply_seek_preview, apply_viewer_preferences,
+    PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
 use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
+use crate::ws_schema::c2s_media::{
+    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+};
 
 /// Resolve the target room: explicit `roomId`, else the socket's joined room.
 fn resolve_room(sock: &SocketState, envelope: &InboundEnvelope) -> Option<String> {
@@ -59,20 +62,27 @@ pub(super) async fn handle_participant_update(
     };
     let actor = actor(sock);
     let now = now_ms();
-    let payload = envelope.payload();
+    // Decode through the `ws_schema` struct after the room lookup so
+    // `room_not_found` keeps its old precedence over `invalid_payload`.
     let broadcast = |room_state: &crate::realtime::state::RoomState| {
         state.fanout().publish(FanoutEvent::room(
             &room,
             presence_batch_event(&room, presence_entries(room_state)),
         ));
     };
+    // The router dispatched on the envelope type, so the struct decode only
+    // validates the shape of the inline fields.
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
                 return nack(out_tx, "room_not_found").await;
             };
-            if apply_participant_update(room_state, &actor, &payload, now).is_err() {
+            let msg: ParticipantUpdateMessage = match decode_envelope(envelope) {
+                Ok(msg) => msg,
+                Err(_) => return nack(out_tx, "invalid_payload").await,
+            };
+            if apply_participant_update(room_state, &actor, &msg, now).is_err() {
                 return nack(out_tx, "invalid_payload").await;
             }
             broadcast(room_state);
@@ -81,7 +91,9 @@ pub(super) async fn handle_participant_update(
         }
         RoomBackend::Live(store) => {
             let updated = room_state_update(store, &room, |room_state| {
-                apply_participant_update(room_state, &actor, &payload, now)
+                let msg: ParticipantUpdateMessage =
+                    decode_envelope(envelope).map_err(|_| PresenceError::InvalidPayload)?;
+                apply_participant_update(room_state, &actor, &msg, now)
             })
             .await;
             match updated {
@@ -111,14 +123,17 @@ pub(super) async fn handle_seek_preview(
     };
     let actor = actor(sock);
     let now = now_ms();
-    let payload = envelope.payload();
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
                 return nack(out_tx, "room_not_found").await;
             };
-            if apply_seek_preview(room_state, &actor, &payload, now).is_err() {
+            let msg: SeekPreviewMessage = match decode_envelope(envelope) {
+                Ok(msg) => msg,
+                Err(_) => return nack(out_tx, "invalid_payload").await,
+            };
+            if apply_seek_preview(room_state, &actor, &msg, now).is_err() {
                 return nack(out_tx, "invalid_payload").await;
             }
             let event = control_event(room_state, now);
@@ -128,7 +143,9 @@ pub(super) async fn handle_seek_preview(
         }
         RoomBackend::Live(store) => {
             let updated = room_state_update(store, &room, |room_state| {
-                apply_seek_preview(room_state, &actor, &payload, now)
+                let msg: SeekPreviewMessage =
+                    decode_envelope(envelope).map_err(|_| PresenceError::InvalidPayload)?;
+                apply_seek_preview(room_state, &actor, &msg, now)
             })
             .await;
             match updated {
@@ -160,14 +177,17 @@ pub(super) async fn handle_viewer_preferences(
     };
     let actor = actor(sock);
     let now = now_ms();
-    let payload = envelope.payload();
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
                 return nack(out_tx, "room_not_found").await;
             };
-            if apply_viewer_preferences(room_state, &actor, &payload, now).is_err() {
+            let msg: ViewerMediaPreferencesMessage = match decode_envelope(envelope) {
+                Ok(msg) => msg,
+                Err(_) => return nack(out_tx, "invalid_payload").await,
+            };
+            if apply_viewer_preferences(room_state, &actor, &msg, now).is_err() {
                 return nack(out_tx, "invalid_payload").await;
             }
             guard.commit_fake_write(&room);
@@ -175,7 +195,9 @@ pub(super) async fn handle_viewer_preferences(
         }
         RoomBackend::Live(store) => {
             let updated = room_state_update(store, &room, |room_state| {
-                apply_viewer_preferences(room_state, &actor, &payload, now)
+                let msg: ViewerMediaPreferencesMessage =
+                    decode_envelope(envelope).map_err(|_| PresenceError::InvalidPayload)?;
+                apply_viewer_preferences(room_state, &actor, &msg, now)
             })
             .await;
             match updated {

@@ -47,6 +47,16 @@ fn publish_payload(parent: &str, duration: f64, variants: Vec<Value>) -> Value {
     })
 }
 
+/// Decode the flat envelope through the C2S struct, then validate — the
+/// same path the transport handler takes.
+fn decode_publish(
+    payload: &Value,
+) -> Result<bakasync::media::local::AbrPublish, bakasync::media::local::AbrPublishError> {
+    let msg: bakasync::ws_schema::AbrPublishMessage =
+        serde_json::from_value(payload.clone()).expect("envelope shape");
+    parse_abr_publish(&msg)
+}
+
 fn abr_info() -> AbrInfo {
     AbrInfo {
         status: "ready".to_owned(),
@@ -59,6 +69,7 @@ fn abr_info() -> AbrInfo {
                 label: "720p".to_owned(),
                 mime_type: Some("video/mp4".to_owned()),
                 size_bytes: Some(30_000_000),
+                size_alias: None,
                 name: "v720.mp4".to_owned(),
             },
             AbrVariant {
@@ -68,6 +79,7 @@ fn abr_info() -> AbrInfo {
                 label: "480p".to_owned(),
                 mime_type: Some("video/mp4".to_owned()),
                 size_bytes: Some(15_000_000),
+                size_alias: None,
                 name: "v480.mp4".to_owned(),
             },
         ],

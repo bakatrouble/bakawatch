@@ -12,6 +12,7 @@
 use serde_json::{Value, json};
 
 use super::actionlog::append_with_limit;
+use super::playback_decode::PlaybackCommand;
 use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
 use crate::ws_schema::s2c::{RoomControlMessage, RoomControlPayload, RoomPlaybackPayload};
 
@@ -72,62 +73,6 @@ impl PlaybackOp {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaybackError {
     InvalidPayload,
-}
-
-fn required_number(payload: &Value, field: &str) -> Result<f64, PlaybackError> {
-    payload
-        .get(field)
-        .and_then(Value::as_f64)
-        .filter(|v| v.is_finite())
-        .ok_or(PlaybackError::InvalidPayload)
-}
-
-fn optional_number(payload: &Value, field: &str) -> Result<Option<f64>, PlaybackError> {
-    match payload.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(v) => v
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .map(Some)
-            .ok_or(PlaybackError::InvalidPayload),
-    }
-}
-
-/// Play/pause `currentTimeMs`: optional, advisory, `0..=1 day`.
-pub fn parse_current_time_ms(payload: &Value) -> Result<Option<f64>, PlaybackError> {
-    let current = optional_number(payload, "currentTimeMs")?;
-    if current.is_some_and(|v| v < 0.0 || v > MAX_POSITION_MS) {
-        return Err(PlaybackError::InvalidPayload);
-    }
-    Ok(current)
-}
-
-/// Seek `targetMs`: required, `0..=1 day`. Duration clamping is in [`apply_seek`].
-pub fn parse_target_ms(payload: &Value) -> Result<f64, PlaybackError> {
-    let target = required_number(payload, "targetMs")?;
-    if target < 0.0 || target > MAX_POSITION_MS {
-        return Err(PlaybackError::InvalidPayload);
-    }
-    Ok(target)
-}
-
-/// `playbackRate`: required, `0.25..=3.0`.
-pub fn parse_rate(payload: &Value) -> Result<f64, PlaybackError> {
-    let rate = required_number(payload, "playbackRate")?;
-    if rate < MIN_PLAYBACK_RATE || rate > MAX_PLAYBACK_RATE {
-        return Err(PlaybackError::InvalidPayload);
-    }
-    Ok(rate)
-}
-
-/// Loop `mode`: `off` / `once` / `always`.
-pub fn parse_loop_mode(payload: &Value) -> Result<LoopMode, PlaybackError> {
-    match payload.get("mode") {
-        Some(value) => {
-            serde_json::from_value(value.clone()).map_err(|_| PlaybackError::InvalidPayload)
-        }
-        None => Err(PlaybackError::InvalidPayload),
-    }
 }
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
@@ -366,43 +311,31 @@ pub fn apply_loop_playlist(
     set_loop(state, false, mode, actor, now_ms, limit);
 }
 
-/// Parse `payload` for `op` and apply it. `Err` means nack `invalid_payload`.
-pub fn apply_op(
+/// Apply one decoded playback command. Infallible: [`decode_command`]
+/// validated the shape and the ranges, so this only mutates.
+pub fn apply_command(
     state: &mut RoomState,
-    op: PlaybackOp,
-    payload: &Value,
+    cmd: &PlaybackCommand,
     actor: &str,
     now_ms: i64,
     limit: u32,
-) -> Result<(), PlaybackError> {
-    match op {
-        PlaybackOp::Play => {
-            apply_play(state, parse_current_time_ms(payload)?, actor, now_ms, limit)
+) {
+    match cmd {
+        PlaybackCommand::Play(msg) => apply_play(state, msg.current_time_ms, actor, now_ms, limit),
+        PlaybackCommand::Pause(msg) => {
+            apply_pause(state, msg.current_time_ms, actor, now_ms, limit)
         }
-        PlaybackOp::Pause => {
-            apply_pause(state, parse_current_time_ms(payload)?, actor, now_ms, limit)
-        }
-        PlaybackOp::Seek => {
+        PlaybackCommand::Seek(msg) => {
             // `inProgress: true` marks a scrub report from the player (not logged).
-            let log_entry = payload.get("inProgress").and_then(Value::as_bool) != Some(true);
-            apply_seek_logged(
-                state,
-                parse_target_ms(payload)?,
-                actor,
-                now_ms,
-                limit,
-                log_entry,
-            );
+            let log_entry = msg.in_progress != Some(true);
+            apply_seek_logged(state, msg.target_ms, actor, now_ms, limit, log_entry);
         }
-        PlaybackOp::Rate => apply_rate(state, parse_rate(payload)?, actor, now_ms, limit),
-        PlaybackOp::LoopVideo => {
-            apply_loop_video(state, parse_loop_mode(payload)?, actor, now_ms, limit)
-        }
-        PlaybackOp::LoopPlaylist => {
-            apply_loop_playlist(state, parse_loop_mode(payload)?, actor, now_ms, limit);
+        PlaybackCommand::Rate(msg) => apply_rate(state, msg.playback_rate, actor, now_ms, limit),
+        PlaybackCommand::LoopVideo(msg) => apply_loop_video(state, msg.mode, actor, now_ms, limit),
+        PlaybackCommand::LoopPlaylist(msg) => {
+            apply_loop_playlist(state, msg.mode, actor, now_ms, limit);
         }
     }
-    Ok(())
 }
 
 /// `room:control` after a playback mutation (`PLAN.md` §2.3): generation,

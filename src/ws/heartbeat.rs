@@ -11,6 +11,8 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::ws_schema::s2c_notices::{SessionClockMessage, SessionClockPayload};
+
 /// Default interval between server pings.
 pub const PING_INTERVAL: Duration = Duration::from_secs(20);
 /// Default time without a pong before the socket is dropped.
@@ -47,11 +49,21 @@ pub fn now_ms() -> u64 {
 /// Follows the shared envelope shape `{type, payload}`; `requestId` is absent
 /// because the clock is server-initiated.
 pub fn clock_message(server_now_ms: u64, rtt_ms: u64) -> String {
-    serde_json::json!({
-        "type": "session:clock",
-        "payload": { "serverNowMs": server_now_ms, "rttMs": rtt_ms },
+    serde_json::to_value(SessionClockMessage {
+        msg_type: "session:clock".to_owned(),
+        payload: SessionClockPayload {
+            server_now_ms,
+            rtt_ms,
+        },
     })
-    .to_string()
+    .map(|value| value.to_string())
+    .unwrap_or_else(|_| {
+        serde_json::json!({
+            "type": "session:clock",
+            "payload": { "serverNowMs": server_now_ms, "rttMs": rtt_ms },
+        })
+        .to_string()
+    })
 }
 
 #[cfg(test)]

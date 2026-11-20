@@ -661,7 +661,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         parentLocalMediaId:
           type: string
           description: Parent local media id the renditions belong to.
@@ -671,7 +673,8 @@ components:
           description: Parent duration in seconds.
         variants:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/AbrVariant"
           description: Rendition objects (`localMediaId`, `height`, …), 1–8 entries.
       required:
       - type
@@ -682,6 +685,98 @@ components:
         ABR rendition-set publish for a parent file (L03).
 
         1–8 renditions; the sender must own the parent meta. Success fans out `room:snapshot` and replies S2C `local-media:ready` for the parent.
+    AbrVariant:
+      type: object
+      properties:
+        localMediaId:
+          type: string
+          description: Rendition file's own `media:local:{id}`.
+        height:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+          description: Height in px (width estimated 16:9, see module docs).
+        bandwidth:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Bits per second (1..=[`MAX_BANDWIDTH_BPS`]).
+        label:
+          type: string
+          description: Display label (≤64 chars).
+        mimeType:
+          type:
+          - string
+          - "null"
+        sizeBytes:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]).
+        size:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: >-
+            Alias for `sizeBytes` the old client sends; `sizeBytes` wins when both are
+            present. Never serialized by the server (C2S only).
+        name:
+          type: string
+          description: Display name.
+      required:
+      - localMediaId
+      - height
+      - bandwidth
+      description: One ABR rendition, as published by the provider browser.
+    ActionLogSnapshotEntry:
+      type: object
+      properties:
+        at:
+          type: integer
+          format: int64
+        roomId:
+          type: string
+        actorUserId:
+          type:
+          - string
+          - "null"
+        actorUsername:
+          type:
+          - string
+          - "null"
+        action:
+          type: string
+        payload: {}
+        error:
+          type:
+          - string
+          - "null"
+      required:
+      - at
+      - roomId
+      - action
+      description: |-
+        `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+
+        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+    AddedItemView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: Preview entry id (`entry-{index}`).
+        itemId:
+          type: string
+          description: New playlist item id.
+      required:
+      - entryId
+      - itemId
+      description: "One imported entry: the preview id plus the new playlist item id."
     AdmissionChangedMessage:
       type: object
       properties:
@@ -693,6 +788,7 @@ components:
           type: string
           description: Room the event belongs to.
         payload:
+          $ref: "#/components/schemas/AdmissionChangedPayload"
           description: "Public admission view: versions, flags, default role, revision."
       required:
       - type
@@ -702,6 +798,60 @@ components:
         Admission public view changed (password or default role).
 
         Carries the post-change `admissionVersion`; never the password hash/salt. Fanned out alongside `room:snapshot` after security mutations.
+    AdmissionChangedPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the event belongs to.
+        admissionVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Post-change admission version.
+        joinPasswordEnabled:
+          type: boolean
+          description: Whether a join password is set.
+        joinPasswordUpdatedAt:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: When the password was last changed, null when never.
+        defaultJoinRole:
+          $ref: "#/components/schemas/Role"
+          description: Default role for newly joined users.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Structure revision that moved.
+      required:
+      - roomId
+      - admissionVersion
+      - joinPasswordEnabled
+      - defaultJoinRole
+      - structuralRevision
+      description: "`room:admission:changed` payload: the public admission view after the change (never the password hash/salt)."
+    AdvanceReason:
+      type: string
+      enum:
+      - skip
+      - ended
+      description: "Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode."
+    EntryIssueView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: Preview entry id (or the unknown id the client sent).
+        reason:
+          type: string
+          description: "`unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason."
+      required:
+      - entryId
+      - reason
+      description: "One entry that was not added: preview id plus the reason."
     ImportResultMessage:
       type: object
       properties:
@@ -711,15 +861,18 @@ components:
           const: playlist:import:result
         added:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/AddedItemView"
           description: Entries that became playlist items, in request order.
         skipped:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/EntryIssueView"
           description: Entries not added without an error.
         failed:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/EntryIssueView"
           description: Entries not added because of an error.
       required:
       - type
@@ -829,7 +982,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         localMediaId:
           type: string
           description: Provider's local media id.
@@ -845,6 +1000,15 @@ components:
           format: int64
           minimum: 0
           description: File size in bytes (`size` is accepted as an alias on the wire).
+        size:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: >-
+            Alias for `sizeBytes` the old client sends; `sizeBytes` wins when both are
+            present. Never serialized by the server (C2S only).
         contentType:
           type:
           - string
@@ -875,10 +1039,14 @@ components:
         localMediaId:
           type: string
           description: Parent local media id the ABR record was stored on.
+        ready:
+          type: boolean
+          description: "Always `true`: the stored ABR record is ready."
       required:
       - type
       - roomId
       - localMediaId
+      - ready
       description: |-
         ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).
 
@@ -904,7 +1072,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         localMediaId:
           type: string
           description: Media the P2P session bootstraps.
@@ -912,6 +1082,7 @@ components:
           type: string
           description: Receiving participant (must be in the same room).
         signal:
+          $ref: "#/components/schemas/SignalBody"
           description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
       required:
       - type
@@ -939,6 +1110,7 @@ components:
           type: string
           description: Signaling sender.
         signal:
+          $ref: "#/components/schemas/SignalBody"
           description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
       required:
       - type
@@ -950,6 +1122,37 @@ components:
         Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
 
         Rebuilt from the validated C2S fields with the sender as `fromUserId`; unknown C2S fields are stripped. Delivered to the target user's sockets only — never fanned out to the room.
+    LoopMode:
+      type: string
+      enum:
+      - "off"
+      - once
+      - always
+      default: "off"
+      description: "Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`."
+    Participant:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        username:
+          type:
+          - string
+          - "null"
+        avatarStyle:
+          type:
+          - string
+          - "null"
+        connectedAt:
+          type: integer
+          format: int64
+          description: Join time in unix millis; decides prune succession order (§2.4).
+      required:
+      - role
+      - connectedAt
+      allOf:
+      - $ref: "#/components/schemas/PresenceFields"
+      description: One entry in the room's `participants` map (keyed by user id).
     ParticipantRoleUpdateMessage:
       type: object
       properties:
@@ -971,7 +1174,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         userId:
           type:
           - string
@@ -979,7 +1184,7 @@ components:
           description: User whose role changes.
         role:
           anyOf:
-          - $ref: "#/components/schemas/RoomRole"
+          - $ref: "#/components/schemas/Role"
           - type: "null"
           description: New role for the user.
       required:
@@ -1009,7 +1214,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         paused:
           type:
           - boolean
@@ -1024,7 +1231,9 @@ components:
           type:
           - string
           - "null"
-          description: Sender's playback error; `null`/`""` clears it.
+          description: >-
+            Sender's playback error; `null`/`""` clears it. Absent means no change;
+            explicit `null` clears — the nesting tells them apart, like the old field patch did.
         currentTimeMs:
           type:
           - number
@@ -1052,9 +1261,9 @@ components:
           type: integer
           format: int64
         videoLoop:
-          $ref: "#/components/schemas/bakasync.realtime.state.LoopMode"
+          $ref: "#/components/schemas/LoopMode"
         playlistLoop:
-          $ref: "#/components/schemas/bakasync.realtime.state.LoopMode"
+          $ref: "#/components/schemas/LoopMode"
         seekPreview:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
@@ -1089,9 +1298,11 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         mode:
-          $ref: "#/components/schemas/bakasync.ws_schema.c2s_playback.LoopMode"
+          $ref: "#/components/schemas/LoopMode"
           description: "Loop mode: `off` / `once` / `always`."
       required:
       - type
@@ -1118,9 +1329,11 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         mode:
-          $ref: "#/components/schemas/bakasync.ws_schema.c2s_playback.LoopMode"
+          $ref: "#/components/schemas/LoopMode"
           description: "Loop mode: `off` / `once` / `always`."
       required:
       - type
@@ -1147,7 +1360,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         currentTimeMs:
           type:
           - number
@@ -1178,7 +1393,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         currentTimeMs:
           type:
           - number
@@ -1209,7 +1426,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         playbackRate:
           type: number
           format: double
@@ -1239,7 +1458,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         targetMs:
           type: number
           format: double
@@ -1248,7 +1469,7 @@ components:
           type:
           - boolean
           - "null"
-          description: "`true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once."
+          description: "`true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent, like the old handler."
       required:
       - type
       - targetMs
@@ -1274,7 +1495,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         localMediaId:
           type: string
           description: Provider's local media id (uuid).
@@ -1326,7 +1549,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         url:
           type: string
           description: Remote media URL (SSRF-gated, room limit enforced).
@@ -1360,13 +1585,15 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Id of the item expected to be current.
         reason:
-          type: string
-          description: "`skip` or `ended`."
+          $ref: "#/components/schemas/AdvanceReason"
+          description: "`skip` or `ended`. Serde enforces the spelling; anything else nacks `invalid_payload` like the old `reason` read did."
       required:
       - type
       - itemId
@@ -1396,7 +1623,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         previewId:
           type: string
           description: Preview id from `playlist:preview:result`.
@@ -1413,6 +1642,29 @@ components:
         Import preview entries into the playlist (T24).
 
         Answers `playlist:import:result` on the sender's socket and fans out `room:snapshot`. Missing previews nack `preview_not_found`; cross-room or cross-caller use nacks `unauthorized`.
+    PlaylistItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sourceKind:
+          type: string
+        playbackMode:
+          type: string
+        sourceUrl:
+          type: string
+        playableUrl:
+          type: string
+        ingestStatus:
+          type: string
+      required:
+      - id
+      additionalProperties: {}
+      description: >-
+        One playlist entry. Core fields from §2.4; anything future milestones add rides
+        along in `extra`.
     PlaylistItemDurationMessage:
       type: object
       properties:
@@ -1434,7 +1686,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id the duration belongs to.
@@ -1481,7 +1735,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id the error belongs to.
@@ -1514,7 +1770,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id to retitle.
@@ -1547,7 +1805,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         url:
           type: string
           description: Playlist URL to enumerate.
@@ -1579,7 +1839,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id to remove.
@@ -1608,7 +1870,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id to rename.
@@ -1641,7 +1905,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         from:
           type: integer
           format: int64
@@ -1678,7 +1944,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id to reset.
@@ -1707,15 +1975,19 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         index:
           type: integer
           format: int64
           minimum: 0
-          description: 0-based playlist position.
+          description: >-
+            0-based playlist position. The select op is rejected with `selection_locked`
+            without reading the position, so an absent index defaults (the old handler never
+            touched the payload either).
       required:
       - type
-      - index
       description: |-
         Point `currentIndex` at `index` (bounds-checked).
 
@@ -1794,6 +2066,66 @@ components:
       - currentTimeMs
       - updatedAt
       description: "One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders."
+    PresenceFields:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        loading:
+          type: boolean
+        error:
+          type:
+          - string
+          - "null"
+        currentTimeMs:
+          type: number
+          format: double
+        updatedAt:
+          type: integer
+          format: int64
+        preferences:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ViewerMediaPreference"
+      description: "Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged."
+    PreviewEntryView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: "Stable within the preview: `entry-{index}`."
+        index:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based position in the (possibly truncated) preview.
+        title:
+          type: string
+          description: Entry title.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Duration in seconds, when known.
+        isLive:
+          type: boolean
+          description: "Always false: flat entries carry no live flag."
+        duplicate:
+          type: boolean
+          description: Same canonical URL already in the room playlist or repeated inside this preview.
+        unavailable:
+          type:
+          - string
+          - "null"
+          description: Unavailability reason; absent when the entry can be imported.
+      required:
+      - entryId
+      - index
+      - title
+      - isLive
+      - duplicate
+      description: "S2C view of one stored preview entry (no stored URL): matches [`crate::realtime::playlist_preview::PreviewEntry::view`]."
     PreviewResultMessage:
       type: object
       properties:
@@ -1809,7 +2141,8 @@ components:
           description: True when enumeration was cut at the import cap.
         entries:
           type: array
-          items: {}
+          items:
+            $ref: "#/components/schemas/PreviewEntryView"
           description: "`{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?}` entries."
       required:
       - type
@@ -1820,6 +2153,14 @@ components:
         Stored preview enumeration for one `playlist:preview` (T23).
 
         Answers the sender's socket only. Entries render without the stored URL; `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`.
+    Role:
+      type: string
+      enum:
+      - owner
+      - moderator
+      - guest
+      default: guest
+      description: "Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only."
     RoomControlMessage:
       type: object
       properties:
@@ -1869,9 +2210,11 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         role:
-          $ref: "#/components/schemas/RoomRole"
+          $ref: "#/components/schemas/Role"
           description: Default role for newly joined users (`moderator` or `guest`).
       required:
       - type
@@ -1901,12 +2244,17 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         confirm:
           type:
           - string
           - "null"
-          description: Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.
+          description: >-
+            Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A
+            wrongly typed value reads as absent (then mismatches), like the old `confirm` read
+            did.
       required:
       - type
       description: |-
@@ -1924,6 +2272,7 @@ components:
           type: string
           description: Deleted room id.
         payload:
+          $ref: "#/components/schemas/RoomDeletedPayload"
           description: "`{roomId}` echo."
       required:
       - type
@@ -1933,6 +2282,15 @@ components:
         The room is gone (T25).
 
         Fanned out to every socket in the room; the transport then closes member sockets, so clients display this and stop sending.
+    RoomDeletedPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Deleted room id.
+      required:
+      - roomId
+      description: "`room:deleted` payload: the deleted room id."
     RoomDisplayNameSetMessage:
       type: object
       properties:
@@ -1954,7 +2312,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         displayName:
           type:
           - string
@@ -1974,14 +2334,36 @@ components:
           description: Message name, fixed to `room:error`.
           const: room:error
         payload:
-          description: "`{code, message?, retryAfterMs?, roomId?}`."
+          $ref: "#/components/schemas/RoomErrorPayload"
+          description: "`{code, reason?, retryAfterMs?}`."
       required:
       - type
       - payload
       description: |-
         Server-to-client room error (PLAN §2.3).
 
-        Codes include `invalid_payload`, `unauthorized`, `rate_limited`, `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`, `confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`, `playlist_limit`, `ssrf_blocked`, `resolve_failed`, `cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on `rate_limited` only.
+        Codes include `invalid_payload`, `unauthorized`, `rate_limited`, `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`, `confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`, `playlist_limit`, `ssrf_blocked`, `resolve_failed`, `cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on `rate_limited` only; `reason` carries the resolver/preview detail.
+    RoomErrorPayload:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Error code (`invalid_payload`, `rate_limited`, …).
+        reason:
+          type:
+          - string
+          - "null"
+          description: Failure reason for resolver/preview failures.
+        retryAfterMs:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: Retry delay (ms); rides along on `rate_limited` only.
+      required:
+      - code
+      description: "`room:error` payload: the error code plus the optional detail the failing path carries — `reason` for resolver/preview failures, `retryAfterMs` for `rate_limited` only. Matches [`crate::realtime::dispatch::router::error_event`] and the preview failure events."
     RoomJoinMessage:
       type: object
       properties:
@@ -2003,7 +2385,10 @@ components:
           type:
           - string
           - "null"
-          description: Room slug being joined (or claimed); blank means create with a slug.
+          description: >-
+            Room slug being joined (or claimed); blank means create with a slug. A wrongly
+            typed value reads as absent (the flow rejects it with the same code the old
+            strict parse did).
         userId:
           type:
           - string
@@ -2052,6 +2437,7 @@ components:
           description: Message name, fixed to `room:join:rejected`.
           const: room:join:rejected
         payload:
+          $ref: "#/components/schemas/RoomJoinRejectedPayload"
           description: "`{reason, roomId}` — `roomId` is null when no room was resolved."
       required:
       - type
@@ -2060,6 +2446,20 @@ components:
         Join rejection (PLAN §2.3 plus the §2.8 addition).
 
         Reasons: `password_required`, `invalid_password`, `create_forbidden`, `slug_taken`, `slug_invalid`, `custom_slug_requires_login`, `rate_limited`, `identity_mismatch`.
+    RoomJoinRejectedPayload:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Reject reason (`password_required`, `slug_taken`, …).
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id, null when no room was resolved.
+      required:
+      - reason
+      description: "`room:join:rejected` payload: the reject reason plus the room id (null when no room was resolved)."
     RoomPasswordClearMessage:
       type: object
       properties:
@@ -2081,7 +2481,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
       required:
       - type
       description: |-
@@ -2109,7 +2511,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         password:
           type: string
           description: New join password; empty is rejected with `invalid_payload`.
@@ -2151,13 +2555,27 @@ components:
       - updatedAt
       - serverWallNowMs
       description: "`room:control` payload from the playback-mutation emitter."
-    RoomRole:
-      type: string
-      enum:
-      - owner
-      - moderator
-      - guest
-      description: Room role gating mutations (PLAN §2.4).
+    RoomSecurityPublic:
+      type: object
+      properties:
+        joinPasswordEnabled:
+          type: boolean
+        joinPasswordUpdatedAt:
+          type:
+          - integer
+          - "null"
+          format: int64
+        admissionVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        defaultJoinRole:
+          $ref: "#/components/schemas/Role"
+      required:
+      - joinPasswordEnabled
+      - admissionVersion
+      - defaultJoinRole
+      description: "The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included."
     RoomSlugSetMessage:
       type: object
       properties:
@@ -2179,7 +2597,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         slug:
           type: string
           description: New custom slug for the room.
@@ -2201,6 +2621,7 @@ components:
           type: string
           description: Room the snapshot belongs to.
         payload:
+          $ref: "#/components/schemas/RoomSnapshotPayload"
           description: "Full room projection: playlist, playback, participants, action log."
       required:
       - type
@@ -2210,6 +2631,89 @@ components:
         Room structure snapshot (PLAN §2.3).
 
         The payload carries the public security view (never hash/salt) and the action log newest-first. Emitted on join and after every mutation.
+    RoomSnapshotPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the snapshot belongs to.
+        ownerId:
+          type: string
+          description: Persisted owner id.
+        displayName:
+          type:
+          - string
+          - "null"
+          description: Display name, null when unset (falls back to the slug).
+        playlist:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+          description: Playlist items in order.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        participants:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Participant"
+          description: Participants keyed by user id.
+        actionLog:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionLogSnapshotEntry"
+          description: Action log, newest first.
+        roomSecurity:
+          $ref: "#/components/schemas/RoomSecurityPublic"
+          description: Public security view (never hash/salt).
+        youtubeIframe:
+          type: boolean
+          description: Effective YouTube IFrame value (room override over server default).
+        youtubeIframeOverride:
+          type:
+          - boolean
+          - "null"
+          description: Per-room override, null when unset.
+        permanent:
+          type: boolean
+          description: Custom-slug rooms are permanent; random-slug rooms are swept.
+        updatedAt:
+          type: integer
+          format: int64
+          description: Server clock (ms) of the room's last update.
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Room generation.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Structure revision that moved.
+      required:
+      - roomId
+      - ownerId
+      - playlist
+      - currentIndex
+      - playback
+      - participants
+      - actionLog
+      - roomSecurity
+      - youtubeIframe
+      - permanent
+      - updatedAt
+      - generation
+      - structuralRevision
+      description: |-
+        `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
+
+        Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
     RoomStateMessage:
       type: object
       properties:
@@ -2221,6 +2725,7 @@ components:
           type: string
           description: Room the snapshot belongs to.
         payload:
+          $ref: "#/components/schemas/RoomSnapshotPayload"
           description: Full room projection, same shape as `room:snapshot`.
       required:
       - type
@@ -2276,7 +2781,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         enabled:
           type:
           - boolean
@@ -2328,20 +2835,24 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         targetMs:
           type:
           - number
           - "null"
           format: double
-          description: Probe target in ms.
+          description: >-
+            Probe target in ms. Required when `active` is true; ignored when `active` is
+            false (any shape reads as absent there, like the old handler which never validated
+            the clearing path).
         active:
-          type:
-          - boolean
-          - "null"
-          description: "`true` sets the preview, `false` clears it."
+          type: boolean
+          description: "`true` sets the preview, `false` clears it. Required: a missing or wrongly typed flag nacks `invalid_payload`."
       required:
       - type
+      - active
       description: |-
         Live seek indicator while the seek bar is dragged (`targetMs` plus `active`; `active: false` clears the preview).
 
@@ -2357,6 +2868,7 @@ components:
           type: string
           description: Room the capabilities belong to.
         payload:
+          $ref: "#/components/schemas/SessionCapabilitiesPayload"
           description: "`{roomId, userId, role, canMutate, viewerToken?}`."
       required:
       - type
@@ -2366,6 +2878,32 @@ components:
         Per-user capabilities for the joined user.
 
         Minted on join (with `viewerToken` for local-file rooms) and re-minted on `viewer:remint`. `canMutate` is false for guests.
+    SessionCapabilitiesPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the capabilities belong to.
+        userId:
+          type: string
+          description: Joined user id.
+        role:
+          $ref: "#/components/schemas/Role"
+          description: Room role of the user.
+        canMutate:
+          type: boolean
+          description: Whether the user may mutate (false for guests).
+        viewerToken:
+          type:
+          - string
+          - "null"
+          description: Range-route capability, present for local-file rooms only.
+      required:
+      - roomId
+      - userId
+      - role
+      - canMutate
+      description: "`session:capabilities` payload for the joined user. `viewerToken` rides along only for local-file rooms (absent otherwise)."
     SessionClockMessage:
       type: object
       properties:
@@ -2374,6 +2912,7 @@ components:
           description: Message name, fixed to `session:clock`.
           const: session:clock
         payload:
+          $ref: "#/components/schemas/SessionClockPayload"
           description: "`{serverNowMs, rttMs}`."
       required:
       - type
@@ -2382,6 +2921,23 @@ components:
         Server clock report (heartbeat).
 
         One per client pong, carrying `serverNowMs` and `rttMs`; the client applies the NTP-style correction. Never carries `requestId`.
+    SessionClockPayload:
+      type: object
+      properties:
+        serverNowMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Server wall clock (ms).
+        rttMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Round-trip time (ms) of the pong.
+      required:
+      - serverNowMs
+      - rttMs
+      description: "`session:clock` payload (heartbeat): the server wall clock plus the round-trip time of the pong."
     SessionKind:
       type: string
       enum:
@@ -2390,7 +2946,62 @@ components:
       - control
       - embed
       default: room
-      description: Which surface a socket joined as (PLAN §2.3 `room:join`).
+      description: Session kind from `room:join` (§2.3). Defaults to `room`.
+    SignalBody:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/SignalType"
+          description: "Signal kind: `offer`, `answer`, `ice`, or `hangup`."
+        sdp:
+          type:
+          - string
+          - "null"
+          description: SDP blob, at most 256 KiB.
+        candidate:
+          type:
+          - string
+          - "null"
+          description: ICE candidate, at most 8 KiB.
+        sdpMid:
+          type:
+          - string
+          - "null"
+          description: ICE media id, at most 64 chars.
+        sdpMLineIndex:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: >-
+            ICE media index, 0–64. The wire name keeps the legacy `MLine` capitalization,
+            which is not standard camelCase.
+      required:
+      - type
+      description: "P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding."
+    SignalType:
+      type: string
+      enum:
+      - offer
+      - answer
+      - ice
+      - hangup
+      description: "The four signal kinds (`schemas.ts`: offer | answer | ice | hangup)."
+    ViewerMediaPreference:
+      type: object
+      properties:
+        streamId:
+          type:
+          - string
+          - "null"
+        textTrackId:
+          type:
+          - string
+          - "null"
+        updatedAt:
+          type: integer
+          format: int64
+      description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
     ViewerMediaPreferencesMessage:
       type: object
       properties:
@@ -2412,7 +3023,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type:
           - string
@@ -2422,12 +3035,16 @@ components:
           type:
           - string
           - "null"
-          description: Rendition choice; `null` clears it.
+          description: >-
+            Rendition choice; `null` clears it. Absent means no change; explicit `null`
+            clears — the nesting tells them apart, like the old patch did.
         textTrackId:
           type:
           - string
           - "null"
-          description: Caption-track choice (`null` disables captions explicitly).
+          description: >-
+            Caption-track choice (`null` disables captions explicitly). Absent means no
+            change; explicit `null` clears.
       required:
       - type
       description: |-
@@ -2455,7 +3072,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
       required:
       - type
       description: |-
@@ -2483,7 +3102,9 @@ components:
           type:
           - string
           - "null"
-          description: Room id; falls back to the socket's joined room when absent.
+          description: >-
+            Room id; falls back to the socket's joined room when absent. A wrongly typed
+            value reads as absent (the room lookup ignores it), like the old field reads did.
         localMediaId:
           type: string
           description: Media the P2P session bootstraps.
@@ -2491,6 +3112,7 @@ components:
           type: string
           description: Receiving participant (must be in the same room).
         signal:
+          $ref: "#/components/schemas/SignalBody"
           description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
       required:
       - type
@@ -2501,18 +3123,3 @@ components:
         P2P WebRTC signal, legacy bare name (L02, C2S only).
 
         Accepted like the canonical name; the S2C echo always uses the canonical `local-media:webrtc:signal` name.
-    bakasync.realtime.state.LoopMode:
-      type: string
-      enum:
-      - "off"
-      - once
-      - always
-      default: "off"
-      description: "Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`."
-    bakasync.ws_schema.c2s_playback.LoopMode:
-      type: string
-      enum:
-      - "off"
-      - once
-      - always
-      description: Loop scope mode. Wire strings match the old app's `loopModeSchema`.

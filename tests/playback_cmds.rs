@@ -5,16 +5,38 @@
 //! generation, stamps the clock, and appends an action-log entry. The guest
 //! gate itself is covered in `dispatch::router`'s unit tests (T10 runs before
 //! any of this code).
+//!
+//! Commands run through the typed path: [`decode_command`] validates the
+//! flat envelope through the `ws_schema` struct, [`apply_command`] mutates.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use bakasync::realtime::{
-    LoopMode, OwnerKind, PlaybackError, PlaybackOp, PlaylistItem, RoomState, apply_op,
-    create_room_state, playback_control_event as control_event,
+    LoopMode, OwnerKind, PlaybackCommand, PlaybackError, RoomState, apply_command,
+    create_room_state, decode_command, playback_control_event as control_event,
 };
 
 fn rig() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1000)
+}
+
+/// Decode a fields-only payload as the flat envelope for `msg_type`, then
+/// apply it. `Err` is the `invalid_payload` the transport would nack.
+fn run(
+    state: &mut RoomState,
+    msg_type: &str,
+    fields: Value,
+    actor: &str,
+    now: i64,
+) -> Result<(), PlaybackError> {
+    let mut envelope = fields;
+    envelope
+        .as_object_mut()
+        .expect("fields object")
+        .insert("type".to_owned(), Value::String(msg_type.to_owned()));
+    let cmd: PlaybackCommand = decode_command(msg_type, &envelope)?;
+    apply_command(state, &cmd, actor, now, 500);
+    Ok(())
 }
 
 #[test]
@@ -24,13 +46,12 @@ fn pause_freezes_projected_playhead_and_logs() {
     s.playback.timeline_anchor_ms = 1000;
     s.playback.server_now_ms = 4000;
     s.playback.playback_rate = 2.0;
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::Pause,
-        &json!({"currentTimeMs": 1234}),
+        "playback:pause",
+        json!({"currentTimeMs": 1234}),
         "owner-1",
         5000,
-        500,
     )
     .expect("pause");
     assert!(s.playback.paused);
@@ -54,13 +75,12 @@ fn pause_freezes_projected_playhead_and_logs() {
 #[test]
 fn play_unpauses_without_trusting_client_time() {
     let mut s = rig();
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::Play,
-        &json!({"currentTimeMs": 99_999}),
+        "playback:play",
+        json!({"currentTimeMs": 99_999}),
         "owner-1",
         2000,
-        500,
     )
     .expect("play");
     assert!(!s.playback.paused);
@@ -72,20 +92,19 @@ fn play_unpauses_without_trusting_client_time() {
 #[test]
 fn seek_clamps_to_item_duration_and_advances_clock() {
     let mut s = rig();
-    s.playlist.push(PlaylistItem {
+    s.playlist.push(bakasync::realtime::PlaylistItem {
         id: "item-1".to_owned(),
         extra: [("durationSeconds".to_owned(), json!(60.0))]
             .into_iter()
             .collect(),
         ..Default::default()
     });
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::Seek,
-        &json!({"targetMs": 120_000}),
+        "playback:seek",
+        json!({"targetMs": 120_000}),
         "owner-1",
         3000,
-        500,
     )
     .expect("seek");
     assert_eq!(s.playback.timeline_anchor_ms, 60_000);
@@ -100,13 +119,12 @@ fn seek_clamps_to_item_duration_and_advances_clock() {
 #[test]
 fn seek_without_duration_rejects_bad_targets_only() {
     let mut s = rig();
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::Seek,
-        &json!({"targetMs": 50_000}),
+        "playback:seek",
+        json!({"targetMs": 50_000}),
         "owner-1",
         3000,
-        500,
     )
     .expect("seek");
     assert_eq!(s.playback.timeline_anchor_ms, 50_000);
@@ -117,8 +135,65 @@ fn seek_without_duration_rejects_bad_targets_only() {
         json!({"targetMs": "x"}),
     ] {
         assert_eq!(
-            apply_op(&mut rig(), PlaybackOp::Seek, &bad, "u", 1, 500),
+            run(&mut rig(), "playback:seek", bad, "u", 1),
             Err(PlaybackError::InvalidPayload)
+        );
+    }
+}
+
+#[test]
+fn seek_typed_decoding_rejects_bad_envelopes() {
+    // Valid envelope decodes through the struct; each invalid shape nacks
+    // `invalid_payload`, covering every decode failure of the seek family.
+    decode_command(
+        "playback:seek",
+        &json!({"type": "playback:seek", "targetMs": 1000.0}),
+    )
+    .expect("valid seek decodes");
+    for bad in [
+        json!({"type": "playback:seek"}),
+        json!({"type": "playback:seek", "targetMs": -1.0}),
+        json!({"type": "playback:seek", "targetMs": 86_400_000.0 + 1.0}),
+        json!({"type": "playback:seek", "targetMs": "fast"}),
+        json!({"type": "playback:seek", "targetMs": f64::NAN}),
+    ] {
+        assert_eq!(
+            decode_command("playback:seek", &bad).unwrap_err(),
+            PlaybackError::InvalidPayload,
+            "reject {bad}"
+        );
+    }
+    // Unknown message types never decode as playback commands.
+    assert_eq!(
+        decode_command("playlist:add:url", &json!({"type": "playlist:add:url"})).unwrap_err(),
+        PlaybackError::InvalidPayload
+    );
+}
+
+#[test]
+fn play_pause_typed_decoding_rejects_bad_envelopes() {
+    // Valid envelopes (with and without the advisory playhead) decode.
+    decode_command("playback:play", &json!({"type": "playback:play"})).expect("bare play decodes");
+    decode_command(
+        "playback:pause",
+        &json!({"type": "playback:pause", "currentTimeMs": 12.5}),
+    )
+    .expect("pause with advisory time decodes");
+    // Out-of-range or wrongly typed advisory times are `invalid_payload`.
+    for bad in [
+        json!({"type": "playback:play", "currentTimeMs": -1.0}),
+        json!({"type": "playback:play", "currentTimeMs": 86_400_000.0 + 1.0}),
+        json!({"type": "playback:pause", "currentTimeMs": "soon"}),
+    ] {
+        assert_eq!(
+            decode_command("playback:play", &bad).map(|_| ()),
+            decode_command("playback:pause", &bad).map(|_| ()),
+            "play and pause agree on {bad}"
+        );
+        assert_eq!(
+            decode_command("playback:play", &bad).unwrap_err(),
+            PlaybackError::InvalidPayload,
+            "reject {bad}"
         );
     }
 }
@@ -138,7 +213,7 @@ fn rate_bounds_reject_out_of_range() {
         s.playback.paused = false;
         s.playback.server_now_ms = 900;
         let before = s.generation;
-        let result = apply_op(&mut s, PlaybackOp::Rate, &payload, "u", 1000, 500);
+        let result = run(&mut s, "playback:rate", payload.clone(), "u", 1000);
         assert_eq!(result.is_ok(), want, "{payload}");
         if want {
             assert_eq!(
@@ -155,15 +230,35 @@ fn rate_bounds_reject_out_of_range() {
 }
 
 #[test]
+fn rate_typed_decoding_rejects_bad_envelopes() {
+    decode_command(
+        "playback:rate",
+        &json!({"type": "playback:rate", "playbackRate": 1.5}),
+    )
+    .expect("valid rate decodes");
+    for bad in [
+        json!({"type": "playback:rate"}),
+        json!({"type": "playback:rate", "playbackRate": 0.24}),
+        json!({"type": "playback:rate", "playbackRate": 3.01}),
+        json!({"type": "playback:rate", "playbackRate": "fast"}),
+    ] {
+        assert_eq!(
+            decode_command("playback:rate", &bad).unwrap_err(),
+            PlaybackError::InvalidPayload,
+            "reject {bad}"
+        );
+    }
+}
+
+#[test]
 fn loop_modes_set_and_log_transitions_only() {
     let mut s = rig();
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::LoopVideo,
-        &json!({"mode": "once"}),
+        "playback:loop:video",
+        json!({"mode": "once"}),
         "u",
         1000,
-        500,
     )
     .expect("loop");
     assert_eq!(s.playback.video_loop, LoopMode::Once);
@@ -184,24 +279,22 @@ fn loop_modes_set_and_log_transitions_only() {
     );
     // Same mode again: still bumps, logs nothing new.
     let (generation, logs) = (s.generation, s.action_log.len());
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::LoopVideo,
-        &json!({"mode": "once"}),
+        "playback:loop:video",
+        json!({"mode": "once"}),
         "u",
         1001,
-        500,
     )
     .expect("loop");
     assert_eq!(s.generation, generation + 1);
     assert_eq!(s.action_log.len(), logs);
-    apply_op(
+    run(
         &mut s,
-        PlaybackOp::LoopPlaylist,
-        &json!({"mode": "always"}),
+        "playback:loop:playlist",
+        json!({"mode": "always"}),
         "u",
         1002,
-        500,
     )
     .expect("loop");
     assert_eq!(s.playback.playlist_loop, LoopMode::Always);
@@ -215,30 +308,50 @@ fn loop_modes_set_and_log_transitions_only() {
         "playlist"
     );
     assert_eq!(
-        apply_op(
+        run(
             &mut rig(),
-            PlaybackOp::LoopVideo,
-            &json!({"mode": "sometimes"}),
+            "playback:loop:video",
+            json!({"mode": "sometimes"}),
             "u",
-            1,
-            500
+            1
         ),
         Err(PlaybackError::InvalidPayload)
     );
 }
 
 #[test]
+fn loop_typed_decoding_rejects_bad_envelopes() {
+    decode_command(
+        "playback:loop:video",
+        &json!({"type": "playback:loop:video", "mode": "once"}),
+    )
+    .expect("valid loop decodes");
+    for bad in [
+        json!({"type": "playback:loop:video"}),
+        json!({"type": "playback:loop:video", "mode": "sometimes"}),
+        json!({"type": "playback:loop:playlist", "mode": 1}),
+    ] {
+        let msg_type = bad["type"].as_str().expect("type");
+        assert_eq!(
+            decode_command(msg_type, &bad).unwrap_err(),
+            PlaybackError::InvalidPayload,
+            "reject {bad}"
+        );
+    }
+}
+
+#[test]
 fn server_clock_never_moves_backwards() {
     let mut s = rig();
-    apply_op(&mut s, PlaybackOp::Play, &json!({}), "u", 5000, 500).expect("play");
-    apply_op(&mut s, PlaybackOp::Play, &json!({}), "u", 5000, 500).expect("play");
+    run(&mut s, "playback:play", json!({}), "u", 5000).expect("play");
+    run(&mut s, "playback:play", json!({}), "u", 5000).expect("play");
     assert_eq!(s.playback.server_now_ms, 5001);
 }
 
 #[test]
 fn control_event_carries_section_2_3_shape() {
     let mut s = rig();
-    apply_op(&mut s, PlaybackOp::Play, &json!({}), "u", 7000, 500).expect("play");
+    run(&mut s, "playback:play", json!({}), "u", 7000).expect("play");
     let event = control_event(&s, 7001);
     assert_eq!(
         (event["type"].as_str(), event["roomId"].as_str()),

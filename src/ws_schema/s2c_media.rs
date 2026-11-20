@@ -3,6 +3,33 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::c2s_signal::SignalBody;
+
+/// S2C view of one stored preview entry (no stored URL): matches
+/// [`crate::realtime::playlist_preview::PreviewEntry::view`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct PreviewEntryView {
+    /// Stable within the preview: `entry-{index}`.
+    pub entry_id: String,
+    /// 0-based position in the (possibly truncated) preview.
+    pub index: usize,
+    /// Entry title.
+    pub title: String,
+    /// Duration in seconds, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<f64>,
+    /// Always false: flat entries carry no live flag.
+    pub is_live: bool,
+    /// Same canonical URL already in the room playlist or repeated inside
+    /// this preview.
+    pub duplicate: bool,
+    /// Unavailability reason; absent when the entry can be imported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
+}
+
 /// Stored preview enumeration for one `playlist:preview` (T23).
 ///
 /// Answers the sender's socket only. Entries render without the stored URL;
@@ -23,7 +50,29 @@ pub struct PreviewResultMessage {
     pub truncated: bool,
     /// `{entryId, index, title, durationSeconds?, isLive, duplicate,
     /// unavailable?}` entries.
-    pub entries: Vec<serde_json::Value>,
+    pub entries: Vec<PreviewEntryView>,
+}
+
+/// One imported entry: the preview id plus the new playlist item id.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct AddedItemView {
+    /// Preview entry id (`entry-{index}`).
+    pub entry_id: String,
+    /// New playlist item id.
+    pub item_id: String,
+}
+
+/// One entry that was not added: preview id plus the reason.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct EntryIssueView {
+    /// Preview entry id (or the unknown id the client sent).
+    pub entry_id: String,
+    /// `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason.
+    pub reason: String,
 }
 
 /// Per-entry import outcome (T24).
@@ -41,11 +90,11 @@ pub struct ImportResultMessage {
     #[serde(rename = "type")]
     pub msg_type: String,
     /// Entries that became playlist items, in request order.
-    pub added: Vec<serde_json::Value>,
+    pub added: Vec<AddedItemView>,
     /// Entries not added without an error.
-    pub skipped: Vec<serde_json::Value>,
+    pub skipped: Vec<EntryIssueView>,
     /// Entries not added because of an error.
-    pub failed: Vec<serde_json::Value>,
+    pub failed: Vec<EntryIssueView>,
 }
 
 /// Ask the provider for `[start, end]` of a local file (L01, S2C).
@@ -94,6 +143,8 @@ pub struct LocalMediaReadyReplyMessage {
     pub room_id: String,
     /// Parent local media id the ABR record was stored on.
     pub local_media_id: String,
+    /// Always `true`: the stored ABR record is ready.
+    pub ready: bool,
 }
 
 /// Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
@@ -119,5 +170,5 @@ pub struct LocalMediaSignalReceiveMessage {
     pub from_user_id: String,
     /// Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus
     /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`.
-    pub signal: serde_json::Value,
+    pub signal: SignalBody,
 }

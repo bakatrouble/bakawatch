@@ -7,12 +7,10 @@
 //! action log uses the T13 newest-first helper
 //! ([`crate::realtime::actionlog::action_log_newest_first`]).
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::super::{
-    actionlog, room_security, state::RoomState, state::is_permanent,
-    state::youtube_iframe_effective,
-};
+use super::super::state::RoomState;
+use crate::ws_schema::s2c::{RoomSnapshotMessage, snapshot_payload};
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///
@@ -25,27 +23,12 @@ use super::super::{
 /// below.
 #[must_use]
 pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
-    json!({
-        "type": "room:snapshot",
-        "roomId": state.room_id,
-        "payload": {
-            "roomId": state.room_id,
-            "ownerId": state.owner_id,
-            "displayName": state.display_name,
-            "playlist": state.playlist,
-            "currentIndex": state.current_index,
-            "playback": state.playback,
-            "participants": state.participants,
-            "actionLog": actionlog::action_log_newest_first(state),
-            "roomSecurity": room_security::public_projection(state),
-            "youtubeIframe": youtube_iframe_effective(state, youtube_iframe_default),
-            "youtubeIframeOverride": state.youtube_iframe,
-            "permanent": is_permanent(state),
-            "updatedAt": state.updated_at,
-            "generation": state.generation,
-            "structuralRevision": state.structural_revision,
-        }
-    })
+    let message = RoomSnapshotMessage {
+        msg_type: "room:snapshot".to_owned(),
+        room_id: state.room_id.clone(),
+        payload: snapshot_payload(state, youtube_iframe_default),
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 #[cfg(test)]

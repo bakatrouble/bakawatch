@@ -3,13 +3,11 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde_json::json;
-
 use super::*;
 use crate::media::proxy::store::MemoryTokenStore;
 use crate::media::resolve::{PlaybackMode, SourceKind, TextTrack};
 use crate::media::url_safety::dns::DnsLookupError;
-use crate::realtime::playlist_live::{SyncOutcome, apply_sync_op};
+use crate::realtime::playlist_live::SyncOutcome;
 
 #[allow(dead_code)]
 #[allow(clippy::duplicate_mod)]
@@ -17,6 +15,31 @@ use crate::realtime::playlist_live::{SyncOutcome, apply_sync_op};
 mod kevy_store;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 use kevy_store::KevyStore;
+
+/// Decode the flat advance envelope through the `ws_schema` struct, then run
+/// the pure op — the same path the transport handler takes.
+fn run_advance(
+    state: &mut RoomState,
+    item_id: &str,
+    reason: &str,
+    can_mutate: bool,
+) -> Result<SyncOutcome, crate::realtime::playlist_cmd::PlaylistCmdError> {
+    let envelope = serde_json::json!({
+        "type": "playlist:advance",
+        "itemId": item_id,
+        "reason": reason,
+    });
+    let cmd = crate::ws_schema::decode_playlist_command("playlist:advance", &envelope)
+        .map_err(|_| crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload)?;
+    crate::realtime::playlist_live::apply_sync_op(
+        state,
+        &cmd,
+        &ctx(),
+        &FakeDns,
+        &AllowList::empty(),
+        can_mutate,
+    )
+}
 
 struct FakeDns;
 
@@ -171,16 +194,7 @@ fn saved_item(rooms: &FakeRooms) -> PlaylistItem {
 #[tokio::test]
 async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
     let mut state = seeded_state("resolving");
-    let outcome = apply_sync_op(
-        &mut state,
-        "playlist:advance",
-        &json!({"itemId": "i0", "reason": "skip"}),
-        &ctx(),
-        &FakeDns,
-        &AllowList::empty(),
-        true,
-    )
-    .expect("advance applies");
+    let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     let SyncOutcome::Resolve { item_id, url, name } = outcome else {
         panic!("advancing onto a resolving item must ask for a resolve, got Done");
     };
@@ -213,16 +227,7 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
 #[tokio::test]
 async fn advance_onto_ready_item_does_not_resolve() {
     let mut state = seeded_state("ready");
-    let outcome = apply_sync_op(
-        &mut state,
-        "playlist:advance",
-        &json!({"itemId": "i0", "reason": "skip"}),
-        &ctx(),
-        &FakeDns,
-        &AllowList::empty(),
-        true,
-    )
-    .expect("advance applies");
+    let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
     let rooms = FakeRooms::default();
@@ -244,16 +249,7 @@ async fn advance_onto_ready_item_does_not_resolve() {
 #[tokio::test]
 async fn advance_onto_error_item_does_not_resolve() {
     let mut state = seeded_state("error");
-    let outcome = apply_sync_op(
-        &mut state,
-        "playlist:advance",
-        &json!({"itemId": "i0", "reason": "skip"}),
-        &ctx(),
-        &FakeDns,
-        &AllowList::empty(),
-        true,
-    )
-    .expect("advance applies");
+    let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
     let rooms = FakeRooms::default();
@@ -277,16 +273,7 @@ async fn advance_onto_local_resolving_item_without_url_does_not_resolve() {
     let mut state = seeded_state("resolving");
     state.playlist[1].source_kind = "local_file".to_owned();
     state.playlist[1].source_url.clear();
-    let outcome = apply_sync_op(
-        &mut state,
-        "playlist:advance",
-        &json!({"itemId": "i0", "reason": "skip"}),
-        &ctx(),
-        &FakeDns,
-        &AllowList::empty(),
-        true,
-    )
-    .expect("advance applies");
+    let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 }
 

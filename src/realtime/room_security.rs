@@ -22,7 +22,7 @@
 //! [`RoomSecurity`]: super::state::RoomSecurity
 
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::state::{Role, RoomState};
@@ -159,7 +159,8 @@ pub fn verify_join_password(state: &RoomState, given: &str) -> bool {
 /// The client-facing room-security view: exactly `{joinPasswordEnabled,
 /// joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and
 /// salt are never included.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoomSecurityPublic {
     pub join_password_enabled: bool,

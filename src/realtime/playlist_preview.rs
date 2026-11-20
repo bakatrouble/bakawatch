@@ -22,10 +22,10 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use rand::RngExt as _;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use url::Url;
 
-use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
+use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use super::playlist_cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::UrlSafetyError;
@@ -34,6 +34,7 @@ use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpError};
 use crate::storage::valkey::Store;
 use crate::storage::valkey::keys;
+use crate::ws_schema::s2c_media::{PreviewEntryView, PreviewResultMessage};
 
 /// C2S message type handled here (§2.3).
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
@@ -115,21 +116,16 @@ pub struct PreviewEntry {
 impl PreviewEntry {
     /// S2C view of one entry (no stored URL).
     #[must_use]
-    pub fn view(&self) -> Value {
-        let mut view = json!({
-            "entryId": self.entry_id,
-            "index": self.index,
-            "title": self.title,
-            "isLive": self.is_live,
-            "duplicate": self.duplicate,
-        });
-        if let Some(duration) = self.duration_secs {
-            view["durationSeconds"] = json!(duration);
+    pub fn view(&self) -> PreviewEntryView {
+        PreviewEntryView {
+            entry_id: self.entry_id.clone(),
+            index: self.index,
+            title: self.title.clone(),
+            duration_seconds: self.duration_secs,
+            is_live: self.is_live,
+            duplicate: self.duplicate,
+            unavailable: self.unavailable.clone(),
         }
-        if let Some(reason) = &self.unavailable {
-            view["unavailable"] = json!(reason);
-        }
-        view
     }
 }
 
@@ -180,14 +176,9 @@ impl PreviewError {
         match self {
             Self::InvalidPayload => error_event(self.code(), None),
             Self::Ssrf(reason) | Self::FetchFailed(reason) => {
-                json!({"type": "room:error",
-                       "payload": {"code": self.code(), "reason": reason}})
+                error_event_with_reason(self.code(), reason)
             }
-            Self::Timeout => {
-                json!({"type": "room:error",
-                       "payload": {"code": self.code(),
-                                  "reason": "playlist enumeration timed out"}})
-            }
+            Self::Timeout => error_event_with_reason(self.code(), "playlist enumeration timed out"),
         }
     }
 }
@@ -281,12 +272,13 @@ pub fn fetch_error_event(err: &YtDlpError) -> Value {
 /// `playlist:preview:result` event for a stored record.
 #[must_use]
 pub fn preview_result_event(record: &PreviewRecord) -> Value {
-    json!({
-        "type": PREVIEW_RESULT_TYPE,
-        "previewId": record.preview_id,
-        "truncated": record.truncated,
-        "entries": record.entries.iter().map(PreviewEntry::view).collect::<Vec<_>>(),
-    })
+    let message = PreviewResultMessage {
+        msg_type: PREVIEW_RESULT_TYPE.to_owned(),
+        preview_id: record.preview_id.clone(),
+        truncated: record.truncated,
+        entries: record.entries.iter().map(PreviewEntry::view).collect(),
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// Key-value surface a preview needs: indexed put plus read. Implemented

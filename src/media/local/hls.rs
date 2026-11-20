@@ -17,6 +17,8 @@ use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, Varia
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::ws_schema::s2c_media::LocalMediaReadyReplyMessage;
+
 /// C2S publish message / S2C stored reply.
 pub const ABR_PUBLISH_MESSAGE_TYPE: &str = "local-media:abr:publish";
 pub const ABR_READY_MESSAGE_TYPE: &str = "local-media:ready";
@@ -39,6 +41,7 @@ pub const HLS_MAX_AGE_SECS: u64 = 5;
 pub const HLS_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl";
 
 /// One ABR rendition, as published by the provider browser.
+/// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AbrVariant {
@@ -56,6 +59,10 @@ pub struct AbrVariant {
     /// Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,
+    /// Alias for `sizeBytes` the old client sends; `sizeBytes` wins when
+    /// both are present. Never serialized by the server (C2S only).
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "size")]
+    pub size_alias: Option<u64>,
     /// Display name.
     #[serde(default)]
     pub name: String,
@@ -83,42 +90,27 @@ pub struct AbrPublish {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AbrPublishError(pub &'static str);
 
-fn u64_field(payload: &Value, name: &str) -> Option<u64> {
-    payload.get(name).and_then(Value::as_u64)
-}
-
-fn str_field(payload: &Value, name: &str) -> Option<String> {
-    payload
-        .get(name)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-}
-
-/// Validate the inline fields of a C2S `local-media:abr:publish` envelope.
-pub fn parse_abr_publish(payload: &Value) -> Result<AbrPublish, AbrPublishError> {
-    let parent_id = payload
-        .get("parentLocalMediaId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= 128)
-        .ok_or(AbrPublishError("bad_parent"))?;
-    let duration_sec = match payload.get("durationSec").and_then(Value::as_f64) {
-        Some(d) if d.is_finite() && d > 0.0 && d <= MAX_DURATION_SECS => d,
-        _ => return Err(AbrPublishError("bad_duration")),
-    };
-    let raw = payload
-        .get("variants")
-        .and_then(Value::as_array)
-        .ok_or(AbrPublishError("bad_variants"))?;
-    if raw.len() < MIN_VARIANTS || raw.len() > MAX_VARIANTS {
+/// Validate a decoded C2S `local-media:abr:publish` message: the parent id
+/// (trimmed, non-empty, ≤128 chars), a finite positive duration within
+/// [`MAX_DURATION_SECS`], and 1–8 renditions with unique ids and heights.
+pub fn parse_abr_publish(
+    msg: &crate::ws_schema::c2s_media::AbrPublishMessage,
+) -> Result<AbrPublish, AbrPublishError> {
+    let parent_id = msg.parent_local_media_id.trim();
+    if parent_id.is_empty() || parent_id.len() > 128 {
+        return Err(AbrPublishError("bad_parent"));
+    }
+    let duration_sec = msg.duration_sec;
+    if !duration_sec.is_finite() || duration_sec <= 0.0 || duration_sec > MAX_DURATION_SECS {
+        return Err(AbrPublishError("bad_duration"));
+    }
+    if msg.variants.len() < MIN_VARIANTS || msg.variants.len() > MAX_VARIANTS {
         return Err(AbrPublishError("bad_variant_count"));
     }
-    let mut variants = Vec::with_capacity(raw.len());
+    let mut variants = Vec::with_capacity(msg.variants.len());
     let mut ids = std::collections::HashSet::new();
     let mut heights = std::collections::HashSet::new();
-    for item in raw {
+    for item in &msg.variants {
         let variant = parse_variant(item)?;
         if !ids.insert(variant.local_media_id.clone()) {
             return Err(AbrPublishError("duplicate_variant_id"));
@@ -135,49 +127,44 @@ pub fn parse_abr_publish(payload: &Value) -> Result<AbrPublish, AbrPublishError>
     })
 }
 
-/// Validate one rendition object.
-fn parse_variant(item: &Value) -> Result<AbrVariant, AbrPublishError> {
-    let local_media_id = str_field(item, "localMediaId")
-        .filter(|id| id.len() <= 128)
-        .ok_or(AbrPublishError("bad_variant_id"))?;
-    let height = u64_field(item, "height")
-        .filter(|h| *h >= 1 && *h <= u64::from(MAX_HEIGHT_PX))
-        .ok_or(AbrPublishError("bad_height"))? as u32;
-    let bandwidth = u64_field(item, "bandwidth")
-        .filter(|b| *b >= 1 && *b <= MAX_BANDWIDTH_BPS)
-        .ok_or(AbrPublishError("bad_bandwidth"))?;
-    let label = item
-        .get("label")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    if label.chars().count() > MAX_LABEL_CHARS {
+/// Validate one decoded rendition. Serde already enforced the JSON shapes;
+/// the bounds below (id trim/length, height/bandwidth ranges, label/name
+/// lengths, size range with the `size` alias) match the old field reads.
+fn parse_variant(item: &AbrVariant) -> Result<AbrVariant, AbrPublishError> {
+    let local_media_id = item.local_media_id.trim();
+    if local_media_id.is_empty() || local_media_id.len() > 128 {
+        return Err(AbrPublishError("bad_variant_id"));
+    }
+    if item.height < 1 || item.height > MAX_HEIGHT_PX {
+        return Err(AbrPublishError("bad_height"));
+    }
+    if item.bandwidth < 1 || item.bandwidth > MAX_BANDWIDTH_BPS {
+        return Err(AbrPublishError("bad_bandwidth"));
+    }
+    if item.label.chars().count() > MAX_LABEL_CHARS {
         return Err(AbrPublishError("bad_label"));
     }
-    let mime_type = str_field(item, "mimeType").filter(|m| m.len() <= 128);
-    let size_bytes = u64_field(item, "sizeBytes").or_else(|| u64_field(item, "size"));
-    let size_given = u64_field(item, "sizeBytes").is_some() || u64_field(item, "size").is_some();
+    let size_bytes = item.size_bytes.or(item.size_alias);
+    let size_given = item.size_bytes.is_some() || item.size_alias.is_some();
     let size_ok = matches!(size_bytes, Some(s) if (1..=MAX_VARIANT_BYTES).contains(&s));
     if !size_ok && (size_bytes.is_some() || size_given) {
         return Err(AbrPublishError("bad_size"));
     }
-    let name = item
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    if name.len() > 256 {
+    if item.name.len() > 256 {
         return Err(AbrPublishError("bad_name"));
     }
-    Ok(AbrVariant {
-        local_media_id,
-        height,
-        bandwidth,
-        label,
-        mime_type,
-        size_bytes,
-        name,
-    })
+    let mut variant = item.clone();
+    variant.local_media_id = local_media_id.to_owned();
+    // The old reads preferred `sizeBytes` over the `size` alias.
+    variant.size_bytes = size_bytes;
+    variant.size_alias = None;
+    // The old reads trimmed the MIME and dropped empty values.
+    variant.mime_type = variant
+        .mime_type
+        .take()
+        .map(|m| m.trim().to_owned())
+        .filter(|m| !m.is_empty() && m.len() <= 128);
+    Ok(variant)
 }
 
 /// Store a validated publish on the parent meta (`abr`, status ready).
@@ -192,12 +179,13 @@ pub fn apply_abr_to_meta(meta: &mut super::LocalMediaMeta, publish: &AbrPublish)
 /// `local-media:ready` S2C reply for a stored parent publish.
 #[must_use]
 pub fn abr_ready_event(room_id: &str, parent_id: &str) -> Value {
-    serde_json::json!({
-        "type": ABR_READY_MESSAGE_TYPE,
-        "roomId": room_id,
-        "localMediaId": parent_id,
-        "ready": true,
-    })
+    let message = LocalMediaReadyReplyMessage {
+        msg_type: ABR_READY_MESSAGE_TYPE.to_owned(),
+        room_id: room_id.to_owned(),
+        local_media_id: parent_id.to_owned(),
+        ready: true,
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// Minimal encoding for `vt`/`uid` in generated URIs.

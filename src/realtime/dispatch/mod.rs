@@ -36,7 +36,9 @@ pub use router::{
 };
 pub use snapshot::build_snapshot_value;
 
-use serde_json::{Value, json};
+use serde_json::Value;
+
+use crate::ws_schema::s2c::{PresenceBatchBody, PresenceBatchMessage, PresenceEntry};
 
 /// `presence:batch` cadence in millis (§2.3: ~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -55,12 +57,16 @@ pub fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> boo
 /// `presence:batch` S2C envelope. Entries are per-user clocks plus
 /// `localPlayback` state; callers build them from presence data.
 #[must_use]
-pub fn presence_batch_event(room_id: &str, entries: Vec<Value>) -> Value {
-    json!({
-        "type": "presence:batch",
-        "roomId": room_id,
-        "payload": { "roomId": room_id, "entries": entries },
-    })
+pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value {
+    let message = PresenceBatchMessage {
+        msg_type: "presence:batch".to_owned(),
+        room_id: room_id.to_owned(),
+        payload: PresenceBatchBody {
+            room_id: room_id.to_owned(),
+            entries,
+        },
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// `room:control` is emitted on change: callers compare the room's
@@ -91,7 +97,19 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
-        let event = presence_batch_event("room-1", vec![json!({"userId": "u1"})]);
+        use crate::ws_schema::s2c::PresenceEntry;
+        let entry = PresenceEntry {
+            user_id: "u1".to_owned(),
+            role: "guest".to_owned(),
+            username: None,
+            connected_at: 10,
+            paused: false,
+            loading: false,
+            error: None,
+            current_time_ms: 0.0,
+            updated_at: 10,
+        };
+        let event = presence_batch_event("room-1", vec![entry]);
         assert_eq!(event["type"], "presence:batch");
         assert_eq!(event["roomId"], "room-1");
         assert_eq!(event["payload"]["entries"][0]["userId"], "u1");

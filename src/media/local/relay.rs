@@ -27,6 +27,8 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::ws::SocketId;
+use crate::ws_schema::c2s_media::LocalMediaChunkMessage;
+use crate::ws_schema::s2c_media::LocalMediaReadMessage;
 
 /// Result delivered to one parked provider read.
 pub type ChunkResult = Result<Vec<u8>, ChunkError>;
@@ -181,15 +183,16 @@ pub fn local_media_read_event(
     start: u64,
     end: u64,
 ) -> Value {
-    serde_json::json!({
-        "type": "local-media:read",
-        "roomId": room_id,
-        "requestId": request_id,
-        "targetUserId": "",
-        "localMediaId": local_media_id,
-        "start": start,
-        "end": end,
-    })
+    let message = LocalMediaReadMessage {
+        msg_type: "local-media:read".to_owned(),
+        room_id: room_id.to_owned(),
+        request_id: request_id.to_owned(),
+        target_user_id: String::new(),
+        local_media_id: local_media_id.to_owned(),
+        start,
+        end,
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// Same event with the owner filled in as the target.
@@ -239,33 +242,32 @@ pub enum ChunkParseError {
     BadPayload,
 }
 
-/// Parse the inline fields of a C2S `local-media:chunk` envelope payload.
-pub fn parse_chunk_payload(payload: &Value) -> Result<ChunkOutcome, ChunkParseError> {
-    let request_id = payload
-        .get("requestId")
-        .and_then(Value::as_str)
-        .filter(|id| !id.trim().is_empty())
-        .ok_or(ChunkParseError::BadPayload)?;
-    if let Some(message) = payload.get("error").and_then(Value::as_str) {
+/// Parse a decoded C2S `local-media:chunk` message. The provider-error form
+/// (`error`) completes the parked read without needing the media id or
+/// bytes; the data form requires a trimmed media id and base64 `data`.
+pub fn parse_chunk_payload(msg: &LocalMediaChunkMessage) -> Result<ChunkOutcome, ChunkParseError> {
+    // Whitespace-only ids are rejected, but a padded id keeps its raw form
+    // for the parked-request lookup, like the old field reads did.
+    if msg.request_id.trim().is_empty() {
+        return Err(ChunkParseError::BadPayload);
+    }
+    if let Some(message) = &msg.error {
         return Ok(ChunkOutcome::ProviderError {
-            request_id: request_id.to_owned(),
-            message: message.to_owned(),
+            request_id: msg.request_id.clone(),
+            message: message.clone(),
         });
     }
-    let local_media_id = payload
-        .get("localMediaId")
-        .and_then(Value::as_str)
+    let local_media_id = msg
+        .local_media_id
+        .as_deref()
         .filter(|id| !id.trim().is_empty())
         .ok_or(ChunkParseError::BadPayload)?;
-    let encoded = payload
-        .get("data")
-        .and_then(Value::as_str)
-        .ok_or(ChunkParseError::BadPayload)?;
+    let encoded = msg.data.as_deref().ok_or(ChunkParseError::BadPayload)?;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(encoded)
         .map_err(|_| ChunkParseError::BadPayload)?;
     Ok(ChunkOutcome::Data(IncomingChunk {
-        request_id: request_id.to_owned(),
+        request_id: msg.request_id.clone(),
         local_media_id: local_media_id.to_owned(),
         bytes,
     }))
@@ -304,96 +306,5 @@ pub fn parse_chunk_frame(frame: &[u8]) -> Result<IncomingChunk, ChunkParseError>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pending_request_ids_are_unique_and_completable() {
-        let pending = PendingChunks::default();
-        let (a, mut rx_a) = pending.begin();
-        let (b, _) = pending.begin();
-        assert_ne!(a, b);
-        assert_eq!(pending.pending_count(), 2);
-        assert!(pending.complete(&a, Ok(vec![1, 2, 3])));
-        assert_eq!(rx_a.try_recv(), Ok(Ok(vec![1, 2, 3])));
-        // Unknown ids complete to false; completing twice fails the second.
-        assert!(!pending.complete("nope", Ok(vec![])));
-        pending.cancel(&b);
-        assert_eq!(pending.pending_count(), 0);
-    }
-
-    #[test]
-    fn provider_presence_counts_sockets_per_media() {
-        let table = ProviderTable::default();
-        assert!(!table.is_online("r", "m"));
-        table.mark_ready("r", "m", "owner", 1);
-        table.mark_ready("r", "m", "owner", 2);
-        assert!(table.is_online("r", "m"));
-        assert_eq!(table.owner_of("r", "m").as_deref(), Some("owner"));
-        assert!(!table.mark_unready("r", "m", 1));
-        assert!(table.is_online("r", "m"));
-        assert!(table.mark_unready("r", "m", 2));
-        assert!(!table.is_online("r", "m"));
-        // Unknown media unmarks to false, never panics.
-        assert!(!table.mark_unready("r", "m", 9));
-    }
-
-    #[test]
-    fn socket_gone_reports_only_zeroed_media() {
-        let table = ProviderTable::default();
-        table.mark_ready("r", "a", "owner", 1);
-        table.mark_ready("r", "b", "owner", 1);
-        table.mark_ready("r", "b", "owner", 2);
-        let zeroed = table.socket_gone(1);
-        assert_eq!(
-            zeroed,
-            vec![("r".to_owned(), "a".to_owned(), "owner".to_owned())]
-        );
-        assert!(!table.is_online("r", "a"));
-        assert!(table.is_online("r", "b"));
-    }
-
-    #[test]
-    fn read_event_targets_the_owner() {
-        let event = local_media_read_event_for("r", "owner", "q1", "m", 0, 100);
-        assert_eq!(event["type"], "local-media:read");
-        assert_eq!(event["targetUserId"], "owner");
-        assert_eq!(event["start"], 0);
-        assert_eq!(event["end"], 100);
-    }
-
-    #[test]
-    fn chunk_parses_data_and_provider_errors() {
-        let data = base64::engine::general_purpose::STANDARD.encode([9u8, 8, 7]);
-        let payload = serde_json::json!({
-            "requestId": "q1",
-            "localMediaId": "m",
-            "data": data,
-        });
-        assert_eq!(
-            parse_chunk_payload(&payload),
-            Ok(ChunkOutcome::Data(IncomingChunk {
-                request_id: "q1".to_owned(),
-                local_media_id: "m".to_owned(),
-                bytes: vec![9, 8, 7],
-            }))
-        );
-        let failed = serde_json::json!({"requestId": "q2", "error": "sliced"});
-        assert_eq!(
-            parse_chunk_payload(&failed),
-            Ok(ChunkOutcome::ProviderError {
-                request_id: "q2".to_owned(),
-                message: "sliced".to_owned(),
-            })
-        );
-        for bad in [
-            serde_json::json!({}),
-            serde_json::json!({"requestId": "", "localMediaId": "m", "data": "AA=="}),
-            serde_json::json!({"requestId": "q", "data": "AA=="}),
-            serde_json::json!({"requestId": "q", "localMediaId": "m"}),
-            serde_json::json!({"requestId": "q", "localMediaId": "m", "data": "!!!"}),
-        ] {
-            assert_eq!(parse_chunk_payload(&bad), Err(ChunkParseError::BadPayload));
-        }
-    }
-}
+#[path = "relay_tests.rs"]
+mod tests;

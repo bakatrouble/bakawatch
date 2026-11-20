@@ -8,10 +8,12 @@
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::playback::MAX_POSITION_MS;
 use super::state::{Role, RoomState};
+use crate::ws_schema::c2s_media::{
+    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+};
 use crate::ws_schema::s2c::PresenceEntry;
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
@@ -34,6 +36,7 @@ pub struct SeekPreview {
 
 /// One viewer's choice for one playlist item: rendition (`streamId`) and/or
 /// caption track (`textTrackId`, `null` disables captions explicitly).
+/// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewerMediaPreference {
@@ -49,6 +52,7 @@ pub struct ViewerMediaPreference {
 /// the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`,
 /// `updatedAt`) plus the per-item `preferences` map. All serde defaults so
 /// pre-existing records parse unchanged.
+/// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PresenceFields {
@@ -73,78 +77,50 @@ pub enum PresenceError {
     InvalidPayload,
 }
 
-fn opt_bool(payload: &Value, field: &str) -> Result<Option<bool>, PresenceError> {
-    match payload.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Bool(b)) => Ok(Some(*b)),
-        Some(_) => Err(PresenceError::InvalidPayload),
-    }
-}
-
-fn opt_finite(payload: &Value, field: &str) -> Result<Option<f64>, PresenceError> {
-    match payload.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(v) => v
-            .as_f64()
-            .filter(|n| n.is_finite())
-            .map(Some)
-            .ok_or(PresenceError::InvalidPayload),
-    }
-}
-
-fn bounded_id(value: &Value) -> Result<String, PresenceError> {
-    let text = value.as_str().ok_or(PresenceError::InvalidPayload)?;
-    let trimmed = text.trim();
+/// Trimmed bounded id (`1..=128` chars).
+fn bounded_id(raw: &str) -> Result<String, PresenceError> {
+    let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.len() > MAX_ID_LEN {
         return Err(PresenceError::InvalidPayload);
     }
     Ok(trimmed.to_owned())
 }
 
-fn opt_id(payload: &Value, field: &str) -> Result<Option<Option<String>>, PresenceError> {
-    match payload.get(field) {
-        None => Ok(None),
-        Some(Value::Null) => Ok(Some(None)),
-        Some(v) => Ok(Some(Some(bounded_id(v)?))),
-    }
-}
-
-/// Apply `participant:update {paused?, loading?, error?, currentTimeMs?}` to
-/// the sender's entry. Provided fields patch; `error: null`/`""` clears.
-/// `currentTimeMs` must be finite and `>= 0`.
+/// Apply `participant:update {paused?, loading?, error?, currentTimeMs?}`
+/// from its decoded [`ParticipantUpdateMessage`]. Provided fields patch;
+/// `error: null`/`""` clears. `currentTimeMs` must be finite and `>= 0`.
 pub fn apply_participant_update(
     state: &mut RoomState,
     user_id: &str,
-    payload: &Value,
+    msg: &ParticipantUpdateMessage,
     now_ms: i64,
 ) -> Result<(), PresenceError> {
     let participant = state
         .participants
         .get_mut(user_id)
         .ok_or(PresenceError::InvalidPayload)?;
-    if let Some(paused) = opt_bool(payload, "paused")? {
+    if let Some(paused) = msg.paused {
         participant.presence.paused = paused;
     }
-    if let Some(loading) = opt_bool(payload, "loading")? {
+    if let Some(loading) = msg.loading {
         participant.presence.loading = loading;
     }
-    if let Some(current) = opt_finite(payload, "currentTimeMs")? {
-        if current < 0.0 {
+    if let Some(current) = msg.current_time_ms {
+        if !current.is_finite() || current < 0.0 {
             return Err(PresenceError::InvalidPayload);
         }
         participant.presence.current_time_ms = current;
     }
-    if let Some(error) = payload.get("error") {
+    if let Some(error) = &msg.error {
         match error {
-            Value::Null => participant.presence.error = None,
-            Value::String(text) => {
+            None => participant.presence.error = None,
+            Some(text) => {
                 let trimmed = text.trim();
                 if trimmed.len() > MAX_ERROR_LEN {
                     return Err(PresenceError::InvalidPayload);
                 }
                 participant.presence.error = (!trimmed.is_empty()).then(|| trimmed.to_owned());
             }
-            _ => return Err(PresenceError::InvalidPayload),
         }
     }
     participant.presence.updated_at = now_ms;
@@ -152,33 +128,26 @@ pub fn apply_participant_update(
     Ok(())
 }
 
-/// Apply `seek:preview {active, targetMs?}`: `active: true` sets
-/// `playback.seekPreview` (requires finite `targetMs` in `0..=1 day`);
-/// `active: false` clears it. The playback anchor never moves.
+/// Apply `seek:preview {active, targetMs?}` from its decoded
+/// [`SeekPreviewMessage`]: `active: true` sets `playback.seekPreview`
+/// (requires finite `targetMs` in `0..=1 day`); `active: false` clears it.
+/// The playback anchor never moves.
 pub fn apply_seek_preview(
     state: &mut RoomState,
     user_id: &str,
-    payload: &Value,
+    msg: &SeekPreviewMessage,
     now_ms: i64,
 ) -> Result<(), PresenceError> {
     if !state.participants.contains_key(user_id) {
         return Err(PresenceError::InvalidPayload);
     }
-    let active = payload
-        .get("active")
-        .and_then(Value::as_bool)
-        .ok_or(PresenceError::InvalidPayload)?;
-    if !active {
+    if !msg.active {
         state.playback.seek_preview = None;
         state.updated_at = now_ms;
         return Ok(());
     }
-    let target = payload
-        .get("targetMs")
-        .and_then(Value::as_f64)
-        .filter(|n| n.is_finite())
-        .ok_or(PresenceError::InvalidPayload)?;
-    if target < 0.0 || target > MAX_POSITION_MS {
+    let target = msg.target_ms.ok_or(PresenceError::InvalidPayload)?;
+    if !target.is_finite() || target < 0.0 || target > MAX_POSITION_MS {
         return Err(PresenceError::InvalidPayload);
     }
     state.playback.seek_preview = Some(SeekPreview {
@@ -191,25 +160,35 @@ pub fn apply_seek_preview(
     Ok(())
 }
 
-/// Apply `viewer:media:preferences {itemId, streamId?, textTrackId?}` to the
-/// sender's per-item map (at least one of the two keys required; `null`
-/// clears that key). `itemId` must exist in the playlist. Keeps at most
+/// Apply `viewer:media:preferences {itemId, streamId?, textTrackId?}` from
+/// its decoded [`ViewerMediaPreferencesMessage`] to the sender's per-item
+/// map (at least one of the two keys required; `null` clears that key).
+/// `itemId` must exist in the playlist. Keeps at most
 /// [`MAX_VIEWER_PREFERENCES`] items, evicting the oldest `updatedAt` first.
 pub fn apply_viewer_preferences(
     state: &mut RoomState,
     user_id: &str,
-    payload: &Value,
+    msg: &ViewerMediaPreferencesMessage,
     now_ms: i64,
 ) -> Result<(), PresenceError> {
-    let item_id = payload
-        .get("itemId")
+    let item_id = msg
+        .item_id
+        .as_deref()
         .map(bounded_id)
         .ok_or(PresenceError::InvalidPayload)??;
     if !state.playlist.iter().any(|item| item.id == item_id) {
         return Err(PresenceError::InvalidPayload);
     }
-    let stream = opt_id(payload, "streamId")?;
-    let track = opt_id(payload, "textTrackId")?;
+    let stream = msg
+        .stream_id
+        .as_ref()
+        .map(|opt| opt.as_deref().map(bounded_id).transpose())
+        .transpose()?;
+    let track = msg
+        .text_track_id
+        .as_ref()
+        .map(|opt| opt.as_deref().map(bounded_id).transpose())
+        .transpose()?;
     if stream.is_none() && track.is_none() {
         return Err(PresenceError::InvalidPayload);
     }
@@ -262,9 +241,9 @@ fn role_name(role: Role) -> &'static str {
 
 /// One `presence:batch` entry: identity plus the live heartbeat the Users strip renders.
 /// Built from the typed [`PresenceEntry`], so the wire matches the AsyncAPI schema.
-pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<Value> {
+pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry> {
     let participant = state.participants.get(user_id)?;
-    let entry = PresenceEntry {
+    Some(PresenceEntry {
         user_id: user_id.to_owned(),
         role: role_name(participant.role).to_owned(),
         username: participant.username.clone(),
@@ -274,8 +253,7 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<Value> {
         error: participant.presence.error.clone(),
         current_time_ms: participant.presence.current_time_ms,
         updated_at: participant.presence.updated_at,
-    };
-    serde_json::to_value(entry).ok()
+    })
 }
 
 #[cfg(test)]

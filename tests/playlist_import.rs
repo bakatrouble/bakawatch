@@ -16,7 +16,7 @@ use bakasync::realtime::playlist_cmd::PlaylistCtx;
 use bakasync::realtime::playlist_import::{
     DUPLICATE_REASON, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
     authorize_import, import_entries, import_result_event, invalid_payload_event,
-    parse_import_payload, preview_not_found_event,
+    parse_import_payload_value, preview_not_found_event,
 };
 use bakasync::realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, PreviewStore, load_preview, save_preview,
@@ -350,25 +350,26 @@ async fn saved_preview_loads_for_import() {
 
 #[test]
 fn import_payload_parsing_rejects_bad_shapes() {
-    let (preview_id, entry_ids) = parse_import_payload(
-        &serde_json::json!({"previewId": "p1", "entryIds": ["entry-0", "entry-1"]}),
+    let (preview_id, entry_ids) = parse_import_payload_value(
+        &serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": ["entry-0", "entry-1"]}),
     )
     .expect("valid payload parses");
     assert_eq!(preview_id, "p1");
     assert_eq!(entry_ids, vec!["entry-0", "entry-1"]);
     // Empty entry list is a valid no-op import.
-    let (_, entry_ids) =
-        parse_import_payload(&serde_json::json!({"previewId": "p1", "entryIds": []}))
-            .expect("empty list parses");
+    let (_, entry_ids) = parse_import_payload_value(
+        &serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": []}),
+    )
+    .expect("empty list parses");
     assert!(entry_ids.is_empty());
     for bad in [
-        serde_json::json!({}),
-        serde_json::json!({"previewId": "", "entryIds": []}),
-        serde_json::json!({"previewId": "p1"}),
-        serde_json::json!({"previewId": "p1", "entryIds": "entry-0"}),
-        serde_json::json!({"previewId": "p1", "entryIds": ["entry-0", 7]}),
+        serde_json::json!({"type": "playlist:import"}),
+        serde_json::json!({"type": "playlist:import", "previewId": "", "entryIds": []}),
+        serde_json::json!({"type": "playlist:import", "previewId": "p1"}),
+        serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": "entry-0"}),
+        serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": ["entry-0", 7]}),
     ] {
-        assert!(parse_import_payload(&bad).is_none(), "reject {bad}");
+        assert!(parse_import_payload_value(&bad).is_none(), "reject {bad}");
         assert_eq!(
             invalid_payload_event()["payload"]["code"],
             "invalid_payload"

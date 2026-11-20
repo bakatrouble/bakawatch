@@ -6,18 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Loop scope mode. Wire strings match the old app's `loopModeSchema`.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-/// @openapi
-pub enum LoopMode {
-    /// No looping.
-    Off,
-    /// Loop the current item once, then stop.
-    Once,
-    /// Loop forever.
-    Always,
-}
+use super::{opt_bool_lenient, opt_string_lenient};
+use crate::realtime::state::LoopMode;
 
 /// Unpause / start playback (T11). `currentTimeMs` is advisory only.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -36,8 +26,14 @@ pub struct PlaybackPlayMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Advisory client playhead in ms, `0..=86400000`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,8 +57,14 @@ pub struct PlaybackPauseMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Advisory client playhead in ms, `0..=86400000`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -86,15 +88,26 @@ pub struct PlaybackSeekMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Seek target in ms, `0..=86400000`; clamped to the item duration.
     pub target_ms: f64,
     /// `true` for a scrub report made while the seek is still in progress. The
     /// room position moves, but no action-log entry is written; the final seek
-    /// (without this flag) is logged once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// (without this flag) is logged once. Only `true` counts; any other
+    /// shape reads as absent, like the old handler.
+    #[serde(
+        default,
+        deserialize_with = "opt_bool_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub in_progress: Option<bool>,
 }
 
@@ -115,8 +128,14 @@ pub struct PlaybackRateMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// New rate, `0.25..=3.0`.
     pub playback_rate: f64,
@@ -139,8 +158,14 @@ pub struct PlaybackLoopVideoMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Loop mode: `off` / `once` / `always`.
     pub mode: LoopMode,
@@ -163,8 +188,14 @@ pub struct PlaybackLoopPlaylistMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Loop mode: `off` / `once` / `always`.
     pub mode: LoopMode,

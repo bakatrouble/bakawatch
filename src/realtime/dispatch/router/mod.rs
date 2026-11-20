@@ -29,7 +29,10 @@ use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::playback::PlaybackOp;
 use crate::realtime::playlist_cmd::PLAYLIST_MESSAGE_TYPES;
 use crate::realtime::state::Role;
-pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, rate_limit_kind_for};
+pub use checks::{
+    INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason,
+    rate_limit_kind_for,
+};
 
 use super::join::SessionKind;
 

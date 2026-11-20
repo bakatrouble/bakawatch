@@ -1,13 +1,16 @@
-//! Flat C2S local-media, presence, and P2P signaling messages.
+//! Flat C2S local-media and presence messages.
 //!
-//! Chunk/ready/ABR-publish need owner or moderator (§2.4); signaling is never
-//! gated so a guest viewer can offer/answer the provider (L02). `viewer:remint`
-//! rotates the range-route capability. `participant:update`, `seek:preview`,
-//! and `viewer:media:preferences` are owner/moderator mutations with live
-//! handlers (SYNC-94/95/96); the `seek:preview` and `participant:update` WS
-//! buckets from §2.7 still apply.
+//! Chunk/ready/ABR-publish need owner or moderator (§2.4).
+//! `viewer:remint` rotates the range-route capability. `participant:update`,
+//! `seek:preview`, and `viewer:media:preferences` are owner/moderator
+//! mutations with live handlers (SYNC-94/95/96); the `seek:preview` and
+//! `participant:update` WS buckets from §2.7 still apply. P2P signaling lives
+//! in [`super::c2s_signal`].
 
 use serde::{Deserialize, Serialize};
+
+use super::{opt_finite_lenient, opt_opt_string, opt_string_lenient};
+use crate::media::local::hls::AbrVariant;
 
 /// Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
 /// `error`, `currentTimeMs`; all optional, provided fields patch).
@@ -31,8 +34,14 @@ pub struct ParticipantUpdateMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Whether the sender's player is paused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -40,9 +49,15 @@ pub struct ParticipantUpdateMessage {
     /// Whether the sender's player is buffering.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loading: Option<bool>,
-    /// Sender's playback error; `null`/`""` clears it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    /// Sender's playback error; `null`/`""` clears it. Absent means no
+    /// change; explicit `null` clears — the nesting tells them apart, like
+    /// the old field patch did.
+    #[serde(
+        default,
+        deserialize_with = "opt_opt_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub error: Option<Option<String>>,
     /// Sender's playhead in ms; finite and `>= 0`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_time_ms: Option<f64>,
@@ -70,15 +85,27 @@ pub struct SeekPreviewMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
-    /// Probe target in ms.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Probe target in ms. Required when `active` is true; ignored when
+    /// `active` is false (any shape reads as absent there, like the old
+    /// handler which never validated the clearing path).
+    #[serde(
+        default,
+        deserialize_with = "opt_finite_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub target_ms: Option<f64>,
-    /// `true` sets the preview, `false` clears it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub active: Option<bool>,
+    /// `true` sets the preview, `false` clears it. Required: a missing or
+    /// wrongly typed flag nacks `invalid_payload`.
+    pub active: bool,
 }
 
 /// Per-viewer per-item media choice (`itemId` plus `streamId` and/or
@@ -104,18 +131,34 @@ pub struct ViewerMediaPreferencesMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Playlist item the choice applies to; must exist in the playlist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
-    /// Rendition choice; `null` clears it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stream_id: Option<String>,
-    /// Caption-track choice (`null` disables captions explicitly).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text_track_id: Option<String>,
+    /// Rendition choice; `null` clears it. Absent means no change; explicit
+    /// `null` clears — the nesting tells them apart, like the old patch did.
+    #[serde(
+        default,
+        deserialize_with = "opt_opt_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stream_id: Option<Option<String>>,
+    /// Caption-track choice (`null` disables captions explicitly). Absent
+    /// means no change; explicit `null` clears.
+    #[serde(
+        default,
+        deserialize_with = "opt_opt_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub text_track_id: Option<Option<String>>,
 }
 
 /// Provider answer to a parked `local-media:read` (L01).
@@ -171,8 +214,14 @@ pub struct LocalMediaReadyMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Provider's local media id.
     pub local_media_id: String,
@@ -182,6 +231,10 @@ pub struct LocalMediaReadyMessage {
     /// File size in bytes (`size` is accepted as an alias on the wire).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,
+    /// Alias for `sizeBytes` the old client sends; `sizeBytes` wins when
+    /// both are present. Never serialized by the server (C2S only).
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "size")]
+    pub size_alias: Option<u64>,
     /// MIME type of the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_type: Option<String>,
@@ -210,15 +263,21 @@ pub struct AbrPublishMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Parent local media id the renditions belong to.
     pub parent_local_media_id: String,
     /// Parent duration in seconds.
     pub duration_sec: f64,
     /// Rendition objects (`localMediaId`, `height`, …), 1–8 entries.
-    pub variants: Vec<serde_json::Value>,
+    pub variants: Vec<AbrVariant>,
 }
 
 /// Range-route capability rotation (L01).
@@ -240,73 +299,13 @@ pub struct ViewerRemintMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
-}
-
-/// P2P WebRTC signal, canonical name (L02, C2S side).
-///
-/// Validated and forwarded to the target user's socket only; the sender gets
-/// a reply solely on rejection. Never gated, so guests can offer/answer.
-/// The same wire name travels S2C as the forwarded echo (see
-/// `LocalMediaSignalReceiveMessage`).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "local-media:webrtc:signal"
-pub struct LocalMediaSignalMessage {
-    /// Message name, fixed to `local-media:webrtc:signal`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub room_id: Option<String>,
-    /// Media the P2P session bootstraps.
-    pub local_media_id: String,
-    /// Receiving participant (must be in the same room).
-    pub target_user_id: String,
-    /// Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus
-    /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`.
-    pub signal: serde_json::Value,
-}
-
-/// P2P WebRTC signal, legacy bare name (L02, C2S only).
-///
-/// Accepted like the canonical name; the S2C echo always uses the canonical
-/// `local-media:webrtc:signal` name.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "webrtc:signal"
-pub struct WebrtcSignalLegacyMessage {
-    /// Message name, fixed to `webrtc:signal`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub room_id: Option<String>,
-    /// Media the P2P session bootstraps.
-    pub local_media_id: String,
-    /// Receiving participant (must be in the same room).
-    pub target_user_id: String,
-    /// Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus
-    /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`.
-    pub signal: serde_json::Value,
 }

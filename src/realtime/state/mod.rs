@@ -22,6 +22,7 @@ pub enum OwnerKind {
 }
 
 /// Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only.
+/// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
@@ -40,6 +41,7 @@ pub struct Creator {
 }
 
 /// One playlist entry. Core fields from §2.4; anything future milestones add rides along in `extra`.
+/// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistItem {
@@ -102,6 +104,7 @@ impl Default for Playback {
 }
 
 /// One entry in the room's `participants` map (keyed by user id).
+/// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Participant {
@@ -131,6 +134,7 @@ impl Participant {
 }
 
 /// One action-log entry (no chat; filters only, §2.4).
+/// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionLogEntry {

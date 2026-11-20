@@ -10,7 +10,8 @@
 //! item becomes current from 0, and the room unpauses so it plays. The last
 //! item is never removed by advance (skip is disabled there in the UI).
 
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::playback::{item_duration_ms, projected_ms};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
@@ -25,24 +26,17 @@ pub const ENDED_TOLERANCE_MS: i64 = 1_500;
 
 /// Why the queue advances: the skip button (`skip`, mutators only) or a
 /// viewer's end-of-media report (`ended`, any joined member).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Wire strings are lowercase; serde enforces them on decode.
+/// @openapi
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum AdvanceReason {
     Skip,
     Ended,
 }
 
 impl AdvanceReason {
-    /// Parse the wire `reason`. Anything else is a bad payload.
-    #[must_use]
-    pub fn parse(reason: &str) -> Option<Self> {
-        match reason {
-            "skip" => Some(Self::Skip),
-            "ended" => Some(Self::Ended),
-            _ => None,
-        }
-    }
-
-    /// Wire spelling, for the action log.
+    /// Wire spelling, for the action log and the advance gate.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -126,13 +120,4 @@ pub fn advance(
     Ok(AdvanceOutcome::Advanced {
         index: state.current_index,
     })
-}
-
-/// Read the `reason` field of a `playlist:advance` payload.
-pub fn payload_reason(payload: &Value) -> Result<AdvanceReason, PlaylistCmdError> {
-    let reason = payload
-        .get("reason")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    AdvanceReason::parse(reason).ok_or(PlaylistCmdError::BadPayload)
 }

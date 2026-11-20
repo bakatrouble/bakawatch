@@ -2,7 +2,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, RoomBackend, WsState};
-use super::{InboundEnvelope, SocketState, send_values};
+use super::{InboundEnvelope, SocketState, decode_envelope, send_values};
 use crate::media::local::relay::{ChunkOutcome, parse_chunk_frame, parse_chunk_payload};
 use crate::media::local::viewer::issue_viewer_capability;
 use crate::media::local::{
@@ -51,8 +51,15 @@ pub(super) async fn handle_local_chunk(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    let payload = envelope.payload();
-    match parse_chunk_payload(&payload) {
+    // Decode through the C2S struct: a shape violation nacks
+    // `invalid_payload`, like the old field reads did.
+    let msg: crate::ws_schema::c2s_media::LocalMediaChunkMessage = match decode_envelope(envelope) {
+        Ok(msg) => msg,
+        Err(_) => {
+            return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        }
+    };
+    match parse_chunk_payload(&msg) {
         Ok(outcome) => deliver_chunk_outcome(state, outcome),
         Err(_) => {
             return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -92,21 +99,23 @@ pub(super) async fn handle_local_ready(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:ready") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    let payload = envelope.payload();
-    let media_id = payload
-        .get("localMediaId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned);
+    // Decode through the C2S struct: a shape violation nacks
+    // `invalid_payload`, like the old field reads did.
+    let msg: crate::ws_schema::c2s_media::LocalMediaReadyMessage = match decode_envelope(envelope) {
+        Ok(msg) => msg,
+        Err(_) => {
+            return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        }
+    };
+    let media_id = msg.local_media_id.trim().to_owned();
+    if media_id.is_empty() {
+        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+    }
     let room = super::room_for_envelope(sock, envelope);
-    let (Some(media_id), Some(room), Some(owner)) = (media_id, room, sock.user_id.clone()) else {
+    let (Some(room), Some(owner)) = (room, sock.user_id.clone()) else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
-    let ready = payload
-        .get("ready")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let ready = msg.ready.unwrap_or(true);
     if !ready {
         if state.providers().mark_unready(&room, &media_id, sock.id)
             && let Some(store) = state.store()
@@ -120,19 +129,11 @@ pub(super) async fn handle_local_ready(
         id: media_id.clone(),
         room_id: room.clone(),
         owner_user_id: owner.clone(),
-        name: payload
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        size_bytes: payload
-            .get("size")
-            .or_else(|| payload.get("sizeBytes"))
-            .and_then(Value::as_u64),
-        content_type: payload
-            .get("contentType")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        name: msg.name.unwrap_or_default(),
+        // The old handler preferred the `size` alias over `sizeBytes`; the
+        // struct keeps both so the preference stays byte-identical.
+        size_bytes: msg.size_alias.or(msg.size_bytes),
+        content_type: msg.content_type,
         ready: true,
         abr: None,
     };
@@ -218,12 +219,18 @@ pub(super) async fn handle_abr_publish(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:abr:publish") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    let payload = envelope.payload();
-    let publish = match parse_abr_publish(&payload) {
+    // Decode through the C2S struct, then validate the rendition bounds.
+    // A shape or bound violation nacks `invalid_payload` like before.
+    let msg: crate::ws_schema::c2s_media::AbrPublishMessage = match decode_envelope(envelope) {
+        Ok(msg) => msg,
+        Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
+    };
+    let publish = match parse_abr_publish(&msg) {
         Ok(publish) => publish,
         Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
     };
-    let room = payload
+    let room = envelope
+        .fields
         .get("roomId")
         .and_then(Value::as_str)
         .map(str::trim)
@@ -323,12 +330,18 @@ pub(super) async fn handle_abr_publish(
 
 /// Run a C2S `viewer:remint` (L01): rotate the range-route capability for the
 /// sender's identity and answer with `session:capabilities` + `viewerToken`.
+/// The message carries no fields; decoding through the C2S struct keeps the
+/// shape contract explicit.
 pub(super) async fn handle_viewer_remint(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
     envelope: &InboundEnvelope,
 ) -> bool {
+    let _: crate::ws_schema::c2s_media::ViewerRemintMessage = match decode_envelope(envelope) {
+        Ok(msg) => msg,
+        Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
+    };
     let payload = envelope.payload();
     let room = payload
         .get("roomId")

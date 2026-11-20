@@ -23,7 +23,7 @@ use tokio::sync::mpsc;
 
 use super::{
     FanoutEvent, RoomBackend, WsState,
-    inbound::{InboundEnvelope, SocketState},
+    inbound::{InboundEnvelope, SocketState, decode_envelope},
     ticker,
 };
 use crate::realtime::admission::Caller;
@@ -33,6 +33,7 @@ use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::slugs::normalize_custom_slug;
 use crate::realtime::state::{OwnerKind, Role, RoomState};
 use crate::storage::{RenameOutcome, RoomRegistry};
+use crate::ws_schema::c2s_room::RoomSlugSetMessage;
 
 /// `room:error` code when the new slug is already claimed.
 const SLUG_TAKEN_CODE: &str = "slug_taken";
@@ -123,10 +124,16 @@ pub async fn handle_room_slug_set(
         return nack(out_tx, crate::realtime::gate::UNAUTHORIZED_CODE).await;
     };
     let user_id = user_id.clone();
-    let slug = match envelope.fields.get("slug") {
-        Some(Value::String(slug)) if !slug.trim().is_empty() => slug.clone(),
-        _ => return nack(out_tx, "invalid_payload").await,
+    // Decode through the C2S struct: a missing, blank, or wrongly typed
+    // `slug` nacks `invalid_payload`, like the old field read did.
+    let msg: RoomSlugSetMessage = match decode_envelope(envelope) {
+        Ok(msg) => msg,
+        Err(_) => return nack(out_tx, "invalid_payload").await,
     };
+    let slug = msg.slug;
+    if slug.trim().is_empty() {
+        return nack(out_tx, "invalid_payload").await;
+    }
     let new = match normalize_custom_slug(&slug) {
         Ok(new) => new,
         Err(_) => return nack(out_tx, SLUG_INVALID_CODE).await,

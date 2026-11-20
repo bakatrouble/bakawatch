@@ -15,7 +15,7 @@ use serde_json::json;
 
 use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
-use super::playlist_live::{SyncOutcome, apply_sync_op};
+use super::playlist_live::SyncOutcome;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
@@ -37,10 +37,27 @@ fn ended(
     item_id: &str,
     can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
-    apply_sync_op(
+    run_advance(state, item_id, "ended", can_mutate)
+}
+
+/// Decode the flat advance envelope through the `ws_schema` struct, then run
+/// the pure op — the same path the transport handler takes.
+fn run_advance(
+    state: &mut super::state::RoomState,
+    item_id: &str,
+    reason: &str,
+    can_mutate: bool,
+) -> Result<SyncOutcome, PlaylistCmdError> {
+    let envelope = serde_json::json!({
+        "type": "playlist:advance",
+        "itemId": item_id,
+        "reason": reason,
+    });
+    let cmd = crate::ws_schema::decode_playlist_command("playlist:advance", &envelope)
+        .map_err(|_| PlaylistCmdError::BadPayload)?;
+    super::playlist_live::apply_sync_op(
         state,
-        "playlist:advance",
-        &json!({"itemId": item_id, "reason": "ended"}),
+        &cmd,
         &ctx(),
         &NoDns,
         &AllowList::empty(),
@@ -149,16 +166,7 @@ fn mutator_ended_with_unknown_duration_is_accepted() {
 fn owner_skip_applies_without_position_check() {
     let mut state = paused_state(Some(60.0), 0);
 
-    let outcome = apply_sync_op(
-        &mut state,
-        "playlist:advance",
-        &json!({"itemId": "item-1", "reason": "skip"}),
-        &ctx(),
-        &NoDns,
-        &AllowList::empty(),
-        true,
-    )
-    .expect("owner skip applies");
+    let outcome = run_advance(&mut state, "item-1", "skip", true).expect("owner skip applies");
 
     assert!(matches!(outcome, SyncOutcome::Done));
     assert_eq!(state.playlist.len(), 1);
@@ -171,16 +179,7 @@ fn guest_skip_is_rejected() {
     let mut state = paused_state(Some(60.0), 60_000);
     let before = state.clone();
 
-    let err = apply_sync_op(
-        &mut state,
-        "playlist:advance",
-        &json!({"itemId": "item-1", "reason": "skip"}),
-        &ctx(),
-        &NoDns,
-        &AllowList::empty(),
-        false,
-    )
-    .expect_err("guest skip must fail");
+    let err = run_advance(&mut state, "item-1", "skip", false).expect_err("guest skip must fail");
 
     assert_eq!(err, PlaylistCmdError::Unauthorized);
     assert_eq!(err.code(), UNAUTHORIZED_CODE);

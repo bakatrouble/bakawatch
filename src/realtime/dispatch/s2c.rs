@@ -9,18 +9,26 @@
 //! tickets; the transport only forwards what it is given (and closes the
 //! socket on `room:deleted`).
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::super::state::{Role, RoomState};
+use crate::ws_schema::s2c::{PresenceEntry, RoomStateMessage, snapshot_payload};
+use crate::ws_schema::s2c_notices::{
+    AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
+    SessionCapabilitiesMessage, SessionCapabilitiesPayload,
+};
 
 /// `room:state`: legacy alias of the snapshot with the same payload.
 /// Kept because the old client accepted both names; new code emits the
 /// `room:snapshot` form and this alias only where a legacy surface needs it.
 #[must_use]
 pub fn state_event(state: &RoomState, youtube_iframe_default: bool) -> Value {
-    let mut event = super::snapshot::build_snapshot_value(state, youtube_iframe_default);
-    event["type"] = json!("room:state");
-    event
+    let message = RoomStateMessage {
+        msg_type: "room:state".to_owned(),
+        room_id: state.room_id.clone(),
+        payload: snapshot_payload(state, youtube_iframe_default),
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// `room:admission:changed`: emitted when the join password or the default
@@ -29,18 +37,19 @@ pub fn state_event(state: &RoomState, youtube_iframe_default: bool) -> Value {
 #[must_use]
 pub fn admission_changed_event(state: &RoomState) -> Value {
     let security = &state.room_security;
-    json!({
-        "type": "room:admission:changed",
-        "roomId": state.room_id,
-        "payload": {
-            "roomId": state.room_id,
-            "admissionVersion": security.admission_version,
-            "joinPasswordEnabled": security.join_password_enabled,
-            "joinPasswordUpdatedAt": security.join_password_updated_at,
-            "defaultJoinRole": security.default_join_role,
-            "structuralRevision": state.structural_revision,
+    let message = AdmissionChangedMessage {
+        msg_type: "room:admission:changed".to_owned(),
+        room_id: state.room_id.clone(),
+        payload: AdmissionChangedPayload {
+            room_id: state.room_id.clone(),
+            admission_version: security.admission_version,
+            join_password_enabled: security.join_password_enabled,
+            join_password_updated_at: security.join_password_updated_at,
+            default_join_role: security.default_join_role,
+            structural_revision: state.structural_revision,
         },
-    })
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// `session:capabilities` with an optional `viewerToken`. The token is
@@ -53,20 +62,18 @@ pub fn capabilities_event_full(
     role: Role,
     viewer_token: Option<&str>,
 ) -> Value {
-    let mut payload = json!({
-        "roomId": room_id,
-        "userId": user_id,
-        "role": role,
-        "canMutate": !matches!(role, Role::Guest),
-    });
-    if let Some(token) = viewer_token {
-        payload["viewerToken"] = json!(token);
-    }
-    json!({
-        "type": "session:capabilities",
-        "roomId": room_id,
-        "payload": payload,
-    })
+    let message = SessionCapabilitiesMessage {
+        msg_type: "session:capabilities".to_owned(),
+        room_id: room_id.to_owned(),
+        payload: SessionCapabilitiesPayload {
+            room_id: room_id.to_owned(),
+            user_id: user_id.to_owned(),
+            role,
+            can_mutate: !matches!(role, Role::Guest),
+            viewer_token: viewer_token.map(str::to_owned),
+        },
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
@@ -74,11 +81,14 @@ pub fn capabilities_event_full(
 /// treats this event as a close signal for member sockets.
 #[must_use]
 pub fn room_deleted_event(room_id: &str) -> Value {
-    json!({
-        "type": "room:deleted",
-        "roomId": room_id,
-        "payload": { "roomId": room_id },
-    })
+    let message = RoomDeletedMessage {
+        msg_type: "room:deleted".to_owned(),
+        room_id: room_id.to_owned(),
+        payload: RoomDeletedPayload {
+            room_id: room_id.to_owned(),
+        },
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// Presence entries for `presence:batch`: one per participant with the
@@ -86,7 +96,7 @@ pub fn room_deleted_event(room_id: &str) -> Value {
 /// Per-user clocks (`paused`, `loading`, `error`, `currentTimeMs`,
 /// `updatedAt`) ride along once `participant:update` lands.
 #[must_use]
-pub fn presence_entries(state: &RoomState) -> Vec<Value> {
+pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
     // Join order, then id: iterating the participant map alone reorders the
     // list between batches, which made the viewers strip jump around.
     let mut ids: Vec<&String> = state.participants.keys().collect();
@@ -160,10 +170,7 @@ mod tests {
         add_participant(&mut state, "u-early", Participant::new(Role::Guest, 10), 10);
         add_participant(&mut state, "u-mid", Participant::new(Role::Guest, 20), 20);
         let entries = presence_entries(&state);
-        let ids: Vec<String> = entries
-            .iter()
-            .map(|e| e["userId"].as_str().unwrap_or_default().to_owned())
-            .collect();
+        let ids: Vec<String> = entries.iter().map(|e| e.user_id.clone()).collect();
         assert_eq!(ids, ["u-early", "u-mid", "u-late"]);
     }
 
@@ -174,7 +181,7 @@ mod tests {
         add_participant(&mut state, "u1", Participant::new(Role::Guest, 10), 10);
         let entries = presence_entries(&state);
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0]["userId"], "u1");
-        assert_eq!(entries[0]["role"], "guest");
+        assert_eq!(entries[0].user_id, "u1");
+        assert_eq!(entries[0].role, "guest");
     }
 }

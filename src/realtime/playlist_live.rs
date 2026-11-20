@@ -11,13 +11,13 @@ use serde_json::Value;
 
 use super::dispatch::router::error_event;
 use super::dispatch::snapshot::build_snapshot_value;
-use super::playlist_advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance, payload_reason};
+use super::playlist_advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance};
 use super::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, item_duration, item_error, item_title, remove,
     rename, reorder, retry_reset,
 };
 use super::playlist_duration::{DurationJob, duration_job_for};
-use super::playlist_local::{add_local, parse_add_local};
+use super::playlist_local::{ParsedAddLocal, add_local, parse_add_local};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::state::RoomState;
 use super::store::{RoomStateUpdateError, room_state_update};
@@ -30,6 +30,7 @@ use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::storage::valkey::Store;
+use crate::ws_schema::c2s_playlist::PlaylistCommand;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]
@@ -42,23 +43,6 @@ pub enum SyncOutcome {
     },
 }
 
-/// Required string field of a playlist payload.
-fn payload_text<'a>(payload: &'a Value, key: &str) -> Result<&'a str, PlaylistCmdError> {
-    payload
-        .get(key)
-        .and_then(Value::as_str)
-        .ok_or(PlaylistCmdError::BadPayload)
-}
-
-/// Required index field of a playlist payload.
-fn payload_index(payload: &Value, key: &str) -> Result<usize, PlaylistCmdError> {
-    let n = payload
-        .get(key)
-        .and_then(Value::as_u64)
-        .ok_or(PlaylistCmdError::BadPayload)?;
-    usize::try_from(n).map_err(|_| PlaylistCmdError::BadPayload)
-}
-
 /// `PROXY_ALLOW_PRIVATE_HOSTS` exemptions for the SSRF gate. A malformed
 /// config falls back to empty (fail-closed); startup validation rejects it.
 #[must_use]
@@ -66,32 +50,24 @@ pub fn allowlist(serve: &ServeConfig) -> AllowList {
     AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default()
 }
 
-/// Apply one playlist command without resolving. Pure state mutation +
-/// revision bump + action log; persistence and emission stay with the caller.
-/// `can_mutate` is the sender's mutation permission (from
+/// Apply one decoded playlist command without resolving. Pure state
+/// mutation + revision bump + action log; persistence and emission stay with
+/// the caller. `can_mutate` is the sender's mutation permission (from
 /// [`super::gate::can_mutate`]): the `playlist:advance` op enforces it for
-/// `skip` and for `ended` reports the server clock cannot corroborate, so
-/// both backends reject identically (SYNC-151).
+/// `skip` and for uncorroborated `ended` reports, so both backends reject
+/// identically (SYNC-151).
 pub fn apply_sync_op(
     state: &mut RoomState,
-    msg_type: &str,
-    payload: &Value,
+    cmd: &PlaylistCommand,
     ctx: &PlaylistCtx<'_>,
     dns: &dyn DnsLookup,
     allow: &AllowList,
     can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
-    match msg_type {
-        "playlist:add:url" => {
-            let url = payload
-                .get("url")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned();
-            let name = payload
-                .get("name")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
+    match cmd {
+        PlaylistCommand::AddUrl(msg) => {
+            let url = msg.url.clone();
+            let name = msg.name.clone();
             let id = add_resolving(state, &url, name.as_deref(), ctx, dns, allow)?;
             Ok(SyncOutcome::Resolve {
                 item_id: id,
@@ -99,16 +75,16 @@ pub fn apply_sync_op(
                 name,
             })
         }
-        "playlist:add:local" => {
+        PlaylistCommand::AddLocal(msg) => {
             // Local files never run the T19 resolver: the item stays
             // `resolving` until the provider publishes `local-media:ready`.
-            let parsed = parse_add_local(payload)?;
+            let parsed: ParsedAddLocal = parse_add_local(msg)?;
             let caller = ctx.actor_id.unwrap_or_default().to_owned();
             add_local(state, &parsed, &caller, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        "playlist:retry" => {
-            let item_id = payload_text(payload, "itemId")?.to_owned();
+        PlaylistCommand::Retry(msg) => {
+            let item_id = msg.item_id.clone();
             retry_reset(state, &item_id, ctx)?;
             let (url, name) = state
                 .playlist
@@ -118,18 +94,16 @@ pub fn apply_sync_op(
                 .unwrap_or_default();
             Ok(SyncOutcome::Resolve { item_id, url, name })
         }
-        "playlist:select" => {
+        PlaylistCommand::Select(_) => {
             // The queue has no click-to-play (SYNC-144): the playing item
             // moves only through `playlist:advance`. The type stays
             // registered so old clients get `selection_locked`, and the
             // Rust gate (here, both backends) enforces it, not the UI.
             Err(PlaylistCmdError::SelectLocked)
         }
-        "playlist:advance" => {
-            debug_assert_eq!(msg_type, ADVANCE_MESSAGE_TYPE);
-            let item_id = payload_text(payload, "itemId")?.to_owned();
-            let reason = payload_reason(payload)?;
-            match advance(state, &item_id, reason, ctx, can_mutate)? {
+        PlaylistCommand::Advance(msg) => {
+            debug_assert_eq!(ADVANCE_MESSAGE_TYPE, "playlist:advance");
+            match advance(state, &msg.item_id, msg.reason, ctx, can_mutate)? {
                 AdvanceOutcome::Noop => Ok(SyncOutcome::Done),
                 AdvanceOutcome::Advanced { index } => {
                     let item = state
@@ -152,53 +126,39 @@ pub fn apply_sync_op(
                 }
             }
         }
-        "playlist:reorder" => {
-            let from = payload_index(payload, "from")?;
-            reorder(state, from, payload_index(payload, "to")?, ctx)?;
+        PlaylistCommand::Reorder(msg) => {
+            let from = usize::try_from(msg.from).map_err(|_| PlaylistCmdError::BadPayload)?;
+            let to = usize::try_from(msg.to).map_err(|_| PlaylistCmdError::BadPayload)?;
+            reorder(state, from, to, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        "playlist:rename" => {
-            rename(
-                state,
-                payload_text(payload, "itemId")?,
-                payload_text(payload, "name")?,
-                ctx,
-            )?;
+        PlaylistCommand::Rename(msg) => {
+            rename(state, &msg.item_id, &msg.name, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        "playlist:remove" => {
-            remove(state, payload_text(payload, "itemId")?, ctx)?;
+        PlaylistCommand::Remove(msg) => {
+            remove(state, &msg.item_id, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        "playlist:item:error" => {
-            item_error(
-                state,
-                payload_text(payload, "itemId")?,
-                payload_text(payload, "error")?,
-                ctx,
-            )?;
+        PlaylistCommand::ItemError(msg) => {
+            item_error(state, &msg.item_id, &msg.error, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        "playlist:item:duration" => {
-            let secs = payload
-                .get("durationSeconds")
-                .or_else(|| payload.get("durationMs"))
-                .or_else(|| payload.get("duration"))
-                .and_then(Value::as_f64)
+        PlaylistCommand::ItemDuration(msg) => {
+            // The old handler preferred `durationSeconds`, then the
+            // `durationMs`/`duration` aliases, with no unit conversion.
+            let secs = msg
+                .duration_seconds
+                .or(msg.duration_ms)
+                .or(msg.duration)
                 .ok_or(PlaylistCmdError::BadPayload)?;
-            item_duration(state, payload_text(payload, "itemId")?, secs, ctx)?;
+            item_duration(state, &msg.item_id, secs, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        "playlist:item:title" => {
-            item_title(
-                state,
-                payload_text(payload, "itemId")?,
-                payload_text(payload, "title")?,
-                ctx,
-            )?;
+        PlaylistCommand::ItemTitle(msg) => {
+            item_title(state, &msg.item_id, &msg.title, ctx)?;
             Ok(SyncOutcome::Done)
         }
-        _ => Err(PlaylistCmdError::BadPayload),
     }
 }
 
@@ -239,9 +199,8 @@ pub(crate) async fn run_resolver(
 pub async fn begin_playlist_live(
     store: &Store,
     serve: &ServeConfig,
-    msg_type: &str,
+    cmd: &PlaylistCommand,
     room_id: &str,
-    payload: &Value,
     actor_id: Option<&str>,
     now_ms: i64,
     can_mutate: bool,
@@ -254,15 +213,12 @@ pub async fn begin_playlist_live(
     };
     let allow = allowlist(serve);
     let updated = room_state_update(store, room_id, |state| {
-        apply_sync_op(
-            state, msg_type, payload, &ctx, &SystemDns, &allow, can_mutate,
-        )
+        apply_sync_op(state, cmd, &ctx, &SystemDns, &allow, can_mutate)
     })
     .await;
     match updated {
         Ok(ok) => {
             tracing::debug!(
-                msg_type = %msg_type,
                 room = %crate::telemetry::redact("roomId", room_id),
                 revision = ok.0.revision,
                 "playlist command"
@@ -342,21 +298,17 @@ pub async fn finish_playlist_resolve(
 pub async fn handle_playlist_live(
     store: &Store,
     serve: &ServeConfig,
-    msg_type: &str,
+    cmd: &PlaylistCommand,
     room_id: &str,
-    payload: &Value,
     actor_id: Option<&str>,
     now_ms: i64,
     can_mutate: bool,
 ) -> (Vec<Value>, Option<DurationJob>, Option<ThumbnailJob>) {
-    let (state, outcome) = match begin_playlist_live(
-        store, serve, msg_type, room_id, payload, actor_id, now_ms, can_mutate,
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(event) => return (vec![event], None, None),
-    };
+    let (state, outcome) =
+        match begin_playlist_live(store, serve, cmd, room_id, actor_id, now_ms, can_mutate).await {
+            Ok(ok) => ok,
+            Err(event) => return (vec![event], None, None),
+        };
     match outcome {
         SyncOutcome::Done => (
             vec![build_snapshot_value(&state, serve.youtube_iframe_default)],

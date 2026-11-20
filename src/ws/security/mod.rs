@@ -33,86 +33,110 @@ use crate::realtime::{
     ParticipantRoleError, clear_join_password, set_default_role, set_display_name,
     set_participant_role, set_youtube_iframe,
 };
+use crate::ws_schema::c2s_room::{
+    ParticipantRoleUpdateMessage, RoomDefaultRoleSetMessage, RoomDisplayNameSetMessage,
+    RoomPasswordClearMessage, RoomPasswordSetMessage, RoomYoutubeIframeSetMessage,
+};
 
+/// One decoded room-security command: the `ws_schema` struct for the wire
+/// message. The transport decodes the flat envelope through this enum, so a
+/// shape violation nacks `invalid_payload` exactly where the old field reads
+/// did.
+#[derive(Clone, Debug)]
+pub enum SecurityCommand {
+    PasswordSet(RoomPasswordSetMessage),
+    /// No fields: the room comes from the envelope and the type from the
+    /// router; the message carries nothing else.
+    PasswordClear,
+    DefaultRoleSet(RoomDefaultRoleSetMessage),
+    YoutubeIframeSet(RoomYoutubeIframeSetMessage),
+    DisplayNameSet(RoomDisplayNameSetMessage),
+    ParticipantRoleUpdate(ParticipantRoleUpdateMessage),
+}
+
+/// Decode one room-security command from the flat envelope value (the
+/// message type plus its fields, as the handlers see them). Serde validates
+/// the shape; value rules stay on the typed structs at the call site.
+pub fn decode_security_command(
+    msg_type: &str,
+    envelope: &serde_json::Value,
+) -> Result<SecurityCommand, &'static str> {
+    let err = |_: serde_json::Error| "invalid_payload";
+    match msg_type {
+        "room:password:set" => serde_json::from_value(envelope.clone())
+            .map(SecurityCommand::PasswordSet)
+            .map_err(err),
+        "room:password:clear" => serde_json::from_value(envelope.clone())
+            .map(|_: RoomPasswordClearMessage| SecurityCommand::PasswordClear)
+            .map_err(err),
+        "room:default-role:set" => serde_json::from_value(envelope.clone())
+            .map(SecurityCommand::DefaultRoleSet)
+            .map_err(err),
+        "room:youtube-iframe:set" => serde_json::from_value(envelope.clone())
+            .map(SecurityCommand::YoutubeIframeSet)
+            .map_err(err),
+        "room:display-name:set" => serde_json::from_value(envelope.clone())
+            .map(SecurityCommand::DisplayNameSet)
+            .map_err(err),
+        "participant:role:update" => serde_json::from_value(envelope.clone())
+            .map(SecurityCommand::ParticipantRoleUpdate)
+            .map_err(err),
+        _ => Err("invalid_payload"),
+    }
+}
 /// `room:error` code when the role target is not a participant.
 pub const TARGET_NOT_IN_ROOM_CODE: &str = "target_not_in_room";
 /// `room:error` code when the role target is the room owner itself.
 pub const CANNOT_CHANGE_OWNER_CODE: &str = "cannot_change_owner";
 
-/// Apply one security op to an in-memory room state. `Err(code)` is the
-/// `room:error` code to nack: `invalid_payload` for an unknown message,
+/// Apply one decoded security command to an in-memory room state.
+/// `Err(code)` is the `room:error` code to nack: `invalid_payload` for a
 /// missing/bad field, empty password, `owner` as the default role, or an
 /// unknown role value; `target_not_in_room` for a non-participant role
 /// target; `cannot_change_owner` for the owner's own entry. Password hashing
 /// runs on the blocking pool; a blocking failure nacks (fail closed).
 async fn apply_security_op(
     state: &mut RoomState,
-    msg_type: &str,
-    payload: &Value,
+    cmd: &SecurityCommand,
     now: i64,
 ) -> Result<(), &'static str> {
-    match msg_type {
-        "room:password:set" => {
-            let password = payload
-                .get("password")
-                .and_then(Value::as_str)
-                .ok_or("invalid_payload")?;
-            set_join_password_async(state, password, now)
-                .await
-                .map_err(|_| "invalid_payload")
-        }
-        "room:password:clear" => {
+    match cmd {
+        SecurityCommand::PasswordSet(msg) => set_join_password_async(state, &msg.password, now)
+            .await
+            .map_err(|_| "invalid_payload"),
+        SecurityCommand::PasswordClear => {
             clear_join_password(state, now);
             Ok(())
         }
-        "room:default-role:set" => {
-            let role: Role = payload
-                .get("role")
-                .cloned()
-                .ok_or("invalid_payload")
-                .and_then(|v| serde_json::from_value(v).map_err(|_| "invalid_payload"))?;
-            set_default_role(state, role, now).map_err(|_| "invalid_payload")
+        SecurityCommand::DefaultRoleSet(msg) => {
+            set_default_role(state, msg.role, now).map_err(|_| "invalid_payload")
         }
-        "room:youtube-iframe:set" => {
+        SecurityCommand::YoutubeIframeSet(msg) => {
             // `enabled: true/false` pins the room; absent or null clears
             // back to the `YOUTUBE_IFRAME_DEFAULT` server setting.
-            let enabled = match payload.get("enabled") {
-                None | Some(Value::Null) => None,
-                Some(Value::Bool(on)) => Some(*on),
-                Some(_) => return Err("invalid_payload"),
-            };
-            set_youtube_iframe(state, enabled, now);
+            set_youtube_iframe(state, msg.enabled, now);
             Ok(())
         }
-        "room:display-name:set" => {
+        SecurityCommand::DisplayNameSet(msg) => {
             // Absent or null clears back to the slug; anything non-string
-            // is bad input. Length and control-character rules live in
-            // `set_display_name` and nack as `invalid_payload` here.
-            let name = match payload.get("displayName") {
-                None | Some(Value::Null) => None,
-                Some(Value::String(s)) => Some(s.as_str()),
-                Some(_) => return Err("invalid_payload"),
-            };
-            set_display_name(state, name, now).map_err(|_| "invalid_payload")
+            // was already rejected by the struct decode. Length and
+            // control-character rules live in `set_display_name` and nack
+            // as `invalid_payload` here.
+            set_display_name(state, msg.display_name.as_deref(), now).map_err(|_| "invalid_payload")
         }
-        "participant:role:update" => {
-            let target_id = payload
-                .get("userId")
-                .and_then(Value::as_str)
+        SecurityCommand::ParticipantRoleUpdate(msg) => {
+            let target_id = msg
+                .user_id
+                .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .ok_or("invalid_payload")?;
-            let role: Role = payload
-                .get("role")
-                .cloned()
-                .ok_or("invalid_payload")
-                .and_then(|v| serde_json::from_value(v).map_err(|_| "invalid_payload"))?;
+            let role = msg.role.ok_or("invalid_payload")?;
             set_participant_role(state, target_id, role, now).map_err(|e| match e {
                 ParticipantRoleError::UnknownParticipant => TARGET_NOT_IN_ROOM_CODE,
                 ParticipantRoleError::CannotChangeOwner => CANNOT_CHANGE_OWNER_CODE,
             })
         }
-        _ => Err("invalid_payload"),
     }
 }
 
@@ -174,7 +198,13 @@ pub async fn handle_room_security(
     if !allowed && !admin_setting {
         return nack(out_tx, crate::realtime::gate::UNAUTHORIZED_CODE).await;
     }
-    let payload = envelope.payload();
+    // Decode through the `ws_schema` structs: a shape violation nacks
+    // `invalid_payload`, like the old field reads did. The room lookup and
+    // the role check above still run first, so their codes keep precedence.
+    let cmd = match decode_security_command(&envelope.msg_type, &envelope.wire_value()) {
+        Ok(cmd) => cmd,
+        Err(code) => return nack(out_tx, code).await,
+    };
     let now = now_ms();
     match state.backend() {
         RoomBackend::Fake(fake) => {
@@ -182,9 +212,7 @@ pub async fn handle_room_security(
             let Some(room_state) = guard.rooms.get_mut(&room) else {
                 return nack(out_tx, "room_not_found").await;
             };
-            if let Err(code) =
-                apply_security_op(room_state, &envelope.msg_type, &payload, now).await
-            {
+            if let Err(code) = apply_security_op(room_state, &cmd, now).await {
                 return nack(out_tx, code).await;
             }
             publish_security_changed(state, &room, room_state);
@@ -197,9 +225,7 @@ pub async fn handle_room_security(
                 Ok(None) => return nack(out_tx, "room_not_found").await,
                 Err(_) => return nack(out_tx, "internal").await,
             };
-            if let Err(code) =
-                apply_security_op(&mut room_state, &envelope.msg_type, &payload, now).await
-            {
+            if let Err(code) = apply_security_op(&mut room_state, &cmd, now).await {
                 return nack(out_tx, code).await;
             }
             if store.put_room_state(&room_state).await.is_err() {
@@ -214,3 +240,9 @@ pub async fn handle_room_security(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_settings;
+
+#[cfg(test)]
+mod decode_tests;

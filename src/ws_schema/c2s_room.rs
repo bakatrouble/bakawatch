@@ -4,31 +4,9 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Which surface a socket joined as (PLAN §2.3 `room:join`).
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-/// @openapi
-pub enum SessionKind {
-    /// Main room page.
-    #[default]
-    Room,
-    /// Display endpoint (`/player`).
-    Player,
-    /// Phone remote (`/control`).
-    Control,
-    /// Chromeless embed (`/embed`).
-    Embed,
-}
-
-/// Room role gating mutations (PLAN §2.4).
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-/// @openapi
-pub enum RoomRole {
-    Owner,
-    Moderator,
-    Guest,
-}
+use super::opt_string_lenient;
+use crate::realtime::dispatch::join::SessionKind;
+use crate::realtime::state::Role;
 
 /// Client-to-server room join / room creation request (PLAN §2.3).
 ///
@@ -51,7 +29,13 @@ pub struct RoomJoinMessage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
     /// Room slug being joined (or claimed); blank means create with a slug.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// A wrongly typed value reads as absent (the flow rejects it with the
+    /// same code the old strict parse did).
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Anonymous identity handle; absent for session-cookie users.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,11 +80,23 @@ pub struct RoomDeleteMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// A wrongly typed value reads as absent (then mismatches), like the old
+    /// `confirm` read did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub confirm: Option<String>,
 }
 
@@ -124,8 +120,14 @@ pub struct RoomPasswordSetMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// New join password; empty is rejected with `invalid_payload`.
     pub password: String,
@@ -151,8 +153,14 @@ pub struct RoomPasswordClearMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
 }
 
@@ -176,11 +184,17 @@ pub struct RoomDefaultRoleSetMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Default role for newly joined users (`moderator` or `guest`).
-    pub role: RoomRole,
+    pub role: Role,
 }
 
 /// YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.
@@ -205,8 +219,14 @@ pub struct RoomYoutubeIframeSetMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// Pin the room on/off, or clear back to the server default when null.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,8 +258,14 @@ pub struct RoomDisplayNameSetMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// New display name; absent, null, or blank clears back to the slug.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -271,8 +297,14 @@ pub struct RoomSlugSetMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// New custom slug for the room.
     pub slug: String,
@@ -303,13 +335,19 @@ pub struct ParticipantRoleUpdateMessage {
     /// Sender identity, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Room id; falls back to the socket's joined room when absent. A
+    /// wrongly typed value reads as absent (the room lookup ignores it),
+    /// like the old field reads did.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub room_id: Option<String>,
     /// User whose role changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_id: Option<String>,
     /// New role for the user.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub role: Option<RoomRole>,
+    pub role: Option<Role>,
 }

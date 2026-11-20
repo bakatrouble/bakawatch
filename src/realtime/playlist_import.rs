@@ -34,6 +34,8 @@ use super::playlist_preview::{PreviewRecord, canonical_video_url};
 use super::state::RoomState;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
+use crate::ws_schema::c2s_playlist_ingest::PlaylistImportMessage;
+use crate::ws_schema::s2c_media::{AddedItemView, EntryIssueView, ImportResultMessage};
 
 /// C2S message type handled here (§2.3).
 pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";
@@ -77,25 +79,26 @@ pub struct ImportOutcome {
 }
 
 /// Parse the import payload: non-empty `previewId` plus an `entryIds` array
-/// of strings. `None` means the sender gets `invalid_payload`.
+/// of strings. `None` means the sender gets `invalid_payload`. Decodes
+/// through the [`PlaylistImportMessage`] struct; the non-empty check stays
+/// here because an empty id is a range violation, not a shape violation.
 #[must_use]
-pub fn parse_import_payload(payload: &Value) -> Option<(String, Vec<String>)> {
-    let preview_id = payload
-        .get("previewId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|id| !id.is_empty())?
-        .to_owned();
-    let entry_ids = payload
-        .get("entryIds")?
-        .as_array()?
-        .iter()
-        .map(Value::as_str)
-        .collect::<Option<Vec<_>>>()?
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    Some((preview_id, entry_ids))
+pub fn parse_import_payload(message: &PlaylistImportMessage) -> Option<(String, Vec<String>)> {
+    let preview_id = message.preview_id.trim();
+    if preview_id.is_empty() {
+        return None;
+    }
+    Some((preview_id.to_owned(), message.entry_ids.clone()))
+}
+
+/// Legacy `Value` entry point for the import payload, kept for the
+/// transport path that still holds the raw envelope fields: decodes through
+/// [`PlaylistImportMessage`] first so unknown shapes nack `invalid_payload`
+/// exactly as before.
+#[must_use]
+pub fn parse_import_payload_value(payload: &Value) -> Option<(String, Vec<String>)> {
+    let message: PlaylistImportMessage = serde_json::from_value(payload.clone()).ok()?;
+    parse_import_payload(&message)
 }
 
 /// Room/caller binding check: the record must belong to this room and this
@@ -128,23 +131,34 @@ pub fn invalid_payload_event() -> Value {
 /// `playlist:import:result` event for one import run.
 #[must_use]
 pub fn import_result_event(outcome: &ImportOutcome) -> Value {
-    let added: Vec<Value> = outcome
-        .added
-        .iter()
-        .map(|item| json!({"entryId": item.entry_id, "itemId": item.item_id}))
-        .collect();
-    let issues = |issues: &[EntryIssue]| -> Vec<Value> {
-        issues
+    let message = ImportResultMessage {
+        msg_type: IMPORT_RESULT_TYPE.to_owned(),
+        added: outcome
+            .added
             .iter()
-            .map(|issue| json!({"entryId": issue.entry_id, "reason": issue.reason}))
-            .collect()
+            .map(|item| AddedItemView {
+                entry_id: item.entry_id.clone(),
+                item_id: item.item_id.clone(),
+            })
+            .collect(),
+        skipped: outcome
+            .skipped
+            .iter()
+            .map(|issue| EntryIssueView {
+                entry_id: issue.entry_id.clone(),
+                reason: issue.reason.clone(),
+            })
+            .collect(),
+        failed: outcome
+            .failed
+            .iter()
+            .map(|issue| EntryIssueView {
+                entry_id: issue.entry_id.clone(),
+                reason: issue.reason.clone(),
+            })
+            .collect(),
     };
-    json!({
-        "type": IMPORT_RESULT_TYPE,
-        "added": added,
-        "skipped": issues(&outcome.skipped),
-        "failed": issues(&outcome.failed),
-    })
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// Run the import against `state`: each requested entry is added (with

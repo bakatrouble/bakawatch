@@ -13,6 +13,7 @@ use crate::realtime::playlist_import;
 use crate::realtime::playlist_live;
 use crate::realtime::playlist_preview;
 use crate::realtime::state::now_ms;
+use crate::ws_schema::c2s_playlist::{PlaylistCommand, decode_playlist_command};
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
@@ -42,23 +43,32 @@ pub(super) async fn handle_playlist(
     let actor_opt = (!actor.is_empty()).then_some(actor.as_str());
     let now = now_ms();
     let serve = state.serve_config();
-    let payload = envelope.payload();
+    // Decode through the `ws_schema` structs: a shape violation nacks
+    // `invalid_payload` through the op error, like the old reads did.
+    let wire = envelope.wire_value();
+    let cmd = match decode_playlist_command(&envelope.msg_type, &wire) {
+        Ok(cmd) => cmd,
+        Err(_) => {
+            return send_values(
+                out_tx,
+                &[crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload.event()],
+            )
+            .await;
+        }
+    };
     // `playlist:advance` is reason-gated, not role-gated (SYNC-144/146):
     // `skip` needs the mutation permission, `ended` passes this coarse gate
     // for every role so each viewer's player can report end-of-media — the
     // op itself then enforces the SYNC-151 rule (projection at the known
     // duration, or the mutation permission when the duration is unknown)
-    // and nacks with the same `unauthorized` code. Unknown reasons fall
-    // through to the op's `invalid_payload`. This check sits before both
-    // backends: the single choke point.
-    if envelope.msg_type == "playlist:advance" {
-        let reason = payload
-            .get("reason")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        if matches!(reason, "skip" | "ended") && !authorize_advance(sock.role, reason) {
-            return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
-        }
+    // and nacks with the same `unauthorized` code. Unknown reasons never
+    // reach the gate: the struct decode above already rejected them with
+    // `invalid_payload`, like the old op check did. This check sits before
+    // both backends: the single choke point.
+    if let PlaylistCommand::Advance(msg) = &cmd
+        && !authorize_advance(sock.role, msg.reason.as_str())
+    {
+        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // The sender's mutation permission, enforced by the advance op for
     // `skip` and for uncorroborated `ended` reports (SYNC-151). Threaded
@@ -78,13 +88,7 @@ pub(super) async fn handle_playlist(
                 return send_values(out_tx, &[error_event("room_not_found", None)]).await;
             };
             match playlist_live::apply_sync_op(
-                room_state,
-                &envelope.msg_type,
-                &payload,
-                &ctx,
-                &SystemDns,
-                &allow,
-                can_mutate,
+                room_state, &cmd, &ctx, &SystemDns, &allow, can_mutate,
             ) {
                 Ok(_) => {
                     tracing::debug!(msg_type = %envelope.msg_type, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
@@ -105,14 +109,7 @@ pub(super) async fn handle_playlist(
             // errored. `publish` is a non-blocking broadcast, so viewers see
             // the resolving row while this task still awaits the resolver.
             let (room_state, outcome) = match playlist_live::begin_playlist_live(
-                store,
-                serve,
-                &envelope.msg_type,
-                &room,
-                &payload,
-                actor_opt,
-                now,
-                can_mutate,
+                store, serve, &cmd, &room, actor_opt, now, can_mutate,
             )
             .await
             {
@@ -216,11 +213,15 @@ pub(super) async fn handle_playlist_preview(
     let Some(room) = room else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
-    let url = payload
-        .get("url")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
+    // Decode through the C2S struct: a shape violation nacks
+    // `invalid_payload`, like the old `url` read did (missing or
+    // non-string urls fell through to the same code).
+    let msg: crate::ws_schema::c2s_playlist_ingest::PlaylistPreviewMessage =
+        match super::decode_envelope(envelope) {
+            Ok(msg) => msg,
+            Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
+        };
+    let url = msg.url.clone();
     let serve = state.serve_config();
     let allow = playlist_live::allowlist(serve);
     let url = match playlist_preview::validate_preview_url(&url, &SystemDns, &allow) {
@@ -306,7 +307,8 @@ pub(super) async fn handle_playlist_import(
     let Some(room) = room else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
-    let Some((preview_id, entry_ids)) = playlist_import::parse_import_payload(&payload) else {
+    let Some((preview_id, entry_ids)) = playlist_import::parse_import_payload_value(&payload)
+    else {
         return send_values(out_tx, &[playlist_import::invalid_payload_event()]).await;
     };
     let caller = sock.user_id.clone().unwrap_or_default();

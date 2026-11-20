@@ -108,6 +108,7 @@ pub fn record_ownership_transfer(
 /// Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`,
 /// `actorUserId`, `actorUsername?`, `action`, `payload` (always an object),
 /// `error?`.
+/// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionLogSnapshotEntry {

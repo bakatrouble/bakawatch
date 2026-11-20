@@ -6,6 +6,7 @@ use super::{InboundEnvelope, SocketState, send_values};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::playback::{self, PlaybackOp};
+use crate::realtime::playback_decode::decode_command;
 use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 
@@ -43,16 +44,28 @@ pub(super) async fn handle_playback(
     let serve = state.serve_config();
     let limit = serve.room_action_log_limit;
     let youtube_iframe_default = serve.youtube_iframe_default;
-    let payload = envelope.payload();
+    // Decode through the `ws_schema` struct: a shape violation nacks
+    // `invalid_payload`, like the old field reads did. The room lookup
+    // still runs first in each branch below so `room_not_found` keeps its
+    // old precedence over `invalid_payload`.
+    let wire = envelope.wire_value();
+    let msg_type = envelope.msg_type.clone();
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
                 return send_values(out_tx, &[error_event("room_not_found", None)]).await;
             };
-            if playback::apply_op(room_state, op, &payload, &actor, now, limit).is_err() {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            }
+            let cmd = match decode_command(&msg_type, &wire) {
+                Ok(cmd) => {
+                    debug_assert_eq!(cmd.op(), op);
+                    cmd
+                }
+                Err(_) => {
+                    return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+                }
+            };
+            playback::apply_command(room_state, &cmd, &actor, now, limit);
             let control = playback::control_event(room_state, now);
             tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
             state.fanout().publish(FanoutEvent::room(&room, control));
@@ -64,8 +77,13 @@ pub(super) async fn handle_playback(
             true
         }
         RoomBackend::Live(store) => {
+            // Decode inside the mutation so the store load still runs
+            // first: a missing room nacks `room_not_found` before the
+            // payload shape is judged, like the old field reads did.
             let updated = room_state_update(store, &room, |room_state| {
-                playback::apply_op(room_state, op, &payload, &actor, now, limit)
+                let cmd = decode_command(&msg_type, &wire).map_err(|_| "invalid_payload")?;
+                playback::apply_command(room_state, &cmd, &actor, now, limit);
+                Ok::<(), &'static str>(())
             })
             .await;
             let room_state = match updated {

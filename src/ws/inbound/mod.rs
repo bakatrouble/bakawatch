@@ -127,6 +127,39 @@ impl InboundEnvelope {
                 .collect(),
         )
     }
+
+    /// The flat wire object: the message type, the envelope meta, and the
+    /// inline fields side by side. Handlers decode their `ws_schema` struct
+    /// from this value so a shape violation nacks `invalid_payload` exactly
+    /// where the old field reads did.
+    #[must_use]
+    pub fn wire_value(&self) -> Value {
+        let mut map = serde_json::Map::with_capacity(self.fields.len() + 3);
+        map.insert("type".to_owned(), Value::String(self.msg_type.clone()));
+        if let Some(request_id) = &self.request_id {
+            map.insert("requestId".to_owned(), Value::String(request_id.clone()));
+        }
+        if let Some(source_user_id) = &self.source_user_id {
+            map.insert(
+                "sourceUserId".to_owned(),
+                Value::String(source_user_id.clone()),
+            );
+        }
+        for (key, value) in &self.fields {
+            map.insert(key.clone(), value.clone());
+        }
+        Value::Object(map)
+    }
+}
+
+/// Decode the flat envelope ([`InboundEnvelope::wire_value`]) through the
+/// message's `ws_schema` struct. `Err` is the wire-shaped decode failure;
+/// every handler maps it to the existing `invalid_payload` path.
+pub(crate) fn decode_envelope<T>(envelope: &InboundEnvelope) -> Result<T, serde_json::Error>
+where
+    T: serde::de::DeserializeOwned,
+{
+    serde_json::from_value(envelope.wire_value())
 }
 
 /// The sender's room slug: the payload's `roomId` when present (the join

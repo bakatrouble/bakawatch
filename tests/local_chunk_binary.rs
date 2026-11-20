@@ -10,7 +10,16 @@ use bakasync::media::local::relay::{
     ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame, parse_chunk_payload,
 };
 use bakasync::ws::Fanout;
+use bakasync::ws_schema::LocalMediaChunkMessage;
 use base64::Engine as _;
+
+/// Decode the flat JSON envelope through the C2S struct, then parse — the
+/// same path the transport handler takes.
+fn decode_chunk(payload: &serde_json::Value) -> Result<ChunkOutcome, String> {
+    let msg: LocalMediaChunkMessage =
+        serde_json::from_value(payload.clone()).map_err(|err| err.to_string())?;
+    parse_chunk_payload(&msg).map_err(|_| "BadPayload".to_owned())
+}
 
 #[test]
 fn frame_round_trip() {
@@ -96,11 +105,12 @@ async fn json_path_still_completes_pending_reads() {
     let pending = PendingChunks::default();
     let (id, parked) = pending.begin();
     let payload = serde_json::json!({
+        "type": "local-media:chunk",
         "requestId": id,
         "localMediaId": "m",
         "data": base64::engine::general_purpose::STANDARD.encode([1u8, 2, 3]),
     });
-    match parse_chunk_payload(&payload).expect("json chunk parses") {
+    match decode_chunk(&payload).expect("json chunk parses") {
         ChunkOutcome::Data(chunk) => {
             assert!(pending.complete(&chunk.request_id, Ok(chunk.bytes)));
         }
@@ -115,8 +125,9 @@ async fn json_path_still_completes_pending_reads() {
 
     // Provider-error JSON still routes to the parked request as an error.
     let (err_id, err_rx) = pending.begin();
-    let failed = serde_json::json!({"requestId": err_id, "error": "sliced"});
-    match parse_chunk_payload(&failed).expect("error chunk parses") {
+    let failed =
+        serde_json::json!({"type": "local-media:chunk", "requestId": err_id, "error": "sliced"});
+    match decode_chunk(&failed).expect("error chunk parses") {
         ChunkOutcome::ProviderError {
             request_id,
             message,

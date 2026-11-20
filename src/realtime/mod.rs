@@ -18,6 +18,7 @@ pub mod gate;
 pub mod identity;
 pub mod ownership;
 pub mod playback;
+pub mod playback_decode;
 pub mod playlist_advance;
 pub mod playlist_cmd;
 pub mod playlist_duration;
@@ -56,10 +57,10 @@ pub use ownership::{
 };
 pub use playback::{
     MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
-    apply_loop_playlist, apply_loop_video, apply_op, apply_pause, apply_play, apply_rate,
-    apply_seek, control_event as playback_control_event, parse_current_time_ms, parse_loop_mode,
-    parse_rate, parse_target_ms,
+    apply_command, apply_loop_playlist, apply_loop_video, apply_pause, apply_play, apply_rate,
+    apply_seek, control_event as playback_control_event,
 };
+pub use playback_decode::{PlaybackCommand, decode_command};
 pub use presence::{
     MAX_VIEWER_PREFERENCES, PresenceError, PresenceFields, SeekPreview, ViewerMediaPreference,
     apply_participant_update, apply_seek_preview, apply_viewer_preferences, presence_entry,

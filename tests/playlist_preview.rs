@@ -120,13 +120,10 @@ fn unavailable_entries_carry_their_reason() {
     assert_eq!(entries[0].unavailable.as_deref(), Some("Private video"));
     assert!(entries[1].unavailable.is_none());
     let view = entries[0].view();
-    assert_eq!(view["unavailable"], "Private video");
-    assert!(entries[1].view().get("unavailable").is_none());
-    assert_eq!(entries[0].view()["isLive"], false);
-    assert_eq!(
-        entries[0].view()["durationSeconds"],
-        serde_json::Value::Null
-    );
+    assert_eq!(view.unavailable.as_deref(), Some("Private video"));
+    assert!(entries[1].view().unavailable.is_none());
+    assert!(!entries[0].view().is_live);
+    assert!(entries[0].view().duration_seconds.is_none());
 }
 
 #[tokio::test]

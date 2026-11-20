@@ -195,22 +195,16 @@ async fn concurrent_play_and_playlist_add_both_survive() {
     fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
     let allow = AllowList::empty();
     let ctx = playlist_ctx();
-    let payload = json!({"url": "https://example.com/video.mp4", "name": "clip"});
+    let payload =
+        json!({"type": "playlist:add:url", "url": "https://example.com/video.mp4", "name": "clip"});
+    let cmd: bakasync::ws_schema::PlaylistCommand =
+        bakasync::ws_schema::decode_playlist_command("playlist:add:url", &payload)
+            .expect("envelope decodes");
     // Winner: playlist:add commits first (revision 0 -> 1).
     let (after_add, _) = room_state_update_with(
         || fake.load("r1"),
         |rev, next| fake.cas(rev, next),
-        |state: &mut RoomState| {
-            apply_sync_op(
-                state,
-                "playlist:add:url",
-                &payload,
-                &ctx,
-                &PublicDns,
-                &allow,
-                true,
-            )
-        },
+        |state: &mut RoomState| apply_sync_op(state, &cmd, &ctx, &PublicDns, &allow, true),
     )
     .await
     .expect("add commits");

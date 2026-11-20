@@ -9,7 +9,7 @@ use serde_json::json;
 use super::playback::{PlaybackOp, apply_pause, projected_ms};
 use super::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
-use super::playlist_live::apply_sync_op;
+use super::playlist_live::SyncOutcome;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
@@ -35,6 +35,32 @@ fn op_message_types_round_trip() {
 }
 
 const NOW: i64 = 1_700_000_000_000;
+
+/// Decode the flat envelope through the playlist `ws_schema` structs, then
+/// run the pure op — the same path the transport handler takes.
+#[allow(clippy::too_many_arguments)]
+fn run_cmd(
+    state: &mut super::state::RoomState,
+    msg_type: &str,
+    fields: serde_json::Value,
+    can_mutate: bool,
+) -> Result<SyncOutcome, PlaylistCmdError> {
+    let mut envelope = fields;
+    envelope.as_object_mut().expect("fields object").insert(
+        "type".to_owned(),
+        serde_json::Value::String(msg_type.to_owned()),
+    );
+    let cmd = crate::ws_schema::decode_playlist_command(msg_type, &envelope)
+        .map_err(|_| PlaylistCmdError::BadPayload)?;
+    super::playlist_live::apply_sync_op(
+        state,
+        &cmd,
+        &ctx(),
+        &NoDns,
+        &AllowList::empty(),
+        can_mutate,
+    )
+}
 
 fn ctx() -> PlaylistCtx<'static> {
     PlaylistCtx {
@@ -233,15 +259,7 @@ fn select_is_rejected_with_selection_locked() {
     state.playlist.push(item("item-2", Some(20.0)));
     let before = state.clone();
 
-    let Err(err) = apply_sync_op(
-        &mut state,
-        "playlist:select",
-        &json!({"index": 1}),
-        &ctx(),
-        &NoDns,
-        &AllowList::empty(),
-        true,
-    ) else {
+    let Err(err) = run_cmd(&mut state, "playlist:select", json!({"index": 1}), true) else {
         panic!("select must be rejected");
     };
 
@@ -258,13 +276,10 @@ fn advance_unknown_reason_is_invalid_payload() {
     state.playlist.push(item("item-2", Some(20.0)));
     let before = state.clone();
 
-    let Err(err) = apply_sync_op(
+    let Err(err) = run_cmd(
         &mut state,
         "playlist:advance",
-        &json!({"itemId": "item-1", "reason": "bogus"}),
-        &ctx(),
-        &NoDns,
-        &AllowList::empty(),
+        json!({"itemId": "item-1", "reason": "bogus"}),
         false,
     ) else {
         panic!("unknown reason must be rejected");

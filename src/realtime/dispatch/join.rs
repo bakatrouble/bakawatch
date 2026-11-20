@@ -10,13 +10,18 @@
 //! the wire (forward-compatible unknown-field rule, same as the transport).
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::super::admission::{Caller, RejectReason};
 use super::super::state::{Role, RoomState};
 use crate::ws_schema::s2c::{RoomControlMessage, RoomControlPayload, RoomStructurePayload};
+use crate::ws_schema::s2c_notices::{
+    RoomJoinRejectedMessage, RoomJoinRejectedPayload, SessionCapabilitiesMessage,
+    SessionCapabilitiesPayload,
+};
 
 /// Session kind from `room:join` (§2.3). Defaults to `room`.
+/// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SessionKind {
@@ -56,22 +61,17 @@ pub const JOIN_USERNAME_MAX_CHARS: usize = 64;
 /// Max `room:join` avatar-style key length in characters.
 pub const JOIN_AVATAR_STYLE_MAX_CHARS: usize = 32;
 
-/// Reject overlong display fields in a raw `room:join` payload before the
+/// Reject overlong display fields in a raw `room:join` message before the
 /// join flow runs (the transport answers `invalid_payload`). Non-string or
 /// absent fields are left to serde: this is a length bound only.
 #[must_use]
-pub fn join_display_fields_valid(payload: &Value) -> bool {
-    let username_ok = payload
-        .get("username")
-        .and_then(Value::as_str)
+pub fn join_display_fields_valid(username: Option<&str>, avatar_style: Option<&str>) -> bool {
+    username
         .map(|name| name.chars().count() <= JOIN_USERNAME_MAX_CHARS)
-        .unwrap_or(true);
-    let style_ok = payload
-        .get("avatarStyle")
-        .and_then(Value::as_str)
-        .map(|style| style.chars().count() <= JOIN_AVATAR_STYLE_MAX_CHARS)
-        .unwrap_or(true);
-    username_ok && style_ok
+        .unwrap_or(true)
+        && avatar_style
+            .map(|style| style.chars().count() <= JOIN_AVATAR_STYLE_MAX_CHARS)
+            .unwrap_or(true)
 }
 
 /// Parse a `room:join` payload value into [`JoinPayload`].
@@ -161,25 +161,31 @@ pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(
 /// `room:join:rejected` S2C envelope.
 #[must_use]
 pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value {
-    json!({
-        "type": "room:join:rejected",
-        "payload": { "reason": reason.reason(), "roomId": room_id },
-    })
+    let message = RoomJoinRejectedMessage {
+        msg_type: "room:join:rejected".to_owned(),
+        payload: RoomJoinRejectedPayload {
+            reason: reason.reason().to_owned(),
+            room_id: room_id.map(str::to_owned),
+        },
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// `session:capabilities` S2C envelope for the joined user.
 #[must_use]
 pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
-    json!({
-        "type": "session:capabilities",
-        "roomId": room_id,
-        "payload": {
-            "roomId": room_id,
-            "userId": user_id,
-            "role": role,
-            "canMutate": !matches!(role, Role::Guest),
+    let message = SessionCapabilitiesMessage {
+        msg_type: "session:capabilities".to_owned(),
+        room_id: room_id.to_owned(),
+        payload: SessionCapabilitiesPayload {
+            room_id: room_id.to_owned(),
+            user_id: user_id.to_owned(),
+            role,
+            can_mutate: !matches!(role, Role::Guest),
+            viewer_token: None,
         },
-    })
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// `room:control` S2C envelope: emitted whenever the structure changes
@@ -225,6 +231,44 @@ mod tests {
     }
 
     #[test]
+    fn typed_join_decoding_rejects_bad_envelopes() {
+        use crate::ws_schema::c2s_room::RoomJoinMessage;
+        // A full valid envelope decodes through the struct.
+        let valid: RoomJoinMessage = serde_json::from_value(json!({
+            "type": "room:join",
+            "roomId": "room-1",
+            "userId": "u1",
+            "userSecret": "s1",
+            "sessionKind": "player",
+        }))
+        .expect("valid join decodes");
+        assert_eq!(valid.room_id.as_deref(), Some("room-1"));
+        assert_eq!(valid.session_kind, SessionKind::Player);
+        // Each invalid shape fails the struct decode; the transport maps
+        // the failure to the old `room:join:rejected` / `slug_invalid` path.
+        for bad in [
+            json!({"type": "room:join", "userId": 42}),
+            json!({"type": "room:join", "sessionKind": "bogus"}),
+            json!({"type": "room:join", "username": 42}),
+        ] {
+            assert!(
+                serde_json::from_value::<RoomJoinMessage>(bad.clone()).is_err(),
+                "reject {bad}"
+            );
+        }
+        // A wrongly typed room id reads as absent (the room lookup ignores
+        // it); the flow then rejects the join like the old strict parse did.
+        let lenient: RoomJoinMessage = serde_json::from_value(json!({
+            "type": "room:join",
+            "roomId": 42,
+            "userId": "u1",
+            "userSecret": "s1",
+        }))
+        .expect("wrongly typed room id reads as absent");
+        assert_eq!(lenient.room_id, None);
+    }
+
+    #[test]
     fn caller_needs_pair_or_session() {
         let bare = JoinPayload::default();
         assert_eq!(
@@ -242,21 +286,24 @@ mod tests {
     fn display_field_bounds_reject_overlong_values() {
         // A 65-char username is rejected; 64 passes.
         assert!(!join_display_fields_valid(
-            &json!({"username": "u".repeat(JOIN_USERNAME_MAX_CHARS + 1)})
+            Some(&"u".repeat(JOIN_USERNAME_MAX_CHARS + 1)),
+            None
         ));
         assert!(join_display_fields_valid(
-            &json!({"username": "u".repeat(JOIN_USERNAME_MAX_CHARS)})
+            Some(&"u".repeat(JOIN_USERNAME_MAX_CHARS)),
+            None
         ));
         // A 33-char avatar style is rejected; 32 passes.
         assert!(!join_display_fields_valid(
-            &json!({"avatarStyle": "s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS + 1)})
+            None,
+            Some(&"s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS + 1))
         ));
         assert!(join_display_fields_valid(
-            &json!({"avatarStyle": "s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS)})
+            None,
+            Some(&"s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS))
         ));
-        // Absent or non-string fields are not length violations.
-        assert!(join_display_fields_valid(&json!({})));
-        assert!(join_display_fields_valid(&json!({"username": 42})));
+        // Absent fields are not length violations.
+        assert!(join_display_fields_valid(None, None));
     }
 
     #[test]
@@ -276,6 +323,10 @@ mod tests {
         ] {
             assert_eq!(reject.reason(), code);
             assert_eq!(rejected_event(reject, None)["payload"]["reason"], code);
+            assert_eq!(
+                rejected_event(reject, Some("r1"))["payload"]["roomId"],
+                "r1"
+            );
         }
     }
 }
