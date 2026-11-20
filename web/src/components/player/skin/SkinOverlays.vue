@@ -113,11 +113,11 @@ overlays; the spinner uses the shared spin animation.
             aria-label="Loading"
         >
             <span
-                class="grid h-16 w-16 place-items-center rounded-full bg-[rgb(0,0,0,0.35)] backdrop-blur-[8px]"
+                class="grid h-16 w-16 place-items-center rounded-full bg-[rgb(0,0,0,0.35)] backdrop-blur-sm"
             >
                 <skin-icon
                     name="spinner"
-                    class="block h-[18px] w-[18px] animate-spin text-white drop-shadow-[0_1px_0_#00000026]"
+                    class="block h-4.5 w-4.5 animate-spin text-white drop-shadow-[0_1px_0_#00000026]"
                 />
             </span>
         </div>
@@ -129,10 +129,10 @@ overlays; the spinner uses the shared spin animation.
             :aria-label="errorTitle"
         >
             <div
-                class="media-dialog-backdrop absolute inset-0 bg-black/60 backdrop-blur-[16px] backdrop-saturate-[125%]"
+                class="media-dialog-backdrop absolute inset-0 bg-black/60 backdrop-blur-lg backdrop-saturate-125"
             />
             <div
-                class="media-dialog-popup relative w-[calc(100%-24px)] max-w-[288px] rounded-[28px] bg-[#ffffff1a] p-6 text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026] backdrop-blur-[16px] backdrop-saturate-[125%]"
+                class="media-dialog-popup relative w-[calc(100%-24px)] max-w-[288px] rounded-[28px] bg-[#ffffff1a] p-6 text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026] backdrop-blur-lg backdrop-saturate-125"
             >
                 <div class="media-dialog-content">
                     <p class="media-dialog-title text-[15px] font-semibold">{{ errorTitle }}</p>
@@ -143,7 +143,7 @@ overlays; the spinner uses the shared spin animation.
                 <div class="media-dialog-actions mt-4 flex justify-end">
                     <button
                         type="button"
-                        class="media-dialog-close cursor-pointer rounded-[99px] bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 outline-transparent -outline-offset-2 transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        class="media-dialog-close cursor-pointer rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 outline-transparent -outline-offset-2 transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                         @click="dismissError"
                     >
                         OK

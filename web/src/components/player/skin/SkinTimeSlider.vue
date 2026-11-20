@@ -162,7 +162,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             />
         </div>
         <span
-            class="media-slider-thumb absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000059,0_1px_2px_-1px_#00000059] transition-[opacity,height,width,scale] duration-100 ease-[cubic-bezier(0,0,0.2,1)] select-none"
+            class="media-slider-thumb absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000059,0_1px_2px_-1px_#00000059] transition-[opacity,height,width,scale] duration-100 ease-out select-none"
             :class="
                 dragging
                     ? 'scale-90 opacity-100'
@@ -171,7 +171,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             :style="{ left: `${dragging ? pointerPercent * 100 : fillPercent}%` }"
         />
         <span
-            class="pointer-events-none absolute top-1/2 z-[1] h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current opacity-0 transition-[opacity,scale] duration-200 ease-[cubic-bezier(0,0,0.2,1)]"
+            class="pointer-events-none absolute top-1/2 z-[1] h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current opacity-0 transition-[opacity,scale] duration-200 ease-out"
             :class="pointing && !dragging ? 'scale-100 opacity-100' : 'scale-50'"
             :style="{ left: `${pointerPercent * 100}%` }"
         />

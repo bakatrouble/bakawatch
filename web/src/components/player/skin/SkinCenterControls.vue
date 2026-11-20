@@ -82,24 +82,24 @@ visibility rules.
 <template>
     <div ref="rootRef" class="contents">
         <div
-            class="video-controls-center pointer-events-none absolute top-1/2 left-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)]"
+            class="video-controls-center pointer-events-none absolute top-1/2 left-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out"
             :class="
                 centerShown
                     ? 'opacity-100 scale-100'
-                    : 'scale-95 opacity-0 [@media(pointer:fine)]:duration-[150ms] [@media(pointer:fine)]:blur-[8px]'
+                    : 'scale-95 opacity-0 [@media(pointer:fine)]:duration-150 [@media(pointer:fine)]:blur-sm'
             "
         >
             <button
                 v-if="coarse"
                 type="button"
                 aria-label="Seek backward 10 seconds"
-                class="media-button media-seek-button video-controls-center-button video-controls-center-seek pointer-events-auto grid h-9 w-9 cursor-pointer touch-manipulation place-items-center rounded-[99px] border-0 bg-[rgb(0,0,0,0.35)] p-0 text-white outline-2 outline-transparent -outline-offset-2 backdrop-blur-[8px] transition-[background-color,color,outline-offset,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)] select-none hover:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+                class="media-button media-seek-button video-controls-center-button video-controls-center-seek pointer-events-auto grid h-9 w-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-[rgb(0,0,0,0.35)] p-0 text-white outline-2 outline-transparent -outline-offset-2 backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
                 @click="seekBackward"
             >
                 <span class="media-seek-button-content relative grid">
                     <skin-icon
                         name="seek"
-                        class="media-seek-button-backward-icon block h-[18px] w-[18px] -scale-x-100 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                        class="media-seek-button-backward-icon block h-4.5 w-4.5 -scale-x-100 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                     />
                     <span
                         class="media-seek-button-label media-seek-button-backward-label absolute bottom-[-3px] left-[-1px] text-[9px] font-medium tabular-nums [letter-spacing:-0.05em]"
@@ -117,13 +117,13 @@ visibility rules.
                 v-if="coarse"
                 type="button"
                 aria-label="Seek forward 10 seconds"
-                class="media-button media-seek-button video-controls-center-button video-controls-center-seek pointer-events-auto grid h-9 w-9 cursor-pointer touch-manipulation place-items-center rounded-[99px] border-0 bg-[rgb(0,0,0,0.35)] p-0 text-white outline-2 outline-transparent -outline-offset-2 backdrop-blur-[8px] transition-[background-color,color,outline-offset,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)] select-none hover:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+                class="media-button media-seek-button video-controls-center-button video-controls-center-seek pointer-events-auto grid h-9 w-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-[rgb(0,0,0,0.35)] p-0 text-white outline-2 outline-transparent -outline-offset-2 backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
                 @click="seekForward"
             >
                 <span class="media-seek-button-content relative grid">
                     <skin-icon
                         name="seek"
-                        class="block h-[18px] w-[18px] drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                        class="block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                     />
                     <span
                         class="media-seek-button-label media-seek-button-forward-label absolute right-[-1px] bottom-[-3px] text-[9px] font-medium tabular-nums [letter-spacing:-0.05em]"

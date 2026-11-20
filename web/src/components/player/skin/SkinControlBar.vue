@@ -45,13 +45,13 @@ pill and a top secondary pill.
     }>();
 
     const SURFACE =
-        'bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-[16px] backdrop-saturate-[125%]';
+        'bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125';
 </script>
 
 <template>
     <div class="contents" @pointermove="emit('poke')">
         <div
-            class="video-controls-backdrop pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,oklch(from_#000_l_c_h/0.6),oklch(from_#000_l_c_h/0.507)_25%,oklch(from_#000_l_c_h/0.3)_50%,oklch(from_#000_l_c_h/0.093)_75%,transparent)] bg-[length:100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)]"
+            class="video-controls-backdrop pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,oklch(from_#000_l_c_h/0.6),oklch(from_#000_l_c_h/0.507)_25%,oklch(from_#000_l_c_h/0.3)_50%,oklch(from_#000_l_c_h/0.093)_75%,transparent)] bg-[length:100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out"
             :class="visible && started ? 'opacity-100' : 'invisible opacity-0'"
             aria-hidden="true"
         >
@@ -62,14 +62,14 @@ pill and a top secondary pill.
             />
         </div>
         <div
-            class="video-controls-content video-controls text-shadow-[0_1px_0_#00000026] transition-[filter,opacity,scale,translate] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)]"
+            class="video-controls-content video-controls text-shadow-[0_1px_0_#00000026] transition-[filter,opacity,scale,translate] duration-50 ease-out"
             :class="[
                 narrow
                     ? 'contents'
-                    : `absolute inset-x-3 bottom-3 z-30 flex items-center rounded-[99px] p-1 ${SURFACE}`,
+                    : `absolute inset-x-3 bottom-3 z-30 flex items-center rounded-full p-1 ${SURFACE}`,
                 !started ? 'invisible opacity-0' : '',
                 started && !visible
-                    ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-[8px] [@media(pointer:fine)]:duration-[150ms]'
+                    ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
                     : '',
             ]"
         >
@@ -77,16 +77,16 @@ pill and a top secondary pill.
                 class="video-controls-primary video-controls-compact-primary"
                 :class="
                     narrow
-                        ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-[99px] p-0.5 transition-[filter,opacity,scale,translate] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)] ' +
+                        ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-full p-0.5 transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           SURFACE +
                           (started && !visible
-                              ? ' pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-[8px] [@media(pointer:fine)]:duration-[150ms]'
+                              ? ' pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
                               : '')
                         : 'contents'
                 "
             >
                 <skin-play-button />
-                <skin-volume-control class="video-controls-volume-button ml-[1px]" />
+                <skin-volume-control class="video-controls-volume-button ml-px" />
                 <div
                     class="video-time-slider-group flex flex-1 items-center gap-2.5"
                     :class="[
@@ -108,7 +108,7 @@ pill and a top secondary pill.
                 <skin-captions-button v-if="!narrow" />
                 <skin-settings-menu
                     :tiny="lt240"
-                    :class="narrow ? '' : 'ml-[1px]'"
+                    :class="narrow ? '' : 'ml-px'"
                     @open-change="emit('menu-open', $event)"
                 />
             </div>
@@ -116,12 +116,12 @@ pill and a top secondary pill.
                 class="video-controls-secondary video-controls-top-controls"
                 :class="
                     narrow
-                        ? 'absolute top-2 right-2 z-30 flex items-center gap-[1px] rounded-[99px] p-0.5 transition-[filter,opacity,scale,translate] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)] ' +
+                        ? 'absolute top-2 right-2 z-30 flex items-center gap-px rounded-full p-0.5 transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           SURFACE +
                           (started && !visible
-                              ? ' pointer-events-none -translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-[8px] [@media(pointer:fine)]:duration-[150ms]'
+                              ? ' pointer-events-none -translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-sm [@media(pointer:fine)]:duration-150'
                               : '')
-                        : 'static flex items-center gap-[1px] p-0'
+                        : 'static flex items-center gap-px p-0'
                 "
             >
                 <skin-top-controls

@@ -192,7 +192,7 @@ and shows empty states.
                 </span>
                 <skin-icon
                     name="check"
-                    class="block h-[18px] w-[18px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                     :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
                 />
             </button>

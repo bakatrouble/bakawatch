@@ -197,20 +197,20 @@ SkinTrackMenu.
             type="button"
             aria-label="Settings"
             :aria-expanded="open"
-            class="group/cog media-button video-controls-settings-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-[99px] border-0 p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)] select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+            class="group/cog media-button video-controls-settings-button grid h-9 w-9 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 p-0 text-inherit outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-[#ffffff1a] hover:text-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
             :class="open ? 'bg-[#ffffff1a]' : 'bg-transparent'"
             @click="toggleMenu"
         >
             <skin-icon
                 name="gear"
-                class="media-button-icon block h-[18px] w-[18px] drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-transform duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] group-aria-expanded/cog:rotate-90"
+                class="media-button-icon block h-4.5 w-4.5 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-transform duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] group-aria-expanded/cog:rotate-90"
             />
             <span class="sr-only">Settings</span>
         </button>
         <skin-tooltip v-if="!open" label="Settings" />
         <transition
-            enter-from-class="opacity-0 scale-95 blur-[4px]"
-            leave-to-class="opacity-0 scale-95 blur-[4px]"
+            enter-from-class="opacity-0 scale-95 blur-xs"
+            leave-to-class="opacity-0 scale-95 blur-xs"
         >
             <div
                 v-if="open"
@@ -219,7 +219,7 @@ SkinTrackMenu.
                 aria-label="Settings"
                 tabindex="-1"
                 @keydown="onRootKeyDown"
-                class="media-menu-popup absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-[224px] min-w-[176px] overflow-hidden rounded-[12px] border-0 bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-[16px] backdrop-saturate-[125%] transition-[opacity,filter,scale,width,height] [transition-duration:100ms,100ms,100ms,250ms,250ms]"
+                class="media-menu-popup absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-[224px] min-w-[176px] overflow-hidden rounded-[12px] border-0 bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] [transition-duration:100ms,100ms,100ms,250ms,250ms]"
             >
                 <div ref="contentRef" class="relative max-h-[216px] overflow-y-auto">
                     <transition
@@ -232,7 +232,7 @@ SkinTrackMenu.
                             key="root"
                             role="menu"
                             aria-label="Settings options"
-                            class="skin-menu-root media-menu-content flex flex-col gap-0.5 transition-[opacity,translate] duration-[250ms] ease-[cubic-bezier(0,0,0.2,1)]"
+                            class="skin-menu-root media-menu-content flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out"
                             @keydown="onListKeyDown($event, rootItems)"
                         >
                             <button
@@ -245,19 +245,19 @@ SkinTrackMenu.
                             >
                                 <skin-icon
                                     name="switches"
-                                    class="block h-[18px] w-[18px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                 />
                                 <span class="flex-1">Quality</span>
                                 <span class="ml-auto inline-flex items-center gap-1 pl-2">
                                     <span
-                                        class="max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
+                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
                                         >{{
                                             qualityHint
                                         }}</span
                                     >
                                     <skin-icon
                                         name="chevron"
-                                        class="block h-[14px] w-[14px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                     />
                                 </span>
                             </button>
@@ -271,19 +271,19 @@ SkinTrackMenu.
                             >
                                 <skin-icon
                                     name="speech"
-                                    class="block h-[18px] w-[18px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                 />
                                 <span class="flex-1">Audio</span>
                                 <span class="ml-auto inline-flex items-center gap-1 pl-2">
                                     <span
-                                        class="max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
+                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
                                         >{{
                                             audioHint
                                         }}</span
                                     >
                                     <skin-icon
                                         name="chevron"
-                                        class="block h-[14px] w-[14px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                     />
                                 </span>
                             </button>
@@ -296,19 +296,19 @@ SkinTrackMenu.
                             >
                                 <skin-icon
                                     name="speed"
-                                    class="block h-[18px] w-[18px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                 />
                                 <span class="flex-1">Speed</span>
                                 <span class="ml-auto inline-flex items-center gap-1 pl-2">
                                     <span
-                                        class="max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
+                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
                                         >{{
                                             speedHint
                                         }}</span
                                     >
                                     <skin-icon
                                         name="chevron"
-                                        class="block h-[14px] w-[14px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                     />
                                 </span>
                             </button>
@@ -322,19 +322,19 @@ SkinTrackMenu.
                             >
                                 <skin-icon
                                     name="captions-off"
-                                    class="block h-[18px] w-[18px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                    class="block h-4.5 w-4.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                 />
                                 <span class="flex-1">Captions</span>
                                 <span class="ml-auto inline-flex items-center gap-1 pl-2">
                                     <span
-                                        class="max-w-[96px] overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
+                                        class="max-w-24 overflow-hidden text-ellipsis whitespace-nowrap opacity-65"
                                         >{{
                                             captionsHint
                                         }}</span
                                     >
                                     <skin-icon
                                         name="chevron"
-                                        class="block h-[14px] w-[14px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                        class="block h-3.5 w-3.5 shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                     />
                                 </span>
                             </button>
@@ -344,7 +344,7 @@ SkinTrackMenu.
                             key="sub"
                             role="menu"
                             aria-label="Settings submenu"
-                            class="skin-submenu media-menu-content flex flex-col gap-0.5 transition-[opacity,translate] duration-[250ms] ease-[cubic-bezier(0,0,0.2,1)]"
+                            class="skin-submenu media-menu-content flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out"
                             @keydown="onListKeyDown($event, subItems)"
                         >
                             <button
@@ -356,7 +356,7 @@ SkinTrackMenu.
                             >
                                 <skin-icon
                                     name="chevron"
-                                    class="block h-[14px] w-[14px] shrink-0 rotate-180 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+                                    class="block h-3.5 w-3.5 shrink-0 rotate-180 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
                                 />
                                 <span>{{
                                     submenu === 'quality'

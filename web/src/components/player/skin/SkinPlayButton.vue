@@ -68,7 +68,7 @@ state visibility, Tailwind styled.
             ref="rootRef"
             type="button"
             :aria-label="ended ? 'Replay' : paused ? 'Play' : 'Pause'"
-            class="media-button media-play-button grid shrink-0 cursor-pointer touch-manipulation place-items-center rounded-[99px] border-0 p-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
+            class="media-button media-play-button grid shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 p-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.97]"
             :class="
                 center
                     ? [
@@ -81,25 +81,25 @@ state visibility, Tailwind styled.
         >
             <skin-icon
                 name="restart"
-                class="media-button-icon media-play-button-restart-icon col-start-1 row-start-1 block drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)]"
+                class="media-button-icon media-play-button-restart-icon col-start-1 row-start-1 block drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
                 :class="[
-                    center && !compact ? 'h-[27px] w-[27px]' : 'h-[18px] w-[18px]',
+                    center && !compact ? 'h-6.75 w-6.75' : 'h-4.5 w-4.5',
                     ended ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
                 ]"
             />
             <skin-icon
                 name="play"
-                class="media-button-icon media-play-button-play-icon col-start-1 row-start-1 block translate-x-[1px] drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)]"
+                class="media-button-icon media-play-button-play-icon col-start-1 row-start-1 block translate-x-[1px] drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
                 :class="[
-                    center && !compact ? 'h-[27px] w-[27px]' : 'h-[18px] w-[18px]',
+                    center && !compact ? 'h-6.75 w-6.75' : 'h-4.5 w-4.5',
                     !ended && (!started || paused) ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
                 ]"
             />
             <skin-icon
                 name="pause"
-                class="media-button-icon media-play-button-pause-icon col-start-1 row-start-1 block drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-[cubic-bezier(0,0,0.2,1)]"
+                class="media-button-icon media-play-button-pause-icon col-start-1 row-start-1 block drop-shadow-[0_1px_0_rgb(0_0_0/0.15)] transition-[opacity,scale] duration-150 ease-out"
                 :class="[
-                    center && !compact ? 'h-[27px] w-[27px]' : 'h-[18px] w-[18px]',
+                    center && !compact ? 'h-6.75 w-6.75' : 'h-4.5 w-4.5',
                     started && !paused && !ended ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
                 ]"
             />
