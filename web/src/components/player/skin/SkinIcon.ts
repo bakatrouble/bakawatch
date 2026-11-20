@@ -1,59 +1,57 @@
-// SkinIcon: inline SVG icons from the packaged icon set (same paths the
-// packaged skin renders via media-icon). No custom elements involved.
+// SkinIcon: the skin's icons, drawn with the Lucide icon set (@lucide/vue) that the
+// rest of the app already uses. Callers keep passing the same icon names.
 
 import {
-    airPlayEnterIcon,
-    airPlayExitIcon,
-    captionsOffIcon,
-    captionsOnIcon,
-    castEnterIcon,
-    castExitIcon,
-    checkIcon,
-    chevronIcon,
-    fullscreenEnterIcon,
-    fullscreenExitIcon,
-    gearIcon,
-    pauseIcon,
-    pipEnterIcon,
-    pipExitIcon,
-    playIcon,
-    restartIcon,
-    seekIcon,
-    speechIcon,
-    speedIcon,
-    spinnerIcon,
-    switchesIcon,
-    volumeHighIcon,
-    volumeLowIcon,
-    volumeOffIcon,
-} from '@videojs/html/icons';
-import { defineComponent, h } from 'vue';
+    Airplay,
+    Captions,
+    CaptionsOff,
+    Cast,
+    Check,
+    ChevronRight,
+    Gauge,
+    Languages,
+    LoaderCircle,
+    Maximize,
+    Minimize,
+    Pause,
+    PictureInPicture,
+    PictureInPicture2,
+    Play,
+    RotateCcw,
+    RotateCw,
+    Settings,
+    SlidersHorizontal,
+    Volume1,
+    Volume2,
+    VolumeX,
+} from '@lucide/vue';
+import { type Component, defineComponent, h } from 'vue';
 
-const ICONS: Record<string, string> = {
-    'airplay-enter': airPlayEnterIcon,
-    'airplay-exit': airPlayExitIcon,
-    'captions-off': captionsOffIcon,
-    'captions-on': captionsOnIcon,
-    'cast-enter': castEnterIcon,
-    'cast-exit': castExitIcon,
-    check: checkIcon,
-    chevron: chevronIcon,
-    'fullscreen-enter': fullscreenEnterIcon,
-    'fullscreen-exit': fullscreenExitIcon,
-    gear: gearIcon,
-    pause: pauseIcon,
-    'pip-enter': pipEnterIcon,
-    'pip-exit': pipExitIcon,
-    play: playIcon,
-    restart: restartIcon,
-    seek: seekIcon,
-    speech: speechIcon,
-    speed: speedIcon,
-    spinner: spinnerIcon,
-    switches: switchesIcon,
-    'volume-high': volumeHighIcon,
-    'volume-low': volumeLowIcon,
-    'volume-off': volumeOffIcon,
+const ICONS: Record<string, Component> = {
+    'airplay-enter': Airplay,
+    'airplay-exit': Airplay,
+    'captions-off': CaptionsOff,
+    'captions-on': Captions,
+    'cast-enter': Cast,
+    'cast-exit': Cast,
+    check: Check,
+    chevron: ChevronRight,
+    'fullscreen-enter': Maximize,
+    'fullscreen-exit': Minimize,
+    gear: Settings,
+    pause: Pause,
+    'pip-enter': PictureInPicture2,
+    'pip-exit': PictureInPicture,
+    play: Play,
+    restart: RotateCcw,
+    seek: RotateCw,
+    speech: Languages,
+    speed: Gauge,
+    spinner: LoaderCircle,
+    switches: SlidersHorizontal,
+    'volume-high': Volume2,
+    'volume-low': Volume1,
+    'volume-off': VolumeX,
 };
 
 export default defineComponent({
@@ -62,11 +60,13 @@ export default defineComponent({
         name: { type: String, required: true },
     },
     setup(props) {
-        return () =>
-            h('span', {
-                class: 'skin-icon block max-w-full [&>svg]:block [&>svg]:h-full [&>svg]:w-full',
-                'aria-hidden': 'true',
-                innerHTML: ICONS[props.name] ?? '',
-            });
+        return () => {
+            const icon = ICONS[props.name];
+            return h(
+                'span',
+                { class: 'skin-icon block max-w-full', 'aria-hidden': 'true' },
+                icon ? [h(icon, { class: 'block h-full w-full' })] : [],
+            );
+        };
     },
 });
