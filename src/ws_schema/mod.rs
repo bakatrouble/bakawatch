@@ -16,7 +16,6 @@ pub mod c2s_media;
 pub mod c2s_playback;
 pub mod c2s_playlist;
 pub mod c2s_room;
-pub mod legacy;
 pub mod s2c;
 pub mod s2c_media;
 

@@ -5,7 +5,29 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::legacy::{RoomRole, SessionKind};
+/// Which surface a socket joined as (PLAN §2.3 `room:join`).
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionKind {
+    /// Main room page.
+    #[default]
+    Room,
+    /// Display endpoint (`/player`).
+    Player,
+    /// Phone remote (`/control`).
+    Control,
+    /// Chromeless embed (`/embed`).
+    Embed,
+}
+
+/// Room role gating mutations (PLAN §2.4).
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum RoomRole {
+    Owner,
+    Moderator,
+    Guest,
+}
 
 /// Client-to-server room join / room creation request (PLAN §2.3).
 ///
