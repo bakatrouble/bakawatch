@@ -9,6 +9,7 @@ the useLocalShare controller prop.
         CopyIcon,
         EllipsisIcon,
         FileUpIcon,
+        FilmIcon,
         LoaderCircleIcon,
         PlayIcon,
         PlusIcon,
@@ -250,7 +251,7 @@ the useLocalShare controller prop.
                         class="size-full rounded object-cover"
                     >
                     <div v-else class="playlist-thumb-fallback" aria-hidden="true">
-                        <play-icon class="size-4" />
+                        <film-icon class="size-4" />
                     </div>
                     <div
                         v-if="index === props.currentIndex"
