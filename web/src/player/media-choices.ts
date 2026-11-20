@@ -32,6 +32,8 @@ export interface AudioChoice {
     label: string;
     language: string | null;
     isDefault: boolean;
+    // True for an auto-dubbed rendition (server `autoDubbed`).
+    autoDubbed: boolean;
 }
 
 export interface ItemMediaChoices {
@@ -141,6 +143,7 @@ function parseAudioChoices(raw: unknown): AudioChoice[] {
             label: asString(item.label) ?? id,
             language: asString(item.language),
             isDefault: item.isDefault === true,
+            autoDubbed: item.autoDubbed === true,
         });
     }
     return audios;

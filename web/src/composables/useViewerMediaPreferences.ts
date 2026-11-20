@@ -7,7 +7,9 @@
 // stream surfaces as `preferredSrc` for the page to feed the player.
 import { computed, onUnmounted, ref, watch } from 'vue';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
+import { autoDubbedLabelSet, setAutoDubbedAudioLabels } from '../player/auto-tracks';
 import {
+    type AudioChoice,
     type CaptionChoice,
     parseItemMediaChoices,
     parseOwnPreferences,
@@ -35,8 +37,12 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
     const streamId = ref<string | null>(null);
     const captionId = ref<string | null>(null);
     // Full-playlist choices from the last snapshot (controls can move the
-    // current item without a snapshot following immediately).
-    const choicesByItem = new Map<string, { streams: StreamChoice[]; captions: CaptionChoice[] }>();
+    // current item without a snapshot following immediately). Audios ride
+    // along so the skin can mark auto-dubbed labels without a second map.
+    const choicesByItem = new Map<
+        string,
+        { streams: StreamChoice[]; captions: CaptionChoice[]; audios: AudioChoice[] }
+    >();
     let stored = new Map<string, StoredMediaPreference>();
 
     // A chosen non-default stream with its own src plays that src through the
@@ -123,6 +129,9 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         const choices = itemId ? (choicesByItem.get(itemId) ?? null) : null;
         streams.value = choices?.streams ?? [];
         captions.value = choices?.captions ?? [];
+        // The skin matches its audio tracks by label, so it only needs the
+        // current item's auto-dubbed labels, not the full audio list.
+        setAutoDubbedAudioLabels(autoDubbedLabelSet(choices?.audios ?? []));
         const pref = itemId ? (stored.get(itemId) ?? null) : null;
         streamId.value =
             pref?.streamId && streams.value.some((stream) => stream.id === pref.streamId)
@@ -149,7 +158,11 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
                 const id = record && typeof record.id === 'string' ? record.id : null;
                 if (id) {
                     const parsed = parseItemMediaChoices(raw);
-                    choicesByItem.set(id, { streams: parsed.streams, captions: parsed.captions });
+                    choicesByItem.set(id, {
+                        streams: parsed.streams,
+                        captions: parsed.captions,
+                        audios: parsed.audios,
+                    });
                 }
             }
         }

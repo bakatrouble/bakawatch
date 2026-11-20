@@ -1,9 +1,12 @@
 // Searchable audio/caption track list (SYNC-154/156) as pure Vue radio // items. Lists the player
 store's tracks in server order, filters by label // and language code, keeps arrow-key navigation
-and shows empty states.
+and shows empty states. // Automatic tracks (SYNC-179: caption kind 'captions', auto-dubbed audio //
+labels) hide behind an "Auto-generated" nested row; search resets on // view switches so each view
+filters its own list.
 <script setup lang="ts">
     import { selectAudioTrack, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../../player/auto-tracks';
     import { filterTracks } from '../../../player/track-filter';
     import SkinIcon from './SkinIcon';
     import { findPlayerStore } from './usePlayerSkin';
@@ -13,6 +16,7 @@ and shows empty states.
         label: string;
         language: string | null;
         badge: string | null;
+        kind: string | null;
     }
 
     const props = defineProps<{
@@ -23,12 +27,22 @@ and shows empty states.
     const rootRef = ref<HTMLDivElement | null>(null);
     let store: VideoPlayerStore | null = null;
     const query = ref('');
+    const showAuto = ref(false);
+    const autoLabels = useAutoDubbedAudioLabels();
     const entries = ref<MenuEntry[]>([]);
     const selectedId = ref('');
     let unsubscribe: (() => void) | null = null;
 
-    const filtered = computed(() => filterTracks(entries.value, query.value));
-    const showEmpty = computed(() => query.value.trim() !== '' && filtered.value.length === 0);
+    const split = computed(() => splitMenuEntries(entries.value, props.kind, autoLabels.value));
+    const mainFiltered = computed(() => filterTracks(split.value.manual, query.value));
+    const autoFiltered = computed(() => filterTracks(split.value.auto, query.value));
+    const hasAuto = computed(() => split.value.auto.length > 0);
+    const showEmpty = computed(() => {
+        if (query.value.trim() === '') {
+            return false;
+        }
+        return showAuto.value ? autoFiltered.value.length === 0 : mainFiltered.value.length === 0;
+    });
 
     function readEntries(): { list: MenuEntry[]; selected: string } {
         if (!store) {
@@ -42,6 +56,7 @@ and shows empty states.
                     label: track.label !== '' ? track.label : (track.language ?? 'Audio'),
                     language: track.language ?? null,
                     badge: null,
+                    kind: null,
                 }));
                 const selected = (audio?.audioTrackList ?? []).find((track) => track.enabled);
                 return { list, selected: selected?.id ?? '' };
@@ -55,7 +70,7 @@ and shows empty states.
                 counts.set(track.label, (counts.get(track.label) ?? 0) + 1);
             }
             const list: MenuEntry[] = [
-                { id: OFF_ID, label: 'Off', language: null, badge: null },
+                { id: OFF_ID, label: 'Off', language: null, badge: null, kind: null },
                 ...tracks.map((track) => ({
                     id: track.id,
                     label: track.label,
@@ -66,6 +81,7 @@ and shows empty states.
                                 ? 'CC'
                                 : 'SUB'
                             : null,
+                    kind: track.kind,
                 })),
             ];
             const showing = tracks.find((track) => track.mode === 'showing');
@@ -79,6 +95,19 @@ and shows empty states.
         const next = readEntries();
         entries.value = next.list;
         selectedId.value = next.selected;
+        if (showAuto.value && split.value.auto.length === 0) {
+            showAuto.value = false;
+        }
+    }
+
+    function openAuto(): void {
+        query.value = '';
+        showAuto.value = true;
+    }
+
+    function goBack(): void {
+        query.value = '';
+        showAuto.value = false;
     }
 
     function select(entry: MenuEntry): void {
@@ -176,26 +205,75 @@ and shows empty states.
             @keydown="onSearchKeydown"
         >
         <div role="menu" aria-label="Tracks" class="contents" @keydown="onListKeyDown">
-            <button
-                v-for="entry in filtered"
-                :key="entry.id"
-                type="button"
-                data-menu-item
-                role="menuitemradio"
-                :aria-checked="selectedId === entry.id"
-                class="skin-menu-item"
-                @click="select(entry)"
-            >
-                <span class="flex min-w-0 items-baseline gap-1">
-                    <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
-                    <sup v-if="entry.badge" class="text-[10px] opacity-65">{{ entry.badge }}</sup>
-                </span>
-                <skin-icon
-                    name="check"
-                    class="skin-menu-icon size-4.5"
-                    :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
-                />
-            </button>
+            <template v-if="!showAuto">
+                <button
+                    v-for="entry in mainFiltered"
+                    :key="entry.id"
+                    type="button"
+                    data-menu-item
+                    role="menuitemradio"
+                    :aria-checked="selectedId === entry.id"
+                    class="skin-menu-item"
+                    @click="select(entry)"
+                >
+                    <span class="flex min-w-0 items-baseline gap-1">
+                        <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
+                        <sup v-if="entry.badge" class="text-[10px] opacity-65">{{
+                            entry.badge
+                        }}</sup>
+                    </span>
+                    <skin-icon
+                        name="check"
+                        class="skin-menu-icon size-4.5"
+                        :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
+                    />
+                </button>
+                <button
+                    v-if="hasAuto"
+                    type="button"
+                    data-menu-item
+                    role="menuitem"
+                    class="skin-menu-item"
+                    @click="openAuto"
+                >
+                    <span class="flex-1">Auto-generated</span>
+                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
+                </button>
+            </template>
+            <template v-else>
+                <button
+                    type="button"
+                    data-menu-item
+                    role="menuitem"
+                    class="skin-menu-item"
+                    @click="goBack"
+                >
+                    <skin-icon name="chevron" class="skin-menu-icon size-3.5 rotate-180" />
+                    <span class="flex-1">Back</span>
+                </button>
+                <button
+                    v-for="entry in autoFiltered"
+                    :key="entry.id"
+                    type="button"
+                    data-menu-item
+                    role="menuitemradio"
+                    :aria-checked="selectedId === entry.id"
+                    class="skin-menu-item"
+                    @click="select(entry)"
+                >
+                    <span class="flex min-w-0 items-baseline gap-1">
+                        <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
+                        <sup v-if="entry.badge" class="text-[10px] opacity-65">{{
+                            entry.badge
+                        }}</sup>
+                    </span>
+                    <skin-icon
+                        name="check"
+                        class="skin-menu-icon size-4.5"
+                        :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
+                    />
+                </button>
+            </template>
         </div>
         <div v-if="showEmpty" class="px-4 py-2 text-sm text-white/65">
             No tracks match this search.
