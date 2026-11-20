@@ -103,8 +103,8 @@ shown.
                             :aria-pressed="font === option.value"
                             :class="
                                 font === option.value
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'bg-white/15 hover:bg-white/25'
+                                    ? 'bg-primary/70 text-primary-foreground hover:bg-primary/80'
+                                    : 'bg-white/15 hover:bg-white/25 active:bg-white/20'
                             "
                             class="flex-1 justify-center"
                             @click="font = option.value"
@@ -138,7 +138,7 @@ shown.
                             <u-button
                                 color="neutral"
                                 variant="outline"
-                                class="bg-white/15 font-mono hover:bg-white/25"
+                                class="bg-white/15 font-mono hover:bg-white/25 active:bg-white/20"
                                 type="button"
                                 aria-label="Text colour"
                             >
@@ -167,7 +167,7 @@ shown.
                             <u-button
                                 color="neutral"
                                 variant="outline"
-                                class="bg-white/15 font-mono hover:bg-white/25"
+                                class="bg-white/15 font-mono hover:bg-white/25 active:bg-white/20"
                                 type="button"
                                 aria-label="Background colour"
                             >
@@ -213,8 +213,8 @@ shown.
                             :aria-pressed="align === option.value"
                             :class="
                                 align === option.value
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'bg-white/15 hover:bg-white/25'
+                                    ? 'bg-primary/70 text-primary-foreground hover:bg-primary/80'
+                                    : 'bg-white/15 hover:bg-white/25 active:bg-white/20'
                             "
                             class="flex-1 justify-center"
                             @click="align = option.value"
@@ -231,7 +231,7 @@ shown.
                     color="neutral"
                     variant="outline"
                     type="button"
-                    class="bg-white/15 hover:bg-white/25"
+                    class="bg-white/15 hover:bg-white/25 active:bg-white/20"
                     @click="resetSubtitleStyle"
                 >
                     Reset
