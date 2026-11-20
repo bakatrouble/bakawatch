@@ -29,7 +29,8 @@ use crate::storage::AccountRepo;
 use crate::storage::valkey::Store;
 
 /// The logged-in user block of the response.
-#[derive(Debug, Serialize, PartialEq, Eq, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct MeUser {
     /// Account uid.
     pub id: String,
@@ -44,7 +45,8 @@ pub struct MeUser {
 }
 
 /// `GET /api/me` response body.
-#[derive(Debug, Serialize, PartialEq, Eq, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct MeResponse {
     /// `None` for anonymous callers (including disabled accounts).
     pub user: Option<MeUser>,
@@ -92,14 +94,11 @@ impl<S> MeState<S> {
 }
 
 /// `GET /api/me`. Always `200` except for a backend failure (`500`).
-#[utoipa::path(
-    get,
-    path = "/api/me",
-    responses(
-        (status = 200, description = "Current user or anonymous rights", body = MeResponse),
-        (status = 500, description = "Authentication backend unavailable")
-    )
-)]
+/// @route GET /api/me
+/// @scope http
+/// @security none
+/// @return 200: $MeResponse "Current user or anonymous rights"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> Response
 where
     S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,

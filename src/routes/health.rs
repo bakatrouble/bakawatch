@@ -179,14 +179,11 @@ fn metrics_body(metrics: YtDlpMetrics) -> Value {
 
 /// Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics
 /// block is included in both cases.
-#[utoipa::path(
-    get,
-    path = "/api/health",
-    responses(
-        (status = 200, description = "Process is up and Valkey answers PING", body = serde_json::Value),
-        (status = 503, description = "Valkey is down; body still carries the metrics", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/health
+/// @scope http
+/// @security none
+/// @return 200: { type: object } "Process is up and Valkey answers PING"
+/// @return 503: { type: object } "Valkey is down; body still carries the metrics"
 pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Value>) {
     let up = state.valkey_up().await;
     let body = json!({
@@ -208,14 +205,11 @@ pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Value
 }
 
 /// Readiness handler: 503 while draining or when Valkey is down, else 200.
-#[utoipa::path(
-    get,
-    path = "/api/ready",
-    responses(
-        (status = 200, description = "Ready to serve traffic", body = serde_json::Value),
-        (status = 503, description = "Draining or Valkey is down", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/ready
+/// @scope http
+/// @security none
+/// @return 200: { type: object } "Ready to serve traffic"
+/// @return 503: { type: object } "Draining or Valkey is down"
 pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<Value>) {
     let draining = state.draining();
     let up = state.valkey_up().await;

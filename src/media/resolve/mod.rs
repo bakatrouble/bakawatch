@@ -30,7 +30,8 @@ use crate::media::url_safety::{AllowList, assert_public_http_url_resolved_with_a
 use crate::media::ytdlp::{VideoInfo, YtDlp};
 
 /// How the source is expected to play.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PlaybackMode {
     /// Browser fetches the source URLs itself.

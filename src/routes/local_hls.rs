@@ -23,7 +23,8 @@ use crate::media::local::{
 use crate::routes::local_range::{LocalRangeState, LocalViewerExtractor, MaybePeer};
 
 /// `?vt=&uid=` query (both required; missing answers 403 like a bad token).
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub(crate) struct HlsQuery {
     vt: Option<String>,
     uid: Option<String>,
@@ -98,23 +99,18 @@ fn playlist_response(text: String) -> Response {
 
 /// Master playlist: one variant per ABR rendition, else a single variant
 /// wrapping the parent file.
-#[utoipa::path(
-    get,
-    path = "/api/media/local/{id}/hls",
-    params(
-        ("id" = String, Path, description = "Local media id"),
-        ("vt" = String, Query, description = "Viewer capability token"),
-        ("uid" = String, Query, description = "Viewer user id")
-    ),
-    responses(
-        (status = 200, description = "Master playlist", content_type = "application/vnd.apple.mpegurl"),
-        (status = 403, description = "Missing or invalid viewer capability", body = serde_json::Value),
-        (status = 404, description = "Unknown id or media not ready", body = serde_json::Value),
-        (status = 410, description = "Provider offline; room viewers invalidated", body = serde_json::Value),
-        (status = 429, description = "Over a rate limit", body = serde_json::Value),
-        (status = 500, description = "Store failure or missing peer address", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/media/local/{id}/hls
+/// @scope http
+/// @security none
+/// @path-param id: String "Local media id"
+/// @query-param vt: String "Viewer capability token"
+/// @query-param uid: String "Viewer user id"
+/// @return 200: { type: string } application/vnd.apple.mpegurl "Master playlist"
+/// @return 403: $ProblemBody application/problem+json "Missing or invalid viewer capability"
+/// @return 404: $ProblemBody application/problem+json "Unknown id or media not ready"
+/// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
+/// @return 429: $ProblemBody application/problem+json "Over a rate limit"
+/// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 async fn master_handler<S>(
     State(state): State<LocalRangeState<S>>,
     Path(media_id): Path<String>,
@@ -150,24 +146,19 @@ where
 }
 
 /// Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.
-#[utoipa::path(
-    get,
-    path = "/api/media/local/{id}/hls/{variantId}",
-    params(
-        ("id" = String, Path, description = "Local media id"),
-        ("variantId" = String, Path, description = "ABR rendition file, or the parent id itself"),
-        ("vt" = String, Query, description = "Viewer capability token"),
-        ("uid" = String, Query, description = "Viewer user id")
-    ),
-    responses(
-        (status = 200, description = "Variant playlist", content_type = "application/vnd.apple.mpegurl"),
-        (status = 403, description = "Missing or invalid viewer capability", body = serde_json::Value),
-        (status = 404, description = "Unknown id, media not ready, or unknown variant", body = serde_json::Value),
-        (status = 410, description = "Provider offline; room viewers invalidated", body = serde_json::Value),
-        (status = 429, description = "Over a rate limit", body = serde_json::Value),
-        (status = 500, description = "Store failure or missing peer address", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/media/local/{id}/hls/{variantId}
+/// @scope http
+/// @security none
+/// @path-param id: String "Local media id"
+/// @path-param variantId: String "ABR rendition file, or the parent id itself"
+/// @query-param vt: String "Viewer capability token"
+/// @query-param uid: String "Viewer user id"
+/// @return 200: { type: string } application/vnd.apple.mpegurl "Variant playlist"
+/// @return 403: $ProblemBody application/problem+json "Missing or invalid viewer capability"
+/// @return 404: $ProblemBody application/problem+json "Unknown id, media not ready, or unknown variant"
+/// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
+/// @return 429: $ProblemBody application/problem+json "Over a rate limit"
+/// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 async fn variant_handler<S>(
     State(state): State<LocalRangeState<S>>,
     Path((media_id, variant_id)): Path<(String, String)>,

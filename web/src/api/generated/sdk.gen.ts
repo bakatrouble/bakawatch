@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandler2Data, LocalRangeHandler2Errors, LocalRangeHandler2Responses, LocalRangeHandlerData, LocalRangeHandlerErrors, LocalRangeHandlerResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandler2Data, ProxyHandler2Errors, ProxyHandler2Responses, ProxyHandlerData, ProxyHandlerErrors, ProxyHandlerResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
+import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -21,12 +21,17 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * Delete the account. `200 {ok:true}` on success.
  */
-export const deleteAccount = <ThrowOnError extends boolean = false>(options: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({
+export const deleteAccount = <ThrowOnError extends boolean = false>(options?: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
     url: '/api/account',
     ...options,
     headers: {
         'Content-Type': 'application/json',
-        ...options.headers
+        ...options?.headers
     }
 });
 
@@ -34,6 +39,11 @@ export const deleteAccount = <ThrowOnError extends boolean = false>(options: Opt
  * Set or clear the display name. `200` with the stored value.
  */
 export const setDisplayName = <ThrowOnError extends boolean = false>(options: Options<SetDisplayNameData, ThrowOnError>): RequestResult<SetDisplayNameResponses, SetDisplayNameErrors, ThrowOnError> => (options.client ?? client).post<SetDisplayNameResponses, SetDisplayNameErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
     url: '/api/account/display-name',
     ...options,
     headers: {
@@ -44,10 +54,16 @@ export const setDisplayName = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * `POST /api/account/password`: add (OIDC-only) or change (local) the
+ *
  * password. `204` on success; the current session survives, every other
  * session of the user is deleted and untracked.
  */
 export const changePassword = <ThrowOnError extends boolean = false>(options: Options<ChangePasswordData, ThrowOnError>): RequestResult<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
     url: '/api/account/password',
     ...options,
     headers: {
@@ -57,21 +73,65 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * `GET /api/admin/rooms`: paginated admin-only room list sorted by slug.
+ * `DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink
+ *
+ * would leave no login method, `404` when nothing is linked.
  */
-export const listRooms = <ThrowOnError extends boolean = false>(options: Options<ListRoomsData, ThrowOnError>): RequestResult<ListRoomsResponses, ListRoomsErrors, ThrowOnError> => (options.client ?? client).get<ListRoomsResponses, ListRoomsErrors, ThrowOnError>({ url: '/api/admin/rooms', ...options });
+export const oidcUnlink = <ThrowOnError extends boolean = false>(options?: Options<OidcUnlinkData, ThrowOnError>): RequestResult<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError> => (options?.client ?? client).delete<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/oidc/link',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
 
 /**
- * `GET /api/admin/users`: paginated admin-only user list.
+ * `GET /api/auth/oidc/link`: requires a session. Records the session
+ *
+ * user as the link target, then starts the same PKCE redirect as login.
  */
-export const listUsers = <ThrowOnError extends boolean = false>(options: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({ url: '/api/admin/users', ...options });
+export const oidcLink = <ThrowOnError extends boolean = false>(options?: Options<OidcLinkData, ThrowOnError>): RequestResult<unknown, OidcLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLinkErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/oidc/link',
+    ...options
+});
 
 /**
- * `PATCH /api/admin/users/{uid}`: set the site role and/or the disabled
- * flag. Each actual change appends one `audit:admin` entry.
+ * `GET /api/auth/oidc/login`: discover, stash the pending login in the
+ *
+ * session, and redirect (302) to the IdP. `404` when OIDC is disabled,
+ * `502` when the IdP is unreachable, `500` when the session is unwritable.
  */
-export const patchUser = <ThrowOnError extends boolean = false>(options: Options<PatchUserData, ThrowOnError>): RequestResult<PatchUserResponses, PatchUserErrors, ThrowOnError> => (options.client ?? client).patch<PatchUserResponses, PatchUserErrors, ThrowOnError>({
-    url: '/api/admin/users/{uid}',
+export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Options<OidcLoginData, ThrowOnError>): RequestResult<unknown, OidcLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLoginErrors, ThrowOnError>({ url: '/api/auth/oidc/login', ...options });
+
+/**
+ * `GET /api/auth/oidc/callback`: validate `state`, exchange the code,
+ *
+ * verify the ID token (signature + `nonce`), then either attach the
+ * identity to the link target (when the session carries `link_for_uid`
+ * from `GET /api/auth/oidc/link`) or find-or-create the account, and
+ * create the session. `404` when OIDC is disabled.
+ */
+export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
+
+/**
+ * `POST /api/auth/register`: validate, claim the name atomically, hash
+ *
+ * the password, create the session. `201` + user, `409` on a taken name
+ * (any case), `400` on bad input, `403` when local auth is off.
+ */
+export const register = <ThrowOnError extends boolean = false>(options: Options<RegisterData, ThrowOnError>): RequestResult<RegisterResponses, RegisterErrors, ThrowOnError> => (options.client ?? client).post<RegisterResponses, RegisterErrors, ThrowOnError>({
+    url: '/api/auth/register',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -81,6 +141,7 @@ export const patchUser = <ThrowOnError extends boolean = false>(options: Options
 
 /**
  * `POST /api/auth/login`: throttle check first, then lookup + verify with
+ *
  * a uniform `401` for unknown users and wrong passwords. Disabled
  * accounts get `403`. Success creates the session.
  */
@@ -95,25 +156,50 @@ export const login = <ThrowOnError extends boolean = false>(options: Options<Log
 
 /**
  * `POST /api/auth/logout`: destroy the session (record removed from
+ *
  * Valkey, cookie cleared). Always `200` while local auth is on.
  */
 export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({ url: '/api/auth/logout', ...options });
 
 /**
- * `GET /api/auth/oidc/callback`: validate `state`, exchange the code,
- * verify the ID token (signature + `nonce`), then either attach the
- * identity to the link target (when the session carries `link_for_uid`
- * from `GET /api/auth/oidc/link`) or find-or-create the account, and
- * create the session. `404` when OIDC is disabled.
+ * Axum handler behind [`super::routes::router`]; crate-visible so the
+ *
+ * route constructors can live in their own module.
  */
-export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
+export const proxyHandlerGetApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerGetApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
 
 /**
- * `DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink
- * would leave no login method, `404` when nothing is linked.
+ * Axum handler behind [`super::routes::router`]; crate-visible so the
+ *
+ * route constructors can live in their own module.
  */
-export const oidcUnlink = <ThrowOnError extends boolean = false>(options: Options<OidcUnlinkData, ThrowOnError>): RequestResult<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError> => (options.client ?? client).delete<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError>({
-    url: '/api/auth/oidc/link',
+export const proxyHandlerHeadApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerHeadApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).head<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
+
+/**
+ * `GET /api/admin/users`: paginated admin-only user list.
+ */
+export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/admin/users',
+    ...options
+});
+
+/**
+ * `PATCH /api/admin/users/{uid}`: set the site role and/or the disabled
+ *
+ * flag. Each actual change appends one `audit:admin` entry.
+ */
+export const patchUser = <ThrowOnError extends boolean = false>(options: Options<PatchUserData, ThrowOnError>): RequestResult<PatchUserResponses, PatchUserErrors, ThrowOnError> => (options.client ?? client).patch<PatchUserResponses, PatchUserErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/admin/users/{uid}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -122,37 +208,64 @@ export const oidcUnlink = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * `GET /api/auth/oidc/link`: requires a session. Records the session
- * user as the link target, then starts the same PKCE redirect as login.
+ * `GET /api/admin/rooms`: paginated admin-only room list sorted by slug.
  */
-export const oidcLink = <ThrowOnError extends boolean = false>(options?: Options<OidcLinkData, ThrowOnError>): RequestResult<unknown, OidcLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLinkErrors, ThrowOnError>({ url: '/api/auth/oidc/link', ...options });
-
-/**
- * `GET /api/auth/oidc/login`: discover, stash the pending login in the
- * session, and redirect (302) to the IdP. `404` when OIDC is disabled,
- * `502` when the IdP is unreachable, `500` when the session is unwritable.
- */
-export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Options<OidcLoginData, ThrowOnError>): RequestResult<unknown, OidcLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLoginErrors, ThrowOnError>({ url: '/api/auth/oidc/login', ...options });
-
-/**
- * `POST /api/auth/register`: validate, claim the name atomically, hash
- * the password, create the session. `201` + user, `409` on a taken name
- * (any case), `400` on bad input, `403` when local auth is off.
- */
-export const register = <ThrowOnError extends boolean = false>(options: Options<RegisterData, ThrowOnError>): RequestResult<RegisterResponses, RegisterErrors, ThrowOnError> => (options.client ?? client).post<RegisterResponses, RegisterErrors, ThrowOnError>({
-    url: '/api/auth/register',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
+export const listRooms = <ThrowOnError extends boolean = false>(options?: Options<ListRoomsData, ThrowOnError>): RequestResult<ListRoomsResponses, ListRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListRoomsResponses, ListRoomsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/admin/rooms',
+    ...options
 });
 
 /**
  * Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics
+ *
  * block is included in both cases.
  */
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/health', ...options });
+
+/**
+ * Readiness handler: 503 while draining or when Valkey is down, else 200.
+ */
+export const ready = <ThrowOnError extends boolean = false>(options?: Options<ReadyData, ThrowOnError>): RequestResult<ReadyResponses, ReadyErrors, ThrowOnError> => (options?.client ?? client).get<ReadyResponses, ReadyErrors, ThrowOnError>({ url: '/api/ready', ...options });
+
+/**
+ * Gone: the provider browser holds the file; the server takes no upload.
+ */
+export const localUploadDisabled = <ThrowOnError extends boolean = false>(options?: Options<LocalUploadDisabledData, ThrowOnError>): RequestResult<unknown, LocalUploadDisabledErrors, ThrowOnError> => (options?.client ?? client).post<unknown, LocalUploadDisabledErrors, ThrowOnError>({ url: '/api/media/local', ...options });
+
+/**
+ * Master playlist: one variant per ABR rendition, else a single variant
+ *
+ * wrapping the parent file.
+ */
+export const masterHandler = <ThrowOnError extends boolean = false>(options: Options<MasterHandlerData, ThrowOnError>): RequestResult<MasterHandlerResponses, MasterHandlerErrors, ThrowOnError> => (options.client ?? client).get<MasterHandlerResponses, MasterHandlerErrors, ThrowOnError>({ url: '/api/media/local/{id}/hls', ...options });
+
+/**
+ * Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.
+ */
+export const variantHandler = <ThrowOnError extends boolean = false>(options: Options<VariantHandlerData, ThrowOnError>): RequestResult<VariantHandlerResponses, VariantHandlerErrors, ThrowOnError> => (options.client ?? client).get<VariantHandlerResponses, VariantHandlerErrors, ThrowOnError>({ url: '/api/media/local/{id}/hls/{variantId}', ...options });
+
+/**
+ * `GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over
+ *
+ * cached 256 KiB blocks (`private, max-age=15`). The query pair is required;
+ * the viewer id keys the per-viewer limit (missing answers 400 like the
+ * governor's own denial).
+ */
+export const localRangeHandlerGetApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerGetApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).get<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
+
+/**
+ * `GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over
+ *
+ * cached 256 KiB blocks (`private, max-age=15`). The query pair is required;
+ * the viewer id keys the per-viewer limit (missing answers 400 like the
+ * governor's own denial).
+ */
+export const localRangeHandlerHeadApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerHeadApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).head<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
 
 /**
  * `GET /api/me`. Always `200` except for a backend failure (`500`).
@@ -160,13 +273,8 @@ export const health = <ThrowOnError extends boolean = false>(options?: Options<H
 export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, MeErrors, ThrowOnError> => (options?.client ?? client).get<MeResponses, MeErrors, ThrowOnError>({ url: '/api/me', ...options });
 
 /**
- * `GET /api/me/rooms`. `401` without a logged-in account, `500` on a
- * backend failure, else `200` with the owned rooms newest-first.
- */
-export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Options<ListMyRoomsData, ThrowOnError>): RequestResult<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError>({ url: '/api/me/rooms', ...options });
-
-/**
  * `POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies
+ *
  * are 400 with the legacy messages; resolver failures are 200 with
  * `playable: false` (SSRF denials included: a failure, not a 500).
  */
@@ -180,47 +288,32 @@ export const checkHandler = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * Gone: the provider browser holds the file; the server takes no upload.
+ * `GET /api/me/rooms`. `401` without a logged-in account, `500` on a
+ *
+ * backend failure, else `200` with the owned rooms newest-first.
  */
-export const localUploadDisabled = <ThrowOnError extends boolean = false>(options?: Options<LocalUploadDisabledData, ThrowOnError>): RequestResult<unknown, LocalUploadDisabledErrors, ThrowOnError> => (options?.client ?? client).post<unknown, LocalUploadDisabledErrors, ThrowOnError>({ url: '/api/media/local', ...options });
-
-export const localRangeHandler = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerData, ThrowOnError>): RequestResult<LocalRangeHandlerResponses, LocalRangeHandlerErrors, ThrowOnError> => (options.client ?? client).get<LocalRangeHandlerResponses, LocalRangeHandlerErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
-
-export const localRangeHandler2 = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandler2Data, ThrowOnError>): RequestResult<LocalRangeHandler2Responses, LocalRangeHandler2Errors, ThrowOnError> => (options.client ?? client).head<LocalRangeHandler2Responses, LocalRangeHandler2Errors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
-
-/**
- * Master playlist: one variant per ABR rendition, else a single variant
- * wrapping the parent file.
- */
-export const masterHandler = <ThrowOnError extends boolean = false>(options: Options<MasterHandlerData, ThrowOnError>): RequestResult<MasterHandlerResponses, MasterHandlerErrors, ThrowOnError> => (options.client ?? client).get<MasterHandlerResponses, MasterHandlerErrors, ThrowOnError>({ url: '/api/media/local/{id}/hls', ...options });
-
-/**
- * Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.
- */
-export const variantHandler = <ThrowOnError extends boolean = false>(options: Options<VariantHandlerData, ThrowOnError>): RequestResult<VariantHandlerResponses, VariantHandlerErrors, ThrowOnError> => (options.client ?? client).get<VariantHandlerResponses, VariantHandlerErrors, ThrowOnError>({ url: '/api/media/local/{id}/hls/{variantId}', ...options });
-
-/**
- * Axum handler behind [`super::routes::router`]; crate-visible so the
- * route constructors can live in their own module.
- */
-export const proxyHandler = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerData, ThrowOnError>): RequestResult<ProxyHandlerResponses, ProxyHandlerErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerResponses, ProxyHandlerErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
-
-/**
- * Axum handler behind [`super::routes::router`]; crate-visible so the
- * route constructors can live in their own module.
- */
-export const proxyHandler2 = <ThrowOnError extends boolean = false>(options: Options<ProxyHandler2Data, ThrowOnError>): RequestResult<ProxyHandler2Responses, ProxyHandler2Errors, ThrowOnError> => (options.client ?? client).head<ProxyHandler2Responses, ProxyHandler2Errors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
-
-/**
- * Readiness handler: 503 while draining or when Valkey is down, else 200.
- */
-export const ready = <ThrowOnError extends boolean = false>(options?: Options<ReadyData, ThrowOnError>): RequestResult<ReadyResponses, ReadyErrors, ThrowOnError> => (options?.client ?? client).get<ReadyResponses, ReadyErrors, ThrowOnError>({ url: '/api/ready', ...options });
+export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Options<ListMyRoomsData, ThrowOnError>): RequestResult<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/me/rooms',
+    ...options
+});
 
 /**
  * `DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):
+ *
  * a non-owner always gets 403 regardless of the confirm value.
+ * Anonymous owners authenticate with their browser-kept pair in the body.
  */
 export const deleteRoomHandler = <ThrowOnError extends boolean = false>(options: Options<DeleteRoomHandlerData, ThrowOnError>): RequestResult<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
     url: '/api/rooms/{id}',
     ...options,
     headers: {

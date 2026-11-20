@@ -8,12 +8,29 @@ export type ClientOptions = {
  * One row of `GET /api/admin/rooms`: the room record projected to the list shape.
  */
 export type AdminRoomRow = {
-    createdAt: number;
     id: string;
-    ownerId: string;
-    ownerKind: OwnerKind;
-    participantCount: number;
     slug: string;
+    ownerId: string;
+    /**
+     * Owner kind (`user` or `anonymous`). The enum lives in WS-owned `realtime::state` and carries no HTTP annotation, so the schema is written out here; it matches the lowercase wire values.
+     */
+    ownerKind: 'user' | 'anonymous';
+    participantCount: number;
+    createdAt: number;
+};
+
+/**
+ * `GET /api/admin/rooms` response body.
+ */
+export type AdminRoomsResponse = {
+    /**
+     * Room rows for the page, sorted by slug.
+     */
+    rooms: Array<AdminRoomRow>;
+    /**
+     * Rows across all pages.
+     */
+    total: number;
 };
 
 /**
@@ -21,39 +38,35 @@ export type AdminRoomRow = {
  */
 export type AdminUserRow = {
     /**
-     * Unix seconds at creation, as stored.
-     */
-    createdAt: string;
-    /**
-     * Disabled accounts cannot log in (§2.10).
-     */
-    disabled: boolean;
-    /**
      * Account uid (`user:{uid}` suffix).
      */
     id: string;
     /**
-     * Login methods (`local`, `oidc`).
+     * Username as registered (case preserved).
      */
-    loginMethods: Array<string>;
+    username: string;
     /**
      * Site role (`user` or `admin`, §2.10).
      */
     siteRole: string;
     /**
-     * Username as registered (case preserved).
+     * Disabled accounts cannot log in (§2.10).
      */
-    username: string;
+    disabled: boolean;
+    /**
+     * Login methods (`local`, `oidc`).
+     */
+    loginMethods: Array<string>;
+    /**
+     * Unix seconds at creation, as stored.
+     */
+    createdAt: string;
 };
 
 /**
  * Success body for register (`201`) and login (`200`).
  */
 export type AuthUser = {
-    /**
-     * Site role (`user` here; `admin` is set elsewhere, §2.10).
-     */
-    siteRole: string;
     /**
      * The claimed `user:{uid}` id.
      */
@@ -62,56 +75,40 @@ export type AuthUser = {
      * Username as registered (case preserved).
      */
     username: string;
-};
-
-/**
- * Callback query: either `code` + `state`, or an IdP-side `error`.
- */
-export type CallbackQuery = {
     /**
-     * Authorization code on success.
+     * Site role (`user` here; `admin` is set elsewhere, §2.10).
      */
-    code?: string | null;
-    /**
-     * IdP-side failure (e.g. `access_denied`).
-     */
-    error?: string | null;
-    /**
-     * Must equal the pending login's `state`.
-     */
-    state?: string | null;
+    siteRole: string;
 };
 
 /**
  * Failure body: camelCase renames produce the legacy field names.
  */
 export type CheckFailure = {
+    playable: boolean;
+    url: string;
+    title: string;
     failureReason: string;
     message: string;
-    playable: boolean;
-    title: string;
-    url: string;
 };
 
 /**
  * Success body: camelCase renames produce the legacy field names.
  */
 export type CheckSuccess = {
-    durationSeconds?: number | null;
-    isLive: boolean;
-    message: string;
-    native: boolean;
     playable: boolean;
-    playbackMode: PlaybackMode;
-    streamCount: number;
-    title: string;
     url: string;
+    title: string;
+    playbackMode: PlaybackMode;
+    durationSeconds: number | null;
+    isLive: boolean;
+    native: boolean;
+    streamCount: number;
+    message: string;
 };
 
 /**
- * The current playlist item of one `GET /api/me/rooms` row (SYNC-167):
- * the name (or the URL when the item has no name) plus the server
- * thumbnail when one was generated. Null when the room has nothing queued.
+ * The current playlist item of one `GET /api/me/rooms` row (SYNC-167): the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued.
  */
 export type CurrentItem = {
     /**
@@ -121,7 +118,7 @@ export type CurrentItem = {
     /**
      * Served thumbnail (`/api/thumbnails/{key}`), null when none.
      */
-    thumbnailUrl?: string | null;
+    thumbnailUrl: string | null;
 };
 
 /**
@@ -139,8 +136,7 @@ export type DeleteAccountRequest = {
 };
 
 /**
- * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their
- * browser-kept pair; logged-in callers only need `confirm`.
+ * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept pair; logged-in callers only need `confirm`.
  */
 export type DeleteRequest = {
     /**
@@ -174,37 +170,7 @@ export type DisplayNameResponse = {
     /**
      * Stored display name, `None` renders as `null`.
      */
-    displayName?: string | null;
-};
-
-/**
- * `?vt=&uid=` query (both required; missing answers 403 like a bad token).
- */
-export type HlsQuery = {
-    uid?: string | null;
-    vt?: string | null;
-};
-
-/**
- * `GET /api/admin/users` pagination (`limit` default 50, max 200).
- */
-export type ListQuery = {
-    /**
-     * Page size, clamped to [`ADMIN_LIST_MAX_LIMIT`].
-     */
-    limit?: number;
-    /**
-     * Rows to skip (past the end gives an empty list).
-     */
-    offset?: number;
-};
-
-/**
- * `?vt=&uid=` query (both required; missing answers 403 like a bad token).
- */
-export type LocalQuery = {
-    uid?: string | null;
-    vt?: string | null;
+    displayName: string | null;
 };
 
 /**
@@ -212,13 +178,13 @@ export type LocalQuery = {
  */
 export type LoginRequest = {
     /**
-     * Checked with argon2id constant-time verify.
-     */
-    password: string;
-    /**
      * Matched case-insensitively.
      */
     username: string;
+    /**
+     * Checked with argon2id constant-time verify.
+     */
+    password: string;
 };
 
 /**
@@ -226,19 +192,21 @@ export type LoginRequest = {
  */
 export type MeResponse = {
     /**
-     * `false` for anonymous callers, `true` when logged in (§2.8).
+     * `None` for anonymous callers (including disabled accounts).
      */
-    canChooseSlug: boolean;
+    user: MeUser | null;
+    /**
+     * Login methods on the account (`["local"]`, `["oidc"]`, both, or `[]` for an OIDC-only user whose link predates the identities SET).
+     */
+    loginMethods: Array<string>;
     /**
      * `ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in.
      */
     canCreateRooms: boolean;
     /**
-     * Login methods on the account (`["local"]`, `["oidc"]`, both, or
-     * `[]` for an OIDC-only user whose link predates the identities SET).
+     * `false` for anonymous callers, `true` when logged in (§2.8).
      */
-    loginMethods: Array<string>;
-    user?: MeUser | null;
+    canChooseSlug: boolean;
 };
 
 /**
@@ -246,26 +214,25 @@ export type MeResponse = {
  */
 export type MeUser = {
     /**
-     * Optional display name (null when unset).
-     */
-    displayName?: string | null;
-    /**
      * Account uid.
      */
     id: string;
     /**
-     * Site role (`user` or `admin`, §2.10).
-     */
-    siteRole: string;
-    /**
      * Username as registered (case preserved).
      */
     username: string;
+    /**
+     * Optional display name (null when unset).
+     */
+    displayName: string | null;
+    /**
+     * Site role (`user` or `admin`, §2.10).
+     */
+    siteRole: string;
 };
 
 /**
- * `POST /api/media/check` request body: the URL to probe.
- * (Schema-only: the handler parses the raw body itself.)
+ * `POST /api/media/check` request body: the URL to probe. (Schema-only: the handler parses the raw body itself.)
  */
 export type MediaCheckRequest = {
     /**
@@ -275,37 +242,37 @@ export type MediaCheckRequest = {
 };
 
 /**
- * One row of `GET /api/me/rooms`: the owned room projected to the list
- * shape the web modal depends on.
+ * One row of `GET /api/me/rooms`: the owned room projected to the list shape the web modal depends on.
  */
 export type MyRoomRow = {
+    /**
+     * Room slug.
+     */
+    roomId: string;
+    /**
+     * Optional display name (SYNC-150); null when unset.
+     */
+    displayName?: string;
     /**
      * `ownerUpdatedAt` in unix millis.
      */
     createdAt: number;
-    currentItem?: CurrentItem | null;
-    /**
-     * Role newcomers join with (`guest` or `moderator`).
-     */
-    defaultJoinRole: string;
-    /**
-     * Optional display name (SYNC-150); null when unset.
-     */
-    displayName?: string | null;
     /**
      * Whether a join password is set.
      */
     hasPassword: boolean;
     /**
-     * Room permanence (SYNC-160): custom-slug rooms are permanent and never
-     * swept; random-slug rooms are temporary and cleaned up after 24 h empty.
-     * Effective value (old custom-slug records migrate to permanent).
+     * Room permanence (SYNC-160): custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (old custom-slug records migrate to permanent).
      */
     permanent: boolean;
     /**
-     * Room slug.
+     * Role newcomers join with (`guest` or `moderator`).
      */
-    roomId: string;
+    defaultJoinRole: string;
+    /**
+     * Current playlist item (SYNC-167); null when nothing is queued.
+     */
+    currentItem: CurrentItem | null;
     /**
      * Joined viewers (SYNC-167): the live participant count.
      */
@@ -323,9 +290,34 @@ export type MyRoomsResponse = {
 };
 
 /**
- * Who owns a room: a logged-in user id, or an anonymous `userId` identity.
+ * The owned-rooms `400` of `DELETE /api/account`: the problem plus the room ids the dialog names. `rooms` is always present here.
  */
-export type OwnerKind = 'user' | 'anonymous';
+export type OwnedRoomsProblem = {
+    /**
+     * The `bakasync:problem:owned_rooms` URN.
+     */
+    type: string;
+    /**
+     * The status reason phrase (`Bad Request`).
+     */
+    title: string;
+    /**
+     * The numeric status (400).
+     */
+    status: number;
+    /**
+     * The handler message, omitted when the handler has none.
+     */
+    detail?: string;
+    /**
+     * The stable code (`owned_rooms`).
+     */
+    error: string;
+    /**
+     * Owned room ids, sorted; always present on this response.
+     */
+    rooms: Array<string>;
+};
 
 /**
  * `POST /api/account/password` request body (camelCase, §2.10).
@@ -342,18 +334,17 @@ export type PasswordRequest = {
 };
 
 /**
- * `PATCH /api/admin/users/{uid}` body: each present field is applied when
- * it differs; `{}` is a no-op returning the current row.
+ * `PATCH /api/admin/users/{uid}` body: each present field is applied when it differs; `{}` is a no-op returning the current row.
  */
 export type PatchUser = {
-    /**
-     * `true` disables (revoking every session), `false` re-enables.
-     */
-    disabled?: boolean | null;
     /**
      * `user` or `admin`; anything else is `400 invalid_site_role`.
      */
     siteRole?: string | null;
+    /**
+     * `true` disables (revoking every session), `false` re-enables.
+     */
+    disabled?: boolean | null;
 };
 
 /**
@@ -362,8 +353,37 @@ export type PatchUser = {
 export type PlaybackMode = 'direct' | 'relay';
 
 /**
- * Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a
- * `{"provider": ...}` JSON body. Defaults to `oidc`.
+ * Every error response body, except the owned-rooms `400` (see [`OwnedRoomsProblem`]). `detail` and `rooms` are omitted when absent.
+ */
+export type ProblemBody = {
+    /**
+     * The `bakasync:problem:<code>` URN.
+     */
+    type: string;
+    /**
+     * The status reason phrase.
+     */
+    title: string;
+    /**
+     * The numeric status.
+     */
+    status: number;
+    /**
+     * The handler message, omitted when the handler has none.
+     */
+    detail?: string;
+    /**
+     * The stable code, same as the URN suffix.
+     */
+    error: string;
+    /**
+     * Owned room ids; present only on the owned-rooms `400`.
+     */
+    rooms?: Array<string>;
+};
+
+/**
+ * Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a `{"provider": ...}` JSON body. Defaults to `oidc`.
  */
 export type ProviderSelect = {
     provider?: string | null;
@@ -374,17 +394,20 @@ export type ProviderSelect = {
  */
 export type RegisterRequest = {
     /**
-     * At least [`effective_password_min`](local::effective_password_min).
-     */
-    password: string;
-    /**
      * 3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively.
      */
     username: string;
+    /**
+     * At least [`effective_password_min`](local::effective_password_min).
+     */
+    password: string;
 };
 
 export type DeleteAccountData = {
-    body: DeleteAccountRequest;
+    /**
+     * Password or typed-name confirmation
+     */
+    body?: DeleteAccountRequest;
     path?: never;
     query?: never;
     url: '/api/account';
@@ -394,29 +417,38 @@ export type DeleteAccountErrors = {
     /**
      * Owned rooms block deletion, or bad confirmation
      */
-    400: unknown;
+    400: OwnedRoomsProblem;
     /**
      * No session
      */
-    401: unknown;
+    401: ProblemBody;
     /**
      * Wrong password or wrong typed name
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type DeleteAccountError = DeleteAccountErrors[keyof DeleteAccountErrors];
 
 export type DeleteAccountResponses = {
     /**
      * Account deleted
      */
-    200: unknown;
+    200: {
+        ok: boolean;
+    };
 };
 
+export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+
 export type SetDisplayNameData = {
+    /**
+     * Display name to store
+     */
     body: DisplayNameRequest;
     path?: never;
     query?: never;
@@ -427,16 +459,18 @@ export type SetDisplayNameErrors = {
     /**
      * Invalid display name
      */
-    400: unknown;
+    400: ProblemBody;
     /**
      * No session
      */
-    401: unknown;
+    401: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type SetDisplayNameError = SetDisplayNameErrors[keyof SetDisplayNameErrors];
 
 export type SetDisplayNameResponses = {
     /**
@@ -448,6 +482,9 @@ export type SetDisplayNameResponses = {
 export type SetDisplayNameResponse = SetDisplayNameResponses[keyof SetDisplayNameResponses];
 
 export type ChangePasswordData = {
+    /**
+     * Current and new password
+     */
     body: PasswordRequest;
     path?: never;
     query?: never;
@@ -458,20 +495,22 @@ export type ChangePasswordErrors = {
     /**
      * Missing current password or short new password
      */
-    400: unknown;
+    400: ProblemBody;
     /**
      * No session
      */
-    401: unknown;
+    401: ProblemBody;
     /**
      * Local accounts disabled, or wrong current password
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
 
 export type ChangePasswordResponses = {
     /**
@@ -482,129 +521,211 @@ export type ChangePasswordResponses = {
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
-export type ListRoomsData = {
-    body?: never;
+export type OidcUnlinkData = {
+    /**
+     * Provider selector as a JSON body
+     */
+    body?: ProviderSelect;
     path?: never;
-    query: {
+    query?: {
         /**
-         * Page size, clamped to 200
+         * Identity provider; defaults to oidc
          */
-        limit: number;
-        /**
-         * Rows to skip
-         */
-        offset: number;
+        provider?: string;
     };
-    url: '/api/admin/rooms';
+    url: '/api/auth/oidc/link';
 };
 
-export type ListRoomsErrors = {
+export type OidcUnlinkErrors = {
+    /**
+     * Last login method, or unknown provider
+     */
+    400: ProblemBody;
     /**
      * No session
      */
-    401: unknown;
+    401: ProblemBody;
     /**
-     * Admin role required
+     * Nothing linked, or OIDC disabled
      */
-    403: unknown;
+    404: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
 
-export type ListRoomsResponses = {
+export type OidcUnlinkError = OidcUnlinkErrors[keyof OidcUnlinkErrors];
+
+export type OidcUnlinkResponses = {
     /**
-     * Room rows with total
+     * Identity unlinked
      */
-    200: unknown;
+    200: {
+        ok: boolean;
+    };
 };
 
-export type ListUsersData = {
+export type OidcUnlinkResponse = OidcUnlinkResponses[keyof OidcUnlinkResponses];
+
+export type OidcLinkData = {
     body?: never;
     path?: never;
-    query: {
-        /**
-         * Page size, clamped to 200
-         */
-        limit: number;
-        /**
-         * Rows to skip
-         */
-        offset: number;
-    };
-    url: '/api/admin/users';
-};
-
-export type ListUsersErrors = {
-    /**
-     * No session
-     */
-    401: unknown;
-    /**
-     * Admin role required
-     */
-    403: unknown;
-    /**
-     * Authentication backend unavailable
-     */
-    500: unknown;
-};
-
-export type ListUsersResponses = {
-    /**
-     * User rows
-     */
-    200: Array<AdminUserRow>;
-};
-
-export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
-
-export type PatchUserData = {
-    body: PatchUser;
-    path: {
-        /**
-         * Target account uid
-         */
-        uid: string;
-    };
     query?: never;
-    url: '/api/admin/users/{uid}';
+    url: '/api/auth/oidc/link';
 };
 
-export type PatchUserErrors = {
-    /**
-     * Bad site role or self demote/disable
-     */
-    400: unknown;
+export type OidcLinkErrors = {
     /**
      * No session
      */
-    401: unknown;
+    401: ProblemBody;
     /**
-     * Admin role required
+     * OIDC login is not configured
      */
-    403: unknown;
+    404: ProblemBody;
     /**
-     * Unknown account
+     * Session unwritable
      */
-    404: unknown;
+    500: ProblemBody;
+    /**
+     * Identity provider unreachable
+     */
+    502: ProblemBody;
+};
+
+export type OidcLinkError = OidcLinkErrors[keyof OidcLinkErrors];
+
+export type OidcLoginData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/oidc/login';
+};
+
+export type OidcLoginErrors = {
+    /**
+     * OIDC login is not configured
+     */
+    404: ProblemBody;
+    /**
+     * Session unwritable
+     */
+    500: ProblemBody;
+    /**
+     * Identity provider unreachable
+     */
+    502: ProblemBody;
+};
+
+export type OidcLoginError = OidcLoginErrors[keyof OidcLoginErrors];
+
+export type OidcCallbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Authorization code on success.
+         */
+        code?: string;
+        /**
+         * Must equal the pending login's `state`.
+         */
+        state?: string;
+        /**
+         * IdP-side failure (e.g. `access_denied`).
+         */
+        error?: string;
+    };
+    url: '/api/auth/oidc/callback';
+};
+
+export type OidcCallbackErrors = {
+    /**
+     * Missing code/state or state mismatch
+     */
+    400: ProblemBody;
+    /**
+     * Provider refused, or session changed mid-link
+     */
+    401: ProblemBody;
+    /**
+     * Account disabled, or identity linked elsewhere
+     */
+    403: ProblemBody;
+    /**
+     * OIDC login is not configured
+     */
+    404: ProblemBody;
+    /**
+     * Identity already linked to another account
+     */
+    409: ProblemBody;
+    /**
+     * Backend or session failure
+     */
+    500: ProblemBody;
+    /**
+     * Code exchange failed
+     */
+    502: ProblemBody;
+};
+
+export type OidcCallbackError = OidcCallbackErrors[keyof OidcCallbackErrors];
+
+export type OidcCallbackResponses = {
+    /**
+     * Logged in, linked, or found account
+     */
+    200: AuthUser;
+};
+
+export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
+
+export type RegisterData = {
+    /**
+     * Username and password
+     */
+    body: RegisterRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/register';
+};
+
+export type RegisterErrors = {
+    /**
+     * Invalid username or short password
+     */
+    400: ProblemBody;
+    /**
+     * Local accounts are disabled
+     */
+    403: ProblemBody;
+    /**
+     * Username is already taken
+     */
+    409: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
 
-export type PatchUserResponses = {
+export type RegisterError = RegisterErrors[keyof RegisterErrors];
+
+export type RegisterResponses = {
     /**
-     * Updated row
+     * Account created; session set
      */
-    200: AdminUserRow;
+    201: AuthUser;
 };
 
-export type PatchUserResponse = PatchUserResponses[keyof PatchUserResponses];
+export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
 
 export type LoginData = {
+    /**
+     * Username and password
+     */
     body: LoginRequest;
     path?: never;
     query?: never;
@@ -615,20 +736,22 @@ export type LoginErrors = {
     /**
      * Invalid username or password
      */
-    401: unknown;
+    401: ProblemBody;
     /**
      * Local accounts disabled, or account disabled
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Too many login attempts
      */
-    429: unknown;
+    429: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type LoginError = LoginErrors[keyof LoginErrors];
 
 export type LoginResponses = {
     /**
@@ -650,200 +773,258 @@ export type LogoutErrors = {
     /**
      * Local accounts are disabled
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type LogoutError = LogoutErrors[keyof LogoutErrors];
 
 export type LogoutResponses = {
     /**
      * Logged out
      */
-    200: unknown;
+    200: {
+        ok: boolean;
+    };
 };
 
-export type OidcCallbackData = {
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type ProxyHandlerGetApiMediaProxyTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Proxy token minted at join time
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/media/proxy/{token}';
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenErrors = {
+    /**
+     * Unknown token or deleted room
+     */
+    404: ProblemBody;
+    /**
+     * Signed upstream URL expired; refresh runs async
+     */
+    409: ProblemBody;
+    /**
+     * Over the IP or per-token rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store or upstream failure
+     */
+    500: ProblemBody;
+    /**
+     * Upstream fetch failed
+     */
+    502: ProblemBody;
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenError = ProxyHandlerGetApiMediaProxyTokenErrors[keyof ProxyHandlerGetApiMediaProxyTokenErrors];
+
+export type ProxyHandlerGetApiMediaProxyTokenResponses = {
+    /**
+     * Upstream bytes (full body or HLS playlist)
+     */
+    200: Blob | File;
+    /**
+     * Upstream byte range
+     */
+    206: Blob | File;
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenResponse = ProxyHandlerGetApiMediaProxyTokenResponses[keyof ProxyHandlerGetApiMediaProxyTokenResponses];
+
+export type ProxyHandlerHeadApiMediaProxyTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Proxy token minted at join time
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/media/proxy/{token}';
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenErrors = {
+    /**
+     * Unknown token or deleted room
+     */
+    404: ProblemBody;
+    /**
+     * Signed upstream URL expired; refresh runs async
+     */
+    409: ProblemBody;
+    /**
+     * Over the IP or per-token rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store or upstream failure
+     */
+    500: ProblemBody;
+    /**
+     * Upstream fetch failed
+     */
+    502: ProblemBody;
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenError = ProxyHandlerHeadApiMediaProxyTokenErrors[keyof ProxyHandlerHeadApiMediaProxyTokenErrors];
+
+export type ProxyHandlerHeadApiMediaProxyTokenResponses = {
+    /**
+     * Upstream bytes (full body or HLS playlist)
+     */
+    200: Blob | File;
+    /**
+     * Upstream byte range
+     */
+    206: Blob | File;
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenResponse = ProxyHandlerHeadApiMediaProxyTokenResponses[keyof ProxyHandlerHeadApiMediaProxyTokenResponses];
+
+export type ListUsersData = {
     body?: never;
     path?: never;
     query?: {
         /**
-         * Authorization code on success
+         * Page size, clamped to 200
          */
-        code?: string;
+        limit?: number;
         /**
-         * Must equal the pending login state
+         * Rows to skip
          */
-        state?: string;
-        /**
-         * IdP-side failure
-         */
-        error?: string;
+        offset?: number;
     };
-    url: '/api/auth/oidc/callback';
+    url: '/api/admin/users';
 };
 
-export type OidcCallbackErrors = {
+export type ListUsersErrors = {
     /**
-     * Missing code/state or state mismatch
+     * No session
      */
-    400: unknown;
+    401: ProblemBody;
     /**
-     * Provider refused, or session changed mid-link
+     * Admin role required
      */
-    401: unknown;
+    403: ProblemBody;
     /**
-     * Account disabled, or identity linked elsewhere
+     * Authentication backend unavailable
      */
-    403: unknown;
-    /**
-     * OIDC login is not configured
-     */
-    404: unknown;
-    /**
-     * Identity already linked to another account
-     */
-    409: unknown;
-    /**
-     * Backend or session failure
-     */
-    500: unknown;
-    /**
-     * Code exchange failed
-     */
-    502: unknown;
+    500: ProblemBody;
 };
 
-export type OidcCallbackResponses = {
+export type ListUsersError = ListUsersErrors[keyof ListUsersErrors];
+
+export type ListUsersResponses = {
     /**
-     * Logged in, linked, or found account
+     * User rows
      */
-    200: AuthUser;
+    200: Array<AdminUserRow>;
 };
 
-export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
+export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 
-export type OidcUnlinkData = {
-    body: ProviderSelect;
+export type PatchUserData = {
+    /**
+     * Site role and/or disabled flag
+     */
+    body: PatchUser;
+    path: {
+        /**
+         * Target account uid
+         */
+        uid: string;
+    };
+    query?: never;
+    url: '/api/admin/users/{uid}';
+};
+
+export type PatchUserErrors = {
+    /**
+     * Bad site role or self demote/disable
+     */
+    400: ProblemBody;
+    /**
+     * No session
+     */
+    401: ProblemBody;
+    /**
+     * Admin role required
+     */
+    403: ProblemBody;
+    /**
+     * Unknown account
+     */
+    404: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type PatchUserError = PatchUserErrors[keyof PatchUserErrors];
+
+export type PatchUserResponses = {
+    /**
+     * Updated row
+     */
+    200: AdminUserRow;
+};
+
+export type PatchUserResponse = PatchUserResponses[keyof PatchUserResponses];
+
+export type ListRoomsData = {
+    body?: never;
     path?: never;
     query?: {
         /**
-         * Identity provider; defaults to oidc
+         * Page size, clamped to 200
          */
-        provider?: string;
+        limit?: number;
+        /**
+         * Rows to skip
+         */
+        offset?: number;
     };
-    url: '/api/auth/oidc/link';
+    url: '/api/admin/rooms';
 };
 
-export type OidcUnlinkErrors = {
-    /**
-     * Last login method, or unknown provider
-     */
-    400: unknown;
+export type ListRoomsErrors = {
     /**
      * No session
      */
-    401: unknown;
+    401: ProblemBody;
     /**
-     * Nothing linked, or OIDC disabled
+     * Admin role required
      */
-    404: unknown;
-    /**
-     * Authentication backend unavailable
-     */
-    500: unknown;
-};
-
-export type OidcUnlinkResponses = {
-    /**
-     * Identity unlinked
-     */
-    200: unknown;
-};
-
-export type OidcLinkData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/oidc/link';
-};
-
-export type OidcLinkErrors = {
-    /**
-     * No session
-     */
-    401: unknown;
-    /**
-     * OIDC login is not configured
-     */
-    404: unknown;
-    /**
-     * Session unwritable
-     */
-    500: unknown;
-    /**
-     * Identity provider unreachable
-     */
-    502: unknown;
-};
-
-export type OidcLoginData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/oidc/login';
-};
-
-export type OidcLoginErrors = {
-    /**
-     * OIDC login is not configured
-     */
-    404: unknown;
-    /**
-     * Session unwritable
-     */
-    500: unknown;
-    /**
-     * Identity provider unreachable
-     */
-    502: unknown;
-};
-
-export type RegisterData = {
-    body: RegisterRequest;
-    path?: never;
-    query?: never;
-    url: '/api/auth/register';
-};
-
-export type RegisterErrors = {
-    /**
-     * Invalid username or short password
-     */
-    400: unknown;
-    /**
-     * Local accounts are disabled
-     */
-    403: unknown;
-    /**
-     * Username is already taken
-     */
-    409: unknown;
+    403: ProblemBody;
     /**
      * Authentication backend unavailable
      */
-    500: unknown;
+    500: ProblemBody;
 };
 
-export type RegisterResponses = {
+export type ListRoomsError = ListRoomsErrors[keyof ListRoomsErrors];
+
+export type ListRoomsResponses = {
     /**
-     * Account created; session set
+     * Room rows with total
      */
-    201: AuthUser;
+    200: AdminRoomsResponse;
 };
 
-export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
+export type ListRoomsResponse = ListRoomsResponses[keyof ListRoomsResponses];
 
 export type HealthData = {
     body?: never;
@@ -856,92 +1037,52 @@ export type HealthErrors = {
     /**
      * Valkey is down; body still carries the metrics
      */
-    503: unknown;
+    503: {
+        [key: string]: unknown;
+    };
 };
+
+export type HealthError = HealthErrors[keyof HealthErrors];
 
 export type HealthResponses = {
     /**
      * Process is up and Valkey answers PING
      */
-    200: unknown;
+    200: {
+        [key: string]: unknown;
+    };
 };
 
-export type MeData = {
+export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type ReadyData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/me';
+    url: '/api/ready';
 };
 
-export type MeErrors = {
+export type ReadyErrors = {
     /**
-     * Authentication backend unavailable
+     * Draining or Valkey is down
      */
-    500: unknown;
+    503: {
+        [key: string]: unknown;
+    };
 };
 
-export type MeResponses = {
+export type ReadyError = ReadyErrors[keyof ReadyErrors];
+
+export type ReadyResponses = {
     /**
-     * Current user or anonymous rights
+     * Ready to serve traffic
      */
-    200: MeResponse;
+    200: {
+        [key: string]: unknown;
+    };
 };
 
-export type MeResponse2 = MeResponses[keyof MeResponses];
-
-export type ListMyRoomsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/me/rooms';
-};
-
-export type ListMyRoomsErrors = {
-    /**
-     * No session
-     */
-    401: unknown;
-    /**
-     * Authentication backend unavailable
-     */
-    500: unknown;
-};
-
-export type ListMyRoomsResponses = {
-    /**
-     * Rooms owned by the logged-in account
-     */
-    200: MyRoomsResponse;
-};
-
-export type ListMyRoomsResponse = ListMyRoomsResponses[keyof ListMyRoomsResponses];
-
-export type CheckHandlerData = {
-    body: MediaCheckRequest;
-    path?: never;
-    query?: never;
-    url: '/api/media/check';
-};
-
-export type CheckHandlerErrors = {
-    /**
-     * Missing or malformed URL
-     */
-    400: unknown;
-    /**
-     * Over the 10/min per-IP limit
-     */
-    429: unknown;
-};
-
-export type CheckHandlerResponses = {
-    /**
-     * Playability verdict: CheckSuccess, or CheckFailure with playable false
-     */
-    200: CheckSuccess;
-};
-
-export type CheckHandlerResponse = CheckHandlerResponses[keyof CheckHandlerResponses];
+export type ReadyResponse = ReadyResponses[keyof ReadyResponses];
 
 export type LocalUploadDisabledData = {
     body?: never;
@@ -954,154 +1095,10 @@ export type LocalUploadDisabledErrors = {
     /**
      * Uploads are disabled; the provider browser holds the file
      */
-    410: unknown;
+    410: ProblemBody;
 };
 
-export type LocalRangeHandlerData = {
-    body?: never;
-    path: {
-        /**
-         * Local media id
-         */
-        id: string;
-    };
-    query: {
-        /**
-         * Viewer capability token
-         */
-        vt: string;
-        /**
-         * Viewer user id
-         */
-        uid: string;
-    };
-    url: '/api/media/local/{id}';
-};
-
-export type LocalRangeHandlerErrors = {
-    /**
-     * Missing viewer id
-     */
-    400: unknown;
-    /**
-     * Missing or invalid viewer capability
-     */
-    403: unknown;
-    /**
-     * Unknown id or media not ready
-     */
-    404: unknown;
-    /**
-     * Provider offline; room viewers invalidated
-     */
-    410: unknown;
-    /**
-     * Unsatisfiable range
-     */
-    416: unknown;
-    /**
-     * Over a rate limit
-     */
-    429: unknown;
-    /**
-     * Store failure or missing peer address
-     */
-    500: unknown;
-    /**
-     * Provider answered with an error
-     */
-    502: unknown;
-    /**
-     * Provider read timed out
-     */
-    504: unknown;
-};
-
-export type LocalRangeHandlerResponses = {
-    /**
-     * Full body
-     */
-    200: Blob | File;
-    /**
-     * Requested byte range
-     */
-    206: Blob | File;
-};
-
-export type LocalRangeHandlerResponse = LocalRangeHandlerResponses[keyof LocalRangeHandlerResponses];
-
-export type LocalRangeHandler2Data = {
-    body?: never;
-    path: {
-        /**
-         * Local media id
-         */
-        id: string;
-    };
-    query: {
-        /**
-         * Viewer capability token
-         */
-        vt: string;
-        /**
-         * Viewer user id
-         */
-        uid: string;
-    };
-    url: '/api/media/local/{id}';
-};
-
-export type LocalRangeHandler2Errors = {
-    /**
-     * Missing viewer id
-     */
-    400: unknown;
-    /**
-     * Missing or invalid viewer capability
-     */
-    403: unknown;
-    /**
-     * Unknown id or media not ready
-     */
-    404: unknown;
-    /**
-     * Provider offline; room viewers invalidated
-     */
-    410: unknown;
-    /**
-     * Unsatisfiable range
-     */
-    416: unknown;
-    /**
-     * Over a rate limit
-     */
-    429: unknown;
-    /**
-     * Store failure or missing peer address
-     */
-    500: unknown;
-    /**
-     * Provider answered with an error
-     */
-    502: unknown;
-    /**
-     * Provider read timed out
-     */
-    504: unknown;
-};
-
-export type LocalRangeHandler2Responses = {
-    /**
-     * Full body
-     */
-    200: Blob | File;
-    /**
-     * Requested byte range
-     */
-    206: Blob | File;
-};
-
-export type LocalRangeHandler2Response = LocalRangeHandler2Responses[keyof LocalRangeHandler2Responses];
+export type LocalUploadDisabledError = LocalUploadDisabledErrors[keyof LocalUploadDisabledErrors];
 
 export type MasterHandlerData = {
     body?: never;
@@ -1128,31 +1125,35 @@ export type MasterHandlerErrors = {
     /**
      * Missing or invalid viewer capability
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Unknown id or media not ready
      */
-    404: unknown;
+    404: ProblemBody;
     /**
      * Provider offline; room viewers invalidated
      */
-    410: unknown;
+    410: ProblemBody;
     /**
      * Over a rate limit
      */
-    429: unknown;
+    429: ProblemBody;
     /**
      * Store failure or missing peer address
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type MasterHandlerError = MasterHandlerErrors[keyof MasterHandlerErrors];
 
 export type MasterHandlerResponses = {
     /**
      * Master playlist
      */
-    200: unknown;
+    200: string;
 };
+
+export type MasterHandlerResponse = MasterHandlerResponses[keyof MasterHandlerResponses];
 
 export type VariantHandlerData = {
     body?: never;
@@ -1183,150 +1184,276 @@ export type VariantHandlerErrors = {
     /**
      * Missing or invalid viewer capability
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Unknown id, media not ready, or unknown variant
      */
-    404: unknown;
+    404: ProblemBody;
     /**
      * Provider offline; room viewers invalidated
      */
-    410: unknown;
+    410: ProblemBody;
     /**
      * Over a rate limit
      */
-    429: unknown;
+    429: ProblemBody;
     /**
      * Store failure or missing peer address
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type VariantHandlerError = VariantHandlerErrors[keyof VariantHandlerErrors];
 
 export type VariantHandlerResponses = {
     /**
      * Variant playlist
      */
-    200: unknown;
+    200: string;
 };
 
-export type ProxyHandlerData = {
+export type VariantHandlerResponse = VariantHandlerResponses[keyof VariantHandlerResponses];
+
+export type LocalRangeHandlerGetApiMediaLocalIdData = {
     body?: never;
     path: {
         /**
-         * Proxy token minted at join time
+         * Local media id
          */
-        token: string;
+        id: string;
     };
-    query?: never;
-    url: '/api/media/proxy/{token}';
+    query: {
+        /**
+         * Viewer capability token
+         */
+        vt: string;
+        /**
+         * Viewer user id
+         */
+        uid: string;
+    };
+    url: '/api/media/local/{id}';
 };
 
-export type ProxyHandlerErrors = {
+export type LocalRangeHandlerGetApiMediaLocalIdErrors = {
     /**
-     * Unknown token or deleted room
+     * Missing viewer id
      */
-    404: unknown;
+    400: ProblemBody;
     /**
-     * Signed upstream URL expired; refresh runs async
+     * Missing or invalid viewer capability
      */
-    409: unknown;
+    403: ProblemBody;
     /**
-     * Over the IP or per-token rate limit
+     * Unknown id or media not ready
      */
-    429: unknown;
+    404: ProblemBody;
     /**
-     * Store or upstream failure
+     * Provider offline; room viewers invalidated
      */
-    500: unknown;
+    410: ProblemBody;
     /**
-     * Upstream fetch failed
+     * Unsatisfiable range
      */
-    502: unknown;
+    416: ProblemBody;
+    /**
+     * Over a rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store failure or missing peer address
+     */
+    500: ProblemBody;
+    /**
+     * Provider answered with an error
+     */
+    502: ProblemBody;
+    /**
+     * Provider read timed out
+     */
+    504: ProblemBody;
 };
 
-export type ProxyHandlerResponses = {
+export type LocalRangeHandlerGetApiMediaLocalIdError = LocalRangeHandlerGetApiMediaLocalIdErrors[keyof LocalRangeHandlerGetApiMediaLocalIdErrors];
+
+export type LocalRangeHandlerGetApiMediaLocalIdResponses = {
     /**
-     * Upstream bytes (full body or HLS playlist)
+     * Full body
      */
     200: Blob | File;
     /**
-     * Upstream byte range
+     * Requested byte range
      */
     206: Blob | File;
 };
 
-export type ProxyHandlerResponse = ProxyHandlerResponses[keyof ProxyHandlerResponses];
+export type LocalRangeHandlerGetApiMediaLocalIdResponse = LocalRangeHandlerGetApiMediaLocalIdResponses[keyof LocalRangeHandlerGetApiMediaLocalIdResponses];
 
-export type ProxyHandler2Data = {
+export type LocalRangeHandlerHeadApiMediaLocalIdData = {
     body?: never;
     path: {
         /**
-         * Proxy token minted at join time
+         * Local media id
          */
-        token: string;
+        id: string;
     };
-    query?: never;
-    url: '/api/media/proxy/{token}';
+    query: {
+        /**
+         * Viewer capability token
+         */
+        vt: string;
+        /**
+         * Viewer user id
+         */
+        uid: string;
+    };
+    url: '/api/media/local/{id}';
 };
 
-export type ProxyHandler2Errors = {
+export type LocalRangeHandlerHeadApiMediaLocalIdErrors = {
     /**
-     * Unknown token or deleted room
+     * Missing viewer id
      */
-    404: unknown;
+    400: ProblemBody;
     /**
-     * Signed upstream URL expired; refresh runs async
+     * Missing or invalid viewer capability
      */
-    409: unknown;
+    403: ProblemBody;
     /**
-     * Over the IP or per-token rate limit
+     * Unknown id or media not ready
      */
-    429: unknown;
+    404: ProblemBody;
     /**
-     * Store or upstream failure
+     * Provider offline; room viewers invalidated
      */
-    500: unknown;
+    410: ProblemBody;
     /**
-     * Upstream fetch failed
+     * Unsatisfiable range
      */
-    502: unknown;
+    416: ProblemBody;
+    /**
+     * Over a rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store failure or missing peer address
+     */
+    500: ProblemBody;
+    /**
+     * Provider answered with an error
+     */
+    502: ProblemBody;
+    /**
+     * Provider read timed out
+     */
+    504: ProblemBody;
 };
 
-export type ProxyHandler2Responses = {
+export type LocalRangeHandlerHeadApiMediaLocalIdError = LocalRangeHandlerHeadApiMediaLocalIdErrors[keyof LocalRangeHandlerHeadApiMediaLocalIdErrors];
+
+export type LocalRangeHandlerHeadApiMediaLocalIdResponses = {
     /**
-     * Upstream bytes (full body or HLS playlist)
+     * Full body
      */
     200: Blob | File;
     /**
-     * Upstream byte range
+     * Requested byte range
      */
     206: Blob | File;
 };
 
-export type ProxyHandler2Response = ProxyHandler2Responses[keyof ProxyHandler2Responses];
+export type LocalRangeHandlerHeadApiMediaLocalIdResponse = LocalRangeHandlerHeadApiMediaLocalIdResponses[keyof LocalRangeHandlerHeadApiMediaLocalIdResponses];
 
-export type ReadyData = {
+export type MeData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/ready';
+    url: '/api/me';
 };
 
-export type ReadyErrors = {
+export type MeErrors = {
     /**
-     * Draining or Valkey is down
+     * Authentication backend unavailable
      */
-    503: unknown;
+    500: ProblemBody;
 };
 
-export type ReadyResponses = {
+export type MeError = MeErrors[keyof MeErrors];
+
+export type MeResponses = {
     /**
-     * Ready to serve traffic
+     * Current user or anonymous rights
      */
-    200: unknown;
+    200: MeResponse;
 };
+
+export type MeResponse2 = MeResponses[keyof MeResponses];
+
+export type CheckHandlerData = {
+    /**
+     * URL to check for playability
+     */
+    body: MediaCheckRequest;
+    path?: never;
+    query?: never;
+    url: '/api/media/check';
+};
+
+export type CheckHandlerErrors = {
+    /**
+     * Missing or malformed URL
+     */
+    400: ProblemBody;
+    /**
+     * Over the 10/min per-IP limit
+     */
+    429: ProblemBody;
+};
+
+export type CheckHandlerError = CheckHandlerErrors[keyof CheckHandlerErrors];
+
+export type CheckHandlerResponses = {
+    /**
+     * Playability verdict: CheckSuccess, or CheckFailure with playable false
+     */
+    200: CheckSuccess | CheckFailure;
+};
+
+export type CheckHandlerResponse = CheckHandlerResponses[keyof CheckHandlerResponses];
+
+export type ListMyRoomsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/me/rooms';
+};
+
+export type ListMyRoomsErrors = {
+    /**
+     * No session
+     */
+    401: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type ListMyRoomsError = ListMyRoomsErrors[keyof ListMyRoomsErrors];
+
+export type ListMyRoomsResponses = {
+    /**
+     * Rooms owned by the logged-in account
+     */
+    200: MyRoomsResponse;
+};
+
+export type ListMyRoomsResponse = ListMyRoomsResponses[keyof ListMyRoomsResponses];
 
 export type DeleteRoomHandlerData = {
+    /**
+     * Confirm plus the anonymous owner pair when there is no session
+     */
     body: DeleteRequest;
     path: {
         /**
@@ -1342,20 +1469,22 @@ export type DeleteRoomHandlerErrors = {
     /**
      * Confirm does not match the slug
      */
-    400: unknown;
+    400: ProblemBody;
     /**
      * Neither owner nor admin
      */
-    403: unknown;
+    403: ProblemBody;
     /**
      * Unknown room
      */
-    404: unknown;
+    404: ProblemBody;
     /**
      * Store failure
      */
-    500: unknown;
+    500: ProblemBody;
 };
+
+export type DeleteRoomHandlerError = DeleteRoomHandlerErrors[keyof DeleteRoomHandlerErrors];
 
 export type DeleteRoomHandlerResponses = {
     /**

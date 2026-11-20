@@ -34,7 +34,8 @@ use crate::storage::valkey::Store;
 pub const INVALID_CREDENTIALS: &str = "invalid_credentials";
 
 /// Register request body.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct RegisterRequest {
     /// 3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively.
     pub username: String,
@@ -43,7 +44,8 @@ pub struct RegisterRequest {
 }
 
 /// Login request body.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct LoginRequest {
     /// Matched case-insensitively.
     pub username: String,
@@ -52,7 +54,8 @@ pub struct LoginRequest {
 }
 
 /// Success body for register (`201`) and login (`200`).
-#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Serialize, Deserialize)]
 pub struct AuthUser {
     /// The claimed `user:{uid}` id.
     pub uid: String,
@@ -147,18 +150,15 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 /// `POST /api/auth/register`: validate, claim the name atomically, hash
 /// the password, create the session. `201` + user, `409` on a taken name
 /// (any case), `400` on bad input, `403` when local auth is off.
-#[utoipa::path(
-    post,
-    path = "/api/auth/register",
-    request_body = RegisterRequest,
-    responses(
-        (status = 201, description = "Account created; session set", body = AuthUser),
-        (status = 400, description = "Invalid username or short password", body = serde_json::Value),
-        (status = 403, description = "Local accounts are disabled", body = serde_json::Value),
-        (status = 409, description = "Username is already taken", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/auth/register
+/// @scope http
+/// @security none
+/// @body $RegisterRequest "Username and password"
+/// @return 201: $AuthUser "Account created; session set"
+/// @return 400: $ProblemBody application/problem+json "Invalid username or short password"
+/// @return 403: $ProblemBody application/problem+json "Local accounts are disabled"
+/// @return 409: $ProblemBody application/problem+json "Username is already taken"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn register<S>(
     State(state): State<AuthState<S>>,
     session: Session,
@@ -222,18 +222,16 @@ where
 /// `POST /api/auth/login`: throttle check first, then lookup + verify with
 /// a uniform `401` for unknown users and wrong passwords. Disabled
 /// accounts get `403`. Success creates the session.
-#[utoipa::path(
-    post,
-    path = "/api/auth/login",
-    request_body = LoginRequest,
-    responses(
-        (status = 200, description = "Logged in; session set", body = AuthUser),
-        (status = 401, description = "Invalid username or password", body = serde_json::Value),
-        (status = 403, description = "Local accounts disabled, or account disabled", body = serde_json::Value),
-        (status = 429, description = "Too many login attempts", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/auth/login
+/// @scope http
+/// @security none
+/// @body $LoginRequest "Username and password"
+/// @return 200: $AuthUser "Logged in; session set"
+/// @return 401: $ProblemBody application/problem+json "Invalid username or password"
+/// @return 403: $ProblemBody application/problem+json "Local accounts disabled, or account disabled"
+/// @return 429: $ProblemBody application/problem+json "Too many login attempts"
+/// @return-header 429 Retry-After: String required "Seconds until the client may retry"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn login<S>(
     State(state): State<AuthState<S>>,
     session: Session,
@@ -327,15 +325,12 @@ where
 
 /// `POST /api/auth/logout`: destroy the session (record removed from
 /// Valkey, cookie cleared). Always `200` while local auth is on.
-#[utoipa::path(
-    post,
-    path = "/api/auth/logout",
-    responses(
-        (status = 200, description = "Logged out", body = serde_json::Value),
-        (status = 403, description = "Local accounts are disabled", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/auth/logout
+/// @scope http
+/// @security none
+/// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Logged out"
+/// @return 403: $ProblemBody application/problem+json "Local accounts are disabled"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn logout<S>(State(state): State<AuthState<S>>, session: Session) -> AuthResponse
 where
     S: AccountRepo + Clone + Send + Sync + 'static,

@@ -36,7 +36,8 @@ pub const MY_ROOMS_MAX: usize = 200;
 /// The current playlist item of one `GET /api/me/rooms` row (SYNC-167):
 /// the name (or the URL when the item has no name) plus the server
 /// thumbnail when one was generated. Null when the room has nothing queued.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurrentItem {
     /// Item name, or the source URL when the item has no name.
@@ -63,7 +64,8 @@ fn current_item_of(state: &RoomState) -> Option<CurrentItem> {
 
 /// One row of `GET /api/me/rooms`: the owned room projected to the list
 /// shape the web modal depends on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MyRoomRow {
     /// Room slug.
     #[serde(rename = "roomId")]
@@ -98,7 +100,8 @@ pub struct MyRoomRow {
 }
 
 /// `GET /api/me/rooms` response body.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MyRoomsResponse {
     /// Owned rooms, newest first, at most [`MY_ROOMS_MAX`].
     pub rooms: Vec<MyRoomRow>,
@@ -121,15 +124,12 @@ impl<S> MyRoomsState<S> {
 
 /// `GET /api/me/rooms`. `401` without a logged-in account, `500` on a
 /// backend failure, else `200` with the owned rooms newest-first.
-#[utoipa::path(
-    get,
-    path = "/api/me/rooms",
-    responses(
-        (status = 200, description = "Rooms owned by the logged-in account", body = MyRoomsResponse),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/me/rooms
+/// @scope http
+/// @security sessionCookie
+/// @return 200: $MyRoomsResponse "Rooms owned by the logged-in account"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn list_my_rooms<S>(State(state): State<MyRoomsState<S>>, session: Session) -> Response
 where
     S: AccountRepo + RoomRegistry + LiveRoomState + Clone + Send + Sync + 'static,

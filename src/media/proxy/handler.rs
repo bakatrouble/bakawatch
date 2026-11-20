@@ -345,20 +345,18 @@ fn body_response(status: StatusCode, headers: HeaderMap, body: Option<Vec<u8>>) 
 
 /// Axum handler behind [`super::routes::router`]; crate-visible so the
 /// route constructors can live in their own module.
-#[utoipa::path(
-    method(get, head),
-    path = "/api/media/proxy/{token}",
-    params(("token" = String, Path, description = "Proxy token minted at join time")),
-    responses(
-        (status = 200, description = "Upstream bytes (full body or HLS playlist)", content_type = "application/octet-stream"),
-        (status = 206, description = "Upstream byte range", content_type = "application/octet-stream"),
-        (status = 404, description = "Unknown token or deleted room", body = serde_json::Value),
-        (status = 409, description = "Signed upstream URL expired; refresh runs async", body = serde_json::Value),
-        (status = 429, description = "Over the IP or per-token rate limit", body = serde_json::Value),
-        (status = 500, description = "Store or upstream failure", body = serde_json::Value),
-        (status = 502, description = "Upstream fetch failed", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/media/proxy/{token}
+/// @route HEAD /api/media/proxy/{token}
+/// @scope http
+/// @security none
+/// @path-param token: String "Proxy token minted at join time"
+/// @return 200: { type: string, format: binary } application/octet-stream "Upstream bytes (full body or HLS playlist)"
+/// @return 206: { type: string, format: binary } application/octet-stream "Upstream byte range"
+/// @return 404: $ProblemBody application/problem+json "Unknown token or deleted room"
+/// @return 409: $ProblemBody application/problem+json "Signed upstream URL expired; refresh runs async"
+/// @return 429: $ProblemBody application/problem+json "Over the IP or per-token rate limit"
+/// @return 500: $ProblemBody application/problem+json "Store or upstream failure"
+/// @return 502: $ProblemBody application/problem+json "Upstream fetch failed"
 pub(crate) async fn proxy_handler<S, D, T, R, K, H>(
     State(state): State<ProxyState<S, D, T, R, K, H>>,
     Path(token): Path<String>,

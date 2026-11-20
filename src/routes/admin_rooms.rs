@@ -25,12 +25,17 @@ use crate::realtime::state::OwnerKind;
 use crate::storage::{AccountRepo, AuditLog};
 
 /// One row of `GET /api/admin/rooms`: the room record projected to the list shape.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AdminRoomRow {
     pub id: String,
     pub slug: String,
     #[serde(rename = "ownerId")]
     pub owner_id: String,
+    /// Owner kind (`user` or `anonymous`). The enum lives in WS-owned
+    /// `realtime::state` and carries no HTTP annotation, so the schema is
+    /// written out here; it matches the lowercase wire values.
+    /// @openapi { type: string, enum: [user, anonymous] }
     #[serde(rename = "ownerKind")]
     pub owner_kind: OwnerKind,
     #[serde(rename = "participantCount")]
@@ -39,21 +44,26 @@ pub struct AdminRoomRow {
     pub created_at: i64,
 }
 
+/// `GET /api/admin/rooms` response body.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AdminRoomsResponse {
+    /// Room rows for the page, sorted by slug.
+    pub rooms: Vec<AdminRoomRow>,
+    /// Rows across all pages.
+    pub total: usize,
+}
+
 /// `GET /api/admin/rooms`: paginated admin-only room list sorted by slug.
-#[utoipa::path(
-    get,
-    path = "/api/admin/rooms",
-    params(
-        ("limit" = u64, Query, description = "Page size, clamped to 200"),
-        ("offset" = u64, Query, description = "Rows to skip")
-    ),
-    responses(
-        (status = 200, description = "Room rows with total", body = serde_json::Value),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 403, description = "Admin role required", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/admin/rooms
+/// @scope http
+/// @security sessionCookie
+/// @query-param limit: u64 default=50 "Page size, clamped to 200"
+/// @query-param offset: u64 default=0 "Rows to skip"
+/// @return 200: $AdminRoomsResponse "Room rows with total"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 403: $ProblemBody application/problem+json "Admin role required"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn list_rooms<A, T>(
     State(state): State<AdminState<A, T>>,
     session: tower_sessions::Session,

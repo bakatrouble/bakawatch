@@ -10,6 +10,7 @@ pub mod error;
 pub mod http_problem;
 pub mod media;
 pub mod openapi;
+pub mod problem_schema;
 pub mod ratelimit;
 pub mod realtime;
 pub mod routes;

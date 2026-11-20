@@ -228,18 +228,16 @@ where
 
 /// `GET /api/auth/oidc/link`: requires a session. Records the session
 /// user as the link target, then starts the same PKCE redirect as login.
-#[utoipa::path(
-    get,
-    path = "/api/auth/oidc/link",
-    operation_id = "oidc_link",
-    responses(
-        (status = 302, description = "Redirect to the identity provider"),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 404, description = "OIDC login is not configured", body = serde_json::Value),
-        (status = 500, description = "Session unwritable", body = serde_json::Value),
-        (status = 502, description = "Identity provider unreachable", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/auth/oidc/link
+/// @scope http
+/// @security sessionCookie
+/// @operation-id oidc_link
+/// @return 302 "Redirect to the identity provider"
+/// @return-header 302 Location: String required "IdP authorize URL"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"
+/// @return 500: $ProblemBody application/problem+json "Session unwritable"
+/// @return 502: $ProblemBody application/problem+json "Identity provider unreachable"
 pub async fn link<S>(State(state): State<OidcState<S>>, session: Session) -> Response
 where
     S: AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
@@ -260,27 +258,25 @@ where
 
 /// Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a
 /// `{"provider": ...}` JSON body. Defaults to `oidc`.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct ProviderSelect {
     pub provider: Option<String>,
 }
 
 /// `DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink
 /// would leave no login method, `404` when nothing is linked.
-#[utoipa::path(
-    delete,
-    path = "/api/auth/oidc/link",
-    operation_id = "oidc_unlink",
-    params(("provider" = Option<String>, Query, description = "Identity provider; defaults to oidc")),
-    request_body = ProviderSelect,
-    responses(
-        (status = 200, description = "Identity unlinked", body = serde_json::Value),
-        (status = 400, description = "Last login method, or unknown provider", body = serde_json::Value),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 404, description = "Nothing linked, or OIDC disabled", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route DELETE /api/auth/oidc/link
+/// @scope http
+/// @security sessionCookie
+/// @operation-id oidc_unlink
+/// @query-param provider: String optional "Identity provider; defaults to oidc"
+/// @body optional $ProviderSelect "Provider selector as a JSON body"
+/// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Identity unlinked"
+/// @return 400: $ProblemBody application/problem+json "Last login method, or unknown provider"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 404: $ProblemBody application/problem+json "Nothing linked, or OIDC disabled"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn unlink<S>(
     State(state): State<OidcState<S>>,
     session: Session,

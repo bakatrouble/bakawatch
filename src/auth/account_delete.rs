@@ -24,7 +24,8 @@ use crate::realtime::argon::verify_account_password_async;
 use crate::storage::{AccountRepo, RoomRegistry};
 
 /// Request body for `DELETE /api/account`.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct DeleteAccountRequest {
     /// Current password (local accounts with a password).
     #[serde(rename = "currentPassword", default)]
@@ -39,18 +40,15 @@ fn err(status: StatusCode, code: &str, message: &str) -> Response {
 }
 
 /// Delete the account. `200 {ok:true}` on success.
-#[utoipa::path(
-    delete,
-    path = "/api/account",
-    request_body = DeleteAccountRequest,
-    responses(
-        (status = 200, description = "Account deleted", body = serde_json::Value),
-        (status = 400, description = "Owned rooms block deletion, or bad confirmation", body = serde_json::Value),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 403, description = "Wrong password or wrong typed name", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route DELETE /api/account
+/// @scope http
+/// @security sessionCookie
+/// @body optional $DeleteAccountRequest "Password or typed-name confirmation"
+/// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Account deleted"
+/// @return 400: $OwnedRoomsProblem application/problem+json "Owned rooms block deletion, or bad confirmation"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 403: $ProblemBody application/problem+json "Wrong password or wrong typed name"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn delete_account<A, T>(
     State(state): State<PasswordState<A, T>>,
     session: Session,

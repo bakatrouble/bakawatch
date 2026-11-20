@@ -31,7 +31,8 @@ use crate::storage::AccountRepo;
 use crate::storage::valkey::{Store, keys};
 
 /// `POST /api/account/password` request body (camelCase, §2.10).
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct PasswordRequest {
     /// Required when the account already has a password hash.
     #[serde(rename = "currentPassword", default)]
@@ -159,18 +160,15 @@ pub(crate) fn unauthenticated_response() -> Response {
 /// `POST /api/account/password`: add (OIDC-only) or change (local) the
 /// password. `204` on success; the current session survives, every other
 /// session of the user is deleted and untracked.
-#[utoipa::path(
-    post,
-    path = "/api/account/password",
-    request_body = PasswordRequest,
-    responses(
-        (status = 204, description = "Password set; other sessions revoked"),
-        (status = 400, description = "Missing current password or short new password", body = serde_json::Value),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 403, description = "Local accounts disabled, or wrong current password", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/account/password
+/// @scope http
+/// @security sessionCookie
+/// @body $PasswordRequest "Current and new password"
+/// @return 204: "Password set; other sessions revoked"
+/// @return 400: $ProblemBody application/problem+json "Missing current password or short new password"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 403: $ProblemBody application/problem+json "Local accounts disabled, or wrong current password"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn change_password<A, T>(
     State(state): State<PasswordState<A, T>>,
     session: Session,

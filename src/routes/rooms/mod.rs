@@ -30,7 +30,8 @@ use crate::ws::{FanoutEvent, WsState};
 
 /// `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their
 /// browser-kept pair; logged-in callers only need `confirm`.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeleteRequest {
     /// Must equal the room slug exactly.
@@ -81,19 +82,17 @@ fn err(status: StatusCode, code: &str) -> Response {
 
 /// `DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):
 /// a non-owner always gets 403 regardless of the confirm value.
-#[utoipa::path(
-    delete,
-    path = "/api/rooms/{id}",
-    params(("id" = String, Path, description = "Room slug")),
-    request_body = DeleteRequest,
-    responses(
-        (status = 204, description = "Room deleted"),
-        (status = 400, description = "Confirm does not match the slug", body = serde_json::Value),
-        (status = 403, description = "Neither owner nor admin", body = serde_json::Value),
-        (status = 404, description = "Unknown room", body = serde_json::Value),
-        (status = 500, description = "Store failure", body = serde_json::Value)
-    )
-)]
+/// Anonymous owners authenticate with their browser-kept pair in the body.
+/// @route DELETE /api/rooms/{id}
+/// @scope http
+/// @security sessionCookie
+/// @path-param id: String "Room slug"
+/// @body $DeleteRequest "Confirm plus the anonymous owner pair when there is no session"
+/// @return 204: "Room deleted"
+/// @return 400: $ProblemBody application/problem+json "Confirm does not match the slug"
+/// @return 403: $ProblemBody application/problem+json "Neither owner nor admin"
+/// @return 404: $ProblemBody application/problem+json "Unknown room"
+/// @return 500: $ProblemBody application/problem+json "Store failure"
 pub async fn delete_room_handler<S, A>(
     State(state): State<RoomsState<S, A>>,
     session: Session,

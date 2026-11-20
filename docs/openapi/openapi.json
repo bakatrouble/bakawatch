@@ -2,20 +2,18 @@
   "openapi": "3.1.0",
   "info": {
     "title": "bakasync",
-    "description": "",
-    "license": {
-      "name": ""
-    },
     "version": "0.1.0"
   },
   "paths": {
     "/api/account": {
       "delete": {
-        "tags": [
-          "crate::auth::account_delete"
-        ],
         "summary": "Delete the account. `200 {ok:true}` on success.",
         "operationId": "delete_account",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -24,46 +22,65 @@
               }
             }
           },
-          "required": true
+          "required": false,
+          "description": "Password or typed-name confirmation"
         },
         "responses": {
           "200": {
             "description": "Account deleted",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
               }
             }
           },
           "400": {
             "description": "Owned rooms block deletion, or bad confirmation",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedRoomsProblem"
+                }
               }
             }
           },
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "403": {
             "description": "Wrong password or wrong typed name",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -72,11 +89,13 @@
     },
     "/api/account/display-name": {
       "post": {
-        "tags": [
-          "crate::auth::account_display"
-        ],
         "summary": "Set or clear the display name. `200` with the stored value.",
         "operationId": "set_display_name",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -85,7 +104,8 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "description": "Display name to store"
         },
         "responses": {
           "200": {
@@ -101,24 +121,30 @@
           "400": {
             "description": "Invalid display name",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -127,11 +153,14 @@
     },
     "/api/account/password": {
       "post": {
-        "tags": [
-          "crate::auth::account_routes"
-        ],
-        "summary": "`POST /api/account/password`: add (OIDC-only) or change (local) the\npassword. `204` on success; the current session survives, every other\nsession of the user is deleted and untracked.",
+        "summary": "`POST /api/account/password`: add (OIDC-only) or change (local) the",
+        "description": "password. `204` on success; the current session survives, every other\nsession of the user is deleted and untracked.",
         "operationId": "change_password",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -140,7 +169,8 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "description": "Current and new password"
         },
         "responses": {
           "204": {
@@ -149,99 +179,752 @@
           "400": {
             "description": "Missing current password or short new password",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "403": {
             "description": "Local accounts disabled, or wrong current password",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/admin/rooms": {
+    "/api/auth/oidc/link": {
       "get": {
-        "tags": [
-          "crate::routes::admin_rooms"
-        ],
-        "summary": "`GET /api/admin/rooms`: paginated admin-only room list sorted by slug.",
-        "operationId": "list_rooms",
-        "parameters": [
+        "summary": "`GET /api/auth/oidc/link`: requires a session. Records the session",
+        "description": "user as the link target, then starts the same PKCE redirect as login.",
+        "operationId": "oidc_link",
+        "security": [
           {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size, clamped to 200",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "description": "Rows to skip",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 0
-            }
+            "sessionCookie": []
           }
         ],
         "responses": {
-          "200": {
-            "description": "Room rows with total",
-            "content": {
-              "application/json": {
-                "schema": {}
+          "302": {
+            "description": "Found",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": true,
+                "description": "IdP authorize URL"
               }
             }
           },
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
-          "403": {
-            "description": "Admin role required",
+          "404": {
+            "description": "OIDC login is not configured",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Session unwritable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Identity provider unreachable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "`DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink",
+        "description": "would leave no login method, `404` when nothing is linked.",
+        "operationId": "oidc_unlink",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "description": "Identity provider; defaults to oidc",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderSelect"
+              }
+            }
+          },
+          "required": false,
+          "description": "Provider selector as a JSON body"
+        },
+        "responses": {
+          "200": {
+            "description": "Identity unlinked",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Last login method, or unknown provider",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing linked, or OIDC disabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/login": {
+      "get": {
+        "summary": "`GET /api/auth/oidc/login`: discover, stash the pending login in the",
+        "description": "session, and redirect (302) to the IdP. `404` when OIDC is disabled,\n`502` when the IdP is unreachable, `500` when the session is unwritable.",
+        "operationId": "oidc_login",
+        "security": [],
+        "responses": {
+          "302": {
+            "description": "Found",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": true,
+                "description": "IdP authorize URL"
+              }
+            }
+          },
+          "404": {
+            "description": "OIDC login is not configured",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Session unwritable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Identity provider unreachable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/callback": {
+      "get": {
+        "summary": "`GET /api/auth/oidc/callback`: validate `state`, exchange the code,",
+        "description": "verify the ID token (signature + `nonce`), then either attach the\nidentity to the link target (when the session carries `link_for_uid`\nfrom `GET /api/auth/oidc/link`) or find-or-create the account, and\ncreate the session. `404` when OIDC is disabled.",
+        "operationId": "oidc_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "description": "Authorization code on success.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "Must equal the pending login's `state`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "description": "IdP-side failure (e.g. `access_denied`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Logged in, linked, or found account",
+            "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing code/state or state mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Provider refused, or session changed mid-link",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or identity linked elsewhere",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OIDC login is not configured",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Identity already linked to another account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Backend or session failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Code exchange failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "`POST /api/auth/register`: validate, claim the name atomically, hash",
+        "description": "the password, create the session. `201` + user, `409` on a taken name\n(any case), `400` on bad input, `403` when local auth is off.",
+        "operationId": "register",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true,
+          "description": "Username and password"
+        },
+        "responses": {
+          "201": {
+            "description": "Account created; session set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid username or short password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts are disabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Username is already taken",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "`POST /api/auth/login`: throttle check first, then lookup + verify with",
+        "description": "a uniform `401` for unknown users and wrong passwords. Disabled\naccounts get `403`. Success creates the session.",
+        "operationId": "login",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true,
+          "description": "Username and password"
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in; session set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid username or password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts disabled, or account disabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many login attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "required": true,
+                "description": "Seconds until the client may retry"
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "`POST /api/auth/logout`: destroy the session (record removed from",
+        "description": "Valkey, cookie cleared). Always `200` while local auth is on.",
+        "operationId": "logout",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Logged out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local accounts are disabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/proxy/{token}": {
+      "get": {
+        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the",
+        "description": "route constructors can live in their own module.",
+        "operationId": "proxy_handler_get_api_media_proxy_token",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "Proxy token minted at join time",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Upstream bytes (full body or HLS playlist)",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Upstream byte range",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown token or deleted room",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Signed upstream URL expired; refresh runs async",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the IP or per-token rate limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Store or upstream failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream fetch failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the",
+        "description": "route constructors can live in their own module.",
+        "operationId": "proxy_handler_head_api_media_proxy_token",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "Proxy token minted at join time",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Upstream bytes (full body or HLS playlist)",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Upstream byte range",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown token or deleted room",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Signed upstream URL expired; refresh runs async",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the IP or per-token rate limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Store or upstream failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream fetch failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -250,33 +933,37 @@
     },
     "/api/admin/users": {
       "get": {
-        "tags": [
-          "crate::routes::admin"
-        ],
         "summary": "`GET /api/admin/users`: paginated admin-only user list.",
         "operationId": "list_users",
         "parameters": [
           {
             "name": "limit",
             "in": "query",
+            "required": false,
             "description": "Page size, clamped to 200",
-            "required": true,
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 0,
+              "default": 50
             }
           },
           {
             "name": "offset",
             "in": "query",
+            "required": false,
             "description": "Rows to skip",
-            "required": true,
             "schema": {
               "type": "integer",
               "format": "int64",
-              "minimum": 0
+              "minimum": 0,
+              "default": 0
             }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
@@ -296,24 +983,30 @@
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "403": {
             "description": "Admin role required",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -322,20 +1015,23 @@
     },
     "/api/admin/users/{uid}": {
       "patch": {
-        "tags": [
-          "crate::routes::admin"
-        ],
-        "summary": "`PATCH /api/admin/users/{uid}`: set the site role and/or the disabled\nflag. Each actual change appends one `audit:admin` entry.",
+        "summary": "`PATCH /api/admin/users/{uid}`: set the site role and/or the disabled",
+        "description": "flag. Each actual change appends one `audit:admin` entry.",
         "operationId": "patch_user",
         "parameters": [
           {
             "name": "uid",
             "in": "path",
-            "description": "Target account uid",
             "required": true,
+            "description": "Target account uid",
             "schema": {
               "type": "string"
             }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -346,7 +1042,8 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "description": "Site role and/or disabled flag"
         },
         "responses": {
           "200": {
@@ -362,461 +1059,129 @@
           "400": {
             "description": "Bad site role or self demote/disable",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "403": {
             "description": "Admin role required",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "404": {
             "description": "Unknown account",
             "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Authentication backend unavailable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/login": {
-      "post": {
-        "tags": [
-          "crate::auth::routes"
-        ],
-        "summary": "`POST /api/auth/login`: throttle check first, then lookup + verify with\na uniform `401` for unknown users and wrong passwords. Disabled\naccounts get `403`. Success creates the session.",
-        "operationId": "login",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Logged in; session set",
-            "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthUser"
+                  "$ref": "#/components/schemas/ProblemBody"
                 }
               }
             }
           },
-          "401": {
-            "description": "Invalid username or password",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "Local accounts disabled, or account disabled",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Too many login attempts",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/logout": {
-      "post": {
-        "tags": [
-          "crate::auth::routes"
-        ],
-        "summary": "`POST /api/auth/logout`: destroy the session (record removed from\nValkey, cookie cleared). Always `200` while local auth is on.",
-        "operationId": "logout",
-        "responses": {
-          "200": {
-            "description": "Logged out",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "Local accounts are disabled",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Authentication backend unavailable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/oidc/callback": {
-      "get": {
-        "tags": [
-          "crate::auth::oidc_routes"
-        ],
-        "summary": "`GET /api/auth/oidc/callback`: validate `state`, exchange the code,\nverify the ID token (signature + `nonce`), then either attach the\nidentity to the link target (when the session carries `link_for_uid`\nfrom `GET /api/auth/oidc/link`) or find-or-create the account, and\ncreate the session. `404` when OIDC is disabled.",
-        "operationId": "oidc_callback",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "query",
-            "description": "Authorization code on success",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "description": "Must equal the pending login state",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "error",
-            "in": "query",
-            "description": "IdP-side failure",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Logged in, linked, or found account",
-            "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthUser"
+                  "$ref": "#/components/schemas/ProblemBody"
                 }
               }
             }
-          },
-          "400": {
-            "description": "Missing code/state or state mismatch",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "401": {
-            "description": "Provider refused, or session changed mid-link",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "Account disabled, or identity linked elsewhere",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "OIDC login is not configured",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "409": {
-            "description": "Identity already linked to another account",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Backend or session failure",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Code exchange failed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
           }
         }
       }
     },
-    "/api/auth/oidc/link": {
+    "/api/admin/rooms": {
       "get": {
-        "tags": [
-          "crate::auth::oidc_link"
-        ],
-        "summary": "`GET /api/auth/oidc/link`: requires a session. Records the session\nuser as the link target, then starts the same PKCE redirect as login.",
-        "operationId": "oidc_link",
-        "responses": {
-          "302": {
-            "description": "Redirect to the identity provider"
-          },
-          "401": {
-            "description": "No session",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "OIDC login is not configured",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Session unwritable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Identity provider unreachable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "crate::auth::oidc_link"
-        ],
-        "summary": "`DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink\nwould leave no login method, `404` when nothing is linked.",
-        "operationId": "oidc_unlink",
+        "summary": "`GET /api/admin/rooms`: paginated admin-only room list sorted by slug.",
+        "operationId": "list_rooms",
         "parameters": [
           {
-            "name": "provider",
+            "name": "limit",
             "in": "query",
-            "description": "Identity provider; defaults to oidc",
             "required": false,
+            "description": "Page size, clamped to 200",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProviderSelect"
-              }
-            }
-          },
-          "required": true
-        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Identity unlinked",
+            "description": "Room rows with total",
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Last login method, or unknown provider",
-            "content": {
-              "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoomsResponse"
+                }
               }
             }
           },
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "Nothing linked, or OIDC disabled",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Authentication backend unavailable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/oidc/login": {
-      "get": {
-        "tags": [
-          "crate::auth::oidc_routes"
-        ],
-        "summary": "`GET /api/auth/oidc/login`: discover, stash the pending login in the\nsession, and redirect (302) to the IdP. `404` when OIDC is disabled,\n`502` when the IdP is unreachable, `500` when the session is unwritable.",
-        "operationId": "oidc_login",
-        "responses": {
-          "302": {
-            "description": "Redirect to the identity provider"
-          },
-          "404": {
-            "description": "OIDC login is not configured",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Session unwritable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Identity provider unreachable",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/register": {
-      "post": {
-        "tags": [
-          "crate::auth::routes"
-        ],
-        "summary": "`POST /api/auth/register`: validate, claim the name atomically, hash\nthe password, create the session. `201` + user, `409` on a taken name\n(any case), `400` on bad input, `403` when local auth is off.",
-        "operationId": "register",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Account created; session set",
-            "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthUser"
+                  "$ref": "#/components/schemas/ProblemBody"
                 }
               }
             }
           },
-          "400": {
-            "description": "Invalid username or short password",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
           "403": {
-            "description": "Local accounts are disabled",
+            "description": "Admin role required",
             "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "409": {
-            "description": "Username is already taken",
-            "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -825,17 +1190,18 @@
     },
     "/api/health": {
       "get": {
-        "tags": [
-          "crate::routes::health"
-        ],
-        "summary": "Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics\nblock is included in both cases.",
+        "summary": "Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics",
+        "description": "block is included in both cases.",
         "operationId": "health",
+        "security": [],
         "responses": {
           "200": {
             "description": "Process is up and Valkey answers PING",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object"
+                }
               }
             }
           },
@@ -843,7 +1209,563 @@
             "description": "Valkey is down; body still carries the metrics",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "summary": "Readiness handler: 503 while draining or when Valkey is down, else 200.",
+        "operationId": "ready",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready to serve traffic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Draining or Valkey is down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local": {
+      "post": {
+        "summary": "Gone: the provider browser holds the file; the server takes no upload.",
+        "operationId": "local_upload_disabled",
+        "security": [],
+        "responses": {
+          "410": {
+            "description": "Uploads are disabled; the provider browser holds the file",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local/{id}/hls": {
+      "get": {
+        "summary": "Master playlist: one variant per ABR rendition, else a single variant",
+        "description": "wrapping the parent file.",
+        "operationId": "master_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Local media id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "required": true,
+            "description": "Viewer capability token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "required": true,
+            "description": "Viewer user id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Master playlist",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id or media not ready",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local/{id}/hls/{variantId}": {
+      "get": {
+        "summary": "Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.",
+        "operationId": "variant_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Local media id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variantId",
+            "in": "path",
+            "required": true,
+            "description": "ABR rendition file, or the parent id itself",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "required": true,
+            "description": "Viewer capability token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "required": true,
+            "description": "Viewer user id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Variant playlist",
+            "content": {
+              "application/vnd.apple.mpegurl": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id, media not ready, or unknown variant",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/local/{id}": {
+      "get": {
+        "summary": "`GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over",
+        "description": "cached 256 KiB blocks (`private, max-age=15`). The query pair is required;\nthe viewer id keys the per-viewer limit (missing answers 400 like the\ngovernor's own denial).",
+        "operationId": "local_range_handler_get_api_media_local_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Local media id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "required": true,
+            "description": "Viewer capability token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "required": true,
+            "description": "Viewer user id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Full body",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Requested byte range",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing viewer id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id or media not ready",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Provider answered with an error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Provider read timed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "summary": "`GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over",
+        "description": "cached 256 KiB blocks (`private, max-age=15`). The query pair is required;\nthe viewer id keys the per-viewer limit (missing answers 400 like the\ngovernor's own denial).",
+        "operationId": "local_range_handler_head_api_media_local_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Local media id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vt",
+            "in": "query",
+            "required": true,
+            "description": "Viewer capability token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "query",
+            "required": true,
+            "description": "Viewer user id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Full body",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Requested byte range",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing viewer id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or invalid viewer capability",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id or media not ready",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Provider offline; room viewers invalidated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Unsatisfiable range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over a rate limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Store failure or missing peer address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Provider answered with an error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Provider read timed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -852,11 +1774,9 @@
     },
     "/api/me": {
       "get": {
-        "tags": [
-          "crate::routes::me"
-        ],
         "summary": "`GET /api/me`. Always `200` except for a backend failure (`500`).",
         "operationId": "me",
+        "security": [],
         "responses": {
           "200": {
             "description": "Current user or anonymous rights",
@@ -869,18 +1789,86 @@
             }
           },
           "500": {
-            "description": "Authentication backend unavailable"
+            "description": "Authentication backend unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/check": {
+      "post": {
+        "summary": "`POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies",
+        "description": "are 400 with the legacy messages; resolver failures are 200 with\n`playable: false` (SSRF denials included: a failure, not a 500).",
+        "operationId": "check_handler",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaCheckRequest"
+              }
+            }
+          },
+          "required": true,
+          "description": "URL to check for playability"
+        },
+        "responses": {
+          "200": {
+            "description": "Playability verdict: CheckSuccess, or CheckFailure with playable false",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CheckSuccess"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckFailure"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or malformed URL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over the 10/min per-IP limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/me/rooms": {
       "get": {
-        "tags": [
-          "crate::routes::my_rooms"
-        ],
-        "summary": "`GET /api/me/rooms`. `401` without a logged-in account, `500` on a\nbackend failure, else `200` with the owned rooms newest-first.",
+        "summary": "`GET /api/me/rooms`. `401` without a logged-in account, `500` on a",
+        "description": "backend failure, else `200` with the owned rooms newest-first.",
         "operationId": "list_my_rooms",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Rooms owned by the logged-in account",
@@ -895,680 +1883,20 @@
           "401": {
             "description": "No session",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Authentication backend unavailable",
             "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/media/check": {
-      "post": {
-        "tags": [
-          "crate::routes::media_check"
-        ],
-        "summary": "`POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies\nare 400 with the legacy messages; resolver failures are 200 with\n`playable: false` (SSRF denials included: a failure, not a 500).",
-        "operationId": "check_handler",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MediaCheckRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Playability verdict: CheckSuccess, or CheckFailure with playable false",
-            "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckSuccess"
+                  "$ref": "#/components/schemas/ProblemBody"
                 }
-              }
-            }
-          },
-          "400": {
-            "description": "Missing or malformed URL",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over the 10/min per-IP limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/media/local": {
-      "post": {
-        "tags": [
-          "crate::routes::local"
-        ],
-        "summary": "Gone: the provider browser holds the file; the server takes no upload.",
-        "operationId": "local_upload_disabled",
-        "responses": {
-          "410": {
-            "description": "Uploads are disabled; the provider browser holds the file",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/media/local/{id}": {
-      "get": {
-        "tags": [
-          "crate::routes::local_range"
-        ],
-        "operationId": "local_range_handler",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Local media id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "vt",
-            "in": "query",
-            "description": "Viewer capability token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "uid",
-            "in": "query",
-            "description": "Viewer user id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Full body",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "206": {
-            "description": "Requested byte range",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "400": {
-            "description": "Missing viewer id",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "Missing or invalid viewer capability",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown id or media not ready",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "410": {
-            "description": "Provider offline; room viewers invalidated",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "416": {
-            "description": "Unsatisfiable range",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over a rate limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Store failure or missing peer address",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Provider answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "504": {
-            "description": "Provider read timed out",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      },
-      "head": {
-        "tags": [
-          "crate::routes::local_range"
-        ],
-        "operationId": "local_range_handler",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Local media id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "vt",
-            "in": "query",
-            "description": "Viewer capability token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "uid",
-            "in": "query",
-            "description": "Viewer user id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Full body",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "206": {
-            "description": "Requested byte range",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "400": {
-            "description": "Missing viewer id",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "Missing or invalid viewer capability",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown id or media not ready",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "410": {
-            "description": "Provider offline; room viewers invalidated",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "416": {
-            "description": "Unsatisfiable range",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over a rate limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Store failure or missing peer address",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Provider answered with an error",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "504": {
-            "description": "Provider read timed out",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/media/local/{id}/hls": {
-      "get": {
-        "tags": [
-          "crate::routes::local_hls"
-        ],
-        "summary": "Master playlist: one variant per ABR rendition, else a single variant\nwrapping the parent file.",
-        "operationId": "master_handler",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Local media id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "vt",
-            "in": "query",
-            "description": "Viewer capability token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "uid",
-            "in": "query",
-            "description": "Viewer user id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Master playlist",
-            "content": {
-              "application/vnd.apple.mpegurl": {}
-            }
-          },
-          "403": {
-            "description": "Missing or invalid viewer capability",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown id or media not ready",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "410": {
-            "description": "Provider offline; room viewers invalidated",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over a rate limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Store failure or missing peer address",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/media/local/{id}/hls/{variantId}": {
-      "get": {
-        "tags": [
-          "crate::routes::local_hls"
-        ],
-        "summary": "Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.",
-        "operationId": "variant_handler",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Local media id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "variantId",
-            "in": "path",
-            "description": "ABR rendition file, or the parent id itself",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "vt",
-            "in": "query",
-            "description": "Viewer capability token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "uid",
-            "in": "query",
-            "description": "Viewer user id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Variant playlist",
-            "content": {
-              "application/vnd.apple.mpegurl": {}
-            }
-          },
-          "403": {
-            "description": "Missing or invalid viewer capability",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown id, media not ready, or unknown variant",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "410": {
-            "description": "Provider offline; room viewers invalidated",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over a rate limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Store failure or missing peer address",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/media/proxy/{token}": {
-      "get": {
-        "tags": [
-          "crate::media::proxy::handler"
-        ],
-        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the\nroute constructors can live in their own module.",
-        "operationId": "proxy_handler",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "description": "Proxy token minted at join time",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Upstream bytes (full body or HLS playlist)",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "206": {
-            "description": "Upstream byte range",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "404": {
-            "description": "Unknown token or deleted room",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "409": {
-            "description": "Signed upstream URL expired; refresh runs async",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over the IP or per-token rate limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Store or upstream failure",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Upstream fetch failed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      },
-      "head": {
-        "tags": [
-          "crate::media::proxy::handler"
-        ],
-        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the\nroute constructors can live in their own module.",
-        "operationId": "proxy_handler",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "description": "Proxy token minted at join time",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Upstream bytes (full body or HLS playlist)",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "206": {
-            "description": "Upstream byte range",
-            "content": {
-              "application/octet-stream": {}
-            }
-          },
-          "404": {
-            "description": "Unknown token or deleted room",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "409": {
-            "description": "Signed upstream URL expired; refresh runs async",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "429": {
-            "description": "Over the IP or per-token rate limit",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Store or upstream failure",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "502": {
-            "description": "Upstream fetch failed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/ready": {
-      "get": {
-        "tags": [
-          "crate::routes::health"
-        ],
-        "summary": "Readiness handler: 503 while draining or when Valkey is down, else 200.",
-        "operationId": "ready",
-        "responses": {
-          "200": {
-            "description": "Ready to serve traffic",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "503": {
-            "description": "Draining or Valkey is down",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           }
@@ -1577,20 +1905,23 @@
     },
     "/api/rooms/{id}": {
       "delete": {
-        "tags": [
-          "crate::routes::rooms"
-        ],
-        "summary": "`DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):\na non-owner always gets 403 regardless of the confirm value.",
+        "summary": "`DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):",
+        "description": "a non-owner always gets 403 regardless of the confirm value.\nAnonymous owners authenticate with their browser-kept pair in the body.",
         "operationId": "delete_room_handler",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Room slug",
             "required": true,
+            "description": "Room slug",
             "schema": {
               "type": "string"
             }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -1601,7 +1932,8 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "description": "Confirm plus the anonymous owner pair when there is no session"
         },
         "responses": {
           "204": {
@@ -1610,32 +1942,40 @@
           "400": {
             "description": "Confirm does not match the slug",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "403": {
             "description": "Neither owner nor admin",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "404": {
             "description": "Unknown room",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           },
           "500": {
             "description": "Store failure",
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
               }
             }
           }
@@ -1644,10 +1984,45 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "bakasync_session",
+        "description": "Session cookie set by login and read by every protected operation."
+      }
+    },
     "schemas": {
       "AdminRoomRow": {
         "type": "object",
-        "description": "One row of `GET /api/admin/rooms`: the room record projected to the list shape.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "ownerKind": {
+            "description": "Owner kind (`user` or `anonymous`). The enum lives in WS-owned `realtime::state` and carries no HTTP annotation, so the schema is written out here; it matches the lowercase wire values.",
+            "type": "string",
+            "enum": [
+              "user",
+              "anonymous"
+            ]
+          },
+          "participantCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
         "required": [
           "id",
           "slug",
@@ -1656,52 +2031,49 @@
           "participantCount",
           "createdAt"
         ],
+        "description": "One row of `GET /api/admin/rooms`: the room record projected to the list shape."
+      },
+      "AdminRoomsResponse": {
+        "type": "object",
         "properties": {
-          "createdAt": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRoomRow"
+            },
+            "description": "Room rows for the page, sorted by slug."
+          },
+          "total": {
             "type": "integer",
-            "format": "int64"
-          },
-          "id": {
-            "type": "string"
-          },
-          "ownerId": {
-            "type": "string"
-          },
-          "ownerKind": {
-            "$ref": "#/components/schemas/OwnerKind"
-          },
-          "participantCount": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "slug": {
-            "type": "string"
+            "format": "int64",
+            "minimum": 0,
+            "description": "Rows across all pages."
           }
-        }
+        },
+        "required": [
+          "rooms",
+          "total"
+        ],
+        "description": "`GET /api/admin/rooms` response body."
       },
       "AdminUserRow": {
         "type": "object",
-        "description": "One row of the admin user list and the PATCH response.",
-        "required": [
-          "id",
-          "username",
-          "siteRole",
-          "disabled",
-          "loginMethods",
-          "createdAt"
-        ],
         "properties": {
-          "createdAt": {
+          "id": {
             "type": "string",
-            "description": "Unix seconds at creation, as stored."
+            "description": "Account uid (`user:{uid}` suffix)."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username as registered (case preserved)."
+          },
+          "siteRole": {
+            "type": "string",
+            "description": "Site role (`user` or `admin`, §2.10)."
           },
           "disabled": {
             "type": "boolean",
             "description": "Disabled accounts cannot log in (§2.10)."
-          },
-          "id": {
-            "type": "string",
-            "description": "Account uid (`user:{uid}` suffix)."
           },
           "loginMethods": {
             "type": "array",
@@ -1710,29 +2082,24 @@
             },
             "description": "Login methods (`local`, `oidc`)."
           },
-          "siteRole": {
+          "createdAt": {
             "type": "string",
-            "description": "Site role (`user` or `admin`, §2.10)."
-          },
-          "username": {
-            "type": "string",
-            "description": "Username as registered (case preserved)."
+            "description": "Unix seconds at creation, as stored."
           }
-        }
+        },
+        "required": [
+          "id",
+          "username",
+          "siteRole",
+          "disabled",
+          "loginMethods",
+          "createdAt"
+        ],
+        "description": "One row of the admin user list and the PATCH response."
       },
       "AuthUser": {
         "type": "object",
-        "description": "Success body for register (`201`) and login (`200`).",
-        "required": [
-          "uid",
-          "username",
-          "siteRole"
-        ],
         "properties": {
-          "siteRole": {
-            "type": "string",
-            "description": "Site role (`user` here; `admin` is set elsewhere, §2.10)."
-          },
           "uid": {
             "type": "string",
             "description": "The claimed `user:{uid}` id."
@@ -1740,39 +2107,38 @@
           "username": {
             "type": "string",
             "description": "Username as registered (case preserved)."
-          }
-        }
-      },
-      "CallbackQuery": {
-        "type": "object",
-        "description": "Callback query: either `code` + `state`, or an IdP-side `error`.",
-        "properties": {
-          "code": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Authorization code on success."
           },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "IdP-side failure (e.g. `access_denied`)."
-          },
-          "state": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Must equal the pending login's `state`."
+          "siteRole": {
+            "type": "string",
+            "description": "Site role (`user` here; `admin` is set elsewhere, §2.10)."
           }
-        }
+        },
+        "required": [
+          "uid",
+          "username",
+          "siteRole"
+        ],
+        "description": "Success body for register (`201`) and login (`200`)."
       },
       "CheckFailure": {
         "type": "object",
-        "description": "Failure body: camelCase renames produce the legacy field names.",
+        "properties": {
+          "playable": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "failureReason": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
         "required": [
           "playable",
           "url",
@@ -1780,38 +2146,23 @@
           "failureReason",
           "message"
         ],
+        "description": "Failure body: camelCase renames produce the legacy field names."
+      },
+      "CheckSuccess": {
+        "type": "object",
         "properties": {
-          "failureReason": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
           "playable": {
             "type": "boolean"
+          },
+          "url": {
+            "type": "string"
           },
           "title": {
             "type": "string"
           },
-          "url": {
-            "type": "string"
-          }
-        }
-      },
-      "CheckSuccess": {
-        "type": "object",
-        "description": "Success body: camelCase renames produce the legacy field names.",
-        "required": [
-          "playable",
-          "url",
-          "title",
-          "playbackMode",
-          "isLive",
-          "native",
-          "streamCount",
-          "message"
-        ],
-        "properties": {
+          "playbackMode": {
+            "$ref": "#/components/schemas/PlaybackMode"
+          },
           "durationSeconds": {
             "type": [
               "integer",
@@ -1823,36 +2174,33 @@
           "isLive": {
             "type": "boolean"
           },
-          "message": {
-            "type": "string"
-          },
           "native": {
             "type": "boolean"
           },
-          "playable": {
-            "type": "boolean"
-          },
-          "playbackMode": {
-            "$ref": "#/components/schemas/PlaybackMode"
-          },
           "streamCount": {
             "type": "integer",
+            "format": "int64",
             "minimum": 0
           },
-          "title": {
-            "type": "string"
-          },
-          "url": {
+          "message": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "playable",
+          "url",
+          "title",
+          "playbackMode",
+          "durationSeconds",
+          "isLive",
+          "native",
+          "streamCount",
+          "message"
+        ],
+        "description": "Success body: camelCase renames produce the legacy field names."
       },
       "CurrentItem": {
         "type": "object",
-        "description": "The current playlist item of one `GET /api/me/rooms` row (SYNC-167):\nthe name (or the URL when the item has no name) plus the server\nthumbnail when one was generated. Null when the room has nothing queued.",
-        "required": [
-          "name"
-        ],
         "properties": {
           "name": {
             "type": "string",
@@ -1865,11 +2213,15 @@
             ],
             "description": "Served thumbnail (`/api/thumbnails/{key}`), null when none."
           }
-        }
+        },
+        "required": [
+          "name",
+          "thumbnailUrl"
+        ],
+        "description": "The current playlist item of one `GET /api/me/rooms` row (SYNC-167): the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued."
       },
       "DeleteAccountRequest": {
         "type": "object",
-        "description": "Request body for `DELETE /api/account`.",
         "properties": {
           "currentPassword": {
             "type": [
@@ -1885,14 +2237,11 @@
             ],
             "description": "Typed username confirmation (OIDC-only accounts)."
           }
-        }
+        },
+        "description": "Request body for `DELETE /api/account`."
       },
       "DeleteRequest": {
         "type": "object",
-        "description": "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their\nbrowser-kept pair; logged-in callers only need `confirm`.",
-        "required": [
-          "confirm"
-        ],
         "properties": {
           "confirm": {
             "type": "string",
@@ -1912,11 +2261,14 @@
             ],
             "description": "Anonymous owner secret (ignored when a session is present)."
           }
-        }
+        },
+        "required": [
+          "confirm"
+        ],
+        "description": "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept pair; logged-in callers only need `confirm`."
       },
       "DisplayNameRequest": {
         "type": "object",
-        "description": "Request body: `null` (or blank) clears back to the username.",
         "properties": {
           "displayName": {
             "type": [
@@ -1925,11 +2277,11 @@
             ],
             "description": "Trimmed, max 64 chars, no control characters."
           }
-        }
+        },
+        "description": "Request body: `null` (or blank) clears back to the username."
       },
       "DisplayNameResponse": {
         "type": "object",
-        "description": "Success body: the stored name (`null` when cleared).",
         "properties": {
           "displayName": {
             "type": [
@@ -1938,126 +2290,79 @@
             ],
             "description": "Stored display name, `None` renders as `null`."
           }
-        }
-      },
-      "HlsQuery": {
-        "type": "object",
-        "description": "`?vt=&uid=` query (both required; missing answers 403 like a bad token).",
-        "properties": {
-          "uid": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "vt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "ListQuery": {
-        "type": "object",
-        "description": "`GET /api/admin/users` pagination (`limit` default 50, max 200).",
-        "properties": {
-          "limit": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Page size, clamped to [`ADMIN_LIST_MAX_LIMIT`].",
-            "minimum": 0
-          },
-          "offset": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Rows to skip (past the end gives an empty list).",
-            "minimum": 0
-          }
-        }
-      },
-      "LocalQuery": {
-        "type": "object",
-        "description": "`?vt=&uid=` query (both required; missing answers 403 like a bad token).",
-        "properties": {
-          "uid": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "vt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
+        },
+        "required": [
+          "displayName"
+        ],
+        "description": "Success body: the stored name (`null` when cleared)."
       },
       "LoginRequest": {
         "type": "object",
-        "description": "Login request body.",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Matched case-insensitively."
+          },
+          "password": {
+            "type": "string",
+            "description": "Checked with argon2id constant-time verify."
+          }
+        },
         "required": [
           "username",
           "password"
         ],
-        "properties": {
-          "password": {
-            "type": "string",
-            "description": "Checked with argon2id constant-time verify."
-          },
-          "username": {
-            "type": "string",
-            "description": "Matched case-insensitively."
-          }
-        }
+        "description": "Login request body."
       },
       "MeResponse": {
         "type": "object",
-        "description": "`GET /api/me` response body.",
-        "required": [
-          "loginMethods",
-          "canCreateRooms",
-          "canChooseSlug"
-        ],
         "properties": {
-          "canChooseSlug": {
-            "type": "boolean",
-            "description": "`false` for anonymous callers, `true` when logged in (§2.8)."
-          },
-          "canCreateRooms": {
-            "type": "boolean",
-            "description": "`ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in."
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeUser"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None` for anonymous callers (including disabled accounts)."
           },
           "loginMethods": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Login methods on the account (`[\"local\"]`, `[\"oidc\"]`, both, or\n`[]` for an OIDC-only user whose link predates the identities SET)."
+            "description": "Login methods on the account (`[\"local\"]`, `[\"oidc\"]`, both, or `[]` for an OIDC-only user whose link predates the identities SET)."
           },
-          "user": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MeUser",
-                "description": "`None` for anonymous callers (including disabled accounts)."
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "canCreateRooms": {
+            "type": "boolean",
+            "description": "`ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in."
+          },
+          "canChooseSlug": {
+            "type": "boolean",
+            "description": "`false` for anonymous callers, `true` when logged in (§2.8)."
           }
-        }
+        },
+        "required": [
+          "user",
+          "loginMethods",
+          "canCreateRooms",
+          "canChooseSlug"
+        ],
+        "description": "`GET /api/me` response body."
       },
       "MeUser": {
         "type": "object",
-        "description": "The logged-in user block of the response.",
-        "required": [
-          "id",
-          "username",
-          "siteRole"
-        ],
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "Account uid."
+          },
+          "username": {
+            "type": "string",
+            "description": "Username as registered (case preserved)."
+          },
           "displayName": {
             "type": [
               "string",
@@ -2065,71 +2370,47 @@
             ],
             "description": "Optional display name (null when unset)."
           },
-          "id": {
-            "type": "string",
-            "description": "Account uid."
-          },
           "siteRole": {
             "type": "string",
             "description": "Site role (`user` or `admin`, §2.10)."
-          },
-          "username": {
-            "type": "string",
-            "description": "Username as registered (case preserved)."
           }
-        }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "siteRole"
+        ],
+        "description": "The logged-in user block of the response."
       },
       "MediaCheckRequest": {
         "type": "object",
-        "description": "`POST /api/media/check` request body: the URL to probe.\n(Schema-only: the handler parses the raw body itself.)",
-        "required": [
-          "url"
-        ],
         "properties": {
           "url": {
             "type": "string",
             "description": "URL (or bare host, upgraded to `https://`) to check for playability."
           }
-        }
+        },
+        "required": [
+          "url"
+        ],
+        "description": "`POST /api/media/check` request body: the URL to probe. (Schema-only: the handler parses the raw body itself.)"
       },
       "MyRoomRow": {
         "type": "object",
-        "description": "One row of `GET /api/me/rooms`: the owned room projected to the list\nshape the web modal depends on.",
-        "required": [
-          "roomId",
-          "createdAt",
-          "hasPassword",
-          "permanent",
-          "defaultJoinRole",
-          "viewerCount"
-        ],
         "properties": {
+          "roomId": {
+            "type": "string",
+            "description": "Room slug."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Optional display name (SYNC-150); null when unset."
+          },
           "createdAt": {
             "type": "integer",
             "format": "int64",
             "description": "`ownerUpdatedAt` in unix millis."
-          },
-          "currentItem": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CurrentItem",
-                "description": "Current playlist item (SYNC-167); null when nothing is queued."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "defaultJoinRole": {
-            "type": "string",
-            "description": "Role newcomers join with (`guest` or `moderator`)."
-          },
-          "displayName": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Optional display name (SYNC-150); null when unset."
           },
           "hasPassword": {
             "type": "boolean",
@@ -2137,25 +2418,43 @@
           },
           "permanent": {
             "type": "boolean",
-            "description": "Room permanence (SYNC-160): custom-slug rooms are permanent and never\nswept; random-slug rooms are temporary and cleaned up after 24 h empty.\nEffective value (old custom-slug records migrate to permanent)."
+            "description": "Room permanence (SYNC-160): custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (old custom-slug records migrate to permanent)."
           },
-          "roomId": {
+          "defaultJoinRole": {
             "type": "string",
-            "description": "Room slug."
+            "description": "Role newcomers join with (`guest` or `moderator`)."
+          },
+          "currentItem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurrentItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current playlist item (SYNC-167); null when nothing is queued."
           },
           "viewerCount": {
             "type": "integer",
-            "description": "Joined viewers (SYNC-167): the live participant count.",
-            "minimum": 0
+            "format": "int64",
+            "minimum": 0,
+            "description": "Joined viewers (SYNC-167): the live participant count."
           }
-        }
+        },
+        "required": [
+          "roomId",
+          "createdAt",
+          "hasPassword",
+          "permanent",
+          "defaultJoinRole",
+          "currentItem",
+          "viewerCount"
+        ],
+        "description": "One row of `GET /api/me/rooms`: the owned room projected to the list shape the web modal depends on."
       },
       "MyRoomsResponse": {
         "type": "object",
-        "description": "`GET /api/me/rooms` response body.",
-        "required": [
-          "rooms"
-        ],
         "properties": {
           "rooms": {
             "type": "array",
@@ -2164,22 +2463,57 @@
             },
             "description": "Owned rooms, newest first, at most [`MY_ROOMS_MAX`]."
           }
-        }
+        },
+        "required": [
+          "rooms"
+        ],
+        "description": "`GET /api/me/rooms` response body."
       },
-      "OwnerKind": {
-        "type": "string",
-        "description": "Who owns a room: a logged-in user id, or an anonymous `userId` identity.",
-        "enum": [
-          "user",
-          "anonymous"
-        ]
+      "OwnedRoomsProblem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The `bakasync:problem:owned_rooms` URN."
+          },
+          "title": {
+            "type": "string",
+            "description": "The status reason phrase (`Bad Request`)."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "The numeric status (400)."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The handler message, omitted when the handler has none."
+          },
+          "error": {
+            "type": "string",
+            "description": "The stable code (`owned_rooms`)."
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Owned room ids, sorted; always present on this response."
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "error",
+          "rooms"
+        ],
+        "description": "The owned-rooms `400` of `DELETE /api/account`: the problem plus the room ids the dialog names. `rooms` is always present here."
       },
       "PasswordRequest": {
         "type": "object",
-        "description": "`POST /api/account/password` request body (camelCase, §2.10).",
-        "required": [
-          "newPassword"
-        ],
         "properties": {
           "currentPassword": {
             "type": [
@@ -2192,39 +2526,84 @@
             "type": "string",
             "description": "Must reach the configured minimum (floor 8)."
           }
-        }
+        },
+        "required": [
+          "newPassword"
+        ],
+        "description": "`POST /api/account/password` request body (camelCase, §2.10)."
       },
       "PatchUser": {
         "type": "object",
-        "description": "`PATCH /api/admin/users/{uid}` body: each present field is applied when\nit differs; `{}` is a no-op returning the current row.",
         "properties": {
-          "disabled": {
-            "type": [
-              "boolean",
-              "null"
-            ],
-            "description": "`true` disables (revoking every session), `false` re-enables."
-          },
           "siteRole": {
             "type": [
               "string",
               "null"
             ],
             "description": "`user` or `admin`; anything else is `400 invalid_site_role`."
+          },
+          "disabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` disables (revoking every session), `false` re-enables."
           }
-        }
+        },
+        "description": "`PATCH /api/admin/users/{uid}` body: each present field is applied when it differs; `{}` is a no-op returning the current row."
       },
       "PlaybackMode": {
         "type": "string",
-        "description": "How the source is expected to play.",
         "enum": [
           "direct",
           "relay"
-        ]
+        ],
+        "description": "How the source is expected to play."
+      },
+      "ProblemBody": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The `bakasync:problem:<code>` URN."
+          },
+          "title": {
+            "type": "string",
+            "description": "The status reason phrase."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "The numeric status."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The handler message, omitted when the handler has none."
+          },
+          "error": {
+            "type": "string",
+            "description": "The stable code, same as the URN suffix."
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Owned room ids; present only on the owned-rooms `400`."
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "error"
+        ],
+        "description": "Every error response body, except the owned-rooms `400` (see [`OwnedRoomsProblem`]). `detail` and `rooms` are omitted when absent."
       },
       "ProviderSelect": {
         "type": "object",
-        "description": "Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a\n`{\"provider\": ...}` JSON body. Defaults to `oidc`.",
         "properties": {
           "provider": {
             "type": [
@@ -2232,25 +2611,26 @@
               "null"
             ]
           }
-        }
+        },
+        "description": "Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a `{\"provider\": ...}` JSON body. Defaults to `oidc`."
       },
       "RegisterRequest": {
         "type": "object",
-        "description": "Register request body.",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively."
+          },
+          "password": {
+            "type": "string",
+            "description": "At least [`effective_password_min`](local::effective_password_min)."
+          }
+        },
         "required": [
           "username",
           "password"
         ],
-        "properties": {
-          "password": {
-            "type": "string",
-            "description": "At least [`effective_password_min`](local::effective_password_min)."
-          },
-          "username": {
-            "type": "string",
-            "description": "3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively."
-          }
-        }
+        "description": "Register request body."
       }
     }
   }

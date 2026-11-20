@@ -9,13 +9,10 @@ use axum::{Router, http::StatusCode, response::Response, routing::post};
 use crate::http_problem::problem_response;
 
 /// Gone: the provider browser holds the file; the server takes no upload.
-#[utoipa::path(
-    post,
-    path = "/api/media/local",
-    responses(
-        (status = 410, description = "Uploads are disabled; the provider browser holds the file", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/media/local
+/// @scope http
+/// @security none
+/// @return 410: $ProblemBody application/problem+json "Uploads are disabled; the provider browser holds the file"
 async fn local_upload_disabled() -> Response {
     problem_response(StatusCode::GONE, "upload-disabled", None)
 }

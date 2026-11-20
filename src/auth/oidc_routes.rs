@@ -132,17 +132,15 @@ pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response
 /// `GET /api/auth/oidc/login`: discover, stash the pending login in the
 /// session, and redirect (302) to the IdP. `404` when OIDC is disabled,
 /// `502` when the IdP is unreachable, `500` when the session is unwritable.
-#[utoipa::path(
-    get,
-    path = "/api/auth/oidc/login",
-    operation_id = "oidc_login",
-    responses(
-        (status = 302, description = "Redirect to the identity provider"),
-        (status = 404, description = "OIDC login is not configured", body = serde_json::Value),
-        (status = 500, description = "Session unwritable", body = serde_json::Value),
-        (status = 502, description = "Identity provider unreachable", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/auth/oidc/login
+/// @scope http
+/// @security none
+/// @operation-id oidc_login
+/// @return 302 "Redirect to the identity provider"
+/// @return-header 302 Location: String required "IdP authorize URL"
+/// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"
+/// @return 500: $ProblemBody application/problem+json "Session unwritable"
+/// @return 502: $ProblemBody application/problem+json "Identity provider unreachable"
 pub async fn login<S>(State(state): State<OidcState<S>>, session: Session) -> Response
 where
     S: OidcStore + Clone + Send + Sync + 'static,
@@ -154,7 +152,8 @@ where
 }
 
 /// Callback query: either `code` + `state`, or an IdP-side `error`.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct CallbackQuery {
     /// Authorization code on success.
     pub code: Option<String>,
@@ -169,26 +168,19 @@ pub struct CallbackQuery {
 /// identity to the link target (when the session carries `link_for_uid`
 /// from `GET /api/auth/oidc/link`) or find-or-create the account, and
 /// create the session. `404` when OIDC is disabled.
-#[utoipa::path(
-    get,
-    path = "/api/auth/oidc/callback",
-    operation_id = "oidc_callback",
-    params(
-        ("code" = Option<String>, Query, description = "Authorization code on success"),
-        ("state" = Option<String>, Query, description = "Must equal the pending login state"),
-        ("error" = Option<String>, Query, description = "IdP-side failure")
-    ),
-    responses(
-        (status = 200, description = "Logged in, linked, or found account", body = AuthUser),
-        (status = 400, description = "Missing code/state or state mismatch", body = serde_json::Value),
-        (status = 401, description = "Provider refused, or session changed mid-link", body = serde_json::Value),
-        (status = 403, description = "Account disabled, or identity linked elsewhere", body = serde_json::Value),
-        (status = 404, description = "OIDC login is not configured", body = serde_json::Value),
-        (status = 409, description = "Identity already linked to another account", body = serde_json::Value),
-        (status = 500, description = "Backend or session failure", body = serde_json::Value),
-        (status = 502, description = "Code exchange failed", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/auth/oidc/callback
+/// @scope http
+/// @security none
+/// @operation-id oidc_callback
+/// @query-params $CallbackQuery
+/// @return 200: $AuthUser "Logged in, linked, or found account"
+/// @return 400: $ProblemBody application/problem+json "Missing code/state or state mismatch"
+/// @return 401: $ProblemBody application/problem+json "Provider refused, or session changed mid-link"
+/// @return 403: $ProblemBody application/problem+json "Account disabled, or identity linked elsewhere"
+/// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"
+/// @return 409: $ProblemBody application/problem+json "Identity already linked to another account"
+/// @return 500: $ProblemBody application/problem+json "Backend or session failure"
+/// @return 502: $ProblemBody application/problem+json "Code exchange failed"
 pub async fn callback<S>(
     State(state): State<OidcState<S>>,
     session: Session,

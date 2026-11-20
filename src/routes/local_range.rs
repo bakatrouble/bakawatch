@@ -55,7 +55,8 @@ impl LocalRangeState<crate::storage::valkey::Store> {
 }
 
 /// `?vt=&uid=` query (both required; missing answers 403 like a bad token).
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub(crate) struct LocalQuery {
     vt: Option<String>,
     uid: Option<String>,
@@ -324,28 +325,28 @@ pub async fn serve_local_range<S: LocalStore>(
     }
 }
 
-#[utoipa::path(
-    method(get, head),
-    path = "/api/media/local/{id}",
-    params(
-        ("id" = String, Path, description = "Local media id"),
-        ("vt" = String, Query, description = "Viewer capability token"),
-        ("uid" = String, Query, description = "Viewer user id")
-    ),
-    responses(
-        (status = 200, description = "Full body", content_type = "application/octet-stream"),
-        (status = 206, description = "Requested byte range", content_type = "application/octet-stream"),
-        (status = 400, description = "Missing viewer id", body = serde_json::Value),
-        (status = 403, description = "Missing or invalid viewer capability", body = serde_json::Value),
-        (status = 404, description = "Unknown id or media not ready", body = serde_json::Value),
-        (status = 410, description = "Provider offline; room viewers invalidated", body = serde_json::Value),
-        (status = 416, description = "Unsatisfiable range", body = serde_json::Value),
-        (status = 429, description = "Over a rate limit", body = serde_json::Value),
-        (status = 500, description = "Store failure or missing peer address", body = serde_json::Value),
-        (status = 502, description = "Provider answered with an error", body = serde_json::Value),
-        (status = 504, description = "Provider read timed out", body = serde_json::Value)
-    )
-)]
+/// `GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over
+/// cached 256 KiB blocks (`private, max-age=15`). The query pair is required;
+/// the viewer id keys the per-viewer limit (missing answers 400 like the
+/// governor's own denial).
+/// @route GET /api/media/local/{id}
+/// @route HEAD /api/media/local/{id}
+/// @scope http
+/// @security none
+/// @path-param id: String "Local media id"
+/// @query-param vt: String "Viewer capability token"
+/// @query-param uid: String "Viewer user id"
+/// @return 200: { type: string, format: binary } application/octet-stream "Full body"
+/// @return 206: { type: string, format: binary } application/octet-stream "Requested byte range"
+/// @return 400: $ProblemBody application/problem+json "Missing viewer id"
+/// @return 403: $ProblemBody application/problem+json "Missing or invalid viewer capability"
+/// @return 404: $ProblemBody application/problem+json "Unknown id or media not ready"
+/// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
+/// @return 416: $ProblemBody application/problem+json "Unsatisfiable range"
+/// @return 429: $ProblemBody application/problem+json "Over a rate limit"
+/// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
+/// @return 502: $ProblemBody application/problem+json "Provider answered with an error"
+/// @return 504: $ProblemBody application/problem+json "Provider read timed out"
 async fn local_range_handler<S>(
     State(state): State<LocalRangeState<S>>,
     Path(media_id): Path<String>,

@@ -107,8 +107,9 @@ fn success_message(playback_mode: PlaybackMode, native: bool, is_live: bool) -> 
 
 /// `POST /api/media/check` request body: the URL to probe.
 /// (Schema-only: the handler parses the raw body itself.)
+/// @openapi
 #[allow(dead_code)]
-#[derive(Debug, serde::Deserialize, utoipa::ToSchema)]
+#[derive(Debug, serde::Deserialize)]
 pub(crate) struct MediaCheckRequest {
     /// URL (or bare host, upgraded to `https://`) to check for playability.
     pub url: String,
@@ -119,7 +120,8 @@ pub(crate) struct MediaCheckRequest {
 pub const MEDIA_CHECK_URL_MAX_BYTES: usize = 2048;
 
 /// Success body: camelCase renames produce the legacy field names.
-#[derive(Debug, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CheckSuccess {
     playable: bool,
@@ -134,7 +136,8 @@ pub(crate) struct CheckSuccess {
 }
 
 /// Failure body: camelCase renames produce the legacy field names.
-#[derive(Debug, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CheckFailure {
     playable: bool,
@@ -186,16 +189,13 @@ type CheckResponse = Response;
 /// `POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies
 /// are 400 with the legacy messages; resolver failures are 200 with
 /// `playable: false` (SSRF denials included: a failure, not a 500).
-#[utoipa::path(
-    post,
-    path = "/api/media/check",
-    request_body = MediaCheckRequest,
-    responses(
-        (status = 200, description = "Playability verdict: CheckSuccess, or CheckFailure with playable false", body = CheckSuccess),
-        (status = 400, description = "Missing or malformed URL", body = serde_json::Value),
-        (status = 429, description = "Over the 10/min per-IP limit", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/media/check
+/// @scope http
+/// @security none
+/// @body $MediaCheckRequest "URL to check for playability"
+/// @return 200: { oneOf: [{ $ref: '#/components/schemas/CheckSuccess' }, { $ref: '#/components/schemas/CheckFailure' }] } "Playability verdict: CheckSuccess, or CheckFailure with playable false"
+/// @return 400: $ProblemBody application/problem+json "Missing or malformed URL"
+/// @return 429: $ProblemBody application/problem+json "Over the 10/min per-IP limit"
 async fn check_handler<E, T, D>(
     State(deps): State<MediaCheckDeps<E, T, D>>,
     body: String,

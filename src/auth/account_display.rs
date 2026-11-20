@@ -18,7 +18,8 @@ use crate::http_problem::problem_response;
 use crate::storage::AccountRepo;
 
 /// Request body: `null` (or blank) clears back to the username.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct DisplayNameRequest {
     /// Trimmed, max 64 chars, no control characters.
     #[serde(rename = "displayName", default)]
@@ -26,7 +27,8 @@ pub struct DisplayNameRequest {
 }
 
 /// Success body: the stored name (`null` when cleared).
-#[derive(Debug, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Serialize)]
 pub struct DisplayNameResponse {
     /// Stored display name, `None` renders as `null`.
     #[serde(rename = "displayName")]
@@ -38,17 +40,14 @@ fn invalid(code: &str, message: &str) -> Response {
 }
 
 /// Set or clear the display name. `200` with the stored value.
-#[utoipa::path(
-    post,
-    path = "/api/account/display-name",
-    request_body = DisplayNameRequest,
-    responses(
-        (status = 200, description = "Display name stored", body = DisplayNameResponse),
-        (status = 400, description = "Invalid display name", body = serde_json::Value),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route POST /api/account/display-name
+/// @scope http
+/// @security sessionCookie
+/// @body $DisplayNameRequest "Display name to store"
+/// @return 200: $DisplayNameResponse "Display name stored"
+/// @return 400: $ProblemBody application/problem+json "Invalid display name"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn set_display_name<A, T>(
     State(state): State<PasswordState<A, T>>,
     session: Session,

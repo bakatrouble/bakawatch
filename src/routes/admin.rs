@@ -38,7 +38,8 @@ pub const ADMIN_LIST_DEFAULT_LIMIT: u64 = 50;
 pub const ADMIN_LIST_MAX_LIMIT: u64 = 200;
 
 /// One row of the admin user list and the PATCH response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AdminUserRow {
     /// Account uid (`user:{uid}` suffix).
     pub id: String,
@@ -75,7 +76,8 @@ impl<A, T> AdminState<A, T> {
 }
 
 /// `GET /api/admin/users` pagination (`limit` default 50, max 200).
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct ListQuery {
     /// Page size, clamped to [`ADMIN_LIST_MAX_LIMIT`].
     #[serde(default = "default_limit")]
@@ -91,7 +93,8 @@ fn default_limit() -> u64 {
 
 /// `PATCH /api/admin/users/{uid}` body: each present field is applied when
 /// it differs; `{}` is a no-op returning the current row.
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
+/// @openapi
+#[derive(Debug, Deserialize)]
 pub struct PatchUser {
     /// `user` or `admin`; anything else is `400 invalid_site_role`.
     #[serde(rename = "siteRole", default)]
@@ -158,20 +161,15 @@ async fn user_row<A: AdminBackend>(
 }
 
 /// `GET /api/admin/users`: paginated admin-only user list.
-#[utoipa::path(
-    get,
-    path = "/api/admin/users",
-    params(
-        ("limit" = u64, Query, description = "Page size, clamped to 200"),
-        ("offset" = u64, Query, description = "Rows to skip")
-    ),
-    responses(
-        (status = 200, description = "User rows", body = Vec<AdminUserRow>),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 403, description = "Admin role required", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route GET /api/admin/users
+/// @scope http
+/// @security sessionCookie
+/// @query-param limit: u64 default=50 "Page size, clamped to 200"
+/// @query-param offset: u64 default=0 "Rows to skip"
+/// @return 200: Vec<$AdminUserRow> "User rows"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 403: $ProblemBody application/problem+json "Admin role required"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn list_users<A, T>(
     State(state): State<AdminState<A, T>>,
     session: Session,
@@ -203,20 +201,17 @@ where
 
 /// `PATCH /api/admin/users/{uid}`: set the site role and/or the disabled
 /// flag. Each actual change appends one `audit:admin` entry.
-#[utoipa::path(
-    patch,
-    path = "/api/admin/users/{uid}",
-    params(("uid" = String, Path, description = "Target account uid")),
-    request_body = PatchUser,
-    responses(
-        (status = 200, description = "Updated row", body = AdminUserRow),
-        (status = 400, description = "Bad site role or self demote/disable", body = serde_json::Value),
-        (status = 401, description = "No session", body = serde_json::Value),
-        (status = 403, description = "Admin role required", body = serde_json::Value),
-        (status = 404, description = "Unknown account", body = serde_json::Value),
-        (status = 500, description = "Authentication backend unavailable", body = serde_json::Value)
-    )
-)]
+/// @route PATCH /api/admin/users/{uid}
+/// @scope http
+/// @security sessionCookie
+/// @path-param uid: String "Target account uid"
+/// @body $PatchUser "Site role and/or disabled flag"
+/// @return 200: $AdminUserRow "Updated row"
+/// @return 400: $ProblemBody application/problem+json "Bad site role or self demote/disable"
+/// @return 401: $ProblemBody application/problem+json "No session"
+/// @return 403: $ProblemBody application/problem+json "Admin role required"
+/// @return 404: $ProblemBody application/problem+json "Unknown account"
+/// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn patch_user<A, T>(
     State(state): State<AdminState<A, T>>,
     session: Session,
