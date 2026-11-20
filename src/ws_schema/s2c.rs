@@ -5,15 +5,18 @@
 //! carry a nested `payload` object model it as an ordinary field — the flat
 //! envelope itself has no `payload` key.
 
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Room structure snapshot (PLAN §2.3).
 ///
 /// The payload carries the public security view (never hash/salt) and the
 /// action log newest-first. Emitted on join and after every mutation.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:snapshot"
 pub struct RoomSnapshotMessage {
     /// Message name, fixed to `room:snapshot`.
     #[serde(rename = "type")]
@@ -28,8 +31,12 @@ pub struct RoomSnapshotMessage {
 ///
 /// New code emits `room:snapshot`; kept because the old client accepted both
 /// names.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:state"
 pub struct RoomStateMessage {
     /// Message name, fixed to `room:state`.
     #[serde(rename = "type")]
@@ -46,8 +53,12 @@ pub struct RoomStateMessage {
 /// ticker shape carries `{roomId, currentIndex, playback, structuralRevision}`;
 /// the playback-mutation shape carries `{generation, playback, currentIndex,
 /// updatedAt, serverWallNowMs}`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:control"
 pub struct RoomControlMessage {
     /// Message name, fixed to `room:control`.
     #[serde(rename = "type")]
@@ -62,8 +73,12 @@ pub struct RoomControlMessage {
 ///
 /// Fanned out to every socket in the room; the transport then closes member
 /// sockets, so clients display this and stop sending.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:deleted"
 pub struct RoomDeletedMessage {
     /// Message name, fixed to `room:deleted`.
     #[serde(rename = "type")]
@@ -79,8 +94,12 @@ pub struct RoomDeletedMessage {
 /// Reasons: `password_required`, `invalid_password`, `create_forbidden`,
 /// `slug_taken`, `slug_invalid`, `custom_slug_requires_login`,
 /// `rate_limited`, `identity_mismatch`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:join:rejected"
 pub struct RoomJoinRejectedMessage {
     /// Message name, fixed to `room:join:rejected`.
     #[serde(rename = "type")]
@@ -93,8 +112,12 @@ pub struct RoomJoinRejectedMessage {
 ///
 /// Carries the post-change `admissionVersion`; never the password hash/salt.
 /// Fanned out alongside `room:snapshot` after security mutations.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:admission:changed"
 pub struct AdmissionChangedMessage {
     /// Message name, fixed to `room:admission:changed`.
     #[serde(rename = "type")]
@@ -109,8 +132,12 @@ pub struct AdmissionChangedMessage {
 ///
 /// Minted on join (with `viewerToken` for local-file rooms) and re-minted on
 /// `viewer:remint`. `canMutate` is false for guests.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "session:capabilities"
 pub struct SessionCapabilitiesMessage {
     /// Message name, fixed to `session:capabilities`.
     #[serde(rename = "type")]
@@ -125,8 +152,12 @@ pub struct SessionCapabilitiesMessage {
 ///
 /// One per client pong, carrying `serverNowMs` and `rttMs`; the client applies
 /// the NTP-style correction. Never carries `requestId`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "session:clock"
 pub struct SessionClockMessage {
     /// Message name, fixed to `session:clock`.
     #[serde(rename = "type")]
@@ -136,8 +167,9 @@ pub struct SessionClockMessage {
 }
 
 /// One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
 pub struct PresenceEntry {
     pub user_id: String,
     /// `owner`, `moderator` or `guest`.
@@ -154,8 +186,9 @@ pub struct PresenceEntry {
 }
 
 /// `presence:batch` payload: one entry per participant.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
 pub struct PresenceBatchBody {
     pub room_id: String,
     pub entries: Vec<PresenceEntry>,
@@ -165,8 +198,12 @@ pub struct PresenceBatchBody {
 ///
 /// Entries carry per-user clocks plus `localPlayback` state once presence
 /// write-back lands; the ticker builds them from room participants.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "presence:batch"
 pub struct PresenceBatchMessage {
     /// Message name, fixed to `presence:batch`.
     #[serde(rename = "type")]
@@ -185,8 +222,12 @@ pub struct PresenceBatchMessage {
 /// `playlist_limit`, `ssrf_blocked`, `resolve_failed`,
 /// `cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on
 /// `rate_limited` only.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:error"
 pub struct RoomErrorMessage {
     /// Message name, fixed to `room:error`.
     #[serde(rename = "type")]

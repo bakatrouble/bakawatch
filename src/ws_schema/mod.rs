@@ -7,10 +7,11 @@
 //! envelope `payload` object; S2C events that carry a nested `payload` key
 //! model it as an ordinary message field (a `serde_json::Value`).
 //!
-//! These types are never used at runtime; they exist only so the
-//! `export_ws_schemas` example can emit JSON Schemas into
-//! `docs/asyncapi/schemas/`. Doc comments become the schema `description`
-//! (schemars), and the example pins each `type` to a `const`.
+//! These types are never used at runtime. They are documentation for the
+//! AsyncAPI document: `cargo run --example export_asyncapi` reads the doc
+//! comments (`@openapi`, `@channel`) and writes `docs/asyncapi/asyncapi.yaml`.
+//! Doc comments become schema descriptions, and each message's `type` is
+//! pinned to its wire name with a `const`.
 
 pub mod c2s_media;
 pub mod c2s_playback;
@@ -18,6 +19,8 @@ pub mod c2s_playlist;
 pub mod c2s_room;
 pub mod s2c;
 pub mod s2c_media;
+
+mod channels;
 
 pub use c2s_media::{
     AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, LocalMediaSignalMessage,

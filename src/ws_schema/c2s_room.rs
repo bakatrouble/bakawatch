@@ -2,12 +2,12 @@
 //!
 //! `room:join` is never gated; the rest require the owner role (§2.4).
 
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Which surface a socket joined as (PLAN §2.3 `room:join`).
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+/// @openapi
 pub enum SessionKind {
     /// Main room page.
     #[default]
@@ -21,8 +21,9 @@ pub enum SessionKind {
 }
 
 /// Room role gating mutations (PLAN §2.4).
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+/// @openapi
 pub enum RoomRole {
     Owner,
     Moderator,
@@ -33,8 +34,12 @@ pub enum RoomRole {
 ///
 /// A new `roomId` performs room creation (§2.8). Anonymous sockets send
 /// `userId` + `userSecret`; logged-in session-cookie users omit both.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:join"
 pub struct RoomJoinMessage {
     /// Message name, fixed to `room:join`.
     #[serde(rename = "type")]
@@ -75,8 +80,12 @@ pub struct RoomJoinMessage {
 ///
 /// The caller proves ownership from the last `room:join`; success fans out
 /// `room:deleted` and the transport closes member sockets.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:delete"
 pub struct RoomDeleteMessage {
     /// Message name, fixed to `room:delete`.
     #[serde(rename = "type")]
@@ -99,8 +108,12 @@ pub struct RoomDeleteMessage {
 ///
 /// Success persists the hash and fans out `room:snapshot` plus
 /// `room:admission:changed` with the new `admissionVersion`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:password:set"
 pub struct RoomPasswordSetMessage {
     /// Message name, fixed to `room:password:set`.
     #[serde(rename = "type")]
@@ -122,8 +135,12 @@ pub struct RoomPasswordSetMessage {
 ///
 /// Success persists and fans out `room:snapshot` plus
 /// `room:admission:changed` with the new `admissionVersion`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:password:clear"
 pub struct RoomPasswordClearMessage {
     /// Message name, fixed to `room:password:clear`.
     #[serde(rename = "type")]
@@ -143,8 +160,12 @@ pub struct RoomPasswordClearMessage {
 ///
 /// `owner` is rejected as a default; success fans out `room:snapshot` plus
 /// `room:admission:changed` with the new `admissionVersion`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:default-role:set"
 pub struct RoomDefaultRoleSetMessage {
     /// Message name, fixed to `room:default-role:set`.
     #[serde(rename = "type")]
@@ -168,8 +189,12 @@ pub struct RoomDefaultRoleSetMessage {
 /// `null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`
 /// server setting. Success persists and fans out `room:snapshot` (which
 /// carries the effective value) plus `room:admission:changed`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:youtube-iframe:set"
 pub struct RoomYoutubeIframeSetMessage {
     /// Message name, fixed to `room:youtube-iframe:set`.
     #[serde(rename = "type")]
@@ -197,8 +222,12 @@ pub struct RoomYoutubeIframeSetMessage {
 /// `room:snapshot` (which carries `displayName`, null when unset) plus
 /// `room:admission:changed`. The slug stays the room id, the URL, and the
 /// telemetry key; the name never reaches telemetry or logs.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:display-name:set"
 pub struct RoomDisplayNameSetMessage {
     /// Message name, fixed to `room:display-name:set`.
     #[serde(rename = "type")]
@@ -226,8 +255,12 @@ pub struct RoomDisplayNameSetMessage {
 /// slug, marks it permanent (the old slug stops resolving), and fans out
 /// `room:snapshot` (carrying the new `roomId`) plus
 /// `room:admission:changed`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:slug:set"
 pub struct RoomSlugSetMessage {
     /// Message name, fixed to `room:slug:set`.
     #[serde(rename = "type")]
@@ -254,8 +287,12 @@ pub struct RoomSlugSetMessage {
 /// `invalid_payload`; a target that is not a participant nacks
 /// `target_not_in_room`; the owner's own entry cannot change and nacks
 /// `cannot_change_owner`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "participant:role:update"
 pub struct ParticipantRoleUpdateMessage {
     /// Message name, fixed to `participant:role:update`.
     #[serde(rename = "type")]

@@ -310,21 +310,24 @@ async fn response_has_exact_shape() {
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Alice").await;
     let (_, body) = get(app(store, &sessions, true), Some(&cookie)).await;
-    let top: Vec<&str> = body
+    // The key set is what the contract fixes; the map order is not (serde_json preserve_order).
+    let mut top: Vec<&str> = body
         .as_object()
         .unwrap()
         .keys()
         .map(String::as_str)
         .collect();
+    top.sort_unstable();
     assert_eq!(
         top,
         ["canChooseSlug", "canCreateRooms", "loginMethods", "user"]
     );
-    let user: Vec<&str> = body["user"]
+    let mut user: Vec<&str> = body["user"]
         .as_object()
         .unwrap()
         .keys()
         .map(String::as_str)
         .collect();
+    user.sort_unstable();
     assert_eq!(user, ["displayName", "id", "siteRole", "username"]);
 }

@@ -23,7 +23,7 @@ import {
     toRoomPlayback,
     toSeekPreview,
 } from '../player/sync';
-import type { PresenceBatchBody, PresenceEntry } from '../realtime/generated/client';
+import type { PresenceBatchBody, PresenceEntry } from '../realtime/wire-types';
 import type { WireMessage } from '../realtime/ws';
 import {
     logRoomJoin,

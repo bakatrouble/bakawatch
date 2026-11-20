@@ -7,7 +7,6 @@
 //! handlers (SYNC-94/95/96); the `seek:preview` and `participant:update` WS
 //! buckets from §2.7 still apply.
 
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
@@ -16,8 +15,12 @@ use serde::{Deserialize, Serialize};
 /// Stored on the sender's participant entry and fanned out as
 /// `presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be
 /// finite and `>= 0`; `error: null`/`""` clears the error.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "participant:update"
 pub struct ParticipantUpdateMessage {
     /// Message name, fixed to `participant:update`.
     #[serde(rename = "type")]
@@ -51,8 +54,12 @@ pub struct ParticipantUpdateMessage {
 /// Sets `playback.seekPreview` (never moves the anchor) and fans out
 /// `room:control`. `targetMs` is required when `active` is true and must be
 /// finite in `0..=1 day`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "seek:preview"
 pub struct SeekPreviewMessage {
     /// Message name, fixed to `seek:preview`.
     #[serde(rename = "type")]
@@ -81,8 +88,12 @@ pub struct SeekPreviewMessage {
 /// `invalid_payload`. At most 50 items per viewer (oldest evicted). Stored
 /// privately on the sender's entry: success answers nothing and fans out
 /// nothing.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "viewer:media:preferences"
 pub struct ViewerMediaPreferencesMessage {
     /// Message name, fixed to `viewer:media:preferences`.
     #[serde(rename = "type")]
@@ -113,8 +124,12 @@ pub struct ViewerMediaPreferencesMessage {
 /// (`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or
 /// unknown `requestId`s are dropped silently. The inline `requestId` doubles
 /// as the envelope dedupe id.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:chunk"
 pub struct LocalMediaChunkMessage {
     /// Message name, fixed to `local-media:chunk`.
     #[serde(rename = "type")]
@@ -140,8 +155,12 @@ pub struct LocalMediaChunkMessage {
 /// `ready: false` unmarks the socket and may invalidate the room's viewers.
 /// The same wire name travels S2C as the ABR stored reply (see
 /// `LocalMediaReadyReplyMessage`).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:ready"
 pub struct LocalMediaReadyMessage {
     /// Message name, fixed to `local-media:ready`.
     #[serde(rename = "type")]
@@ -175,8 +194,12 @@ pub struct LocalMediaReadyMessage {
 ///
 /// 1–8 renditions; the sender must own the parent meta. Success fans out
 /// `room:snapshot` and replies S2C `local-media:ready` for the parent.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:abr:publish"
 pub struct AbrPublishMessage {
     /// Message name, fixed to `local-media:abr:publish`.
     #[serde(rename = "type")]
@@ -201,8 +224,12 @@ pub struct AbrPublishMessage {
 /// Range-route capability rotation (L01).
 ///
 /// Answers `session:capabilities` + `viewerToken` on the sender's socket.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "viewer:remint"
 pub struct ViewerRemintMessage {
     /// Message name, fixed to `viewer:remint`.
     #[serde(rename = "type")]
@@ -224,8 +251,12 @@ pub struct ViewerRemintMessage {
 /// a reply solely on rejection. Never gated, so guests can offer/answer.
 /// The same wire name travels S2C as the forwarded echo (see
 /// `LocalMediaSignalReceiveMessage`).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:webrtc:signal"
 pub struct LocalMediaSignalMessage {
     /// Message name, fixed to `local-media:webrtc:signal`.
     #[serde(rename = "type")]
@@ -252,8 +283,12 @@ pub struct LocalMediaSignalMessage {
 ///
 /// Accepted like the canonical name; the S2C echo always uses the canonical
 /// `local-media:webrtc:signal` name.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "webrtc:signal"
 pub struct WebrtcSignalLegacyMessage {
     /// Message name, fixed to `webrtc:signal`.
     #[serde(rename = "type")]

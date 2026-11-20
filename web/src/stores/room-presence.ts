@@ -1,6 +1,6 @@
 // Room presence helpers (ClientRoomState split): participant parsing and
 // Users-strip view models. Pure functions so the room store stays lean.
-import type { PresenceEntry } from '../realtime/generated/client';
+import type { PresenceEntry } from '../realtime/wire-types';
 import type { WireMessage } from '../realtime/ws';
 
 // One presence card for the Users strip: display name and role come from

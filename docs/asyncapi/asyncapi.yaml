@@ -1,798 +1,2396 @@
-asyncapi: 3.0.0
+asyncapi: "3.1.0"
 info:
   title: bakasync WebSocket API
-  version: 0.1.0
-  description: Message flow for GET /api/ws (PLAN 2.3). HTTP stays in OpenAPI; this document covers WS only.
+  version: "0.1.0"
 servers:
   homelab:
     host: 127.0.0.1:3000
     protocol: ws
     description: Single-node homelab deploy. Use wss behind TLS.
 channels:
-  roomChannel:
+  api_ws:
     address: /api/ws
-    description: Room multiplex. Flat envelope {type, requestId?, sourceUserId?, ...fields inline} (PLAN 2.3). requestId dedupe per socket; outbound queue cap 64.
+    description: "The room WebSocket: one socket per room page, all messages in both directions."
     messages:
-      roomJoin:
-        $ref: '#/components/messages/roomJoin'
-      roomDelete:
-        $ref: '#/components/messages/roomDelete'
-      roomPasswordSet:
-        $ref: '#/components/messages/roomPasswordSet'
-      roomPasswordClear:
-        $ref: '#/components/messages/roomPasswordClear'
-      roomDefaultRoleSet:
-        $ref: '#/components/messages/roomDefaultRoleSet'
-      roomYoutubeIframeSet:
-        $ref: '#/components/messages/roomYoutubeIframeSet'
-      roomDisplayNameSet:
-        $ref: '#/components/messages/roomDisplayNameSet'
-      roomSlugSet:
-        $ref: '#/components/messages/roomSlugSet'
-      participantRoleUpdate:
-        $ref: '#/components/messages/participantRoleUpdate'
-      playbackPlay:
-        $ref: '#/components/messages/playbackPlay'
-      playbackPause:
-        $ref: '#/components/messages/playbackPause'
-      playbackSeek:
-        $ref: '#/components/messages/playbackSeek'
-      playbackRate:
-        $ref: '#/components/messages/playbackRate'
-      playbackLoopVideo:
-        $ref: '#/components/messages/playbackLoopVideo'
-      playbackLoopPlaylist:
-        $ref: '#/components/messages/playbackLoopPlaylist'
-      playlistAddUrl:
-        $ref: '#/components/messages/playlistAddUrl'
-      playlistAddLocal:
-        $ref: '#/components/messages/playlistAddLocal'
-      playlistSelect:
-        $ref: '#/components/messages/playlistSelect'
-      playlistAdvance:
-        $ref: '#/components/messages/playlistAdvance'
-      playlistReorder:
-        $ref: '#/components/messages/playlistReorder'
-      playlistRename:
-        $ref: '#/components/messages/playlistRename'
-      playlistRemove:
-        $ref: '#/components/messages/playlistRemove'
-      playlistRetry:
-        $ref: '#/components/messages/playlistRetry'
-      playlistItemTitle:
-        $ref: '#/components/messages/playlistItemTitle'
-      playlistItemDuration:
-        $ref: '#/components/messages/playlistItemDuration'
-      playlistItemError:
-        $ref: '#/components/messages/playlistItemError'
-      playlistPreview:
-        $ref: '#/components/messages/playlistPreview'
-      playlistImport:
-        $ref: '#/components/messages/playlistImport'
-      participantUpdate:
-        $ref: '#/components/messages/participantUpdate'
-      seekPreview:
-        $ref: '#/components/messages/seekPreview'
-      viewerMediaPreferences:
-        $ref: '#/components/messages/viewerMediaPreferences'
-      localMediaChunk:
-        $ref: '#/components/messages/localMediaChunk'
-      localMediaReady:
-        $ref: '#/components/messages/localMediaReady'
-      localMediaAbrPublish:
-        $ref: '#/components/messages/localMediaAbrPublish'
-      viewerRemint:
-        $ref: '#/components/messages/viewerRemint'
-      localMediaWebrtcSignal:
-        $ref: '#/components/messages/localMediaWebrtcSignal'
-      webrtcSignalLegacy:
-        $ref: '#/components/messages/webrtcSignalLegacy'
-      roomSnapshot:
-        $ref: '#/components/messages/roomSnapshot'
-      roomState:
-        $ref: '#/components/messages/roomState'
-      roomControl:
-        $ref: '#/components/messages/roomControl'
-      roomDeleted:
-        $ref: '#/components/messages/roomDeleted'
-      roomJoinRejected:
-        $ref: '#/components/messages/roomJoinRejected'
-      roomAdmissionChanged:
-        $ref: '#/components/messages/roomAdmissionChanged'
-      sessionCapabilities:
-        $ref: '#/components/messages/sessionCapabilities'
-      sessionClock:
-        $ref: '#/components/messages/sessionClock'
-      presenceBatch:
-        $ref: '#/components/messages/presenceBatch'
-      roomError:
-        $ref: '#/components/messages/roomError'
-      playlistPreviewResult:
-        $ref: '#/components/messages/playlistPreviewResult'
-      playlistImportResult:
-        $ref: '#/components/messages/playlistImportResult'
-      localMediaRead:
-        $ref: '#/components/messages/localMediaRead'
-      localMediaReadyReply:
-        $ref: '#/components/messages/localMediaReadyReply'
-      localMediaWebrtcSignalReceive:
-        $ref: '#/components/messages/localMediaWebrtcSignalReceive'
+      ParticipantUpdate:
+        $ref: "#/components/messages/ParticipantUpdate"
+      SeekPreview:
+        $ref: "#/components/messages/SeekPreview"
+      ViewerMediaPreferences:
+        $ref: "#/components/messages/ViewerMediaPreferences"
+      LocalMediaChunk:
+        $ref: "#/components/messages/LocalMediaChunk"
+      LocalMediaReady:
+        $ref: "#/components/messages/LocalMediaReady"
+      AbrPublish:
+        $ref: "#/components/messages/AbrPublish"
+      ViewerRemint:
+        $ref: "#/components/messages/ViewerRemint"
+      LocalMediaSignal:
+        $ref: "#/components/messages/LocalMediaSignal"
+      WebrtcSignalLegacy:
+        $ref: "#/components/messages/WebrtcSignalLegacy"
+      PlaybackPlay:
+        $ref: "#/components/messages/PlaybackPlay"
+      PlaybackPause:
+        $ref: "#/components/messages/PlaybackPause"
+      PlaybackSeek:
+        $ref: "#/components/messages/PlaybackSeek"
+      PlaybackRate:
+        $ref: "#/components/messages/PlaybackRate"
+      PlaybackLoopVideo:
+        $ref: "#/components/messages/PlaybackLoopVideo"
+      PlaybackLoopPlaylist:
+        $ref: "#/components/messages/PlaybackLoopPlaylist"
+      PlaylistAddUrl:
+        $ref: "#/components/messages/PlaylistAddUrl"
+      PlaylistAddLocal:
+        $ref: "#/components/messages/PlaylistAddLocal"
+      PlaylistSelect:
+        $ref: "#/components/messages/PlaylistSelect"
+      PlaylistAdvance:
+        $ref: "#/components/messages/PlaylistAdvance"
+      PlaylistReorder:
+        $ref: "#/components/messages/PlaylistReorder"
+      PlaylistRename:
+        $ref: "#/components/messages/PlaylistRename"
+      PlaylistRemove:
+        $ref: "#/components/messages/PlaylistRemove"
+      PlaylistRetry:
+        $ref: "#/components/messages/PlaylistRetry"
+      PlaylistItemError:
+        $ref: "#/components/messages/PlaylistItemError"
+      PlaylistItemDuration:
+        $ref: "#/components/messages/PlaylistItemDuration"
+      PlaylistItemTitle:
+        $ref: "#/components/messages/PlaylistItemTitle"
+      PlaylistPreview:
+        $ref: "#/components/messages/PlaylistPreview"
+      PlaylistImport:
+        $ref: "#/components/messages/PlaylistImport"
+      RoomJoin:
+        $ref: "#/components/messages/RoomJoin"
+      RoomDelete:
+        $ref: "#/components/messages/RoomDelete"
+      RoomPasswordSet:
+        $ref: "#/components/messages/RoomPasswordSet"
+      RoomPasswordClear:
+        $ref: "#/components/messages/RoomPasswordClear"
+      RoomDefaultRoleSet:
+        $ref: "#/components/messages/RoomDefaultRoleSet"
+      RoomYoutubeIframeSet:
+        $ref: "#/components/messages/RoomYoutubeIframeSet"
+      RoomDisplayNameSet:
+        $ref: "#/components/messages/RoomDisplayNameSet"
+      RoomSlugSet:
+        $ref: "#/components/messages/RoomSlugSet"
+      ParticipantRoleUpdate:
+        $ref: "#/components/messages/ParticipantRoleUpdate"
+      RoomSnapshot:
+        $ref: "#/components/messages/RoomSnapshot"
+      RoomState:
+        $ref: "#/components/messages/RoomState"
+      RoomControl:
+        $ref: "#/components/messages/RoomControl"
+      RoomDeleted:
+        $ref: "#/components/messages/RoomDeleted"
+      RoomJoinRejected:
+        $ref: "#/components/messages/RoomJoinRejected"
+      AdmissionChanged:
+        $ref: "#/components/messages/AdmissionChanged"
+      SessionCapabilities:
+        $ref: "#/components/messages/SessionCapabilities"
+      SessionClock:
+        $ref: "#/components/messages/SessionClock"
+      PresenceBatch:
+        $ref: "#/components/messages/PresenceBatch"
+      RoomError:
+        $ref: "#/components/messages/RoomError"
+      PreviewResult:
+        $ref: "#/components/messages/PreviewResult"
+      ImportResult:
+        $ref: "#/components/messages/ImportResult"
+      LocalMediaRead:
+        $ref: "#/components/messages/LocalMediaRead"
+      LocalMediaReadyReply:
+        $ref: "#/components/messages/LocalMediaReadyReply"
+      LocalMediaSignalReceive:
+        $ref: "#/components/messages/LocalMediaSignalReceive"
 operations:
-  sendRoomJoin:
+  send_participant_update:
     action: send
-    summary: "room:join envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomJoin'
-  sendRoomDelete:
+    - $ref: "#/channels/api_ws/messages/ParticipantUpdate"
+  send_seek_preview:
     action: send
-    summary: "room:delete envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomDelete'
-  sendRoomPasswordSet:
+    - $ref: "#/channels/api_ws/messages/SeekPreview"
+  send_viewer_media_preferences:
     action: send
-    summary: "room:password:set envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomPasswordSet'
-  sendRoomPasswordClear:
+    - $ref: "#/channels/api_ws/messages/ViewerMediaPreferences"
+  send_local_media_chunk:
     action: send
-    summary: "room:password:clear envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomPasswordClear'
-  sendRoomDefaultRoleSet:
+    - $ref: "#/channels/api_ws/messages/LocalMediaChunk"
+  send_local_media_ready:
     action: send
-    summary: "room:default-role:set envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomDefaultRoleSet'
-  sendRoomYoutubeIframeSet:
+    - $ref: "#/channels/api_ws/messages/LocalMediaReady"
+  send_local_media_abr_publish:
     action: send
-    summary: "room:youtube-iframe:set envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomYoutubeIframeSet'
-  sendRoomDisplayNameSet:
+    - $ref: "#/channels/api_ws/messages/AbrPublish"
+  send_viewer_remint:
     action: send
-    summary: "room:display-name:set envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomDisplayNameSet'
-  sendRoomSlugSet:
+    - $ref: "#/channels/api_ws/messages/ViewerRemint"
+  send_local_media_webrtc_signal:
     action: send
-    summary: "room:slug:set envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomSlugSet'
-  sendParticipantRoleUpdate:
+    - $ref: "#/channels/api_ws/messages/LocalMediaSignal"
+  send_webrtc_signal:
     action: send
-    summary: "participant:role:update envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/participantRoleUpdate'
-  sendPlaybackPlay:
+    - $ref: "#/channels/api_ws/messages/WebrtcSignalLegacy"
+  send_playback_play:
     action: send
-    summary: "playback:play envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playbackPlay'
-  sendPlaybackPause:
+    - $ref: "#/channels/api_ws/messages/PlaybackPlay"
+  send_playback_pause:
     action: send
-    summary: "playback:pause envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playbackPause'
-  sendPlaybackSeek:
+    - $ref: "#/channels/api_ws/messages/PlaybackPause"
+  send_playback_seek:
     action: send
-    summary: "playback:seek envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playbackSeek'
-  sendPlaybackRate:
+    - $ref: "#/channels/api_ws/messages/PlaybackSeek"
+  send_playback_rate:
     action: send
-    summary: "playback:rate envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playbackRate'
-  sendPlaybackLoopVideo:
+    - $ref: "#/channels/api_ws/messages/PlaybackRate"
+  send_playback_loop_video:
     action: send
-    summary: "playback:loop:video envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playbackLoopVideo'
-  sendPlaybackLoopPlaylist:
+    - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
+  send_playback_loop_playlist:
     action: send
-    summary: "playback:loop:playlist envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playbackLoopPlaylist'
-  sendPlaylistAddUrl:
+    - $ref: "#/channels/api_ws/messages/PlaybackLoopPlaylist"
+  send_playlist_add_url:
     action: send
-    summary: "playlist:add:url envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistAddUrl'
-  sendPlaylistAddLocal:
+    - $ref: "#/channels/api_ws/messages/PlaylistAddUrl"
+  send_playlist_add_local:
     action: send
-    summary: "playlist:add:local envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistAddLocal'
-  sendPlaylistSelect:
+    - $ref: "#/channels/api_ws/messages/PlaylistAddLocal"
+  send_playlist_select:
     action: send
-    summary: "playlist:select envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistSelect'
-  sendPlaylistAdvance:
+    - $ref: "#/channels/api_ws/messages/PlaylistSelect"
+  send_playlist_advance:
     action: send
-    summary: "playlist:advance envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistAdvance'
-  sendPlaylistReorder:
+    - $ref: "#/channels/api_ws/messages/PlaylistAdvance"
+  send_playlist_reorder:
     action: send
-    summary: "playlist:reorder envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistReorder'
-  sendPlaylistRename:
+    - $ref: "#/channels/api_ws/messages/PlaylistReorder"
+  send_playlist_rename:
     action: send
-    summary: "playlist:rename envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistRename'
-  sendPlaylistRemove:
+    - $ref: "#/channels/api_ws/messages/PlaylistRename"
+  send_playlist_remove:
     action: send
-    summary: "playlist:remove envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistRemove'
-  sendPlaylistRetry:
+    - $ref: "#/channels/api_ws/messages/PlaylistRemove"
+  send_playlist_retry:
     action: send
-    summary: "playlist:retry envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistRetry'
-  sendPlaylistItemTitle:
+    - $ref: "#/channels/api_ws/messages/PlaylistRetry"
+  send_playlist_item_error:
     action: send
-    summary: "playlist:item:title envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistItemTitle'
-  sendPlaylistItemDuration:
+    - $ref: "#/channels/api_ws/messages/PlaylistItemError"
+  send_playlist_item_duration:
     action: send
-    summary: "playlist:item:duration envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistItemDuration'
-  sendPlaylistItemError:
+    - $ref: "#/channels/api_ws/messages/PlaylistItemDuration"
+  send_playlist_item_title:
     action: send
-    summary: "playlist:item:error envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistItemError'
-  sendPlaylistPreview:
+    - $ref: "#/channels/api_ws/messages/PlaylistItemTitle"
+  send_playlist_preview:
     action: send
-    summary: "playlist:preview envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistPreview'
-  sendPlaylistImport:
+    - $ref: "#/channels/api_ws/messages/PlaylistPreview"
+  send_playlist_import:
     action: send
-    summary: "playlist:import envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistImport'
-  sendParticipantUpdate:
+    - $ref: "#/channels/api_ws/messages/PlaylistImport"
+  send_room_join:
     action: send
-    summary: "participant:update envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/participantUpdate'
-  sendSeekPreview:
+    - $ref: "#/channels/api_ws/messages/RoomJoin"
+  send_room_delete:
     action: send
-    summary: "seek:preview envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/seekPreview'
-  sendViewerMediaPreferences:
+    - $ref: "#/channels/api_ws/messages/RoomDelete"
+  send_room_password_set:
     action: send
-    summary: "viewer:media:preferences envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/viewerMediaPreferences'
-  sendLocalMediaChunk:
+    - $ref: "#/channels/api_ws/messages/RoomPasswordSet"
+  send_room_password_clear:
     action: send
-    summary: "local-media:chunk envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaChunk'
-  sendLocalMediaReady:
+    - $ref: "#/channels/api_ws/messages/RoomPasswordClear"
+  send_room_default_role_set:
     action: send
-    summary: "local-media:ready envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaReady'
-  sendLocalMediaAbrPublish:
+    - $ref: "#/channels/api_ws/messages/RoomDefaultRoleSet"
+  send_room_youtube_iframe_set:
     action: send
-    summary: "local-media:abr:publish envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaAbrPublish'
-  sendViewerRemint:
+    - $ref: "#/channels/api_ws/messages/RoomYoutubeIframeSet"
+  send_room_display_name_set:
     action: send
-    summary: "viewer:remint envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/viewerRemint'
-  sendLocalMediaWebrtcSignal:
+    - $ref: "#/channels/api_ws/messages/RoomDisplayNameSet"
+  send_room_slug_set:
     action: send
-    summary: "local-media:webrtc:signal envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaWebrtcSignal'
-  sendWebrtcSignalLegacy:
+    - $ref: "#/channels/api_ws/messages/RoomSlugSet"
+  send_participant_role_update:
     action: send
-    summary: "webrtc:signal envelope (C2S)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/webrtcSignalLegacy'
-  receiveRoomSnapshot:
+    - $ref: "#/channels/api_ws/messages/ParticipantRoleUpdate"
+  receive_room_snapshot:
     action: receive
-    summary: "room:snapshot envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomSnapshot'
-  receiveRoomState:
+    - $ref: "#/channels/api_ws/messages/RoomSnapshot"
+  receive_room_state:
     action: receive
-    summary: "room:state envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomState'
-  receiveRoomControl:
+    - $ref: "#/channels/api_ws/messages/RoomState"
+  receive_room_control:
     action: receive
-    summary: "room:control envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomControl'
-  receiveRoomDeleted:
+    - $ref: "#/channels/api_ws/messages/RoomControl"
+  receive_room_deleted:
     action: receive
-    summary: "room:deleted envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomDeleted'
-  receiveRoomJoinRejected:
+    - $ref: "#/channels/api_ws/messages/RoomDeleted"
+  receive_room_join_rejected:
     action: receive
-    summary: "room:join:rejected envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomJoinRejected'
-  receiveRoomAdmissionChanged:
+    - $ref: "#/channels/api_ws/messages/RoomJoinRejected"
+  receive_room_admission_changed:
     action: receive
-    summary: "room:admission:changed envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomAdmissionChanged'
-  receiveSessionCapabilities:
+    - $ref: "#/channels/api_ws/messages/AdmissionChanged"
+  receive_session_capabilities:
     action: receive
-    summary: "session:capabilities envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/sessionCapabilities'
-  receiveSessionClock:
+    - $ref: "#/channels/api_ws/messages/SessionCapabilities"
+  receive_session_clock:
     action: receive
-    summary: "session:clock envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/sessionClock'
-  receivePresenceBatch:
+    - $ref: "#/channels/api_ws/messages/SessionClock"
+  receive_presence_batch:
     action: receive
-    summary: "presence:batch envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/presenceBatch'
-  receiveRoomError:
+    - $ref: "#/channels/api_ws/messages/PresenceBatch"
+  receive_room_error:
     action: receive
-    summary: "room:error envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/roomError'
-  receivePlaylistPreviewResult:
+    - $ref: "#/channels/api_ws/messages/RoomError"
+  receive_playlist_preview_result:
     action: receive
-    summary: "playlist:preview:result envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistPreviewResult'
-  receivePlaylistImportResult:
+    - $ref: "#/channels/api_ws/messages/PreviewResult"
+  receive_playlist_import_result:
     action: receive
-    summary: "playlist:import:result envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/playlistImportResult'
-  receiveLocalMediaRead:
+    - $ref: "#/channels/api_ws/messages/ImportResult"
+  receive_local_media_read:
     action: receive
-    summary: "local-media:read envelope (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaRead'
-  receiveLocalMediaReadyReply:
+    - $ref: "#/channels/api_ws/messages/LocalMediaRead"
+  receive_local_media_ready:
     action: receive
-    summary: "local-media:ready reply (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaReadyReply'
-  receiveLocalMediaWebrtcSignalReceive:
+    - $ref: "#/channels/api_ws/messages/LocalMediaReadyReply"
+  receive_local_media_webrtc_signal:
     action: receive
-    summary: "local-media:webrtc:signal echo (S2C)"
     channel:
-      $ref: '#/channels/roomChannel'
+      $ref: "#/channels/api_ws"
     messages:
-      - $ref: '#/channels/roomChannel/messages/localMediaWebrtcSignalReceive'
+    - $ref: "#/channels/api_ws/messages/LocalMediaSignalReceive"
 components:
   messages:
-    roomJoin:
-      name: room:join
-      title: "room:join envelope (C2S)"
-      summary: "Client-to-server room join / room creation request (PLAN §2.3).\n\nA new `roomId` performs room creation (§2.8). Anonymous sockets send\n`userId` + `userSecret`; logged-in session-cookie users omit both."
-      payload:
-        $ref: './schemas/room-join.json'
-    roomDelete:
-      name: room:delete
-      title: "room:delete envelope (C2S)"
-      summary: "Owner-only room deletion over WS (T25, §2.10).\n\nThe caller proves ownership from the last `room:join`; success fans out\n`room:deleted` and the transport closes member sockets."
-      payload:
-        $ref: './schemas/room-delete.json'
-    roomPasswordSet:
-      name: room:password:set
-      title: "room:password:set envelope (C2S)"
-      summary: "Owner-only join-password set (§2.4).\n\nSuccess persists the hash and fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
-      payload:
-        $ref: './schemas/room-password-set.json'
-    roomPasswordClear:
-      name: room:password:clear
-      title: "room:password:clear envelope (C2S)"
-      summary: "Owner-only join-password clear (§2.4).\n\nSuccess persists and fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
-      payload:
-        $ref: './schemas/room-password-clear.json'
-    roomDefaultRoleSet:
-      name: room:default-role:set
-      title: "room:default-role:set envelope (C2S)"
-      summary: "Owner-only default-role set (§2.4).\n\n`owner` is rejected as a default; success fans out `room:snapshot` plus\n`room:admission:changed` with the new `admissionVersion`."
-      payload:
-        $ref: './schemas/room-default-role-set.json'
-    roomYoutubeIframeSet:
-      name: room:youtube-iframe:set
-      title: "room:youtube-iframe:set envelope (C2S)"
-      summary: "YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.\n\n`true`/`false` pins the room to the IFrame player or the proxy/HLS path;\n`null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT`\nserver setting. Success persists and fans out `room:snapshot` (which\ncarries the effective value) plus `room:admission:changed`."
-      payload:
-        $ref: './schemas/room-youtube-iframe-set.json'
-    roomDisplayNameSet:
-      name: room:display-name:set
-      title: "room:display-name:set envelope (C2S)"
-      summary: "Room display-name set (SYNC-150). Owner or moderator.\n\nThe trimmed `displayName` becomes the room's display name (header and My\nrooms); an absent, null, or blank value clears back to the slug. Names\nlonger than 64 characters or containing control characters are rejected\nwith `room:error` / `invalid_payload`. Success persists and fans out\n`room:snapshot` (which carries `displayName`, null when unset) plus\n`room:admission:changed`. The slug stays the room id, the URL, and the\ntelemetry key; the name never reaches telemetry or logs."
-      payload:
-        $ref: './schemas/room-display-name-set.json'
-    roomSlugSet:
-      name: room:slug:set
-      title: "room:slug:set envelope (C2S)"
-      summary: "Room slug upgrade (SYNC-161). Only the signed-in room owner.\n\nThe trimmed `slug` is validated with the custom-slug rules and must be\nfree (case-insensitive); a taken slug nacks `room:error` / `slug_taken`\nwith nothing changed, an invalid one `slug_invalid`. Anonymous owners\nand non-owners nack `unauthorized`. Success moves the room to the new\nslug, marks it permanent (the old slug stops resolving), and fans out\n`room:snapshot` (carrying the new `roomId`) plus\n`room:admission:changed`."
-      payload:
-        $ref: './schemas/room-slug-set.json'
-    participantRoleUpdate:
-      name: participant:role:update
-      title: "participant:role:update envelope (C2S)"
-      summary: "Owner-only participant role change (§2.4).\n\nSuccess persists the new role on the participant entry and fans out\n`room:snapshot` (which carries the participants map) plus\n`room:admission:changed` with the current `admissionVersion`. A missing or\nblank `userId`, or an unknown `role` value, nacks `room:error` /\n`invalid_payload`; a target that is not a participant nacks\n`target_not_in_room`; the owner's own entry cannot change and nacks\n`cannot_change_owner`."
-      payload:
-        $ref: './schemas/participant-role-update.json'
-    playbackPlay:
-      name: playback:play
-      title: "playback:play envelope (C2S)"
-      summary: "Unpause / start playback (T11). `currentTimeMs` is advisory only."
-      payload:
-        $ref: './schemas/playback-play.json'
-    playbackPause:
-      name: playback:pause
-      title: "playback:pause envelope (C2S)"
-      summary: "Pause playback (T11). `currentTimeMs` is advisory only."
-      payload:
-        $ref: './schemas/playback-pause.json'
-    playbackSeek:
-      name: playback:seek
-      title: "playback:seek envelope (C2S)"
-      summary: "Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7)."
-      payload:
-        $ref: './schemas/playback-seek.json'
-    playbackRate:
-      name: playback:rate
-      title: "playback:rate envelope (C2S)"
-      summary: "Change the playback rate (T11). Out-of-range rates are rejected."
-      payload:
-        $ref: './schemas/playback-rate.json'
-    playbackLoopVideo:
-      name: playback:loop:video
-      title: "playback:loop:video envelope (C2S)"
-      summary: "Set the video (single-item) loop mode (T11)."
-      payload:
-        $ref: './schemas/playback-loop-video.json'
-    playbackLoopPlaylist:
-      name: playback:loop:playlist
-      title: "playback:loop:playlist envelope (C2S)"
-      summary: "Set the playlist loop mode (T11)."
-      payload:
-        $ref: './schemas/playback-loop-playlist.json'
-    playlistAddUrl:
-      name: playlist:add:url
-      title: "playlist:add:url envelope (C2S)"
-      summary: "Add a remote URL as a `resolving` item (T12 + T19 resolver)."
-      payload:
-        $ref: './schemas/playlist-add-url.json'
-    playlistAddLocal:
-      name: playlist:add:local
-      title: "playlist:add:local envelope (C2S)"
-      summary: "Add a provider-held local file as a `resolving` item (G04).\n\nThe item stays `resolving` until the provider publishes\n`local-media:ready` for the same `localMediaId`."
-      payload:
-        $ref: './schemas/playlist-add-local.json'
-    playlistSelect:
-      name: playlist:select
-      title: "playlist:select envelope (C2S)"
-      summary: "Point `currentIndex` at `index` (bounds-checked).\n\nRejected since SYNC-144: the playlist is a queue and row clicks must\nnever switch the playing item. The server answers `room:error` /\n`selection_locked`; use `playlist:advance` to move the playing item."
-      payload:
-        $ref: './schemas/playlist-select.json'
-    playlistAdvance:
-      name: playlist:advance
-      title: "playlist:advance envelope (C2S)"
-      summary: "Advance the queue past its current item (SYNC-144/145/146).\n\nApplies only when `itemId` is the current item's id (duplicates and\nstale reports are no-ops); the last item is never removed. `reason` is\n`skip` (the skip button, owner/moderator only) or `ended` (a viewer's\nend-of-media report, accepted from any joined member and deduped by id)."
-      payload:
-        $ref: './schemas/playlist-advance.json'
-    playlistReorder:
-      name: playlist:reorder
-      title: "playlist:reorder envelope (C2S)"
-      summary: "Move the item at `from` to `to`, tracking the current item by id."
-      payload:
-        $ref: './schemas/playlist-reorder.json'
-    playlistRename:
-      name: playlist:rename
-      title: "playlist:rename envelope (C2S)"
-      summary: "Rename an item by id (blank names rejected)."
-      payload:
-        $ref: './schemas/playlist-rename.json'
-    playlistRemove:
-      name: playlist:remove
-      title: "playlist:remove envelope (C2S)"
-      summary: "Remove an item by id, keeping `currentIndex` valid."
-      payload:
-        $ref: './schemas/playlist-remove.json'
-    playlistRetry:
-      name: playlist:retry
-      title: "playlist:retry envelope (C2S)"
-      summary: "Reset an item to `resolving` so the caller re-runs the resolver."
-      payload:
-        $ref: './schemas/playlist-retry.json'
-    playlistItemTitle:
-      name: playlist:item:title
-      title: "playlist:item:title envelope (C2S)"
-      summary: "Player write-back: set an item's title."
-      payload:
-        $ref: './schemas/playlist-item-title.json'
-    playlistItemDuration:
-      name: playlist:item:duration
-      title: "playlist:item:duration envelope (C2S)"
-      summary: "Player write-back: record the duration for an item."
-      payload:
-        $ref: './schemas/playlist-item-duration.json'
-    playlistItemError:
-      name: playlist:item:error
-      title: "playlist:item:error envelope (C2S)"
-      summary: "Player write-back: record a playback error message for an item."
-      payload:
-        $ref: './schemas/playlist-item-error.json'
-    playlistPreview:
-      name: playlist:preview
-      title: "playlist:preview envelope (C2S)"
-      summary: "SSRF-gated flat playlist enumeration (T23, 30/min per room+user).\n\nThe record is stored under `playlist:preview:{previewId}` (TTL 900 s) and\nanswered with `playlist:preview:result` on the sender's socket."
-      payload:
-        $ref: './schemas/playlist-preview.json'
-    playlistImport:
-      name: playlist:import
-      title: "playlist:import envelope (C2S)"
-      summary: "Import preview entries into the playlist (T24).\n\nAnswers `playlist:import:result` on the sender's socket and fans out\n`room:snapshot`. Missing previews nack `preview_not_found`; cross-room or\ncross-caller use nacks `unauthorized`."
-      payload:
-        $ref: './schemas/playlist-import.json'
-    participantUpdate:
-      name: participant:update
-      title: "participant:update envelope (C2S)"
-      summary: "Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,\n`error`, `currentTimeMs`; all optional, provided fields patch).\n\nStored on the sender's participant entry and fanned out as\n`presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be\nfinite and `>= 0`; `error: null`/`\"\"` clears the error."
-      payload:
-        $ref: './schemas/participant-update.json'
-    seekPreview:
-      name: seek:preview
-      title: "seek:preview envelope (C2S)"
-      summary: "Live seek indicator while the seek bar is dragged (`targetMs` plus\n`active`; `active: false` clears the preview).\n\nSets `playback.seekPreview` (never moves the anchor) and fans out\n`room:control`. `targetMs` is required when `active` is true and must be\nfinite in `0..=1 day`."
-      payload:
-        $ref: './schemas/seek-preview.json'
-    viewerMediaPreferences:
-      name: viewer:media:preferences
-      title: "viewer:media:preferences envelope (C2S)"
-      summary: "Per-viewer per-item media choice (`itemId` plus `streamId` and/or\n`textTrackId`; `null` clears that key).\n\n`itemId` must exist in the playlist or the message nacks\n`invalid_payload`. At most 50 items per viewer (oldest evicted). Stored\nprivately on the sender's entry: success answers nothing and fans out\nnothing."
-      payload:
-        $ref: './schemas/viewer-media-preferences.json'
-    localMediaChunk:
-      name: local-media:chunk
-      title: "local-media:chunk envelope (C2S)"
-      summary: "Provider answer to a parked `local-media:read` (L01).\n\nJSON form carries base64 `data` (or `error`); the binary fast path\n(`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or\nunknown `requestId`s are dropped silently. The inline `requestId` doubles\nas the envelope dedupe id."
-      payload:
-        $ref: './schemas/local-media-chunk.json'
-    localMediaReady:
-      name: local-media:ready
-      title: "local-media:ready envelope (C2S)"
-      summary: "Provider presence + relay meta publish (L01).\n\n`ready: false` unmarks the socket and may invalidate the room's viewers.\nThe same wire name travels S2C as the ABR stored reply (see\n`LocalMediaReadyReplyMessage`)."
-      payload:
-        $ref: './schemas/local-media-ready.json'
-    localMediaAbrPublish:
+    AbrPublish:
       name: local-media:abr:publish
-      title: "local-media:abr:publish envelope (C2S)"
-      summary: "ABR rendition-set publish for a parent file (L03).\n\n1–8 renditions; the sender must own the parent meta. Success fans out\n`room:snapshot` and replies S2C `local-media:ready` for the parent."
       payload:
-        $ref: './schemas/local-media-abr-publish.json'
-    viewerRemint:
-      name: viewer:remint
-      title: "viewer:remint envelope (C2S)"
-      summary: "Range-route capability rotation (L01).\n\nAnswers `session:capabilities` + `viewerToken` on the sender's socket."
-      payload:
-        $ref: './schemas/viewer-remint.json'
-    localMediaWebrtcSignal:
-      name: local-media:webrtc:signal
-      title: "local-media:webrtc:signal envelope (C2S)"
-      summary: "P2P WebRTC signal, canonical name (L02, C2S side).\n\nValidated and forwarded to the target user's socket only; the sender gets\na reply solely on rejection. Never gated, so guests can offer/answer.\nThe same wire name travels S2C as the forwarded echo (see\n`LocalMediaSignalReceiveMessage`)."
-      payload:
-        $ref: './schemas/local-media-webrtc-signal.json'
-    webrtcSignalLegacy:
-      name: webrtc:signal
-      title: "webrtc:signal envelope (C2S)"
-      summary: "P2P WebRTC signal, legacy bare name (L02, C2S only).\n\nAccepted like the canonical name; the S2C echo always uses the canonical\n`local-media:webrtc:signal` name."
-      payload:
-        $ref: './schemas/webrtc-signal.json'
-    roomSnapshot:
-      name: room:snapshot
-      title: "room:snapshot envelope (S2C)"
-      summary: "Room structure snapshot (PLAN §2.3).\n\nThe payload carries the public security view (never hash/salt) and the\naction log newest-first. Emitted on join and after every mutation."
-      payload:
-        $ref: './schemas/room-snapshot.json'
-    roomState:
-      name: room:state
-      title: "room:state envelope (S2C)"
-      summary: "Legacy alias of the snapshot with the same payload.\n\nNew code emits `room:snapshot`; kept because the old client accepted both\nnames."
-      payload:
-        $ref: './schemas/room-state.json'
-    roomControl:
-      name: room:control
-      title: "room:control envelope (S2C)"
-      summary: "Room structure-change notice (PLAN §2.3).\n\nEmitted whenever `structural_revision` moves (join included). The join and\nticker shape carries `{roomId, currentIndex, playback, structuralRevision}`;\nthe playback-mutation shape carries `{generation, playback, currentIndex,\nupdatedAt, serverWallNowMs}`."
-      payload:
-        $ref: './schemas/room-control.json'
-    roomDeleted:
-      name: room:deleted
-      title: "room:deleted envelope (S2C)"
-      summary: "The room is gone (T25).\n\nFanned out to every socket in the room; the transport then closes member\nsockets, so clients display this and stop sending."
-      payload:
-        $ref: './schemas/room-deleted.json'
-    roomJoinRejected:
-      name: room:join:rejected
-      title: "room:join:rejected envelope (S2C)"
-      summary: "Join rejection (PLAN §2.3 plus the §2.8 addition).\n\nReasons: `password_required`, `invalid_password`, `create_forbidden`,\n`slug_taken`, `slug_invalid`, `custom_slug_requires_login`,\n`rate_limited`, `identity_mismatch`."
-      payload:
-        $ref: './schemas/room-join-rejected.json'
-    roomAdmissionChanged:
+        $ref: "#/components/schemas/AbrPublishMessage"
+    AdmissionChanged:
       name: room:admission:changed
-      title: "room:admission:changed envelope (S2C)"
-      summary: "Admission public view changed (password or default role).\n\nCarries the post-change `admissionVersion`; never the password hash/salt.\nFanned out alongside `room:snapshot` after security mutations."
       payload:
-        $ref: './schemas/room-admission-changed.json'
-    sessionCapabilities:
-      name: session:capabilities
-      title: "session:capabilities envelope (S2C)"
-      summary: "Per-user capabilities for the joined user.\n\nMinted on join (with `viewerToken` for local-file rooms) and re-minted on\n`viewer:remint`. `canMutate` is false for guests."
-      payload:
-        $ref: './schemas/session-capabilities.json'
-    sessionClock:
-      name: session:clock
-      title: "session:clock envelope (S2C)"
-      summary: "Server clock report (heartbeat).\n\nOne per client pong, carrying `serverNowMs` and `rttMs`; the client applies\nthe NTP-style correction. Never carries `requestId`."
-      payload:
-        $ref: './schemas/session-clock.json'
-    presenceBatch:
-      name: presence:batch
-      title: "presence:batch envelope (S2C)"
-      summary: "Per-user clock batch (~250 ms cadence, PLAN §2.3).\n\nEntries carry per-user clocks plus `localPlayback` state once presence\nwrite-back lands; the ticker builds them from room participants."
-      payload:
-        $ref: './schemas/presence-batch.json'
-    roomError:
-      name: room:error
-      title: "room:error envelope (S2C)"
-      summary: "Server-to-client room error (PLAN §2.3).\n\nCodes include `invalid_payload`, `unauthorized`, `rate_limited`,\n`room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,\n`confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`,\n`playlist_limit`, `ssrf_blocked`, `resolve_failed`,\n`cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on\n`rate_limited` only."
-      payload:
-        $ref: './schemas/room-error.json'
-    playlistPreviewResult:
-      name: playlist:preview:result
-      title: "playlist:preview:result envelope (S2C)"
-      summary: "Stored preview enumeration for one `playlist:preview` (T23).\n\nAnswers the sender's socket only. Entries render without the stored URL;\n`truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`."
-      payload:
-        $ref: './schemas/playlist-preview-result.json'
-    playlistImportResult:
+        $ref: "#/components/schemas/AdmissionChangedMessage"
+    ImportResult:
       name: playlist:import:result
-      title: "playlist:import:result envelope (S2C)"
-      summary: "Per-entry import outcome (T24).\n\nAnswers the sender's socket only; `added` items carry `{entryId, itemId}`,\nskipped/failed entries carry `{entryId, reason}`."
       payload:
-        $ref: './schemas/playlist-import-result.json'
-    localMediaRead:
+        $ref: "#/components/schemas/ImportResultMessage"
+    LocalMediaChunk:
+      name: local-media:chunk
+      payload:
+        $ref: "#/components/schemas/LocalMediaChunkMessage"
+    LocalMediaRead:
       name: local-media:read
-      title: "local-media:read envelope (S2C)"
-      summary: "Ask the provider for `[start, end]` of a local file (L01, S2C).\n\n`targetUserId` addresses the owner's socket; other members ignore it.\nFully flat: no nested `payload` object."
       payload:
-        $ref: './schemas/local-media-read.json'
-    localMediaReadyReply:
+        $ref: "#/components/schemas/LocalMediaReadMessage"
+    LocalMediaReady:
       name: local-media:ready
-      title: "local-media:ready reply (S2C)"
-      summary: "ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).\n\nSent to the publishing provider after the record is stored; the room\nlearns the new renditions through `room:snapshot` instead."
       payload:
-        $ref: './schemas/local-media-ready-s2c.json'
-    localMediaWebrtcSignalReceive:
+        $ref: "#/components/schemas/LocalMediaReadyMessage"
+    LocalMediaReadyReply:
+      name: local-media:ready
+      payload:
+        $ref: "#/components/schemas/LocalMediaReadyReplyMessage"
+    LocalMediaSignal:
       name: local-media:webrtc:signal
-      title: "local-media:webrtc:signal echo (S2C)"
-      summary: "Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).\n\nRebuilt from the validated C2S fields with the sender as `fromUserId`;\nunknown C2S fields are stripped. Delivered to the target user's sockets\nonly — never fanned out to the room."
       payload:
-        $ref: './schemas/local-media-webrtc-signal-s2c.json'
+        $ref: "#/components/schemas/LocalMediaSignalMessage"
+    LocalMediaSignalReceive:
+      name: local-media:webrtc:signal
+      payload:
+        $ref: "#/components/schemas/LocalMediaSignalReceiveMessage"
+    ParticipantRoleUpdate:
+      name: participant:role:update
+      payload:
+        $ref: "#/components/schemas/ParticipantRoleUpdateMessage"
+    ParticipantUpdate:
+      name: participant:update
+      payload:
+        $ref: "#/components/schemas/ParticipantUpdateMessage"
+    PlaybackLoopPlaylist:
+      name: playback:loop:playlist
+      payload:
+        $ref: "#/components/schemas/PlaybackLoopPlaylistMessage"
+    PlaybackLoopVideo:
+      name: playback:loop:video
+      payload:
+        $ref: "#/components/schemas/PlaybackLoopVideoMessage"
+    PlaybackPause:
+      name: playback:pause
+      payload:
+        $ref: "#/components/schemas/PlaybackPauseMessage"
+    PlaybackPlay:
+      name: playback:play
+      payload:
+        $ref: "#/components/schemas/PlaybackPlayMessage"
+    PlaybackRate:
+      name: playback:rate
+      payload:
+        $ref: "#/components/schemas/PlaybackRateMessage"
+    PlaybackSeek:
+      name: playback:seek
+      payload:
+        $ref: "#/components/schemas/PlaybackSeekMessage"
+    PlaylistAddLocal:
+      name: playlist:add:local
+      payload:
+        $ref: "#/components/schemas/PlaylistAddLocalMessage"
+    PlaylistAddUrl:
+      name: playlist:add:url
+      payload:
+        $ref: "#/components/schemas/PlaylistAddUrlMessage"
+    PlaylistAdvance:
+      name: playlist:advance
+      payload:
+        $ref: "#/components/schemas/PlaylistAdvanceMessage"
+    PlaylistImport:
+      name: playlist:import
+      payload:
+        $ref: "#/components/schemas/PlaylistImportMessage"
+    PlaylistItemDuration:
+      name: playlist:item:duration
+      payload:
+        $ref: "#/components/schemas/PlaylistItemDurationMessage"
+    PlaylistItemError:
+      name: playlist:item:error
+      payload:
+        $ref: "#/components/schemas/PlaylistItemErrorMessage"
+    PlaylistItemTitle:
+      name: playlist:item:title
+      payload:
+        $ref: "#/components/schemas/PlaylistItemTitleMessage"
+    PlaylistPreview:
+      name: playlist:preview
+      payload:
+        $ref: "#/components/schemas/PlaylistPreviewMessage"
+    PlaylistRemove:
+      name: playlist:remove
+      payload:
+        $ref: "#/components/schemas/PlaylistRemoveMessage"
+    PlaylistRename:
+      name: playlist:rename
+      payload:
+        $ref: "#/components/schemas/PlaylistRenameMessage"
+    PlaylistReorder:
+      name: playlist:reorder
+      payload:
+        $ref: "#/components/schemas/PlaylistReorderMessage"
+    PlaylistRetry:
+      name: playlist:retry
+      payload:
+        $ref: "#/components/schemas/PlaylistRetryMessage"
+    PlaylistSelect:
+      name: playlist:select
+      payload:
+        $ref: "#/components/schemas/PlaylistSelectMessage"
+    PresenceBatch:
+      name: presence:batch
+      payload:
+        $ref: "#/components/schemas/PresenceBatchMessage"
+    PreviewResult:
+      name: playlist:preview:result
+      payload:
+        $ref: "#/components/schemas/PreviewResultMessage"
+    RoomControl:
+      name: room:control
+      payload:
+        $ref: "#/components/schemas/RoomControlMessage"
+    RoomDefaultRoleSet:
+      name: room:default-role:set
+      payload:
+        $ref: "#/components/schemas/RoomDefaultRoleSetMessage"
+    RoomDelete:
+      name: room:delete
+      payload:
+        $ref: "#/components/schemas/RoomDeleteMessage"
+    RoomDeleted:
+      name: room:deleted
+      payload:
+        $ref: "#/components/schemas/RoomDeletedMessage"
+    RoomDisplayNameSet:
+      name: room:display-name:set
+      payload:
+        $ref: "#/components/schemas/RoomDisplayNameSetMessage"
+    RoomError:
+      name: room:error
+      payload:
+        $ref: "#/components/schemas/RoomErrorMessage"
+    RoomJoin:
+      name: room:join
+      payload:
+        $ref: "#/components/schemas/RoomJoinMessage"
+    RoomJoinRejected:
+      name: room:join:rejected
+      payload:
+        $ref: "#/components/schemas/RoomJoinRejectedMessage"
+    RoomPasswordClear:
+      name: room:password:clear
+      payload:
+        $ref: "#/components/schemas/RoomPasswordClearMessage"
+    RoomPasswordSet:
+      name: room:password:set
+      payload:
+        $ref: "#/components/schemas/RoomPasswordSetMessage"
+    RoomSlugSet:
+      name: room:slug:set
+      payload:
+        $ref: "#/components/schemas/RoomSlugSetMessage"
+    RoomSnapshot:
+      name: room:snapshot
+      payload:
+        $ref: "#/components/schemas/RoomSnapshotMessage"
+    RoomState:
+      name: room:state
+      payload:
+        $ref: "#/components/schemas/RoomStateMessage"
+    RoomYoutubeIframeSet:
+      name: room:youtube-iframe:set
+      payload:
+        $ref: "#/components/schemas/RoomYoutubeIframeSetMessage"
+    SeekPreview:
+      name: seek:preview
+      payload:
+        $ref: "#/components/schemas/SeekPreviewMessage"
+    SessionCapabilities:
+      name: session:capabilities
+      payload:
+        $ref: "#/components/schemas/SessionCapabilitiesMessage"
+    SessionClock:
+      name: session:clock
+      payload:
+        $ref: "#/components/schemas/SessionClockMessage"
+    ViewerMediaPreferences:
+      name: viewer:media:preferences
+      payload:
+        $ref: "#/components/schemas/ViewerMediaPreferencesMessage"
+    ViewerRemint:
+      name: viewer:remint
+      payload:
+        $ref: "#/components/schemas/ViewerRemintMessage"
+    WebrtcSignalLegacy:
+      name: webrtc:signal
+      payload:
+        $ref: "#/components/schemas/WebrtcSignalLegacyMessage"
+  schemas:
+    AbrPublishMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:abr:publish`.
+          const: local-media:abr:publish
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        parentLocalMediaId:
+          type: string
+          description: Parent local media id the renditions belong to.
+        durationSec:
+          type: number
+          format: double
+          description: Parent duration in seconds.
+        variants:
+          type: array
+          items: {}
+          description: Rendition objects (`localMediaId`, `height`, …), 1–8 entries.
+      required:
+      - type
+      - parentLocalMediaId
+      - durationSec
+      - variants
+      description: |-
+        ABR rendition-set publish for a parent file (L03).
+
+        1–8 renditions; the sender must own the parent meta. Success fans out `room:snapshot` and replies S2C `local-media:ready` for the parent.
+    AdmissionChangedMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:admission:changed`.
+          const: room:admission:changed
+        roomId:
+          type: string
+          description: Room the event belongs to.
+        payload:
+          description: "Public admission view: versions, flags, default role, revision."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        Admission public view changed (password or default role).
+
+        Carries the post-change `admissionVersion`; never the password hash/salt. Fanned out alongside `room:snapshot` after security mutations.
+    ImportResultMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:import:result`.
+          const: playlist:import:result
+        added:
+          type: array
+          items: {}
+          description: Entries that became playlist items, in request order.
+        skipped:
+          type: array
+          items: {}
+          description: Entries not added without an error.
+        failed:
+          type: array
+          items: {}
+          description: Entries not added because of an error.
+      required:
+      - type
+      - added
+      - skipped
+      - failed
+      description: |-
+        Per-entry import outcome (T24).
+
+        Answers the sender's socket only; `added` items carry `{entryId, itemId}`, skipped/failed entries carry `{entryId, reason}`.
+    LocalMediaChunkMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:chunk`.
+          const: local-media:chunk
+        requestId:
+          type: string
+          description: Parked read this answers; doubles as the `requestId` dedupe id.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        localMediaId:
+          type:
+          - string
+          - "null"
+          description: Media the bytes belong to (JSON form only).
+        data:
+          type:
+          - string
+          - "null"
+          description: Raw bytes, base64-encoded (JSON form only).
+        error:
+          type:
+          - string
+          - "null"
+          description: Provider failure message for this request (JSON form only).
+      required:
+      - type
+      - requestId
+      description: |-
+        Provider answer to a parked `local-media:read` (L01).
+
+        JSON form carries base64 `data` (or `error`); the binary fast path (`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or unknown `requestId`s are dropped silently. The inline `requestId` doubles as the envelope dedupe id.
+    LocalMediaReadMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:read`.
+          const: local-media:read
+        roomId:
+          type: string
+          description: Room the read belongs to.
+        requestId:
+          type: string
+          description: Parked read this addresses; doubles as the `requestId` dedupe id.
+        targetUserId:
+          type: string
+          description: Owner socket this targets.
+        localMediaId:
+          type: string
+          description: Provider's local media id.
+        start:
+          type: integer
+          format: int64
+          minimum: 0
+          description: First byte wanted (inclusive).
+        end:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Last byte wanted (inclusive).
+      required:
+      - type
+      - roomId
+      - requestId
+      - targetUserId
+      - localMediaId
+      - start
+      - end
+      description: |-
+        Ask the provider for `[start, end]` of a local file (L01, S2C).
+
+        `targetUserId` addresses the owner's socket; other members ignore it. Fully flat: no nested `payload` object.
+    LocalMediaReadyMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:ready`.
+          const: local-media:ready
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        localMediaId:
+          type: string
+          description: Provider's local media id.
+        name:
+          type:
+          - string
+          - "null"
+          description: Display name of the file.
+        sizeBytes:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: File size in bytes (`size` is accepted as an alias on the wire).
+        contentType:
+          type:
+          - string
+          - "null"
+          description: MIME type of the file.
+        ready:
+          type:
+          - boolean
+          - "null"
+          description: "`false` unmarks the provider; defaults to `true`."
+      required:
+      - type
+      - localMediaId
+      description: |-
+        Provider presence + relay meta publish (L01).
+
+        `ready: false` unmarks the socket and may invalidate the room's viewers. The same wire name travels S2C as the ABR stored reply (see `LocalMediaReadyReplyMessage`).
+    LocalMediaReadyReplyMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:ready`.
+          const: local-media:ready
+        roomId:
+          type: string
+          description: Room the media belongs to.
+        localMediaId:
+          type: string
+          description: Parent local media id the ABR record was stored on.
+      required:
+      - type
+      - roomId
+      - localMediaId
+      description: |-
+        ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).
+
+        Sent to the publishing provider after the record is stored; the room learns the new renditions through `room:snapshot` instead.
+    LocalMediaSignalMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:webrtc:signal`.
+          const: local-media:webrtc:signal
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        localMediaId:
+          type: string
+          description: Media the P2P session bootstraps.
+        targetUserId:
+          type: string
+          description: Receiving participant (must be in the same room).
+        signal:
+          description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
+      required:
+      - type
+      - localMediaId
+      - targetUserId
+      - signal
+      description: |-
+        P2P WebRTC signal, canonical name (L02, C2S side).
+
+        Validated and forwarded to the target user's socket only; the sender gets a reply solely on rejection. Never gated, so guests can offer/answer. The same wire name travels S2C as the forwarded echo (see `LocalMediaSignalReceiveMessage`).
+    LocalMediaSignalReceiveMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `local-media:webrtc:signal`.
+          const: local-media:webrtc:signal
+        roomId:
+          type: string
+          description: Room both peers share.
+        localMediaId:
+          type: string
+          description: Media the P2P session bootstraps.
+        fromUserId:
+          type: string
+          description: Signaling sender.
+        signal:
+          description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
+      required:
+      - type
+      - roomId
+      - localMediaId
+      - fromUserId
+      - signal
+      description: |-
+        Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
+
+        Rebuilt from the validated C2S fields with the sender as `fromUserId`; unknown C2S fields are stripped. Delivered to the target user's sockets only — never fanned out to the room.
+    LoopMode:
+      type: string
+      enum:
+      - "off"
+      - once
+      - always
+      description: Loop scope mode. Wire strings match the old app's `loopModeSchema`.
+    ParticipantRoleUpdateMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `participant:role:update`.
+          const: participant:role:update
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        userId:
+          type:
+          - string
+          - "null"
+          description: User whose role changes.
+        role:
+          anyOf:
+          - $ref: "#/components/schemas/RoomRole"
+          - type: "null"
+          description: New role for the user.
+      required:
+      - type
+      description: |-
+        Owner-only participant role change (§2.4).
+
+        Success persists the new role on the participant entry and fans out `room:snapshot` (which carries the participants map) plus `room:admission:changed` with the current `admissionVersion`. A missing or blank `userId`, or an unknown `role` value, nacks `room:error` / `invalid_payload`; a target that is not a participant nacks `target_not_in_room`; the owner's own entry cannot change and nacks `cannot_change_owner`.
+    ParticipantUpdateMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `participant:update`.
+          const: participant:update
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        paused:
+          type:
+          - boolean
+          - "null"
+          description: Whether the sender's player is paused.
+        loading:
+          type:
+          - boolean
+          - "null"
+          description: Whether the sender's player is buffering.
+        error:
+          type:
+          - string
+          - "null"
+          description: Sender's playback error; `null`/`""` clears it.
+        currentTimeMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Sender's playhead in ms; finite and `>= 0`.
+      required:
+      - type
+      description: |-
+        Presence heartbeat: per-viewer playback write-back (`paused`, `loading`, `error`, `currentTimeMs`; all optional, provided fields patch).
+
+        Stored on the sender's participant entry and fanned out as `presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be finite and `>= 0`; `error: null`/`""` clears the error.
+    PlaybackLoopPlaylistMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playback:loop:playlist`.
+          const: playback:loop:playlist
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        mode:
+          $ref: "#/components/schemas/LoopMode"
+          description: "Loop mode: `off` / `once` / `always`."
+      required:
+      - type
+      - mode
+      description: Set the playlist loop mode (T11).
+    PlaybackLoopVideoMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playback:loop:video`.
+          const: playback:loop:video
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        mode:
+          $ref: "#/components/schemas/LoopMode"
+          description: "Loop mode: `off` / `once` / `always`."
+      required:
+      - type
+      - mode
+      description: Set the video (single-item) loop mode (T11).
+    PlaybackPauseMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playback:pause`.
+          const: playback:pause
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        currentTimeMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Advisory client playhead in ms, `0..=86400000`.
+      required:
+      - type
+      description: Pause playback (T11). `currentTimeMs` is advisory only.
+    PlaybackPlayMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playback:play`.
+          const: playback:play
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        currentTimeMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Advisory client playhead in ms, `0..=86400000`.
+      required:
+      - type
+      description: Unpause / start playback (T11). `currentTimeMs` is advisory only.
+    PlaybackRateMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playback:rate`.
+          const: playback:rate
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        playbackRate:
+          type: number
+          format: double
+          description: New rate, `0.25..=3.0`.
+      required:
+      - type
+      - playbackRate
+      description: Change the playback rate (T11). Out-of-range rates are rejected.
+    PlaybackSeekMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playback:seek`.
+          const: playback:seek
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        targetMs:
+          type: number
+          format: double
+          description: Seek target in ms, `0..=86400000`; clamped to the item duration.
+        inProgress:
+          type:
+          - boolean
+          - "null"
+          description: "`true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once."
+      required:
+      - type
+      - targetMs
+      description: Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
+    PlaylistAddLocalMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:add:local`.
+          const: playlist:add:local
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        localMediaId:
+          type: string
+          description: Provider's local media id (uuid).
+        name:
+          type: string
+          description: Sanitized display title.
+        mimeType:
+          type: string
+          description: Provider-declared MIME type.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: File size in bytes, `1..=MAX_SIZE_BYTES`.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Early duration probe in seconds, when known.
+      required:
+      - type
+      - localMediaId
+      - name
+      - mimeType
+      - sizeBytes
+      description: |-
+        Add a provider-held local file as a `resolving` item (G04).
+
+        The item stays `resolving` until the provider publishes `local-media:ready` for the same `localMediaId`.
+    PlaylistAddUrlMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:add:url`.
+          const: playlist:add:url
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        url:
+          type: string
+          description: Remote media URL (SSRF-gated, room limit enforced).
+        name:
+          type:
+          - string
+          - "null"
+          description: Display name; defaults to the URL when absent.
+      required:
+      - type
+      - url
+      description: Add a remote URL as a `resolving` item (T12 + T19 resolver).
+    PlaylistAdvanceMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:advance`.
+          const: playlist:advance
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Id of the item expected to be current.
+        reason:
+          type: string
+          description: "`skip` or `ended`."
+      required:
+      - type
+      - itemId
+      - reason
+      description: |-
+        Advance the queue past its current item (SYNC-144/145/146).
+
+        Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/moderator only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
+    PlaylistImportMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:import`.
+          const: playlist:import
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        previewId:
+          type: string
+          description: Preview id from `playlist:preview:result`.
+        entryIds:
+          type: array
+          items:
+            type: string
+          description: Entry ids to import, in request order.
+      required:
+      - type
+      - previewId
+      - entryIds
+      description: |-
+        Import preview entries into the playlist (T24).
+
+        Answers `playlist:import:result` on the sender's socket and fans out `room:snapshot`. Missing previews nack `preview_not_found`; cross-room or cross-caller use nacks `unauthorized`.
+    PlaylistItemDurationMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:item:duration`.
+          const: playlist:item:duration
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Item id the duration belongs to.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Duration in seconds (preferred wire name).
+        durationMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Duration in milliseconds (accepted alias).
+        duration:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Duration in seconds (accepted alias).
+      required:
+      - type
+      - itemId
+      description: "Player write-back: record the duration for an item."
+    PlaylistItemErrorMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:item:error`.
+          const: playlist:item:error
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Item id the error belongs to.
+        error:
+          type: string
+          description: Playback error message.
+      required:
+      - type
+      - itemId
+      - error
+      description: "Player write-back: record a playback error message for an item."
+    PlaylistItemTitleMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:item:title`.
+          const: playlist:item:title
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Item id to retitle.
+        title:
+          type: string
+          description: New display title.
+      required:
+      - type
+      - itemId
+      - title
+      description: "Player write-back: set an item's title."
+    PlaylistPreviewMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:preview`.
+          const: playlist:preview
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        url:
+          type: string
+          description: Playlist URL to enumerate.
+      required:
+      - type
+      - url
+      description: |-
+        SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
+
+        The record is stored under `playlist:preview:{previewId}` (TTL 900 s) and answered with `playlist:preview:result` on the sender's socket.
+    PlaylistRemoveMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:remove`.
+          const: playlist:remove
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Item id to remove.
+      required:
+      - type
+      - itemId
+      description: Remove an item by id, keeping `currentIndex` valid.
+    PlaylistRenameMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:rename`.
+          const: playlist:rename
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Item id to rename.
+        name:
+          type: string
+          description: New display name.
+      required:
+      - type
+      - itemId
+      - name
+      description: Rename an item by id (blank names rejected).
+    PlaylistReorderMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:reorder`.
+          const: playlist:reorder
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        from:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based position to move from.
+        to:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based position to move to.
+      required:
+      - type
+      - from
+      - to
+      description: Move the item at `from` to `to`, tracking the current item by id.
+    PlaylistRetryMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:retry`.
+          const: playlist:retry
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type: string
+          description: Item id to reset.
+      required:
+      - type
+      - itemId
+      description: Reset an item to `resolving` so the caller re-runs the resolver.
+    PlaylistSelectMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:select`.
+          const: playlist:select
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        index:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based playlist position.
+      required:
+      - type
+      - index
+      description: |-
+        Point `currentIndex` at `index` (bounds-checked).
+
+        Rejected since SYNC-144: the playlist is a queue and row clicks must never switch the playing item. The server answers `room:error` / `selection_locked`; use `playlist:advance` to move the playing item.
+    PresenceBatchBody:
+      type: object
+      properties:
+        roomId:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresenceEntry"
+      required:
+      - roomId
+      - entries
+      description: "`presence:batch` payload: one entry per participant."
+    PresenceBatchMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `presence:batch`.
+          const: presence:batch
+        roomId:
+          type: string
+          description: Room the batch belongs to.
+        payload:
+          $ref: "#/components/schemas/PresenceBatchBody"
+          description: "`{roomId, entries}` — one entry per participant."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        Per-user clock batch (~250 ms cadence, PLAN §2.3).
+
+        Entries carry per-user clocks plus `localPlayback` state once presence write-back lands; the ticker builds them from room participants.
+    PresenceEntry:
+      type: object
+      properties:
+        userId:
+          type: string
+        role:
+          type: string
+          description: "`owner`, `moderator` or `guest`."
+        username:
+          type:
+          - string
+          - "null"
+        connectedAt:
+          type: integer
+          format: int64
+        paused:
+          type: boolean
+        loading:
+          type: boolean
+        error:
+          type:
+          - string
+          - "null"
+          description: Client error text, or null when the viewer has none.
+        currentTimeMs:
+          type: number
+          format: double
+        updatedAt:
+          type: integer
+          format: int64
+          description: Server clock (ms) of the viewer's last presence update.
+      required:
+      - userId
+      - role
+      - connectedAt
+      - paused
+      - loading
+      - currentTimeMs
+      - updatedAt
+      description: "One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders."
+    PreviewResultMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:preview:result`.
+          const: playlist:preview:result
+        previewId:
+          type: string
+          description: Preview id to pass to `playlist:import`.
+        truncated:
+          type: boolean
+          description: True when enumeration was cut at the import cap.
+        entries:
+          type: array
+          items: {}
+          description: "`{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?}` entries."
+      required:
+      - type
+      - previewId
+      - truncated
+      - entries
+      description: |-
+        Stored preview enumeration for one `playlist:preview` (T23).
+
+        Answers the sender's socket only. Entries render without the stored URL; `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`.
+    RoomControlMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:control`.
+          const: room:control
+        roomId:
+          type: string
+          description: Room the event belongs to.
+        payload:
+          description: Revision-scoped room state (shape varies by emitter, see above).
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        Room structure-change notice (PLAN §2.3).
+
+        Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, currentIndex, playback, structuralRevision}`; the playback-mutation shape carries `{generation, playback, currentIndex, updatedAt, serverWallNowMs}`.
+    RoomDefaultRoleSetMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:default-role:set`.
+          const: room:default-role:set
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        role:
+          $ref: "#/components/schemas/RoomRole"
+          description: Default role for newly joined users (`moderator` or `guest`).
+      required:
+      - type
+      - role
+      description: |-
+        Owner-only default-role set (§2.4).
+
+        `owner` is rejected as a default; success fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
+    RoomDeleteMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:delete`.
+          const: room:delete
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        confirm:
+          type:
+          - string
+          - "null"
+          description: Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.
+      required:
+      - type
+      description: |-
+        Owner-only room deletion over WS (T25, §2.10).
+
+        The caller proves ownership from the last `room:join`; success fans out `room:deleted` and the transport closes member sockets.
+    RoomDeletedMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:deleted`.
+          const: room:deleted
+        roomId:
+          type: string
+          description: Deleted room id.
+        payload:
+          description: "`{roomId}` echo."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        The room is gone (T25).
+
+        Fanned out to every socket in the room; the transport then closes member sockets, so clients display this and stop sending.
+    RoomDisplayNameSetMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:display-name:set`.
+          const: room:display-name:set
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        displayName:
+          type:
+          - string
+          - "null"
+          description: New display name; absent, null, or blank clears back to the slug.
+      required:
+      - type
+      description: |-
+        Room display-name set (SYNC-150). Owner or moderator.
+
+        The trimmed `displayName` becomes the room's display name (header and My rooms); an absent, null, or blank value clears back to the slug. Names longer than 64 characters or containing control characters are rejected with `room:error` / `invalid_payload`. Success persists and fans out `room:snapshot` (which carries `displayName`, null when unset) plus `room:admission:changed`. The slug stays the room id, the URL, and the telemetry key; the name never reaches telemetry or logs.
+    RoomErrorMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:error`.
+          const: room:error
+        payload:
+          description: "`{code, message?, retryAfterMs?, roomId?}`."
+      required:
+      - type
+      - payload
+      description: |-
+        Server-to-client room error (PLAN §2.3).
+
+        Codes include `invalid_payload`, `unauthorized`, `rate_limited`, `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`, `confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`, `playlist_limit`, `ssrf_blocked`, `resolve_failed`, `cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on `rate_limited` only.
+    RoomJoinMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:join`.
+          const: room:join
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room slug being joined (or claimed); blank means create with a slug.
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous identity handle; absent for session-cookie users.
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous identity secret (server stores only a hash).
+        joinPassword:
+          type:
+          - string
+          - "null"
+          description: Room join password, when the room has one.
+        username:
+          type:
+          - string
+          - "null"
+          description: Display name for anonymous users.
+        avatarStyle:
+          type:
+          - string
+          - "null"
+          description: Avatar style key.
+        sessionKind:
+          $ref: "#/components/schemas/SessionKind"
+          description: Surface joining.
+          default: room
+        initialMediaUrl:
+          type:
+          - string
+          - "null"
+          description: Seed media URL for new rooms (stripped after join).
+      required:
+      - type
+      description: |-
+        Client-to-server room join / room creation request (PLAN §2.3).
+
+        A new `roomId` performs room creation (§2.8). Anonymous sockets send `userId` + `userSecret`; logged-in session-cookie users omit both.
+    RoomJoinRejectedMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:join:rejected`.
+          const: room:join:rejected
+        payload:
+          description: "`{reason, roomId}` — `roomId` is null when no room was resolved."
+      required:
+      - type
+      - payload
+      description: |-
+        Join rejection (PLAN §2.3 plus the §2.8 addition).
+
+        Reasons: `password_required`, `invalid_password`, `create_forbidden`, `slug_taken`, `slug_invalid`, `custom_slug_requires_login`, `rate_limited`, `identity_mismatch`.
+    RoomPasswordClearMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:password:clear`.
+          const: room:password:clear
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+      required:
+      - type
+      description: |-
+        Owner-only join-password clear (§2.4).
+
+        Success persists and fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
+    RoomPasswordSetMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:password:set`.
+          const: room:password:set
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        password:
+          type: string
+          description: New join password; empty is rejected with `invalid_payload`.
+      required:
+      - type
+      - password
+      description: |-
+        Owner-only join-password set (§2.4).
+
+        Success persists the hash and fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
+    RoomRole:
+      type: string
+      enum:
+      - owner
+      - moderator
+      - guest
+      description: Room role gating mutations (PLAN §2.4).
+    RoomSlugSetMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:slug:set`.
+          const: room:slug:set
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        slug:
+          type: string
+          description: New custom slug for the room.
+      required:
+      - type
+      - slug
+      description: |-
+        Room slug upgrade (SYNC-161). Only the signed-in room owner.
+
+        The trimmed `slug` is validated with the custom-slug rules and must be free (case-insensitive); a taken slug nacks `room:error` / `slug_taken` with nothing changed, an invalid one `slug_invalid`. Anonymous owners and non-owners nack `unauthorized`. Success moves the room to the new slug, marks it permanent (the old slug stops resolving), and fans out `room:snapshot` (carrying the new `roomId`) plus `room:admission:changed`.
+    RoomSnapshotMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:snapshot`.
+          const: room:snapshot
+        roomId:
+          type: string
+          description: Room the snapshot belongs to.
+        payload:
+          description: "Full room projection: playlist, playback, participants, action log."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        Room structure snapshot (PLAN §2.3).
+
+        The payload carries the public security view (never hash/salt) and the action log newest-first. Emitted on join and after every mutation.
+    RoomStateMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:state`.
+          const: room:state
+        roomId:
+          type: string
+          description: Room the snapshot belongs to.
+        payload:
+          description: Full room projection, same shape as `room:snapshot`.
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        Legacy alias of the snapshot with the same payload.
+
+        New code emits `room:snapshot`; kept because the old client accepted both names.
+    RoomYoutubeIframeSetMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:youtube-iframe:set`.
+          const: room:youtube-iframe:set
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        enabled:
+          type:
+          - boolean
+          - "null"
+          description: Pin the room on/off, or clear back to the server default when null.
+      required:
+      - type
+      description: |-
+        YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.
+
+        `true`/`false` pins the room to the IFrame player or the proxy/HLS path; `null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT` server setting. Success persists and fans out `room:snapshot` (which carries the effective value) plus `room:admission:changed`.
+    SeekPreviewMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `seek:preview`.
+          const: seek:preview
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        targetMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Probe target in ms.
+        active:
+          type:
+          - boolean
+          - "null"
+          description: "`true` sets the preview, `false` clears it."
+      required:
+      - type
+      description: |-
+        Live seek indicator while the seek bar is dragged (`targetMs` plus `active`; `active: false` clears the preview).
+
+        Sets `playback.seekPreview` (never moves the anchor) and fans out `room:control`. `targetMs` is required when `active` is true and must be finite in `0..=1 day`.
+    SessionCapabilitiesMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `session:capabilities`.
+          const: session:capabilities
+        roomId:
+          type: string
+          description: Room the capabilities belong to.
+        payload:
+          description: "`{roomId, userId, role, canMutate, viewerToken?}`."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        Per-user capabilities for the joined user.
+
+        Minted on join (with `viewerToken` for local-file rooms) and re-minted on `viewer:remint`. `canMutate` is false for guests.
+    SessionClockMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `session:clock`.
+          const: session:clock
+        payload:
+          description: "`{serverNowMs, rttMs}`."
+      required:
+      - type
+      - payload
+      description: |-
+        Server clock report (heartbeat).
+
+        One per client pong, carrying `serverNowMs` and `rttMs`; the client applies the NTP-style correction. Never carries `requestId`.
+    SessionKind:
+      type: string
+      enum:
+      - room
+      - player
+      - control
+      - embed
+      default: room
+      description: Which surface a socket joined as (PLAN §2.3 `room:join`).
+    ViewerMediaPreferencesMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `viewer:media:preferences`.
+          const: viewer:media:preferences
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        itemId:
+          type:
+          - string
+          - "null"
+          description: Playlist item the choice applies to; must exist in the playlist.
+        streamId:
+          type:
+          - string
+          - "null"
+          description: Rendition choice; `null` clears it.
+        textTrackId:
+          type:
+          - string
+          - "null"
+          description: Caption-track choice (`null` disables captions explicitly).
+      required:
+      - type
+      description: |-
+        Per-viewer per-item media choice (`itemId` plus `streamId` and/or `textTrackId`; `null` clears that key).
+
+        `itemId` must exist in the playlist or the message nacks `invalid_payload`. At most 50 items per viewer (oldest evicted). Stored privately on the sender's entry: success answers nothing and fans out nothing.
+    ViewerRemintMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `viewer:remint`.
+          const: viewer:remint
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+      required:
+      - type
+      description: |-
+        Range-route capability rotation (L01).
+
+        Answers `session:capabilities` + `viewerToken` on the sender's socket.
+    WebrtcSignalLegacyMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `webrtc:signal`.
+          const: webrtc:signal
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Room id; falls back to the socket's joined room when absent.
+        localMediaId:
+          type: string
+          description: Media the P2P session bootstraps.
+        targetUserId:
+          type: string
+          description: Receiving participant (must be in the same room).
+        signal:
+          description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
+      required:
+      - type
+      - localMediaId
+      - targetUserId
+      - signal
+      description: |-
+        P2P WebRTC signal, legacy bare name (L02, C2S only).
+
+        Accepted like the canonical name; the S2C echo always uses the canonical `local-media:webrtc:signal` name.

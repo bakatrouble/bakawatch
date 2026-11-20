@@ -4,12 +4,12 @@
 //! Success answers nothing directly — the sender learns the new state through
 //! the fanned-out `room:control`, like every other member.
 
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Loop scope mode. Wire strings match the old app's `loopModeSchema`.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+/// @openapi
 pub enum LoopMode {
     /// No looping.
     Off,
@@ -20,8 +20,12 @@ pub enum LoopMode {
 }
 
 /// Unpause / start playback (T11). `currentTimeMs` is advisory only.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playback:play"
 pub struct PlaybackPlayMessage {
     /// Message name, fixed to `playback:play`.
     #[serde(rename = "type")]
@@ -41,8 +45,12 @@ pub struct PlaybackPlayMessage {
 }
 
 /// Pause playback (T11). `currentTimeMs` is advisory only.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playback:pause"
 pub struct PlaybackPauseMessage {
     /// Message name, fixed to `playback:pause`.
     #[serde(rename = "type")]
@@ -62,8 +70,12 @@ pub struct PlaybackPauseMessage {
 }
 
 /// Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playback:seek"
 pub struct PlaybackSeekMessage {
     /// Message name, fixed to `playback:seek`.
     #[serde(rename = "type")]
@@ -87,8 +99,12 @@ pub struct PlaybackSeekMessage {
 }
 
 /// Change the playback rate (T11). Out-of-range rates are rejected.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playback:rate"
 pub struct PlaybackRateMessage {
     /// Message name, fixed to `playback:rate`.
     #[serde(rename = "type")]
@@ -107,8 +123,12 @@ pub struct PlaybackRateMessage {
 }
 
 /// Set the video (single-item) loop mode (T11).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playback:loop:video"
 pub struct PlaybackLoopVideoMessage {
     /// Message name, fixed to `playback:loop:video`.
     #[serde(rename = "type")]
@@ -127,8 +147,12 @@ pub struct PlaybackLoopVideoMessage {
 }
 
 /// Set the playlist loop mode (T11).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playback:loop:playlist"
 pub struct PlaybackLoopPlaylistMessage {
     /// Message name, fixed to `playback:loop:playlist`.
     #[serde(rename = "type")]

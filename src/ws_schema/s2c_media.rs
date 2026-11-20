@@ -1,15 +1,18 @@
 //! Flat S2C media events: preview/import results, relay reads, ABR replies,
 //! and the forwarded P2P signal.
 
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Stored preview enumeration for one `playlist:preview` (T23).
 ///
 /// Answers the sender's socket only. Entries render without the stored URL;
 /// `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:preview:result"
 pub struct PreviewResultMessage {
     /// Message name, fixed to `playlist:preview:result`.
     #[serde(rename = "type")]
@@ -27,8 +30,12 @@ pub struct PreviewResultMessage {
 ///
 /// Answers the sender's socket only; `added` items carry `{entryId, itemId}`,
 /// skipped/failed entries carry `{entryId, reason}`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:import:result"
 pub struct ImportResultMessage {
     /// Message name, fixed to `playlist:import:result`.
     #[serde(rename = "type")]
@@ -45,8 +52,12 @@ pub struct ImportResultMessage {
 ///
 /// `targetUserId` addresses the owner's socket; other members ignore it.
 /// Fully flat: no nested `payload` object.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:read"
 pub struct LocalMediaReadMessage {
     /// Message name, fixed to `local-media:read`.
     #[serde(rename = "type")]
@@ -69,8 +80,12 @@ pub struct LocalMediaReadMessage {
 ///
 /// Sent to the publishing provider after the record is stored; the room
 /// learns the new renditions through `room:snapshot` instead.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:ready"
 pub struct LocalMediaReadyReplyMessage {
     /// Message name, fixed to `local-media:ready`.
     #[serde(rename = "type")]
@@ -86,8 +101,12 @@ pub struct LocalMediaReadyReplyMessage {
 /// Rebuilt from the validated C2S fields with the sender as `fromUserId`;
 /// unknown C2S fields are stripped. Delivered to the target user's sockets
 /// only — never fanned out to the room.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:webrtc:signal"
 pub struct LocalMediaSignalReceiveMessage {
     /// Message name, fixed to `local-media:webrtc:signal`.
     #[serde(rename = "type")]

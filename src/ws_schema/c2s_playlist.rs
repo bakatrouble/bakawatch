@@ -4,12 +4,15 @@
 //! preview answers `playlist:preview:result` and import answers
 //! `playlist:import:result` on the sender's socket only.
 
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Add a remote URL as a `resolving` item (T12 + T19 resolver).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:add:url"
 pub struct PlaylistAddUrlMessage {
     /// Message name, fixed to `playlist:add:url`.
     #[serde(rename = "type")]
@@ -34,8 +37,12 @@ pub struct PlaylistAddUrlMessage {
 ///
 /// The item stays `resolving` until the provider publishes
 /// `local-media:ready` for the same `localMediaId`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:add:local"
 pub struct PlaylistAddLocalMessage {
     /// Message name, fixed to `playlist:add:local`.
     #[serde(rename = "type")]
@@ -67,8 +74,12 @@ pub struct PlaylistAddLocalMessage {
 /// Rejected since SYNC-144: the playlist is a queue and row clicks must
 /// never switch the playing item. The server answers `room:error` /
 /// `selection_locked`; use `playlist:advance` to move the playing item.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:select"
 pub struct PlaylistSelectMessage {
     /// Message name, fixed to `playlist:select`.
     #[serde(rename = "type")]
@@ -92,8 +103,12 @@ pub struct PlaylistSelectMessage {
 /// stale reports are no-ops); the last item is never removed. `reason` is
 /// `skip` (the skip button, owner/moderator only) or `ended` (a viewer's
 /// end-of-media report, accepted from any joined member and deduped by id).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:advance"
 pub struct PlaylistAdvanceMessage {
     /// Message name, fixed to `playlist:advance`.
     #[serde(rename = "type")]
@@ -114,8 +129,12 @@ pub struct PlaylistAdvanceMessage {
 }
 
 /// Move the item at `from` to `to`, tracking the current item by id.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:reorder"
 pub struct PlaylistReorderMessage {
     /// Message name, fixed to `playlist:reorder`.
     #[serde(rename = "type")]
@@ -136,8 +155,12 @@ pub struct PlaylistReorderMessage {
 }
 
 /// Rename an item by id (blank names rejected).
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:rename"
 pub struct PlaylistRenameMessage {
     /// Message name, fixed to `playlist:rename`.
     #[serde(rename = "type")]
@@ -158,8 +181,12 @@ pub struct PlaylistRenameMessage {
 }
 
 /// Remove an item by id, keeping `currentIndex` valid.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:remove"
 pub struct PlaylistRemoveMessage {
     /// Message name, fixed to `playlist:remove`.
     #[serde(rename = "type")]
@@ -178,8 +205,12 @@ pub struct PlaylistRemoveMessage {
 }
 
 /// Reset an item to `resolving` so the caller re-runs the resolver.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:retry"
 pub struct PlaylistRetryMessage {
     /// Message name, fixed to `playlist:retry`.
     #[serde(rename = "type")]
@@ -198,8 +229,12 @@ pub struct PlaylistRetryMessage {
 }
 
 /// Player write-back: record a playback error message for an item.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:item:error"
 pub struct PlaylistItemErrorMessage {
     /// Message name, fixed to `playlist:item:error`.
     #[serde(rename = "type")]
@@ -220,8 +255,12 @@ pub struct PlaylistItemErrorMessage {
 }
 
 /// Player write-back: record the duration for an item.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:item:duration"
 pub struct PlaylistItemDurationMessage {
     /// Message name, fixed to `playlist:item:duration`.
     #[serde(rename = "type")]
@@ -249,8 +288,12 @@ pub struct PlaylistItemDurationMessage {
 }
 
 /// Player write-back: set an item's title.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:item:title"
 pub struct PlaylistItemTitleMessage {
     /// Message name, fixed to `playlist:item:title`.
     #[serde(rename = "type")]
@@ -274,8 +317,12 @@ pub struct PlaylistItemTitleMessage {
 ///
 /// The record is stored under `playlist:preview:{previewId}` (TTL 900 s) and
 /// answered with `playlist:preview:result` on the sender's socket.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:preview"
 pub struct PlaylistPreviewMessage {
     /// Message name, fixed to `playlist:preview`.
     #[serde(rename = "type")]
@@ -298,8 +345,12 @@ pub struct PlaylistPreviewMessage {
 /// Answers `playlist:import:result` on the sender's socket and fans out
 /// `room:snapshot`. Missing previews nack `preview_not_found`; cross-room or
 /// cross-caller use nacks `unauthorized`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "playlist:import"
 pub struct PlaylistImportMessage {
     /// Message name, fixed to `playlist:import`.
     #[serde(rename = "type")]

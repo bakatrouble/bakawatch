@@ -13,7 +13,7 @@
         toRoomPlayback,
         toRoomRole,
     } from '../player/sync';
-    import type { RoomRole } from '../realtime/generated/client';
+    import type { RoomRole } from '../realtime/wire-types';
     import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
     import { logRoomJoin, logSnapshotReceived } from '../telemetry/events';
 
