@@ -45,8 +45,12 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
         return hours * 3600 + minutes * 60 + seconds;
     }
 
+    // Decodes entities only. An HTML document parse would drop leading spaces of each piece; a
+    // textarea (RCDATA) keeps them.
     function decode(text: string): string {
-        return new DOMParser().parseFromString(text, 'text/html').documentElement.textContent ?? '';
+        const holder = document.createElement('textarea');
+        holder.innerHTML = text;
+        return holder.value;
     }
 
     // Splits a cue payload into text pieces, each with the time it starts at. The text before
