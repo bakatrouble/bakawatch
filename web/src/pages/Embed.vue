@@ -1,274 +1,275 @@
 <script setup lang="ts">
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-  import { useRoute } from 'vue-router'
-  import type { RoomRole } from '../api/ws-types'
-  import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
-  import RoomPlayer from '../components/player/RoomPlayer.vue'
-  import MediaUnsupportedView from '../components/playlist/MediaUnsupportedView.vue'
-  import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue'
-  import { useSession } from '../composables/useSession'
-  import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
-  import {
-    decideSyncAction,
-    type RoomPlayback,
-    readCurrentIndex,
-    toRoomPlayback,
-    toRoomRole,
-  } from '../player/sync'
-  import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
-  import {
-    logRoomJoin,
-    logSnapshotReceived,
-    logSyncDecision,
-    logSyncSkipped,
-  } from '../telemetry/events'
+    import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { useRoute } from 'vue-router';
+    import type { RoomRole } from '../api/ws-types';
+    import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
+    import RoomPlayer from '../components/player/RoomPlayer.vue';
+    import MediaUnsupportedView from '../components/playlist/MediaUnsupportedView.vue';
+    import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue';
+    import { useSession } from '../composables/useSession';
+    import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
+    import {
+        decideSyncAction,
+        type RoomPlayback,
+        readCurrentIndex,
+        toRoomPlayback,
+        toRoomRole,
+    } from '../player/sync';
+    import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
+    import {
+        logRoomJoin,
+        logSnapshotReceived,
+        logSyncDecision,
+        logSyncSkipped,
+    } from '../telemetry/events';
 
-  interface EmbedItem {
-    id: string
-    name: string
-    playableUrl?: string
-    sourceUrl?: string
-  }
-
-  const route = useRoute()
-  const { fetchMe } = useSession()
-  const socket = new RoomSocket()
-
-  const error = ref('')
-  const connected = ref(false)
-  const mediaUnsupported = ref(false)
-  // Join-password gate (PLAN §2.4, G10): set when room:join is rejected
-  // with password_required / invalid_password; submit resends room:join
-  // with joinPassword through socket.retryJoin (same identity).
-  const needsPassword = ref(false)
-  const passwordInvalid = ref(false)
-  const items = ref<EmbedItem[] | null>(null)
-  const currentIndex = ref(0)
-  const playback = ref<RoomPlayback | null>(null)
-  const role = ref<RoomRole | null>(null)
-  const selfUid = ref<string | null>(null)
-  const playerRef = ref<RoomPlayerApi | null>(null)
-  let joinLogged = false
-
-  const roomId = computed(() =>
-    Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
-  )
-
-  const seedMediaUrl = computed(() => {
-    const raw = route.query.media
-    return typeof raw === 'string' && raw !== '' ? raw : null
-  })
-
-  const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator')
-
-  const currentItem = computed<EmbedItem | null>(() => {
-    const list = items.value
-    if (!list || list.length === 0) {
-      return null
+    interface EmbedItem {
+        id: string;
+        name: string;
+        playableUrl?: string;
+        sourceUrl?: string;
     }
-    return list[Math.min(currentIndex.value, list.length - 1)] ?? null
-  })
 
-  const currentSrc = computed(() => {
-    const item = currentItem.value
-    if (!item) {
-      return ''
+    const route = useRoute();
+    const { fetchMe } = useSession();
+    const socket = new RoomSocket();
+
+    const error = ref('');
+    const connected = ref(false);
+    const mediaUnsupported = ref(false);
+    // Join-password gate (PLAN §2.4, G10): set when room:join is rejected
+    // with password_required / invalid_password; submit resends room:join
+    // with joinPassword through socket.retryJoin (same identity).
+    const needsPassword = ref(false);
+    const passwordInvalid = ref(false);
+    const items = ref<EmbedItem[] | null>(null);
+    const currentIndex = ref(0);
+    const playback = ref<RoomPlayback | null>(null);
+    const role = ref<RoomRole | null>(null);
+    const selfUid = ref<string | null>(null);
+    const playerRef = ref<RoomPlayerApi | null>(null);
+    let joinLogged = false;
+
+    const roomId = computed(() =>
+        Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
+    );
+
+    const seedMediaUrl = computed(() => {
+        const raw = route.query.media;
+        return typeof raw === 'string' && raw !== '' ? raw : null;
+    });
+
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+
+    const currentItem = computed<EmbedItem | null>(() => {
+        const list = items.value;
+        if (!list || list.length === 0) {
+            return null;
+        }
+        return list[Math.min(currentIndex.value, list.length - 1)] ?? null;
+    });
+
+    const currentSrc = computed(() => {
+        const item = currentItem.value;
+        if (!item) {
+            return '';
+        }
+        const url = item.playableUrl ?? item.sourceUrl;
+        return typeof url === 'string' ? url : '';
+    });
+
+    const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
+    const roomRate = computed(() => playback.value?.playbackRate ?? 1);
+
+    function applyControlToPlayer(): void {
+        const target = playerRef.value;
+        const roomState = playback.value;
+        if (!target || !roomState) {
+            logSyncSkipped(!target ? 'no-player' : 'no-room-state', roomId.value);
+            return;
+        }
+        const local = target.getLocalState();
+        if (!local) {
+            logSyncSkipped('no-local-state', roomId.value);
+            return;
+        }
+        const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs());
+        logSyncDecision(decision, roomId.value);
+        if (decision.actions.length > 0) {
+            target.applyActions(decision.actions);
+        }
     }
-    const url = item.playableUrl ?? item.sourceUrl
-    return typeof url === 'string' ? url : ''
-  })
 
-  const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value))
-  const roomRate = computed(() => playback.value?.playbackRate ?? 1)
-
-  function applyControlToPlayer(): void {
-    const target = playerRef.value
-    const roomState = playback.value
-    if (!target || !roomState) {
-      logSyncSkipped(!target ? 'no-player' : 'no-room-state', roomId.value)
-      return
+    function onSnapshot(message: WireMessage): void {
+        needsPassword.value = false;
+        passwordInvalid.value = false;
+        error.value = '';
+        const raw = message.playlist;
+        items.value = Array.isArray(raw) ? (raw as EmbedItem[]) : [];
+        const index = readCurrentIndex(message);
+        if (index !== null && items.value.length > 0 && index < items.value.length) {
+            currentIndex.value = index;
+        } else if (currentIndex.value >= items.value.length && items.value.length > 0) {
+            currentIndex.value = 0;
+        }
+        logSnapshotReceived(undefined, items.value.length, roomId.value);
+        if (!joinLogged) {
+            joinLogged = true;
+            logRoomJoin('accepted', undefined, roomId.value);
+        }
+        void nextTick().then(() => applyControlToPlayer());
     }
-    const local = target.getLocalState()
-    if (!local) {
-      logSyncSkipped('no-local-state', roomId.value)
-      return
+
+    function onControl(message: WireMessage): void {
+        const parsed = toRoomPlayback(message);
+        if (!parsed) {
+            return;
+        }
+        playback.value = parsed;
+        const list = items.value ?? [];
+        const byId =
+            parsed.itemId !== null ? list.findIndex((item) => item.id === parsed.itemId) : -1;
+        if (parsed.currentIndex !== null && parsed.currentIndex < list.length) {
+            currentIndex.value = parsed.currentIndex;
+        } else if (byId >= 0) {
+            currentIndex.value = byId;
+        }
+        applyControlToPlayer();
     }
-    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
-    logSyncDecision(decision, roomId.value)
-    if (decision.actions.length > 0) {
-      target.applyActions(decision.actions)
+
+    function onCapabilities(message: WireMessage): void {
+        role.value = toRoomRole(message);
     }
-  }
 
-  function onSnapshot(message: WireMessage): void {
-    needsPassword.value = false
-    passwordInvalid.value = false
-    error.value = ''
-    const raw = message.playlist
-    items.value = Array.isArray(raw) ? (raw as EmbedItem[]) : []
-    const index = readCurrentIndex(message)
-    if (index !== null && items.value.length > 0 && index < items.value.length) {
-      currentIndex.value = index
-    } else if (currentIndex.value >= items.value.length && items.value.length > 0) {
-      currentIndex.value = 0
+    function onClock(message: WireMessage): void {
+        const stamp = message.serverNowMs;
+        if (typeof stamp === 'number') {
+            observeServerNowMs(stamp);
+        }
     }
-    logSnapshotReceived(undefined, items.value.length, roomId.value)
-    if (!joinLogged) {
-      joinLogged = true
-      logRoomJoin('accepted', undefined, roomId.value)
+
+    function onRoomError(message: WireMessage): void {
+        const detail = message.message;
+        error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.';
     }
-    void nextTick().then(() => applyControlToPlayer())
-  }
 
-  function onControl(message: WireMessage): void {
-    const parsed = toRoomPlayback(message)
-    if (!parsed) {
-      return
+    function onJoinRejected(message: WireMessage): void {
+        const marker = message.reason ?? message.code;
+        const reason = typeof marker === 'string' ? marker : '';
+        if (reason === 'media_unsupported' || reason === 'media_url_unsupported') {
+            mediaUnsupported.value = true;
+            logRoomJoin('rejected', reason, roomId.value);
+            return;
+        }
+        if (reason === 'password_required' || reason === 'invalid_password') {
+            needsPassword.value = true;
+            passwordInvalid.value = reason === 'invalid_password';
+            error.value = '';
+            logRoomJoin(reason, undefined, roomId.value);
+            return;
+        }
+        logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value);
+        onRoomError(message);
     }
-    playback.value = parsed
-    const list = items.value ?? []
-    const byId = parsed.itemId !== null ? list.findIndex((item) => item.id === parsed.itemId) : -1
-    if (parsed.currentIndex !== null && parsed.currentIndex < list.length) {
-      currentIndex.value = parsed.currentIndex
-    } else if (byId >= 0) {
-      currentIndex.value = byId
+
+    function onPasswordSubmit(password: string): void {
+        error.value = '';
+        socket.retryJoin(password);
     }
-    applyControlToPlayer()
-  }
 
-  function onCapabilities(message: WireMessage): void {
-    role.value = toRoomRole(message)
-  }
-
-  function onClock(message: WireMessage): void {
-    const stamp = message.serverNowMs
-    if (typeof stamp === 'number') {
-      observeServerNowMs(stamp)
+    function sendPlayback(
+        type: 'playback:play' | 'playback:pause' | 'playback:seek',
+        positionMs?: number,
+    ): void {
+        if (!canMutate.value) {
+            return;
+        }
+        socket.send({
+            type,
+            roomId: roomId.value,
+            ...(positionMs !== undefined
+                ? { [type === 'playback:seek' ? 'targetMs' : 'currentTimeMs']: positionMs }
+                : {}),
+        });
     }
-  }
 
-  function onRoomError(message: WireMessage): void {
-    const detail = message.message
-    error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.'
-  }
-
-  function onJoinRejected(message: WireMessage): void {
-    const marker = message.reason ?? message.code
-    const reason = typeof marker === 'string' ? marker : ''
-    if (reason === 'media_unsupported' || reason === 'media_url_unsupported') {
-      mediaUnsupported.value = true
-      logRoomJoin('rejected', reason, roomId.value)
-      return
+    function onPlayerReady(): void {
+        applyControlToPlayer();
     }
-    if (reason === 'password_required' || reason === 'invalid_password') {
-      needsPassword.value = true
-      passwordInvalid.value = reason === 'invalid_password'
-      error.value = ''
-      logRoomJoin(reason, undefined, roomId.value)
-      return
-    }
-    logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value)
-    onRoomError(message)
-  }
 
-  function onPasswordSubmit(password: string): void {
-    error.value = ''
-    socket.retryJoin(password)
-  }
+    watch(currentSrc, async () => {
+        await nextTick();
+        applyControlToPlayer();
+    });
 
-  function sendPlayback(
-    type: 'playback:play' | 'playback:pause' | 'playback:seek',
-    positionMs?: number,
-  ): void {
-    if (!canMutate.value) {
-      return
-    }
-    socket.send({
-      type,
-      roomId: roomId.value,
-      ...(positionMs !== undefined
-        ? { [type === 'playback:seek' ? 'targetMs' : 'currentTimeMs']: positionMs }
-        : {}),
-    })
-  }
+    onMounted(() => {
+        socket.onStatusChange = (status) => {
+            connected.value = status === 'open';
+        };
+        socket.on('room:snapshot', onSnapshot);
+        socket.on('room:control', onControl);
+        socket.on('session:capabilities', onCapabilities);
+        socket.on('session:clock', onClock);
+        socket.on('room:error', onRoomError);
+        socket.on('room:join:rejected', onJoinRejected);
+        void (async () => {
+            const me = await fetchMe();
+            const seed = seedMediaUrl.value ? { initialMediaUrl: seedMediaUrl.value } : {};
+            if (me.userId === null) {
+                const identity = ensureAnonymousIdentity();
+                selfUid.value = identity.uid;
+                socket.connect({
+                    roomId: roomId.value,
+                    userId: identity.uid,
+                    userSecret: identity.secret,
+                    sessionKind: 'embed',
+                    ...seed,
+                });
+            } else {
+                selfUid.value = me.userId;
+                socket.connect({ roomId: roomId.value, sessionKind: 'embed', ...seed });
+            }
+        })();
+    });
 
-  function onPlayerReady(): void {
-    applyControlToPlayer()
-  }
-
-  watch(currentSrc, async () => {
-    await nextTick()
-    applyControlToPlayer()
-  })
-
-  onMounted(() => {
-    socket.onStatusChange = (status) => {
-      connected.value = status === 'open'
-    }
-    socket.on('room:snapshot', onSnapshot)
-    socket.on('room:control', onControl)
-    socket.on('session:capabilities', onCapabilities)
-    socket.on('session:clock', onClock)
-    socket.on('room:error', onRoomError)
-    socket.on('room:join:rejected', onJoinRejected)
-    void (async () => {
-      const me = await fetchMe()
-      const seed = seedMediaUrl.value ? { initialMediaUrl: seedMediaUrl.value } : {}
-      if (me.userId === null) {
-        const identity = ensureAnonymousIdentity()
-        selfUid.value = identity.uid
-        socket.connect({
-          roomId: roomId.value,
-          userId: identity.uid,
-          userSecret: identity.secret,
-          sessionKind: 'embed',
-          ...seed,
-        })
-      } else {
-        selfUid.value = me.userId
-        socket.connect({ roomId: roomId.value, sessionKind: 'embed', ...seed })
-      }
-    })()
-  })
-
-  onBeforeUnmount(() => {
-    socket.close()
-  })
+    onBeforeUnmount(() => {
+        socket.close();
+    });
 </script>
 
 <template>
-  <media-unsupported-view v-if="mediaUnsupported" :room-id="roomId" :media-url="seedMediaUrl" />
-  <main v-else class="flex min-h-screen flex-col bg-background">
-    <join-password-prompt
-      v-if="needsPassword"
-      :invalid="passwordInvalid"
-      @submit="onPasswordSubmit"
-    />
-    <p v-else-if="error !== ''" class="p-2 text-center text-sm text-red-400">{{ error }}</p>
-    <p
-      v-if="!connected && error === '' && !needsPassword"
-      class="p-2 text-center text-sm text-muted-foreground"
-    >
-      Connecting to room…
-    </p>
-    <room-player
-      v-if="currentSrc !== ''"
-      ref="playerRef"
-      class="flex-1"
-      :src="currentSrc"
-      :use-hls="isHls"
-      :playback-rate="roomRate"
-      :room-id="roomId"
-      @ready="onPlayerReady"
-      @local-play="sendPlayback('playback:play')"
-      @local-pause="sendPlayback('playback:pause')"
-      @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
-    />
-    <div
-      v-else-if="connected"
-      class="flex flex-1 items-center justify-center text-sm text-muted-foreground"
-    >
-      Nothing queued yet.
-    </div>
-  </main>
+    <media-unsupported-view v-if="mediaUnsupported" :room-id="roomId" :media-url="seedMediaUrl" />
+    <main v-else class="flex min-h-screen flex-col bg-background">
+        <join-password-prompt
+            v-if="needsPassword"
+            :invalid="passwordInvalid"
+            @submit="onPasswordSubmit"
+        />
+        <p v-else-if="error !== ''" class="p-2 text-center text-sm text-red-400">{{ error }}</p>
+        <p
+            v-if="!connected && error === '' && !needsPassword"
+            class="p-2 text-center text-sm text-muted-foreground"
+        >
+            Connecting to room…
+        </p>
+        <room-player
+            v-if="currentSrc !== ''"
+            ref="playerRef"
+            class="flex-1"
+            :src="currentSrc"
+            :use-hls="isHls"
+            :playback-rate="roomRate"
+            :room-id="roomId"
+            @ready="onPlayerReady"
+            @local-play="sendPlayback('playback:play')"
+            @local-pause="sendPlayback('playback:pause')"
+            @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
+        />
+        <div
+            v-else-if="connected"
+            class="flex flex-1 items-center justify-center text-sm text-muted-foreground"
+        >
+            Nothing queued yet.
+        </div>
+    </main>
 </template>

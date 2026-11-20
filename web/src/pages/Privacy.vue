@@ -2,7 +2,7 @@
 </script>
 
 <template>
-  <main>
-    <h1>Privacy</h1>
-  </main>
+    <main>
+        <h1>Privacy</h1>
+    </main>
 </template>

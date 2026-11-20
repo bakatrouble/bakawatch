@@ -1,421 +1,429 @@
 // Room video player: Video.js v10 wrapper for HLS/progressive, // IFrame player for YouTube items.
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
-  import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
-  import type { CaptionChoice, StreamChoice } from '../../player/media-choices'
-  import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog'
-  import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync'
-  import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync'
-  import { extractYouTubeVideoId } from '../../player/youtube'
-  import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events'
-  import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue'
-  import VideoJsPlayer from './video/VideoJsPlayer.vue'
-  import YoutubeIframePlayer from './YoutubeIframePlayer.vue'
+    import { computed, onUnmounted, ref, useTemplateRef } from 'vue';
+    import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
+    import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
+    import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
+    import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
+    import { extractYouTubeVideoId } from '../../player/youtube';
+    import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events';
+    import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
+    import VideoJsPlayer from './video/VideoJsPlayer.vue';
+    import YoutubeIframePlayer from './YoutubeIframePlayer.vue';
 
-  export interface RoomPlayerApi {
-    applyActions: (actions: SyncAction[]) => void
-    getLocalState: () => LocalPlayback | null
-    getPresenceState: () => PresenceSnapshot | null
-    getMediaElement: () => HTMLVideoElement | null
-  }
-
-  const props = withDefaults(
-    defineProps<{
-      src: string
-      useHls: boolean
-      playbackRate: number
-      remoteSeeker?: string | null
-      youtubeIframe?: boolean
-      sourceUrl?: string
-      // Viewer media choices (SYNC-96); each control-bar picker hides when
-      // its list is empty.
-      streams?: StreamChoice[]
-      captions?: CaptionChoice[]
-      streamId?: string | null
-      captionId?: string | null
-      // MIME type for extensionless local sources; null keeps old behavior.
-      mimeType?: string | null
-      // Queue advance (SYNC-144/146): the current item's id when a next
-      // item exists, else null. End-of-media emits `local-ended` instead
-      // of the seek+pause stop; Embed/Player omit it (legacy).
-      advanceOnEnded?: string | null
-      // Room slug attached to player.transition telemetry (SYNC-149).
-      roomId?: string | null
-    }>(),
-    {
-      streams: () => [],
-      captions: () => [],
-      streamId: null,
-      captionId: null,
-      mimeType: null,
-      advanceOnEnded: null,
-    },
-  )
-
-  const emit = defineEmits<{
-    (e: 'ready'): void
-    (e: 'local-play'): void
-    (e: 'local-pause'): void
-    (e: 'local-seek', positionSec: number): void
-    (e: 'local-ended', itemId: string): void
-    (e: 'presence-change'): void
-    (e: 'seek-preview', active: boolean, targetMs: number | null): void
-    (e: 'stream-change' | 'caption-change', id: string | null): void
-  }>()
-
-  const player = ref<VideoJsPlayerApi | null>(null)
-  const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer')
-  // SYNC-115: IFrame path only for YouTube items (detected on the source URL).
-  const youtubeVideoId = computed(() =>
-    props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
-  )
-  // The active child: the IFrame player when chosen, else the Video.js one.
-  const activePlayer = computed<RoomPlayerApi | null>(() => {
-    if (youtubeVideoId.value !== null) {
-      return youtubePlayer.value
+    export interface RoomPlayerApi {
+        applyActions: (actions: SyncAction[]) => void;
+        getLocalState: () => LocalPlayback | null;
+        getPresenceState: () => PresenceSnapshot | null;
+        getMediaElement: () => HTMLVideoElement | null;
     }
-    const handle = player.value
-    if (!handle) {
-      return null
-    }
-    return {
-      applyActions: (actions: SyncAction[]) => applyToHandle(handle, actions),
-      getLocalState: () => localStateOf(handle),
-      getPresenceState: () => presenceStateOf(handle),
-      getMediaElement: () => mediaElementOf(handle),
-    }
-  })
-  let suppressUntil = 0
-  // Every player transition carries the page's room slug (SYNC-149).
-  function logTransition(
-    transition: PlayerTransition,
-    timeSec: number,
-    mediaErrorCode?: number,
-  ): void {
-    logPlayerTransition(transition, timeSec, mediaErrorCode, props.roomId ?? undefined)
-  }
-  // Buffering/error state for the presence heartbeat (polled, not rendered).
-  let buffering = false
-  let mediaError: string | null = null
-  // Live seek-preview: throttled while scrubbing, debounced on release.
-  let lastPreviewSentAt = 0
-  let lastLocalSeekAt = 0
-  let seekEndTimer: number | null = null
 
-  const SEEK_PREVIEW_THROTTLE_MS = 200
-  const SEEK_END_DEBOUNCE_MS = 250
+    const props = withDefaults(
+        defineProps<{
+            src: string;
+            useHls: boolean;
+            playbackRate: number;
+            remoteSeeker?: string | null;
+            youtubeIframe?: boolean;
+            sourceUrl?: string;
+            // Viewer media choices (SYNC-96); each control-bar picker hides when
+            // its list is empty.
+            streams?: StreamChoice[];
+            captions?: CaptionChoice[];
+            streamId?: string | null;
+            captionId?: string | null;
+            // MIME type for extensionless local sources; null keeps old behavior.
+            mimeType?: string | null;
+            // Queue advance (SYNC-144/146): the current item's id when a next
+            // item exists, else null. End-of-media emits `local-ended` instead
+            // of the seek+pause stop; Embed/Player omit it (legacy).
+            advanceOnEnded?: string | null;
+            // Room slug attached to player.transition telemetry (SYNC-149).
+            roomId?: string | null;
+        }>(),
+        {
+            streams: () => [],
+            captions: () => [],
+            streamId: null,
+            captionId: null,
+            mimeType: null,
+            advanceOnEnded: null,
+        },
+    );
 
-  function isSuppressed(): boolean {
-    return Date.now() < suppressUntil
-  }
+    const emit = defineEmits<{
+        (e: 'ready'): void;
+        (e: 'local-play'): void;
+        (e: 'local-pause'): void;
+        (e: 'local-seek', positionSec: number): void;
+        (e: 'local-ended', itemId: string): void;
+        (e: 'presence-change'): void;
+        (e: 'seek-preview', active: boolean, targetMs: number | null): void;
+        (e: 'stream-change' | 'caption-change', id: string | null): void;
+    }>();
 
-  function mediaElement(): HTMLVideoElement | null {
-    return player.value?.getMediaElement() ?? null
-  }
-
-  function readTimeSec(): number {
-    return player.value?.currentTimeSec() ?? 0
-  }
-
-  function onReady(): void {
-    emit('ready')
-  }
-
-  function onPlay(): void {
-    playerLog('local', 'play', { suppressed: isSuppressed(), ...mediaSnapshot(mediaElement()) })
-    if (!isSuppressed()) {
-      emit('local-play')
-    }
-    logTransition('play', readTimeSec())
-    emit('presence-change')
-  }
-
-  function onPause(): void {
-    playerLog('local', 'pause', { suppressed: isSuppressed(), ...mediaSnapshot(mediaElement()) })
-    // After `ended` the pause is already reported by onEnded (with the end
-    // position); a second bare pause would only double-send.
-    if (!isSuppressed() && mediaElement()?.ended !== true) {
-      emit('local-pause')
-    }
-    logTransition('pause', readTimeSec())
-    emit('presence-change')
-  }
-
-  function onSeeked(): void {
-    if (!isSuppressed()) {
-      emit('local-seek', readTimeSec())
-    }
-    emit('presence-change')
-    scheduleSeekEnd()
-  }
-
-  function onSeeking(): void {
-    const now = Date.now()
-    // Report the user's seek while it is in progress: a room update that
-    // arrives before `seeked` would otherwise pull the playhead back.
-    if (!isSuppressed() && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
-      lastLocalSeekAt = now
-      emit('local-seek', readTimeSec())
-    }
-    if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
-      return
-    }
-    lastPreviewSentAt = now
-    emit('seek-preview', true, Math.max(0, Math.round(readTimeSec() * 1000)))
-  }
-
-  function scheduleSeekEnd(): void {
-    if (seekEndTimer !== null) {
-      window.clearTimeout(seekEndTimer)
-    }
-    seekEndTimer = window.setTimeout(() => {
-      seekEndTimer = null
-      lastPreviewSentAt = 0
-      emit('seek-preview', false, null)
-    }, SEEK_END_DEBOUNCE_MS)
-  }
-
-  function onWaiting(): void {
-    if (!buffering) {
-      logTransition('loading-start', readTimeSec())
-    }
-    buffering = true
-    emit('presence-change')
-  }
-
-  function onStalled(): void {
-    if (!buffering) {
-      logTransition('loading-start', readTimeSec())
-    }
-    buffering = true
-    emit('presence-change')
-  }
-
-  function onPlaying(): void {
-    if (buffering) {
-      logTransition('loading-end', readTimeSec())
-    }
-    buffering = false
-    emit('presence-change')
-  }
-
-  function onCanplay(): void {
-    if (buffering) {
-      logTransition('loading-end', readTimeSec())
-    }
-    buffering = false
-    emit('presence-change')
-  }
-
-  function onLoadstart(): void {
-    logTransition('loading-start', readTimeSec())
-    buffering = true
-    mediaError = null
-  }
-
-  function onMediaError(): void {
-    buffering = false
-    mediaError = describeError()
-    logTransition('error', readTimeSec(), mediaElement()?.error?.code ?? 0)
-    emit('presence-change')
-  }
-
-  function onEnded(): void {
-    // The clip reached its end. With a next item queued the room advances
-    // (`local-ended` for `playlist:advance` reason `ended`); otherwise the
-    // end position plus the pause stop the room instead of replaying the
-    // tail. Neither path is suppression-gated.
-    const media = mediaElement()
-    const duration = media?.duration
-    const endSec =
-      typeof duration === 'number' && Number.isFinite(duration) && duration > 0
-        ? duration
-        : readTimeSec()
-    playerLog('local', 'ended', { t: endSec, ...mediaSnapshot(media) })
-    logTransition('pause', endSec)
-    if (props.advanceOnEnded) {
-      emit('local-ended', props.advanceOnEnded)
-    } else {
-      emit('local-seek', Math.max(0, endSec))
-      emit('local-pause')
-    }
-    emit('presence-change')
-  }
-
-  // The browser blocked autoplay: the wrapper already muted and retried;
-  // nudge presence so the room can show a play prompt if still paused.
-  function onAutoplayBlocked(): void {
-    emit('presence-change')
-  }
-
-  function describeError(): string {
-    const error = mediaElement()?.error ?? null
-    if (!error) {
-      return 'playback error'
-    }
-    return typeof error.message === 'string' && error.message !== ''
-      ? error.message
-      : `code ${error.code}`
-  }
-
-  function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
-    suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS
-    for (const action of actions) {
-      // A seek already in progress (the user's, or a previous remote one)
-      // wins: a stale room position must not restart it.
-      if (action.kind === 'seek' && mediaElementOf(handle)?.seeking === true) {
-        continue
-      }
-      playerLog('remote', action.kind, {
-        action: { ...action },
-        lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
-        ...mediaSnapshot(mediaElementOf(handle)),
-      })
-      try {
-        if (action.kind === 'play') {
-          handle.play()
-        } else if (action.kind === 'pause') {
-          handle.pause()
-        } else if (action.kind === 'seek') {
-          handle.seek(action.targetSec)
-        } else {
-          handle.setPlaybackRate(action.rate)
+    const player = ref<VideoJsPlayerApi | null>(null);
+    const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer');
+    // SYNC-115: IFrame path only for YouTube items (detected on the source URL).
+    const youtubeVideoId = computed(() =>
+        props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
+    );
+    // The active child: the IFrame player when chosen, else the Video.js one.
+    const activePlayer = computed<RoomPlayerApi | null>(() => {
+        if (youtubeVideoId.value !== null) {
+            return youtubePlayer.value;
         }
-      } catch {
-        // Provider mid-rebuild; the next room:control tick retries.
-      }
+        const handle = player.value;
+        if (!handle) {
+            return null;
+        }
+        return {
+            applyActions: (actions: SyncAction[]) => applyToHandle(handle, actions),
+            getLocalState: () => localStateOf(handle),
+            getPresenceState: () => presenceStateOf(handle),
+            getMediaElement: () => mediaElementOf(handle),
+        };
+    });
+    let suppressUntil = 0;
+    // Every player transition carries the page's room slug (SYNC-149).
+    function logTransition(
+        transition: PlayerTransition,
+        timeSec: number,
+        mediaErrorCode?: number,
+    ): void {
+        logPlayerTransition(transition, timeSec, mediaErrorCode, props.roomId ?? undefined);
     }
-  }
+    // Buffering/error state for the presence heartbeat (polled, not rendered).
+    let buffering = false;
+    let mediaError: string | null = null;
+    // Live seek-preview: throttled while scrubbing, debounced on release.
+    let lastPreviewSentAt = 0;
+    let lastLocalSeekAt = 0;
+    let seekEndTimer: number | null = null;
 
-  function localStateOf(handle: VideoJsPlayerApi): LocalPlayback | null {
-    const time = handle.currentTimeSec()
-    if (!Number.isFinite(time)) {
-      return null
+    const SEEK_PREVIEW_THROTTLE_MS = 200;
+    const SEEK_END_DEBOUNCE_MS = 250;
+
+    function isSuppressed(): boolean {
+        return Date.now() < suppressUntil;
     }
-    const media = mediaElementOf(handle)
-    const duration = media?.duration
-    return {
-      paused: handle.paused(),
-      currentTimeSec: time,
-      playbackRate: handle.playbackRateValue(),
-      ended: media?.ended ?? false,
-      durationSec:
-        typeof duration === 'number' && Number.isFinite(duration) && duration > 0 ? duration : null,
+
+    function mediaElement(): HTMLVideoElement | null {
+        return player.value?.getMediaElement() ?? null;
     }
-  }
 
-  function presenceStateOf(handle: VideoJsPlayerApi): PresenceSnapshot | null {
-    const time = handle.currentTimeSec()
-    if (!Number.isFinite(time)) {
-      return null
+    function readTimeSec(): number {
+        return player.value?.currentTimeSec() ?? 0;
     }
-    return {
-      paused: handle.paused(),
-      loading: buffering,
-      error: mediaError,
-      currentTimeMs: Math.max(0, Math.round(time * 1000)),
+
+    function onReady(): void {
+        emit('ready');
     }
-  }
 
-  function mediaElementOf(handle: VideoJsPlayerApi): HTMLVideoElement | null {
-    const media = handle.getMediaElement()
-    return media instanceof HTMLVideoElement ? media : null
-  }
-
-  function applyActions(actions: SyncAction[]): void {
-    const active = activePlayer.value
-    if (!active) {
-      return
+    function onPlay(): void {
+        playerLog('local', 'play', {
+            suppressed: isSuppressed(),
+            ...mediaSnapshot(mediaElement()),
+        });
+        if (!isSuppressed()) {
+            emit('local-play');
+        }
+        logTransition('play', readTimeSec());
+        emit('presence-change');
     }
-    if (youtubeVideoId.value !== null) {
-      active.applyActions(actions)
-      return
+
+    function onPause(): void {
+        playerLog('local', 'pause', {
+            suppressed: isSuppressed(),
+            ...mediaSnapshot(mediaElement()),
+        });
+        // After `ended` the pause is already reported by onEnded (with the end
+        // position); a second bare pause would only double-send.
+        if (!isSuppressed() && mediaElement()?.ended !== true) {
+            emit('local-pause');
+        }
+        logTransition('pause', readTimeSec());
+        emit('presence-change');
     }
-    const handle = player.value
-    if (handle) {
-      applyToHandle(handle, actions)
+
+    function onSeeked(): void {
+        if (!isSuppressed()) {
+            emit('local-seek', readTimeSec());
+        }
+        emit('presence-change');
+        scheduleSeekEnd();
     }
-  }
 
-  function getLocalState(): LocalPlayback | null {
-    return activePlayer.value?.getLocalState() ?? null
-  }
-
-  function getPresenceState(): PresenceSnapshot | null {
-    return activePlayer.value?.getPresenceState() ?? null
-  }
-
-  function getMediaElement(): HTMLVideoElement | null {
-    if (youtubeVideoId.value !== null) {
-      return null
+    function onSeeking(): void {
+        const now = Date.now();
+        // Report the user's seek while it is in progress: a room update that
+        // arrives before `seeked` would otherwise pull the playhead back.
+        if (!isSuppressed() && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
+            lastLocalSeekAt = now;
+            emit('local-seek', readTimeSec());
+        }
+        if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
+            return;
+        }
+        lastPreviewSentAt = now;
+        emit('seek-preview', true, Math.max(0, Math.round(readTimeSec() * 1000)));
     }
-    const handle = player.value
-    return handle ? mediaElementOf(handle) : null
-  }
 
-  onUnmounted(() => {
-    if (seekEndTimer !== null) {
-      window.clearTimeout(seekEndTimer)
-      seekEndTimer = null
+    function scheduleSeekEnd(): void {
+        if (seekEndTimer !== null) {
+            window.clearTimeout(seekEndTimer);
+        }
+        seekEndTimer = window.setTimeout(() => {
+            seekEndTimer = null;
+            lastPreviewSentAt = 0;
+            emit('seek-preview', false, null);
+        }, SEEK_END_DEBOUNCE_MS);
     }
-  })
 
-  installMediaDebugLog()
+    function onWaiting(): void {
+        if (!buffering) {
+            logTransition('loading-start', readTimeSec());
+        }
+        buffering = true;
+        emit('presence-change');
+    }
 
-  defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
+    function onStalled(): void {
+        if (!buffering) {
+            logTransition('loading-start', readTimeSec());
+        }
+        buffering = true;
+        emit('presence-change');
+    }
+
+    function onPlaying(): void {
+        if (buffering) {
+            logTransition('loading-end', readTimeSec());
+        }
+        buffering = false;
+        emit('presence-change');
+    }
+
+    function onCanplay(): void {
+        if (buffering) {
+            logTransition('loading-end', readTimeSec());
+        }
+        buffering = false;
+        emit('presence-change');
+    }
+
+    function onLoadstart(): void {
+        logTransition('loading-start', readTimeSec());
+        buffering = true;
+        mediaError = null;
+    }
+
+    function onMediaError(): void {
+        buffering = false;
+        mediaError = describeError();
+        logTransition('error', readTimeSec(), mediaElement()?.error?.code ?? 0);
+        emit('presence-change');
+    }
+
+    function onEnded(): void {
+        // The clip reached its end. With a next item queued the room advances
+        // (`local-ended` for `playlist:advance` reason `ended`); otherwise the
+        // end position plus the pause stop the room instead of replaying the
+        // tail. Neither path is suppression-gated.
+        const media = mediaElement();
+        const duration = media?.duration;
+        const endSec =
+            typeof duration === 'number' && Number.isFinite(duration) && duration > 0
+                ? duration
+                : readTimeSec();
+        playerLog('local', 'ended', { t: endSec, ...mediaSnapshot(media) });
+        logTransition('pause', endSec);
+        if (props.advanceOnEnded) {
+            emit('local-ended', props.advanceOnEnded);
+        } else {
+            emit('local-seek', Math.max(0, endSec));
+            emit('local-pause');
+        }
+        emit('presence-change');
+    }
+
+    // The browser blocked autoplay: the wrapper already muted and retried;
+    // nudge presence so the room can show a play prompt if still paused.
+    function onAutoplayBlocked(): void {
+        emit('presence-change');
+    }
+
+    function describeError(): string {
+        const error = mediaElement()?.error ?? null;
+        if (!error) {
+            return 'playback error';
+        }
+        return typeof error.message === 'string' && error.message !== ''
+            ? error.message
+            : `code ${error.code}`;
+    }
+
+    function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
+        suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+        for (const action of actions) {
+            // A seek already in progress (the user's, or a previous remote one)
+            // wins: a stale room position must not restart it.
+            if (action.kind === 'seek' && mediaElementOf(handle)?.seeking === true) {
+                continue;
+            }
+            playerLog('remote', action.kind, {
+                action: { ...action },
+                lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
+                ...mediaSnapshot(mediaElementOf(handle)),
+            });
+            try {
+                if (action.kind === 'play') {
+                    handle.play();
+                } else if (action.kind === 'pause') {
+                    handle.pause();
+                } else if (action.kind === 'seek') {
+                    handle.seek(action.targetSec);
+                } else {
+                    handle.setPlaybackRate(action.rate);
+                }
+            } catch {
+                // Provider mid-rebuild; the next room:control tick retries.
+            }
+        }
+    }
+
+    function localStateOf(handle: VideoJsPlayerApi): LocalPlayback | null {
+        const time = handle.currentTimeSec();
+        if (!Number.isFinite(time)) {
+            return null;
+        }
+        const media = mediaElementOf(handle);
+        const duration = media?.duration;
+        return {
+            paused: handle.paused(),
+            currentTimeSec: time,
+            playbackRate: handle.playbackRateValue(),
+            ended: media?.ended ?? false,
+            durationSec:
+                typeof duration === 'number' && Number.isFinite(duration) && duration > 0
+                    ? duration
+                    : null,
+        };
+    }
+
+    function presenceStateOf(handle: VideoJsPlayerApi): PresenceSnapshot | null {
+        const time = handle.currentTimeSec();
+        if (!Number.isFinite(time)) {
+            return null;
+        }
+        return {
+            paused: handle.paused(),
+            loading: buffering,
+            error: mediaError,
+            currentTimeMs: Math.max(0, Math.round(time * 1000)),
+        };
+    }
+
+    function mediaElementOf(handle: VideoJsPlayerApi): HTMLVideoElement | null {
+        const media = handle.getMediaElement();
+        return media instanceof HTMLVideoElement ? media : null;
+    }
+
+    function applyActions(actions: SyncAction[]): void {
+        const active = activePlayer.value;
+        if (!active) {
+            return;
+        }
+        if (youtubeVideoId.value !== null) {
+            active.applyActions(actions);
+            return;
+        }
+        const handle = player.value;
+        if (handle) {
+            applyToHandle(handle, actions);
+        }
+    }
+
+    function getLocalState(): LocalPlayback | null {
+        return activePlayer.value?.getLocalState() ?? null;
+    }
+
+    function getPresenceState(): PresenceSnapshot | null {
+        return activePlayer.value?.getPresenceState() ?? null;
+    }
+
+    function getMediaElement(): HTMLVideoElement | null {
+        if (youtubeVideoId.value !== null) {
+            return null;
+        }
+        const handle = player.value;
+        return handle ? mediaElementOf(handle) : null;
+    }
+
+    onUnmounted(() => {
+        if (seekEndTimer !== null) {
+            window.clearTimeout(seekEndTimer);
+            seekEndTimer = null;
+        }
+    });
+
+    installMediaDebugLog();
+
+    defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement });
 </script>
 
 <template>
-  <div class="relative h-full min-h-0 w-full overflow-hidden bg-black">
-    <youtube-iframe-player
-      v-if="youtubeVideoId !== null"
-      ref="youtubePlayer"
-      :video-id="youtubeVideoId"
-      :playback-rate="props.playbackRate"
-      :remote-seeker="props.remoteSeeker"
-      :advance-on-ended="props.advanceOnEnded"
-      :room-id="props.roomId ?? null"
-      @ready="$emit('ready')"
-      @local-play="$emit('local-play')"
-      @local-pause="$emit('local-pause')"
-      @local-seek="$emit('local-seek', $event)"
-      @local-ended="$emit('local-ended', $event)"
-      @presence-change="$emit('presence-change')"
-      @seek-preview="(active, target) => $emit('seek-preview', active, target)"
-    />
-    <video-js-player
-      v-else
-      ref="player"
-      :src="props.src"
-      :use-hls="props.useHls"
-      :playback-rate="props.playbackRate"
-      :streams="props.streams"
-      :captions="props.captions"
-      :stream-id="props.streamId"
-      :caption-id="props.captionId"
-      :mime-type="props.mimeType"
-      class="h-full w-full"
-      @ready="onReady"
-      @play="onPlay"
-      @pause="onPause"
-      @seeked="onSeeked"
-      @seeking="onSeeking"
-      @waiting="onWaiting"
-      @stalled="onStalled"
-      @playing="onPlaying"
-      @canplay="onCanplay"
-      @loadstart="onLoadstart"
-      @error="onMediaError"
-      @ended="onEnded"
-      @autoplay-blocked="onAutoplayBlocked"
-      @stream-change="$emit('stream-change', $event)"
-      @caption-change="$emit('caption-change', $event)"
-    />
-    <p
-      v-if="props.remoteSeeker"
-      class="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs text-white"
-    >
-      {{ props.remoteSeeker }}
-    </p>
-  </div>
+    <div class="relative h-full min-h-0 w-full overflow-hidden bg-black">
+        <youtube-iframe-player
+            v-if="youtubeVideoId !== null"
+            ref="youtubePlayer"
+            :video-id="youtubeVideoId"
+            :playback-rate="props.playbackRate"
+            :remote-seeker="props.remoteSeeker"
+            :advance-on-ended="props.advanceOnEnded"
+            :room-id="props.roomId ?? null"
+            @ready="$emit('ready')"
+            @local-play="$emit('local-play')"
+            @local-pause="$emit('local-pause')"
+            @local-seek="$emit('local-seek', $event)"
+            @local-ended="$emit('local-ended', $event)"
+            @presence-change="$emit('presence-change')"
+            @seek-preview="(active, target) => $emit('seek-preview', active, target)"
+        />
+        <video-js-player
+            v-else
+            ref="player"
+            :src="props.src"
+            :use-hls="props.useHls"
+            :playback-rate="props.playbackRate"
+            :streams="props.streams"
+            :captions="props.captions"
+            :stream-id="props.streamId"
+            :caption-id="props.captionId"
+            :mime-type="props.mimeType"
+            class="h-full w-full"
+            @ready="onReady"
+            @play="onPlay"
+            @pause="onPause"
+            @seeked="onSeeked"
+            @seeking="onSeeking"
+            @waiting="onWaiting"
+            @stalled="onStalled"
+            @playing="onPlaying"
+            @canplay="onCanplay"
+            @loadstart="onLoadstart"
+            @error="onMediaError"
+            @ended="onEnded"
+            @autoplay-blocked="onAutoplayBlocked"
+            @stream-change="$emit('stream-change', $event)"
+            @caption-change="$emit('caption-change', $event)"
+        />
+        <p
+            v-if="props.remoteSeeker"
+            class="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 text-xs text-white"
+        >
+            {{ props.remoteSeeker }}
+        </p>
+    </div>
 </template>

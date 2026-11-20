@@ -2,289 +2,289 @@
 // reorder. The dragged row follows the pointer on a vertical rail; the other rows
 // slide (FLIP) to make space. On release one playlist:reorder is sent, computed
 // from the order at drag start and the final order.
-import { type ComputedRef, computed, nextTick, type Ref, ref, watch } from 'vue'
-import { extractYouTubeVideoId } from '../player/youtube'
+import { type ComputedRef, computed, nextTick, type Ref, ref, watch } from 'vue';
+import { extractYouTubeVideoId } from '../player/youtube';
 
 // YouTube thumbnails come from the video id; other sources get no thumbnail.
 export function thumbnailFor(sourceUrl: string | null | undefined): string | null {
-  const id = sourceUrl ? extractYouTubeVideoId(sourceUrl) : null
-  return id === null ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
+    const id = sourceUrl ? extractYouTubeVideoId(sourceUrl) : null;
+    return id === null ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 }
 
 // One playlist row's thumbnail: the server frame wins when the item has
 // one, YouTube falls back to the video-id image, anything else gets the
 // placeholder (null).
 export interface ThumbnailItem {
-  thumbnailUrl?: string | null
-  sourceUrl?: string | null
+    thumbnailUrl?: string | null;
+    sourceUrl?: string | null;
 }
 
 export function thumbnailForItem(item: ThumbnailItem | null | undefined): string | null {
-  const server =
-    typeof item?.thumbnailUrl === 'string' && item.thumbnailUrl.trim() !== ''
-      ? item.thumbnailUrl
-      : null
-  if (server !== null) {
-    return server
-  }
-  return thumbnailFor(item?.sourceUrl)
+    const server =
+        typeof item?.thumbnailUrl === 'string' && item.thumbnailUrl.trim() !== ''
+            ? item.thumbnailUrl
+            : null;
+    if (server !== null) {
+        return server;
+    }
+    return thumbnailFor(item?.sourceUrl);
 }
 
 export interface PlaylistRow<T> {
-  item: T
-  index: number
+    item: T;
+    index: number;
 }
 
 interface DragOptions<T extends { id: string }> {
-  canMutate: () => boolean
-  items: () => T[]
-  currentIndex: () => number
-  moveItem: (from: number, to: number) => boolean
+    canMutate: () => boolean;
+    items: () => T[];
+    currentIndex: () => number;
+    moveItem: (from: number, to: number) => boolean;
 }
 
-const DRAG_THRESHOLD_PX = 4
-const SLIDE_MS = 200
-const INTERACTIVE = 'button, a, input, textarea, select'
+const DRAG_THRESHOLD_PX = 4;
+const SLIDE_MS = 200;
+const INTERACTIVE = 'button, a, input, textarea, select';
 
 export function usePlaylistDrag<T extends { id: string }>(
-  options: DragOptions<T>,
+    options: DragOptions<T>,
 ): {
-  rows: ComputedRef<PlaylistRow<T>[]>
-  dragId: Ref<string | null>
-  canDrag: (index: number) => boolean
-  bindRow: (id: string, el: unknown) => void
-  onPointerDown: (event: PointerEvent, id: string, index: number) => void
+    rows: ComputedRef<PlaylistRow<T>[]>;
+    dragId: Ref<string | null>;
+    canDrag: (index: number) => boolean;
+    bindRow: (id: string, el: unknown) => void;
+    onPointerDown: (event: PointerEvent, id: string, index: number) => void;
 } {
-  const dragId = ref<string | null>(null)
-  // Displayed server order while dragging or until the server confirms a move.
-  const dragOrder = ref<string[] | null>(null)
-  const rowEls = new Map<string, HTMLElement>()
-  let startOrder: string[] = []
-  let pending: { id: string; startY: number } | null = null
-  let dragEl: HTMLElement | null = null
-  let startOffsetTop = 0
-  let startClientY = 0
-  let lastClientY = 0
+    const dragId = ref<string | null>(null);
+    // Displayed server order while dragging or until the server confirms a move.
+    const dragOrder = ref<string[] | null>(null);
+    const rowEls = new Map<string, HTMLElement>();
+    let startOrder: string[] = [];
+    let pending: { id: string; startY: number } | null = null;
+    let dragEl: HTMLElement | null = null;
+    let startOffsetTop = 0;
+    let startClientY = 0;
+    let lastClientY = 0;
 
-  function bindRow(id: string, el: unknown): void {
-    if (el instanceof HTMLElement) {
-      rowEls.set(id, el)
-    } else {
-      rowEls.delete(id)
+    function bindRow(id: string, el: unknown): void {
+        if (el instanceof HTMLElement) {
+            rowEls.set(id, el);
+        } else {
+            rowEls.delete(id);
+        }
     }
-  }
 
-  function snapshotIds(): string[] {
-    return options.items().map((item) => item.id)
-  }
-
-  function pinnedId(): string | null {
-    return options.items()[options.currentIndex()]?.id ?? null
-  }
-
-  // Current item first; the rest in the displayed order.
-  const rows = computed<PlaylistRow<T>[]>(() => {
-    const all = options.items()
-    const byId = new Map(all.map((item, index) => [item.id, { item, index }]))
-    const order = dragOrder.value ?? snapshotIds()
-    const pinned = pinnedId()
-    const ordered = order.flatMap((id) => {
-      const row = byId.get(id)
-      return row ? [row] : []
-    })
-    return [
-      ...ordered.filter((row) => row.item.id === pinned),
-      ...ordered.filter((row) => row.item.id !== pinned),
-    ]
-  })
-
-  // Drop the optimistic order once the server snapshot changes.
-  watch(
-    () => snapshotIds().join('\n'),
-    () => {
-      if (dragId.value === null) {
-        dragOrder.value = null
-      }
-    },
-  )
-
-  function canDrag(index: number): boolean {
-    return options.canMutate() && index !== options.currentIndex()
-  }
-
-  function onPointerDown(event: PointerEvent, id: string, index: number): void {
-    if (!canDrag(index) || event.button !== 0 || dragId.value !== null) {
-      return
+    function snapshotIds(): string[] {
+        return options.items().map((item) => item.id);
     }
-    const target = event.target as HTMLElement | null
-    if (target?.closest(INTERACTIVE)) {
-      return
-    }
-    pending = { id, startY: event.clientY }
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerUp)
-    window.addEventListener('pointercancel', onPointerUp)
-  }
 
-  function onPointerMove(event: PointerEvent): void {
-    if (pending === null) {
-      return
+    function pinnedId(): string | null {
+        return options.items()[options.currentIndex()]?.id ?? null;
     }
-    if (dragId.value === null) {
-      if (Math.abs(event.clientY - pending.startY) < DRAG_THRESHOLD_PX) {
-        return
-      }
-      beginDrag(pending.id, pending.startY)
-    }
-    lastClientY = event.clientY
-    placeDragged(event.clientY)
-    retarget()
-  }
 
-  function beginDrag(id: string, startY: number): void {
-    const el = rowEls.get(id)
-    if (!el) {
-      pending = null
-      return
-    }
-    const base = dragOrder.value ?? snapshotIds()
-    startOrder = base.slice()
-    dragOrder.value = base.slice()
-    dragId.value = id
-    dragEl = el
-    startOffsetTop = el.offsetTop
-    startClientY = startY
-    lastClientY = startY
-    el.style.transition = 'none'
-    el.style.zIndex = '20'
-    document.body.style.userSelect = 'none'
-  }
+    // Current item first; the rest in the displayed order.
+    const rows = computed<PlaylistRow<T>[]>(() => {
+        const all = options.items();
+        const byId = new Map(all.map((item, index) => [item.id, { item, index }]));
+        const order = dragOrder.value ?? snapshotIds();
+        const pinned = pinnedId();
+        const ordered = order.flatMap((id) => {
+            const row = byId.get(id);
+            return row ? [row] : [];
+        });
+        return [
+            ...ordered.filter((row) => row.item.id === pinned),
+            ...ordered.filter((row) => row.item.id !== pinned),
+        ];
+    });
 
-  // Keep the dragged row under the pointer, on the vertical rail. The layout
-  // shift caused by reorders is subtracted so it does not jump.
-  // Keep the dragged row inside the list: from the top of the first
-  // draggable row to the bottom of the last row. A transform past that
-  // edge would extend the scroll area and show a scrollbar.
-  function placeDragged(clientY: number): void {
-    const el = dragEl
-    if (el === null) {
-      return
-    }
-    const pinned = pinnedId()
-    let top = Number.POSITIVE_INFINITY
-    let bottom = Number.NEGATIVE_INFINITY
-    for (const [rowId, row] of rowEls) {
-      if (rowId === pinned) {
-        continue
-      }
-      top = Math.min(top, row.offsetTop)
-      bottom = Math.max(bottom, row.offsetTop + row.offsetHeight)
-    }
-    const wanted = startOffsetTop + (clientY - startClientY)
-    const maxTop = Math.max(top, bottom - el.offsetHeight)
-    const clamped = Math.min(Math.max(wanted, top), maxTop)
-    el.style.transform = `translateY(${clamped - el.offsetTop}px)`
-  }
-
-  // Insertion index among the other rows from the dragged row's centre.
-  function retarget(): void {
-    const id = dragId.value
-    const el = dragEl
-    if (id === null || el === null) {
-      return
-    }
-    const shift = el.offsetTop - startOffsetTop
-    const offset = lastClientY - startClientY - shift
-    const centre = el.offsetTop + offset + el.offsetHeight / 2
-    const others = rows.value.map((row) => row.item.id).filter((rowId) => rowId !== id)
-    let desired = others.filter((rowId) => {
-      const other = rowEls.get(rowId)
-      return other !== undefined && other.offsetTop + other.offsetHeight / 2 < centre
-    }).length
-    if (others[0] === pinnedId()) {
-      desired = Math.max(desired, 1)
-    }
-    const current = rows.value.findIndex((row) => row.item.id === id)
-    if (desired !== current) {
-      reorderTo(id, others, desired)
-    }
-  }
-
-  function reorderTo(id: string, others: string[], desired: number): void {
-    const before = new Map<string, number>()
-    for (const [rowId, el] of rowEls) {
-      before.set(rowId, el.getBoundingClientRect().top)
-    }
-    const next = (dragOrder.value ?? snapshotIds()).filter((rowId) => rowId !== id)
-    const anchor = desired < others.length ? others[desired] : null
-    const at = anchor === null ? next.length : next.indexOf(anchor)
-    next.splice(at, 0, id)
-    dragOrder.value = next
-    void nextTick(() => {
-      slideOthers(before, id)
-      placeDragged(lastClientY)
-    })
-  }
-
-  // FLIP: start each other row at its old visual top and ease it to the new one.
-  function slideOthers(before: Map<string, number>, id: string): void {
-    for (const [rowId, el] of rowEls) {
-      const oldTop = before.get(rowId)
-      if (rowId === id || oldTop === undefined) {
-        continue
-      }
-      el.style.transition = 'none'
-      el.style.transform = ''
-      const layoutTop = el.getBoundingClientRect().top
-      const delta = oldTop - layoutTop
-      if (delta === 0) {
-        continue
-      }
-      el.style.transform = `translateY(${delta}px)`
-      void el.offsetHeight
-      el.style.transition = `transform ${SLIDE_MS}ms ease`
-      el.style.transform = ''
-    }
-  }
-
-  function endListeners(): void {
-    window.removeEventListener('pointermove', onPointerMove)
-    window.removeEventListener('pointerup', onPointerUp)
-    window.removeEventListener('pointercancel', onPointerUp)
-  }
-
-  function onPointerUp(): void {
-    endListeners()
-    const id = dragId.value
-    const el = dragEl
-    pending = null
-    if (id === null) {
-      return
-    }
-    const finalOrder = dragOrder.value ?? startOrder
-    dragId.value = null
-    dragEl = null
-    document.body.style.userSelect = ''
-    if (el) {
-      el.style.zIndex = ''
-      el.style.transition = `transform ${SLIDE_MS}ms ease`
-      el.style.transform = ''
-      el.addEventListener(
-        'transitionend',
+    // Drop the optimistic order once the server snapshot changes.
+    watch(
+        () => snapshotIds().join('\n'),
         () => {
-          el.style.transition = ''
+            if (dragId.value === null) {
+                dragOrder.value = null;
+            }
         },
-        { once: true },
-      )
-    }
-    const from = startOrder.indexOf(id)
-    const to = finalOrder.indexOf(id)
-    if (from !== -1 && to !== -1 && from !== to) {
-      options.moveItem(from, to)
-    } else {
-      dragOrder.value = null
-    }
-  }
+    );
 
-  return { rows, dragId, canDrag, bindRow, onPointerDown }
+    function canDrag(index: number): boolean {
+        return options.canMutate() && index !== options.currentIndex();
+    }
+
+    function onPointerDown(event: PointerEvent, id: string, index: number): void {
+        if (!canDrag(index) || event.button !== 0 || dragId.value !== null) {
+            return;
+        }
+        const target = event.target as HTMLElement | null;
+        if (target?.closest(INTERACTIVE)) {
+            return;
+        }
+        pending = { id, startY: event.clientY };
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
+    }
+
+    function onPointerMove(event: PointerEvent): void {
+        if (pending === null) {
+            return;
+        }
+        if (dragId.value === null) {
+            if (Math.abs(event.clientY - pending.startY) < DRAG_THRESHOLD_PX) {
+                return;
+            }
+            beginDrag(pending.id, pending.startY);
+        }
+        lastClientY = event.clientY;
+        placeDragged(event.clientY);
+        retarget();
+    }
+
+    function beginDrag(id: string, startY: number): void {
+        const el = rowEls.get(id);
+        if (!el) {
+            pending = null;
+            return;
+        }
+        const base = dragOrder.value ?? snapshotIds();
+        startOrder = base.slice();
+        dragOrder.value = base.slice();
+        dragId.value = id;
+        dragEl = el;
+        startOffsetTop = el.offsetTop;
+        startClientY = startY;
+        lastClientY = startY;
+        el.style.transition = 'none';
+        el.style.zIndex = '20';
+        document.body.style.userSelect = 'none';
+    }
+
+    // Keep the dragged row under the pointer, on the vertical rail. The layout
+    // shift caused by reorders is subtracted so it does not jump.
+    // Keep the dragged row inside the list: from the top of the first
+    // draggable row to the bottom of the last row. A transform past that
+    // edge would extend the scroll area and show a scrollbar.
+    function placeDragged(clientY: number): void {
+        const el = dragEl;
+        if (el === null) {
+            return;
+        }
+        const pinned = pinnedId();
+        let top = Number.POSITIVE_INFINITY;
+        let bottom = Number.NEGATIVE_INFINITY;
+        for (const [rowId, row] of rowEls) {
+            if (rowId === pinned) {
+                continue;
+            }
+            top = Math.min(top, row.offsetTop);
+            bottom = Math.max(bottom, row.offsetTop + row.offsetHeight);
+        }
+        const wanted = startOffsetTop + (clientY - startClientY);
+        const maxTop = Math.max(top, bottom - el.offsetHeight);
+        const clamped = Math.min(Math.max(wanted, top), maxTop);
+        el.style.transform = `translateY(${clamped - el.offsetTop}px)`;
+    }
+
+    // Insertion index among the other rows from the dragged row's centre.
+    function retarget(): void {
+        const id = dragId.value;
+        const el = dragEl;
+        if (id === null || el === null) {
+            return;
+        }
+        const shift = el.offsetTop - startOffsetTop;
+        const offset = lastClientY - startClientY - shift;
+        const centre = el.offsetTop + offset + el.offsetHeight / 2;
+        const others = rows.value.map((row) => row.item.id).filter((rowId) => rowId !== id);
+        let desired = others.filter((rowId) => {
+            const other = rowEls.get(rowId);
+            return other !== undefined && other.offsetTop + other.offsetHeight / 2 < centre;
+        }).length;
+        if (others[0] === pinnedId()) {
+            desired = Math.max(desired, 1);
+        }
+        const current = rows.value.findIndex((row) => row.item.id === id);
+        if (desired !== current) {
+            reorderTo(id, others, desired);
+        }
+    }
+
+    function reorderTo(id: string, others: string[], desired: number): void {
+        const before = new Map<string, number>();
+        for (const [rowId, el] of rowEls) {
+            before.set(rowId, el.getBoundingClientRect().top);
+        }
+        const next = (dragOrder.value ?? snapshotIds()).filter((rowId) => rowId !== id);
+        const anchor = desired < others.length ? others[desired] : null;
+        const at = anchor === null ? next.length : next.indexOf(anchor);
+        next.splice(at, 0, id);
+        dragOrder.value = next;
+        void nextTick(() => {
+            slideOthers(before, id);
+            placeDragged(lastClientY);
+        });
+    }
+
+    // FLIP: start each other row at its old visual top and ease it to the new one.
+    function slideOthers(before: Map<string, number>, id: string): void {
+        for (const [rowId, el] of rowEls) {
+            const oldTop = before.get(rowId);
+            if (rowId === id || oldTop === undefined) {
+                continue;
+            }
+            el.style.transition = 'none';
+            el.style.transform = '';
+            const layoutTop = el.getBoundingClientRect().top;
+            const delta = oldTop - layoutTop;
+            if (delta === 0) {
+                continue;
+            }
+            el.style.transform = `translateY(${delta}px)`;
+            void el.offsetHeight;
+            el.style.transition = `transform ${SLIDE_MS}ms ease`;
+            el.style.transform = '';
+        }
+    }
+
+    function endListeners(): void {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+    }
+
+    function onPointerUp(): void {
+        endListeners();
+        const id = dragId.value;
+        const el = dragEl;
+        pending = null;
+        if (id === null) {
+            return;
+        }
+        const finalOrder = dragOrder.value ?? startOrder;
+        dragId.value = null;
+        dragEl = null;
+        document.body.style.userSelect = '';
+        if (el) {
+            el.style.zIndex = '';
+            el.style.transition = `transform ${SLIDE_MS}ms ease`;
+            el.style.transform = '';
+            el.addEventListener(
+                'transitionend',
+                () => {
+                    el.style.transition = '';
+                },
+                { once: true },
+            );
+        }
+        const from = startOrder.indexOf(id);
+        const to = finalOrder.indexOf(id);
+        if (from !== -1 && to !== -1 && from !== to) {
+            options.moveItem(from, to);
+        } else {
+            dragOrder.value = null;
+        }
+    }
+
+    return { rows, dragId, canDrag, bindRow, onPointerDown };
 }

@@ -2,28 +2,28 @@
 renders the read-only LogPanel inside a // collapsible section, so Room.vue stays under the 400-line
 cap. When // embedded as the side-panel Logs tab the page passes default-open.
 <script setup lang="ts">
-  import { ref } from 'vue'
-  import { useActionLog } from '../../composables/useActionLog'
-  import type { RoomSocket } from '../../realtime/ws'
-  import LogPanel from './LogPanel.vue'
+    import { ref } from 'vue';
+    import { useActionLog } from '../../composables/useActionLog';
+    import type { RoomSocket } from '../../realtime/ws';
+    import LogPanel from './LogPanel.vue';
 
-  const props = defineProps<{ socket: RoomSocket; defaultOpen?: boolean }>()
+    const props = defineProps<{ socket: RoomSocket; defaultOpen?: boolean }>();
 
-  const log = useActionLog(props.socket)
-  const open = ref(props.defaultOpen ?? false)
+    const log = useActionLog(props.socket);
+    const open = ref(props.defaultOpen ?? false);
 </script>
 
 <template>
-  <section class="flex min-h-0 flex-col" aria-label="action log section">
-    <button
-      class="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left"
-      type="button"
-      :aria-expanded="open"
-      @click="open = !open"
-    >
-      <h2 class="text-sm font-semibold">Action log ({{ log.entries.value.length }})</h2>
-      <span class="text-xs text-muted-foreground">{{ open ? 'Hide' : 'Show' }}</span>
-    </button>
-    <log-panel v-if="open" class="min-h-0 flex-1" :controller="log" />
-  </section>
+    <section class="flex min-h-0 flex-col" aria-label="action log section">
+        <button
+            class="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left"
+            type="button"
+            :aria-expanded="open"
+            @click="open = !open"
+        >
+            <h2 class="text-sm font-semibold">Action log ({{ log.entries.value.length }})</h2>
+            <span class="text-xs text-muted-foreground">{{ open ? 'Hide' : 'Show' }}</span>
+        </button>
+        <log-panel v-if="open" class="min-h-0 flex-1" :controller="log" />
+    </section>
 </template>

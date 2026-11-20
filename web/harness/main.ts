@@ -1,5 +1,5 @@
-import { createApp } from 'vue'
-import '../src/style.css'
-import SkinHarness from './SkinHarness.vue'
+import { createApp } from 'vue';
+import '../src/style.css';
+import SkinHarness from './SkinHarness.vue';
 
-createApp(SkinHarness).mount('#app')
+createApp(SkinHarness).mount('#app');

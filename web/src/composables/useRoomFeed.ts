@@ -4,116 +4,116 @@
 // RoomPresence.vue stay unchanged. State, getters and handlers live in
 // src/stores/room.ts (+ ./room-presence.ts).
 
-import { storeToRefs } from 'pinia'
-import { nextTick, onBeforeUnmount, watch } from 'vue'
-import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
-import { observeServerNowMs } from '../player/server-clock'
-import type { WireMessage } from '../realtime/ws'
-import { type PresenceUser, useRoomStore } from '../stores/room'
-import type { PlaylistSnapshotItem } from './usePlaylist'
+import { storeToRefs } from 'pinia';
+import { nextTick, onBeforeUnmount, watch } from 'vue';
+import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
+import { observeServerNowMs } from '../player/server-clock';
+import type { WireMessage } from '../realtime/ws';
+import { type PresenceUser, useRoomStore } from '../stores/room';
+import type { PlaylistSnapshotItem } from './usePlaylist';
 
-export type { PresenceUser }
+export type { PresenceUser };
 
 export function useRoomFeed(
-  getPlayer: () => RoomPlayerApi | null,
-  getSelfUid: () => string | null,
-  getFallbackItems: () => PlaylistSnapshotItem[],
-  getRoomId?: () => string,
+    getPlayer: () => RoomPlayerApi | null,
+    getSelfUid: () => string | null,
+    getFallbackItems: () => PlaylistSnapshotItem[],
+    getRoomId?: () => string,
 ) {
-  const store = useRoomStore()
+    const store = useRoomStore();
 
-  // ClientRoomState lifetime: reset when the room changes so no
-  // snapshot/presence leaks across rooms, and on unmount so a remount
-  // never sees stale state.
-  if (getRoomId) {
-    watch(getRoomId, (id) => store.ensureRoom(id), { immediate: true })
-    onBeforeUnmount(() => store.resetRoom())
-  }
-
-  watch(
-    () => getSelfUid(),
-    (uid) => store.setSelfUid(uid),
-    { immediate: true },
-  )
-  watch(getFallbackItems, (items) => store.setFallbackItems(items), { immediate: true })
-
-  watch(
-    () => store.currentSrc,
-    async () => {
-      await nextTick()
-      store.applyToPlayer(getPlayer())
-    },
-  )
-
-  function onSnapshot(message: Parameters<typeof store.onSnapshot>[0]): string | null {
-    store.setSelfUid(getSelfUid())
-    store.setFallbackItems(getFallbackItems())
-    return store.onSnapshot(message)
-  }
-
-  function onControl(message: Parameters<typeof store.onControl>[0]): void {
-    store.setSelfUid(getSelfUid())
-    store.onControl(message, getPlayer())
-  }
-
-  function onPresence(message: Parameters<typeof store.onPresence>[0]): void {
-    store.onPresence(message)
-  }
-
-  function onCapabilities(message: Parameters<typeof store.onCapabilities>[0]): void {
-    store.onCapabilities(message)
-  }
-
-  // Session clock ticks (~1/s) blend the client estimate of server time;
-  // handled here with the other S2C frames so the page stays declarative.
-  function onClock(message: WireMessage): void {
-    const stamp = message.serverNowMs
-    if (typeof stamp === 'number') {
-      observeServerNowMs(stamp)
+    // ClientRoomState lifetime: reset when the room changes so no
+    // snapshot/presence leaks across rooms, and on unmount so a remount
+    // never sees stale state.
+    if (getRoomId) {
+        watch(getRoomId, (id) => store.ensureRoom(id), { immediate: true });
+        onBeforeUnmount(() => store.resetRoom());
     }
-  }
 
-  function onPlayerReady(): void {
-    store.onPlayerReady(getPlayer())
-  }
+    watch(
+        () => getSelfUid(),
+        (uid) => store.setSelfUid(uid),
+        { immediate: true },
+    );
+    watch(getFallbackItems, (items) => store.setFallbackItems(items), { immediate: true });
 
-  const {
-    panelItems,
-    currentIndex,
-    currentItem,
-    currentName,
-    advanceOnEndedId,
-    currentSrc,
-    isHls,
-    roomRate,
-    playback,
-    youtubeIframe,
-    presenceCount,
-    presenceLines,
-    presenceUsers,
-    seekPreviewText,
-  } = storeToRefs(store)
+    watch(
+        () => store.currentSrc,
+        async () => {
+            await nextTick();
+            store.applyToPlayer(getPlayer());
+        },
+    );
 
-  return {
-    panelItems,
-    currentIndex,
-    currentItem,
-    currentName,
-    advanceOnEndedId,
-    currentSrc,
-    isHls,
-    roomRate,
-    playback,
-    youtubeIframe,
-    presenceCount,
-    presenceLines,
-    presenceUsers,
-    seekPreviewText,
-    onSnapshot,
-    onControl,
-    onPresence,
-    onCapabilities,
-    onClock,
-    onPlayerReady,
-  }
+    function onSnapshot(message: Parameters<typeof store.onSnapshot>[0]): string | null {
+        store.setSelfUid(getSelfUid());
+        store.setFallbackItems(getFallbackItems());
+        return store.onSnapshot(message);
+    }
+
+    function onControl(message: Parameters<typeof store.onControl>[0]): void {
+        store.setSelfUid(getSelfUid());
+        store.onControl(message, getPlayer());
+    }
+
+    function onPresence(message: Parameters<typeof store.onPresence>[0]): void {
+        store.onPresence(message);
+    }
+
+    function onCapabilities(message: Parameters<typeof store.onCapabilities>[0]): void {
+        store.onCapabilities(message);
+    }
+
+    // Session clock ticks (~1/s) blend the client estimate of server time;
+    // handled here with the other S2C frames so the page stays declarative.
+    function onClock(message: WireMessage): void {
+        const stamp = message.serverNowMs;
+        if (typeof stamp === 'number') {
+            observeServerNowMs(stamp);
+        }
+    }
+
+    function onPlayerReady(): void {
+        store.onPlayerReady(getPlayer());
+    }
+
+    const {
+        panelItems,
+        currentIndex,
+        currentItem,
+        currentName,
+        advanceOnEndedId,
+        currentSrc,
+        isHls,
+        roomRate,
+        playback,
+        youtubeIframe,
+        presenceCount,
+        presenceLines,
+        presenceUsers,
+        seekPreviewText,
+    } = storeToRefs(store);
+
+    return {
+        panelItems,
+        currentIndex,
+        currentItem,
+        currentName,
+        advanceOnEndedId,
+        currentSrc,
+        isHls,
+        roomRate,
+        playback,
+        youtubeIframe,
+        presenceCount,
+        presenceLines,
+        presenceUsers,
+        seekPreviewText,
+        onSnapshot,
+        onControl,
+        onPresence,
+        onCapabilities,
+        onClock,
+        onPlayerReady,
+    };
 }

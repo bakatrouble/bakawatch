@@ -1,225 +1,230 @@
 <script setup lang="ts">
-  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-  import { useRoute } from 'vue-router'
-  import type { RoomRole } from '../api/ws-types'
-  import ControlPanel from '../components/room/ControlPanel.vue'
-  import { readHashIdentity } from '../composables/useHashIdentity'
-  import { useSession } from '../composables/useSession'
-  import { expectedTimeSec } from '../player/playback-sync'
-  import { observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
-  import { type RoomPlayback, readCurrentIndex, toRoomPlayback, toRoomRole } from '../player/sync'
-  import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws'
-  import { logRoomJoin, logSnapshotReceived } from '../telemetry/events'
+    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { useRoute } from 'vue-router';
+    import type { RoomRole } from '../api/ws-types';
+    import ControlPanel from '../components/room/ControlPanel.vue';
+    import { readHashIdentity } from '../composables/useHashIdentity';
+    import { useSession } from '../composables/useSession';
+    import { expectedTimeSec } from '../player/playback-sync';
+    import { observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
+    import {
+        type RoomPlayback,
+        readCurrentIndex,
+        toRoomPlayback,
+        toRoomRole,
+    } from '../player/sync';
+    import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
+    import { logRoomJoin, logSnapshotReceived } from '../telemetry/events';
 
-  const route = useRoute()
-  const { fetchMe } = useSession()
-  const socket = new RoomSocket()
+    const route = useRoute();
+    const { fetchMe } = useSession();
+    const socket = new RoomSocket();
 
-  const error = ref('')
-  const connected = ref(false)
-  const playback = ref<RoomPlayback | null>(null)
-  const role = ref<RoomRole | null>(null)
-  const currentName = ref('Nothing queued')
-  const nowMs = ref(Date.now())
-  let joinLogged = false
+    const error = ref('');
+    const connected = ref(false);
+    const playback = ref<RoomPlayback | null>(null);
+    const role = ref<RoomRole | null>(null);
+    const currentName = ref('Nothing queued');
+    const nowMs = ref(Date.now());
+    let joinLogged = false;
 
-  let timer: number | null = null
+    let timer: number | null = null;
 
-  const roomId = computed(() =>
-    Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
-  )
+    const roomId = computed(() =>
+        Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
+    );
 
-  // Mutations leave this surface only for owner/moderator identities (§2.4).
-  const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator')
+    // Mutations leave this surface only for owner/moderator identities (§2.4).
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
 
-  // Room clock rendered as of the last display tick, so the readout advances
-  // while playing without waiting for the next room:control frame.
-  const positionSec = computed(() => {
-    const state = playback.value
-    if (!state) {
-      return 0
+    // Room clock rendered as of the last display tick, so the readout advances
+    // while playing without waiting for the next room:control frame.
+    const positionSec = computed(() => {
+        const state = playback.value;
+        if (!state) {
+            return 0;
+        }
+        const atMs = serverNowEstimateMs() - (Date.now() - nowMs.value);
+        return Math.max(
+            0,
+            expectedTimeSec(
+                {
+                    paused: state.paused,
+                    playbackRate: state.playbackRate,
+                    timelineAnchorMs: state.positionSec * 1000,
+                    serverNowMs: state.serverNowMs,
+                },
+                atMs,
+            ),
+        );
+    });
+
+    const paused = computed(() => playback.value?.paused ?? true);
+    const rate = computed(() => playback.value?.playbackRate ?? 1);
+
+    function onSnapshot(message: WireMessage): void {
+        const raw = message.playlist;
+        const list = Array.isArray(raw) ? (raw as { name?: unknown }[]) : [];
+        const index = readCurrentIndex(message);
+        const item = index !== null ? (list[index] ?? null) : null;
+        const name = item?.name;
+        currentName.value = typeof name === 'string' && name !== '' ? name : 'Nothing queued';
+        logSnapshotReceived(undefined, list.length, roomId.value);
+        if (!joinLogged) {
+            joinLogged = true;
+            logRoomJoin('accepted', undefined, roomId.value);
+        }
     }
-    const atMs = serverNowEstimateMs() - (Date.now() - nowMs.value)
-    return Math.max(
-      0,
-      expectedTimeSec(
-        {
-          paused: state.paused,
-          playbackRate: state.playbackRate,
-          timelineAnchorMs: state.positionSec * 1000,
-          serverNowMs: state.serverNowMs,
-        },
-        atMs,
-      ),
-    )
-  })
 
-  const paused = computed(() => playback.value?.paused ?? true)
-  const rate = computed(() => playback.value?.playbackRate ?? 1)
-
-  function onSnapshot(message: WireMessage): void {
-    const raw = message.playlist
-    const list = Array.isArray(raw) ? (raw as { name?: unknown }[]) : []
-    const index = readCurrentIndex(message)
-    const item = index !== null ? (list[index] ?? null) : null
-    const name = item?.name
-    currentName.value = typeof name === 'string' && name !== '' ? name : 'Nothing queued'
-    logSnapshotReceived(undefined, list.length, roomId.value)
-    if (!joinLogged) {
-      joinLogged = true
-      logRoomJoin('accepted', undefined, roomId.value)
+    function onControl(message: WireMessage): void {
+        const parsed = toRoomPlayback(message);
+        if (!parsed) {
+            return;
+        }
+        playback.value = parsed;
     }
-  }
 
-  function onControl(message: WireMessage): void {
-    const parsed = toRoomPlayback(message)
-    if (!parsed) {
-      return
+    function onCapabilities(message: WireMessage): void {
+        role.value = toRoomRole(message);
     }
-    playback.value = parsed
-  }
 
-  function onCapabilities(message: WireMessage): void {
-    role.value = toRoomRole(message)
-  }
-
-  function onClock(message: WireMessage): void {
-    const stamp = message.serverNowMs
-    if (typeof stamp === 'number') {
-      observeServerNowMs(stamp)
+    function onClock(message: WireMessage): void {
+        const stamp = message.serverNowMs;
+        if (typeof stamp === 'number') {
+            observeServerNowMs(stamp);
+        }
     }
-  }
 
-  function onRoomError(message: WireMessage): void {
-    const detail = message.message
-    error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.'
-  }
-
-  function onJoinRejected(message: WireMessage): void {
-    const marker = message.reason ?? message.code
-    const reason = typeof marker === 'string' && marker !== '' ? marker : 'rejected'
-    logRoomJoin('rejected', reason, roomId.value)
-    onRoomError(message)
-  }
-
-  function currentMs(): number {
-    return Math.max(0, Math.round(positionSec.value * 1000))
-  }
-
-  function sendPlay(): void {
-    if (!canMutate.value) {
-      return
+    function onRoomError(message: WireMessage): void {
+        const detail = message.message;
+        error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.';
     }
-    socket.send({ type: 'playback:play', roomId: roomId.value, currentTimeMs: currentMs() })
-  }
 
-  function sendPause(): void {
-    if (!canMutate.value) {
-      return
+    function onJoinRejected(message: WireMessage): void {
+        const marker = message.reason ?? message.code;
+        const reason = typeof marker === 'string' && marker !== '' ? marker : 'rejected';
+        logRoomJoin('rejected', reason, roomId.value);
+        onRoomError(message);
     }
-    socket.send({ type: 'playback:pause', roomId: roomId.value, currentTimeMs: currentMs() })
-  }
 
-  function sendSeekBy(deltaSec: number): void {
-    if (!canMutate.value) {
-      return
+    function currentMs(): number {
+        return Math.max(0, Math.round(positionSec.value * 1000));
     }
-    socket.send({
-      type: 'playback:seek',
-      roomId: roomId.value,
-      targetMs: Math.max(0, currentMs() + Math.round(deltaSec * 1000)),
-    })
-  }
 
-  function sendRate(value: number): void {
-    if (!canMutate.value) {
-      return
+    function sendPlay(): void {
+        if (!canMutate.value) {
+            return;
+        }
+        socket.send({ type: 'playback:play', roomId: roomId.value, currentTimeMs: currentMs() });
     }
-    socket.send({
-      type: 'playback:rate',
-      roomId: roomId.value,
-      playbackRate: Math.min(3, Math.max(0.25, value)),
-    })
-  }
 
-  onMounted(() => {
-    socket.onStatusChange = (status) => {
-      connected.value = status === 'open'
+    function sendPause(): void {
+        if (!canMutate.value) {
+            return;
+        }
+        socket.send({ type: 'playback:pause', roomId: roomId.value, currentTimeMs: currentMs() });
     }
-    socket.on('room:snapshot', onSnapshot)
-    socket.on('room:control', onControl)
-    socket.on('session:capabilities', onCapabilities)
-    socket.on('session:clock', onClock)
-    socket.on('room:error', onRoomError)
-    socket.on('room:join:rejected', onJoinRejected)
-    timer = window.setInterval(() => {
-      nowMs.value = Date.now()
-    }, 500)
-    // Hash identity first (stripped from the address bar on read); without a
-    // hash fall back to the room page's session/anonymous identity.
-    const hash = readHashIdentity()
-    if (hash.uid !== null && hash.secret !== null) {
-      socket.connect({
-        roomId: roomId.value,
-        userId: hash.uid,
-        userSecret: hash.secret,
-        sessionKind: 'control',
-      })
-      return
-    }
-    void (async () => {
-      const me = await fetchMe()
-      if (me.userId === null) {
-        const identity = ensureAnonymousIdentity()
-        socket.connect({
-          roomId: roomId.value,
-          userId: identity.uid,
-          userSecret: identity.secret,
-          sessionKind: 'control',
-        })
-      } else {
-        socket.connect({ roomId: roomId.value, sessionKind: 'control' })
-      }
-    })()
-  })
 
-  onBeforeUnmount(() => {
-    if (timer !== null) {
-      window.clearInterval(timer)
-      timer = null
+    function sendSeekBy(deltaSec: number): void {
+        if (!canMutate.value) {
+            return;
+        }
+        socket.send({
+            type: 'playback:seek',
+            roomId: roomId.value,
+            targetMs: Math.max(0, currentMs() + Math.round(deltaSec * 1000)),
+        });
     }
-    socket.close()
-  })
+
+    function sendRate(value: number): void {
+        if (!canMutate.value) {
+            return;
+        }
+        socket.send({
+            type: 'playback:rate',
+            roomId: roomId.value,
+            playbackRate: Math.min(3, Math.max(0.25, value)),
+        });
+    }
+
+    onMounted(() => {
+        socket.onStatusChange = (status) => {
+            connected.value = status === 'open';
+        };
+        socket.on('room:snapshot', onSnapshot);
+        socket.on('room:control', onControl);
+        socket.on('session:capabilities', onCapabilities);
+        socket.on('session:clock', onClock);
+        socket.on('room:error', onRoomError);
+        socket.on('room:join:rejected', onJoinRejected);
+        timer = window.setInterval(() => {
+            nowMs.value = Date.now();
+        }, 500);
+        // Hash identity first (stripped from the address bar on read); without a
+        // hash fall back to the room page's session/anonymous identity.
+        const hash = readHashIdentity();
+        if (hash.uid !== null && hash.secret !== null) {
+            socket.connect({
+                roomId: roomId.value,
+                userId: hash.uid,
+                userSecret: hash.secret,
+                sessionKind: 'control',
+            });
+            return;
+        }
+        void (async () => {
+            const me = await fetchMe();
+            if (me.userId === null) {
+                const identity = ensureAnonymousIdentity();
+                socket.connect({
+                    roomId: roomId.value,
+                    userId: identity.uid,
+                    userSecret: identity.secret,
+                    sessionKind: 'control',
+                });
+            } else {
+                socket.connect({ roomId: roomId.value, sessionKind: 'control' });
+            }
+        })();
+    });
+
+    onBeforeUnmount(() => {
+        if (timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+        socket.close();
+    });
 </script>
 
 <template>
-  <main class="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-black p-4">
-    <header class="flex items-center justify-between gap-2">
-      <div class="min-w-0">
-        <p class="text-xs text-gray-500">Controlling room</p>
-        <h1 class="truncate text-base font-semibold text-white">{{ roomId }}</h1>
-        <p class="truncate text-xs text-gray-400">{{ currentName }}</p>
-      </div>
-      <p
-        v-if="!canMutate"
-        class="shrink-0 rounded bg-gray-700 px-2 py-1 text-xs font-semibold text-gray-200"
-      >
-        View-only
-      </p>
-    </header>
-    <p v-if="error !== ''" class="text-center text-sm text-red-400">{{ error }}</p>
-    <p v-if="!connected && error === ''" class="text-center text-sm text-gray-500">
-      Connecting to room…
-    </p>
-    <control-panel
-      :paused="paused"
-      :position-sec="positionSec"
-      :playback-rate="rate"
-      :can-mutate="canMutate"
-      @play="sendPlay"
-      @pause="sendPause"
-      @seek-by="sendSeekBy"
-      @rate="sendRate"
-    />
-  </main>
+    <main class="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-black p-4">
+        <header class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <p class="text-xs text-gray-500">Controlling room</p>
+                <h1 class="truncate text-base font-semibold text-white">{{ roomId }}</h1>
+                <p class="truncate text-xs text-gray-400">{{ currentName }}</p>
+            </div>
+            <p
+                v-if="!canMutate"
+                class="shrink-0 rounded bg-gray-700 px-2 py-1 text-xs font-semibold text-gray-200"
+            >
+                View-only
+            </p>
+        </header>
+        <p v-if="error !== ''" class="text-center text-sm text-red-400">{{ error }}</p>
+        <p v-if="!connected && error === ''" class="text-center text-sm text-gray-500">
+            Connecting to room…
+        </p>
+        <control-panel
+            :paused="paused"
+            :position-sec="positionSec"
+            :playback-rate="rate"
+            :can-mutate="canMutate"
+            @play="sendPlay"
+            @pause="sendPause"
+            @seek-by="sendSeekBy"
+            @rate="sendRate"
+        />
+    </main>
 </template>

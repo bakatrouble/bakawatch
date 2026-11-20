@@ -3,42 +3,42 @@ or invalid_password. Emits the typed password so // the page can resend room:joi
 set. The password lives // in a local ref only and is cleared on submit: never stored, never in //
 localStorage, never in the URL.
 <script setup lang="ts">
-  import UButton from '@nuxt/ui/components/Button.vue'
-  import UInput from '@nuxt/ui/components/Input.vue'
-  import { ref } from 'vue'
+    import UButton from '@nuxt/ui/components/Button.vue';
+    import UInput from '@nuxt/ui/components/Input.vue';
+    import { ref } from 'vue';
 
-  const props = defineProps<{ invalid: boolean }>()
+    const props = defineProps<{ invalid: boolean }>();
 
-  const emit = defineEmits<(e: 'submit', password: string) => void>()
+    const emit = defineEmits<(e: 'submit', password: string) => void>();
 
-  const password = ref('')
+    const password = ref('');
 
-  function onSubmit(): void {
-    if (password.value === '') {
-      return
+    function onSubmit(): void {
+        if (password.value === '') {
+            return;
+        }
+        const value = password.value;
+        password.value = '';
+        emit('submit', value);
     }
-    const value = password.value
-    password.value = ''
-    emit('submit', value)
-  }
 </script>
 
 <template>
-  <form
-    class="mx-auto flex w-full max-w-sm flex-col gap-2 p-4"
-    aria-label="room password"
-    @submit.prevent="onSubmit"
-  >
-    <p class="text-center text-sm text-gray-300">
-      {{ props.invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
-    </p>
-    <u-input
-      v-model="password"
-      type="password"
-      placeholder="Room password"
-      aria-label="room password"
-      autocomplete="current-password"
-    />
-    <u-button type="submit" :disabled="password === ''"> Join room </u-button>
-  </form>
+    <form
+        class="mx-auto flex w-full max-w-sm flex-col gap-2 p-4"
+        aria-label="room password"
+        @submit.prevent="onSubmit"
+    >
+        <p class="text-center text-sm text-gray-300">
+            {{ props.invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
+        </p>
+        <u-input
+            v-model="password"
+            type="password"
+            placeholder="Room password"
+            aria-label="room password"
+            autocomplete="current-password"
+        />
+        <u-button type="submit" :disabled="password === ''"> Join room </u-button>
+    </form>
 </template>

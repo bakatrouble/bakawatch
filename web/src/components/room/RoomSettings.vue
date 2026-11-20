@@ -2,220 +2,228 @@
 and the read-only admission fields. Rendered // only for the owner (the room page gates it with
 v-if); all sends go // through the useRoomSecurity controller prop, like PlaylistPanel does.
 <script setup lang="ts">
-  import UBadge from '@nuxt/ui/components/Badge.vue'
-  import UButton from '@nuxt/ui/components/Button.vue'
-  import UInput from '@nuxt/ui/components/Input.vue'
-  import USelect from '@nuxt/ui/components/Select.vue'
-  import { computed, ref, watch } from 'vue'
-  import type {
-    DefaultJoinRole,
-    RoomSecurityController,
-    YoutubeIframeOverride,
-  } from '../../composables/useRoomSecurity'
+    import UBadge from '@nuxt/ui/components/Badge.vue';
+    import UButton from '@nuxt/ui/components/Button.vue';
+    import UInput from '@nuxt/ui/components/Input.vue';
+    import USelect from '@nuxt/ui/components/Select.vue';
+    import { computed, ref, watch } from 'vue';
+    import type {
+        DefaultJoinRole,
+        RoomSecurityController,
+        YoutubeIframeOverride,
+    } from '../../composables/useRoomSecurity';
 
-  const props = withDefaults(
-    defineProps<{
-      controller: RoomSecurityController
-      isOwner?: boolean
-      signedIn?: boolean
-    }>(),
-    { isOwner: true, signedIn: false },
-  )
+    const props = withDefaults(
+        defineProps<{
+            controller: RoomSecurityController;
+            isOwner?: boolean;
+            signedIn?: boolean;
+        }>(),
+        { isOwner: true, signedIn: false },
+    );
 
-  const security = computed(() => props.controller.security.value)
-  const settingsError = computed(() => props.controller.settingsError.value)
-  const settingsPending = computed(() => props.controller.settingsPending.value)
-  const password = ref('')
-  const roleDraft = ref<DefaultJoinRole>(security.value.defaultJoinRole)
-  const youtubeDraft = ref<'on' | 'off' | 'default'>(
-    toYoutubeDraft(props.controller.youtubeIframeOverride.value),
-  )
-  // SYNC-150: pre-filled with the current name; blank clears to the slug.
-  const nameDraft = ref(props.controller.displayName.value ?? '')
-  // SYNC-161: pre-filled with the current slug; saving moves the room and
-  // makes it permanent. Only the signed-in owner sees this field.
-  const slugDraft = ref(props.controller.slug.value ?? '')
+    const security = computed(() => props.controller.security.value);
+    const settingsError = computed(() => props.controller.settingsError.value);
+    const settingsPending = computed(() => props.controller.settingsPending.value);
+    const password = ref('');
+    const roleDraft = ref<DefaultJoinRole>(security.value.defaultJoinRole);
+    const youtubeDraft = ref<'on' | 'off' | 'default'>(
+        toYoutubeDraft(props.controller.youtubeIframeOverride.value),
+    );
+    // SYNC-150: pre-filled with the current name; blank clears to the slug.
+    const nameDraft = ref(props.controller.displayName.value ?? '');
+    // SYNC-161: pre-filled with the current slug; saving moves the room and
+    // makes it permanent. Only the signed-in owner sees this field.
+    const slugDraft = ref(props.controller.slug.value ?? '');
 
-  watch(
-    () => props.controller.displayName.value,
-    (name) => {
-      nameDraft.value = name ?? ''
-    },
-  )
+    watch(
+        () => props.controller.displayName.value,
+        (name) => {
+            nameDraft.value = name ?? '';
+        },
+    );
 
-  watch(
-    () => props.controller.slug.value,
-    (slug) => {
-      slugDraft.value = slug ?? ''
-    },
-  )
+    watch(
+        () => props.controller.slug.value,
+        (slug) => {
+            slugDraft.value = slug ?? '';
+        },
+    );
 
-  watch(
-    () => security.value.defaultJoinRole,
-    (role) => {
-      roleDraft.value = role
-    },
-  )
+    watch(
+        () => security.value.defaultJoinRole,
+        (role) => {
+            roleDraft.value = role;
+        },
+    );
 
-  watch(
-    () => props.controller.youtubeIframeOverride.value,
-    (override) => {
-      youtubeDraft.value = toYoutubeDraft(override)
-    },
-  )
+    watch(
+        () => props.controller.youtubeIframeOverride.value,
+        (override) => {
+            youtubeDraft.value = toYoutubeDraft(override);
+        },
+    );
 
-  function toYoutubeDraft(override: YoutubeIframeOverride): 'on' | 'off' | 'default' {
-    return override === true ? 'on' : override === false ? 'off' : 'default'
-  }
-
-  const roleItems = [
-    { label: 'guest', value: 'guest' },
-    { label: 'moderator', value: 'moderator' },
-  ]
-
-  const youtubeItems = [
-    { label: 'IFrame player', value: 'on' },
-    { label: 'Proxy / HLS', value: 'off' },
-    { label: 'Server default', value: 'default' },
-  ]
-
-  function onSetPassword(): void {
-    if (props.controller.setPassword(password.value)) {
-      password.value = ''
+    function toYoutubeDraft(override: YoutubeIframeOverride): 'on' | 'off' | 'default' {
+        return override === true ? 'on' : override === false ? 'off' : 'default';
     }
-  }
 
-  function onSaveName(): void {
-    props.controller.setDisplayName(nameDraft.value)
-  }
+    const roleItems = [
+        { label: 'guest', value: 'guest' },
+        { label: 'moderator', value: 'moderator' },
+    ];
 
-  function onSaveSlug(): void {
-    props.controller.setSlug(slugDraft.value)
-  }
+    const youtubeItems = [
+        { label: 'IFrame player', value: 'on' },
+        { label: 'Proxy / HLS', value: 'off' },
+        { label: 'Server default', value: 'default' },
+    ];
 
-  function onClearPassword(): void {
-    props.controller.clearPassword()
-  }
-
-  function onRoleSelect(value: unknown): void {
-    if (value === 'guest' || value === 'moderator') {
-      roleDraft.value = value
-      props.controller.setDefaultRole(value)
+    function onSetPassword(): void {
+        if (props.controller.setPassword(password.value)) {
+            password.value = '';
+        }
     }
-  }
 
-  function onYoutubeSelect(value: unknown): void {
-    if (value === 'on' || value === 'off' || value === 'default') {
-      youtubeDraft.value = value
-      props.controller.setYoutubeIframe(value === 'on' ? true : value === 'off' ? false : null)
+    function onSaveName(): void {
+        props.controller.setDisplayName(nameDraft.value);
     }
-  }
 
-  function formatUpdatedAt(value: string | null): string {
-    if (!value) {
-      return 'never'
+    function onSaveSlug(): void {
+        props.controller.setSlug(slugDraft.value);
     }
-    const time = new Date(value).getTime()
-    return Number.isNaN(time) ? value : new Date(time).toLocaleString()
-  }
+
+    function onClearPassword(): void {
+        props.controller.clearPassword();
+    }
+
+    function onRoleSelect(value: unknown): void {
+        if (value === 'guest' || value === 'moderator') {
+            roleDraft.value = value;
+            props.controller.setDefaultRole(value);
+        }
+    }
+
+    function onYoutubeSelect(value: unknown): void {
+        if (value === 'on' || value === 'off' || value === 'default') {
+            youtubeDraft.value = value;
+            props.controller.setYoutubeIframe(
+                value === 'on' ? true : value === 'off' ? false : null,
+            );
+        }
+    }
+
+    function formatUpdatedAt(value: string | null): string {
+        if (!value) {
+            return 'never';
+        }
+        const time = new Date(value).getTime();
+        return Number.isNaN(time) ? value : new Date(time).toLocaleString();
+    }
 </script>
 
 <template>
-  <section class="flex flex-col gap-2" aria-label="room security">
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <h2 class="text-sm font-semibold">Room security</h2>
-      <u-badge
-        :color="security.joinPasswordEnabled ? undefined : 'neutral'"
-        :variant="security.joinPasswordEnabled ? undefined : 'subtle'"
-      >
-        {{ security.joinPasswordEnabled ? 'Password on' : 'No password' }}
-      </u-badge>
-    </div>
-    <p v-if="isOwner" class="mb-2 text-xs text-muted-foreground">
-      Only the owner can change the password and default role. Guests join with the password when
-      one is set.
-    </p>
-    <div class="mb-2 flex gap-2">
-      <u-input
-        v-model="nameDraft"
-        type="text"
-        placeholder="Room display name"
-        aria-label="room display name"
-        maxlength="64"
-        :disabled="settingsPending"
-      />
-      <u-button type="button" :disabled="settingsPending" @click="onSaveName"> Save name </u-button>
-    </div>
-    <p class="mb-2 text-xs text-muted-foreground">
-      Shown in the header and My rooms instead of the room id. Blank clears back to the id. Owners
-      and moderators can change it.
-    </p>
-    <div v-if="isOwner && signedIn" class="mb-2 flex gap-2">
-      <u-input
-        v-model="slugDraft"
-        type="text"
-        placeholder="Room slug"
-        aria-label="room slug"
-        maxlength="128"
-        :disabled="settingsPending"
-      />
-      <u-button type="button" :disabled="settingsPending" @click="onSaveSlug"> Save slug </u-button>
-    </div>
-    <p v-if="isOwner && signedIn" class="mb-2 text-xs text-muted-foreground">
-      Moves the room to this address and makes it permanent. Letters, numbers, dashes and
-      underscores, up to 128 characters.
-    </p>
-    <div v-if="isOwner" class="mb-2 flex gap-2">
-      <u-input
-        v-model="password"
-        type="password"
-        placeholder="New join password"
-        aria-label="new join password"
-        :disabled="settingsPending"
-      />
-      <u-button type="button" :disabled="password === ''" @click="onSetPassword">
-        Set password
-      </u-button>
-      <u-button
-        type="button"
-        color="neutral"
-        variant="outline"
-        :disabled="!security.joinPasswordEnabled"
-        @click="onClearPassword"
-      >
-        Clear
-      </u-button>
-    </div>
-    <div v-if="isOwner" class="mb-2 flex items-center gap-2">
-      <span class="text-xs text-muted-foreground" id="default-join-role-label"
-        >Default join role</span
-      >
-      <u-select
-        :model-value="roleDraft"
-        :items="roleItems"
-        class="w-36"
-        placeholder="Default join role"
-        aria-labelledby="default-join-role-label"
-        :disabled="settingsPending"
-        @update:model-value="onRoleSelect"
-      />
-    </div>
-    <div class="mb-2 flex items-center gap-2">
-      <span class="text-xs text-muted-foreground" id="youtube-iframe-label">YouTube player</span>
-      <u-select
-        :model-value="youtubeDraft"
-        :items="youtubeItems"
-        class="w-36"
-        placeholder="YouTube player"
-        aria-labelledby="youtube-iframe-label"
-        :disabled="settingsPending"
-        @update:model-value="onYoutubeSelect"
-      />
-    </div>
-    <p class="text-xs text-muted-foreground">
-      Admission version {{ security.admissionVersion }} • password updated
-      {{ formatUpdatedAt(security.joinPasswordUpdatedAt) }}
-    </p>
-    <p v-if="settingsError !== ''" class="mt-2 text-sm text-destructive">{{ settingsError }}</p>
-  </section>
+    <section class="flex flex-col gap-2" aria-label="room security">
+        <div class="mb-2 flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">Room security</h2>
+            <u-badge
+                :color="security.joinPasswordEnabled ? undefined : 'neutral'"
+                :variant="security.joinPasswordEnabled ? undefined : 'subtle'"
+            >
+                {{ security.joinPasswordEnabled ? 'Password on' : 'No password' }}
+            </u-badge>
+        </div>
+        <p v-if="isOwner" class="mb-2 text-xs text-muted-foreground">
+            Only the owner can change the password and default role. Guests join with the password
+            when one is set.
+        </p>
+        <div class="mb-2 flex gap-2">
+            <u-input
+                v-model="nameDraft"
+                type="text"
+                placeholder="Room display name"
+                aria-label="room display name"
+                maxlength="64"
+                :disabled="settingsPending"
+            />
+            <u-button type="button" :disabled="settingsPending" @click="onSaveName">
+                Save name
+            </u-button>
+        </div>
+        <p class="mb-2 text-xs text-muted-foreground">
+            Shown in the header and My rooms instead of the room id. Blank clears back to the id.
+            Owners and moderators can change it.
+        </p>
+        <div v-if="isOwner && signedIn" class="mb-2 flex gap-2">
+            <u-input
+                v-model="slugDraft"
+                type="text"
+                placeholder="Room slug"
+                aria-label="room slug"
+                maxlength="128"
+                :disabled="settingsPending"
+            />
+            <u-button type="button" :disabled="settingsPending" @click="onSaveSlug">
+                Save slug
+            </u-button>
+        </div>
+        <p v-if="isOwner && signedIn" class="mb-2 text-xs text-muted-foreground">
+            Moves the room to this address and makes it permanent. Letters, numbers, dashes and
+            underscores, up to 128 characters.
+        </p>
+        <div v-if="isOwner" class="mb-2 flex gap-2">
+            <u-input
+                v-model="password"
+                type="password"
+                placeholder="New join password"
+                aria-label="new join password"
+                :disabled="settingsPending"
+            />
+            <u-button type="button" :disabled="password === ''" @click="onSetPassword">
+                Set password
+            </u-button>
+            <u-button
+                type="button"
+                color="neutral"
+                variant="outline"
+                :disabled="!security.joinPasswordEnabled"
+                @click="onClearPassword"
+            >
+                Clear
+            </u-button>
+        </div>
+        <div v-if="isOwner" class="mb-2 flex items-center gap-2">
+            <span class="text-xs text-muted-foreground" id="default-join-role-label"
+                >Default join role</span
+            >
+            <u-select
+                :model-value="roleDraft"
+                :items="roleItems"
+                class="w-36"
+                placeholder="Default join role"
+                aria-labelledby="default-join-role-label"
+                :disabled="settingsPending"
+                @update:model-value="onRoleSelect"
+            />
+        </div>
+        <div class="mb-2 flex items-center gap-2">
+            <span class="text-xs text-muted-foreground" id="youtube-iframe-label"
+                >YouTube player</span
+            >
+            <u-select
+                :model-value="youtubeDraft"
+                :items="youtubeItems"
+                class="w-36"
+                placeholder="YouTube player"
+                aria-labelledby="youtube-iframe-label"
+                :disabled="settingsPending"
+                @update:model-value="onYoutubeSelect"
+            />
+        </div>
+        <p class="text-xs text-muted-foreground">
+            Admission version {{ security.admissionVersion }} • password updated
+            {{ formatUpdatedAt(security.joinPasswordUpdatedAt) }}
+        </p>
+        <p v-if="settingsError !== ''" class="mt-2 text-sm text-destructive">{{ settingsError }}</p>
+    </section>
 </template>

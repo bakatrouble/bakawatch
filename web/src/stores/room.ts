@@ -2,393 +2,401 @@
 // store. Snapshot/control/presence handlers live here as actions; the
 // player-sync math stays in src/player/ and is only called from here.
 // Presence parsing helpers live in ./room-presence.
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import type { PresenceBatch, PresenceEntry } from '../api/ws-types'
-import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue'
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import type { PresenceBatch, PresenceEntry } from '../api/ws-types';
+import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
 import {
-  type PlaylistSnapshotItem,
-  parseSnapshotItems,
-  snapshotDisplayNames,
-  unwrapPayload,
-} from '../composables/usePlaylist'
-import { advanceTargetForEnded } from '../player/advance'
-import { isRemoteSeekActive } from '../player/playback-sync'
-import { playerLog } from '../player/playerLog'
-import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock'
+    type PlaylistSnapshotItem,
+    parseSnapshotItems,
+    snapshotDisplayNames,
+    unwrapPayload,
+} from '../composables/usePlaylist';
+import { advanceTargetForEnded } from '../player/advance';
+import { isRemoteSeekActive } from '../player/playback-sync';
+import { playerLog } from '../player/playerLog';
+import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
 import {
-  decideSyncAction,
-  type RoomPlayback,
-  readCurrentIndex,
-  toRoomPlayback,
-  toSeekPreview,
-} from '../player/sync'
-import type { WireMessage } from '../realtime/ws'
+    decideSyncAction,
+    type RoomPlayback,
+    readCurrentIndex,
+    toRoomPlayback,
+    toSeekPreview,
+} from '../player/sync';
+import type { WireMessage } from '../realtime/ws';
 import {
-  logRoomJoin,
-  logSnapshotReceived,
-  logSyncDecision,
-  logSyncSkipped,
-} from '../telemetry/events'
+    logRoomJoin,
+    logSnapshotReceived,
+    logSyncDecision,
+    logSyncSkipped,
+} from '../telemetry/events';
 import {
-  buildPresenceUsers,
-  formatMs,
-  type ParticipantInfo,
-  presenceLine,
-  readParticipants,
-} from './room-presence'
+    buildPresenceUsers,
+    formatMs,
+    type ParticipantInfo,
+    presenceLine,
+    readParticipants,
+} from './room-presence';
 
-export type { PresenceUser } from './room-presence'
+export type { PresenceUser } from './room-presence';
 
 // Viewer capability for local-file playback (PLAN §2.2): the range route
 // needs ?vt=<viewerToken>&uid=<userId>, both from session:capabilities
 // (minted on join, rotated by viewer:remint). Stored raw, never guessed.
 export interface ViewerCapability {
-  token: string
-  uid: string
+    token: string;
+    uid: string;
 }
 
 export function parseViewerCapability(frame: WireMessage): ViewerCapability | null {
-  const token = typeof frame.viewerToken === 'string' ? frame.viewerToken : null
-  const uid = typeof frame.userId === 'string' ? frame.userId : null
-  return token && token !== '' && uid && uid !== '' ? { token, uid } : null
+    const token = typeof frame.viewerToken === 'string' ? frame.viewerToken : null;
+    const uid = typeof frame.userId === 'string' ? frame.userId : null;
+    return token && token !== '' && uid && uid !== '' ? { token, uid } : null;
 }
 
 // Local-file source: append the viewer capability to the stored
 // range-route path. Without a token the player gets '' (never a guess);
 // non-local URLs pass through untouched.
 export function buildLocalSource(path: string, capability: ViewerCapability | null): string | null {
-  if (!path.startsWith('/api/media/local/')) {
-    return path
-  }
-  if (!capability) {
-    return ''
-  }
-  const sep = path.includes('?') ? '&' : '?'
-  return `${path}${sep}vt=${encodeURIComponent(capability.token)}&uid=${encodeURIComponent(capability.uid)}`
+    if (!path.startsWith('/api/media/local/')) {
+        return path;
+    }
+    if (!capability) {
+        return '';
+    }
+    const sep = path.includes('?') ? '&' : '?';
+    return `${path}${sep}vt=${encodeURIComponent(capability.token)}&uid=${encodeURIComponent(capability.uid)}`;
 }
 
 // Another viewer's live scrub (SYNC-95): shown as "<name> is seeking to
 // m:ss" until cleared or 5 s after the last update.
 export interface ActiveSeekPreview {
-  userId: string
-  name: string
-  targetMs: number
+    userId: string;
+    name: string;
+    targetMs: number;
 }
 
-const SEEK_PREVIEW_DISPLAY_MS = 5000
+const SEEK_PREVIEW_DISPLAY_MS = 5000;
 
 export const useRoomStore = defineStore('room', () => {
-  // Room this state belongs to; ensureRoom() resets everything when the
-  // page navigates to another room so no snapshot leaks across rooms.
-  const activeRoomId = ref<string | null>(null)
-  const snapshotItems = ref<PlaylistSnapshotItem[] | null>(null)
-  const currentIndex = ref(0)
-  const playback = ref<RoomPlayback | null>(null)
-  const presenceCount = ref(0)
-  const presenceLines = ref<string[]>([])
-  const presenceEntries = ref<PresenceEntry[]>([])
-  // Participant display info (name + role) from the latest snapshot, in
-  // both the array and id-keyed-map participant shapes.
-  const participantInfo = ref<ParticipantInfo>(new Map())
-  // Another viewer's in-progress scrub from room:control
-  // (`playback.seekPreview`); shown on the player, cleared on release or
-  // 5 s after the last update.
-  const seekPreview = ref<ActiveSeekPreview | null>(null)
-  // Room the last accepted-join log was emitted for; reset with the room.
-  let joinLoggedFor: string | null = null
-  let seekPreviewTimer: number | null = null
-  const seekerNames = ref(new Map<string, string>())
-  // Synced from the room page: own user id (for isSelf) and the shell
-  // playlist rows used until the first snapshot arrives.
-  const selfUid = ref<string | null>(null)
-  const fallbackItems = ref<PlaylistSnapshotItem[]>([])
+    // Room this state belongs to; ensureRoom() resets everything when the
+    // page navigates to another room so no snapshot leaks across rooms.
+    const activeRoomId = ref<string | null>(null);
+    const snapshotItems = ref<PlaylistSnapshotItem[] | null>(null);
+    const currentIndex = ref(0);
+    const playback = ref<RoomPlayback | null>(null);
+    const presenceCount = ref(0);
+    const presenceLines = ref<string[]>([]);
+    const presenceEntries = ref<PresenceEntry[]>([]);
+    // Participant display info (name + role) from the latest snapshot, in
+    // both the array and id-keyed-map participant shapes.
+    const participantInfo = ref<ParticipantInfo>(new Map());
+    // Another viewer's in-progress scrub from room:control
+    // (`playback.seekPreview`); shown on the player, cleared on release or
+    // 5 s after the last update.
+    const seekPreview = ref<ActiveSeekPreview | null>(null);
+    // Room the last accepted-join log was emitted for; reset with the room.
+    let joinLoggedFor: string | null = null;
+    let seekPreviewTimer: number | null = null;
+    const seekerNames = ref(new Map<string, string>());
+    // Synced from the room page: own user id (for isSelf) and the shell
+    // playlist rows used until the first snapshot arrives.
+    const selfUid = ref<string | null>(null);
+    const fallbackItems = ref<PlaylistSnapshotItem[]>([]);
 
-  // Playlist rows for the panel: live snapshot first, the room shell
-  // items only until the first snapshot arrives.
-  const panelItems = computed<PlaylistSnapshotItem[]>(() => {
-    if (snapshotItems.value) {
-      return snapshotItems.value
-    }
-    return fallbackItems.value
-  })
+    // Playlist rows for the panel: live snapshot first, the room shell
+    // items only until the first snapshot arrives.
+    const panelItems = computed<PlaylistSnapshotItem[]>(() => {
+        if (snapshotItems.value) {
+            return snapshotItems.value;
+        }
+        return fallbackItems.value;
+    });
 
-  const currentItem = computed<PlaylistSnapshotItem | null>(() => {
-    const items = snapshotItems.value
-    if (items && items.length > 0) {
-      return items[Math.min(currentIndex.value, items.length - 1)] ?? null
-    }
-    return null
-  })
+    const currentItem = computed<PlaylistSnapshotItem | null>(() => {
+        const items = snapshotItems.value;
+        if (items && items.length > 0) {
+            return items[Math.min(currentIndex.value, items.length - 1)] ?? null;
+        }
+        return null;
+    });
 
-  const currentName = computed(
-    () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
-  )
+    const currentName = computed(
+        () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
+    );
 
-  // Queue advance (SYNC-144/146): the current item's id when end-of-media
-  // should advance the queue (a next item exists), else null. The room page
-  // passes it to the player as `advance-on-ended`.
-  const advanceOnEndedId = computed<string | null>(() => {
-    const items = snapshotItems.value
-    if (!items) {
-      return null
-    }
-    return advanceTargetForEnded(items, currentIndex.value, currentItem.value?.id ?? '')
-  })
+    // Queue advance (SYNC-144/146): the current item's id when end-of-media
+    // should advance the queue (a next item exists), else null. The room page
+    // passes it to the player as `advance-on-ended`.
+    const advanceOnEndedId = computed<string | null>(() => {
+        const items = snapshotItems.value;
+        if (!items) {
+            return null;
+        }
+        return advanceTargetForEnded(items, currentIndex.value, currentItem.value?.id ?? '');
+    });
 
-  // Viewer capability from the latest session:capabilities (join mint
-  // or viewer:remint rotation); cleared on room reset so no token leaks
-  // across rooms.
-  const viewerCapability = ref<ViewerCapability | null>(null)
+    // Viewer capability from the latest session:capabilities (join mint
+    // or viewer:remint rotation); cleared on room reset so no token leaks
+    // across rooms.
+    const viewerCapability = ref<ViewerCapability | null>(null);
 
-  const currentSrc = computed(() => {
-    const item = currentItem.value
-    if (!item) {
-      return ''
-    }
-    const playable = item.playableUrl ?? item.sourceUrl
-    if (typeof playable !== 'string' || playable === '') {
-      return ''
-    }
-    const built = buildLocalSource(playable, viewerCapability.value)
-    return typeof built === 'string' ? built : ''
-  })
+    const currentSrc = computed(() => {
+        const item = currentItem.value;
+        if (!item) {
+            return '';
+        }
+        const playable = item.playableUrl ?? item.sourceUrl;
+        if (typeof playable !== 'string' || playable === '') {
+            return '';
+        }
+        const built = buildLocalSource(playable, viewerCapability.value);
+        return typeof built === 'string' ? built : '';
+    });
 
-  const presenceUsers = computed(() =>
-    buildPresenceUsers(presenceEntries.value, participantInfo.value, selfUid.value),
-  )
+    const presenceUsers = computed(() =>
+        buildPresenceUsers(presenceEntries.value, participantInfo.value, selfUid.value),
+    );
 
-  // Player overlay text for another viewer's live scrub, or null.
-  const seekPreviewText = computed<string | null>(() => {
-    const preview = seekPreview.value
-    if (!preview) {
-      return null
-    }
-    return `${preview.name} is seeking to ${formatMs(preview.targetMs)}`
-  })
+    // Player overlay text for another viewer's live scrub, or null.
+    const seekPreviewText = computed<string | null>(() => {
+        const preview = seekPreview.value;
+        if (!preview) {
+            return null;
+        }
+        return `${preview.name} is seeking to ${formatMs(preview.targetMs)}`;
+    });
 
-  const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value))
-  const roomRate = computed(() => playback.value?.playbackRate ?? 1)
-  // SYNC-115: effective IFrame flag (room override over the server
-  // default) and the raw per-room override from the latest snapshot.
-  const youtubeIframe = ref(false)
-  const youtubeIframeOverride = ref<boolean | null>(null)
-  // SYNC-150: optional room display name from the latest snapshot (null
-  // means the slug shows). Never logged; the slug stays the telemetry key.
-  const displayName = ref<string | null>(null)
+    const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
+    const roomRate = computed(() => playback.value?.playbackRate ?? 1);
+    // SYNC-115: effective IFrame flag (room override over the server
+    // default) and the raw per-room override from the latest snapshot.
+    const youtubeIframe = ref(false);
+    const youtubeIframeOverride = ref<boolean | null>(null);
+    // SYNC-150: optional room display name from the latest snapshot (null
+    // means the slug shows). Never logged; the slug stays the telemetry key.
+    const displayName = ref<string | null>(null);
 
-  function applyToPlayer(player: RoomPlayerApi | null): void {
-    const roomState = playback.value
-    const room = activeRoomId.value ?? undefined
-    if (!player || !roomState) {
-      return
+    function applyToPlayer(player: RoomPlayerApi | null): void {
+        const roomState = playback.value;
+        const room = activeRoomId.value ?? undefined;
+        if (!player || !roomState) {
+            return;
+        }
+        const local = player.getLocalState();
+        if (!local) {
+            logSyncSkipped('no-local-state', room);
+            return;
+        }
+        const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs());
+        logSyncDecision(decision, room);
+        if (decision.actions.length > 0) {
+            playerLog('sync', 'decide', { local, room: roomState, actions: decision.actions });
+            player.applyActions(decision.actions);
+        }
     }
-    const local = player.getLocalState()
-    if (!local) {
-      logSyncSkipped('no-local-state', room)
-      return
-    }
-    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs())
-    logSyncDecision(decision, room)
-    if (decision.actions.length > 0) {
-      playerLog('sync', 'decide', { local, room: roomState, actions: decision.actions })
-      player.applyActions(decision.actions)
-    }
-  }
 
-  function resetRoom(): void {
-    activeRoomId.value = null
-    joinLoggedFor = null
-    snapshotItems.value = null
-    currentIndex.value = 0
-    playback.value = null
-    youtubeIframe.value = false
-    youtubeIframeOverride.value = null
-    displayName.value = null
-    presenceCount.value = 0
-    presenceLines.value = []
-    presenceEntries.value = []
-    participantInfo.value = new Map()
-    clearSeekPreview()
-    seekerNames.value = new Map()
-    selfUid.value = null
-    fallbackItems.value = []
-    viewerCapability.value = null
-  }
+    function resetRoom(): void {
+        activeRoomId.value = null;
+        joinLoggedFor = null;
+        snapshotItems.value = null;
+        currentIndex.value = 0;
+        playback.value = null;
+        youtubeIframe.value = false;
+        youtubeIframeOverride.value = null;
+        displayName.value = null;
+        presenceCount.value = 0;
+        presenceLines.value = [];
+        presenceEntries.value = [];
+        participantInfo.value = new Map();
+        clearSeekPreview();
+        seekerNames.value = new Map();
+        selfUid.value = null;
+        fallbackItems.value = [];
+        viewerCapability.value = null;
+    }
 
-  function clearSeekPreview(): void {
-    seekPreview.value = null
-    if (seekPreviewTimer !== null) {
-      window.clearTimeout(seekPreviewTimer)
-      seekPreviewTimer = null
+    function clearSeekPreview(): void {
+        seekPreview.value = null;
+        if (seekPreviewTimer !== null) {
+            window.clearTimeout(seekPreviewTimer);
+            seekPreviewTimer = null;
+        }
     }
-  }
 
-  // Show another viewer's scrub for 5 s from this update; each active
-  // preview re-arms the timer, an inactive one clears immediately.
-  function showSeekPreview(preview: ActiveSeekPreview): void {
-    if (seekPreviewTimer !== null) {
-      window.clearTimeout(seekPreviewTimer)
+    // Show another viewer's scrub for 5 s from this update; each active
+    // preview re-arms the timer, an inactive one clears immediately.
+    function showSeekPreview(preview: ActiveSeekPreview): void {
+        if (seekPreviewTimer !== null) {
+            window.clearTimeout(seekPreviewTimer);
+        }
+        seekPreview.value = preview;
+        seekPreviewTimer = window.setTimeout(() => {
+            seekPreviewTimer = null;
+            seekPreview.value = null;
+        }, SEEK_PREVIEW_DISPLAY_MS);
     }
-    seekPreview.value = preview
-    seekPreviewTimer = window.setTimeout(() => {
-      seekPreviewTimer = null
-      seekPreview.value = null
-    }, SEEK_PREVIEW_DISPLAY_MS)
-  }
-  // Call when the page opens (or navigates to) a room: stale state from
-  // the previous room is dropped so mounts never share it.
-  function ensureRoom(roomId: string): void {
-    if (activeRoomId.value !== roomId) {
-      resetRoom()
-      activeRoomId.value = roomId
+    // Call when the page opens (or navigates to) a room: stale state from
+    // the previous room is dropped so mounts never share it.
+    function ensureRoom(roomId: string): void {
+        if (activeRoomId.value !== roomId) {
+            resetRoom();
+            activeRoomId.value = roomId;
+        }
     }
-  }
 
-  function setSelfUid(uid: string | null): void {
-    selfUid.value = uid
-  }
+    function setSelfUid(uid: string | null): void {
+        selfUid.value = uid;
+    }
 
-  function setFallbackItems(items: PlaylistSnapshotItem[]): void {
-    fallbackItems.value = items
-  }
+    function setFallbackItems(items: PlaylistSnapshotItem[]): void {
+        fallbackItems.value = items;
+    }
 
-  // room:snapshot carries its fields inside `payload` on the wire
-  // (PLAN §2.3); accept top-level fields too for forward compatibility.
-  // Returns the snapshot room id so the page can adopt a
-  // server-generated slug after a random create. The first snapshot per
-  // room logs the accepted join plus counts; every snapshot logs counts.
-  function onSnapshot(message: WireMessage): string | null {
-    const frame = unwrapPayload(message)
-    const items = parseSnapshotItems(frame)
-    snapshotItems.value = items
-    seekerNames.value = snapshotDisplayNames(frame)
-    participantInfo.value = readParticipants(frame)
-    if (typeof frame.youtubeIframe === 'boolean') {
-      youtubeIframe.value = frame.youtubeIframe
+    // room:snapshot carries its fields inside `payload` on the wire
+    // (PLAN §2.3); accept top-level fields too for forward compatibility.
+    // Returns the snapshot room id so the page can adopt a
+    // server-generated slug after a random create. The first snapshot per
+    // room logs the accepted join plus counts; every snapshot logs counts.
+    function onSnapshot(message: WireMessage): string | null {
+        const frame = unwrapPayload(message);
+        const items = parseSnapshotItems(frame);
+        snapshotItems.value = items;
+        seekerNames.value = snapshotDisplayNames(frame);
+        participantInfo.value = readParticipants(frame);
+        if (typeof frame.youtubeIframe === 'boolean') {
+            youtubeIframe.value = frame.youtubeIframe;
+        }
+        if (
+            frame.youtubeIframeOverride === null ||
+            typeof frame.youtubeIframeOverride === 'boolean'
+        ) {
+            youtubeIframeOverride.value = frame.youtubeIframeOverride;
+        }
+        // SYNC-150: blank or missing display names fall back to the slug.
+        displayName.value =
+            typeof frame.displayName === 'string' && frame.displayName.trim() !== ''
+                ? frame.displayName
+                : null;
+        const index = readCurrentIndex(frame);
+        if (index !== null && index < items.length) {
+            currentIndex.value = index;
+        } else if (currentIndex.value >= items.length && items.length > 0) {
+            currentIndex.value = 0;
+        }
+        logSnapshotReceived(
+            participantInfo.value.size,
+            items.length,
+            activeRoomId.value ?? undefined,
+        );
+        if (joinLoggedFor !== activeRoomId.value) {
+            joinLoggedFor = activeRoomId.value;
+            logRoomJoin('accepted', undefined, activeRoomId.value ?? undefined);
+        }
+        const id = frame.roomId;
+        return typeof id === 'string' && id !== '' ? id : null;
     }
-    if (frame.youtubeIframeOverride === null || typeof frame.youtubeIframeOverride === 'boolean') {
-      youtubeIframeOverride.value = frame.youtubeIframeOverride
-    }
-    // SYNC-150: blank or missing display names fall back to the slug.
-    displayName.value =
-      typeof frame.displayName === 'string' && frame.displayName.trim() !== ''
-        ? frame.displayName
-        : null
-    const index = readCurrentIndex(frame)
-    if (index !== null && index < items.length) {
-      currentIndex.value = index
-    } else if (currentIndex.value >= items.length && items.length > 0) {
-      currentIndex.value = 0
-    }
-    logSnapshotReceived(participantInfo.value.size, items.length, activeRoomId.value ?? undefined)
-    if (joinLoggedFor !== activeRoomId.value) {
-      joinLoggedFor = activeRoomId.value
-      logRoomJoin('accepted', undefined, activeRoomId.value ?? undefined)
-    }
-    const id = frame.roomId
-    return typeof id === 'string' && id !== '' ? id : null
-  }
 
-  function onControl(message: WireMessage, player: RoomPlayerApi | null): void {
-    const parsed = toRoomPlayback(message)
-    if (!parsed) {
-      return
+    function onControl(message: WireMessage, player: RoomPlayerApi | null): void {
+        const parsed = toRoomPlayback(message);
+        if (!parsed) {
+            return;
+        }
+        playerLog('control', 'received', { room: parsed });
+        playback.value = parsed;
+        const items = snapshotItems.value ?? [];
+        const byId =
+            parsed.itemId !== null ? items.findIndex((item) => item.id === parsed.itemId) : -1;
+        if (parsed.currentIndex !== null && parsed.currentIndex < items.length) {
+            currentIndex.value = parsed.currentIndex;
+        } else if (byId >= 0) {
+            currentIndex.value = byId;
+        }
+        const preview = toSeekPreview(message);
+        if (preview) {
+            // Only another viewer's fresh preview shows; our own echo and stale
+            // previews never reach the overlay.
+            if (isRemoteSeekActive(preview, selfUid.value)) {
+                const name =
+                    (preview.userId !== null && seekerNames.value.get(preview.userId)) ||
+                    preview.userId ||
+                    'Someone';
+                showSeekPreview({ userId: preview.userId ?? '', name, targetMs: preview.targetMs });
+            }
+        } else {
+            // No active preview in this frame: an explicit `active: false`
+            // clears the overlay, other frames leave it to the 5 s timer.
+            const raw =
+                message.seekPreview !== null && typeof message.seekPreview === 'object'
+                    ? (message.seekPreview as Record<string, unknown>)
+                    : null;
+            if (raw?.active === false) {
+                clearSeekPreview();
+            }
+        }
+        applyToPlayer(player);
     }
-    playerLog('control', 'received', { room: parsed })
-    playback.value = parsed
-    const items = snapshotItems.value ?? []
-    const byId = parsed.itemId !== null ? items.findIndex((item) => item.id === parsed.itemId) : -1
-    if (parsed.currentIndex !== null && parsed.currentIndex < items.length) {
-      currentIndex.value = parsed.currentIndex
-    } else if (byId >= 0) {
-      currentIndex.value = byId
-    }
-    const preview = toSeekPreview(message)
-    if (preview) {
-      // Only another viewer's fresh preview shows; our own echo and stale
-      // previews never reach the overlay.
-      if (isRemoteSeekActive(preview, selfUid.value)) {
-        const name =
-          (preview.userId !== null && seekerNames.value.get(preview.userId)) ||
-          preview.userId ||
-          'Someone'
-        showSeekPreview({ userId: preview.userId ?? '', name, targetMs: preview.targetMs })
-      }
-    } else {
-      // No active preview in this frame: an explicit `active: false`
-      // clears the overlay, other frames leave it to the 5 s timer.
-      const raw =
-        message.seekPreview !== null && typeof message.seekPreview === 'object'
-          ? (message.seekPreview as Record<string, unknown>)
-          : null
-      if (raw?.active === false) {
-        clearSeekPreview()
-      }
-    }
-    applyToPlayer(player)
-  }
 
-  function onPresence(message: WireMessage): void {
-    const batch = message as unknown as PresenceBatch
-    if (typeof batch.serverTimeMs === 'number') {
-      observeServerNowMs(batch.serverTimeMs)
+    function onPresence(message: WireMessage): void {
+        const batch = message as unknown as PresenceBatch;
+        if (typeof batch.serverTimeMs === 'number') {
+            observeServerNowMs(batch.serverTimeMs);
+        }
+        const entries = batch.entries ?? [];
+        presenceCount.value = entries.length;
+        presenceEntries.value = entries;
+        presenceLines.value = entries.map((entry) => presenceLine(entry, seekerNames.value));
     }
-    const entries = batch.entries ?? []
-    presenceCount.value = entries.length
-    presenceEntries.value = entries
-    presenceLines.value = entries.map((entry) => presenceLine(entry, seekerNames.value))
-  }
 
-  // session:capabilities carries the viewer capability for local-file
-  // playback (minted on join, rotated by viewer:remint answers). Every
-  // event refreshes it so rotation takes effect immediately.
-  function onCapabilities(message: WireMessage): void {
-    const parsed = parseViewerCapability(unwrapPayload(message))
-    if (parsed) {
-      viewerCapability.value = parsed
+    // session:capabilities carries the viewer capability for local-file
+    // playback (minted on join, rotated by viewer:remint answers). Every
+    // event refreshes it so rotation takes effect immediately.
+    function onCapabilities(message: WireMessage): void {
+        const parsed = parseViewerCapability(unwrapPayload(message));
+        if (parsed) {
+            viewerCapability.value = parsed;
+        }
     }
-  }
 
-  function onPlayerReady(player: RoomPlayerApi | null): void {
-    applyToPlayer(player)
-  }
+    function onPlayerReady(player: RoomPlayerApi | null): void {
+        applyToPlayer(player);
+    }
 
-  return {
-    activeRoomId,
-    snapshotItems,
-    currentIndex,
-    playback,
-    presenceCount,
-    presenceLines,
-    presenceEntries,
-    participantInfo,
-    seekPreview,
-    seekPreviewText,
-    seekerNames,
-    selfUid,
-    fallbackItems,
-    viewerCapability,
-    panelItems,
-    currentItem,
-    currentName,
-    advanceOnEndedId,
-    currentSrc,
-    presenceUsers,
-    isHls,
-    roomRate,
-    youtubeIframe,
-    youtubeIframeOverride,
-    displayName,
-    applyToPlayer,
-    resetRoom,
-    ensureRoom,
-    setSelfUid,
-    setFallbackItems,
-    onSnapshot,
-    onCapabilities,
-    onControl,
-    onPresence,
-    onPlayerReady,
-  }
-})
+    return {
+        activeRoomId,
+        snapshotItems,
+        currentIndex,
+        playback,
+        presenceCount,
+        presenceLines,
+        presenceEntries,
+        participantInfo,
+        seekPreview,
+        seekPreviewText,
+        seekerNames,
+        selfUid,
+        fallbackItems,
+        viewerCapability,
+        panelItems,
+        currentItem,
+        currentName,
+        advanceOnEndedId,
+        currentSrc,
+        presenceUsers,
+        isHls,
+        roomRate,
+        youtubeIframe,
+        youtubeIframeOverride,
+        displayName,
+        applyToPlayer,
+        resetRoom,
+        ensureRoom,
+        setSelfUid,
+        setFallbackItems,
+        onSnapshot,
+        onCapabilities,
+        onControl,
+        onPresence,
+        onPlayerReady,
+    };
+});

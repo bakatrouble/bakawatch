@@ -6,22 +6,22 @@
 // (stale end, last item, empty list) the room keeps its seek+pause stop.
 
 export interface AdvanceCandidate {
-  id: string
+    id: string;
 }
 
 // The ended item's id when an advance applies, else null. Pure: the page
 // computes it from the snapshot rows and passes it to the player as the
 // `advance-on-ended` prop.
 export function advanceTargetForEnded(
-  items: readonly AdvanceCandidate[],
-  currentIndex: number,
-  endedItemId: string,
+    items: readonly AdvanceCandidate[],
+    currentIndex: number,
+    endedItemId: string,
 ): string | null {
-  if (endedItemId === '' || currentIndex < 0 || currentIndex >= items.length) {
-    return null
-  }
-  if (items[currentIndex]?.id !== endedItemId) {
-    return null
-  }
-  return currentIndex + 1 < items.length ? endedItemId : null
+    if (endedItemId === '' || currentIndex < 0 || currentIndex >= items.length) {
+        return null;
+    }
+    if (items[currentIndex]?.id !== endedItemId) {
+        return null;
+    }
+    return currentIndex + 1 < items.length ? endedItemId : null;
 }

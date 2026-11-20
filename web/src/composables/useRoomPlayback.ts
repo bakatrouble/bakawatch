@@ -2,56 +2,56 @@
 // the file cap): the playback:* control sender plus the seek:preview
 // sender, each gated on the caller's mutate/join state.
 
-import { playerLog } from '../player/playerLog'
-import type { RoomSocket } from '../realtime/ws'
-import { logSeekPreview } from '../telemetry/events'
+import { playerLog } from '../player/playerLog';
+import type { RoomSocket } from '../realtime/ws';
+import { logSeekPreview } from '../telemetry/events';
 
-export type PlaybackSendType = 'playback:play' | 'playback:pause' | 'playback:seek'
+export type PlaybackSendType = 'playback:play' | 'playback:pause' | 'playback:seek';
 
 export function useRoomPlayback(options: {
-  socket: RoomSocket
-  getRoomId: () => string
-  canSend: () => boolean
-  isConnected: () => boolean
-  isSnapshotSeen: () => boolean
+    socket: RoomSocket;
+    getRoomId: () => string;
+    canSend: () => boolean;
+    isConnected: () => boolean;
+    isSnapshotSeen: () => boolean;
 }) {
-  const { socket, getRoomId, canSend, isConnected, isSnapshotSeen } = options
+    const { socket, getRoomId, canSend, isConnected, isSnapshotSeen } = options;
 
-  function sendPlayback(type: PlaybackSendType, positionMs?: number): void {
-    if (!canSend()) {
-      return
+    function sendPlayback(type: PlaybackSendType, positionMs?: number): void {
+        if (!canSend()) {
+            return;
+        }
+        const field = type === 'playback:seek' ? 'targetMs' : 'currentTimeMs';
+        playerLog('send', type, { [field]: positionMs ?? null });
+        socket.send({
+            type,
+            roomId: getRoomId(),
+            ...(positionMs !== undefined ? { [field]: positionMs } : {}),
+        });
     }
-    const field = type === 'playback:seek' ? 'targetMs' : 'currentTimeMs'
-    playerLog('send', type, { [field]: positionMs ?? null })
-    socket.send({
-      type,
-      roomId: getRoomId(),
-      ...(positionMs !== undefined ? { [field]: positionMs } : {}),
-    })
-  }
 
-  function sendSeekPreview(active: boolean, targetMs: number | null): void {
-    if (!canSend() || !isConnected() || !isSnapshotSeen()) {
-      return
+    function sendSeekPreview(active: boolean, targetMs: number | null): void {
+        if (!canSend() || !isConnected() || !isSnapshotSeen()) {
+            return;
+        }
+        logSeekPreview(active, targetMs, getRoomId());
+        socket.send({
+            type: 'seek:preview',
+            roomId: getRoomId(),
+            active,
+            ...(active && targetMs !== null ? { targetMs } : {}),
+        });
     }
-    logSeekPreview(active, targetMs, getRoomId())
-    socket.send({
-      type: 'seek:preview',
-      roomId: getRoomId(),
-      active,
-      ...(active && targetMs !== null ? { targetMs } : {}),
-    })
-  }
 
-  // playlist:advance {itemId, reason:'ended'} — end-of-media from any
-  // joined member (guests included), so unlike sendPlayback this is not
-  // canSend-gated: connected plus a seen snapshot is the join check.
-  function sendAdvanceEnded(itemId: string): void {
-    if (!isConnected() || !isSnapshotSeen() || itemId === '') {
-      return
+    // playlist:advance {itemId, reason:'ended'} — end-of-media from any
+    // joined member (guests included), so unlike sendPlayback this is not
+    // canSend-gated: connected plus a seen snapshot is the join check.
+    function sendAdvanceEnded(itemId: string): void {
+        if (!isConnected() || !isSnapshotSeen() || itemId === '') {
+            return;
+        }
+        socket.send({ type: 'playlist:advance', roomId: getRoomId(), itemId, reason: 'ended' });
     }
-    socket.send({ type: 'playlist:advance', roomId: getRoomId(), itemId, reason: 'ended' })
-  }
 
-  return { sendPlayback, sendSeekPreview, sendAdvanceEnded }
+    return { sendPlayback, sendSeekPreview, sendAdvanceEnded };
 }

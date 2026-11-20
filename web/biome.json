@@ -1,66 +1,66 @@
 {
-  "files": {
-    "includes": [
-      "**",
-      "!dist",
-      "!node_modules",
-      "!src/api/ws-types",
-      "!src/api/generated",
-      "!src/realtime/generated",
-      "!src/style.css",
-      "!auto-imports.d.ts",
-      "!components.d.ts"
-    ]
-  },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 100
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "semicolons": "asNeeded",
-      "trailingCommas": "all"
-    }
-  },
-  "linter": {
-    "enabled": true,
-    "rules": {
-      "preset": "recommended"
-    }
-  },
-  "overrides": [
-    {
-      "includes": ["**/*.vue"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedImports": "off"
-          }
-        }
-      }
+    "files": {
+        "includes": [
+            "**",
+            "!dist",
+            "!node_modules",
+            "!src/api/ws-types",
+            "!src/api/generated",
+            "!src/realtime/generated",
+            "!src/style.css",
+            "!auto-imports.d.ts",
+            "!components.d.ts"
+        ]
     },
-    {
-      "includes": ["src/pages/**/*.vue"],
-      "linter": {
-        "rules": {
-          "style": {
-            "useVueMultiWordComponentNames": "off"
-          }
-        }
-      }
-    }
-  ],
-  "html": {
-    "experimentalFullSupportEnabled": true,
     "formatter": {
-      "enabled": true,
-      "indentScriptAndStyle": true
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 100
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single",
+            "semicolons": "always",
+            "trailingCommas": "all"
+        }
     },
     "linter": {
-      "enabled": true
+        "enabled": true,
+        "rules": {
+            "preset": "recommended"
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["**/*.vue"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        "noUnusedImports": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/pages/**/*.vue"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "useVueMultiWordComponentNames": "off"
+                    }
+                }
+            }
+        }
+    ],
+    "html": {
+        "experimentalFullSupportEnabled": true,
+        "formatter": {
+            "enabled": true,
+            "indentScriptAndStyle": true
+        },
+        "linter": {
+            "enabled": true
+        }
     }
-  }
 }
