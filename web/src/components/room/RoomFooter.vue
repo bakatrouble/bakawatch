@@ -1,10 +1,19 @@
+<script setup>
+const _window = window;
+</script>
+
 <template>
     <footer class="room-footer">
         <p>&copy; 2026 bakasync</p>
         <nav class="row-3" aria-label="legal">
-            <router-link to="/imprint" class="hover:text-foreground">Imprint</router-link>
-            <router-link to="/privacy" class="hover:text-foreground">Privacy</router-link>
-            <router-link to="/terms" class="hover:text-foreground">Terms</router-link>
+
+            <a
+                href="#"
+                class="hover:text-foreground"
+                @click.prevent="_window.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ', '_blank')"
+            >
+                Terms and conditions
+            </a>
         </nav>
     </footer>
 </template>

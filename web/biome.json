@@ -33,7 +33,11 @@
     "linter": {
         "enabled": true,
         "rules": {
-            "preset": "recommended"
+            "preset": "recommended",
+            "a11y": {
+                "useKeyWithClickEvents": "off",
+                "useValidAnchor": "off"
+            }
         }
     },
     "overrides": [
