@@ -210,7 +210,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
              playback; the overlays, controls and dialogs above it take their own clicks. -->
         <div data-click-layer class="absolute inset-0 " />
         <skin-overlays />
-        <skin-subtitles :visible="visible" />
         <section
             class="video-controls"
             aria-label="Media player"
@@ -239,6 +238,8 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
                 @poke="show"
             />
         </section>
+        <!-- After the controls, so the control bar scrim does not paint over the cues (pointer-events none). -->
+        <skin-subtitles :visible="visible" />
         <skin-subtitle-style-dialog v-model:open="subtitleDialogOpen" />
         <skin-feedback
             @poke="show"
