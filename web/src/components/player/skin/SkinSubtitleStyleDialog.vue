@@ -65,7 +65,7 @@ visible in fullscreen; the overlay is blurred.
         :portal="false"
         :ui="{
             overlay: 'z-40 bg-black/60 backdrop-blur-lg backdrop-saturate-125',
-            content: 'z-50',
+            content: 'z-50 skin-surface bg-skin-surface rounded-[20px] text-white',
         }"
     >
         <template #body>
@@ -77,7 +77,7 @@ visible in fullscreen; the overlay is blurred.
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-muted">Font</span>
+                    <span class="text-sm text-white/65">Font</span>
                     <u-radio-group
                         v-model="font"
                         :items="FONTS"
@@ -88,7 +88,9 @@ visible in fullscreen; the overlay is blurred.
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-muted">Size · {{ subtitleStyle.sizePercent }}%</span>
+                    <span class="text-sm text-white/65"
+                        >Size · {{ subtitleStyle.sizePercent }}%</span
+                    >
                     <u-slider
                         v-model="sizeValue"
                         :min="50"
@@ -100,7 +102,7 @@ visible in fullscreen; the overlay is blurred.
 
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
-                        <span class="text-sm text-muted">Background</span>
+                        <span class="text-sm text-white/65">Background</span>
                         <u-input
                             v-model="subtitleStyle.background"
                             type="color"
@@ -109,7 +111,7 @@ visible in fullscreen; the overlay is blurred.
                         />
                     </div>
                     <div class="flex min-w-0 flex-1 flex-col gap-2">
-                        <span class="text-sm text-muted">
+                        <span class="text-sm text-white/65">
                             Opacity · {{ subtitleStyle.backgroundOpacity }}%
                         </span>
                         <u-slider
@@ -123,7 +125,7 @@ visible in fullscreen; the overlay is blurred.
                 </div>
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm text-muted">Alignment</span>
+                    <span class="text-sm text-white/65">Alignment</span>
                     <u-radio-group
                         v-model="align"
                         :items="ALIGNS"
