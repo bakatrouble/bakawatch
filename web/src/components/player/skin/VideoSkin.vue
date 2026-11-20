@@ -3,9 +3,14 @@ video-player element owns the store; this div is // the layout container (media-
 queries are driven by a // ResizeObserver into breakpoint flags). The default slot carries the media
 // element from VideoJsPlayer.
 <script setup lang="ts">
-    import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
+    import {
+        ContainerElement,
+        selectControls,
+        selectPlayback,
+        type VideoPlayerStore,
+    } from '@videojs/html';
     import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core';
-    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import SkinCenterControls from './SkinCenterControls.vue';
     import SkinControlBar from './SkinControlBar.vue';
     import SkinFeedback from './SkinFeedback.vue';
@@ -14,9 +19,16 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     import SkinSubtitles from './SkinSubtitles.vue';
     import type { PlayerHost } from './usePlayerSkin';
 
-    const rootRef = ref<HTMLDivElement | null>(null);
+    // The library's container: it registers with the player, and its controls feature tracks
+    // pointer activity and the idle timer, publishing controlsVisible in the store.
+    if (!customElements.get('media-container')) {
+        customElements.define('media-container', ContainerElement);
+    }
+
+    const rootRef = ref<HTMLElement | null>(null);
     const playerEl = ref<PlayerHost | null>(null);
     const width = ref(0);
+    // Mirrors the store's controlsVisible (library controls feature).
     const visible = ref(true);
     const started = ref(false);
     const menuOpen = ref(false);
@@ -26,7 +38,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     // Same initial value (false until mounted) as the previous matchMedia
     // read; reactive afterwards.
     const coarsePointer = useMediaQuery('(pointer: coarse)');
-    let idleTimer: number | null = null;
 
     // Same breakpoint source as the previous ResizeObserver: the root's
     // content width.
@@ -36,10 +47,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
             width.value = entry.contentRect.width;
         }
     });
-    // Same targets as the previous addEventListener calls, removed on
-    // unmount by the composable.
-    useEventListener(rootRef, 'pointermove', onPointerActivity);
-    useEventListener(rootRef, 'pointerdown', onPointerActivity);
     useEventListener(rootRef, 'skin:open-subtitle-style', openSubtitleDialog);
     useEventListener(document, 'fullscreenchange', onFullscreenChange);
 
@@ -51,54 +58,56 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     const lt480 = computed(() => width.value < 480);
     const lt512 = computed(() => width.value < 512);
 
-    function clearIdle(): void {
-        if (idleTimer !== null) {
-            window.clearTimeout(idleTimer);
-            idleTimer = null;
+    function controlsState() {
+        const store = playerEl.value?.store;
+        if (!store) {
+            return null;
+        }
+        try {
+            return selectControls(store.state) ?? null;
+        } catch {
+            return null;
         }
     }
 
     // Hides the controls and the centre button in the same frame as the pause, with transitions
     // off for that frame, so no part of them is seen fading while the notification appears.
+    // While paused the library keeps the controls visible, so this only hides them while playing.
     const snapHidden = ref(false);
-    // The controls stay visible while the video is paused: only playback hides them.
-    function isPaused(): boolean {
-        const store = playerEl.value?.store;
-        if (!store) {
-            return false;
-        }
-        try {
-            return selectPlayback(store.state)?.paused ?? false;
-        } catch {
-            return false;
-        }
-    }
-
     function hideControls(): void {
-        if (isPaused()) {
-            return;
-        }
-        clearIdle();
         snapHidden.value = true;
-        visible.value = false;
+        controlsState()?.toggleControls(false);
         requestAnimationFrame(() => {
             snapHidden.value = false;
         });
     }
 
     function show(): void {
-        visible.value = true;
-        clearIdle();
-        if (isPaused()) {
-            return;
-        }
-        idleTimer = window.setTimeout(() => {
-            if (!menuOpen.value && !subtitleDialogOpen.value && !isPaused()) {
-                visible.value = false;
-            }
-            idleTimer = null;
-        }, 2000);
+        controlsState()?.toggleControls(true);
     }
+
+    // A single touch tap shows or hides the controls.
+    function toggleControlsTap(): void {
+        if (visible.value) {
+            hideControls();
+        } else {
+            show();
+        }
+    }
+
+    // The settings menu and the subtitle dialog keep the controls visible through a library
+    // lock, released when they close.
+    let releaseLock: (() => void) | null = null;
+    function syncLock(): void {
+        const wanted = menuOpen.value || subtitleDialogOpen.value;
+        if (wanted && releaseLock === null) {
+            releaseLock = controlsState()?.requestControlsLock() ?? null;
+        } else if (!wanted && releaseLock !== null) {
+            releaseLock();
+            releaseLock = null;
+        }
+    }
+    watch([menuOpen, subtitleDialogOpen], syncLock);
 
     function refreshStarted(): void {
         const store = playerEl.value?.store;
@@ -112,25 +121,20 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         }
     }
 
-    let storeUnsubscribe: (() => void) | null = null;
-
-    function onPointerActivity(): void {
-        if (!visible.value) {
-            visible.value = true;
-        }
-        show();
+    function refreshControls(): void {
+        visible.value = controlsState()?.controlsVisible ?? true;
     }
+
+    let storeUnsubscribe: (() => void) | null = null;
 
     function onFullscreenChange(): void {
         isFullscreen.value = document.fullscreenElement === rootRef.value;
     }
 
-    // Opened from the settings menu's "Subtitle style" row. Keeping the
-    // dialog open pins the controls visible, like the settings menu does.
+    // Opened from the settings menu's "Subtitle style" row.
     function openSubtitleDialog(): void {
         menuOpen.value = false;
         subtitleDialogOpen.value = true;
-        show();
     }
 
     async function toggleFullscreen(): Promise<void> {
@@ -155,12 +159,16 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         const store: VideoPlayerStore | null = playerEl.value?.store ?? null;
         if (store) {
             try {
-                storeUnsubscribe = store.subscribe(refreshStarted);
+                storeUnsubscribe = store.subscribe(() => {
+                    refreshStarted();
+                    refreshControls();
+                });
             } catch {
                 storeUnsubscribe = null;
             }
         }
         refreshStarted();
+        refreshControls();
         try {
             fullscreenSupported.value =
                 document.fullscreenEnabled ||
@@ -172,12 +180,13 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         const root = rootRef.value;
         if (root) {
             width.value = root.clientWidth;
-            show();
         }
+        show();
     });
 
     onBeforeUnmount(() => {
-        clearIdle();
+        releaseLock?.();
+        releaseLock = null;
         try {
             storeUnsubscribe?.();
         } catch {
@@ -190,12 +199,11 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
 </script>
 
 <template>
-    <div
+    <media-container
         ref="rootRef"
         class="video-skin-root video-skin"
         data-theme="default"
         data-preset="video"
-        :data-controls-visible="visible || undefined"
     >
         <slot />
         <!-- Transparent click target over the whole video. Clicks that land here toggle
@@ -235,9 +243,10 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         <skin-feedback
             @poke="show"
             @hide-controls="hideControls"
+            @toggle-controls="toggleControlsTap"
             @toggle-fullscreen="toggleFullscreen"
         />
-    </div>
+    </media-container>
 </template>
 
 <style scoped>
