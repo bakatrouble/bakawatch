@@ -211,9 +211,9 @@ hlsjs-video::cue {
     --ui-bg-elevated: var(--ui-color-neutral-100);
     --ui-bg-accented: var(--ui-color-neutral-200);
     --ui-bg-muted: var(--ui-color-neutral-50);
-    --ui-border: var(--ui-color-neutral-200);
-    --ui-border-accented: var(--ui-color-neutral-300);
-    --ui-border-muted: var(--ui-color-neutral-200);
+    --ui-border: var(--color-skin-edge);
+    --ui-border-accented: var(--color-skin-edge);
+    --ui-border-muted: var(--color-skin-edge);
     --ui-border-inverted: var(--ui-color-neutral-900);
     --ui-text: #fff;
     --ui-text-toned: #fff;

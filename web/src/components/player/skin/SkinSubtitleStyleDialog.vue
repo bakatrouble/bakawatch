@@ -77,8 +77,10 @@ shown.
         :portal="portal"
         :ui="{
             overlay: 'bg-black/60 backdrop-blur-lg backdrop-saturate-125',
+            header: 'border-b border-skin-edge shadow-skin-divider',
+            footer: 'border-t border-skin-edge shadow-skin-divider',
             content:
-                'subtitle-style-light rounded-[20px] bg-white/35 text-white backdrop-blur-lg backdrop-saturate-125 shadow-skin-surface',
+                'subtitle-style-light rounded-[12px] bg-white/35 text-white backdrop-blur-lg backdrop-saturate-125 shadow-skin-popover',
         }"
     >
         <template #body>
