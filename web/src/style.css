@@ -270,6 +270,15 @@ hlsjs-video::cue {
     @apply relative inline-flex;
 }
 
+/* The subtitle cue box and its lines: the overlay (SkinSubtitles) and the style preview use them. */
+@utility skin-subtitles-box {
+    @apply max-w-[80%] rounded-lg px-3 py-1 leading-snug text-shadow-skin-bar;
+}
+
+@utility skin-subtitles-line {
+    @apply m-0;
+}
+
 @utility skin-surface {
     @apply shadow-skin-surface backdrop-blur-lg backdrop-saturate-125;
 }

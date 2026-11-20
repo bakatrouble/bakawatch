@@ -223,12 +223,4 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
     .skin-subtitles-layer {
         @apply pointer-events-none absolute inset-x-0 flex justify-center px-6 transition-[bottom] duration-150 ease-out;
     }
-
-    .skin-subtitles-box {
-        @apply max-w-[80%] rounded-lg px-3 py-1 leading-snug text-shadow-skin-bar;
-    }
-
-    .skin-subtitles-line {
-        @apply m-0;
-    }
 </style>
