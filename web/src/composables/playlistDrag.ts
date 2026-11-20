@@ -194,21 +194,22 @@ export function usePlaylistDrag<T extends { id: string }>(
         }
         const shift = el.offsetTop - startOffsetTop;
         const offset = lastClientY - startClientY - shift;
-        const top = el.offsetTop + offset;
-        const bottom = top + el.offsetHeight;
+        const centre = el.offsetTop + offset + el.offsetHeight / 2;
         const others = rows.value.map((row) => row.item.id).filter((rowId) => rowId !== id);
-        // A row swaps once the dragged row covers half of it: a row that started above the
-        // dragged row moves below once the dragged top edge passes its centre; a row that started
-        // below moves above once the dragged bottom edge passes its centre.
+        // The dragged row's centre is tested against the other rows' edges. A row that started
+        // below moves above once the centre reaches its top edge; a row that started above moves
+        // below once the centre passes its bottom edge.
         const dragStart = startOrder.indexOf(id);
         let desired = others.filter((rowId) => {
             const other = rowEls.get(rowId);
             if (other === undefined) {
                 return false;
             }
-            const centre = other.offsetTop + other.offsetHeight / 2;
             const startedAbove = startOrder.indexOf(rowId) < dragStart;
-            return startedAbove ? centre < top : centre <= bottom;
+            if (startedAbove) {
+                return centre > other.offsetTop + other.offsetHeight;
+            }
+            return centre >= other.offsetTop;
         }).length;
         if (others[0] === pinnedId()) {
             desired = Math.max(desired, 1);
