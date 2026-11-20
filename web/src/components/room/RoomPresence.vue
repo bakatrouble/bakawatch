@@ -81,7 +81,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                 :delay-duration="0"
                 :content="{ side: 'top' }"
                 :ui="{
-                    content: 'light pointer-events-none bg-white text-black',
+                    content: 'light tooltip-passthrough bg-white text-black',
                     arrow: 'fill-white',
                 }"
             >
@@ -151,6 +151,6 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
     }
 
     .room-presence-role {
-        @apply my-1.5 w-1 shrink-0 self-stretch rounded-full;
+        @apply my-0.5 w-1 shrink-0 self-stretch rounded-full;
     }
 </style>

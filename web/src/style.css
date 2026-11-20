@@ -270,6 +270,16 @@ hlsjs-video::cue {
     @apply relative inline-flex;
 }
 
+/* A tooltip that does not take the pointer. Reka positions the content inside a popper wrapper that
+   has no class of its own; the rule below makes that wrapper pass pointer events through too. */
+@utility tooltip-passthrough {
+    pointer-events: none;
+}
+
+[data-radix-popper-content-wrapper]:has(> .tooltip-passthrough) {
+    pointer-events: none;
+}
+
 /* The subtitle cue box and its lines: the overlay (SkinSubtitles) and the style preview use them. */
 @utility skin-subtitles-box {
     @apply max-w-[80%] rounded-lg px-3 py-1 leading-snug text-shadow-skin-bar;
