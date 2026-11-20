@@ -67,6 +67,18 @@ SkinTrackMenu.
         open.value = false;
     }
 
+    // The style dialog lives in the skin root (it must stay inside for
+    // fullscreen); ask it to open via a bubbling event, then close the menu.
+    function openSubtitleStyle(): void {
+        const skinRoot = rootRef.value?.closest('.video-skin-root');
+        open.value = false;
+        try {
+            skinRoot?.dispatchEvent(new CustomEvent('skin:open-subtitle-style', { bubbles: true }));
+        } catch {
+            // Skin root gone; the menu is already closed.
+        }
+    }
+
     // Opening a submenu selects nothing: focus stays on the row that was clicked.
     function openSub(name: 'quality' | 'audio' | 'speed' | 'captions'): void {
         submenu.value = name;
@@ -287,6 +299,16 @@ SkinTrackMenu.
                                     <span class="skin-menu-hint">{{ captionsHint }}</span>
                                     <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
                                 </span>
+                            </button>
+                            <button
+                                type="button"
+                                data-menu-item
+                                role="menuitem"
+                                class="skin-menu-item"
+                                @click="openSubtitleStyle"
+                            >
+                                <skin-icon name="type" class="skin-menu-icon size-4.5" />
+                                <span class="flex-1">Subtitle style</span>
                             </button>
                         </div>
                         <div

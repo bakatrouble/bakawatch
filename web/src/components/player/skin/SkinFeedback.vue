@@ -340,8 +340,15 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         lastTapAt = now;
         lastTapX = event.clientX;
         if (downPointerType === 'mouse') {
-            // A click anywhere on the video toggles playback; clicks on the controls do not.
-            if (!(event.target as Element | null)?.closest?.('.video-controls')) {
+            // A click anywhere on the video toggles playback; clicks on the
+            // controls, or on modal UI above them (e.g. the subtitle style
+            // dialog), do not: only targets over the video but under the
+            // control bar toggle.
+            if (
+                !(event.target as Element | null)?.closest?.(
+                    '.video-controls, .skin-subtitle-style-layer',
+                )
+            ) {
                 doTogglePaused();
             }
             return;

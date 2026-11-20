@@ -165,6 +165,13 @@
     }
 }
 
+/* SYNC-181: the native cue drawing is hidden; the Vue overlay
+   (SkinSubtitles.vue) renders active cues instead. visibility:hidden keeps
+   activeCues firing while drawing nothing. */
+video::cue {
+    visibility: hidden;
+}
+
 /* Shared app shell: near-black base, a warm amber glow top right, a cooler
    rose glow bottom left, and a dot pattern instead of grid lines. */
 @utility app-shell {

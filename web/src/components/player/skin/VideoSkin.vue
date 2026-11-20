@@ -10,6 +10,8 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     import SkinControlBar from './SkinControlBar.vue';
     import SkinFeedback from './SkinFeedback.vue';
     import SkinOverlays from './SkinOverlays.vue';
+    import SkinSubtitleStyleDialog from './SkinSubtitleStyleDialog.vue';
+    import SkinSubtitles from './SkinSubtitles.vue';
     import type { PlayerHost } from './usePlayerSkin';
 
     const rootRef = ref<HTMLDivElement | null>(null);
@@ -18,6 +20,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     const visible = ref(true);
     const started = ref(false);
     const menuOpen = ref(false);
+    const subtitleDialogOpen = ref(false);
     const isFullscreen = ref(false);
     const fullscreenSupported = ref(false);
     // Same initial value (false until mounted) as the previous matchMedia
@@ -37,6 +40,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     // unmount by the composable.
     useEventListener(rootRef, 'pointermove', onPointerActivity);
     useEventListener(rootRef, 'pointerdown', onPointerActivity);
+    useEventListener(rootRef, 'skin:open-subtitle-style', openSubtitleDialog);
     useEventListener(document, 'fullscreenchange', onFullscreenChange);
 
     const lt200 = computed(() => width.value < 200);
@@ -89,7 +93,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
             return;
         }
         idleTimer = window.setTimeout(() => {
-            if (!menuOpen.value && !isPaused()) {
+            if (!menuOpen.value && !subtitleDialogOpen.value && !isPaused()) {
                 visible.value = false;
             }
             idleTimer = null;
@@ -119,6 +123,18 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
 
     function onFullscreenChange(): void {
         isFullscreen.value = document.fullscreenElement === rootRef.value;
+    }
+
+    // Opened from the settings menu's "Subtitle style" row. Keeping the
+    // dialog open pins the controls visible, like the settings menu does.
+    function openSubtitleDialog(): void {
+        menuOpen.value = false;
+        subtitleDialogOpen.value = true;
+        show();
+    }
+
+    function closeSubtitleDialog(): void {
+        subtitleDialogOpen.value = false;
     }
 
     async function toggleFullscreen(): Promise<void> {
@@ -187,6 +203,8 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     >
         <slot />
         <skin-overlays />
+        <skin-subtitles :visible="visible" />
+        <skin-subtitle-style-dialog v-if="subtitleDialogOpen" @close="closeSubtitleDialog" />
         <section
             class="video-controls"
             aria-label="Media player"
