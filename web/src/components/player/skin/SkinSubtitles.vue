@@ -225,7 +225,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
     }
 
     .skin-subtitles-box {
-        @apply max-w-[80%] rounded px-3 py-1 leading-snug text-shadow-skin-bar;
+        @apply max-w-[80%] rounded-lg px-3 py-1 leading-snug text-shadow-skin-bar;
     }
 
     .skin-subtitles-line {
