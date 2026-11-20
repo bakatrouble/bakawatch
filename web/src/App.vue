@@ -22,7 +22,7 @@
 </script>
 
 <template>
-    <u-app>
+    <u-app :toaster="{ position: 'bottom-center' }">
         <div class="app-shell flex min-h-screen flex-col bg-background text-foreground">
             <header v-if="!isRoom" class="border-b border-border">
                 <div class="mx-auto flex h-12 max-w-5xl items-center justify-between px-4">

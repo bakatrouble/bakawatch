@@ -113,6 +113,12 @@ Playback corrections arrive imperatively // through applyActions.
     let seekEndTimer: number | null = null;
 
     const SEEK_PREVIEW_THROTTLE_MS = 200;
+    // In-progress playback:seek reports (local-seek-progress): one per 250 ms
+    // (~4/s). A 10 s scrub is ~40 in-progress plus 1 final seek on release,
+    // inside the server's 60-cell playback:seek burst with its 10/s refill;
+    // the final report is never throttled, so release always lands. Keep in
+    // step with PLAYBACK_SEEK_CELLS/PERIOD in src/ratelimit/ws.rs.
+    const SEEK_PROGRESS_THROTTLE_MS = 250;
     const SEEK_END_DEBOUNCE_MS = 250;
 
     function isSuppressed(): boolean {
@@ -188,7 +194,7 @@ Playback corrections arrive imperatively // through applyActions.
         const now = Date.now();
         // Report the viewer's seek while it is in progress (throttled), so the room
         // follows the scrub. Seeks applied from the room are skipped.
-        if (!remoteSeekPending && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
+        if (!remoteSeekPending && now - lastLocalSeekAt >= SEEK_PROGRESS_THROTTLE_MS) {
             lastLocalSeekAt = now;
             emit('local-seek-progress', readTimeSec());
         }

@@ -28,6 +28,7 @@
     } from '../composables/usePlaylist';
     import { usePresenceReporter } from '../composables/usePresenceReporter';
     import { useRoomDelete } from '../composables/useRoomDelete';
+    import { useRoomErrorToast } from '../composables/useRoomErrorToast';
     import { useRoomFeed } from '../composables/useRoomFeed';
     import { useRoomPlayback } from '../composables/useRoomPlayback';
     import { useRoomSecurity } from '../composables/useRoomSecurity';
@@ -44,6 +45,8 @@
     const playlist = usePlaylist(socket, () => roomId.value);
     const localShare = useLocalShare(socket, () => roomId.value);
     const security = useRoomSecurity(socket, () => roomId.value);
+    // Bottom-centre toast for every room:error (inline lines stay as-is).
+    useRoomErrorToast(socket);
 
     const room = ref<RoomDetail | null>(null);
     const error = ref('');
