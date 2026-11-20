@@ -135,6 +135,32 @@ pub struct SessionClockMessage {
     pub payload: serde_json::Value,
 }
 
+/// One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PresenceEntry {
+    pub user_id: String,
+    /// `owner`, `moderator` or `guest`.
+    pub role: String,
+    pub username: Option<String>,
+    pub connected_at: i64,
+    pub paused: bool,
+    pub loading: bool,
+    /// Client error text, or null when the viewer has none.
+    pub error: Option<String>,
+    pub current_time_ms: f64,
+    /// Server clock (ms) of the viewer's last presence update.
+    pub updated_at: i64,
+}
+
+/// `presence:batch` payload: one entry per participant.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PresenceBatchBody {
+    pub room_id: String,
+    pub entries: Vec<PresenceEntry>,
+}
+
 /// Per-user clock batch (~250 ms cadence, PLAN §2.3).
 ///
 /// Entries carry per-user clocks plus `localPlayback` state once presence
@@ -148,7 +174,7 @@ pub struct PresenceBatchMessage {
     /// Room the batch belongs to.
     pub room_id: String,
     /// `{roomId, entries}` — one entry per participant.
-    pub payload: serde_json::Value,
+    pub payload: PresenceBatchBody,
 }
 
 /// Server-to-client room error (PLAN §2.3).

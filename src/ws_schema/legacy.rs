@@ -138,24 +138,13 @@ pub struct RoomSnapshotPayload {
     pub playlist: Vec<PlaylistItemView>,
 }
 
-/// One per-user clock entry in `presence:batch`.
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct PresenceEntry {
-    pub user_id: String,
-    pub paused: bool,
-    pub current_time_ms: u64,
-    #[serde(default)]
-    pub loading: bool,
-}
-
 /// `presence:batch` payload (S2C, ~250 ms clocks).
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PresenceBatchPayload {
     pub room_id: String,
     pub server_time_ms: u64,
-    pub entries: Vec<PresenceEntry>,
+    pub entries: Vec<super::s2c::PresenceEntry>,
 }
 
 /// `room:error` payload (S2C). `code` includes `create_forbidden`,

@@ -74,8 +74,7 @@ export function readParticipants(frame: WireMessage): ParticipantInfo {
 
 // presence:batch entries also carry the heartbeat error text (server
 // presence_entry); the local contract predates it, so read it defensively.
-// The server also sends updatedAt (ms, server clock) per entry; the generated type omits it.
-type BatchEntry = PresenceEntry & { error?: unknown; updatedAt?: number };
+type BatchEntry = PresenceEntry & { error?: unknown };
 
 function entryError(entry: PresenceEntry): string | null {
     const error = (entry as BatchEntry).error;

@@ -2,6 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).",
   "properties": {
+    "inProgress": {
+      "description": "`true` for a scrub report made while the seek is still in progress. The\nroom position moves, but no action-log entry is written; the final seek\n(without this flag) is logged once.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "requestId": {
       "description": "Client-supplied id used for `requestId` dedupe.",
       "type": [

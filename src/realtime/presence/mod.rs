@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::playback::MAX_POSITION_MS;
-use super::state::RoomState;
+use super::state::{Role, RoomState};
+use crate::ws_schema::s2c::PresenceEntry;
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
 pub const MAX_VIEWER_PREFERENCES: usize = 50;
@@ -249,20 +250,31 @@ pub fn apply_viewer_preferences(
     Ok(())
 }
 
+/// Wire name of a room role (`owner`, `moderator`, `guest`).
+fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Owner => "owner",
+        Role::Moderator => "moderator",
+        Role::Guest => "guest",
+    }
+}
+
 /// One `presence:batch` entry: identity plus the live heartbeat the Users strip renders.
+/// Built from the typed [`PresenceEntry`], so the wire matches the AsyncAPI schema.
 pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<Value> {
     let participant = state.participants.get(user_id)?;
-    Some(serde_json::json!({
-        "userId": user_id,
-        "role": participant.role,
-        "username": participant.username,
-        "connectedAt": participant.connected_at,
-        "paused": participant.presence.paused,
-        "loading": participant.presence.loading,
-        "error": participant.presence.error,
-        "currentTimeMs": participant.presence.current_time_ms,
-        "updatedAt": participant.presence.updated_at,
-    }))
+    let entry = PresenceEntry {
+        user_id: user_id.to_owned(),
+        role: role_name(participant.role).to_owned(),
+        username: participant.username.clone(),
+        connected_at: participant.connected_at,
+        paused: participant.presence.paused,
+        loading: participant.presence.loading,
+        error: participant.presence.error.clone(),
+        current_time_ms: participant.presence.current_time_ms,
+        updated_at: participant.presence.updated_at,
+    };
+    serde_json::to_value(entry).ok()
 }
 
 #[cfg(test)]

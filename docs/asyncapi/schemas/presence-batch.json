@@ -1,8 +1,84 @@
 {
+  "$defs": {
+    "PresenceBatchBody": {
+      "description": "`presence:batch` payload: one entry per participant.",
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/PresenceEntry"
+          },
+          "type": "array"
+        },
+        "roomId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "roomId",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "PresenceEntry": {
+      "description": "One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders.",
+      "properties": {
+        "connectedAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "currentTimeMs": {
+          "format": "double",
+          "type": "number"
+        },
+        "error": {
+          "description": "Client error text, or null when the viewer has none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "loading": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "role": {
+          "description": "`owner`, `moderator` or `guest`.",
+          "type": "string"
+        },
+        "updatedAt": {
+          "description": "Server clock (ms) of the viewer's last presence update.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "username": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "userId",
+        "role",
+        "connectedAt",
+        "paused",
+        "loading",
+        "currentTimeMs",
+        "updatedAt"
+      ],
+      "type": "object"
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Per-user clock batch (~250 ms cadence, PLAN §2.3).\n\nEntries carry per-user clocks plus `localPlayback` state once presence\nwrite-back lands; the ticker builds them from room participants.",
   "properties": {
     "payload": {
+      "$ref": "#/$defs/PresenceBatchBody",
       "description": "`{roomId, entries}` — one entry per participant."
     },
     "roomId": {

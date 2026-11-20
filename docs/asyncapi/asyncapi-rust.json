@@ -363,28 +363,56 @@
       "PresenceEntry": {
         "type": "object",
         "properties": {
-          "currentTimeMs": {
+          "connectedAt": {
             "type": "integer",
-            "format": "uint64",
-            "minimum": 0
+            "format": "int64"
+          },
+          "currentTimeMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Client error text, or null when the viewer has none."
           },
           "loading": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           },
           "paused": {
             "type": "boolean"
           },
+          "role": {
+            "type": "string",
+            "description": "`owner`, `moderator` or `guest`."
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "Server clock (ms) of the viewer's last presence update.",
+            "format": "int64"
+          },
           "userId": {
             "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "userId",
+          "role",
+          "connectedAt",
           "paused",
-          "currentTimeMs"
+          "loading",
+          "currentTimeMs",
+          "updatedAt"
         ],
-        "description": "One per-user clock entry in `presence:batch`."
+        "description": "One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders."
       },
       "RoomRole": {
         "type": "string",
