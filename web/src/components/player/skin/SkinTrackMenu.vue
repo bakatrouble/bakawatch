@@ -1,11 +1,12 @@
-// Searchable audio/caption track menu (SYNC-154/156). Lists the player // store's tracks in server
-order (never re-sorted here), filters by label // and language code, keeps arrow-key navigation
-through the native menu // items, and shows an empty state. Audio switches stay per-viewer (an //
-hls.js track switch); the room playback state never changes.
+// Searchable audio/caption track list (SYNC-154/156) as pure Vue radio // items. Lists the player
+store's tracks in server order, filters by label // and language code, keeps arrow-key navigation
+and shows empty states.
 <script setup lang="ts">
   import { selectAudioTrack, selectTextTrack, type VideoPlayerStore } from '@videojs/html'
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { filterTracks } from '../../../player/track-filter'
+  import SkinIcon from './SkinIcon'
+  import { findPlayerStore } from './usePlayerSkin'
 
   interface MenuEntry {
     id: string
@@ -14,40 +15,22 @@ hls.js track switch); the room playback state never changes.
     badge: string | null
   }
 
-  interface PlayerHost extends HTMLElement {
-    readonly store: VideoPlayerStore
-  }
-
-  // `publishMenuOptionState` is protected in the packaged types; the runtime
-  // method keeps the submenu trigger hint (current value) working.
-  interface OptionPublisher {
-    publishMenuOptionState(
-      disabled: boolean,
-      hidden: boolean,
-      availability: 'available' | 'unavailable' | 'unsupported',
-    ): void
-  }
-
   const props = defineProps<{
     kind: 'audio' | 'captions'
   }>()
 
   const OFF_ID = 'off'
+  const rootRef = ref<HTMLDivElement | null>(null)
+  let store: VideoPlayerStore | null = null
   const query = ref('')
   const entries = ref<MenuEntry[]>([])
   const selectedId = ref('')
-  const rootRef = ref<HTMLElement | null>(null)
-  const groupRef = ref<HTMLElement | null>(null)
   let unsubscribe: (() => void) | null = null
 
-  // Store order is the server order (manifest alternates / track elements
-  // are built from it); the filter never re-sorts.
   const filtered = computed(() => filterTracks(entries.value, query.value))
   const showEmpty = computed(() => query.value.trim() !== '' && filtered.value.length === 0)
 
   function readEntries(): { list: MenuEntry[]; selected: string } {
-    const host = rootRef.value?.closest('video-player') as unknown as PlayerHost | null
-    const store = host?.store ?? null
     if (!store) {
       return { list: [], selected: '' }
     }
@@ -88,94 +71,77 @@ hls.js track switch); the room playback state never changes.
     }
   }
 
-  function publishAvailability(): void {
-    const group = groupRef.value as unknown as OptionPublisher | null
-    if (!group || typeof group.publishMenuOptionState !== 'function') {
-      return
-    }
-    // Mirrors the packaged groups: the Audio trigger hides unless several
-    // renditions exist; Captions hides only with zero tracks.
-    const trackCount = props.kind === 'audio' ? entries.value.length : entries.value.length - 1
-    const available = trackCount > (props.kind === 'audio' ? 1 : 0)
-    group.publishMenuOptionState(!available, !available, available ? 'available' : 'unavailable')
-  }
-
   function refresh(): void {
     const next = readEntries()
     entries.value = next.list
     selectedId.value = next.selected
-    void nextTick().then(() => publishAvailability())
   }
 
-  function onValueChange(event: Event): void {
-    const next = (event as CustomEvent<{ value: string }>).detail?.value ?? ''
-    const host = rootRef.value?.closest('video-player') as unknown as PlayerHost | null
-    const store = host?.store
+  function select(entry: MenuEntry): void {
     if (!store) {
       return
     }
     try {
       if (props.kind === 'audio') {
-        selectAudioTrack(store.state)?.selectAudioTrack(next)
+        selectAudioTrack(store.state)?.selectAudioTrack(entry.id)
       } else {
-        selectTextTrack(store.state)?.selectSubtitlesTrack(next === OFF_ID ? null : next)
+        selectTextTrack(store.state)?.selectSubtitlesTrack(entry.id === OFF_ID ? null : entry.id)
       }
     } catch {
       // Engine mid-rebuild; the next store update retries.
     }
+    void refresh()
   }
 
-  function focusItem(index: number): void {
-    const item = rootRef.value?.querySelectorAll('.media-menu-radio-item').item(index)
-    if (item instanceof HTMLElement) {
-      item.focus()
-    }
+  function itemElements(): HTMLElement[] {
+    return [...(rootRef.value?.querySelectorAll<HTMLElement>('[data-menu-item]') ?? [])]
   }
 
   function onSearchKeydown(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       event.stopPropagation()
-      focusItem(0)
+      itemElements()[0]?.focus()
     } else if (event.key === 'Escape' && query.value !== '') {
-      // First Escape clears the filter; the open menu keeps focus.
       event.stopPropagation()
       query.value = ''
     }
   }
 
-  function onListKeydown(event: KeyboardEvent): void {
-    const target = event.target
-    if (!(target instanceof HTMLElement) || target.tagName !== 'MEDIA-MENU-RADIO-ITEM') {
+  function onListKeyDown(event: KeyboardEvent): void {
+    if (
+      event.key !== 'ArrowDown' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
       return
     }
-    const items = [...(rootRef.value?.querySelectorAll('.media-menu-radio-item') ?? [])]
+    const target = event.target as HTMLElement | null
+    if (!target?.hasAttribute('data-menu-item')) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    const items = itemElements()
     const at = items.indexOf(target)
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      event.stopPropagation()
       const next =
         event.key === 'ArrowDown'
-          ? items[(at + 1) % items.length]
+          ? items[(at + 1 + items.length) % items.length]
           : items[(at - 1 + items.length) % items.length]
-      if (next instanceof HTMLElement) {
-        next.focus()
-      }
-    } else if (event.key === 'Home' || event.key === 'End') {
-      event.preventDefault()
-      event.stopPropagation()
+      next?.focus()
+    } else {
       const edge = event.key === 'Home' ? items[0] : items[items.length - 1]
-      if (edge instanceof HTMLElement) {
-        edge.focus()
-      }
+      edge?.focus()
     }
   }
 
   onMounted(() => {
-    const host = rootRef.value?.closest('video-player') as unknown as PlayerHost | null
-    if (host) {
+    store = findPlayerStore(rootRef.value)
+    if (store) {
       try {
-        unsubscribe = host.store.subscribe(refresh)
+        unsubscribe = store.subscribe(refresh)
       } catch {
         unsubscribe = null
       }
@@ -184,55 +150,49 @@ hls.js track switch); the room playback state never changes.
   })
 
   onBeforeUnmount(() => {
-    if (unsubscribe) {
-      try {
-        unsubscribe()
-      } catch {
-        // Already torn down.
-      }
-      unsubscribe = null
+    try {
+      unsubscribe?.()
+    } catch {
+      // Already torn down.
     }
+    unsubscribe = null
   })
 </script>
 
 <template>
-  <div ref="rootRef" class="skin-track-menu">
+  <div ref="rootRef" class="skin-track-menu contents">
     <input
       v-model="query"
       type="search"
-      class="media-menu-search mx-2 mb-1 rounded-md bg-white/10 px-2 py-1.5 text-sm outline-none placeholder:text-white/50 focus:bg-white/15"
+      class="mx-2 mb-1 rounded-md bg-white/10 px-2 py-1.5 text-sm outline-none placeholder:text-white/50 focus:bg-white/15"
       placeholder="Search tracks"
       aria-label="Search tracks"
       @keydown="onSearchKeydown"
     >
-    <media-menu-radio-group
-      ref="groupRef"
-      class="media-menu-radio-group flex flex-col gap-[calc(var(--media-spacing)*0.5)]"
-      :value="selectedId"
-      @value-change="onValueChange"
-    >
-      <media-menu-radio-item
+    <div role="menu" aria-label="Tracks" class="contents" @keydown="onListKeyDown">
+      <button
         v-for="entry in filtered"
         :key="entry.id"
-        class="media-menu-radio-item"
-        :value="entry.id"
-        @keydown="onListKeydown"
+        type="button"
+        data-menu-item
+        role="menuitemradio"
+        :aria-checked="selectedId === entry.id"
+        class="flex cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-[#ffffff1a] focus:bg-[#ffffff1a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        @click="select(entry)"
       >
-        <span>
-          <span data-part="label">{{ entry.label }}</span>
-          <span v-if="entry.badge" data-part="badge" class="media-menu-badge">{{
-            entry.badge
-          }}</span>
+        <span class="flex min-w-0 items-baseline gap-1">
+          <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
+          <sup v-if="entry.badge" class="text-[10px] opacity-65">{{ entry.badge }}</sup>
         </span>
-        <media-menu-item-indicator force-mount class="media-menu-item-indicator">
-          <media-icon name="check" class="media-menu-radio-item-icon"> </media-icon>
-        </media-menu-item-indicator>
-      </media-menu-radio-item>
-    </media-menu-radio-group>
-    <div v-if="showEmpty" class="px-4 py-2 text-sm text-muted-foreground">
-      No tracks match this search.
+        <skin-icon
+          name="check"
+          class="block h-[18px] w-[18px] shrink-0 drop-shadow-[0_1px_0_rgb(0_0_0/0.15)]"
+          :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
+        />
+      </button>
     </div>
-    <div v-else-if="entries.length === 0" class="px-4 py-2 text-sm text-muted-foreground">
+    <div v-if="showEmpty" class="px-4 py-2 text-sm text-white/65">No tracks match this search.</div>
+    <div v-else-if="entries.length === 0" class="px-4 py-2 text-sm text-white/65">
       No tracks available.
     </div>
   </div>

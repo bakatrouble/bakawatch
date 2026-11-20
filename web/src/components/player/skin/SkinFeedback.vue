@@ -1,75 +1,388 @@
-// Hotkeys, gestures, announcer and status indicators.
-<script setup lang="ts"></script>
+// Hotkeys, tap/double-tap gestures, the status announcer and transient // feedback indicators.
+Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visuals use Tailwind only.
+<script setup lang="ts">
+  import {
+    selectPiP,
+    selectPlayback,
+    selectPlaybackRate,
+    selectTime,
+    selectVolume,
+    type VideoPlayerStore,
+  } from '@videojs/html'
+  import { onBeforeUnmount, onMounted, ref } from 'vue'
+  import SkinIcon from './SkinIcon'
+  import SkinIndicator from './SkinIndicator.vue'
+  import {
+    findPlayerStore,
+    formatTime,
+    seekByAction,
+    seekToAction,
+    setPlaybackRateAction,
+    setVolumeAction,
+    toggleMutedAction,
+    togglePausedAction,
+    toggleSubtitlesAction,
+    VOLUME_STEP,
+  } from './usePlayerSkin'
+
+  const emit = defineEmits<{
+    (e: 'poke'): void
+    (e: 'toggle-controls'): void
+    (e: 'hide-controls'): void
+    (e: 'toggle-fullscreen'): void
+  }>()
+
+  const rootRef = ref<HTMLDivElement | null>(null)
+  let store: VideoPlayerStore | null = null
+  const announceMessage = ref('')
+  const indicator = ref<null | {
+    kind: 'volume' | 'status' | 'seek' | 'playback'
+    icon: string
+    label: string
+    value: string
+    key: number
+  }>(null)
+  let indicatorTimer: number | null = null
+  let lastTapAt = 0
+  let lastTapX = 0
+  let downAt = 0
+  let downX = 0
+  let downY = 0
+  let downPointerType = ''
+  let announceTimer: number | null = null
+
+  function announce(message: string): void {
+    announceMessage.value = ''
+    if (announceTimer !== null) {
+      window.clearTimeout(announceTimer)
+    }
+    announceTimer = window.setTimeout(() => {
+      announceMessage.value = message
+      announceTimer = null
+    }, 30)
+  }
+
+  function flash(next: NonNullable<typeof indicator.value>): void {
+    indicator.value = { ...next, key: Date.now() }
+    if (indicatorTimer !== null) {
+      window.clearTimeout(indicatorTimer)
+    }
+    indicatorTimer = window.setTimeout(() => {
+      indicator.value = null
+      indicatorTimer = null
+    }, 1000)
+  }
+
+  function volumeLevel(volume: number, muted: boolean): 'off' | 'low' | 'high' {
+    if (muted || volume === 0) {
+      return 'off'
+    }
+    return volume < 0.5 ? 'low' : 'high'
+  }
+
+  function doTogglePaused(): void {
+    if (!store) {
+      return
+    }
+    try {
+      const playback = selectPlayback(store.state)
+      const willPlay = (playback?.paused && !playback?.autoplaying) || playback?.ended
+      togglePausedAction(store)
+      announce(willPlay ? 'Playing' : 'Paused')
+      // A pause from the video or keyboard leaves only the notification on screen; the controls
+      // return on the next pointer movement.
+      if (!willPlay) {
+        emit('hide-controls')
+      }
+      flash({
+        kind: 'playback',
+        icon: willPlay ? 'play' : 'pause',
+        label: willPlay ? 'Playing' : 'Paused',
+        value: '',
+        key: 0,
+      })
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  function doToggleMuted(): void {
+    if (!store) {
+      return
+    }
+    try {
+      const vol = selectVolume(store.state)
+      const willMute = !(vol?.muted || vol?.volume === 0)
+      toggleMutedAction(store)
+      announce(willMute ? 'Muted' : `Volume ${Math.round((vol?.volume ?? 1) * 100)}`)
+      flash({
+        kind: 'volume',
+        icon: `volume-${volumeLevel(vol?.volume ?? 1, willMute)}`,
+        label: willMute ? 'Muted' : 'Volume',
+        value: willMute ? '' : `${Math.round((vol?.volume ?? 1) * 100)}`,
+        key: 0,
+      })
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  function doSeekStep(seconds: number): void {
+    if (!store) {
+      return
+    }
+    seekByAction(store, seconds)
+    try {
+      const time = selectTime(store.state)
+      const target = (time?.currentTime ?? 0) + seconds
+      announce(`Seeked to ${formatTime(target, time?.duration ?? 0)}`)
+    } catch {
+      // Engine mid-rebuild.
+    }
+    flash({
+      kind: 'seek',
+      icon: 'chevron',
+      label:
+        seconds < 0
+          ? `Seek backward ${Math.abs(seconds)} seconds`
+          : `Seek forward ${seconds} seconds`,
+      value: `${Math.abs(seconds)}`,
+      key: 0,
+    })
+  }
+
+  function doVolumeStep(delta: number): void {
+    if (!store) {
+      return
+    }
+    try {
+      const vol = selectVolume(store.state)
+      const next = Math.min(1, Math.max(0, (vol?.volume ?? 1) + delta))
+      setVolumeAction(store, next)
+      announce(`Volume ${Math.round(next * 100)}`)
+      flash({
+        kind: 'volume',
+        icon: `volume-${volumeLevel(next, false)}`,
+        label: 'Volume',
+        value: `${Math.round(next * 100)}`,
+        key: 0,
+      })
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  function doSpeedStep(up: boolean): void {
+    if (!store) {
+      return
+    }
+    try {
+      const rate = selectPlaybackRate(store.state)
+      if (!rate) {
+        return
+      }
+      const rates = [...rate.playbackRates].sort((a, b) => a - b)
+      const current = rate.playbackRate
+      const next = up
+        ? rates.find((r) => r > current)
+        : [...rates].reverse().find((r) => r < current)
+      if (next !== undefined) {
+        setPlaybackRateAction(store, next)
+        announce(`Playback rate, ${next}×`)
+        flash({
+          kind: 'status',
+          icon: 'speed',
+          label: `Playback rate, ${next}×`,
+          value: '',
+          key: 0,
+        })
+      }
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  function doSeekPercent(percent: number): void {
+    if (!store) {
+      return
+    }
+    try {
+      const time = selectTime(store.state)
+      const duration = time?.duration ?? 0
+      if (duration > 0) {
+        seekToAction(store, (percent / 100) * duration)
+        announce(`Seeked to ${formatTime((percent / 100) * duration, duration)}`)
+      }
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  function doToggleFullscreen(): void {
+    emit('toggle-fullscreen')
+  }
+
+  function doTogglePip(): void {
+    if (!store) {
+      return
+    }
+    try {
+      const pip = selectPiP(store.state)
+      if (!pip) {
+        return
+      }
+      if (pip.isPictureInPicture) {
+        announce('Exit picture in picture')
+        void pip.exitPictureInPicture()?.catch?.(() => {})
+      } else {
+        announce('Picture in picture')
+        void pip.requestPictureInPicture()?.catch?.(() => {})
+      }
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  function isEditable(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) {
+      return false
+    }
+    const tag = target.tagName
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (isEditable(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
+      return
+    }
+    const key = event.key
+    let handled = true
+    if (key === ' ' || key === 'k') {
+      doTogglePaused()
+    } else if (key === 'm') {
+      doToggleMuted()
+    } else if (key === 'ArrowRight') {
+      doSeekStep(10)
+    } else if (key === 'ArrowLeft') {
+      doSeekStep(-10)
+    } else if (key === 'l') {
+      doSeekStep(10)
+    } else if (key === 'j') {
+      doSeekStep(-10)
+    } else if (key === 'ArrowUp') {
+      doVolumeStep(VOLUME_STEP)
+    } else if (key === 'ArrowDown') {
+      doVolumeStep(-VOLUME_STEP)
+    } else if (key >= '0' && key <= '9') {
+      doSeekPercent(Number(key) * 10)
+    } else if (key === 'Home') {
+      doSeekPercent(0)
+    } else if (key === 'End') {
+      doSeekPercent(100)
+    } else if (key === '>') {
+      doSpeedStep(true)
+    } else if (key === '<') {
+      doSpeedStep(false)
+    } else if (key === 'f') {
+      doToggleFullscreen()
+    } else if (key === 'c') {
+      toggleSubtitlesAction(store)
+      announce('Captions')
+    } else if (key === 'i') {
+      doTogglePip()
+    } else {
+      handled = false
+    }
+    if (handled) {
+      event.preventDefault()
+      event.stopPropagation()
+      emit('poke')
+    }
+  }
+
+  function regionOf(clientX: number, rect: DOMRect): 'left' | 'center' | 'right' {
+    const frac = (clientX - rect.left) / rect.width
+    if (frac < 1 / 3) {
+      return 'left'
+    }
+    if (frac > 2 / 3) {
+      return 'right'
+    }
+    return 'center'
+  }
+
+  function onPointerDown(event: PointerEvent): void {
+    downAt = Date.now()
+    downX = event.clientX
+    downY = event.clientY
+    downPointerType = event.pointerType
+  }
+
+  function onPointerUp(event: PointerEvent): void {
+    const dt = Date.now() - downAt
+    const moved = Math.hypot(event.clientX - downX, event.clientY - downY)
+    if (dt > 250 || moved > 12) {
+      return
+    }
+    if (!surface) {
+      return
+    }
+    const rect = surface.getBoundingClientRect()
+    const region = regionOf(event.clientX, rect)
+    const now = Date.now()
+    const isDouble = now - lastTapAt < 350 && Math.abs(event.clientX - lastTapX) < 40
+    lastTapAt = now
+    lastTapX = event.clientX
+    if (downPointerType === 'mouse') {
+      // A click anywhere on the video toggles playback; clicks on the controls do not.
+      if (!(event.target as Element | null)?.closest?.('.video-controls')) {
+        doTogglePaused()
+      }
+      return
+    }
+    if (isDouble) {
+      if (region === 'left') {
+        doSeekStep(-10)
+      } else if (region === 'right') {
+        doSeekStep(10)
+      } else {
+        doToggleFullscreen()
+      }
+    } else {
+      emit('toggle-controls')
+    }
+  }
+
+  // The feedback root is display: contents and a sibling of the video, so pointer input is
+  // taken from the skin root, which contains the video and the controls.
+  let surface: HTMLElement | null = null
+
+  onMounted(() => {
+    store = findPlayerStore(rootRef.value)
+    window.addEventListener('keydown', onKeyDown)
+    surface = rootRef.value?.parentElement ?? null
+    surface?.addEventListener('pointerdown', onPointerDown)
+    surface?.addEventListener('pointerup', onPointerUp)
+  })
+
+  onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onKeyDown)
+    surface?.removeEventListener('pointerdown', onPointerDown)
+    surface?.removeEventListener('pointerup', onPointerUp)
+    if (indicatorTimer !== null) {
+      window.clearTimeout(indicatorTimer)
+    }
+    if (announceTimer !== null) {
+      window.clearTimeout(announceTimer)
+    }
+  })
+</script>
+
 <template>
-  <media-hotkey keys="Space" action="togglePaused"> </media-hotkey>
-  <media-hotkey keys="k" action="togglePaused"> </media-hotkey>
-  <media-hotkey keys="m" action="toggleMuted"> </media-hotkey>
-  <media-hotkey keys="ArrowRight" action="seekStep"> </media-hotkey>
-  <media-hotkey keys="ArrowLeft" action="seekStep"> </media-hotkey>
-  <media-hotkey keys="l" action="seekStep"> </media-hotkey>
-  <media-hotkey keys="j" action="seekStep"> </media-hotkey>
-  <media-hotkey keys="ArrowUp" action="volumeStep"> </media-hotkey>
-  <media-hotkey keys="ArrowDown" action="volumeStep"> </media-hotkey>
-  <media-hotkey keys="0-9" action="seekToPercent"> </media-hotkey>
-  <media-hotkey keys="Home" action="seekToPercent" value="0"> </media-hotkey>
-  <media-hotkey keys="End" action="seekToPercent" value="100"> </media-hotkey>
-  <media-hotkey keys="&gt;" action="speedUp"> </media-hotkey>
-  <media-hotkey keys="&lt;" action="speedDown"> </media-hotkey>
-  <media-hotkey keys="f" action="toggleFullscreen"> </media-hotkey>
-  <media-hotkey keys="c" action="toggleSubtitles"> </media-hotkey>
-  <media-hotkey keys="i" action="togglePictureInPicture"> </media-hotkey>
-  <media-gesture type="tap" action="togglePaused" pointer="mouse" region="center"> </media-gesture>
-  <media-gesture type="tap" action="toggleControls" pointer="touch"> </media-gesture>
-  <media-gesture type="doubletap" action="seekStep" region="left"> </media-gesture>
-  <media-gesture type="doubletap" action="toggleFullscreen" region="center"> </media-gesture>
-  <media-gesture type="doubletap" action="seekStep" region="right"> </media-gesture>
-  <media-status-announcer class="media-status-announcer"> </media-status-announcer>
-  <div class="video-status-indicators">
-    <media-volume-indicator class="media-indicator media-volume-indicator">
-      <media-volume-indicator-fill class="media-indicator-content media-volume-indicator-fill">
-        <media-icon name="volume-high" class="media-volume-indicator-high-icon"> </media-icon>
-        <media-icon name="volume-low" class="media-volume-indicator-low-icon"> </media-icon>
-        <media-icon name="volume-off" class="media-volume-indicator-off-icon"> </media-icon>
-        <media-volume-indicator-value
-          class="media-volume-indicator-value"
-        > </media-volume-indicator-value>
-      </media-volume-indicator-fill>
-    </media-volume-indicator>
-    <media-status-indicator
-      actions="toggleSubtitles,toggleFullscreen,togglePictureInPicture"
-      class="media-indicator media-status-indicator"
-    >
-      <div class="media-indicator-content media-status-indicator-content">
-        <media-icon
-          name="captions-on"
-          class="media-status-indicator-captions-on-icon"
-        > </media-icon>
-        <media-icon
-          name="captions-off"
-          class="media-status-indicator-captions-off-icon"
-        > </media-icon>
-        <media-icon
-          name="fullscreen-enter"
-          class="media-status-indicator-fullscreen-enter-icon"
-        > </media-icon>
-        <media-icon
-          name="fullscreen-exit"
-          class="media-status-indicator-fullscreen-exit-icon"
-        > </media-icon>
-        <media-icon name="pip-enter" class="media-status-indicator-pip-enter-icon"> </media-icon>
-        <media-icon name="pip-exit" class="media-status-indicator-pip-exit-icon"> </media-icon>
-        <media-status-indicator-value
-          class="media-status-indicator-value"
-        > </media-status-indicator-value>
-      </div>
-    </media-status-indicator>
-    <media-seek-indicator class="media-seek-indicator">
-      <media-icon name="chevron" class="media-seek-indicator-icon"> </media-icon>
-      <media-seek-indicator-value class="media-seek-indicator-value"> </media-seek-indicator-value>
-    </media-seek-indicator>
-    <media-status-indicator actions="togglePaused" class="media-playback-status-indicator">
-      <media-icon name="play" class="media-playback-status-indicator-play-icon"> </media-icon>
-      <media-icon name="pause" class="media-playback-status-indicator-pause-icon"> </media-icon>
-    </media-status-indicator>
+  <div ref="rootRef" class="contents">
+    <div class="media-status-announcer sr-only" role="status" aria-live="polite" aria-atomic="true">
+      {{ announceMessage }}
+    </div>
+    <skin-indicator v-if="indicator" :key="indicator.key" :indicator="indicator" />
   </div>
 </template>

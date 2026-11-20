@@ -358,7 +358,7 @@ player store. */
           ref="mediaRef"
           playsinline
           preload="auto"
-          class="h-full w-full"
+          class="block h-full w-full object-contain"
           @loadedmetadata="onLoadedMetadata"
           @play="$emit('play')"
           @pause="$emit('pause')"

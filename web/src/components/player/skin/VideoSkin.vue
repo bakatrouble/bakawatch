@@ -1,29 +1,209 @@
-// Custom video skin root: media-container plus UI components.
+// Custom video skin root (SYNC-170): Vue + Tailwind replacement for the // packaged video skin. The
+video-player element owns the store; this div is // the layout container (media-root container
+queries are driven by a // ResizeObserver into breakpoint flags). The default slot carries the media
+// element from VideoJsPlayer.
 <script setup lang="ts">
-  import './registerSkin'
+  import { selectPlayback, type VideoPlayerStore } from '@videojs/html'
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import SkinCenterControls from './SkinCenterControls.vue'
   import SkinControlBar from './SkinControlBar.vue'
   import SkinFeedback from './SkinFeedback.vue'
   import SkinOverlays from './SkinOverlays.vue'
+  import type { PlayerHost } from './usePlayerSkin'
+
+  const rootRef = ref<HTMLDivElement | null>(null)
+  const playerEl = ref<PlayerHost | null>(null)
+  const width = ref(0)
+  const visible = ref(true)
+  const started = ref(false)
+  const menuOpen = ref(false)
+  const isFullscreen = ref(false)
+  const fullscreenSupported = ref(false)
+  const coarsePointer = ref(false)
+  let idleTimer: number | null = null
+  let observer: ResizeObserver | null = null
+
+  const lt200 = computed(() => width.value < 200)
+  const lt240 = computed(() => width.value < 240)
+  const lt280 = computed(() => width.value < 280)
+  const lt360 = computed(() => width.value < 360)
+  const lt384 = computed(() => width.value < 384)
+  const lt480 = computed(() => width.value < 480)
+  const lt512 = computed(() => width.value < 512)
+
+  function clearIdle(): void {
+    if (idleTimer !== null) {
+      window.clearTimeout(idleTimer)
+      idleTimer = null
+    }
+  }
+
+  // Hides the controls and the centre button in the same frame as the pause, with transitions
+  // off for that frame, so no part of them is seen fading while the notification appears.
+  const snapHidden = ref(false)
+  function hideControls(): void {
+    clearIdle()
+    snapHidden.value = true
+    visible.value = false
+    requestAnimationFrame(() => {
+      snapHidden.value = false
+    })
+  }
+
+  function show(): void {
+    visible.value = true
+    clearIdle()
+    idleTimer = window.setTimeout(() => {
+      if (!menuOpen.value) {
+        visible.value = false
+      }
+      idleTimer = null
+    }, 2000)
+  }
+
+  function refreshStarted(): void {
+    const store = playerEl.value?.store
+    if (!store) {
+      return
+    }
+    try {
+      started.value = selectPlayback(store.state)?.started ?? false
+    } catch {
+      // Engine mid-rebuild.
+    }
+  }
+
+  let storeUnsubscribe: (() => void) | null = null
+
+  function onPointerActivity(): void {
+    if (!visible.value) {
+      visible.value = true
+    }
+    show()
+  }
+
+  function onFullscreenChange(): void {
+    isFullscreen.value = document.fullscreenElement === rootRef.value
+  }
+
+  async function toggleFullscreen(): Promise<void> {
+    const root = rootRef.value
+    if (!root) {
+      return
+    }
+    try {
+      if (document.fullscreenElement === root) {
+        await document.exitFullscreen()
+      } else {
+        menuOpen.value = false
+        await root.requestFullscreen()
+      }
+    } catch {
+      // Fullscreen unavailable or denied.
+    }
+  }
+
+  onMounted(() => {
+    playerEl.value = (rootRef.value?.closest('video-player') as PlayerHost | null) ?? null
+    const store: VideoPlayerStore | null = playerEl.value?.store ?? null
+    if (store) {
+      try {
+        storeUnsubscribe = store.subscribe(refreshStarted)
+      } catch {
+        storeUnsubscribe = null
+      }
+    }
+    refreshStarted()
+    try {
+      fullscreenSupported.value =
+        document.fullscreenEnabled ||
+        (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled ===
+          true
+    } catch {
+      fullscreenSupported.value = false
+    }
+    try {
+      coarsePointer.value = window.matchMedia('(pointer: coarse)').matches
+    } catch {
+      coarsePointer.value = false
+    }
+    const root = rootRef.value
+    if (root) {
+      observer = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        if (entry) {
+          width.value = entry.contentRect.width
+        }
+      })
+      observer.observe(root)
+      width.value = root.clientWidth
+      root.addEventListener('pointermove', onPointerActivity)
+      root.addEventListener('pointerdown', onPointerActivity)
+      show()
+    }
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+  })
+
+  onBeforeUnmount(() => {
+    clearIdle()
+    try {
+      storeUnsubscribe?.()
+    } catch {
+      // Already torn down.
+    }
+    storeUnsubscribe = null
+    observer?.disconnect()
+    observer = null
+    rootRef.value?.removeEventListener('pointermove', onPointerActivity)
+    rootRef.value?.removeEventListener('pointerdown', onPointerActivity)
+    document.removeEventListener('fullscreenchange', onFullscreenChange)
+  })
+
+  defineExpose({ toggleFullscreen, menuOpen, visible })
 </script>
 
 <template>
-  <!--
-    Custom interface (Video.js docs: build-your-own-skin): the player element
-    owns the store; this container plus the UI components below are the whole
-    interface. The default slot carries the media element from VideoJsPlayer.
-  -->
-  <media-container
-    class="media-skin media-container video-skin block h-full w-full"
+  <div
+    ref="rootRef"
+    class="video-skin media-skin relative block h-full w-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-[1.5] text-white [isolation:isolate] after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:border-[#0000001a]"
     data-theme="default"
     data-preset="video"
+    :data-controls-visible="visible || undefined"
   >
     <slot />
     <skin-overlays />
-    <media-controls>
-      <skin-center-controls />
-      <skin-control-bar />
-    </media-controls>
-    <skin-feedback />
-  </media-container>
+    <section
+      class="video-controls min-[1280px]:[.video-skin:fullscreen_&]:zoom-[1.25] min-[1536px]:[.video-skin:fullscreen_&]:zoom-[1.5] min-[1920px]:[.video-skin:fullscreen_&]:zoom-[1.75]"
+      aria-label="Media player"
+      :class="snapHidden ? '[&_*]:transition-none!' : ''"
+    >
+      <skin-center-controls
+        :visible="visible"
+        :menu-open="menuOpen"
+        :coarse="coarsePointer"
+        :compact="lt360"
+      />
+      <skin-control-bar
+        :visible="visible"
+        :started="started"
+        :narrow="lt512"
+        :lt240="lt240"
+        :lt384="lt384"
+        :lt360="lt360"
+        :lt200="lt200"
+        :lt280="lt280"
+        :lt480="lt480"
+        :fullscreen-supported="fullscreenSupported"
+        :is-fullscreen="isFullscreen"
+        @toggle-fullscreen="toggleFullscreen"
+        @menu-open="menuOpen = $event"
+        @poke="show"
+      />
+    </section>
+    <skin-feedback
+      @poke="show"
+      @hide-controls="hideControls"
+      @toggle-fullscreen="toggleFullscreen"
+    />
+  </div>
 </template>

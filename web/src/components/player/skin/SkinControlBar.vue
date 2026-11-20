@@ -1,289 +1,135 @@
-// Bottom bar: backdrop, play/mute/volume, time slider, captions, settings.
+// Bottom control bar: backdrop gradients, floating control content, and // the responsive
+primary/secondary groups. Wide containers render one bar; // narrow ones split into a bottom primary
+pill and a top secondary pill.
 <script setup lang="ts">
-  import SkinItemTemplate from './SkinItemTemplate'
+  import SkinCaptionsButton from './SkinCaptionsButton.vue'
+  import SkinPlayButton from './SkinPlayButton.vue'
+  import SkinSettingsMenu from './SkinSettingsMenu.vue'
+  import SkinTimeDisplay from './SkinTimeDisplay.vue'
+  import SkinTimeSlider from './SkinTimeSlider.vue'
   import SkinTopControls from './SkinTopControls.vue'
-  import SkinTrackMenu from './SkinTrackMenu.vue'
+  import SkinVolumeControl from './SkinVolumeControl.vue'
 
-  const CHAPTERS_TEMPLATE = `<div class="media-time-slider-chapter">
-<media-slider-track class="media-slider-track media-time-slider-chapter-track">
-<media-slider-buffer class="media-slider-buffer media-time-slider-chapter-layer">
-</media-slider-buffer>
-<media-slider-fill class="media-slider-fill media-time-slider-chapter-layer">
-</media-slider-fill>
-</media-slider-track>
-</div>
-`
-  const QUALITY_ITEM_TEMPLATE = `<media-menu-radio-item class="media-menu-radio-item">
-<span>
-<span data-part="label">
-</span>
-<sup data-part="tier" class="media-menu-tier">
-</sup>
-</span>
-<span data-part="badge" class="media-menu-badge">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-`
-  const RATE_ITEM_TEMPLATE = `<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-`
+  withDefaults(
+    defineProps<{
+      visible?: boolean
+      started?: boolean
+      narrow?: boolean
+      lt200?: boolean
+      lt240?: boolean
+      lt280?: boolean
+      lt360?: boolean
+      lt384?: boolean
+      lt480?: boolean
+      fullscreenSupported?: boolean
+      isFullscreen?: boolean
+    }>(),
+    {
+      visible: true,
+      started: false,
+      narrow: false,
+      lt200: false,
+      lt240: false,
+      lt280: false,
+      lt360: false,
+      lt384: false,
+      lt480: false,
+      fullscreenSupported: false,
+      isFullscreen: false,
+    },
+  )
+  const emit = defineEmits<{
+    (e: 'toggle-fullscreen'): void
+    (e: 'menu-open', open: boolean): void
+    (e: 'poke'): void
+  }>()
+
+  const SURFACE =
+    'bg-[#ffffff1a] text-white shadow-[0_0_0_1px_#0000001a,0_1px_3px_0_#00000026,0_1px_2px_-1px_#00000026,inset_0_1px_0_0_#ffffff1a,inset_0_0_0_1px_#ffffff0d] backdrop-blur-[16px] backdrop-saturate-[125%]'
 </script>
+
 <template>
-  <media-controls-backdrop class="video-controls-backdrop"> </media-controls-backdrop>
-  <media-controls-content class="video-controls video-controls-content">
-    <media-tooltip-group>
-      <media-controls-group class="video-controls-primary video-controls-compact-primary">
-        <media-play-button class="media-button media-play-button" id="vjs-iSAklLIk-0-trigger">
-          <media-icon
-            name="restart"
-            class="media-button-icon media-play-button-restart-icon"
-          > </media-icon>
-          <media-icon
-            name="play"
-            class="media-button-icon media-play-button-play-icon"
-          > </media-icon>
-          <media-icon
-            name="pause"
-            class="media-button-icon media-play-button-pause-icon"
-          > </media-icon>
-        </media-play-button>
-        <media-tooltip
-          trigger="vjs-iSAklLIk-0-trigger"
-          side="top"
-          class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"
+  <div class="contents" @pointermove="emit('poke')">
+    <div
+      class="video-controls-backdrop pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,oklch(from_#000_l_c_h/0.6),oklch(from_#000_l_c_h/0.507)_25%,oklch(from_#000_l_c_h/0.3)_50%,oklch(from_#000_l_c_h/0.093)_75%,transparent)] bg-[length:100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)]"
+      :class="visible && started ? 'opacity-100' : 'invisible opacity-0'"
+      aria-hidden="true"
+    >
+      <span
+        v-if="narrow"
+        class="absolute inset-x-0 top-0 h-[max(40%,160px)] bg-[linear-gradient(to_bottom_in_oklab,oklch(from_#000_l_c_h/0.55),oklch(from_#000_l_c_h/0.4647)_25%,oklch(from_#000_l_c_h/0.275)_50%,oklch(from_#000_l_c_h/0.0853)_75%,transparent)]"
+        aria-hidden="true"
+      />
+    </div>
+    <div
+      class="video-controls-content video-controls text-shadow-[0_1px_0_#00000026] transition-[filter,opacity,scale,translate] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)]"
+      :class="[
+        narrow
+          ? 'contents'
+          : `absolute inset-x-3 bottom-3 z-30 flex items-center rounded-[99px] p-1 ${SURFACE}`,
+        !started ? 'invisible opacity-0' : '',
+        started && !visible
+          ? 'pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-[8px] [@media(pointer:fine)]:duration-[150ms]'
+          : '',
+      ]"
+    >
+      <div
+        class="video-controls-primary video-controls-compact-primary"
+        :class="
+          narrow
+            ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-[99px] p-0.5 transition-[filter,opacity,scale,translate] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)] ' +
+              SURFACE +
+              (started && !visible
+                ? ' pointer-events-none translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-[8px] [@media(pointer:fine)]:duration-[150ms]'
+                : '')
+            : 'contents'
+        "
+      >
+        <skin-play-button />
+        <skin-volume-control class="video-controls-volume-button ml-[1px]" />
+        <div
+          class="video-time-slider-group flex flex-1 items-center gap-2.5"
+          :class="[
+            narrow ? 'px-2' : 'px-3',
+            lt200
+              ? 'flex-none pr-0 pl-0 [&_.video-controls-time-slider]:hidden [&_.video-controls-current-time-value]:hidden [&_.video-controls-remaining-time-value]:hidden'
+              : '',
+            lt240 && !lt200 ? 'pr-[14px]' : '',
+            lt384 ? '[&_.video-controls-remaining-time-value]:hidden' : '',
+          ]"
         >
-          <media-tooltip-label> </media-tooltip-label>
-          <media-tooltip-shortcut class="media-tooltip-shortcut"> </media-tooltip-shortcut>
-        </media-tooltip>
-        <media-mute-button
-          commandfor="vjs-F3QfBzzz-0-popup"
-          class="media-button media-mute-button video-controls-volume-button"
-          id="vjs-iSAklLIk-0-2-trigger"
-        >
-          <media-icon
-            name="volume-off"
-            class="media-button-icon media-mute-button-off-icon"
-          > </media-icon>
-          <media-icon
-            name="volume-low"
-            class="media-button-icon media-mute-button-low-icon"
-          > </media-icon>
-          <media-icon
-            name="volume-high"
-            class="media-button-icon media-mute-button-high-icon"
-          > </media-icon>
-        </media-mute-button>
-        <media-tooltip
-          trigger="vjs-iSAklLIk-0-2-trigger"
-          delay="0"
-          disabled
-          sticky
-          side="top"
-          class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"
-        >
-          <media-tooltip-label> </media-tooltip-label>
-          <media-tooltip-shortcut class="media-tooltip-shortcut"> </media-tooltip-shortcut>
-        </media-tooltip>
-        <media-volume-popover
-          open-on-hover
-          delay="200"
-          close-delay="100"
-          side="top"
-          class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-volume-popover"
-          id="vjs-F3QfBzzz-0-popup"
-        >
-          <media-volume-slider
-            class="media-slider media-volume-slider"
-            thumb-alignment="edge"
-            orientation="vertical"
-          >
-            <media-slider-track class="media-slider-track">
-              <media-slider-fill class="media-slider-fill"> </media-slider-fill>
-            </media-slider-track>
-            <media-slider-thumb
-              class="media-slider-thumb media-volume-slider-thumb"
-            > </media-slider-thumb>
-          </media-volume-slider>
-        </media-volume-popover>
-        <media-controls-group class="video-time-slider-group">
-          <media-time
-            class="media-time-value video-controls-current-time-value"
-            type="current"
-          > </media-time>
-          <media-time-slider class="media-slider media-time-slider video-controls-time-slider">
-            <media-time-slider-chapters class="media-time-slider-chapters">
-              <skin-item-template :html="CHAPTERS_TEMPLATE" />
-            </media-time-slider-chapters>
-            <media-slider-thumb
-              class="media-slider-thumb media-time-slider-thumb"
-            > </media-slider-thumb>
-            <media-slider-preview class="media-slider-preview" overflow="visible">
-              <media-slider-thumbnail
-                class="media-slider-preview-content media-popup-surface media-slider-thumbnail"
-              >
-                <img
-                  alt=""
-                  aria-hidden="true"
-                  decoding="async"
-                  class="media-slider-thumbnail-image"
-                >
-                <media-icon
-                  name="spinner"
-                  class="media-slider-thumbnail-spinner-icon"
-                > </media-icon>
-              </media-slider-thumbnail>
-              <div class="media-slider-preview-content media-time-slider-preview-content">
-                <media-time-slider-chapter-title
-                  class="media-time-slider-chapter-title"
-                > </media-time-slider-chapter-title>
-                <media-slider-value
-                  class="media-time-slider-value"
-                  type="pointer"
-                > </media-slider-value>
-              </div>
-            </media-slider-preview>
-          </media-time-slider>
-          <media-time
-            class="media-time-toggle video-controls-remaining-time-value"
-            type="remaining"
-            toggle
-          > </media-time>
-        </media-controls-group>
-        <media-captions-button
-          class="media-button media-captions-button video-controls-captions-button"
-          id="vjs-iSAklLIk-0-3-trigger"
-        >
-          <media-icon
-            name="captions-off"
-            class="media-button-icon media-captions-button-off-icon"
-          > </media-icon>
-          <media-icon
-            name="captions-on"
-            class="media-button-icon media-captions-button-on-icon"
-          > </media-icon>
-        </media-captions-button>
-        <media-tooltip
-          trigger="vjs-iSAklLIk-0-3-trigger"
-          side="top"
-          class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"
-        >
-          <media-tooltip-label> </media-tooltip-label>
-          <media-tooltip-shortcut class="media-tooltip-shortcut"> </media-tooltip-shortcut>
-        </media-tooltip>
-        <button
-          type="button"
-          commandfor="vjs-28BtKs3v-0-popup"
-          class="media-button media-settings-menu-trigger video-controls-settings-button"
-          id="vjs-iSAklLIk-0-4-trigger"
-        >
-          <media-icon
-            name="gear"
-            class="media-button-icon-base media-settings-menu-trigger-icon"
-          > </media-icon>
-          <media-text class="media-settings-menu-trigger-label" token="menu.settings"
-            >Settings</media-text
-          >
-        </button>
-        <media-tooltip
-          trigger="vjs-iSAklLIk-0-4-trigger"
-          side="top"
-          class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip"
-        >
-          <media-text token="menu.settings">Settings</media-text>
-        </media-tooltip>
-        <media-menu
-          side="top"
-          align="center"
-          class="media-popup media-popup-surface media-menu-popup media-menu-resizable-popup"
-          id="vjs-28BtKs3v-0-popup"
-        >
-          <media-menu-content class="media-menu-content">
-            <media-menu-item commandfor="vjs-ZGpCKm5h-0-content" class="media-menu-trigger-item">
-              <media-icon name="switches" class="media-menu-trigger-item-icon"> </media-icon>
-              <media-text token="menu.quality">Quality</media-text>
-              <span class="media-menu-hint">
-                <span data-part="value" class="media-menu-hint-label"> </span>
-                <media-icon name="chevron" class="media-menu-forward-chevron"> </media-icon>
-              </span>
-            </media-menu-item>
-            <media-menu-content class="media-menu-content" id="vjs-ZGpCKm5h-0-content">
-              <media-menu-item class="media-menu-back-item">
-                <media-icon name="chevron" class="media-menu-back-chevron"> </media-icon>
-                <media-text token="menu.quality">Quality</media-text>
-              </media-menu-item>
-              <media-menu-separator class="media-menu-separator"> </media-menu-separator>
-              <media-quality-radio-group
-                class="media-menu-radio-group flex flex-col gap-[calc(var(--media-spacing)*0.5)]"
-              >
-                <skin-item-template :html="QUALITY_ITEM_TEMPLATE" />
-              </media-quality-radio-group>
-            </media-menu-content>
-            <media-menu-item commandfor="vjs-rPcYSc7i-0-content" class="media-menu-trigger-item">
-              <media-icon name="speech" class="media-menu-trigger-item-icon"> </media-icon>
-              <media-text token="menu.audio">Audio</media-text>
-              <span class="media-menu-hint">
-                <span data-part="value" class="media-menu-hint-label"> </span>
-                <media-icon name="chevron" class="media-menu-forward-chevron"> </media-icon>
-              </span>
-            </media-menu-item>
-            <media-menu-content class="media-menu-content" id="vjs-rPcYSc7i-0-content">
-              <media-menu-item class="media-menu-back-item">
-                <media-icon name="chevron" class="media-menu-back-chevron"> </media-icon>
-                <media-text token="menu.audio">Audio</media-text>
-              </media-menu-item>
-              <media-menu-separator class="media-menu-separator"> </media-menu-separator>
-              <skin-track-menu kind="audio" />
-            </media-menu-content>
-            <media-menu-item commandfor="vjs-8B_qQK6x-0-content" class="media-menu-trigger-item">
-              <media-icon name="speed" class="media-menu-trigger-item-icon"> </media-icon>
-              <media-text token="menu.speed">Speed</media-text>
-              <span class="media-menu-hint">
-                <span data-part="value" class="media-menu-hint-label"> </span>
-                <media-icon name="chevron" class="media-menu-forward-chevron"> </media-icon>
-              </span>
-            </media-menu-item>
-            <media-menu-content class="media-menu-content" id="vjs-8B_qQK6x-0-content">
-              <media-menu-item class="media-menu-back-item">
-                <media-icon name="chevron" class="media-menu-back-chevron"> </media-icon>
-                <media-text token="menu.speed">Speed</media-text>
-              </media-menu-item>
-              <media-menu-separator class="media-menu-separator"> </media-menu-separator>
-              <media-playback-rate-radio-group
-                class="media-menu-radio-group flex flex-col gap-[calc(var(--media-spacing)*0.5)]"
-              >
-                <skin-item-template :html="RATE_ITEM_TEMPLATE" />
-              </media-playback-rate-radio-group>
-            </media-menu-content>
-            <media-menu-item commandfor="vjs-fVL6fVBf-0-content" class="media-menu-trigger-item">
-              <media-icon name="captions-off" class="media-menu-trigger-item-icon"> </media-icon>
-              <media-text token="menu.captions">Captions</media-text>
-              <span class="media-menu-hint">
-                <span data-part="value" class="media-menu-hint-label"> </span>
-                <media-icon name="chevron" class="media-menu-forward-chevron"> </media-icon>
-              </span>
-            </media-menu-item>
-            <media-menu-content class="media-menu-content" id="vjs-fVL6fVBf-0-content">
-              <media-menu-item class="media-menu-back-item">
-                <media-icon name="chevron" class="media-menu-back-chevron"> </media-icon>
-                <media-text token="menu.captions">Captions</media-text>
-              </media-menu-item>
-              <media-menu-separator class="media-menu-separator"> </media-menu-separator>
-              <skin-track-menu kind="captions" />
-            </media-menu-content>
-          </media-menu-content>
-        </media-menu>
-      </media-controls-group>
-      <skin-top-controls />
-    </media-tooltip-group>
-  </media-controls-content>
+          <skin-time-display part="current" />
+          <skin-time-slider
+            class="video-controls-time-slider"
+            :class="lt200 ? 'hidden' : 'min-w-0'"
+          />
+          <skin-time-display part="remaining" />
+        </div>
+        <skin-captions-button v-if="!narrow" />
+        <skin-settings-menu
+          :tiny="lt240"
+          :class="narrow ? '' : 'ml-[1px]'"
+          @open-change="emit('menu-open', $event)"
+        />
+      </div>
+      <div
+        class="video-controls-secondary video-controls-top-controls"
+        :class="
+          narrow
+            ? 'absolute top-2 right-2 z-30 flex items-center gap-[1px] rounded-[99px] p-0.5 transition-[filter,opacity,scale,translate] duration-[50ms] ease-[cubic-bezier(0,0,0.2,1)] ' +
+              SURFACE +
+              (started && !visible
+                ? ' pointer-events-none -translate-y-1 scale-95 opacity-0 [@media(pointer:fine)]:blur-[8px] [@media(pointer:fine)]:duration-[150ms]'
+                : '')
+            : 'static flex items-center gap-[1px] p-0'
+        "
+      >
+        <skin-top-controls
+          :fullscreen-supported="fullscreenSupported"
+          :is-fullscreen="isFullscreen"
+          @toggle-fullscreen="emit('toggle-fullscreen')"
+        />
+      </div>
+    </div>
+  </div>
 </template>
