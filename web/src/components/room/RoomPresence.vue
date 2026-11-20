@@ -64,8 +64,13 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
             {{ props.users.length }}
         </p>
         <ul v-if="props.users.length > 0" class="room-presence-list">
-            <li v-for="user in props.users" :key="user.userId" class="room-presence-user">
-                <span class="room-presence-name" :title="user.name">{{ user.name }}</span>
+            <li
+                v-for="user in props.users"
+                :key="user.userId"
+                class="room-presence-user"
+                :title="`${user.name} · ${roleLabel(user.role)}`"
+            >
+                <span class="room-presence-name">{{ user.name }}</span>
                 <span
                     v-if="user.isSelf"
                     class="room-presence-self"
@@ -76,7 +81,7 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                 <span
                     class="room-presence-status"
                     :class="user.error ? 'text-destructive' : ''"
-                    :title="user.error ?? stateLabel(user)"
+                    :title="user.error ?? undefined"
                 >
                     <component
                         :is="statusIcon(user)"
@@ -91,7 +96,6 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
                     :class="roleClass(user.role)"
                     role="img"
                     :aria-label="roleLabel(user.role)"
-                    :title="roleLabel(user.role)"
                 />
             </li>
         </ul>
