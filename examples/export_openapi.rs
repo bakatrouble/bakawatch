@@ -1,14 +1,17 @@
 //! Export the HTTP OpenAPI document (PLAN §3, oas-forge `0.2.1`).
 //!
 //! Run: `cargo run --example export_openapi`
-//! Writes `docs/openapi/openapi.json`. The document is generated from the
-//! doc annotations next to the handlers, scoped to `http` (see
-//! [`bakasync::openapi`]); it is served at `GET /api.json` and feeds the
-//! web generator (`web/openapi-ts.config.ts`).
+//! Writes `docs/openapi/openapi.json` and `docs/openapi/openapi.yaml` (same
+//! document; the format follows the file extension). The document is
+//! generated from the doc annotations next to the handlers, scoped to `http`
+//! (see [`bakasync::openapi`]); the JSON is served at `GET /api.json` and
+//! feeds the web generator (`web/openapi-ts.config.ts`), while both YAML
+//! files back the `/docs` reference page.
 //!
-//! The crate version is baked into `info.version` after generation (the
-//! generator falls back to `0.0.0` when the placeholder variable is absent),
-//! so the committed file, the served document, and the crate agree.
+//! The crate version is baked into `info.version` by the generator itself:
+//! the root block in [`bakasync::openapi`] uses the `{{CARGO_PKG_VERSION}}`
+//! placeholder. The JSON post-processing below only re-asserts the same
+//! value, so a stale placeholder can never ship.
 
 use std::path::PathBuf;
 
@@ -21,6 +24,7 @@ fn main() {
         .input(root.join("src"))
         .scope("http")
         .output_as(OutputKind::Full, &out)
+        .output_as(OutputKind::Full, root.join("docs/openapi/openapi.yaml"))
         .generate()
         .expect("OpenAPI generation failed");
     let text = std::fs::read_to_string(&out).expect("read generated spec");

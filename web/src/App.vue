@@ -71,6 +71,7 @@
                             >Privacy</router-link
                         >
                         <router-link to="/terms" class="hover:text-foreground">Terms</router-link>
+                        <router-link to="/docs" class="hover:text-foreground">API docs</router-link>
                     </nav>
                 </div>
             </footer>

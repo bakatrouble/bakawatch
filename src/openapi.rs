@@ -22,7 +22,12 @@
 
 use std::sync::OnceLock;
 
-use axum::{Json, Router, routing::get};
+use axum::{
+    Json, Router,
+    http::{HeaderValue, header},
+    response::{IntoResponse, Response},
+    routing::get,
+};
 use serde_json::Value;
 
 /// Root of the HTTP document for the oas-forge generator.
@@ -36,7 +41,7 @@ use serde_json::Value;
 /// @openapi
 /// @scope http
 /// openapi: 3.1.0
-/// info: { title: bakasync, version: "0.0.0" }
+/// info: { title: bakasync, version: "{{CARGO_PKG_VERSION}}" }
 /// components:
 ///   securitySchemes:
 ///     sessionCookie:
@@ -66,7 +71,41 @@ async fn api_json() -> Json<Value> {
     Json(spec())
 }
 
-/// Router serving `GET /api.json`. Merge with the other routers.
+/// Committed YAML exports, served for the `/docs` reference page (Scalar).
+/// The OpenAPI YAML is written next to `openapi.json` by
+/// `cargo run --example export_openapi`; the AsyncAPI YAML by
+/// `cargo run --example export_asyncapi`. Both carry the crate version from
+/// their last export; `api_json` above re-asserts it at serve time for JSON.
+const OPENAPI_YAML: &str = include_str!("../docs/openapi/openapi.yaml");
+const ASYNCAPI_YAML: &str = include_str!("../docs/asyncapi/asyncapi.yaml");
+
+async fn openapi_yaml() -> Response {
+    (
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/yaml"),
+        )],
+        OPENAPI_YAML,
+    )
+        .into_response()
+}
+
+async fn asyncapi_yaml() -> Response {
+    (
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/yaml"),
+        )],
+        ASYNCAPI_YAML,
+    )
+        .into_response()
+}
+
+/// Router serving `GET /api.json`, `GET /api/openapi.yaml` and
+/// `GET /api/asyncapi.yaml`. Merge with the other routers.
 pub fn router() -> Router {
-    Router::new().route("/api.json", get(api_json))
+    Router::new()
+        .route("/api.json", get(api_json))
+        .route("/api/openapi.yaml", get(openapi_yaml))
+        .route("/api/asyncapi.yaml", get(asyncapi_yaml))
 }
