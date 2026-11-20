@@ -49,7 +49,7 @@ pill and a top secondary pill.
     // popups nested inside the bar (Chromium), so the settings menu, volume popover and
     // tooltips would lose their blur.
     const SURFACE_BG =
-        'pointer-events-none absolute inset-0 -z-10 rounded-full bg-skin-surface shadow-skin-popover backdrop-blur-lg backdrop-saturate-125';
+        'pointer-events-none absolute inset-0 rounded-full bg-skin-surface shadow-skin-popover backdrop-blur-lg backdrop-saturate-125';
 </script>
 
 <template>
@@ -66,7 +66,7 @@ pill and a top secondary pill.
             :class="[
                 narrow
                     ? 'contents'
-                    : 'absolute inset-x-3 bottom-3 z-30 flex items-center rounded-full p-1 text-white',
+                    : 'absolute inset-x-3 bottom-3 flex items-center rounded-full p-1 text-white',
                 !started ? 'invisible opacity-0' : '',
                 started && !visible
                     ? 'pointer-events-none translate-y-1 scale-95 opacity-0 pointer-fine:blur-sm pointer-fine:duration-150'
@@ -77,7 +77,7 @@ pill and a top secondary pill.
             <div
                 :class="
                     narrow
-                        ? 'absolute inset-x-2 bottom-2 z-30 flex items-center rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
+                        ? 'absolute inset-x-2 bottom-2 flex items-center rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           (started && !visible
                               ? 'pointer-events-none translate-y-1 scale-95 opacity-0 pointer-fine:blur-sm pointer-fine:duration-150'
                               : '')
@@ -112,7 +112,7 @@ pill and a top secondary pill.
             <div
                 :class="
                     narrow
-                        ? 'absolute top-2 right-2 z-30 flex items-center gap-px rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
+                        ? 'absolute top-2 right-2 flex items-center gap-px rounded-full p-0.5 text-white transition-[filter,opacity,scale,translate] duration-50 ease-out ' +
                           (started && !visible
                               ? 'pointer-events-none -translate-y-1 scale-95 opacity-0 pointer-fine:blur-sm pointer-fine:duration-150'
                               : '')
@@ -134,7 +134,7 @@ pill and a top secondary pill.
     @reference "../../../style.css";
 
     .skin-control-bar-scrim {
-        @apply pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(to_top_in_oklab,var(--color-skin-scrim-gradient-1),var(--color-skin-scrim-gradient-2)_25%,var(--color-skin-scrim-gradient-3)_50%,var(--color-skin-scrim-gradient-4)_75%,transparent)] bg-size-[100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out;
+        @apply pointer-events-none absolute inset-0 bg-[linear-gradient(to_top_in_oklab,var(--color-skin-scrim-gradient-1),var(--color-skin-scrim-gradient-2)_25%,var(--color-skin-scrim-gradient-3)_50%,var(--color-skin-scrim-gradient-4)_75%,transparent)] bg-size-[100%_max(50%,240px)] bg-bottom bg-no-repeat transition-opacity duration-50 ease-out;
     }
 
     .skin-control-bar-top-scrim {

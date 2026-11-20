@@ -380,7 +380,7 @@ SkinTrackMenu.
     }
 
     .skin-settings-menu-popover {
-        @apply absolute bottom-[calc(100%+12px)] left-1/2 z-50 max-h-56 min-w-44 overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms];
+        @apply absolute bottom-[calc(100%+12px)] left-1/2 max-h-56 min-w-44 overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms];
     }
 
     .skin-settings-menu-back {

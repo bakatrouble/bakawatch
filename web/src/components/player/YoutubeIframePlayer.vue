@@ -361,6 +361,6 @@ bar moved into the skin.
     }
 
     .youtube-iframe-remote {
-        @apply pointer-events-none absolute bottom-20 left-2 z-40 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
+        @apply pointer-events-none absolute bottom-20 left-2 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
     }
 </style>

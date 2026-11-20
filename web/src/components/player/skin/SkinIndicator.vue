@@ -45,7 +45,7 @@ indicator object; the parent keys this component so each flash restarts.
     @reference "../../../style.css";
 
     .skin-indicator-layer {
-        @apply pointer-events-none absolute inset-0 z-20 grid grid-cols-3 place-items-center;
+        @apply pointer-events-none absolute inset-0 grid grid-cols-3 place-items-center;
     }
 
     .skin-indicator-playback {

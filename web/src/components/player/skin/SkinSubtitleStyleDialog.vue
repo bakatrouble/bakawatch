@@ -65,8 +65,8 @@ visible in fullscreen; the overlay is blurred.
         description="Changes apply to subtitles at once and are saved on this device."
         :portal="false"
         :ui="{
-            overlay: 'z-40 bg-black/60 backdrop-blur-lg backdrop-saturate-125',
-            content: 'z-50 skin-surface bg-skin-surface rounded-[20px] text-white',
+            overlay: 'bg-black/60 backdrop-blur-lg backdrop-saturate-125',
+            content: 'skin-surface bg-skin-surface rounded-[20px] text-white',
         }"
     >
         <template #body>
@@ -104,7 +104,7 @@ visible in fullscreen; the overlay is blurred.
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
                         <span class="text-sm text-white/65">Text colour</span>
-                        <u-popover :portal="false">
+                        <u-popover portal="#skin-subtitle-popovers">
                             <u-button
                                 color="neutral"
                                 variant="outline"
@@ -126,7 +126,7 @@ visible in fullscreen; the overlay is blurred.
                     </div>
                     <div class="flex flex-col gap-2">
                         <span class="text-sm text-white/65">Background</span>
-                        <u-popover :portal="false">
+                        <u-popover portal="#skin-subtitle-popovers">
                             <u-button
                                 color="neutral"
                                 variant="outline"
@@ -184,4 +184,6 @@ visible in fullscreen; the overlay is blurred.
             </div>
         </template>
     </u-modal>
+    <!-- Popover content lands here, after the modal, so it paints above it (element order). -->
+    <div id="skin-subtitle-popovers" />
 </template>

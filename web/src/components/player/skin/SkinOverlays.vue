@@ -98,7 +98,7 @@ overlays; the spinner uses the shared spin animation.
 
 <template>
     <div ref="rootRef" class="contents">
-        <div v-if="poster !== ''" class="pointer-events-none absolute inset-0 z-5">
+        <div v-if="poster !== ''" class="pointer-events-none absolute inset-0 ">
             <img :src="poster" alt="" decoding="async" class="block size-full object-contain">
         </div>
         <div v-if="waiting" class="skin-overlays-spinner-layer" role="status" aria-label="Loading">
@@ -138,7 +138,7 @@ overlays; the spinner uses the shared spin animation.
     @reference "../../../style.css";
 
     .skin-overlays-spinner-layer {
-        @apply pointer-events-none absolute inset-0 z-30 grid place-items-center;
+        @apply pointer-events-none absolute inset-0 grid place-items-center;
     }
 
     .skin-overlays-spinner-badge {
@@ -150,7 +150,7 @@ overlays; the spinner uses the shared spin animation.
     }
 
     .skin-overlays-error-layer {
-        @apply absolute inset-0 z-40 grid place-items-center p-6;
+        @apply absolute inset-0 grid place-items-center p-6;
     }
 
     .skin-overlays-error-scrim {
@@ -166,6 +166,6 @@ overlays; the spinner uses the shared spin animation.
     }
 
     .skin-overlays-title {
-        @apply pointer-events-none absolute top-2 left-4 z-10 max-w-[60%] truncate text-[13px] text-white/85;
+        @apply pointer-events-none absolute top-2 left-4 max-w-[60%] truncate text-[13px] text-white/85;
     }
 </style>

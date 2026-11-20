@@ -129,7 +129,7 @@ visibility rules.
     @reference "../../../style.css";
 
     .skin-center-controls-cluster {
-        @apply pointer-events-none absolute top-1/2 left-1/2 z-30 flex -translate-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out;
+        @apply pointer-events-none absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out;
     }
 
     .skin-center-controls-seek {

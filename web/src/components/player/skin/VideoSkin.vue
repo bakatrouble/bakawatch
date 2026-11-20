@@ -200,10 +200,9 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
         <slot />
         <!-- Transparent click target over the whole video. Clicks that land here toggle
              playback; the overlays, controls and dialogs above it take their own clicks. -->
-        <div data-click-layer class="absolute inset-0 z-0" />
+        <div data-click-layer class="absolute inset-0 " />
         <skin-overlays />
         <skin-subtitles :visible="visible" />
-        <skin-subtitle-style-dialog v-model:open="subtitleDialogOpen" />
         <section
             class="video-controls"
             aria-label="Media player"
@@ -232,6 +231,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
                 @poke="show"
             />
         </section>
+        <skin-subtitle-style-dialog v-model:open="subtitleDialogOpen" />
         <skin-feedback
             @poke="show"
             @hide-controls="hideControls"
@@ -244,6 +244,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     @reference "../../../style.css";
 
     .video-skin-root {
-        @apply relative isolate size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:border after:border-skin-edge;
+        @apply relative isolate size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-skin-edge;
     }
 </style>

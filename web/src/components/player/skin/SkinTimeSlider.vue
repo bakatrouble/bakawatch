@@ -216,15 +216,15 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     }
 
     .skin-time-slider-thumb {
-        @apply absolute top-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
+        @apply absolute top-1/2 size-3 -translate-1/2 rounded-full bg-white shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
     }
 
     .skin-time-slider-pointer {
-        @apply pointer-events-none absolute top-1/2 z-1 size-1 -translate-1/2 rounded-full bg-current opacity-0 transition-[opacity,scale] duration-200 ease-out;
+        @apply pointer-events-none absolute top-1/2 size-1 -translate-1/2 rounded-full bg-current opacity-0 transition-[opacity,scale] duration-200 ease-out;
     }
 
     .skin-time-slider-preview-zone {
-        @apply pointer-events-none absolute bottom-full left-0 z-20 mb-px h-4 w-full;
+        @apply pointer-events-none absolute bottom-full left-0 mb-px h-4 w-full;
     }
 
     .skin-time-slider-preview-label {

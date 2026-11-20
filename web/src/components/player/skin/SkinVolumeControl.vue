@@ -220,7 +220,7 @@ volume popover behaviour and styling.
     }
 
     .skin-volume-control-popover {
-        @apply absolute bottom-[calc(100%+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-skin-surface text-white transition-[opacity,scale] duration-150 ease-out;
+        @apply absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 rounded-full bg-skin-surface text-white transition-[opacity,scale] duration-150 ease-out;
     }
 
     .skin-volume-control-column {
@@ -240,6 +240,6 @@ volume popover behaviour and styling.
     }
 
     .skin-volume-control-thumb {
-        @apply absolute top-1/2 left-1/2 z-10 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
+        @apply absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
     }
 </style>

@@ -37,7 +37,7 @@ delay on hover or keyboard focus of the wrapping control, and is kept inside the
     @reference "../../../style.css";
 
     .skin-tooltip-bubble {
-        @apply pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 z-50 scale-95 rounded-full bg-skin-surface px-2.5 py-1 text-[13px] whitespace-nowrap text-white opacity-0 blur-xs transition-[opacity,scale,filter] delay-0 duration-100 ease-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-hover:delay-[600ms] group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none group-focus-visible:delay-[600ms];
+        @apply pointer-events-none absolute bottom-[calc(100%+12px)] left-1/2 scale-95 rounded-full bg-skin-surface px-2.5 py-1 text-[13px] whitespace-nowrap text-white opacity-0 blur-xs transition-[opacity,scale,filter] delay-0 duration-100 ease-out group-hover:scale-100 group-hover:opacity-100 group-hover:blur-none group-hover:delay-[600ms] group-focus-visible:scale-100 group-focus-visible:opacity-100 group-focus-visible:blur-none group-focus-visible:delay-[600ms];
     }
 
     .skin-tooltip-kbd {
