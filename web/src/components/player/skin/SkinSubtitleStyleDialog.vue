@@ -103,7 +103,7 @@ shown.
                             :aria-pressed="font === option.value"
                             :class="
                                 font === option.value
-                                    ? 'bg-primary/70 text-primary-foreground hover:bg-primary/80'
+                                    ? 'bg-primary/30 text-primary-foreground hover:bg-primary/40'
                                     : 'bg-white/15 hover:bg-white/25 active:bg-white/20'
                             "
                             class="flex-1 justify-center"
@@ -213,7 +213,7 @@ shown.
                             :aria-pressed="align === option.value"
                             :class="
                                 align === option.value
-                                    ? 'bg-primary/70 text-primary-foreground hover:bg-primary/80'
+                                    ? 'bg-primary/30 text-primary-foreground hover:bg-primary/40'
                                     : 'bg-white/15 hover:bg-white/25 active:bg-white/20'
                             "
                             class="flex-1 justify-center"
@@ -236,7 +236,13 @@ shown.
                 >
                     Reset
                 </u-button>
-                <u-button color="neutral" type="button" @click="open = false">Done</u-button>
+                <u-button
+                    color="neutral"
+                    type="button"
+                    class="bg-white/80 text-black hover:bg-white/90 active:bg-white/70"
+                    @click="open = false"
+                    >Done</u-button
+                >
             </div>
         </template>
     </u-modal>
