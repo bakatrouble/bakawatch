@@ -100,6 +100,9 @@ Playback corrections arrive imperatively // through applyActions.
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
     let lastLocalSeekAt = 0;
+    // Last seek position reported to the room, and the distance that counts as a new seek.
+    let lastSentSeekSec = -Infinity;
+    const SEEK_SETTLE_SEC = 0.25;
     let seekEndTimer: number | null = null;
 
     const SEEK_PREVIEW_THROTTLE_MS = 200;
@@ -148,8 +151,12 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onSeeked(): void {
-        if (!isSuppressed()) {
-            emit('local-seek', readTimeSec());
+        // onSeeking already reported this seek; report the completion only when
+        // the playhead moved past what was sent, so one seek is one log entry.
+        const pos = readTimeSec();
+        if (!isSuppressed() && Math.abs(pos - lastSentSeekSec) >= SEEK_SETTLE_SEC) {
+            lastSentSeekSec = pos;
+            emit('local-seek', pos);
         }
         emit('presence-change');
         scheduleSeekEnd();
@@ -161,7 +168,8 @@ Playback corrections arrive imperatively // through applyActions.
         // arrives before `seeked` would otherwise pull the playhead back.
         if (!isSuppressed() && now - lastLocalSeekAt >= SEEK_PREVIEW_THROTTLE_MS) {
             lastLocalSeekAt = now;
-            emit('local-seek', readTimeSec());
+            lastSentSeekSec = readTimeSec();
+            emit('local-seek', lastSentSeekSec);
         }
         if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
             return;

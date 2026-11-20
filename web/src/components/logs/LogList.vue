@@ -1,6 +1,7 @@
 // Action-log list: newest-first rows with local time, actor name, // action, and the error when
 set. Read-only; the server caps the length.
 <script setup lang="ts">
+    import { describeAction } from '../../composables/actionLogLabel';
     import { type ActionLogEntry, formatLogTime } from '../../composables/useActionLog';
 
     const props = defineProps<{ entries: ActionLogEntry[] }>();
@@ -22,12 +23,16 @@ set. Read-only; the server caps the length.
                     formatLogTime(entry.at)
                 }}</span>
                 <span class="shrink-0 text-xs text-muted-foreground">{{ actorLabel(entry) }}</span>
-                <span class="min-w-0 flex-1 break-words text-card-foreground">{{
-                    entry.action
-                }}</span>
+                <span
+                    class="min-w-0 flex-1 break-words text-card-foreground"
+                    :title="entry.action"
+                    >{{
+                        describeAction(entry)
+                    }}</span
+                >
             </div>
             <p v-if="entry.error" class="mt-0.5 pl-1 text-xs text-destructive">{{ entry.error }}</p>
         </li>
     </ul>
-    <p v-else class="text-sm text-muted-foreground">No log entries match the filters.</p>
+    <p v-else class="text-sm text-muted-foreground">No log entries yet.</p>
 </template>
