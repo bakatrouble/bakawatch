@@ -322,6 +322,11 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     }
 
     function onPointerUp(event: PointerEvent): void {
+        // Only the primary button (left mouse, touch, pen contact) acts; a right or middle
+        // click does not toggle playback.
+        if (event.button !== 0) {
+            return;
+        }
         const dt = Date.now() - downAt;
         const moved = Math.hypot(event.clientX - downX, event.clientY - downY);
         if (dt > 250 || moved > 12) {
