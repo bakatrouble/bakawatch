@@ -6,6 +6,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { subtitleOverlayStyle, subtitleStyle } from '../../../player/subtitle-style';
+    import { type KaraokeWord, karaokeLines, timedPieces } from '../../../player/vtt-words';
 
     const props = withDefaults(
         defineProps<{
@@ -15,18 +16,8 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
         { visible: true },
     );
 
-    interface Word {
-        text: string;
-        future: boolean;
-    }
-
-    interface Piece {
-        text: string;
-        start: number;
-    }
-
     const rootRef = ref<HTMLDivElement | null>(null);
-    const lines = ref<Word[][]>([]);
+    const lines = ref<KaraokeWord[][]>([]);
     let lastKey = '';
     let media: HTMLMediaElement | null = null;
     let boundTracks: TextTrack[] = [];
@@ -34,69 +25,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 
     const overlayStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
 
-    // WebVTT timestamp tag (<hh:mm:ss.mmm> or <mm:ss.mmm>) or any other tag (<c.class>, </c>, <v>).
-    const TAG = /<((?:\d{2}:)?\d{2}:\d{2}\.\d{3})>|<[^>]*>/g;
-
-    function parseTime(stamp: string): number {
-        const parts = stamp.split(':');
-        const seconds = Number.parseFloat(parts.pop() ?? '0');
-        const minutes = Number.parseInt(parts.pop() ?? '0', 10);
-        const hours = Number.parseInt(parts.pop() ?? '0', 10);
-        return hours * 3600 + minutes * 60 + seconds;
-    }
-
-    // Decodes entities only. An HTML document parse would drop leading spaces of each piece; a
-    // textarea (RCDATA) keeps them.
-    function decode(text: string): string {
-        const holder = document.createElement('textarea');
-        holder.innerHTML = text;
-        return holder.value;
-    }
-
-    // Splits a cue payload into text pieces, each with the time it starts at. The text before
-    // the first timestamp starts with the cue.
-    function pieces(payload: string, cueStart: number): Piece[] {
-        const out: Piece[] = [];
-        let start = cueStart;
-        let last = 0;
-        const push = (raw: string): void => {
-            if (raw !== '') {
-                out.push({ text: decode(raw), start });
-            }
-        };
-        for (const match of payload.matchAll(TAG)) {
-            const at = match.index ?? 0;
-            push(payload.slice(last, at));
-            if (match[1] !== undefined) {
-                start = parseTime(match[1]);
-            }
-            last = at + match[0].length;
-        }
-        push(payload.slice(last));
-        return out;
-    }
-
-    // One cue as lines of words. A word is future when its start time is still ahead.
-    function cueLines(cue: TextTrackCue, now: number): Word[][] {
-        const vtt = cue as VTTCue;
-        const source: Piece[] =
-            typeof vtt.text === 'string'
-                ? pieces(vtt.text, cue.startTime)
-                : [{ text: cueFallback(cue), start: cue.startTime }];
-        const out: Word[][] = [[]];
-        for (const piece of source) {
-            piece.text.split('\n').forEach((part, index) => {
-                if (index > 0) {
-                    out.push([]);
-                }
-                if (part !== '') {
-                    out[out.length - 1]?.push({ text: part, future: piece.start > now });
-                }
-            });
-        }
-        return out.filter((words) => words.some((word) => word.text.trim() !== ''));
-    }
-
+    // Plain text of a cue without its raw payload (no WebVTT text): the DOM's cue HTML.
     function cueFallback(cue: TextTrackCue): string {
         try {
             if (typeof (cue as VTTCue).getCueAsHTML === 'function') {
@@ -110,6 +39,16 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
         return '';
     }
 
+    // One cue as karaoke lines. The raw payload keeps its timing tags; words are greyed until
+    // their time is reached.
+    function cueLines(cue: TextTrackCue, now: number): KaraokeWord[][] {
+        const payload = (cue as VTTCue).text;
+        const source =
+            typeof payload === 'string'
+                ? timedPieces(payload, cue.startTime)
+                : [{ text: cueFallback(cue), start: cue.startTime }];
+        return karaokeLines(source, now);
+    }
     function refresh(): void {
         if (!media || typeof media.textTracks === 'undefined') {
             lines.value = [];
@@ -117,7 +56,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
             return;
         }
         const now = media.currentTime;
-        const next: Word[][] = [];
+        const next: KaraokeWord[][] = [];
         for (const track of Array.from(media.textTracks)) {
             if (track.kind !== 'captions' && track.kind !== 'subtitles') {
                 continue;
