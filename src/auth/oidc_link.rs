@@ -5,7 +5,7 @@
 use axum::{
     Json,
     extract::{Query, State},
-    http::{HeaderMap, StatusCode},
+    http::StatusCode,
     response::{IntoResponse, Response},
 };
 use serde::Deserialize;
@@ -216,13 +216,13 @@ where
         ),
         Ok(LinkOutcome::Linked | LinkOutcome::AlreadyLinked) => (
             StatusCode::OK,
-            HeaderMap::new(),
             Json(json!(AuthUser {
                 uid: account.uid,
                 username: account.username,
                 site_role: account.site_role,
             })),
-        ),
+        )
+            .into_response(),
     }
 }
 
@@ -343,10 +343,6 @@ where
             "identity_not_linked",
             "no linked identity for this provider",
         ),
-        Ok(UnlinkOutcome::Removed) => (
-            StatusCode::OK,
-            HeaderMap::new(),
-            Json(json!({ "ok": true })),
-        ),
+        Ok(UnlinkOutcome::Removed) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
     }
 }

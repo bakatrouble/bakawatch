@@ -5,7 +5,8 @@ import { logApiFailure } from '../../telemetry/events';
 import type { CheckFailure, CheckSuccess } from '../generated';
 import { checkHandler as checkHandlerSdk } from '../generated';
 import { ApiError, type MediaCheckResult } from '../types';
-import { errorMessage, networkError } from './shared';
+import { problemFrom, problemText } from './problem';
+import { networkError } from './shared';
 
 // POST /api/media/check request shape (src/routes/media_check.rs reads `url`).
 export interface MediaCheckRequest {
@@ -49,6 +50,7 @@ export async function checkMedia(input: MediaCheckRequest): Promise<MediaCheckRe
         logApiFailure('POST', '/api/media/check', 0, Date.now() - startedAt);
         throw networkError();
     }
+    const problem = problemFrom(result.response, result.error);
     if (result.response.status === 400) {
         // Not a URL at all: surface as unplayable, mirroring the old mock.
         const url = input.url.trim();
@@ -58,13 +60,13 @@ export async function checkMedia(input: MediaCheckRequest): Promise<MediaCheckRe
             title: url,
             playbackMode: 'direct',
             reason: 'invalid-url',
-            message: errorMessage(result.error, 'Paste a valid http(s) URL.'),
+            message: problemText(problem, 'Paste a valid http(s) URL.'),
         };
     }
     logApiFailure('POST', '/api/media/check', result.response.status, Date.now() - startedAt);
     throw new ApiError(
         'check-failed',
-        errorMessage(result.error, `Media check failed (HTTP ${result.response.status}).`),
+        problemText(problem, `Media check failed (HTTP ${result.response.status}).`),
     );
 }
 

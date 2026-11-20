@@ -24,6 +24,7 @@ use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
 use super::store::TokenStore;
 use super::token::url_sha256_hex;
 use super::transport::{UpstreamRequest, UpstreamTransport};
+use crate::http_problem::problem_response;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::storage::valkey::Store;
@@ -317,7 +318,8 @@ where
     body_response(status, headers, (!head_only).then_some(response.body))
 }
 
-/// JSON error for `GET`, bare status for `HEAD` (old-app parity).
+/// RFC 9457 problem for `GET`, bare status for `HEAD` (old-app parity). The
+/// message is the existing `error` value, unchanged.
 fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
     if head_only {
         return Response::builder()
@@ -325,12 +327,7 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
             .body(Body::empty())
             .expect("static error status builds");
     }
-    let body = serde_json::json!({ "error": message }).to_string();
-    Response::builder()
-        .status(status)
-        .header("content-type", "application/json")
-        .body(Body::from(body))
-        .expect("static error status builds")
+    problem_response(status, message, None)
 }
 
 fn body_response(status: StatusCode, headers: HeaderMap, body: Option<Vec<u8>>) -> Response {

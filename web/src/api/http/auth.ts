@@ -11,7 +11,8 @@ import {
     register as registerSdk,
 } from '../generated';
 import { ApiError } from '../types';
-import { API_BASE, errorCode, networkError, serverMessage } from './shared';
+import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { API_BASE, networkError } from './shared';
 
 // POST /api/auth/* request shapes (src/auth/routes.rs).
 export interface AuthCredentials {
@@ -59,27 +60,26 @@ export async function unlinkOidc(provider = 'oidc'): Promise<void> {
     }
     const status = result.response.status;
     failed(status);
-    const body = result.error;
-    const code = errorCode(body);
+    const problem = problemFrom(result.response, result.error);
     if (status === 401) {
         throw new ApiError('not-authenticated', 'Log in first.');
     }
-    if (status === 400 && code === 'last_login_method') {
+    if (status === 400 && problem.type === PROBLEM_TYPE.lastLoginMethod) {
         throw new ApiError(
             'last-login-method',
             'Add a password before unlinking the last login method.',
         );
     }
     if (status === 400) {
-        throw new ApiError('unlink-failed', serverMessage(body, 'Unlink failed.'));
+        throw new ApiError('unlink-failed', problemText(problem, 'Unlink failed.'));
     }
-    if (status === 404 && code === 'unknown_provider') {
+    if (status === 404 && problem.type === PROBLEM_TYPE.unknownProvider) {
         throw new ApiError('unknown-provider', 'No such identity provider.');
     }
     if (status === 404) {
         throw new ApiError('not-linked', 'No linked OIDC identity found.');
     }
-    throw new ApiError('unlink-failed', serverMessage(body, `Unlink failed (HTTP ${status}).`));
+    throw new ApiError('unlink-failed', problemText(problem, `Unlink failed (HTTP ${status}).`));
 }
 
 // POST /api/auth/register: 201 + user, 409 username_taken, 400 invalid
@@ -107,29 +107,28 @@ export async function register(input: AuthCredentials): Promise<AuthApiUser> {
     }
     const status = result.response.status;
     failed(status);
-    const body = result.error;
-    const code = errorCode(body);
-    if (status === 409 && code === 'username_taken') {
+    const problem = problemFrom(result.response, result.error);
+    if (status === 409 && problem.type === PROBLEM_TYPE.usernameTaken) {
         throw new ApiError('username-taken', 'That username is already taken.');
     }
-    if (status === 400 && code === 'password_too_short') {
-        throw new ApiError('password-too-short', serverMessage(body, 'Password is too short.'));
+    if (status === 400 && problem.type === PROBLEM_TYPE.passwordTooShort) {
+        throw new ApiError('password-too-short', problemText(problem, 'Password is too short.'));
     }
-    if (status === 400 && code === 'invalid_username') {
+    if (status === 400 && problem.type === PROBLEM_TYPE.invalidUsername) {
         throw new ApiError(
             'invalid-username',
-            serverMessage(body, 'Username may use 3-32 chars: letters, digits, _ . -.'),
+            problemText(problem, 'Username may use 3-32 chars: letters, digits, _ . -.'),
         );
     }
     if (status === 400) {
-        throw new ApiError('register-failed', serverMessage(body, 'Registration failed.'));
+        throw new ApiError('register-failed', problemText(problem, 'Registration failed.'));
     }
     if (status === 403) {
         throw new ApiError('local-auth-disabled', 'Local accounts are disabled.');
     }
     throw new ApiError(
         'register-failed',
-        serverMessage(body, `Registration failed (HTTP ${status}).`),
+        problemText(problem, `Registration failed (HTTP ${status}).`),
     );
 }
 
@@ -159,12 +158,11 @@ export async function login(input: AuthCredentials): Promise<AuthApiUser> {
     }
     const status = result.response.status;
     failed(status);
-    const body = result.error;
-    const code = errorCode(body);
+    const problem = problemFrom(result.response, result.error);
     if (status === 401) {
         throw new ApiError('invalid-credentials', 'Wrong username or password.');
     }
-    if (status === 403 && code === 'account_disabled') {
+    if (status === 403 && problem.type === PROBLEM_TYPE.accountDisabled) {
         throw new ApiError('account-disabled', 'This account is disabled.');
     }
     if (status === 403) {
@@ -178,7 +176,7 @@ export async function login(input: AuthCredentials): Promise<AuthApiUser> {
                 : ', try again later';
         throw new ApiError('too-many-attempts', `Too many login attempts${wait}.`);
     }
-    throw new ApiError('login-failed', serverMessage(body, `Login failed (HTTP ${status}).`));
+    throw new ApiError('login-failed', problemText(problem, `Login failed (HTTP ${status}).`));
 }
 
 // POST /api/auth/logout: destroys the session, always 200 while local
@@ -200,11 +198,11 @@ export async function logout(): Promise<void> {
     }
     const status = result.response.status;
     failed(status);
-    const body = result.error;
+    const problem = problemFrom(result.response, result.error);
     if (status === 403) {
         throw new ApiError('local-auth-disabled', 'Local accounts are disabled.');
     }
-    throw new ApiError('logout-failed', serverMessage(body, `Logout failed (HTTP ${status}).`));
+    throw new ApiError('logout-failed', problemText(problem, `Logout failed (HTTP ${status}).`));
 }
 
 export function isAuthUser(body: unknown): body is AuthApiUser {

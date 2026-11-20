@@ -17,7 +17,8 @@ use axum::{
     routing::{delete, post},
 };
 use serde::Deserialize;
-use serde_json::json;
+
+use crate::http_problem::problem_response;
 use tower_sessions::{Session, SessionStore, session::Id};
 
 use super::accounts::{AccountStore, StoredAccount};
@@ -132,7 +133,7 @@ impl<A, T> PasswordState<A, T> {
 }
 
 pub(crate) fn err(status: StatusCode, code: &str, message: &str) -> Response {
-    (status, Json(json!({ "error": code, "message": message }))).into_response()
+    problem_response(status, code, Some(message))
 }
 
 pub(crate) fn internal_error() -> Response {

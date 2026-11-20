@@ -14,6 +14,7 @@ use axum::response::Response;
 use axum::routing::get;
 use serde::Deserialize;
 
+use crate::http_problem::problem_response;
 use crate::media::local::{
     HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, LocalMediaMeta, LocalStore, ValidateOutcome,
     invalidate_room_viewers, master_playlist_text, validate_viewer_capability,
@@ -28,15 +29,10 @@ pub(crate) struct HlsQuery {
     uid: Option<String>,
 }
 
-/// JSON error body (HLS routes are GET-only, so no HEAD form needed).
-fn error(status: StatusCode, message: &str) -> Response {
-    Response::builder()
-        .status(status)
-        .header("content-type", "application/json")
-        .body(Body::from(
-            serde_json::json!({ "error": message }).to_string(),
-        ))
-        .expect("static error status builds")
+/// RFC 9457 problem body; the message is the stable error code (HLS routes
+/// are GET-only, so no HEAD form needed).
+fn error(status: StatusCode, code: &str) -> Response {
+    problem_response(status, code, None)
 }
 
 /// The L01 viewer gate: parent meta ready with a known size, `vt`/`uid`

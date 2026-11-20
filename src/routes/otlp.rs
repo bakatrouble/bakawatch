@@ -14,11 +14,11 @@
 
 use axum::body::Body;
 use axum::http::StatusCode;
-use axum::response::IntoResponse as _;
 use axum::{Router, middleware};
 
 use crate::config::ServeConfig;
 use crate::config::uptrace::UPTRACE_DSN_HEADER;
+use crate::http_problem::problem_for_status;
 use crate::telemetry::{OTLP_BODY_LIMIT_BYTES, OTLP_LOGS_PATH, OTLP_TRACES_PATH};
 
 /// Reject bodies over `limit` with 413 before proxying. The body is
@@ -28,7 +28,7 @@ async fn cap_body(req: axum::extract::Request, next: middleware::Next) -> axum::
     let (parts, body) = req.into_parts();
     let bytes = match axum::body::to_bytes(body, OTLP_BODY_LIMIT_BYTES).await {
         Ok(bytes) => bytes,
-        Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+        Err(_) => return problem_for_status(StatusCode::PAYLOAD_TOO_LARGE),
     };
     next.run(axum::extract::Request::from_parts(parts, Body::from(bytes)))
         .await

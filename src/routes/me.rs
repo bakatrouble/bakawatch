@@ -11,14 +11,20 @@
 //! `canCreateRooms = ALLOW_ANONYMOUS`, `canChooseSlug = false`.
 //! Logged-in callers get `canCreateRooms = canChooseSlug = true`.
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::get,
+};
 use serde::Serialize;
-use serde_json::{Value, json};
 use tower_sessions::Session;
 
 use crate::auth::caller;
 use crate::auth::oidc_identity::OidcStore;
 use crate::config::ServeConfig;
+use crate::http_problem::problem_response;
 use crate::storage::AccountRepo;
 use crate::storage::valkey::Store;
 
@@ -94,35 +100,19 @@ impl<S> MeState<S> {
         (status = 500, description = "Authentication backend unavailable")
     )
 )]
-pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> (StatusCode, Json<Value>)
+pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> Response
 where
     S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
 {
     let account = match caller::session_account(&state.accounts, &session).await {
         Ok(account) => account,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({
-                    "error": "internal_error",
-                    "message": "authentication backend unavailable",
-                })),
-            );
-        }
+        Err(_) => return backend_unavailable(),
     };
     let body = match account {
         Some(row) => {
             let identities = match state.accounts.load_identities(&row.uid).await {
                 Ok(identities) => identities,
-                Err(_) => {
-                    return (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(json!({
-                            "error": "internal_error",
-                            "message": "authentication backend unavailable",
-                        })),
-                    );
-                }
+                Err(_) => return backend_unavailable(),
             };
             MeResponse {
                 user: Some(MeUser {
@@ -146,6 +136,16 @@ where
     (
         StatusCode::OK,
         Json(serde_json::to_value(body).expect("MeResponse is JSON-serializable")),
+    )
+        .into_response()
+}
+
+/// `500 internal_error`: the account or identity read failed.
+fn backend_unavailable() -> Response {
+    problem_response(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "internal_error",
+        Some("authentication backend unavailable"),
     )
 }
 

@@ -14,13 +14,13 @@
 //! When `PUBLIC_DOMAIN` is unset (local development) the guard is off.
 
 use axum::{
-    Json,
     extract::{Request, State},
     http::{Method, StatusCode},
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::Response,
 };
-use serde_json::json;
+
+use crate::http_problem::problem_response;
 
 /// State-changing methods subject to the check. `GET`, `HEAD` and `OPTIONS`
 /// are never checked.
@@ -113,14 +113,11 @@ impl OriginGuard {
 }
 
 fn forbidden() -> Response {
-    (
+    problem_response(
         StatusCode::FORBIDDEN,
-        Json(json!({
-            "error": "forbidden",
-            "message": "cross-origin request rejected",
-        })),
+        "forbidden",
+        Some("cross-origin request rejected"),
     )
-        .into_response()
 }
 
 /// axum middleware: reject cross-origin state-changing requests with 403.
@@ -260,7 +257,8 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["error"], "forbidden");
-        assert!(body["message"].is_string());
+        assert_eq!(body["type"], "bakasync:problem:forbidden");
+        assert!(body["detail"].is_string());
     }
 
     #[tokio::test]

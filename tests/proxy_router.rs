@@ -200,12 +200,19 @@ async fn fetch(
     (status, headers, bytes)
 }
 
+/// Assert an RFC 9457 problem body: the `type` URN and the `error` code.
+fn assert_problem(body: &[u8], code: &str, error: &str) {
+    let value: serde_json::Value = serde_json::from_slice(body).expect("problem JSON");
+    assert_eq!(value["type"], format!("bakasync:problem:{code}"));
+    assert_eq!(value["error"], error);
+}
+
 #[tokio::test]
 async fn missing_token_is_404_with_json_for_get_and_empty_for_head() {
     let f = fixture();
     let (status, _, body) = fetch(f.state.clone(), "nope", false, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body, br#"{"error":"Proxy token expired"}"# as &[u8]);
+    assert_problem(&body, "Proxy%20token%20expired", "Proxy token expired");
     let (status, _, body) = fetch(f.state, "nope", true, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(body.is_empty());
@@ -266,7 +273,7 @@ async fn ssrf_recheck_blocks_a_private_redirect_target() {
     });
     let (status, _, body) = fetch(f.state.clone(), &token, false, None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body, br#"{"error":"Forbidden redirect"}"# as &[u8]);
+    assert_problem(&body, "Forbidden%20redirect", "Forbidden redirect");
     assert_eq!(f.transport.seen().len(), 1, "private hop is never fetched");
 }
 
@@ -303,7 +310,7 @@ async fn stale_upstream_maps_to_409_and_fires_the_hook() {
         });
         let (got, _, body) = fetch(f.state.clone(), &token, false, None).await;
         assert_eq!(got, StatusCode::CONFLICT, "upstream {status}");
-        assert_eq!(body, br#"{"error":"upstream_expired"}"# as &[u8]);
+        assert_problem(&body, "upstream_expired", "upstream_expired");
         let calls = f.stale.calls.lock().expect("calls lock");
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].url, "https://cdn.example/v.mp4");

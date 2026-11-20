@@ -330,6 +330,13 @@ async fn run_serve(mut config: ServeConfig) {
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
     // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
     app = app.merge(bakasync::web::spa_router());
+    // RFC 9457: an error answer without a problem body (axum rejections, the
+    // 404/405 fallbacks, relayed upstream errors) is rewritten here. Outer to
+    // every route, so it covers the SPA fallback and the OTLP proxy too.
+    app = app.layer(axum::middleware::from_fn_with_state(
+        bakasync::http_problem::PROBLEM_EXEMPT_PATHS,
+        bakasync::http_problem::problem_normalizer,
+    ));
     // One `http.server` span per request (method, route template, status).
     // Layered last so it covers every route above.
     app = app.layer(axum::middleware::from_fn(

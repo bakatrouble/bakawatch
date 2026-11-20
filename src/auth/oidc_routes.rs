@@ -25,7 +25,7 @@ use openidconnect::{
     AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge, core::CoreResponseType,
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use tower_sessions::Session;
 
 use super::oidc_flow::{
@@ -39,6 +39,7 @@ use super::oidc_provider::{
 };
 use super::routes::AuthUser;
 use super::sessions::login_session;
+use crate::http_problem::problem_response;
 use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, IdentityRepo};
 
@@ -58,15 +59,11 @@ impl<S> OidcState<S> {
     }
 }
 
-/// Concrete response shape so tests can call the callback directly.
-pub type OidcResponse = (StatusCode, HeaderMap, Json<Value>);
+/// Response type of the OIDC JSON handlers: a success or an RFC 9457 problem.
+pub type OidcResponse = Response;
 
 pub(crate) fn err(status: StatusCode, code: &str, message: &str) -> OidcResponse {
-    (
-        status,
-        HeaderMap::new(),
-        Json(json!({ "error": code, "message": message })),
-    )
+    problem_response(status, code, Some(message))
 }
 
 pub(crate) fn oidc_missing() -> OidcResponse {
@@ -77,8 +74,8 @@ pub(crate) fn oidc_missing() -> OidcResponse {
     )
 }
 
-/// Response for an IdP-side failure: the stable `error` code plus the
-/// failure detail in `message`.
+/// Problem response for an IdP-side failure: the stable code as `type`, and
+/// the failure detail as `detail`.
 fn failure_response(failure: &OidcFailure, fallback: &str) -> OidcResponse {
     let message = failure.detail().unwrap_or(fallback).to_owned();
     err(failure.status(), failure.code(), &message)
@@ -300,13 +297,13 @@ where
     }
     (
         StatusCode::OK,
-        HeaderMap::new(),
         Json(json!(AuthUser {
             uid: account.uid.clone(),
             username: account.username.clone(),
             site_role: account.site_role.clone(),
         })),
     )
+        .into_response()
 }
 
 /// Routes for the OIDC endpoints: login, callback, and (for logged-in

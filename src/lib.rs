@@ -7,6 +7,7 @@ pub mod auth;
 pub mod cli;
 pub mod config;
 pub mod error;
+pub mod http_problem;
 pub mod media;
 pub mod openapi;
 pub mod ratelimit;

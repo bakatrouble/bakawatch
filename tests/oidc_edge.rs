@@ -53,6 +53,20 @@ async fn status_of(response: Response) -> (StatusCode, HeaderMap) {
     (status, headers)
 }
 
+/// Status, headers and the JSON body (an RFC 9457 problem for every error).
+async fn json_of(response: Response) -> (StatusCode, HeaderMap, serde_json::Value) {
+    let status = response.status();
+    let headers = response.headers().clone();
+    let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .expect("body reads");
+    (
+        status,
+        headers,
+        serde_json::from_slice(&bytes).expect("JSON body"),
+    )
+}
+
 #[tokio::test]
 async fn disabled_login_and_callback_are_404() {
     let session = test_session(MemoryStore::default());
@@ -66,8 +80,11 @@ async fn disabled_login_and_callback_are_404() {
         state: Some("state".to_owned()),
         error: None,
     });
-    let (status, _, body) = callback(State(disabled_state()), session, query).await;
+    let (status, headers, body) =
+        json_of(callback(State(disabled_state()), session, query).await).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(headers[header::CONTENT_TYPE], "application/problem+json");
+    assert_eq!(body["type"], json!("bakasync:problem:oidc_disabled"));
     assert_eq!(body["error"], json!("oidc_disabled"));
 }
 
@@ -90,8 +107,9 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: None,
         error: Some("access_denied".to_owned()),
     });
-    let (status, _, body) = callback(State(enabled_state()), session, query).await;
+    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["type"], json!("bakasync:problem:oidc_provider_error"));
     assert_eq!(body["error"], json!("oidc_provider_error"));
 
     // Missing code/state.
@@ -101,7 +119,7 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: None,
         error: None,
     });
-    let (status, _, body) = callback(State(enabled_state()), session, query).await;
+    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_request"));
 
@@ -112,7 +130,7 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: Some("state".to_owned()),
         error: None,
     });
-    let (status, _, body) = callback(State(enabled_state()), session, query).await;
+    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_state"));
 
@@ -133,7 +151,7 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: Some("wrong".to_owned()),
         error: None,
     });
-    let (status, _, body) = callback(State(enabled_state()), session, query).await;
+    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_state"));
 }

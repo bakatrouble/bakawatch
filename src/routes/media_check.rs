@@ -13,11 +13,18 @@
 
 use std::sync::Arc;
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::post,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::config::ServeConfig;
+use crate::http_problem::problem_response;
 use crate::media::proxy::SystemDns;
 use crate::media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
 use crate::media::resolve::{
@@ -172,7 +179,9 @@ where
     }
 }
 
-type CheckResponse = (StatusCode, Json<Value>);
+/// A check answer: `200` with the verdict, or a `400` problem for a body
+/// that is not a usable URL.
+type CheckResponse = Response;
 
 /// `POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies
 /// are 400 with the legacy messages; resolver failures are 200 with
@@ -197,17 +206,19 @@ where
     D: DnsLookup + Clone + Send + Sync + 'static,
 {
     let invalid: fn() -> CheckResponse = || {
-        (
+        problem_response(
             StatusCode::BAD_REQUEST,
-            Json(json!({"error": "Paste a valid http(s) URL."})),
+            "invalid_url",
+            Some("Paste a valid http(s) URL."),
         )
     };
     let value: Value = match serde_json::from_str(&body) {
         Ok(value) => value,
         Err(_) => {
-            return (
+            return problem_response(
                 StatusCode::BAD_REQUEST,
-                Json(json!({"error": "Invalid JSON body"})),
+                "invalid_json",
+                Some("Invalid JSON body"),
             );
         }
     };
@@ -257,7 +268,7 @@ where
                 stream_count: media.streams.len(),
                 message: success_message(media.playback_mode, native, media.is_live),
             };
-            (StatusCode::OK, Json(json!(body)))
+            (StatusCode::OK, Json(json!(body))).into_response()
         }
         Err(failure) => {
             let body = CheckFailure {
@@ -267,7 +278,7 @@ where
                 failure_reason: failure_code(&failure),
                 message: failure_message(&failure),
             };
-            (StatusCode::OK, Json(json!(body)))
+            (StatusCode::OK, Json(json!(body))).into_response()
         }
     }
 }

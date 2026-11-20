@@ -11,7 +11,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use axum::Json;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;

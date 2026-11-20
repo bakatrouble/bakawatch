@@ -4,8 +4,9 @@
 //! the `File` and serves byte ranges on demand over WebSocket, proxied by
 //! `GET /api/media/local/{id}`.
 
-use axum::{Json, Router, http::StatusCode, routing::post};
-use serde_json::{Value, json};
+use axum::{Router, http::StatusCode, response::Response, routing::post};
+
+use crate::http_problem::problem_response;
 
 /// Gone: the provider browser holds the file; the server takes no upload.
 #[utoipa::path(
@@ -15,8 +16,8 @@ use serde_json::{Value, json};
         (status = 410, description = "Uploads are disabled; the provider browser holds the file", body = serde_json::Value)
     )
 )]
-async fn local_upload_disabled() -> (StatusCode, Json<Value>) {
-    (StatusCode::GONE, Json(json!({"error": "upload-disabled"})))
+async fn local_upload_disabled() -> Response {
+    problem_response(StatusCode::GONE, "upload-disabled", None)
 }
 
 /// Build the local-upload route.
@@ -46,10 +47,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::GONE);
+        assert_eq!(
+            response.headers()[axum::http::header::CONTENT_TYPE],
+            "application/problem+json"
+        );
         let body = axum::body::to_bytes(response.into_body(), 1024)
             .await
             .unwrap();
         let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(value, serde_json::json!({"error": "upload-disabled"}));
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "type": "bakasync:problem:upload-disabled",
+                "title": "Gone",
+                "status": 410,
+                "error": "upload-disabled",
+            })
+        );
     }
 }

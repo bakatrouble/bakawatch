@@ -9,9 +9,14 @@
 use std::time::Duration;
 
 use axum::body::Body;
+use axum::http::StatusCode;
+use axum::response::Response;
 use governor::middleware::NoOpMiddleware;
-use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder, key_extractor::KeyExtractor};
+use tower_governor::{
+    GovernorError, GovernorLayer, governor::GovernorConfigBuilder, key_extractor::KeyExtractor,
+};
 
+use crate::http_problem::{problem_response, problem_response_with_headers, status_code};
 use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
 
 /// Sustained rate for `GET/HEAD /api/media/proxy/[token]`, per client IP.
@@ -42,6 +47,33 @@ pub const PLAYLIST_PREVIEW_BURST: u32 = 30;
 /// become 429/400 responses) comes from `tower-governor`'s `axum` feature.
 pub type KeyedRateLimitLayer<K> = GovernorLayer<K, NoOpMiddleware, Body>;
 
+/// Problem response for a `tower-governor` denial. Keeps the limiter's
+/// headers (`Retry-After` and friends) and the `retry-after` wait in the
+/// detail. Codes: `too_many_requests` (429), `rate_limit_key_unavailable`
+/// (500, no peer address), and the status-derived code for key errors (400).
+#[must_use]
+pub fn governor_problem(error: GovernorError) -> Response {
+    match error {
+        GovernorError::TooManyRequests { wait_time, headers } => problem_response_with_headers(
+            StatusCode::TOO_MANY_REQUESTS,
+            &status_code(StatusCode::TOO_MANY_REQUESTS),
+            Some(&format!("Too Many Requests! Wait for {wait_time}s")),
+            headers.unwrap_or_default(),
+        ),
+        GovernorError::UnableToExtractKey => problem_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "rate_limit_key_unavailable",
+            Some("Unable To Extract Key!"),
+        ),
+        GovernorError::Other { code, msg, headers } => problem_response_with_headers(
+            code,
+            &status_code(code),
+            msg.as_deref(),
+            headers.unwrap_or_default(),
+        ),
+    }
+}
+
 /// Build a fail-closed keyed `tower-governor` layer.
 ///
 /// `per_minute` is the sustained rate (one cell per `60/per_minute` seconds),
@@ -61,7 +93,9 @@ where
     let mut config = GovernorConfigBuilder::default().key_extractor(extractor);
     config.period(period);
     config.burst_size(burst);
-    config.finish().map(GovernorLayer::new)
+    config
+        .finish()
+        .map(|config| GovernorLayer::new(config).error_handler(governor_problem))
 }
 
 /// Proxy per-IP limit: 2400/min (10x PLAN §2.7 240/min) (PLAN §2.7).

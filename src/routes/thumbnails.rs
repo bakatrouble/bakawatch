@@ -6,8 +6,15 @@
 //! Served frames carry a long immutable cache header: a key addresses
 //! exactly one source URL's frame.
 
-use axum::{Router, extract::Path, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Router,
+    extract::{Path, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::get,
+};
 
+use crate::http_problem::problem_for_status;
 use crate::media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache};
 
 /// Production route over the shared disk cache.
@@ -22,22 +29,23 @@ pub fn router_with_cache(cache: ThumbnailCache) -> Router {
         .with_state(cache)
 }
 
-/// Serve one cached JPEG, or 404 when the key is malformed or uncached.
-async fn serve_thumbnail(
-    State(cache): State<ThumbnailCache>,
-    Path(key): Path<String>,
-) -> Result<impl axum::response::IntoResponse, StatusCode> {
-    let path = cache.cached_path(&key).ok_or(StatusCode::NOT_FOUND)?;
-    let bytes = tokio::fs::read(&path)
-        .await
-        .map_err(|_| StatusCode::NOT_FOUND)?;
-    Ok((
+/// Serve one cached JPEG, or a `404` problem when the key is malformed or
+/// uncached.
+async fn serve_thumbnail(State(cache): State<ThumbnailCache>, Path(key): Path<String>) -> Response {
+    let Some(path) = cache.cached_path(&key) else {
+        return problem_for_status(StatusCode::NOT_FOUND);
+    };
+    let Ok(bytes) = tokio::fs::read(&path).await else {
+        return problem_for_status(StatusCode::NOT_FOUND);
+    };
+    (
         [
             (axum::http::header::CONTENT_TYPE, "image/jpeg"),
             (axum::http::header::CACHE_CONTROL, THUMBNAIL_CACHE_CONTROL),
         ],
         bytes,
-    ))
+    )
+        .into_response()
 }
 
 #[cfg(test)]

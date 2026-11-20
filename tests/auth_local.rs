@@ -277,8 +277,17 @@ async fn throttle_denies_login_after_limit() {
     .await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(body["error"], serde_json::json!("too_many_attempts"));
-    assert!(body["retryAfterSecs"].as_u64().unwrap() > 0);
+    assert_eq!(
+        body["type"],
+        serde_json::json!("bakasync:problem:too_many_attempts")
+    );
     assert!(headers.contains_key("retry-after"));
+    let retry_after: u64 = headers["retry-after"]
+        .to_str()
+        .expect("ascii header")
+        .parse()
+        .expect("seconds");
+    assert!(retry_after > 0);
 }
 
 #[tokio::test]

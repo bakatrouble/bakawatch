@@ -13,6 +13,7 @@ use axum::routing::get;
 use serde::Deserialize;
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
+use crate::http_problem::problem_response;
 use crate::media::local::{
     ChunkError, LocalMediaMeta, LocalStore, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError,
     ValidateOutcome, blocks_for_range, content_range_value, invalidate_room_viewers,
@@ -181,7 +182,8 @@ async fn read_block_from_provider<S: LocalStore>(
     }
 }
 
-/// JSON error for `GET`, bare status for `HEAD` (proxy parity).
+/// RFC 9457 problem for `GET`, bare status for `HEAD` (a `HEAD` answer has
+/// no body, proxy parity).
 fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
     if head_only {
         return Response::builder()
@@ -189,12 +191,7 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
             .body(Body::empty())
             .expect("static error status builds");
     }
-    let body = serde_json::json!({ "error": message }).to_string();
-    Response::builder()
-        .status(status)
-        .header("content-type", "application/json")
-        .body(Body::from(body))
-        .expect("static error status builds")
+    problem_response(status, message, None)
 }
 
 /// Serve one range request (`client_ip` `None` fails closed with 500).

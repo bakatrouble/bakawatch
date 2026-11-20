@@ -7,12 +7,14 @@
 use axum::{
     Json,
     extract::State,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use serde::Deserialize;
 use serde_json::json;
 use tower_sessions::{Session, SessionStore, session::Id};
+
+use crate::http_problem::{problem_response, problem_response_with_members};
 
 use super::account_routes::{
     PasswordState, PasswordStore, internal_error_response, unauthenticated_response,
@@ -33,7 +35,7 @@ pub struct DeleteAccountRequest {
 }
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
-    (status, Json(json!({ "error": code, "message": message }))).into_response()
+    problem_response(status, code, Some(message))
 }
 
 /// Delete the account. `200 {ok:true}` on success.
@@ -75,11 +77,13 @@ where
     if !owned.is_empty() {
         let mut sorted = owned;
         sorted.sort();
-        return (
+        return problem_response_with_members(
             StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "owned_rooms", "message": "delete or transfer owned rooms first", "rooms": sorted })),
-        )
-            .into_response();
+            "owned_rooms",
+            Some("delete or transfer owned rooms first"),
+            &[("rooms", json!(sorted))],
+            HeaderMap::new(),
+        );
     }
     if !account.password_hash.is_empty() {
         let Some(current) = body.current_password.as_deref() else {

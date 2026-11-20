@@ -8,7 +8,8 @@ import {
     patchUser as patchUserSdk,
 } from '../generated';
 import { type AdminUser, ApiError } from '../types';
-import { errorMessage, networkError } from './shared';
+import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { networkError } from './shared';
 
 // GET /api/admin/users row (AdminUserRow in src/routes/admin.rs).
 export interface AdminApiUser {
@@ -57,17 +58,14 @@ export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<A
     const status = result.response.status;
     logApiFailure('PATCH', '/api/admin/users/{uid}', status, Date.now() - startedAt);
     const body = result.error;
-    const code =
-        typeof body === 'object' && body !== null && 'error' in body
-            ? String((body as { error: unknown }).error)
-            : '';
-    if (status === 400 && code === 'self_action_forbidden') {
+    const problem = problemFrom(result.response, body);
+    if (status === 400 && problem.type === PROBLEM_TYPE.selfActionForbidden) {
         throw new ApiError(
             'self-action-forbidden',
             'An admin cannot disable or demote themselves.',
         );
     }
-    if (status === 400 && code === 'invalid_site_role') {
+    if (status === 400 && problem.type === PROBLEM_TYPE.invalidSiteRole) {
         throw new ApiError('invalid-role', 'Site role must be "user" or "admin".');
     }
     throw adminError(status, body, 'Update failed.');
@@ -134,6 +132,8 @@ function toAdminUser(data: AdminApiUser): AdminUser {
 
 // Shared 401/403/404 mapping for the admin endpoints (src/routes/admin.rs:
 // no session is 401, non-admin is 403, unknown uid is 404 user_not_found).
+// The status comes from the problem body; the answer's `status` member
+// always matches the HTTP status.
 function adminError(status: number, body: unknown, fallback: string): ApiError {
     if (status === 401) {
         return new ApiError('not-logged-in', 'Log in as a site admin first.');
@@ -144,5 +144,6 @@ function adminError(status: number, body: unknown, fallback: string): ApiError {
     if (status === 404) {
         return new ApiError('not-found', 'User not found.');
     }
-    return new ApiError('admin-failed', errorMessage(body, `${fallback} (HTTP ${status}).`));
+    const problem = problemFrom(undefined, body);
+    return new ApiError('admin-failed', problemText(problem, `${fallback} (HTTP ${status}).`));
 }

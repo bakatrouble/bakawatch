@@ -16,10 +16,10 @@ use axum::{
     routing::delete,
 };
 use serde::Deserialize;
-use serde_json::json;
 use tower_sessions::Session;
 
 use crate::auth::caller;
+use crate::http_problem::problem_response;
 use crate::realtime::admission::Caller;
 use crate::realtime::delete::{self, DeleteError};
 use crate::realtime::delete_store::DeleteStore;
@@ -76,7 +76,7 @@ impl<S, A> RoomsState<S, A> {
 }
 
 fn err(status: StatusCode, code: &str) -> Response {
-    (status, Json(json!({ "error": code }))).into_response()
+    problem_response(status, code, None)
 }
 
 /// `DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):

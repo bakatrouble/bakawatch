@@ -29,6 +29,7 @@ use tower_sessions::{Session, SessionStore};
 use super::admin_store::{AdminBackend, audit_entry, revoke_all_sessions};
 use crate::auth::accounts::StoredAccount;
 use crate::auth::caller;
+use crate::http_problem::problem_response;
 use crate::storage::{AccountRepo, AuditLog};
 
 /// Default page size for `GET /api/admin/users` (§2.2).
@@ -101,7 +102,7 @@ pub struct PatchUser {
 }
 
 pub(crate) fn err(status: StatusCode, code: &str, message: &str) -> Response {
-    (status, Json(json!({ "error": code, "message": message }))).into_response()
+    problem_response(status, code, Some(message))
 }
 
 pub(crate) fn internal_error() -> Response {

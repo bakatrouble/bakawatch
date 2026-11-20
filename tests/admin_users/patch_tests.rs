@@ -56,7 +56,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
     drop((cookie, cookie2));
     // A later login is refused with 403 (A01 behavior, verified here).
     let session = test_session(sessions.clone());
-    let (status, _, Json(body)) = login(
+    let response = login(
         axum::extract::State(AuthState::new(
             backend.accounts.clone(),
             AuthConfig {
@@ -72,7 +72,16 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         }),
     )
     .await;
+    let status = response.status();
+    let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .expect("body reads");
+    let body: serde_json::Value = serde_json::from_slice(&bytes).expect("problem JSON");
     assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        body["type"],
+        serde_json::json!("bakasync:problem:account_disabled")
+    );
     assert_eq!(body["error"], serde_json::json!("account_disabled"));
     // The audit entry records the disable.
     let audit = backend.audit_entries();

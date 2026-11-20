@@ -4,7 +4,8 @@
 import { logApiFailure } from '../../telemetry/events';
 import { deleteRoomHandler as deleteRoomHandlerSdk } from '../generated';
 import { ApiError } from '../types';
-import { API_BASE, errorMessage, networkError } from './shared';
+import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { API_BASE, networkError } from './shared';
 
 // GET /api/me/rooms row: every room the logged-in account owns, newest
 // first, at most 200.
@@ -127,12 +128,8 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
     }
     const status = result.response.status;
     logApiFailure('DELETE', '/api/rooms/{id}', status, Date.now() - startedAt);
-    const body = result.error;
-    const code =
-        typeof body === 'object' && body !== null && 'error' in body
-            ? String((body as { error: unknown }).error)
-            : '';
-    if (status === 400 && code === 'confirm_mismatch') {
+    const problem = problemFrom(result.response, result.error);
+    if (status === 400 && problem.type === PROBLEM_TYPE.confirmMismatch) {
         throw new ApiError('confirm-mismatch', 'Confirmation does not match the room slug.');
     }
     if (status === 401) {
@@ -144,5 +141,5 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
     if (status === 404) {
         throw new ApiError('not-found', 'Room not found.');
     }
-    throw new ApiError('delete-failed', errorMessage(body, `Delete failed (HTTP ${status}).`));
+    throw new ApiError('delete-failed', problemText(problem, `Delete failed (HTTP ${status}).`));
 }

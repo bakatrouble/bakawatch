@@ -9,7 +9,8 @@ import {
     setDisplayName as setDisplayNameSdk,
 } from '../generated';
 import { ApiError, type MeResponse } from '../types';
-import { errorCode, errorMessage, networkError, serverMessage } from './shared';
+import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { networkError } from './shared';
 
 // POST /api/account/password request shape (src/auth/account_routes.rs
 // PasswordRequest): currentPassword is required only when the account
@@ -60,21 +61,23 @@ export async function changePassword(input: PasswordChangeRequest): Promise<void
     }
     const status = result.response.status;
     failed(status);
-    const body = result.error;
-    const code = errorCode(body);
+    const problem = problemFrom(result.response, result.error);
     if (status === 401) {
         throw new ApiError('not-authenticated', 'Log in first.');
     }
-    if (status === 400 && code === 'current_password_required') {
+    if (status === 400 && problem.type === PROBLEM_TYPE.currentPasswordRequired) {
         throw new ApiError('current-password-required', 'Current password is required.');
     }
-    if (status === 400 && code === 'password_too_short') {
-        throw new ApiError('password-too-short', serverMessage(body, 'New password is too short.'));
+    if (status === 400 && problem.type === PROBLEM_TYPE.passwordTooShort) {
+        throw new ApiError(
+            'password-too-short',
+            problemText(problem, 'New password is too short.'),
+        );
     }
     if (status === 400) {
-        throw new ApiError('password-failed', serverMessage(body, 'Password change failed.'));
+        throw new ApiError('password-failed', problemText(problem, 'Password change failed.'));
     }
-    if (status === 403 && code === 'invalid_current_password') {
+    if (status === 403 && problem.type === PROBLEM_TYPE.invalidCurrentPassword) {
         throw new ApiError('wrong-password', 'Current password is wrong.');
     }
     if (status === 403) {
@@ -82,7 +85,7 @@ export async function changePassword(input: PasswordChangeRequest): Promise<void
     }
     throw new ApiError(
         'password-failed',
-        serverMessage(body, `Password change failed (HTTP ${status}).`),
+        problemText(problem, `Password change failed (HTTP ${status}).`),
     );
 }
 
@@ -123,7 +126,10 @@ export async function getMe(): Promise<MeResponse> {
     logApiFailure('GET', '/api/me', result.response.status, Date.now() - startedAt);
     throw new ApiError(
         'me-failed',
-        errorMessage(result.error, `Session lookup failed (HTTP ${result.response.status}).`),
+        problemText(
+            problemFrom(result.response, result.error),
+            `Session lookup failed (HTTP ${result.response.status}).`,
+        ),
     );
 }
 
@@ -141,17 +147,16 @@ export async function setDisplayName(displayName: string | null): Promise<string
     }
     const status = result.response.status;
     logApiFailure('POST', '/api/account/display-name', status, Date.now() - startedAt);
-    const body = result.error;
-    const code = errorCode(body);
+    const problem = problemFrom(result.response, result.error);
     if (status === 401) {
         throw new ApiError('not-authenticated', 'Log in first.');
     }
-    if (status === 400 && code === 'invalid_display_name') {
-        throw new ApiError('invalid-display-name', serverMessage(body, 'Invalid display name.'));
+    if (status === 400 && problem.type === PROBLEM_TYPE.invalidDisplayName) {
+        throw new ApiError('invalid-display-name', problemText(problem, 'Invalid display name.'));
     }
     throw new ApiError(
         'display-name-failed',
-        serverMessage(body, `Display name save failed (HTTP ${status}).`),
+        problemText(problem, `Display name save failed (HTTP ${status}).`),
     );
 }
 
@@ -183,11 +188,12 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<string[]
     const status = result.response.status;
     logApiFailure('DELETE', '/api/account', status, Date.now() - startedAt);
     const body = result.error;
-    const code = errorCode(body);
+    const problem = problemFrom(result.response, body);
     if (status === 401) {
         throw new ApiError('not-authenticated', 'Log in first.');
     }
-    if (status === 400 && code === 'owned_rooms') {
+    if (status === 400 && problem.type === PROBLEM_TYPE.ownedRooms) {
+        // The owned-room ids ride on the problem as the `rooms` member.
         const rooms =
             typeof body === 'object' &&
             body !== null &&
@@ -204,14 +210,14 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<string[]
         err.rooms = rooms;
         throw err;
     }
-    if (status === 400 && code === 'current_password_required') {
+    if (status === 400 && problem.type === PROBLEM_TYPE.currentPasswordRequired) {
         throw new ApiError('current-password-required', 'Current password is required.');
     }
-    if (status === 403 && code === 'invalid_current_password') {
+    if (status === 403 && problem.type === PROBLEM_TYPE.invalidCurrentPassword) {
         throw new ApiError('wrong-password', 'Current password is wrong.');
     }
     if (status === 403) {
         throw new ApiError('confirmation-mismatch', 'The typed name does not match.');
     }
-    throw new ApiError('delete-failed', serverMessage(body, `Delete failed (HTTP ${status}).`));
+    throw new ApiError('delete-failed', problemText(problem, `Delete failed (HTTP ${status}).`));
 }

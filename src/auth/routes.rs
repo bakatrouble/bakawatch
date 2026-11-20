@@ -12,6 +12,7 @@ use axum::{
     Json, Router,
     extract::{ConnectInfo, FromRequestParts, State},
     http::{HeaderMap, StatusCode, header, request::Parts},
+    response::{IntoResponse, Response},
     routing::post,
 };
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,7 @@ use super::accounts::{self, RegisterOutcome};
 use super::local;
 use super::sessions;
 use crate::config::ServeConfig;
+use crate::http_problem::{problem_response, problem_response_with_headers};
 use crate::ratelimit::throttle::{self, ThrottleStore};
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
 use crate::storage::AccountRepo;
@@ -96,19 +98,16 @@ impl<S> AuthState<S> {
     }
 }
 
-/// Concrete response shape so tests can call handlers directly.
-pub type AuthResponse = (StatusCode, HeaderMap, Json<Value>);
+/// Response type of the auth handlers: a JSON success or an RFC 9457
+/// problem (see [`crate::http_problem`]).
+pub type AuthResponse = Response;
 
 fn ok(status: StatusCode, body: Value) -> AuthResponse {
-    (status, HeaderMap::new(), Json(body))
+    (status, Json(body)).into_response()
 }
 
 fn err(status: StatusCode, code: &str, message: &str) -> AuthResponse {
-    (
-        status,
-        HeaderMap::new(),
-        Json(json!({ "error": code, "message": message })),
-    )
+    problem_response(status, code, Some(message))
 }
 
 fn internal_error() -> AuthResponse {
@@ -266,14 +265,11 @@ where
                     .unwrap_or_else(|_| header::HeaderValue::from_static("60")),
             );
             tracing::debug!(outcome = "throttled", retry_after_secs = decision.retry_after_secs, user = %crate::telemetry::redact("username", &body.username), "auth login");
-            return (
+            return problem_response_with_headers(
                 StatusCode::TOO_MANY_REQUESTS,
+                "too_many_attempts",
+                Some("too many login attempts, try again later"),
                 headers,
-                Json(json!({
-                    "error": "too_many_attempts",
-                    "message": "too many login attempts, try again later",
-                    "retryAfterSecs": decision.retry_after_secs,
-                })),
             );
         }
         Ok(_) => {}

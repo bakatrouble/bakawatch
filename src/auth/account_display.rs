@@ -14,6 +14,7 @@ use tower_sessions::Session;
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use super::accounts::{AccountDisplayNameError, validate_account_display_name};
 use super::caller;
+use crate::http_problem::problem_response;
 use crate::storage::AccountRepo;
 
 /// Request body: `null` (or blank) clears back to the username.
@@ -33,11 +34,7 @@ pub struct DisplayNameResponse {
 }
 
 fn invalid(code: &str, message: &str) -> Response {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(serde_json::json!({ "error": code, "message": message })),
-    )
-        .into_response()
+    problem_response(StatusCode::BAD_REQUEST, code, Some(message))
 }
 
 /// Set or clear the display name. `200` with the stored value.

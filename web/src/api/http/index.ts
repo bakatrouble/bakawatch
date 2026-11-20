@@ -28,6 +28,8 @@ export type {
     MediaCheckSuccess,
 } from './media';
 export { checkMedia } from './media';
+export type { ProblemError } from './problem';
+export { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 export type { MyRoomRow } from './rooms';
 export { deleteRoom, listMyRooms } from './rooms';
-export { API_BASE, errorCode, errorMessage, networkError, serverMessage } from './shared';
+export { API_BASE, networkError } from './shared';

@@ -1,0 +1,94 @@
+// RFC 9457 problem details from the backend (src/http_problem.rs). Every
+// HTTP error answer is application/problem+json. The web branches on the
+// whole `type` value (compare against PROBLEM_TYPE); `title` and `status`
+// describe the answer for display; `detail` is the handler's human message
+// when it has one. The `error` member is not read here.
+
+export const PROBLEM_TYPE_PREFIX = 'bakasync:problem:';
+
+// Full `type` values the web branches on.
+export const PROBLEM_TYPE = {
+    accountDisabled: 'bakasync:problem:account_disabled',
+    confirmMismatch: 'bakasync:problem:confirm_mismatch',
+    currentPasswordRequired: 'bakasync:problem:current_password_required',
+    invalidCurrentPassword: 'bakasync:problem:invalid_current_password',
+    invalidDisplayName: 'bakasync:problem:invalid_display_name',
+    invalidSiteRole: 'bakasync:problem:invalid_site_role',
+    invalidUsername: 'bakasync:problem:invalid_username',
+    lastLoginMethod: 'bakasync:problem:last_login_method',
+    ownedRooms: 'bakasync:problem:owned_rooms',
+    passwordTooShort: 'bakasync:problem:password_too_short',
+    selfActionForbidden: 'bakasync:problem:self_action_forbidden',
+    unknownProvider: 'bakasync:problem:unknown_provider',
+    usernameTaken: 'bakasync:problem:username_taken',
+} as const;
+
+// A failed HTTP answer. `type` is '' when the body is not a problem (for
+// example a network-level or non-JSON answer), and the other fields then
+// hold the status alone.
+export class ProblemError extends Error {
+    readonly type: string;
+    // `type` without the prefix; for logs and display only. Branch on `type`.
+    readonly code: string;
+    readonly status: number;
+    readonly title: string;
+    readonly detail: string | undefined;
+
+    constructor(fields: {
+        type: string;
+        code: string;
+        status: number;
+        title: string;
+        detail: string | undefined;
+    }) {
+        super(fields.detail ?? fields.title);
+        this.name = 'ProblemError';
+        this.type = fields.type;
+        this.code = fields.code;
+        this.status = fields.status;
+        this.title = fields.title;
+        this.detail = fields.detail;
+    }
+}
+
+// Read the problem from a failed answer. `response` supplies the status when
+// the body does not carry one; `body` is the parsed body the SDK returned.
+export function problemFrom(response: Response | undefined, body: unknown): ProblemError {
+    const status = response?.status ?? 0;
+    const record: Record<string, unknown> =
+        typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+    const type = typeof record.type === 'string' ? record.type : '';
+    if (!type.startsWith(PROBLEM_TYPE_PREFIX)) {
+        return new ProblemError({ type: '', code: '', status, title: '', detail: undefined });
+    }
+    const detail =
+        typeof record.detail === 'string' && record.detail !== '' ? record.detail : undefined;
+    return new ProblemError({
+        type,
+        code: decodeCode(type.slice(PROBLEM_TYPE_PREFIX.length)),
+        status: typeof record.status === 'number' ? record.status : status,
+        title: typeof record.title === 'string' ? record.title : '',
+        detail,
+    });
+}
+
+// Text to show for a failed answer: the handler's `detail` when it has one,
+// otherwise the title and status ("Not Found (404)"). `fallback` is used
+// only when the body is not a problem at all.
+export function problemText(problem: ProblemError, fallback: string): string {
+    if (problem.type === '') {
+        return fallback;
+    }
+    if (problem.detail !== undefined) {
+        return problem.detail;
+    }
+    return `${problem.title || 'Request failed'} (${problem.status})`;
+}
+
+function decodeCode(encoded: string): string {
+    try {
+        return decodeURIComponent(encoded);
+    } catch {
+        return encoded;
+    }
+}

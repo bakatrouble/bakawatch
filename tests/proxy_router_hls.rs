@@ -264,7 +264,9 @@ async fn synthetic_body_with_raw_uri_is_refused_fail_closed() {
     .expect("synthetic mint");
     let (status, _, body) = fetch(f.state.clone(), &token, false).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(body, br#"{"error":"proxy_body_invalid"}"# as &[u8]);
+    let problem: serde_json::Value = serde_json::from_slice(&body).expect("problem JSON");
+    assert_eq!(problem["type"], "bakasync:problem:proxy_body_invalid");
+    assert_eq!(problem["error"], "proxy_body_invalid");
     assert!(f.transport.seen().is_empty());
     let (status, _, head_body) = fetch(f.state, &token, true).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);

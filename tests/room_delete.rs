@@ -148,7 +148,15 @@ async fn wrong_confirm_is_400_and_keeps_the_room() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body, json!({ "error": "confirm_mismatch" }));
+    assert_eq!(
+        body,
+        json!({
+            "type": "bakasync:problem:confirm_mismatch",
+            "title": "Bad Request",
+            "status": 400,
+            "error": "confirm_mismatch",
+        })
+    );
     assert!(rooms.has_key(&keys::room_state("my-room")));
 }
 
@@ -203,7 +211,15 @@ async fn non_owner_non_admin_is_403() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body, json!({ "error": "forbidden" }));
+    assert_eq!(
+        body,
+        json!({
+            "type": "bakasync:problem:forbidden",
+            "title": "Forbidden",
+            "status": 403,
+            "error": "forbidden",
+        })
+    );
     assert!(rooms.has_key(&keys::room_state("my-room")));
 }
 
@@ -220,7 +236,15 @@ async fn unknown_room_is_404() {
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body, json!({ "error": "room_not_found" }));
+    assert_eq!(
+        body,
+        json!({
+            "type": "bakasync:problem:room_not_found",
+            "title": "Not Found",
+            "status": 404,
+            "error": "room_not_found",
+        })
+    );
 }
 
 #[tokio::test]
