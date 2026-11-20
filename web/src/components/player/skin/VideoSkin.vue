@@ -253,6 +253,6 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     @reference "../../../style.css";
 
     .video-skin-root {
-        @apply relative isolate size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-skin-edge;
+        @apply relative size-full overflow-clip bg-black font-[Inter_Variable,Inter,ui-sans-serif,system-ui,sans-serif] text-[13px] leading-normal text-white after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-skin-edge;
     }
 </style>
