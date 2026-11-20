@@ -7,7 +7,6 @@ shown.
     import UColorPicker from '@nuxt/ui/components/ColorPicker.vue';
     import UModal from '@nuxt/ui/components/Modal.vue';
     import UPopover from '@nuxt/ui/components/Popover.vue';
-    import URadioGroup from '@nuxt/ui/components/RadioGroup.vue';
     import USlider from '@nuxt/ui/components/Slider.vue';
     import { useEventListener } from '@vueuse/core';
     import { computed, onMounted, ref } from 'vue';
@@ -94,13 +93,25 @@ shown.
 
                 <div class="flex flex-col gap-2">
                     <span class="text-sm text-white">Font</span>
-                    <u-radio-group
-                        v-model="font"
-                        :items="FONTS"
-                        orientation="horizontal"
-                        variant="table"
-                        legend="Font"
-                    />
+                    <fieldset aria-label="Font" class="m-0 flex gap-2 border-0 p-0">
+                        <u-button
+                            v-for="option in FONTS"
+                            :key="option.value"
+                            color="neutral"
+                            variant="outline"
+                            type="button"
+                            :aria-pressed="font === option.value"
+                            :class="
+                                font === option.value
+                                    ? 'bg-white/40'
+                                    : 'bg-white/15 hover:bg-white/25'
+                            "
+                            class="flex-1 justify-center"
+                            @click="font = option.value"
+                        >
+                            {{ option.label }}
+                        </u-button>
+                    </fieldset>
                 </div>
 
                 <div class="flex flex-col gap-2">
@@ -192,13 +203,25 @@ shown.
 
                 <div class="flex flex-col gap-2">
                     <span class="text-sm text-white">Alignment</span>
-                    <u-radio-group
-                        v-model="align"
-                        :items="ALIGNS"
-                        orientation="horizontal"
-                        variant="table"
-                        legend="Alignment"
-                    />
+                    <fieldset aria-label="Alignment" class="m-0 flex gap-2 border-0 p-0">
+                        <u-button
+                            v-for="option in ALIGNS"
+                            :key="option.value"
+                            color="neutral"
+                            variant="outline"
+                            type="button"
+                            :aria-pressed="align === option.value"
+                            :class="
+                                align === option.value
+                                    ? 'bg-white/40'
+                                    : 'bg-white/15 hover:bg-white/25'
+                            "
+                            class="flex-1 justify-center"
+                            @click="align = option.value"
+                        >
+                            {{ option.label }}
+                        </u-button>
+                    </fieldset>
                 </div>
             </div>
         </template>
