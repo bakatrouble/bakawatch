@@ -87,7 +87,8 @@ shown.
             <div class="flex flex-col gap-5">
                 <div class="flex min-h-16 items-center justify-center rounded-md bg-black/60 p-3">
                     <p class="m-0 text-center leading-snug" :style="previewStyle">
-                        Sample subtitle text
+                        <span class="block">Sample subtitle text</span>
+                        <span class="block">on a second line</span>
                     </p>
                 </div>
 
