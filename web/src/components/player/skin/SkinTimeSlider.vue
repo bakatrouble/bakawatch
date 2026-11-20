@@ -3,10 +3,13 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 <script setup lang="ts">
     import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { usePlaybackRights } from '../../../player/playback-rights';
     import { scrubbing } from '../../../player/scrubbing';
     import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 
     const rootRef = ref<HTMLDivElement | null>(null);
+    // Seeks are server-gated: viewers without playback rights may not scrub or step.
+    const canControl = usePlaybackRights();
     let store: VideoPlayerStore | null = null;
     const currentTime = ref(0);
     const duration = ref(0);
@@ -58,7 +61,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     }
 
     function onPointerDown(event: PointerEvent): void {
-        if (event.button !== 0) {
+        if (event.button !== 0 || !canControl.value) {
             return;
         }
         dragging.value = true;
@@ -71,7 +74,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     function onPointerMove(event: PointerEvent): void {
         pointerPercent.value = percentFromEvent(event);
         pointing.value = true;
-        if (dragging.value) {
+        if (dragging.value && canControl.value) {
             seekToAction(store, pointerPercent.value * duration.value);
         }
     }
@@ -90,6 +93,9 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     }
 
     function onKeyDown(event: KeyboardEvent): void {
+        if (!canControl.value) {
+            return;
+        }
         let handled = true;
         if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
             seekToAction(store, currentTime.value + 1);

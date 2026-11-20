@@ -3,6 +3,7 @@ state visibility, Tailwind styled.
 <script setup lang="ts">
     import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
     import SkinTooltip from './SkinTooltip.vue';
     import { findPlayerStore, type PlayerHost, togglePausedAction } from './usePlayerSkin';
@@ -15,6 +16,8 @@ state visibility, Tailwind styled.
     const emit = defineEmits<(e: 'activate') => void>();
 
     const rootRef = ref<HTMLButtonElement | null>(null);
+    // v-show, not v-if: the store lookup needs the button element to stay mounted.
+    const canControl = usePlaybackRights();
     let store: VideoPlayerStore | null = null;
     const paused = ref(true);
     const ended = ref(false);
@@ -63,7 +66,7 @@ state visibility, Tailwind styled.
 </script>
 
 <template>
-    <span class="group skin-anchor">
+    <span v-show="canControl" class="group skin-anchor">
         <button
             ref="rootRef"
             type="button"

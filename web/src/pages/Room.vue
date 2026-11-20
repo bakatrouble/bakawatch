@@ -35,6 +35,7 @@
     import { useSession } from '../composables/useSession';
     import { useSidebarCollapsed } from '../composables/useSidebarCollapsed';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
+    import { providePlaybackRights } from '../player/playback-rights';
     import { toRoomRole } from '../player/sync';
     import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
 
@@ -68,6 +69,8 @@
 
     const isOwner = computed(() => role.value === 'owner');
     const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+    // Playback changes (play, pause, seek, speed) are server-gated to the same roles.
+    providePlaybackRights(canMutate);
     // Owners, moderators (SYNC-150 display name), and admins (YouTube) may open settings.
     const canSettings = computed(
         () => room.value !== null && (canMutate.value || session.value.role === 'admin'),

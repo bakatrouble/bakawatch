@@ -11,6 +11,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     } from '@videojs/html';
     import { useEventListener } from '@vueuse/core';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
     import SkinIndicator from './SkinIndicator.vue';
     import {
@@ -34,6 +35,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     }>();
 
     const rootRef = ref<HTMLDivElement | null>(null);
+    const canControl = usePlaybackRights();
     let store: VideoPlayerStore | null = null;
     const announceMessage = ref('');
     const indicator = ref<null | {
@@ -82,7 +84,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     }
 
     function doTogglePaused(): void {
-        if (!store) {
+        if (!store || !canControl.value) {
             return;
         }
         try {
@@ -129,7 +131,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     }
 
     function doSeekStep(seconds: number): void {
-        if (!store) {
+        if (!store || !canControl.value) {
             return;
         }
         seekByAction(store, seconds);
@@ -174,7 +176,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     }
 
     function doSpeedStep(up: boolean): void {
-        if (!store) {
+        if (!store || !canControl.value) {
             return;
         }
         try {

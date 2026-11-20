@@ -10,6 +10,7 @@ SkinTrackMenu.
         type VideoPlayerStore,
     } from '@videojs/html';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
     import SkinRadioList from './SkinRadioList.vue';
     import SkinTooltip from './SkinTooltip.vue';
@@ -27,6 +28,8 @@ SkinTrackMenu.
     const rootRef = ref<HTMLSpanElement | null>(null);
     let store: VideoPlayerStore | null = null;
     const open = ref(false);
+    // Speed is a synced setting: viewers without playback rights do not see its row.
+    const canControl = usePlaybackRights();
     const submenu = ref<'' | 'quality' | 'audio' | 'speed' | 'captions'>('');
     const menuRef = ref<HTMLDivElement | null>(null);
     const {
@@ -272,6 +275,7 @@ SkinTrackMenu.
                                 </span>
                             </button>
                             <button
+                                v-if="canControl"
                                 type="button"
                                 data-menu-item
                                 role="menuitem"
