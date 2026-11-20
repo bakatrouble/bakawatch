@@ -63,7 +63,10 @@ visible in fullscreen; the overlay is blurred.
         title="Subtitle style"
         description="Changes apply to subtitles at once and are saved on this device."
         :portal="false"
-        :ui="{ overlay: 'backdrop-blur-md backdrop-saturate-125' }"
+        :ui="{
+            overlay: 'z-40 bg-black/60 backdrop-blur-lg backdrop-saturate-125',
+            content: 'z-50',
+        }"
     >
         <template #body>
             <div class="flex flex-col gap-5">
