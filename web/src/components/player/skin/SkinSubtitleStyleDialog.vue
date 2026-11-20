@@ -78,7 +78,7 @@ shown.
         :ui="{
             overlay: 'bg-black/60 backdrop-blur-lg backdrop-saturate-125',
             content:
-                'subtitle-style-light rounded-[20px] bg-background/90 text-foreground backdrop-blur-lg backdrop-saturate-125',
+                'subtitle-style-light rounded-[20px] bg-white/35 text-foreground backdrop-blur-lg backdrop-saturate-125 shadow-skin-surface',
         }"
     >
         <template #body>
