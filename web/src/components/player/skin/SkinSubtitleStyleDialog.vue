@@ -237,9 +237,7 @@ shown.
                     Reset
                 </u-button>
                 <u-button color="neutral" type="button" @click="open = false">Done</u-button>
-                >
             </div>
         </template>
     </u-modal>
-    <!-- Popover content lands here, after the modal, so it paints above it (element order). -->
 </template>
