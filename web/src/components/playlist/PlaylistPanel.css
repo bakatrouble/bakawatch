@@ -20,6 +20,12 @@
     @apply relative flex items-start gap-1.5 rounded-lg border border-border bg-muted/40 p-2;
 }
 
+/* The current row's border and ring. Plain class rules beat the utility layer, so the
+   active state is a rule of its own with higher specificity than .playlist-row. */
+.playlist-row.playlist-row-current {
+    @apply border-primary/60 ring-1 ring-primary/40;
+}
+
 .playlist-thumb-fallback {
     @apply flex size-full items-center justify-center rounded bg-muted text-muted-foreground;
 }

@@ -235,7 +235,7 @@ the useLocalShare controller prop.
                     canDrag(index) ? { touchAction: 'none' } : {},
                 ]"
                 :class="[
-                    index === props.currentIndex ? 'border-primary/60 ring-1 ring-primary/40' : '',
+                    index === props.currentIndex ? 'playlist-row-current' : '',
                     canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
                     dragId === item.id ? 'relative z-20 shadow-lg' : '',
                 ]"

@@ -176,6 +176,7 @@ export default [
                         'playlist-live-badge',
                         'playlist-resolving',
                         'playlist-row',
+                        'playlist-row-current',
                         'playlist-row-status',
                         'playlist-row-title',
                         'playlist-row-url',
