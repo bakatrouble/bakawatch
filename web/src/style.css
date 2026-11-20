@@ -184,9 +184,10 @@ hlsjs-video::cue {
     visibility: hidden;
 }
 
-/* A light palette for one surface (the subtitle style modal and its popovers). The utilities
+/* Global light palette: add the `light` class to any element to switch its subtree to light values
+   (the subtitle style modal and its popovers use it now). The utilities
    read these variables directly (@theme inline), so redefining them on the element is enough. */
-.subtitle-style-light {
+.light {
     --background: oklch(0.98 0.005 80);
     --foreground: oklch(0.2 0.02 276);
     --card: oklch(1 0 0);

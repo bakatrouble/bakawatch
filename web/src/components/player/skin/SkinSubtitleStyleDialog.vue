@@ -80,7 +80,7 @@ shown.
             header: 'border-b border-skin-edge shadow-skin-divider',
             footer: 'border-t border-skin-edge shadow-skin-divider',
             content:
-                'subtitle-style-light rounded-[12px] bg-white/35 text-white backdrop-blur-lg backdrop-saturate-125 shadow-skin-popover',
+                'light rounded-[12px] bg-white/35 text-white backdrop-blur-lg backdrop-saturate-125 shadow-skin-popover',
         }"
     >
         <template #body>
@@ -119,8 +119,7 @@ shown.
                         <u-popover
                             :portal="portal"
                             :ui="{
-                                content:
-                                    'subtitle-style-light select-none bg-card text-card-foreground',
+                                content: 'light select-none bg-card text-card-foreground',
                             }"
                         >
                             <u-button
@@ -148,8 +147,7 @@ shown.
                         <u-popover
                             :portal="portal"
                             :ui="{
-                                content:
-                                    'subtitle-style-light select-none bg-card text-card-foreground',
+                                content: 'light select-none bg-card text-card-foreground',
                             }"
                         >
                             <u-button
