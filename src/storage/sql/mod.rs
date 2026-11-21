@@ -192,14 +192,19 @@ async fn connect_sqlite(url: &str) -> Result<DatabaseConnection, SqlStoreError> 
             SqlStoreError::Config(format!("cannot create database dir {parent:?}: {err}"))
         })?;
     }
-    // One connection: the migrations run DDL (drop and recreate tables and
-    // indexes); spread over a pool, a connection can work from a stale schema
-    // and fail with "index already exists" (seen under parallel test load).
+    // Migrations run on their own single connection: they run DDL (drop and
+    // recreate tables and indexes), and spread over a pool a connection can
+    // work from a stale schema and fail with "index already exists" (seen
+    // under parallel test load). The runtime pool opens only after the schema
+    // is final, so reads keep their connections.
+    let mut migrate_opt = ConnectOptions::new(with_create_mode(url));
+    migrate_opt.sqlx_logging(false).max_connections(1);
+    let migrate_db = Database::connect(migrate_opt).await?;
+    migration::Migrator::up(&migrate_db, None).await?;
+    migrate_db.close().await?;
     let mut opt = ConnectOptions::new(with_create_mode(url));
-    opt.sqlx_logging(false).max_connections(1);
-    let db = Database::connect(opt).await?;
-    migration::Migrator::up(&db, None).await?;
-    Ok(db)
+    opt.sqlx_logging(false).max_connections(8);
+    Ok(Database::connect(opt).await?)
 }
 
 /// Postgres path (SYNC-165): the database must already exist (created by

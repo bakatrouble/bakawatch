@@ -230,3 +230,10 @@ erDiagram
 - The action log is capped (`ROOM_ACTION_LOG_LIMIT`, default 500).
 - Telemetry redacts user ids, secrets and tokens; room ids are sent as slugs
   (see `docs/telemetry.md`).
+- SQL metadata (SQLite) connections: migrations run on a dedicated single
+  connection, which is closed before the runtime pool opens. Schema DDL
+  (drop and recreate, index creation) on a pool lets a connection work from a
+  stale schema ("index already exists", reproduced in 3 of 10 full test runs).
+  The runtime pool keeps 8 connections: about 9,900 concurrent `find_room`
+  reads per second against 5,900 on one connection (16 tasks, 6,400 reads,
+  SYNC-198 probe).
