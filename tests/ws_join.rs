@@ -292,7 +292,7 @@ async fn live_valkey_join_then_snapshot() {
         .serve;
     let state = WsState::new()
         .with_backend(RoomBackend::live(store.clone()))
-        .with_serve_config(serve);
+        .with_serve_config(bakasync::api::ws::ws_config_from_serve(&serve));
     let addr = spawn(state).await;
 
     let mut ws = connect(addr).await;

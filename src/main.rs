@@ -54,7 +54,8 @@ async fn run_serve(mut config: ServeConfig) {
     }
     tracing::info!("config: {}", config.summary());
 
-    let ws_state = bakasync::api::ws::WsState::new().with_serve_config(config.clone());
+    let ws_config = bakasync::api::ws::ws_config_from_serve(&config);
+    let ws_state = bakasync::api::ws::WsState::new().with_serve_config(ws_config.clone());
     // Best-effort Valkey handle for /api/health and /api/ready: a failed
     // connect logs and degrades (probes report Valkey down) instead of
     // refusing to start. The URL itself is required (validated above).
@@ -102,7 +103,7 @@ async fn run_serve(mut config: ServeConfig) {
     // disabled backends hold no leases.
     if let Some(live) = store.clone() {
         {
-            let serve_cfg = config.clone();
+            let serve_cfg = ws_config.clone();
             let interval = bakasync::realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
             let leases = live.clone();
             bakasync::media::ytdlp::spawn_reclaim_task_with_shutdown(

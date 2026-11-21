@@ -99,9 +99,10 @@ impl PlaylistStore for crate::storage::valkey::Store {
         url: &str,
         name: Option<&str>,
     ) -> Option<Result<ResolvedMedia, String>> {
-        let allow = crate::realtime::playlist_live::allowlist(serve);
+        let engine = crate::api::ws::ws_config_from_serve(serve);
+        let allow = crate::realtime::playlist_live::allowlist(&engine);
         Some(
-            crate::realtime::playlist_live::run_resolver(serve, &allow, url, name)
+            crate::realtime::playlist_live::run_resolver(&engine, &allow, url, name)
                 .await
                 .map_err(|err| err.to_string()),
         )

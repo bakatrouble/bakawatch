@@ -63,7 +63,11 @@ pub fn router_with_metrics(
             upstream: ReqwestUpstream::new()
                 .map_err(|e| format!("media egress client failed: {e}"))?,
             rooms: store.clone(),
-            stale_hook: StaleRefresh::live(&store, &fanout, config),
+            stale_hook: StaleRefresh::live(
+                &store,
+                &fanout,
+                &crate::api::ws::ws_config_from_serve(config),
+            ),
             hls: ProxyHls::new(store, SystemDns, allow.clone()),
             allow,
         },

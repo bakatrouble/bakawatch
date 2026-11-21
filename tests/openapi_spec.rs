@@ -101,9 +101,10 @@ fn generated() -> serde_json::Value {
     let out = dir.path().join("openapi.yaml");
     // Mirrors build.rs: scan `src` except the generated-docs dir (oas-forge
     // only excludes each run's own output, so the sibling document would
-    // otherwise count as an extra spec root), plus `crates/media/src` and
-    // `crates/domain/src` where the SYNC-205/206 splits moved annotated types
-    // (media first, preserving the old relative order).
+    // otherwise count as an extra spec root), plus `crates/media/src`,
+    // `crates/ws/src`, and `crates/domain/src` where the SYNC-205/206/207
+    // splits moved annotated types (media, then ws, then domain, preserving
+    // the old relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut generator = oas_forge::Generator::new();
     for input in scan_inputs(&root.join("src"), &root.join("src/api/docs")) {
@@ -111,6 +112,7 @@ fn generated() -> serde_json::Value {
     }
     for extra in [
         root.join("crates/media/src"),
+        root.join("crates/ws/src"),
         root.join("crates/domain/src"),
     ] {
         if extra.is_dir() {

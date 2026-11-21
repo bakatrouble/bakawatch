@@ -1,7 +1,9 @@
-//! Rate-limit key types and `tower-governor` key extractors.
-//!
 //! [`RoomUser`] keys the in-process WS buckets ([`crate::api::ws`], T09). The three
 //! extractor structs key the HTTP layers built in [`crate::ratelimit::http`].
+//!
+//! Moved to `bakasync-ws` (SYNC-207 step 6) with the other WS-only rate
+//! types; re-exported here so `crate::ratelimit::keys::RoomUser` keeps
+//! working.
 
 use std::net::{IpAddr, SocketAddr};
 
@@ -10,24 +12,7 @@ use http::{Request, StatusCode};
 use ipnet::IpNet;
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
-/// Key for the per-`(room, user)` WS buckets (PLAN §2.7).
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct RoomUser {
-    /// Room id (slug).
-    pub room: String,
-    /// User id (or anonymous identity id).
-    pub user: String,
-}
-
-impl RoomUser {
-    /// Build a key from a room id and a user id.
-    pub fn new(room: impl Into<String>, user: impl Into<String>) -> Self {
-        Self {
-            room: room.into(),
-            user: user.into(),
-        }
-    }
-}
+pub use bakasync_ws::ratelimit::RoomUser;
 
 /// Client-IP extractor for the per-IP HTTP limits.
 ///

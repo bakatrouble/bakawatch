@@ -1,0 +1,231 @@
+//! Per-room background ticker: `presence:batch` + `room:control` (T09, SYNC-112).
+//!
+//! Started lazily by the first join in a room, stopped when the room goes
+//! quiet. The 250 ms interval drives emissions only — no Valkey reads: the
+//! per-room [`RoomCache`](super::RoomCache) (fed by pub/sub) serves the
+//! state, so idle rooms cost nothing. Presence uses the fake-able
+//! [`should_emit_presence_batch`] cadence; `room:control` fires when the
+//! cached `structural_revision` moves past the baseline taken at start.
+
+use std::time::Duration;
+
+use super::{FanoutEvent, WsState};
+use crate::realtime::dispatch::{
+    control_changed, presence_batch_event, should_emit_presence_batch,
+};
+use crate::realtime::dispatch::{control_event, s2c::presence_entries};
+use crate::realtime::state::now_ms;
+
+/// Start the ticker for `room` unless one is already running.
+pub fn ensure_started(room_id: &str, state: WsState) {
+    if !state.registry().claim_ticker(room_id) {
+        return;
+    }
+    let room = room_id.to_owned();
+    tokio::spawn(async move {
+        state.room_cache().ensure_subscriber(&room, &state);
+        let mut ticker = tokio::time::interval(Duration::from_millis(250));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut last_emit: Option<i64> = None;
+        let mut baselined = false;
+        let mut last_revision: Option<u64> = None;
+        loop {
+            ticker.tick().await;
+            if state.is_draining() {
+                break;
+            }
+            if state.registry().is_empty(&room).await {
+                break;
+            }
+            let Some(cached) = state.room_cache().get(&room).await else {
+                continue;
+            };
+            if !baselined {
+                // Suppress the initial `room:control`: the baseline is the
+                // first cached state, like the earlier priming GET.
+                last_revision = Some(cached.structural_revision);
+                baselined = true;
+            }
+            let now = now_ms();
+            if should_emit_presence_batch(now, last_emit) {
+                last_emit = Some(now);
+                state.fanout().publish(FanoutEvent::room(
+                    &room,
+                    presence_batch_event(&room, presence_entries(&cached)),
+                ));
+            }
+            if last_revision.is_none_or(|rev| control_changed(rev, cached.structural_revision)) {
+                last_revision = Some(cached.structural_revision);
+                state
+                    .fanout()
+                    .publish(FanoutEvent::room(&room, control_event(&cached)));
+            }
+        }
+        state.room_cache().evict(&room).await;
+        state.registry().release_ticker(&room);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::realtime::state::{OwnerKind, create_room_state};
+    use crate::ws::RoomBackend;
+
+    fn sample(room: &str, revision: u64, structural: u64) -> crate::realtime::state::RoomState {
+        let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
+        state.revision = revision;
+        state.structural_revision = structural;
+        state
+    }
+
+    /// Fake backend holding `room` at revision 6 (committed, like a write),
+    /// with one member joined so the ticker stays alive.
+    async fn started_state(room: &str) -> (WsState, crate::ws::SocketId) {
+        let state = WsState::new();
+        let RoomBackend::Fake(fake) = state.backend().clone() else {
+            panic!("fake backend")
+        };
+        {
+            let mut guard = fake.lock().await;
+            guard.rooms.insert(room.to_owned(), sample(room, 5, 3));
+            guard.commit_fake_write(room);
+        }
+        let sock = state.registry().alloc_socket();
+        state.registry().join(room, sock).await;
+        (state, sock)
+    }
+
+    /// Next event of `type` within the timeout.
+    async fn next_of(
+        rx: &mut tokio::sync::broadcast::Receiver<FanoutEvent>,
+        want: &str,
+        timeout_each_ms: u64,
+        tries: usize,
+    ) -> Option<serde_json::Value> {
+        for _ in 0..tries {
+            match tokio::time::timeout(Duration::from_millis(timeout_each_ms), rx.recv()).await {
+                Ok(Ok(ev)) if ev.value["type"] == want => return Some(ev.value),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    #[tokio::test]
+    async fn presence_batches_come_from_cache_without_gets() {
+        let room = "ticker-cache-1";
+        let (state, _sock) = started_state(room).await;
+        let mut rx = state.subscribe();
+        ensure_started(room, state.clone());
+        let first = next_of(&mut rx, "presence:batch", 500, 10).await;
+        assert!(first.is_some(), "presence batch fires from cache");
+        let second = next_of(&mut rx, "presence:batch", 500, 10).await;
+        assert!(second.is_some(), "presence batches repeat on cadence");
+        assert_eq!(
+            state.backend().get_calls().await,
+            1,
+            "one resync GET at subscribe, zero while polling"
+        );
+        // A write publishes; the cache updates with no further GET.
+        let RoomBackend::Fake(fake) = state.backend().clone() else {
+            panic!("fake backend")
+        };
+        {
+            let mut guard = fake.lock().await;
+            let s = guard.rooms.get(room).expect("room").clone();
+            guard.rooms.insert(room.to_owned(), s);
+            guard.commit_fake_write(room);
+        }
+        for _ in 0..50 {
+            if state
+                .room_cache()
+                .get(room)
+                .await
+                .is_some_and(|s| s.revision == 7)
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(
+            state.room_cache().get(room).await.expect("cached").revision,
+            7
+        );
+        assert_eq!(
+            state.backend().get_calls().await,
+            1,
+            "steady-state write used pub/sub, not GET"
+        );
+        // An older revision is ignored.
+        {
+            let guard = fake.lock().await;
+            let mut stale = guard.rooms.get(room).expect("room").clone();
+            stale.revision = 2;
+            let payload = crate::realtime::store::state_publish_payload(&stale);
+            let _ = guard
+                .bus
+                .send((bakasync_store::valkey::keys::room_state(room), payload));
+        }
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert_eq!(
+            state.room_cache().get(room).await.expect("cached").revision,
+            7
+        );
+        state.drain();
+    }
+
+    #[tokio::test]
+    async fn control_fires_on_structural_change() {
+        let room = "ticker-cache-2";
+        let (state, _sock) = started_state(room).await;
+        let mut rx = state.subscribe();
+        ensure_started(room, state.clone());
+        assert!(next_of(&mut rx, "presence:batch", 500, 10).await.is_some());
+        // Structural bump via a fake write.
+        let RoomBackend::Fake(fake) = state.backend().clone() else {
+            panic!("fake backend")
+        };
+        {
+            let mut guard = fake.lock().await;
+            let mut s = guard.rooms.get(room).expect("room").clone();
+            s.structural_revision = 4;
+            guard.rooms.insert(room.to_owned(), s);
+            guard.commit_fake_write(room);
+        }
+        let control = next_of(&mut rx, "room:control", 500, 10).await;
+        assert_eq!(
+            control.expect("control event")["payload"]["state"]["structuralRevision"],
+            4
+        );
+        state.drain();
+    }
+
+    #[tokio::test]
+    async fn quiet_room_releases_subscription() {
+        let room = "ticker-cache-3";
+        let (state, sock) = started_state(room).await;
+        ensure_started(room, state.clone());
+        for _ in 0..50 {
+            if state.room_cache().get(room).await.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(state.room_cache().get(room).await.is_some());
+        assert_eq!(state.room_cache().sub_count(), 1);
+        state.registry().leave_all(sock).await;
+        for _ in 0..50 {
+            if state.room_cache().get(room).await.is_none() && state.room_cache().sub_count() == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(
+            state.room_cache().get(room).await.is_none(),
+            "cache evicted"
+        );
+        assert_eq!(state.room_cache().sub_count(), 0, "subscription released");
+        assert!(state.registry().claim_ticker(room), "ticker released");
+    }
+}

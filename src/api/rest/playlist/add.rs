@@ -80,7 +80,7 @@ where
         name.as_deref(),
         &ctx(&access, now, &state.serve),
         &SystemDns,
-        &allowlist(&state.serve),
+        &allowlist(&crate::api::ws::ws_config_from_serve(&state.serve)),
     ) {
         Ok(id) => id,
         Err(error) => return error_response(RestError::from(&error)),

@@ -604,6 +604,7 @@ dependencies = [
  "bakasync-domain",
  "bakasync-media",
  "bakasync-store",
+ "bakasync-ws",
  "base64 0.23.1",
  "clap",
  "dotenvy",
@@ -704,6 +705,32 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "bakasync-ws"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "axum",
+ "bakasync-domain",
+ "bakasync-media",
+ "bakasync-store",
+ "base64 0.23.1",
+ "futures-util",
+ "governor",
+ "rand 0.10.4",
+ "redis",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tower-sessions",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "yt-dlp",
 ]
 
 [[package]]

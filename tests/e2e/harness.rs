@@ -89,7 +89,7 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
         .expect("test config args")
         .serve;
     let ws_state = WsState::new()
-        .with_serve_config(serve.clone())
+        .with_serve_config(bakasync::api::ws::ws_config_from_serve(&serve))
         .with_backend(RoomBackend::live(store.clone()));
     // Same as production (`run_serve`): the registry/deletion metadata
     // comes from SQL; without this, sockets resolve callers against the

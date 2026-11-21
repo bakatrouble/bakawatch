@@ -97,7 +97,7 @@ where
         &entry_ids,
         &ctx(&access, now, &state.serve),
         &SystemDns,
-        &allowlist(&state.serve),
+        &allowlist(&crate::api::ws::ws_config_from_serve(&state.serve)),
     );
     if let Err(error) = save_and_fanout(
         &state.rooms,
