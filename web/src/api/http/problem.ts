@@ -25,6 +25,8 @@ export const PROBLEM_TYPE = {
     selfActionForbidden: 'bakasync:problem:self_action_forbidden',
     slugInvalid: 'bakasync:problem:slug_invalid',
     slugTaken: 'bakasync:problem:slug_taken',
+    targetNotInRoom: 'bakasync:problem:target_not_in_room',
+    cannotChangeOwner: 'bakasync:problem:cannot_change_owner',
     unauthorized: 'bakasync:problem:unauthorized',
     unknownProvider: 'bakasync:problem:unknown_provider',
     usernameTaken: 'bakasync:problem:username_taken',

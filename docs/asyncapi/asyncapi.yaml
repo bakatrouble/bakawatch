@@ -56,8 +56,6 @@ channels:
         $ref: "#/components/messages/RoomJoin"
       RoomDelete:
         $ref: "#/components/messages/RoomDelete"
-      ParticipantRoleUpdate:
-        $ref: "#/components/messages/ParticipantRoleUpdate"
       RoomSnapshot:
         $ref: "#/components/messages/RoomSnapshot"
       RoomControl:
@@ -309,16 +307,6 @@ operations:
     description: Owner or admin only; fans out room:deleted before the room goes away.
     tags:
     - name: room
-  send_participant_role_update:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/ParticipantRoleUpdate"
-    summary: Change a participant's role.
-    description: Owner to moderator/guest; fans out the new role.
-    tags:
-    - name: room
   receive_room_snapshot:
     action: receive
     channel:
@@ -497,10 +485,6 @@ components:
       name: local-media:webrtc:signal
       payload:
         $ref: "#/components/schemas/LocalMediaSignalReceiveMessage"
-    ParticipantRoleUpdate:
-      name: participant:role:update
-      payload:
-        $ref: "#/components/schemas/ParticipantRoleUpdateMessage"
     ParticipantUpdate:
       name: participant:update
       payload:
@@ -1107,46 +1091,6 @@ components:
       allOf:
       - $ref: "#/components/schemas/PresenceFields"
       description: One entry in the room's `participants` map (keyed by user id).
-    ParticipantRoleUpdateMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `participant:role:update`.
-          const: participant:role:update
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        userId:
-          type:
-          - string
-          - "null"
-          description: User whose role changes.
-        role:
-          anyOf:
-          - $ref: "#/components/schemas/Role"
-          - type: "null"
-          description: New role for the user.
-      required:
-      - type
-      description: |-
-        Owner-only participant role change (§2.4).
-
-        Success persists the new role on the participant entry and fans out `room:snapshot` (which carries the participants map) plus `room:admission:changed` with the current `admissionVersion`. A missing or blank `userId`, or an unknown `role` value, nacks `room:error` / `invalid_payload`; a target that is not a participant nacks `target_not_in_room`; the owner's own entry cannot change and nacks `cannot_change_owner`.
     ParticipantUpdateMessage:
       type: object
       properties:

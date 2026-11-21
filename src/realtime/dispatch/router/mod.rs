@@ -47,14 +47,6 @@ pub enum HandlerId {
     Playback(PlaybackOp),
     /// A T12 playlist command (see [`crate::realtime::playlist_cmd`]).
     Playlist,
-    /// A room-security op: `participant:role:update` (see
-    /// [`crate::realtime::room_security`]). Owner-only (see
-    /// [`crate::realtime::gate`]). Room settings (passwords, default role,
-    /// YouTube IFrame, display name, slug) moved to
-    /// `PATCH /api/rooms/{id}/settings`. The transport applies the
-    /// mutation, persists, and fans out `room:snapshot` plus
-    /// `room:admission:changed`.
-    RoomSecurity,
     /// `participant:update` presence heartbeat (see
     /// [`crate::realtime::presence`]): the sender's entry absorbs the
     /// heartbeat and the room gets `presence:batch`.
@@ -94,13 +86,6 @@ pub enum RouteOutcome {
     /// socket only. Signaling is never gated (see [`crate::realtime::gate`]);
     /// the WS bucket above still applies.
     Signal,
-    /// Run a `participant:role:update` op: the transport loads the room,
-    /// applies the role change (nacking `invalid_payload` on bad input,
-    /// `target_not_in_room` for a non-participant role target, and
-    /// `cannot_change_owner` for the owner's own entry), persists, and fans
-    /// out `room:snapshot` plus `room:admission:changed`. The payload is
-    /// re-read from the inbound envelope.
-    RoomSecurity,
     /// Run `participant:update`: patch the sender's presence fields,
     /// persist, and fan out `presence:batch` to the room.
     ParticipantUpdate,
@@ -141,10 +126,6 @@ impl Router {
         handlers.insert(
             crate::ws::signal::SIGNAL_MESSAGE_TYPE.to_owned(),
             HandlerId::Signal,
-        );
-        handlers.insert(
-            "participant:role:update".to_owned(),
-            HandlerId::RoomSecurity,
         );
         handlers.insert(
             "participant:update".to_owned(),
@@ -206,7 +187,6 @@ impl Router {
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,
             Some(HandlerId::PlaylistPreview) => RouteOutcome::PlaylistPreview,
             Some(HandlerId::Signal) => RouteOutcome::Signal,
-            Some(HandlerId::RoomSecurity) => RouteOutcome::RoomSecurity,
             Some(HandlerId::ParticipantUpdate) => RouteOutcome::ParticipantUpdate,
             Some(HandlerId::SeekPreview) => RouteOutcome::SeekPreview,
             Some(HandlerId::ViewerPreferences) => RouteOutcome::ViewerPreferences,

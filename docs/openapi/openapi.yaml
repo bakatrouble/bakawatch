@@ -1759,6 +1759,68 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/participants/{userId}/role":
+    put:
+      summary: Change one participant's role.
+      description: |-
+        Owner only; the owner's own entry cannot change. Anonymous callers pass
+        their browser-kept pair in the body, verified before any role decision.
+      operationId: update_participant_role
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        description: Participant whose role changes
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParticipantRoleRequest"
+        required: true
+        description: New role plus the anonymous pair when there is no session
+      responses:
+        "200":
+          description: Updated room state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSnapshotPayload"
+        "400":
+          description: Bad JSON shape, blank target, owner as the new role, or the owner's own entry
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing identity, or a caller that is not the owner
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or unknown participant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   "/api/rooms/{id}/settings":
     patch:
       summary: Update room settings.
@@ -2434,6 +2496,25 @@ components:
       allOf:
       - $ref: "#/components/schemas/PresenceFields"
       description: One entry in the room's `participants` map (keyed by user id).
+    ParticipantRoleRequest:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+          description: New role for the target participant.
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous owner id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous owner secret (ignored when a session is present).
+      required:
+      - role
+      description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept pair; logged-in callers only send the role."
     PasswordRequest:
       type: object
       properties:

@@ -19,13 +19,9 @@ mod queue;
 mod room_cache;
 mod rooms;
 pub mod schema;
-pub(crate) mod security;
 pub(crate) mod signal;
 mod ticker;
 mod transport;
-
-#[cfg(test)]
-mod participant_role_tests;
 
 #[cfg(test)]
 mod presence_media_tests;

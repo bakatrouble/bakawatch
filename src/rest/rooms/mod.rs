@@ -16,7 +16,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{delete, patch},
+    routing::{delete, patch, put},
 };
 use tower_sessions::Session;
 
@@ -31,6 +31,7 @@ use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, AuditLog, RoomRegistry};
 use crate::ws::{FanoutEvent, WsState};
 
+pub mod role;
 pub mod settings;
 pub(crate) mod settings_patch;
 
@@ -143,7 +144,8 @@ where
     }
 }
 
-/// Route for `DELETE /api/rooms/{id}` and `PATCH /api/rooms/{id}/settings`.
+/// Route for `DELETE /api/rooms/{id}`, `PATCH /api/rooms/{id}/settings`,
+/// and `PUT /api/rooms/{id}/participants/{userId}/role`.
 /// Mounted under the session layer.
 pub fn router<S, A>(state: RoomsState<S, A>) -> Router
 where
@@ -161,6 +163,10 @@ where
         .route(
             "/api/rooms/{id}/settings",
             patch(settings::patch_room_settings::<S, A>),
+        )
+        .route(
+            "/api/rooms/{id}/participants/{userId}/role",
+            put(role::update_participant_role::<S, A>),
         )
         .with_state(state)
 }
