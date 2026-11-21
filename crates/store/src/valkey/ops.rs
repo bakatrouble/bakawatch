@@ -1,223 +1,21 @@
 //! Named atomic store operations (SYNC-217).
 //!
-//! Every Lua script that used to live in another crate (`ws`, `media`,
-//! `api`) is defined here exactly once, byte-identical, and every scripted
-//! write runs through a named [`Store`](super::Store) method. Callers pass
-//! domain values (slugs, ids, JSON); key layout stays in
-//! [`keys`](super::keys) and script text stays here, so no other crate
-//! holds connections, key formats, or script text.
+//! Every scripted write runs through a named [`Store`](super::Store)
+//! method. Callers pass domain values (slugs, ids, JSON); key layout stays
+//! in [`keys`](super::keys) and script text stays in
+//! [`scripts`](super::scripts), so no other crate holds connections, key
+//! formats, or script text.
 
 use super::Store;
 use super::keys;
-
-/// Atomically claims `room:{id}:state` (`SET NX`), adds the id to
-/// `room:index`, and — when the state JSON is user-owned (`ownerKind ==
-/// "user") — adds the id to `user:{ownerId}:rooms` (anonymous-owned rooms
-/// are never indexed). Returns `1` on claim, `0` when the slug is taken.
-/// Canonical home of the script previously duplicated in `ws::slugs` and
-/// `store::rooms`.
-pub const CLAIM_SLUG_SCRIPT: &str = r#"
-if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then
-  return 0
-end
-redis.call('SADD', KEYS[2], ARGV[2])
-local ok, st = pcall(cjson.decode, ARGV[1])
-if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-  redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
-end
-return 1
-"#;
-
-/// Atomically removes the id from `room:index` and from its owner's
-/// `user:{uid}:rooms` set (owner parsed from the stored state JSON), then
-/// deletes `room:{id}:state`. Canonical home of the `ws::slugs`
-/// `RELEASE_SCRIPT`.
-pub const RELEASE_SLUG_SCRIPT: &str = r#"
-local s = redis.call('GET', KEYS[1])
-redis.call('SREM', KEYS[2], ARGV[1])
-redis.call('DEL', KEYS[1])
-if s then
-  local ok, st = pcall(cjson.decode, s)
-  if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-    redis.call('SREM', 'user:' .. st.ownerId .. ':rooms', ARGV[1])
-  end
-end
-return 1
-"#;
-
-/// Remove the id from `room:index` and, when a second key is given, from
-/// that owner's `user:{uid}:rooms` set. Canonical home of the script
-/// previously duplicated in `store::rooms` (`REMOVE_FROM_INDEX_SCRIPT`)
-/// and `ws::delete_store` (`SREM`).
-pub const INDEX_SREM_SCRIPT: &str = r#"redis.call('SREM', KEYS[1], ARGV[1])
-if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
-return 1"#;
-
-/// Remove the id from `room:pending-prunes`. Canonical home of the `ZREM`
-/// script previously inline in `ws::delete_store`.
-pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r#"return redis.call('ZREM', KEYS[1], ARGV[1])"#;
-
-/// Preview-sweep script: read the `playlist:room:{room}:previews` index,
-/// `DEL` each preview key and the index, and return the swept ids.
-/// Canonical home of `ws::delete_store::SWEEP_PREVIEWS_SCRIPT`.
-pub const SWEEP_PREVIEWS_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
-for _, id in ipairs(ids) do
-  redis.call("DEL", "playlist:preview:" .. id)
-end
-redis.call("DEL", KEYS[1])
-return ids"#;
-
-/// Media-sweep script: read the `media:local:room:{room}:ids` index, and
-/// for each id `DEL` its meta, its per-user owner entry, and its blocks
-/// (via `media:local:blocks:{id}`), then remove the index. Returns the
-/// swept media ids. Canonical home of
-/// `ws::delete_store::SWEEP_MEDIA_SCRIPT`.
-pub const SWEEP_MEDIA_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
-local owners = {}
-for _, id in ipairs(ids) do
-  local meta = redis.call("GET", "media:local:" .. id)
-  if meta then
-    local ok, obj = pcall(cjson.decode, meta)
-    if ok and obj and obj.ownerUserId then
-      owners["media:local:room:" .. ARGV[1] .. ":owner:" .. obj.ownerUserId] = true
-    end
-  end
-  redis.call("DEL", "media:local:" .. id)
-  local starts = redis.call("SMEMBERS", "media:local:blocks:" .. id)
-  for _, s in ipairs(starts) do
-    redis.call("DEL", "media:local:block:" .. id .. ":" .. s)
-  end
-  redis.call("DEL", "media:local:blocks:" .. id)
-end
-for okey, _ in pairs(owners) do
-  redis.call("DEL", okey)
-end
-redis.call("DEL", KEYS[1])
-return ids"#;
-
-/// Preview write script: `SET` the preview with `EX`, then `SADD` the
-/// room's preview index, in one atomic step so room deletion never needs a
-/// keyspace SCAN. Canonical home of
-/// `ws::playlist_preview::SAVE_PREVIEW_SCRIPT`.
-pub const SAVE_PREVIEW_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
-redis.call("SADD", KEYS[2], ARGV[3])
-return 1"#;
-
-/// Local-media meta write: `SET` the meta JSON, then `SADD` the id into the
-/// room's media index, in one atomic step. Canonical home of the
-/// `META_PUT_SCRIPT` previously inline in `media::local`.
-pub const LOCAL_META_PUT_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1])
-redis.call("SADD", KEYS[2], ARGV[2])
-return 1"#;
-
-/// Local-media owner write: `SADD` the media id into the per-user owner set
-/// and the room's media index, in one atomic step. Canonical home of the
-/// `OWNER_ADD_SCRIPT` previously inline in `media::local`.
-pub const LOCAL_OWNER_ADD_SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("SADD", KEYS[2], ARGV[1])
-return 1"#;
-
-/// Track one block start in `media:local:blocks:{id}`. Canonical home of
-/// the `SADD` script previously inline in `media::local::blocks`.
-pub const BLOCK_TRACK_SCRIPT: &str = SADD_SCRIPT;
-
-/// Single-key `SADD`: shared by [`Store::sadd_member`] and
-/// [`Store::block_index_add`].
-const SADD_SCRIPT: &str = r#"return redis.call('SADD', KEYS[1], ARGV[1])"#;
-
-/// Single-key `EXISTS`: shared by [`Store::key_exists`].
-const EXISTS_SCRIPT: &str = r#"return redis.call('EXISTS', KEYS[1])"#;
-
-/// Viewer capability write: `SET` the capability with `EX`, then `SADD`
-/// the user into the room's viewer-members index, so a room sweep never
-/// misses a stored key. Canonical home of the `viewer_put` script
-/// previously inline in `media::local::viewer_valkey`.
-pub const VIEWER_PUT_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
-redis.call("SADD", KEYS[2], ARGV[3])
-return 1"#;
-
-/// Viewer capability delete: `DEL` the capability and `SREM` the user from
-/// the room's viewer-members index. Canonical home of the `viewer_delete`
-/// script previously inline in `media::local::viewer_valkey`.
-pub const VIEWER_DELETE_SCRIPT: &str = r#"redis.call("DEL", KEYS[1])
-redis.call("SREM", KEYS[2], ARGV[1])
-return 1"#;
-
-/// Viewer room sweep: `DEL` every capability key named by the room's
-/// viewer-members index, then drop the index, without scanning the
-/// keyspace. Returns the swept member count. Canonical home of the
-/// `viewer_delete_room` script previously inline in
-/// `media::local::viewer_valkey`.
-pub const VIEWER_SWEEP_SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
-for _, u in ipairs(members) do
-  redis.call("DEL", "viewer:" .. ARGV[1] .. ":" .. u)
-end
-redis.call("DEL", KEYS[1])
-return #members"#;
-
-/// Viewer bind: atomic check-bind-refresh. A concurrent first use loses the
-/// bind instead of overwriting it. Returns `{1, bound}` on success,
-/// `{0, bound-or-empty}` on token/IP mismatch, `{-1, ""}` when the
-/// capability is missing or corrupt. Canonical home of the `viewer_bind`
-/// script previously inline in `media::local::viewer_valkey`.
-pub const VIEWER_BIND_SCRIPT: &str = r#"local cur = redis.call("GET", KEYS[1])
-if not cur then return {-1, ""} end
-local ok, cap = pcall(cjson.decode, cur)
-if not ok or type(cap) ~= "table" then return {-1, ""} end
-if cap.token_hash ~= ARGV[1] then return {0, cap.bound_ip or ""} end
-local bound = cap.bound_ip or ""
-if bound == "" then
-  cap.bound_ip = ARGV[2]
-  redis.call("SET", KEYS[1], cjson.encode(cap), "EX", ARGV[3])
-  return {1, ARGV[2]}
-end
-if bound ~= ARGV[2] then return {0, bound} end
-redis.call("EXPIRE", KEYS[1], ARGV[3])
-return {1, bound}"#;
-
-/// Session write script: atomically persist a session record and track it —
-/// claim the id (`SETEX` only when absent), then `SADD` the id into the
-/// owner's `user:{uid}:sessions` index and refresh that index's TTL, all in
-/// one Lua step. `ARGV[3]` is the session id, or empty when the record
-/// carries no uid (the index step is skipped but the key slot must still be
-/// filled). Canonical home of `api::auth::sessions::SESSION_WRITE_SCRIPT`.
-pub const SESSION_WRITE_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
-redis.call("SETEX", KEYS[1], ARGV[2], ARGV[1])
-if ARGV[3] ~= "" then
-  redis.call("SADD", KEYS[2], ARGV[3])
-  redis.call("EXPIRE", KEYS[2], ARGV[4])
-end
-return 1"#;
-
-/// Session save script: atomically overwrite a session record and track it
-/// (`SETEX`, then the same conditional index `SADD` + `EXPIRE` as
-/// [`SESSION_WRITE_SCRIPT`]). Canonical home of
-/// `api::auth::sessions::SESSION_SAVE_SCRIPT`.
-pub const SESSION_SAVE_SCRIPT: &str = r#"redis.call("SETEX", KEYS[1], ARGV[2], ARGV[1])
-if ARGV[3] ~= "" then
-  redis.call("SADD", KEYS[2], ARGV[3])
-  redis.call("EXPIRE", KEYS[2], ARGV[4])
-end
-return 1"#;
-
-/// Session delete script: atomically drop a session record and untrack it
-/// (`GET` the record, `DEL` it, parse the owner's uid out of the stored
-/// JSON, and `SREM` the id from `user:{uid}:sessions`). Returns the uid
-/// found, or empty when the record was absent or carries none. Canonical
-/// home of `api::auth::sessions::SESSION_DELETE_SCRIPT`.
-pub const SESSION_DELETE_SCRIPT: &str = r#"local cur = redis.call("GET", KEYS[1])
-redis.call("DEL", KEYS[1])
-local uid = ""
-if cur then
-  local ok, rec = pcall(cjson.decode, cur)
-  if ok and type(rec) == "table" and type(rec.data) == "table" and type(rec.data.uid) == "string" then
-    uid = rec.data.uid
-  end
-end
-if uid ~= "" then
-  redis.call("SREM", "user:" .. uid .. ":sessions", ARGV[1])
-end
-return uid"#;
+pub use super::scripts::{
+    BLOCK_TRACK_SCRIPT, CLAIM_SLUG_SCRIPT, INDEX_SREM_SCRIPT, LOCAL_META_PUT_SCRIPT,
+    LOCAL_OWNER_ADD_SCRIPT, PENDING_PRUNE_ZREM_SCRIPT, RELEASE_SLUG_SCRIPT, SAVE_PREVIEW_SCRIPT,
+    SESSION_DELETE_SCRIPT, SESSION_SAVE_SCRIPT, SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT,
+    SWEEP_PREVIEWS_SCRIPT, VIEWER_BIND_SCRIPT, VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT,
+    VIEWER_SWEEP_SCRIPT,
+};
+use super::scripts::{EXISTS_SCRIPT, SADD_SCRIPT, SET_CONTAINS_SCRIPT};
 
 impl Store {
     /// The stored secret hash for `user_id` in `room_id`'s identity map,
@@ -545,8 +343,7 @@ impl Store {
 
     /// `true` when `member` is in the SET at `key`.
     pub async fn set_contains(&self, key: &str, member: &str) -> Result<bool, super::StoreError> {
-        const SCRIPT: &str = r#"return redis.call('SISMEMBER', KEYS[1], ARGV[1])"#;
-        let n: i64 = self.eval(SCRIPT, &[key], &[member]).await?;
+        let n: i64 = self.eval(SET_CONTAINS_SCRIPT, &[key], &[member]).await?;
         Ok(n == 1)
     }
 }
