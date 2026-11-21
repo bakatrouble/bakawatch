@@ -64,10 +64,12 @@ fn err(status: StatusCode, code: &str) -> Response {
     problem_response(status, code, None)
 }
 
-/// `DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):
-/// a non-owner always gets 403 regardless of the confirm value.
-/// Anonymous owners authenticate with their browser-kept pair in the body.
+/// Delete a room.
+/// Auth (403) is checked before confirm (400): a non-owner always gets 403
+/// regardless of the confirm value. Anonymous owners authenticate with
+/// their browser-kept pair in the body.
 /// @route DELETE /api/rooms/{id}
+/// @tag Rooms
 /// @scope http
 /// @security sessionCookie
 /// @path-param id: String "Room slug"

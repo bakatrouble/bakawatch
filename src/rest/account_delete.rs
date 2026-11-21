@@ -26,8 +26,11 @@ fn err(status: StatusCode, code: &str, message: &str) -> Response {
     problem_response(status, code, Some(message))
 }
 
-/// Delete the account. `200 {ok:true}` on success.
+/// Delete your account.
+/// Refused while the user still owns rooms (the response lists them).
+/// `200 {ok:true}` on success.
 /// @route DELETE /api/account
+/// @tag Account
 /// @scope http
 /// @security sessionCookie
 /// @body optional $DeleteAccountRequest "Password or typed-name confirmation"

@@ -59,8 +59,10 @@ impl<S> MeState<S> {
     }
 }
 
-/// `GET /api/me`. Always `200` except for a backend failure (`500`).
+/// Read your identity and room rights.
+/// Always `200` except for a backend failure (`500`).
 /// @route GET /api/me
+/// @tag Account
 /// @scope http
 /// @security none
 /// @return 200: $MeResponse "Current user or anonymous rights"

@@ -21,8 +21,11 @@ fn invalid(code: &str, message: &str) -> Response {
     problem_response(StatusCode::BAD_REQUEST, code, Some(message))
 }
 
-/// Set or clear the display name. `200` with the stored value.
+/// Set or clear your display name.
+/// Stores the trimmed name (`null` clears back to the username).
+/// `200` with the stored value; `400` on invalid input.
 /// @route POST /api/account/display-name
+/// @tag Account
 /// @scope http
 /// @security sessionCookie
 /// @body $DisplayNameRequest "Display name to store"

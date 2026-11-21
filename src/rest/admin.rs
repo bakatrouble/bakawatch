@@ -105,8 +105,10 @@ async fn user_row<A: AdminBackend>(
     })
 }
 
-/// `GET /api/admin/users`: paginated admin-only user list.
+/// List users (admin only).
+/// Paginated over users sorted by lowercase username.
 /// @route GET /api/admin/users
+/// @tag Admin
 /// @scope http
 /// @security sessionCookie
 /// @query-param limit: u64 default=50 "Page size, clamped to 200"
@@ -144,9 +146,12 @@ where
     (StatusCode::OK, Json(json!(out))).into_response()
 }
 
-/// `PATCH /api/admin/users/{uid}`: set the site role and/or the disabled
-/// flag. Each actual change appends one `audit:admin` entry.
+/// Set a user's site role and/or disabled flag.
+/// Each applied change appends one `audit:admin` entry. Disabling revokes
+/// every session of the target; an empty body is a no-op returning the
+/// current row.
 /// @route PATCH /api/admin/users/{uid}
+/// @tag Admin
 /// @scope http
 /// @security sessionCookie
 /// @path-param uid: String "Target account uid"

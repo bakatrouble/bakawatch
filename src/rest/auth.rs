@@ -114,10 +114,12 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     }
 }
 
-/// `POST /api/auth/register`: validate, claim the name atomically, hash
-/// the password, create the session. `201` + user, `409` on a taken name
-/// (any case), `400` on bad input, `403` when local auth is off.
+/// Register a local account.
+/// Validates the name, claims it atomically, hashes the password, and
+/// creates the session. `201` with the user; `409` on a taken name
+/// (any case); `400` on bad input; `403` when local auth is off.
 /// @route POST /api/auth/register
+/// @tag Auth
 /// @scope http
 /// @security none
 /// @body $RegisterRequest "Username and password"
@@ -186,10 +188,12 @@ where
     }
 }
 
-/// `POST /api/auth/login`: throttle check first, then lookup + verify with
-/// a uniform `401` for unknown users and wrong passwords. Disabled
-/// accounts get `403`. Success creates the session.
+/// Log in with username and password.
+/// Throttle check first, then lookup + verify with a uniform `401` for
+/// unknown users and wrong passwords. Disabled accounts get `403`.
+/// Success creates the session.
 /// @route POST /api/auth/login
+/// @tag Auth
 /// @scope http
 /// @security none
 /// @body $LoginRequest "Username and password"
@@ -290,9 +294,11 @@ where
     )
 }
 
-/// `POST /api/auth/logout`: destroy the session (record removed from
-/// Valkey, cookie cleared). Always `200` while local auth is on.
+/// Log out.
+/// Destroys the session (record removed from Valkey, cookie cleared).
+/// Always `200` while local auth is on.
 /// @route POST /api/auth/logout
+/// @tag Auth
 /// @scope http
 /// @security none
 /// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Logged out"

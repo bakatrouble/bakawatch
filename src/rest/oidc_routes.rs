@@ -130,10 +130,12 @@ pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response
     (StatusCode::FOUND, headers, "").into_response()
 }
 
-/// `GET /api/auth/oidc/login`: discover, stash the pending login in the
-/// session, and redirect (302) to the IdP. `404` when OIDC is disabled,
-/// `502` when the IdP is unreachable, `500` when the session is unwritable.
+/// Start OIDC login.
+/// Discovers the provider, stashes the pending login in the session, and
+/// redirects (302) to the IdP. `404` when OIDC is disabled, `502` when the
+/// IdP is unreachable, `500` when the session is unwritable.
 /// @route GET /api/auth/oidc/login
+/// @tag Auth
 /// @scope http
 /// @security none
 /// @operation-id oidc_login
@@ -152,12 +154,13 @@ where
     begin_authorize(&state.config, &session).await
 }
 
-/// `GET /api/auth/oidc/callback`: validate `state`, exchange the code,
-/// verify the ID token (signature + `nonce`), then either attach the
-/// identity to the link target (when the session carries `link_for_uid`
-/// from `GET /api/auth/oidc/link`) or find-or-create the account, and
-/// create the session. `404` when OIDC is disabled.
+/// Finish OIDC login.
+/// Validates `state`, exchanges the code, and verifies the ID token
+/// (signature + `nonce`); then attaches the identity to the link target
+/// or finds-or-creates the account and creates the session. `404` when
+/// OIDC is disabled.
 /// @route GET /api/auth/oidc/callback
+/// @tag Auth
 /// @scope http
 /// @security none
 /// @operation-id oidc_callback

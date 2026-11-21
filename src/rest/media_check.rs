@@ -144,10 +144,12 @@ where
 /// that is not a usable URL.
 type CheckResponse = Response;
 
-/// `POST /api/media/check`: `{url}` in, verdict shape out. Malformed bodies
-/// are 400 with `invalid_url`/`invalid_json` problems; resolver failures are
-/// 200 with `playable: false` (SSRF denials included: a failure, not a 500).
+/// Probe a media URL for playability.
+/// `{url}` in, verdict shape out. Malformed bodies are 400 with
+/// `invalid_url`/`invalid_json` problems; resolver failures are 200 with
+/// `playable: false` (SSRF denials included: a failure, not a 500).
 /// @route POST /api/media/check
+/// @tag Media
 /// @scope http
 /// @security none
 /// @body $MediaCheckRequest "URL to check for playability"

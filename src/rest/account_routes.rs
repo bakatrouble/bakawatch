@@ -118,10 +118,12 @@ pub(crate) fn unauthenticated_response() -> Response {
     )
 }
 
-/// `POST /api/account/password`: add (OIDC-only) or change (local) the
-/// password. `204` on success; the current session survives, every other
-/// session of the user is deleted and untracked.
+/// Add or change your password.
+/// Adds one for OIDC-only accounts, changes it for local ones. `204` on
+/// success; the current session survives, every other session of the user
+/// is deleted and untracked.
 /// @route POST /api/account/password
+/// @tag Account
 /// @scope http
 /// @security sessionCookie
 /// @body $PasswordRequest "Current and new password"

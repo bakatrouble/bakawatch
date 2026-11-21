@@ -24,8 +24,10 @@ use crate::rest::schema::admin::{ADMIN_LIST_MAX_LIMIT, ListQuery};
 use crate::rest::schema::admin_rooms::AdminRoomRow;
 use crate::storage::{AccountRepo, AuditLog};
 
-/// `GET /api/admin/rooms`: paginated admin-only room list sorted by slug.
+/// List rooms (admin only).
+/// Paginated admin-only room list sorted by slug.
 /// @route GET /api/admin/rooms
+/// @tag Admin
 /// @scope http
 /// @security sessionCookie
 /// @query-param limit: u64 default=50 "Page size, clamped to 200"

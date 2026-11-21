@@ -89,9 +89,11 @@ fn playlist_response(text: String) -> Response {
         .expect("playlist status builds")
 }
 
-/// Master playlist: one variant per ABR rendition, else a single variant
-/// wrapping the parent file.
+/// Fetch the HLS master playlist.
+/// One variant per ABR rendition, else a single variant wrapping the
+/// parent file.
 /// @route GET /api/media/local/{id}/hls
+/// @tag Media
 /// @scope http
 /// @security none
 /// @path-param id: String "Local media id"
@@ -137,8 +139,10 @@ where
     playlist_response(text)
 }
 
-/// Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.
+/// Fetch an HLS variant playlist.
+/// VOD, fixed 6 s segments as byte ranges of the file.
 /// @route GET /api/media/local/{id}/hls/{variantId}
+/// @tag Media
 /// @scope http
 /// @security none
 /// @path-param id: String "Local media id"

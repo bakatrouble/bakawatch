@@ -317,12 +317,13 @@ pub async fn serve_local_range<S: LocalStore>(
     }
 }
 
-/// `GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over
-/// cached 256 KiB blocks (`private, max-age=15`). The query pair is required;
-/// the viewer id keys the per-viewer limit (missing answers 400 like the
-/// governor's own denial).
+/// Read a local file as capability-gated byte ranges.
+/// Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
+/// query pair is required; the viewer id keys the per-viewer limit
+/// (missing answers 400 like the governor's own denial).
 /// @route GET /api/media/local/{id}
 /// @route HEAD /api/media/local/{id}
+/// @tag Media
 /// @scope http
 /// @security none
 /// @path-param id: String "Local media id"

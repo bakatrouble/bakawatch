@@ -119,300 +119,502 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/ParticipantUpdate"
+    summary: Broadcast your presence state to the room.
+    description: "Heartbeat carry: time, paused, loading — staleness dims the viewer entry."
+    tags:
+    - name: presence
   send_seek_preview:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/SeekPreview"
+    summary: Broadcast a seek-bar probe while scrubbing.
+    description: Live position preview; cleared on release, never moves playback.
+    tags:
+    - name: presence
   send_viewer_media_preferences:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/ViewerMediaPreferences"
+    summary: Advertise viewer media preferences.
+    description: Quality and source choices the provider adapts to.
+    tags:
+    - name: presence
   send_local_media_chunk:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaChunk"
+    summary: Upload a local file chunk.
+    description: Binary chunk for a provider-held file, addressed by local media id.
+    tags:
+    - name: local-media
   send_local_media_ready:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaReady"
+    summary: Announce a local file is ready.
+    description: Carries name, size, and content type so others can queue it.
+    tags:
+    - name: local-media
   send_local_media_abr_publish:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/AbrPublish"
+    summary: Publish local ABR renditions.
+    description: One entry per variant with size and optional display name.
+    tags:
+    - name: local-media
   send_viewer_remint:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/ViewerRemint"
+    summary: Ask the provider to re-mint a viewer token.
+    description: Refreshes an expired capability without rejoining.
+    tags:
+    - name: local-media
   send_local_media_webrtc_signal:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaSignal"
+    summary: Exchange a WebRTC signal with a peer.
+    description: Offer, answer, or ICE candidate routed by target user.
+    tags:
+    - name: local-media
   send_playback_play:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackPlay"
+    summary: Resume playback.
+    description: Reanchors from the projected playhead; bumps generation.
+    tags:
+    - name: playback
   send_playback_pause:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackPause"
+    summary: Pause playback.
+    description: Reanchors from the projected playhead; bumps generation.
+    tags:
+    - name: playback
   send_playback_seek:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackSeek"
+    summary: Seek to a timestamp.
+    description: Clamped to the item duration; serverNowMs never moves backwards.
+    tags:
+    - name: playback
   send_playback_rate:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackRate"
+    summary: Set the playback rate.
+    description: Applies to the anchor; the projected playhead follows.
+    tags:
+    - name: playback
   send_playback_loop_video:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
+    summary: Set the video loop mode.
+    description: One of off, once, always.
+    tags:
+    - name: playback
   send_playback_loop_playlist:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackLoopPlaylist"
+    summary: Set the playlist loop mode.
+    description: One of off, once, always.
+    tags:
+    - name: playback
   send_playlist_add_url:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistAddUrl"
+    summary: Queue a URL.
+    description: Resolves and probes the target, then appends it to the playlist.
+    tags:
+    - name: playlist
   send_playlist_add_local:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistAddLocal"
+    summary: Queue a provider-held local file.
+    description: The file must have been announced with local-media:ready.
+    tags:
+    - name: playlist
   send_playlist_select:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistSelect"
+    summary: Jump the playlist to an item.
+    description: Reanchors playback at the item start.
+    tags:
+    - name: playlist
   send_playlist_advance:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistAdvance"
+    summary: Advance to the next item.
+    description: Honors the playlist loop mode when the end is reached.
+    tags:
+    - name: playlist
   send_playlist_reorder:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistReorder"
+    summary: Move an item within the playlist.
+    description: The current index tracks the move.
+    tags:
+    - name: playlist
   send_playlist_rename:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistRename"
+    summary: Rename a playlist item.
+    description: Display names from the room win over probed titles.
+    tags:
+    - name: playlist
   send_playlist_remove:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistRemove"
+    summary: Remove an item from the playlist.
+    description: Playing-item removal advances; the index re-bases.
+    tags:
+    - name: playlist
   send_playlist_retry:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistRetry"
+    summary: Retry a failed item.
+    description: Re-runs resolve and probe for an item stuck in error.
+    tags:
+    - name: playlist
   send_playlist_item_error:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistItemError"
+    summary: Report an item error.
+    description: Marks the item failed so it can be retried or skipped.
+    tags:
+    - name: playlist
   send_playlist_item_duration:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistItemDuration"
+    summary: Stamp an item's duration.
+    description: Known durations keep seeks and the progress bar exact.
+    tags:
+    - name: playlist
   send_playlist_item_title:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistItemTitle"
+    summary: Stamp an item's title.
+    description: Display names from the player override the probed fallback.
+    tags:
+    - name: playlist
   send_playlist_preview:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistPreview"
+    summary: Preview a URL without queueing it.
+    description: Runs resolve and probe, answers with playlist:preview:result.
+    tags:
+    - name: playlist
   send_playlist_import:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistImport"
+    summary: Import a playlist URL.
+    description: Expands it into items, answers with playlist:import:result.
+    tags:
+    - name: playlist
   send_room_join:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomJoin"
+    summary: Join a room.
+    description: |-
+      Authenticates as owner, member, or guest; answers with room:snapshot
+      or room:join:rejected.
+    tags:
+    - name: room
   send_room_delete:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomDelete"
+    summary: Delete a room over the socket.
+    description: Owner or admin only; fans out room:deleted before the room goes away.
+    tags:
+    - name: room
   send_room_password_set:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomPasswordSet"
+    summary: Set the room join password.
+    description: New joins must present it; joined viewers stay.
+    tags:
+    - name: room
   send_room_password_clear:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomPasswordClear"
+    summary: Clear the room join password.
+    description: The room becomes open; joined viewers stay.
+    tags:
+    - name: room
   send_room_default_role_set:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomDefaultRoleSet"
+    summary: Set the role newcomers join with.
+    description: Either guest or moderator.
+    tags:
+    - name: room
   send_room_youtube_iframe_set:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomYoutubeIframeSet"
+    summary: Toggle YouTube-iframe playback for the room.
+    description: Switches the player between native and iframe embedding.
+    tags:
+    - name: room
   send_room_display_name_set:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomDisplayNameSet"
+    summary: Set the room display name.
+    description: Shown in the room header and the owned-rooms list.
+    tags:
+    - name: room
   send_room_slug_set:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomSlugSet"
+    summary: Rename the room slug.
+    description: Viewers on the old slug stop resolving once it moves.
+    tags:
+    - name: room
   send_participant_role_update:
     action: send
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/ParticipantRoleUpdate"
+    summary: Change a participant's role.
+    description: Owner to moderator/guest; fans out the new role.
+    tags:
+    - name: room
   receive_room_snapshot:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomSnapshot"
+    summary: Receive the full room snapshot.
+    description: Sent on join and after every mutation; the client replaces its state.
+    tags:
+    - name: room
   receive_room_control:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomControl"
+    summary: Receive a room structure-change notice.
+    description: Emitted whenever the structural revision moves.
+    tags:
+    - name: room
   receive_room_deleted:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomDeleted"
+    summary: Receive the room-gone notice.
+    description: The room was deleted; the client leaves the socket.
+    tags:
+    - name: room
   receive_room_join_rejected:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomJoinRejected"
+    summary: Receive a join rejection.
+    description: Wrong password, unknown room, or a failed admission check.
+    tags:
+    - name: room
   receive_room_admission_changed:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/AdmissionChanged"
+    summary: Receive an admission change.
+    description: Password or default-role updates the join gate.
+    tags:
+    - name: room
   receive_session_capabilities:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/SessionCapabilities"
+    summary: Receive session capabilities.
+    description: Tells the client what this session may do (viewer token included).
+    tags:
+    - name: session
   receive_session_clock:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/SessionClock"
+    summary: Receive the session clock.
+    description: Server wall-clock anchor for presence staleness and heartbeat timing.
+    tags:
+    - name: session
   receive_presence_batch:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PresenceBatch"
+    summary: Receive the room presence batch.
+    description: One entry per participant; stale entries dim, missing ones drop.
+    tags:
+    - name: presence
   receive_room_error:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomError"
+    summary: Receive a room error.
+    description: A mutation the server refused; the client keeps its state.
+    tags:
+    - name: room
   receive_playlist_preview_result:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PreviewResult"
+    summary: Receive a URL probe result.
+    description: The verdict for an earlier playlist:preview, with item previews.
+    tags:
+    - name: playlist
   receive_playlist_import_result:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/ImportResult"
+    summary: Receive a playlist import result.
+    description: The items an earlier playlist:import expanded to, with per-entry issues.
+    tags:
+    - name: playlist
   receive_local_media_read:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaRead"
+    summary: Read a byte range of a provider-held file.
+    description: Answered with the requested chunk or an error.
+    tags:
+    - name: local-media
   receive_local_media_ready:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaReadyReply"
+    summary: Receive a local-file readiness reply.
+    description: Confirms the provider registered the announced file.
+    tags:
+    - name: local-media
   receive_local_media_webrtc_signal:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaSignalReceive"
+    summary: Receive a WebRTC signal.
+    description: Offer, answer, or ICE candidate from the peer.
+    tags:
+    - name: local-media
 components:
   messages:
     AbrPublish:

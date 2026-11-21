@@ -7,9 +7,12 @@
   "paths": {
     "/api/media/proxy/{token}": {
       "get": {
-        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the",
-        "description": "route constructors can live in their own module.",
+        "summary": "Fetch media bytes through a one-time proxy token.",
+        "description": "Mints nothing: the token was minted at join time. Serves upstream bytes\n(full body or rewritten HLS playlist), honoring range requests.\nCrate-visible so the route constructors can live in their own module.",
         "operationId": "proxy_handler_get_api_media_proxy_token",
+        "tags": [
+          "Media"
+        ],
         "parameters": [
           {
             "name": "token",
@@ -98,9 +101,12 @@
         }
       },
       "head": {
-        "summary": "Axum handler behind [`super::routes::router`]; crate-visible so the",
-        "description": "route constructors can live in their own module.",
+        "summary": "Fetch media bytes through a one-time proxy token.",
+        "description": "Mints nothing: the token was minted at join time. Serves upstream bytes\n(full body or rewritten HLS playlist), honoring range requests.\nCrate-visible so the route constructors can live in their own module.",
         "operationId": "proxy_handler_head_api_media_proxy_token",
+        "tags": [
+          "Media"
+        ],
         "parameters": [
           {
             "name": "token",
@@ -191,8 +197,12 @@
     },
     "/api/account": {
       "delete": {
-        "summary": "Delete the account. `200 {ok:true}` on success.",
+        "summary": "Delete your account.",
+        "description": "Refused while the user still owns rooms (the response lists them).\n`200 {ok:true}` on success.",
         "operationId": "delete_account",
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "sessionCookie": []
@@ -273,8 +283,12 @@
     },
     "/api/account/display-name": {
       "post": {
-        "summary": "Set or clear the display name. `200` with the stored value.",
+        "summary": "Set or clear your display name.",
+        "description": "Stores the trimmed name (`null` clears back to the username).\n`200` with the stored value; `400` on invalid input.",
         "operationId": "set_display_name",
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "sessionCookie": []
@@ -337,9 +351,12 @@
     },
     "/api/account/password": {
       "post": {
-        "summary": "`POST /api/account/password`: add (OIDC-only) or change (local) the",
-        "description": "password. `204` on success; the current session survives, every other\nsession of the user is deleted and untracked.",
+        "summary": "Add or change your password.",
+        "description": "Adds one for OIDC-only accounts, changes it for local ones. `204` on\nsuccess; the current session survives, every other session of the user\nis deleted and untracked.",
         "operationId": "change_password",
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "sessionCookie": []
@@ -405,8 +422,12 @@
     },
     "/api/admin/users": {
       "get": {
-        "summary": "`GET /api/admin/users`: paginated admin-only user list.",
+        "summary": "List users (admin only).",
+        "description": "Paginated over users sorted by lowercase username.",
         "operationId": "list_users",
+        "tags": [
+          "Admin"
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -487,9 +508,12 @@
     },
     "/api/admin/users/{uid}": {
       "patch": {
-        "summary": "`PATCH /api/admin/users/{uid}`: set the site role and/or the disabled",
-        "description": "flag. Each actual change appends one `audit:admin` entry.",
+        "summary": "Set a user's site role and/or disabled flag.",
+        "description": "Each applied change appends one `audit:admin` entry. Disabling revokes\nevery session of the target; an empty body is a no-op returning the\ncurrent row.",
         "operationId": "patch_user",
+        "tags": [
+          "Admin"
+        ],
         "parameters": [
           {
             "name": "uid",
@@ -583,8 +607,12 @@
     },
     "/api/admin/rooms": {
       "get": {
-        "summary": "`GET /api/admin/rooms`: paginated admin-only room list sorted by slug.",
+        "summary": "List rooms (admin only).",
+        "description": "Paginated admin-only room list sorted by slug.",
         "operationId": "list_rooms",
+        "tags": [
+          "Admin"
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -662,9 +690,12 @@
     },
     "/api/auth/register": {
       "post": {
-        "summary": "`POST /api/auth/register`: validate, claim the name atomically, hash",
-        "description": "the password, create the session. `201` + user, `409` on a taken name\n(any case), `400` on bad input, `403` when local auth is off.",
+        "summary": "Register a local account.",
+        "description": "Validates the name, claims it atomically, hashes the password, and\ncreates the session. `201` with the user; `409` on a taken name\n(any case); `400` on bad input; `403` when local auth is off.",
         "operationId": "register",
+        "tags": [
+          "Auth"
+        ],
         "security": [],
         "requestBody": {
           "content": {
@@ -733,9 +764,12 @@
     },
     "/api/auth/login": {
       "post": {
-        "summary": "`POST /api/auth/login`: throttle check first, then lookup + verify with",
-        "description": "a uniform `401` for unknown users and wrong passwords. Disabled\naccounts get `403`. Success creates the session.",
+        "summary": "Log in with username and password.",
+        "description": "Throttle check first, then lookup + verify with a uniform `401` for\nunknown users and wrong passwords. Disabled accounts get `403`.\nSuccess creates the session.",
         "operationId": "login",
+        "tags": [
+          "Auth"
+        ],
         "security": [],
         "requestBody": {
           "content": {
@@ -813,9 +847,12 @@
     },
     "/api/auth/logout": {
       "post": {
-        "summary": "`POST /api/auth/logout`: destroy the session (record removed from",
-        "description": "Valkey, cookie cleared). Always `200` while local auth is on.",
+        "summary": "Log out.",
+        "description": "Destroys the session (record removed from Valkey, cookie cleared).\nAlways `200` while local auth is on.",
         "operationId": "logout",
+        "tags": [
+          "Auth"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -861,9 +898,12 @@
     },
     "/api/health": {
       "get": {
-        "summary": "Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics",
-        "description": "block is included in both cases.",
+        "summary": "Liveness probe.",
+        "description": "`200` when the process is up and Valkey answers `PING`, `503` when\nValkey is down. The metrics block is included in both cases.",
         "operationId": "health",
+        "tags": [
+          "Health"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -891,8 +931,12 @@
     },
     "/api/ready": {
       "get": {
-        "summary": "Readiness handler: 503 while draining or when Valkey is down, else 200.",
+        "summary": "Readiness probe.",
+        "description": "`200` when ready to serve traffic, `503` while draining or when Valkey\nis down.",
         "operationId": "ready",
+        "tags": [
+          "Health"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -920,8 +964,12 @@
     },
     "/api/media/local": {
       "post": {
-        "summary": "Gone: the provider browser holds the file; the server takes no upload.",
+        "summary": "Local upload (always disabled).",
+        "description": "The provider browser holds the file; the server takes no upload.",
         "operationId": "local_upload_disabled",
+        "tags": [
+          "Media"
+        ],
         "security": [],
         "responses": {
           "410": {
@@ -939,9 +987,12 @@
     },
     "/api/media/local/{id}/hls": {
       "get": {
-        "summary": "Master playlist: one variant per ABR rendition, else a single variant",
-        "description": "wrapping the parent file.",
+        "summary": "Fetch the HLS master playlist.",
+        "description": "One variant per ABR rendition, else a single variant wrapping the\nparent file.",
         "operationId": "master_handler",
+        "tags": [
+          "Media"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1038,8 +1089,12 @@
     },
     "/api/media/local/{id}/hls/{variantId}": {
       "get": {
-        "summary": "Variant playlist: VOD, fixed 6 s segments as byte ranges of the file.",
+        "summary": "Fetch an HLS variant playlist.",
+        "description": "VOD, fixed 6 s segments as byte ranges of the file.",
         "operationId": "variant_handler",
+        "tags": [
+          "Media"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1145,9 +1200,12 @@
     },
     "/api/media/local/{id}": {
       "get": {
-        "summary": "`GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over",
-        "description": "cached 256 KiB blocks (`private, max-age=15`). The query pair is required;\nthe viewer id keys the per-viewer limit (missing answers 400 like the\ngovernor's own denial).",
+        "summary": "Read a local file as capability-gated byte ranges.",
+        "description": "Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`\nquery pair is required; the viewer id keys the per-viewer limit\n(missing answers 400 like the governor's own denial).",
         "operationId": "local_range_handler_get_api_media_local_id",
+        "tags": [
+          "Media"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1294,9 +1352,12 @@
         }
       },
       "head": {
-        "summary": "`GET`/`HEAD /api/media/local/{id}`: capability-gated range reads over",
-        "description": "cached 256 KiB blocks (`private, max-age=15`). The query pair is required;\nthe viewer id keys the per-viewer limit (missing answers 400 like the\ngovernor's own denial).",
+        "summary": "Read a local file as capability-gated byte ranges.",
+        "description": "Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`\nquery pair is required; the viewer id keys the per-viewer limit\n(missing answers 400 like the governor's own denial).",
         "operationId": "local_range_handler_head_api_media_local_id",
+        "tags": [
+          "Media"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1445,8 +1506,12 @@
     },
     "/api/me": {
       "get": {
-        "summary": "`GET /api/me`. Always `200` except for a backend failure (`500`).",
+        "summary": "Read your identity and room rights.",
+        "description": "Always `200` except for a backend failure (`500`).",
         "operationId": "me",
+        "tags": [
+          "Account"
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -1474,9 +1539,12 @@
     },
     "/api/media/check": {
       "post": {
-        "summary": "`POST /api/media/check`: `{url}` in, verdict shape out. Malformed bodies",
-        "description": "are 400 with `invalid_url`/`invalid_json` problems; resolver failures are\n200 with `playable: false` (SSRF denials included: a failure, not a 500).",
+        "summary": "Probe a media URL for playability.",
+        "description": "`{url}` in, verdict shape out. Malformed bodies are 400 with\n`invalid_url`/`invalid_json` problems; resolver failures are 200 with\n`playable: false` (SSRF denials included: a failure, not a 500).",
         "operationId": "check_handler",
+        "tags": [
+          "Media"
+        ],
         "security": [],
         "requestBody": {
           "content": {
@@ -1532,9 +1600,12 @@
     },
     "/api/me/rooms": {
       "get": {
-        "summary": "`GET /api/me/rooms`. `401` without a logged-in account, `500` on a",
-        "description": "backend failure, else `200` with the owned rooms newest-first.",
+        "summary": "List the rooms you own, newest first.",
+        "description": "`401` without a logged-in account, `500` on a backend failure, else\n`200` with the owned rooms.",
         "operationId": "list_my_rooms",
+        "tags": [
+          "Rooms"
+        ],
         "security": [
           {
             "sessionCookie": []
@@ -1576,9 +1647,12 @@
     },
     "/api/auth/oidc/link": {
       "get": {
-        "summary": "`GET /api/auth/oidc/link`: requires a session. Records the session",
-        "description": "user as the link target, then starts the same PKCE redirect as login.",
+        "summary": "Link an OIDC identity.",
+        "description": "Requires a session. Records the user as the link target, then starts\nthe same PKCE redirect as login.",
         "operationId": "oidc_link",
+        "tags": [
+          "Auth"
+        ],
         "security": [
           {
             "sessionCookie": []
@@ -1640,9 +1714,12 @@
         }
       },
       "delete": {
-        "summary": "`DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink",
-        "description": "would leave no login method, `404` when nothing is linked.",
+        "summary": "Unlink an OIDC identity.",
+        "description": "Requires a session. `400` when the unlink would leave no login method,\n`404` when nothing is linked.",
         "operationId": "oidc_unlink",
+        "tags": [
+          "Auth"
+        ],
         "parameters": [
           {
             "name": "provider",
@@ -1734,9 +1811,12 @@
     },
     "/api/auth/oidc/login": {
       "get": {
-        "summary": "`GET /api/auth/oidc/login`: discover, stash the pending login in the",
-        "description": "session, and redirect (302) to the IdP. `404` when OIDC is disabled,\n`502` when the IdP is unreachable, `500` when the session is unwritable.",
+        "summary": "Start OIDC login.",
+        "description": "Discovers the provider, stashes the pending login in the session, and\nredirects (302) to the IdP. `404` when OIDC is disabled, `502` when the\nIdP is unreachable, `500` when the session is unwritable.",
         "operationId": "oidc_login",
+        "tags": [
+          "Auth"
+        ],
         "security": [],
         "responses": {
           "302": {
@@ -1786,9 +1866,12 @@
     },
     "/api/auth/oidc/callback": {
       "get": {
-        "summary": "`GET /api/auth/oidc/callback`: validate `state`, exchange the code,",
-        "description": "verify the ID token (signature + `nonce`), then either attach the\nidentity to the link target (when the session carries `link_for_uid`\nfrom `GET /api/auth/oidc/link`) or find-or-create the account, and\ncreate the session. `404` when OIDC is disabled.",
+        "summary": "Finish OIDC login.",
+        "description": "Validates `state`, exchanges the code, and verifies the ID token\n(signature + `nonce`); then attaches the identity to the link target\nor finds-or-creates the account and creates the session. `404` when\nOIDC is disabled.",
         "operationId": "oidc_callback",
+        "tags": [
+          "Auth"
+        ],
         "parameters": [
           {
             "name": "code",
@@ -1905,9 +1988,12 @@
     },
     "/api/rooms/{id}": {
       "delete": {
-        "summary": "`DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):",
-        "description": "a non-owner always gets 403 regardless of the confirm value.\nAnonymous owners authenticate with their browser-kept pair in the body.",
+        "summary": "Delete a room.",
+        "description": "Auth (403) is checked before confirm (400): a non-owner always gets 403\nregardless of the confirm value. Anonymous owners authenticate with\ntheir browser-kept pair in the body.",
         "operationId": "delete_room_handler",
+        "tags": [
+          "Rooms"
+        ],
         "parameters": [
           {
             "name": "id",

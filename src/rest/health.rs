@@ -177,9 +177,11 @@ fn metrics_body(metrics: YtDlpMetrics) -> Value {
     })
 }
 
-/// Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics
-/// block is included in both cases.
+/// Liveness probe.
+/// `200` when the process is up and Valkey answers `PING`, `503` when
+/// Valkey is down. The metrics block is included in both cases.
 /// @route GET /api/health
+/// @tag Health
 /// @scope http
 /// @security none
 /// @return 200: { type: object } "Process is up and Valkey answers PING"
@@ -204,8 +206,11 @@ pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Value
     (status, Json(body))
 }
 
-/// Readiness handler: 503 while draining or when Valkey is down, else 200.
+/// Readiness probe.
+/// `200` when ready to serve traffic, `503` while draining or when Valkey
+/// is down.
 /// @route GET /api/ready
+/// @tag Health
 /// @scope http
 /// @security none
 /// @return 200: { type: object } "Ready to serve traffic"

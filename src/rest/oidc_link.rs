@@ -95,9 +95,11 @@ where
     }
 }
 
-/// `GET /api/auth/oidc/link`: requires a session. Records the session
-/// user as the link target, then starts the same PKCE redirect as login.
+/// Link an OIDC identity.
+/// Requires a session. Records the user as the link target, then starts
+/// the same PKCE redirect as login.
 /// @route GET /api/auth/oidc/link
+/// @tag Auth
 /// @scope http
 /// @security sessionCookie
 /// @operation-id oidc_link
@@ -125,9 +127,11 @@ where
     begin_authorize(&state.config, &session).await
 }
 
-/// `DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink
-/// would leave no login method, `404` when nothing is linked.
+/// Unlink an OIDC identity.
+/// Requires a session. `400` when the unlink would leave no login method,
+/// `404` when nothing is linked.
 /// @route DELETE /api/auth/oidc/link
+/// @tag Auth
 /// @scope http
 /// @security sessionCookie
 /// @operation-id oidc_unlink

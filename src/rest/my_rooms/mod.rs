@@ -61,9 +61,11 @@ impl<S> MyRoomsState<S> {
     }
 }
 
-/// `GET /api/me/rooms`. `401` without a logged-in account, `500` on a
-/// backend failure, else `200` with the owned rooms newest-first.
+/// List the rooms you own, newest first.
+/// `401` without a logged-in account, `500` on a backend failure, else
+/// `200` with the owned rooms.
 /// @route GET /api/me/rooms
+/// @tag Rooms
 /// @scope http
 /// @security sessionCookie
 /// @return 200: $MyRoomsResponse "Rooms owned by the logged-in account"

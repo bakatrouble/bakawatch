@@ -342,10 +342,13 @@ fn body_response(status: StatusCode, headers: HeaderMap, body: Option<Vec<u8>>) 
     }
 }
 
-/// Axum handler behind [`super::routes::router`]; crate-visible so the
-/// route constructors can live in their own module.
+/// Fetch media bytes through a one-time proxy token.
+/// Mints nothing: the token was minted at join time. Serves upstream bytes
+/// (full body or rewritten HLS playlist), honoring range requests.
+/// Crate-visible so the route constructors can live in their own module.
 /// @route GET /api/media/proxy/{token}
 /// @route HEAD /api/media/proxy/{token}
+/// @tag Media
 /// @scope http
 /// @security none
 /// @path-param token: String "Proxy token minted at join time"
