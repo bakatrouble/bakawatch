@@ -1,9 +1,10 @@
-//! The `rooms` table: one row per durable room (`room:{id}:state`).
+//! The `rooms` table: one row per durable room (SYNC-186).
 //!
-//! The slug is the primary key; the extracted columns serve the owner
-//! listing and the sweep lookup, while `state_json` carries the full
-//! room record (TEXT, never a JSON column type) so reads round-trip
-//! exactly like the Valkey JSON.
+//! The internal `id` is the primary key (immutable); `slug` carries a unique
+//! index for the public handle. No `state_json`, no `empty_since_ms`, no
+//! `updated_at`: live state (playlist, presence, empty age, action log)
+//! lives in Valkey under the internal id, and `created_at` is the only clock
+//! here.
 
 use sea_orm::entity::prelude::*;
 
@@ -11,16 +12,15 @@ use sea_orm::entity::prelude::*;
 #[sea_orm(table_name = "rooms")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
+    pub id: String,
+    #[sea_orm(unique)]
     pub slug: String,
     pub owner_id: String,
     /// `"user"` or `"anonymous"`.
     pub owner_kind: String,
     pub permanent: bool,
     pub display_name: Option<String>,
-    pub empty_since_ms: Option<i64>,
-    pub state_json: String,
     pub created_at: i64,
-    pub updated_at: i64,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

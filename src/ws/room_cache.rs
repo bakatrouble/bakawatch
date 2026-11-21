@@ -39,12 +39,12 @@ impl RoomCache {
     pub async fn insert_newer(&self, state: RoomState) -> bool {
         let mut map = self.states.write().await;
         if map
-            .get(&state.room_id)
+            .get(&state.id)
             .is_some_and(|old| old.revision >= state.revision)
         {
             return false;
         }
-        map.insert(state.room_id.clone(), state);
+        map.insert(state.id.clone(), state);
         true
     }
 

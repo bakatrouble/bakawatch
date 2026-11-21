@@ -134,13 +134,15 @@ impl AccountRepo for Store {
         let Some(row) = AccountStore::load_account(self, uid).await? else {
             return Ok(false);
         };
+        // SYNC-186: no owner index (`user:{uid}:rooms` removed); only the
+        // account rows, name, identities, OIDC reverse index, sessions, and
+        // the user index entry go away.
         const CLEANUP: &str = r#"local oidc = redis.call("SMEMBERS", KEYS[4])
 for _, m in ipairs(oidc) do redis.call("DEL", m) end
 redis.call("DEL", KEYS[2])
 redis.call("DEL", KEYS[3])
 redis.call("DEL", KEYS[4])
 redis.call("DEL", KEYS[5])
-redis.call("DEL", KEYS[7])
 redis.call("SREM", KEYS[6], ARGV[2])
 redis.call("DEL", KEYS[1])
 return 1"#;
@@ -149,7 +151,6 @@ return 1"#;
         let ids_key = keys::user_identities(uid);
         let oidc_key = keys::user_oidc_index(uid);
         let sessions_key = crate::auth::sessions::user_sessions_key(uid);
-        let rooms_key = keys::user_rooms(uid);
         let _: i64 = self
             .eval(
                 CLEANUP,
@@ -160,7 +161,6 @@ return 1"#;
                     oidc_key.as_str(),
                     sessions_key.as_str(),
                     keys::user_index(),
-                    rooms_key.as_str(),
                 ],
                 &[uid, uid],
             )

@@ -144,8 +144,8 @@ impl Store {
     /// warns but never fails the write.
     pub async fn put_room_state(&self, state: &RoomState) -> Result<(), RoomStoreError> {
         let json = serde_json::to_string(state)?;
-        self.set(&keys::room_state(&state.room_id), &json).await?;
-        Self::publish_best_effort(self, &state.room_id, state).await;
+        self.set(&keys::room_state(&state.id), &json).await?;
+        Self::publish_best_effort(self, &state.id, state).await;
         Ok(())
     }
 
@@ -320,8 +320,14 @@ mod tests {
         assert_eq!(keys::room_state("abc"), "room:abc:state");
         let state = create_room_state("abc", "u1", OwnerKind::User, 1);
         let json = serde_json::to_string(&state).expect("serialize");
+        // The persisted record holds no slug (SYNC-186: `slug` is skip).
+        assert!(!json.contains("\"roomId\""), "slug leaked");
+        assert!(!json.contains("\"slug\""), "slug leaked");
         let back: RoomState = serde_json::from_str(&json).expect("parse");
-        assert_eq!(back, state);
+        assert!(back.slug.is_empty(), "slug must not persist");
+        let mut expected = state.clone();
+        expected.slug = String::new();
+        assert_eq!(back, expected);
     }
 
     #[test]
@@ -330,7 +336,11 @@ mod tests {
         let payload = state_publish_payload(&state);
         let (revision, back) = decode_state_message(&payload).expect("decodes");
         assert_eq!(revision, state.revision);
-        assert_eq!(back.expect("inline state"), state);
+        let back = back.expect("inline state");
+        // The pub/sub payload carries the persisted record (no slug).
+        assert!(back.slug.is_empty(), "slug must not ride pub/sub");
+        assert_eq!(back.id, state.id);
+        assert_eq!(back.revision, state.revision);
     }
 
     #[test]

@@ -22,6 +22,7 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20261119_000001_init::Migration),
             Box::new(m20261120_000001_account_display_name::Migration),
+            Box::new(m20261121_000001_room_identity::Migration),
         ]
     }
 }
@@ -51,14 +52,18 @@ enum Identities {
 #[derive(DeriveIden)]
 enum Rooms {
     Table,
+    Id,
     Slug,
     OwnerId,
     OwnerKind,
     Permanent,
     DisplayName,
+    #[allow(dead_code)]
     EmptySinceMs,
+    #[allow(dead_code)]
     StateJson,
     CreatedAt,
+    #[allow(dead_code)]
     UpdatedAt,
 }
 
@@ -230,6 +235,71 @@ mod m20261120_000001_account_display_name {
                         .to_owned(),
                 )
                 .await?;
+            Ok(())
+        }
+    }
+}
+
+/// SYNC-186 room identity: the slug becomes a unique index, the immutable
+/// internal id becomes the primary key, and the live-state columns
+/// (`state_json`, `empty_since_ms`, `updated_at`) go away. No import of
+/// existing Valkey data: the old rows are dropped with the old table and the
+/// new table starts empty (fresh `room:index` members are internal ids).
+mod m20261121_000001_room_identity {
+    use super::*;
+
+    pub struct Migration;
+
+    impl MigrationName for Migration {
+        fn name(&self) -> &str {
+            "m20261121_000001_room_identity"
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl MigrationTrait for Migration {
+        async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+            manager
+                .drop_table(Table::drop().table(Rooms::Table).to_owned())
+                .await?;
+            manager
+                .create_table(
+                    Table::create()
+                        .table(Rooms::Table)
+                        .col(ColumnDef::new(Rooms::Id).string().not_null().primary_key())
+                        .col(ColumnDef::new(Rooms::Slug).string().not_null())
+                        .col(ColumnDef::new(Rooms::OwnerId).string().not_null())
+                        .col(ColumnDef::new(Rooms::OwnerKind).string().not_null())
+                        .col(ColumnDef::new(Rooms::Permanent).boolean().not_null())
+                        .col(ColumnDef::new(Rooms::DisplayName).string())
+                        .col(ColumnDef::new(Rooms::CreatedAt).big_integer().not_null())
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_index(
+                    Index::create()
+                        .table(Rooms::Table)
+                        .col(Rooms::Slug)
+                        .unique()
+                        .name("idx_rooms_slug")
+                        .to_owned(),
+                )
+                .await?;
+            manager
+                .create_index(
+                    Index::create()
+                        .table(Rooms::Table)
+                        .col(Rooms::OwnerId)
+                        .name("idx_rooms_owner")
+                        .to_owned(),
+                )
+                .await?;
+            Ok(())
+        }
+
+        async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
+            // Historical forward-only rebuild; downgrades are unsupported.
             Ok(())
         }
     }

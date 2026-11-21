@@ -2102,7 +2102,10 @@ components:
       properties:
         roomId:
           type: string
-          description: Room the snapshot belongs to.
+          description: Room the snapshot belongs to (public slug, SYNC-186).
+        id:
+          type: string
+          description: Immutable internal id alongside the public slug (SYNC-186).
         ownerId:
           type: string
           description: Persisted owner id.
@@ -2164,6 +2167,7 @@ components:
           description: Structure revision that moved.
       required:
       - roomId
+      - id
       - ownerId
       - playlist
       - currentIndex

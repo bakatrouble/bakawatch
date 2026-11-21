@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::actionlog::append_with_limit;
 use super::playback_decode::PlaybackCommand;
-use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
+use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState, public_slug};
 use crate::ws::schema::s2c::{RoomControlMessage, RoomControlPayload, RoomPlaybackPayload};
 
 /// Position cap (ms): one day. Larger is rejected.
@@ -345,7 +345,7 @@ pub fn apply_command(
 pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
     let message = RoomControlMessage {
         msg_type: "room:control".to_owned(),
-        room_id: state.room_id.clone(),
+        room_id: public_slug(state).to_owned(),
         payload: RoomControlPayload::Playback(RoomPlaybackPayload {
             generation: state.generation,
             playback: state.playback.clone(),

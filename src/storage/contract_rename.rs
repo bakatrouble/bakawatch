@@ -1,10 +1,12 @@
-//! Room-rename checks for the shared storage contract (SYNC-161): the
-//! upgrade moves the record to a free slug and marks it permanent; taken
-//! and unknown slugs refuse with nothing changed.
+//! Room-rename checks for the shared storage contract (SYNC-186): the
+//! upgrade moves the SQL slug index to a free slug and marks it permanent;
+//! taken and unknown slugs refuse with nothing changed. Valkey is not
+//! touched: the live record stays under its immutable id, so there is no
+//! cross-store reconciliation to test.
 
 use super::contract::fail;
 use super::{RoomRegistration, RoomRegistry};
-use crate::realtime::state::OwnerKind;
+use crate::realtime::state::{OwnerKind, public_slug};
 
 /// Rename section of [`super::contract::run_storage_contract`]: `uid`
 /// owns the fixtures, `other` holds the taken slug.
@@ -13,17 +15,20 @@ where
     R: RoomRegistry,
     <R as RoomRegistry>::Error: std::fmt::Debug,
 {
-    // --- Rename (SYNC-161): move to a new slug, mark permanent. ---
-    repo.register_room(RoomRegistration {
-        slug: "rename-src",
-        owner_id: uid,
-        owner_kind: OwnerKind::User,
-        permanent: false,
-        display_name: Some("Src"),
-        now_ms: 1_700_000_000_010,
-    })
-    .await
-    .map_err(|e| fail("rename_register", format!("{e:?}")))?;
+    // --- Rename (SYNC-186): move the slug index, mark permanent. ---
+    let src_state = repo
+        .register_room(RoomRegistration {
+            slug: "rename-src",
+            owner_id: uid,
+            owner_kind: OwnerKind::User,
+            permanent: false,
+            display_name: Some("Src"),
+            now_ms: 1_700_000_000_010,
+        })
+        .await
+        .map_err(|e| fail("rename_register", format!("{e:?}")))?
+        .ok_or_else(|| fail("rename_register", "src claim must win"))?;
+    let src_id = src_state.id.clone();
     repo.register_room(RoomRegistration {
         slug: "rename-taken",
         owner_id: other,
@@ -53,7 +58,7 @@ where
         .await
         .map_err(|e| fail("rename_taken", format!("{e:?}")))?
         .ok_or_else(|| fail("rename_taken", "refused rename must keep the source"))?;
-    if src.room_id != "rename-src" || src.permanent {
+    if public_slug(&src) != "rename-src" || src.id != src_id {
         return Err(fail(
             "rename_taken",
             "refused rename must not touch the source",
@@ -73,25 +78,15 @@ where
             ));
         }
     }
-    // The upgrade moves the record, marks it permanent, and frees the old
-    // slug: the old name misses, the new one reads back, and the owner
-    // list follows the move.
+    // The upgrade moves the slug index and marks it permanent; the old slug
+    // misses, the new one reads back with the same internal id, and the
+    // owner list follows the move. Valkey keys are not moved.
     match repo
         .rename_room("rename-src", "rename-dst", 1_700_000_000_014)
         .await
         .map_err(|e| fail("rename", format!("{e:?}")))?
     {
-        crate::storage::RenameOutcome::Renamed(state) => {
-            if state.room_id != "rename-dst" || !state.permanent {
-                return Err(fail(
-                    "rename",
-                    "moved record must carry the new id permanently",
-                ));
-            }
-            if state.owner_id != uid || state.display_name.as_deref() != Some("Src") {
-                return Err(fail("rename", "move must keep owner and name"));
-            }
-        }
+        crate::storage::RenameOutcome::Renamed => {}
         other => return Err(fail("rename", format!("expected Renamed, got {other:?}"))),
     }
     if repo
@@ -107,15 +102,21 @@ where
         .await
         .map_err(|e| fail("rename", format!("{e:?}")))?
         .ok_or_else(|| fail("rename", "new slug missing"))?;
+    if dst.id != src_id {
+        return Err(fail("rename", "moved room must keep its internal id"));
+    }
     if !dst.permanent {
         return Err(fail("rename", "upgraded room must be permanent"));
+    }
+    if dst.owner_id != uid || dst.display_name.as_deref() != Some("Src") {
+        return Err(fail("rename", "move must keep owner and name"));
     }
     let mut owned: Vec<String> = repo
         .list_owned_rooms(uid)
         .await
         .map_err(|e| fail("rename", format!("{e:?}")))?
         .into_iter()
-        .map(|s| s.room_id)
+        .map(|s| public_slug(&s).to_owned())
         .collect();
     owned.sort();
     if owned != ["contract-room", "contract-temp-old", "rename-dst"] {
