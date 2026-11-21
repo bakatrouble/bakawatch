@@ -100,11 +100,9 @@ where
             can_choose_slug: false,
         },
     };
-    (
-        StatusCode::OK,
-        Json(serde_json::to_value(body).expect("MeResponse is JSON-serializable")),
-    )
-        .into_response()
+    // `Json` serializes on the way out: a serialization failure becomes
+    // axum's 500 (never a panic), so no `expect` is needed here.
+    (StatusCode::OK, Json(body)).into_response()
 }
 
 /// `500 internal_error`: the account or identity read failed.

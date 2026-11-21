@@ -51,13 +51,18 @@ impl RoomCache {
     /// Live subscriber count (tests).
     #[cfg(test)]
     pub(crate) fn sub_count(&self) -> usize {
-        self.subs.lock().expect("sub guard").len()
+        self.subs.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 
     /// Spawn the room's subscriber unless one runs: fake bus or live Valkey,
     /// same resync-then-listen semantics. Stops on shutdown or eviction.
     pub fn ensure_subscriber(&self, room_id: &str, state: &WsState) {
-        if self.subs.lock().expect("sub guard").contains_key(room_id) {
+        if self
+            .subs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(room_id)
+        {
             return;
         }
         let room = room_id.to_owned();
@@ -80,13 +85,18 @@ impl RoomCache {
         };
         self.subs
             .lock()
-            .expect("sub guard")
+            .unwrap_or_else(|e| e.into_inner())
             .insert(room_id.to_owned(), handle.abort_handle());
     }
 
     /// Abort the room's subscriber and drop its cached state.
     pub async fn evict(&self, room_id: &str) {
-        if let Some(handle) = self.subs.lock().expect("sub guard").remove(room_id) {
+        if let Some(handle) = self
+            .subs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(room_id)
+        {
             handle.abort();
         }
         self.states.write().await.remove(room_id);

@@ -13,6 +13,7 @@
 //! forwards only its own rooms' events.
 
 mod backend;
+mod fanout;
 mod heartbeat;
 mod inbound;
 mod queue;
@@ -23,6 +24,8 @@ pub(crate) mod signal;
 mod ticker;
 mod transport;
 
+#[cfg(test)]
+mod default_config_tests;
 #[cfg(test)]
 mod presence_media_tests;
 
@@ -55,119 +58,7 @@ use crate::media::local::relay::{PendingChunks, ProviderTable};
 use crate::realtime::dispatch::router::Router as DispatchRouter;
 use crate::storage::valkey::Store;
 
-/// Capacity of the in-process fan-out broadcast channel.
-pub const FANOUT_CAPACITY: usize = 1024;
-
-/// Server-to-client event carried on the in-process fan-out channel.
-///
-/// `room_id` scopes delivery: the transport forwards an event to a socket
-/// only when the socket joined that room. `None` broadcasts to every socket
-/// (used by tests and floods; room traffic always sets the room).
-/// `target_user_id` narrows delivery further to one user's sockets
-/// (L02 P2P signaling): non-target sockets skip the event server-side.
-#[derive(Clone, Debug)]
-pub struct FanoutEvent {
-    /// Target room, or `None` for every socket.
-    pub room_id: Option<String>,
-    /// Target user, or `None` for every socket in the room.
-    pub target_user_id: Option<String>,
-    /// The S2C JSON payload.
-    pub value: serde_json::Value,
-}
-
-impl FanoutEvent {
-    /// An event for every socket.
-    #[must_use]
-    pub fn broadcast(value: serde_json::Value) -> Self {
-        Self {
-            room_id: None,
-            target_user_id: None,
-            value,
-        }
-    }
-
-    /// An event for the members of `room_id` only.
-    #[must_use]
-    pub fn room(room_id: &str, value: serde_json::Value) -> Self {
-        Self {
-            room_id: Some(room_id.to_owned()),
-            target_user_id: None,
-            value,
-        }
-    }
-
-    /// An event for one user's sockets in `room_id` only (L02 signaling).
-    /// Sockets of other users skip it server-side; it never reaches them.
-    #[must_use]
-    pub fn room_target(room_id: &str, user_id: &str, value: serde_json::Value) -> Self {
-        Self {
-            room_id: Some(room_id.to_owned()),
-            target_user_id: Some(user_id.to_owned()),
-            value,
-        }
-    }
-
-    /// Whether this event reaches a socket that joined `rooms` as `user_id`.
-    /// Room events reach members only; targeted events reach the target user
-    /// only. The transport filters with this predicate.
-    #[must_use]
-    pub fn delivers_to(
-        &self,
-        rooms: &std::collections::HashSet<String>,
-        user_id: Option<&str>,
-    ) -> bool {
-        if self
-            .room_id
-            .as_ref()
-            .is_some_and(|room| !rooms.contains(room))
-        {
-            return false;
-        }
-        if self
-            .target_user_id
-            .as_deref()
-            .is_some_and(|target| Some(target) != user_id)
-        {
-            return false;
-        }
-        true
-    }
-}
-
-/// In-process fan-out: a thin wrapper around a `broadcast` sender.
-///
-/// Valkey pub/sub is explicitly not used (PLAN §8); fan-out stays in-process.
-#[derive(Clone, Debug)]
-pub struct Fanout {
-    tx: broadcast::Sender<FanoutEvent>,
-}
-
-impl Fanout {
-    /// Create a fan-out channel holding up to `capacity` pending events.
-    pub fn new(capacity: usize) -> Self {
-        Self {
-            tx: broadcast::channel(capacity.max(1)).0,
-        }
-    }
-
-    /// Publish an event. Returns the number of live receivers.
-    /// Messages are never blocked on: with no receivers the event is dropped.
-    pub fn publish(&self, event: FanoutEvent) -> usize {
-        self.tx.send(event).unwrap_or(0)
-    }
-
-    /// Subscribe a socket to server-to-client events.
-    pub fn subscribe(&self) -> broadcast::Receiver<FanoutEvent> {
-        self.tx.subscribe()
-    }
-
-    /// Number of live subscribers. Tests use this to wait until a socket
-    /// has subscribed before publishing, so no event is dropped by a
-    /// publish-before-subscribe race.
-    pub fn receiver_count(&self) -> usize {
-        self.tx.receiver_count()
-    }
-}
+pub use fanout::{FANOUT_CAPACITY, Fanout, FanoutEvent};
 
 /// Shared WebSocket state: fan-out plus the drain signal.
 ///
@@ -200,11 +91,46 @@ pub struct WsState {
 /// Minimal serve config for tests: anonymous creation allowed, Valkey URL
 /// present so validation would pass. Production always overrides this with
 /// the real config via [`WsState::with_serve_config`].
+///
+/// Built as a literal (not `clap::Parser::try_parse_from`): parsing fixed
+/// argv is infallible in practice but `try_parse_from` is typed fallible,
+/// and there is no `Default` to fall back to. The literal pins every clap
+/// default from [`ServeConfig`]; [`default_serve_config_matches_clap`]
+/// fails the build's test suite if the two drift apart.
 fn default_serve_config() -> ServeConfig {
-    use clap::Parser as _;
-    crate::config::Cli::try_parse_from(["bakasync", "--valkey-url", "redis://127.0.0.1:6379"])
-        .expect("default serve config parses")
-        .serve
+    ServeConfig {
+        port: 3000,
+        valkey_url: Some("redis://127.0.0.1:6379".to_owned()),
+        database_url: "sqlite://data/bakasync.db".to_owned(),
+        public_domain: None,
+        embed_frame_ancestors: None,
+        ytdlp_bin: "yt-dlp".to_owned(),
+        ytdlp_max_concurrent: 2,
+        ytdlp_timeout_ms: 30_000,
+        valkey_op_timeout_ms: 2000,
+        temp_room_sweep_interval_secs: 600,
+        youtube_caption_enrich: false,
+        youtube_iframe_default: false,
+        room_participants_limit: 100,
+        room_playlist_limit: 50,
+        room_action_log_limit: 500,
+        playlist_import_max_items: 50,
+        password_min_length: 12,
+        proxy_allow_private_hosts: Vec::new(),
+        http_proxy: None,
+        https_proxy: None,
+        no_proxy: None,
+        oidc_issuer: None,
+        oidc_client_id: None,
+        oidc_client_secret: None,
+        oidc_redirect_url: None,
+        local_auth_enabled: true,
+        allow_anonymous: true,
+        otel_exporter_otlp_endpoint: None,
+        otel_service_name: "bakasync".to_owned(),
+        uptrace_dsn: None,
+        log_filter: "info".to_owned(),
+    }
 }
 
 impl WsState {

@@ -265,19 +265,19 @@ mod tests {
         let mut rooms = Fake::default();
         rooms.identities.insert(
             ("room-1".to_owned(), "owner-1".to_owned()),
-            hash_secret("s-owner"),
+            hash_secret("s-owner").unwrap(),
         );
         rooms.identities.insert(
             ("room-1".to_owned(), "mod-1".to_owned()),
-            hash_secret("s-mod"),
+            hash_secret("s-mod").unwrap(),
         );
         rooms.identities.insert(
             ("room-1".to_owned(), "guest-1".to_owned()),
-            hash_secret("s-guest"),
+            hash_secret("s-guest").unwrap(),
         );
         rooms.identities.insert(
             ("room-1".to_owned(), "stranger".to_owned()),
-            hash_secret("s-stranger"),
+            hash_secret("s-stranger").unwrap(),
         );
         rooms.states.insert("room-1".to_owned(), state);
         (rooms, Accounts)

@@ -1,8 +1,27 @@
+// Unit tests for the binary target may unwrap/expect freely (see
+// `Cargo.toml [lints]`); the served code still denies panicking helpers.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::dbg_macro,
+        clippy::todo,
+        clippy::unimplemented
+    )
+)]
+
 use std::net::SocketAddr;
 
 use clap::Parser;
 
 use bakasync::config::{AdminCommand, Cli, Commands, ServeConfig};
+
+mod admin_create;
+mod shutdown;
+
+use admin_create::run_admin_create;
+use shutdown::wait_for_shutdown_signal;
 
 #[tokio::main]
 async fn main() {
@@ -24,84 +43,6 @@ async fn main() {
         Some(Commands::Serve(cfg)) => run_serve(*cfg).await,
         // No subcommand means `serve`.
         None => run_serve(serve).await,
-    }
-}
-
-/// `admin create`: promote an existing account to site admin, or create
-/// one. Exit 0 on success, 1 on config/store errors, 2 on usage errors.
-/// Prints one result line; the password never appears in output.
-async fn run_admin_create(username: String, serve: ServeConfig) {
-    use std::io::IsTerminal as _;
-
-    use bakasync::auth::local::validate_username;
-    use bakasync::cli::admin::{
-        AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin,
-    };
-
-    // Usage is checked before touching config or the store.
-    if let Err(err) = validate_username(&username) {
-        eprintln!("admin create: invalid username: {err}");
-        std::process::exit(2);
-    }
-    let url = serve
-        .valkey_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| {
-            eprintln!("admin create: VALKEY_URL is required");
-            std::process::exit(1);
-        });
-    // `Store::connect` re-checks the scheme; a bad URL is a config error.
-    let store = match bakasync::storage::valkey::Store::connect_with_timeout(
-        url,
-        std::time::Duration::from_millis(serve.valkey_op_timeout_ms),
-    )
-    .await
-    {
-        Ok(store) => store,
-        Err(err) => {
-            eprintln!("admin create: valkey connect failed: {err}");
-            std::process::exit(1);
-        }
-    };
-    // Accounts live in the SQL metadata backend (SYNC-163 SQLite,
-    // SYNC-165 Postgres); the CLI writes the same metadata backend the
-    // server reads.
-    let meta = bakasync::storage::sql::SqlStore::connect(&serve.database_url_resolved(), store)
-        .await
-        .unwrap_or_else(|err| {
-            eprintln!("admin create: metadata database unavailable: {err}");
-            std::process::exit(1)
-        });
-
-    struct StdinLine;
-    impl bakasync::cli::admin::PasswordReader for StdinLine {
-        fn read_password(&self) -> Result<String, bakasync::cli::admin::AdminError> {
-            read_password_stdin()
-        }
-    }
-
-    // A non-terminal stdin means piped input for automation: one password
-    // line, no second prompt. A terminal gets the no-echo double prompt.
-    let outcome = if std::io::stdin().is_terminal() {
-        ensure_admin(
-            &meta,
-            &TerminalTwicePrompt,
-            &username,
-            serve.password_min_length,
-        )
-        .await
-    } else {
-        ensure_admin(&meta, &StdinLine, &username, serve.password_min_length).await
-    };
-    match outcome {
-        Ok(AdminOutcome::Promoted) => println!("admin {username}: promoted to admin"),
-        Ok(AdminOutcome::Created) => println!("admin {username}: created as admin"),
-        Err(err) => {
-            eprintln!("admin create: {}", err.message());
-            std::process::exit(err.exit_code());
-        }
     }
 }
 
@@ -351,63 +292,26 @@ async fn run_serve(mut config: ServeConfig) {
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     tracing::info!(%addr, "listening");
 
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .expect("bind listener");
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            tracing::error!(%err, %addr, "failed to bind listener");
+            std::process::exit(1);
+        }
+    };
     // `into_make_service_with_connect_info` feeds the peer address to the
     // rate-limit extractors and to the local-file IP bind (fail-closed when
     // absent, so production must provide it).
     let svc = app.into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, svc)
+    if let Err(err) = axum::serve(listener, svc)
         .with_graceful_shutdown(async move {
             wait_for_shutdown_signal().await;
             // Drain-aware: every socket closes with a close frame (PLAN §2.2).
             ws_state.drain();
         })
         .await
-        .expect("serve");
-}
-
-/// First of Ctrl-C (always) or SIGTERM (unix): the container stop signal.
-/// SIGTERM arrives without a terminal, so a Ctrl-C-only listener would hang
-/// past the orchestrator's kill grace period and die uncleanly.
-async fn wait_for_shutdown_signal() {
-    #[cfg(unix)]
     {
-        use tokio::signal::unix::{SignalKind, signal};
-        let mut terminate = signal(SignalKind::terminate()).expect("SIGTERM handler installs");
-        tokio::select! {
-            _ = terminate.recv() => {},
-            _ = tokio::signal::ctrl_c() => {},
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::wait_for_shutdown_signal;
-
-    /// SIGTERM to this process resolves the shutdown future (manual path:
-    /// `kill -TERM <pid>` against a running server, then sockets drain).
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn sigterm_resolves_shutdown_signal() {
-        let waiter = tokio::spawn(wait_for_shutdown_signal());
-        // Let the spawned future install its signal handlers first: an
-        // earlier SIGTERM would hit the default disposition and kill us.
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        let status = std::process::Command::new("kill")
-            .args(["-TERM", &std::process::id().to_string()])
-            .status()
-            .expect("kill runs");
-        assert!(status.success(), "SIGTERM delivery failed");
-        tokio::time::timeout(std::time::Duration::from_secs(5), waiter)
-            .await
-            .expect("SIGTERM must resolve the shutdown future")
-            .expect("waiter joins");
+        tracing::error!(%err, "server error");
+        std::process::exit(1);
     }
 }

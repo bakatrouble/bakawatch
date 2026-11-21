@@ -1,6 +1,16 @@
 //! WS transport integration tests (T08): upgrade, heartbeat clock,
 //! queue cap, requestId dedupe, and drain — all against an ephemeral port.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::{net::SocketAddr, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};

@@ -157,6 +157,10 @@ pub enum FindOrCreateError<E> {
     Store(E),
     /// Names stayed taken after retries (practically unreachable).
     UsernameExhausted,
+    /// The store acknowledged a write but the row did not read back
+    /// (failover or eviction between claim and read). Fail-closed like a
+    /// store error; distinct so operators can tell it apart.
+    RowMissing,
 }
 
 /// Find the account linked to `(provider, sub)` or create it: derive the
@@ -216,7 +220,7 @@ where
                     .load_account(&uid)
                     .await
                     .map_err(FindOrCreateError::Store)?
-                    .expect("claimed OIDC row reads back");
+                    .ok_or(FindOrCreateError::RowMissing)?;
                 return Ok(FindOrCreateOutcome::Created { account });
             }
             ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => continue,
@@ -225,12 +229,12 @@ where
                     .lookup_identity(OIDC_PROVIDER, sub)
                     .await
                     .map_err(FindOrCreateError::Store)?
-                    .expect("raced OIDC link reads back");
+                    .ok_or(FindOrCreateError::RowMissing)?;
                 let account = store
                     .load_account(&uid)
                     .await
                     .map_err(FindOrCreateError::Store)?
-                    .expect("raced OIDC row reads back");
+                    .ok_or(FindOrCreateError::RowMissing)?;
                 return Ok(FindOrCreateOutcome::Found { account });
             }
         }

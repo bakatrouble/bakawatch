@@ -9,6 +9,7 @@ pub mod admin_store;
 pub mod auth;
 pub mod health;
 pub mod local;
+pub mod local_gate;
 pub mod local_hls;
 pub mod local_range;
 pub mod me;

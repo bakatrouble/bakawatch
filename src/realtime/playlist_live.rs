@@ -74,10 +74,15 @@ pub fn apply_sync_op(
             match advance(state, &msg.item_id, msg.reason, ctx, can_mutate)? {
                 AdvanceOutcome::Noop => Ok(SyncOutcome::Done),
                 AdvanceOutcome::Advanced { index } => {
-                    let item = state
-                        .playlist
-                        .get(index)
-                        .expect("advance leaves a current item");
+                    // `advance` returns `Advanced` only when `current_index + 1
+                    // < len` held before removing the current item, so `index
+                    // == current_index` is still in bounds afterwards. The
+                    // fallback is dead by that proof; it reports `Done` (the
+                    // advance already happened) instead of panicking.
+                    let Some(item) = state.playlist.get(index) else {
+                        debug_assert!(false, "advance left no current item");
+                        return Ok(SyncOutcome::Done);
+                    };
                     // Imported items sit at `resolving` until first play:
                     // resolve once, like add/retry. Local files carry no
                     // source URL (the provider publishes
@@ -125,7 +130,10 @@ pub(crate) async fn run_resolver(
     name: Option<&str>,
 ) -> Result<ResolvedMedia, ResolveFailure> {
     let dns = SystemDns;
-    let cors = CorsProbe::new(ReqwestTransport::with_upstream(serve));
+    let cors = CorsProbe::new(
+        ReqwestTransport::with_upstream(serve)
+            .map_err(|e| ResolveFailure::MetadataFailed(format!("resolver unavailable: {e}")))?,
+    );
     match YtDlp::build(&YtDlpConfig::from_serve(serve)).await {
         Ok(extractor) => {
             resolve_media_source(ResolveInput {

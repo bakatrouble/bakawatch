@@ -2,6 +2,16 @@
 //! only, unknown targets nack, oversized SDP nacks, the WS bucket denies
 //! after its burst, and nothing is stored. Real sockets, fake backend.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::{net::SocketAddr, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};

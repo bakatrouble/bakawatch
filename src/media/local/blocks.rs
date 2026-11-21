@@ -116,19 +116,19 @@ impl MemoryBlockCache {
     /// Cache hits so far.
     #[must_use]
     pub fn hits(&self) -> u64 {
-        self.inner.lock().expect("block cache lock").hits
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).hits
     }
 
     /// Cache misses so far.
     #[must_use]
     pub fn misses(&self) -> u64 {
-        self.inner.lock().expect("block cache lock").misses
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).misses
     }
 
     /// Tracked starts for a media id (the `blocks:{id}` set equivalent).
     #[must_use]
     pub fn indexed(&self, media_id: &str) -> Vec<u64> {
-        let inner = self.inner.lock().expect("block cache lock");
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let mut starts: Vec<u64> = inner
             .index
             .iter()
@@ -142,7 +142,7 @@ impl MemoryBlockCache {
 
 impl BlockCache for MemoryBlockCache {
     async fn block_get(&self, media_id: &str, start: u64) -> Result<Option<Vec<u8>>, BlockError> {
-        let mut inner = self.inner.lock().expect("block cache lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let hit = inner.blocks.get(&(media_id.to_owned(), start)).cloned();
         if hit.is_some() {
             inner.hits += 1;
@@ -153,7 +153,7 @@ impl BlockCache for MemoryBlockCache {
     }
 
     async fn block_put(&self, media_id: &str, start: u64, bytes: &[u8]) -> Result<(), BlockError> {
-        let mut inner = self.inner.lock().expect("block cache lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner
             .blocks
             .insert((media_id.to_owned(), start), bytes.to_vec());

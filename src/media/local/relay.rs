@@ -56,12 +56,12 @@ impl PendingChunks {
         let mut id = String::with_capacity(32);
         for byte in bytes {
             use std::fmt::Write as _;
-            write!(id, "{byte:02x}").expect("writing to a String never fails");
+            let _ = write!(id, "{byte:02x}");
         }
         let (tx, rx) = oneshot::channel();
         self.inner
             .lock()
-            .expect("pending chunks lock")
+            .unwrap_or_else(|e| e.into_inner())
             .insert(id.clone(), tx);
         (id, rx)
     }
@@ -72,7 +72,7 @@ impl PendingChunks {
         let sender = self
             .inner
             .lock()
-            .expect("pending chunks lock")
+            .unwrap_or_else(|e| e.into_inner())
             .remove(request_id);
         sender.is_some_and(|tx| tx.send(result).is_ok())
     }
@@ -81,14 +81,14 @@ impl PendingChunks {
     pub fn cancel(&self, request_id: &str) {
         self.inner
             .lock()
-            .expect("pending chunks lock")
+            .unwrap_or_else(|e| e.into_inner())
             .remove(request_id);
     }
 
     /// In-flight request count. Tests use this to prove no request leaks.
     #[must_use]
     pub fn pending_count(&self) -> usize {
-        self.inner.lock().expect("pending chunks lock").len()
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 }
 
@@ -110,7 +110,7 @@ impl ProviderTable {
     pub fn mark_ready(&self, room_id: &str, media_id: &str, owner_user_id: &str, socket: SocketId) {
         self.inner
             .lock()
-            .expect("provider table lock")
+            .unwrap_or_else(|e| e.into_inner())
             .entry((room_id.to_owned(), media_id.to_owned()))
             .and_modify(|entry| {
                 entry.owner_user_id = owner_user_id.to_owned();
@@ -124,7 +124,7 @@ impl ProviderTable {
 
     /// Remove `socket` from one media. Returns `true` when presence hit zero.
     pub fn mark_unready(&self, room_id: &str, media_id: &str, socket: SocketId) -> bool {
-        let mut inner = self.inner.lock().expect("provider table lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let key = (room_id.to_owned(), media_id.to_owned());
         let zero = inner.get_mut(&key).is_some_and(|entry| {
             entry.sockets.remove(&socket);
@@ -139,7 +139,7 @@ impl ProviderTable {
     /// Remove `socket` from every media. Returns the `(room, media, owner)`
     /// triples that hit zero presence and need viewer invalidation.
     pub fn socket_gone(&self, socket: SocketId) -> Vec<(String, String, String)> {
-        let mut inner = self.inner.lock().expect("provider table lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let mut zeroed = Vec::new();
         inner.retain(|(room, media), entry| {
             entry.sockets.remove(&socket);
@@ -158,7 +158,7 @@ impl ProviderTable {
     pub fn is_online(&self, room_id: &str, media_id: &str) -> bool {
         self.inner
             .lock()
-            .expect("provider table lock")
+            .unwrap_or_else(|e| e.into_inner())
             .contains_key(&(room_id.to_owned(), media_id.to_owned()))
     }
 
@@ -167,7 +167,7 @@ impl ProviderTable {
     pub fn owner_of(&self, room_id: &str, media_id: &str) -> Option<String> {
         self.inner
             .lock()
-            .expect("provider table lock")
+            .unwrap_or_else(|e| e.into_inner())
             .get(&(room_id.to_owned(), media_id.to_owned()))
             .map(|entry| entry.owner_user_id.clone())
     }

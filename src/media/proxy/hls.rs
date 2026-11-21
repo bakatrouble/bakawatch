@@ -97,7 +97,12 @@ where
         }
         let key = url_sha256_hex(&target_url);
         let now = Instant::now();
-        if let Some(hit) = self.cache.lock().expect("hls cache lock").get(&key, now) {
+        if let Some(hit) = self
+            .cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key, now)
+        {
             return HlsRewriteOutcome::Rewritten {
                 body: hit.body,
                 content_type: hit.content_type,
@@ -150,7 +155,7 @@ where
         }
         let rewritten = rewrite_body(text, &base, &map, &blocked);
         tracing::debug!(minted = map.len(), blocked = blocked.len(), "hls rewrite");
-        self.cache.lock().expect("hls cache lock").put(
+        self.cache.lock().unwrap_or_else(|e| e.into_inner()).put(
             key,
             rewritten.clone().into_bytes(),
             REWRITTEN_CONTENT_TYPE.to_owned(),

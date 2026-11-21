@@ -203,7 +203,10 @@ impl MemoryLocalStore {
 
     /// Move the fake clock forward.
     pub fn advance(&self, secs: u64) {
-        self.inner.lock().expect("memory store lock").now_secs += secs;
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .now_secs += secs;
     }
 
     /// Expiry of a viewer capability, for sliding-TTL assertions.
@@ -211,7 +214,7 @@ impl MemoryLocalStore {
     pub fn viewer_expires_at(&self, room_id: &str, user_id: &str) -> Option<u64> {
         self.inner
             .lock()
-            .expect("memory store lock")
+            .unwrap_or_else(|e| e.into_inner())
             .viewers
             .get(&(room_id.to_owned(), user_id.to_owned()))
             .map(|(_, exp)| *exp)
@@ -222,7 +225,7 @@ impl MemoryLocalStore {
     pub fn viewer_touches(&self, room_id: &str, user_id: &str) -> u64 {
         self.inner
             .lock()
-            .expect("memory store lock")
+            .unwrap_or_else(|e| e.into_inner())
             .touches
             .get(&(room_id.to_owned(), user_id.to_owned()))
             .copied()
@@ -235,7 +238,7 @@ impl MediaMetaStore for MemoryLocalStore {
         Ok(self
             .inner
             .lock()
-            .expect("memory store lock")
+            .unwrap_or_else(|e| e.into_inner())
             .metas
             .get(id)
             .and_then(|json| serde_json::from_str::<LocalMediaMeta>(json).ok()))
@@ -244,7 +247,7 @@ impl MediaMetaStore for MemoryLocalStore {
     async fn meta_put(&self, meta: &LocalMediaMeta) -> Result<(), MetaError> {
         let json =
             serde_json::to_string(meta).map_err(|e| MetaError::Unavailable(e.to_string()))?;
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner.metas.insert(meta.id.clone(), json);
         inner
             .room_ids
@@ -260,7 +263,7 @@ impl MediaMetaStore for MemoryLocalStore {
         user_id: &str,
         media_id: &str,
     ) -> Result<(), MetaError> {
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner
             .owner_sets
             .entry((room_id.to_owned(), user_id.to_owned()))
@@ -280,14 +283,14 @@ impl BlockCache for MemoryLocalStore {
         Ok(self
             .inner
             .lock()
-            .expect("memory store lock")
+            .unwrap_or_else(|e| e.into_inner())
             .blocks
             .get(&(media_id.to_owned(), start))
             .cloned())
     }
 
     async fn block_put(&self, media_id: &str, start: u64, bytes: &[u8]) -> Result<(), BlockError> {
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner
             .blocks
             .insert((media_id.to_owned(), start), bytes.to_vec());

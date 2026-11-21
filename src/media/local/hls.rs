@@ -299,10 +299,11 @@ pub fn master_playlist_text(
         ..MasterPlaylist::default()
     };
     let mut text = Vec::new();
-    playlist
-        .write_to(&mut text)
-        .expect("m3u8-rs master write never fails on a Vec");
-    String::from_utf8(text).expect("m3u8-rs writes ASCII")
+    // `Vec<u8>` as the writer never fails, and `m3u8-rs` emits ASCII, so
+    // neither step can fail: errors are ignored, non-UTF-8 is lossy-mapped
+    // (unreachable for ASCII output), never panicked.
+    let _ = playlist.write_to(&mut text);
+    String::from_utf8_lossy(&text).into_owned()
 }
 
 /// One planned VOD segment: byte range (`offset`, `length`) + `duration`.
@@ -371,8 +372,7 @@ pub fn variant_playlist_text(
         ..MediaPlaylist::default()
     };
     let mut text = Vec::new();
-    playlist
-        .write_to(&mut text)
-        .expect("m3u8-rs media write never fails on a Vec");
-    String::from_utf8(text).expect("m3u8-rs writes ASCII")
+    // Same infallibility argument as the master playlist above.
+    let _ = playlist.write_to(&mut text);
+    String::from_utf8_lossy(&text).into_owned()
 }

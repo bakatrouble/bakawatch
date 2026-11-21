@@ -66,9 +66,12 @@ where
 /// [`super::identity::hash_secret`]; `Err` only when the blocking task fails.
 pub async fn hash_secret_async(secret: &str) -> Result<String, IdentityError> {
     let owned = secret.to_owned();
-    blocking(move || super::identity::hash_secret(&owned))
-        .await
-        .map_err(identity_join_error)
+    blocking(move || {
+        super::identity::hash_secret(&owned)
+            .map_err(|error| IdentityError::Internal(format!("secret hashing failed: {error}")))
+    })
+    .await
+    .map_err(identity_join_error)?
 }
 
 /// Verify an anonymous identity secret off-thread. `Ok(false)` for a wrong
@@ -138,9 +141,12 @@ pub async fn verify_join_password_async(
 /// blocking task fails.
 pub async fn hash_account_password_async(password: &str) -> Result<String, AccountArgonError> {
     let owned = password.to_owned();
-    blocking(move || crate::auth::local::hash_password(&owned))
-        .await
-        .map_err(account_join_error)
+    blocking(move || {
+        crate::auth::local::hash_password(&owned)
+            .map_err(|error| AccountArgonError::Hash(format!("hashing failed: {error}")))
+    })
+    .await
+    .map_err(account_join_error)?
 }
 
 /// Verify an account password off-thread. `Ok(false)` for a wrong password
@@ -207,7 +213,7 @@ mod tests {
     #[tokio::test]
     async fn secret_wrappers_match_sync_hash_and_verify() {
         let secret = super::super::identity::generate_secret();
-        let sync_hash = super::super::identity::hash_secret(&secret);
+        let sync_hash = super::super::identity::hash_secret(&secret).unwrap();
         let async_hash = hash_secret_async(&secret).await.expect("hash");
         assert!(async_hash.starts_with("$argon2id$"));
         for hash in [&sync_hash, &async_hash] {
@@ -268,7 +274,7 @@ mod tests {
 
     #[tokio::test]
     async fn account_wrappers_match_sync_hash_and_verify() {
-        let sync_hash = crate::auth::local::hash_password("correct horse battery staple");
+        let sync_hash = crate::auth::local::hash_password("correct horse battery staple").unwrap();
         let async_hash = hash_account_password_async("correct horse battery staple")
             .await
             .expect("hash");

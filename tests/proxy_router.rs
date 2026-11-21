@@ -2,6 +2,16 @@
 //! gating, redirects, 409s, and response headers (mirrors the first half of
 //! the former `src/media/proxy/tests/handler.rs`, now driven via `oneshot`).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};

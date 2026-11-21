@@ -2,6 +2,16 @@
 //! viewer gate, and the non-owner publish gate. Fake store, fake provider,
 //! no network. The live-Valkey test is ignored like the other suites.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use axum::body::Body;

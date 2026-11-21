@@ -29,7 +29,7 @@ async fn kevy_slug_claim_race() {
     }
     assert_eq!(wins, 1, "exactly one concurrent claim must win");
 
-    let random = claim_random_slug(&store, |_| r#"{"random":true}"#.to_owned())
+    let random = claim_random_slug(&store, |_| Ok(r#"{"random":true}"#.to_owned()))
         .await
         .expect("random claim");
     assert!(is_valid_slug(&random));

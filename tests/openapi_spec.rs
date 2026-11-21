@@ -11,6 +11,16 @@
 //! `docs/openapi/openapi.yaml`: `cargo build` rewrites the committed file
 //! (and `pnpm gen:api` in `web/`) whenever this fails.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;

@@ -57,6 +57,7 @@ impl From<SlugError> for AdmissionError {
                 Self::Rejected(super::RejectReason::SlugTaken)
             }
             SlugError::Store(error) => Self::Store(error),
+            SlugError::Room(error) => Self::RoomStore(error),
         }
     }
 }
@@ -107,10 +108,15 @@ pub async fn create_room(
             }
             match slugs::claim_custom_slug(store, &slug, &state_json(&slug, true)?).await {
                 Ok(slug) => {
-                    let state = store
-                        .get_room_state(&slug)
-                        .await?
-                        .expect("claimed room state must read back");
+                    // Won the claim but the row is unreadable (failover
+                    // between the claim and the read): same code as the lost
+                    // race below, per the function docs.
+                    let state = match store.get_room_state(&slug).await? {
+                        Some(state) => state,
+                        None => {
+                            return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
+                        }
+                    };
                     Ok(RoomCreated {
                         slug,
                         state,
@@ -133,14 +139,15 @@ pub async fn create_room(
             }
         }
         SlugMode::Random => {
-            let slug = slugs::claim_random_slug(store, |candidate| {
-                state_json(candidate, false).expect("room state serializes")
-            })
-            .await?;
-            let state = store
-                .get_room_state(&slug)
-                .await?
-                .expect("claimed room state must read back");
+            let slug =
+                slugs::claim_random_slug(store, |candidate| state_json(candidate, false)).await?;
+            // Same unreadable-winner rule as the custom arm above.
+            let state = match store.get_room_state(&slug).await? {
+                Some(state) => state,
+                None => {
+                    return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
+                }
+            };
             Ok(RoomCreated {
                 slug,
                 state,

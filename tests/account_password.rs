@@ -10,6 +10,16 @@
 //! `docker run -d --rm -p 127.0.0.1:<free port>:6379 valkey/valkey:9.1-alpine`
 //! (then `docker stop <id>`).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
@@ -165,7 +175,7 @@ async fn oidc_only_user_adds_password_without_current() {
 async fn local_user_without_current_gets_400() {
     let backend = KevyStore::default();
     let sessions = MemoryStore::default();
-    let old_hash = local::hash_password(OLD_PASSWORD);
+    let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Carol", &old_hash).await;
     let (status, body) = post(
         test_app(backend.clone(), &sessions, config()),
@@ -186,7 +196,7 @@ async fn local_user_without_current_gets_400() {
 async fn wrong_current_gets_403() {
     let backend = KevyStore::default();
     let sessions = MemoryStore::default();
-    let old_hash = local::hash_password(OLD_PASSWORD);
+    let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Erin", &old_hash).await;
     let (status, body) = post(
         test_app(backend.clone(), &sessions, config()),
@@ -205,7 +215,7 @@ async fn wrong_current_gets_403() {
 async fn short_new_password_gets_400() {
     let backend = KevyStore::default();
     let sessions = MemoryStore::default();
-    let old_hash = local::hash_password(OLD_PASSWORD);
+    let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, _) = logged_in_cookie(&backend, &sessions, "Frank", &old_hash).await;
     let (status, body) = post(
         test_app(backend, &sessions, config()),
@@ -221,7 +231,7 @@ async fn short_new_password_gets_400() {
 async fn configured_minimum_below_floor_still_enforces_8() {
     let backend = KevyStore::default();
     let sessions = MemoryStore::default();
-    let old_hash = local::hash_password(OLD_PASSWORD);
+    let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, _) = logged_in_cookie(&backend, &sessions, "Gail", &old_hash).await;
     let low = AuthConfig {
         local_auth_enabled: true,
@@ -244,7 +254,7 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 
     let backend = KevyStore::default();
     let sessions = MemoryStore::default();
-    let old_hash = local::hash_password(OLD_PASSWORD);
+    let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let uid = match register_account(&backend, "Heidi", &old_hash)
         .await
         .unwrap()

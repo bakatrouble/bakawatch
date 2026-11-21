@@ -1,6 +1,16 @@
 //! Set-index listings over the in-process [`KevyStore`] plus a SCAN-loop
 //! recorder the listing paths must never call (counter stays zero).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 

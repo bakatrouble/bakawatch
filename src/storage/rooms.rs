@@ -247,6 +247,12 @@ impl RoomRegistry for Store {
             },
             Err(SlugError::Taken | SlugError::Invalid | SlugError::RetriesExhausted) => Ok(None),
             Err(SlugError::Store(err)) => Err(err),
+            Err(SlugError::Room(RoomStoreError::Store(err))) => Err(err),
+            Err(SlugError::Room(RoomStoreError::Json(_))) => {
+                Err(crate::storage::valkey::StoreError::from(
+                    redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
+                ))
+            }
         }
     }
 

@@ -77,18 +77,25 @@ impl FakeStore {
         room_id: &str,
         user_id: &str,
         secret: &str,
-    ) -> Result<(), JoinReject> {
+    ) -> Result<(), identity::IdentityError> {
         let key = (room_id.to_owned(), user_id.to_owned());
         match self.identities.get(&key) {
             Some(hash) => {
                 if identity::verify_secret(secret, hash) {
                     Ok(())
                 } else {
-                    Err(JoinReject::IdentityMismatch)
+                    // A wrong secret reuses the mismatch path: the hash
+                    // comparison is the only signal, nothing leaks.
+                    Err(identity::IdentityError::Internal(
+                        "anonymous identity mismatch".to_owned(),
+                    ))
                 }
             }
             None => {
-                self.identities.insert(key, identity::hash_secret(secret));
+                let hash = identity::hash_secret(secret).map_err(|error| {
+                    identity::IdentityError::Internal(format!("secret hashing failed: {error}"))
+                })?;
+                self.identities.insert(key, hash);
                 Ok(())
             }
         }
@@ -189,7 +196,15 @@ fn join_existing(
     {
         return vec![rejected_event(JoinReject::IdentityMismatch, Some(room_id))];
     }
-    let state = store.rooms.get_mut(room_id).expect("room exists");
+    // `handle_join_fake` checked `contains_key` on the same `&mut store`
+    // with no intervening mutation of `rooms` (`check_or_store_identity`
+    // touches only `identities`, and this function is synchronous), so the
+    // room cannot vanish here. The fallback rejects fail-closed on the
+    // logically-dead arm instead of panicking.
+    let Some(state) = store.rooms.get_mut(room_id) else {
+        debug_assert!(false, "join_existing called for unknown room");
+        return vec![rejected_event(JoinReject::SlugTaken, Some(room_id))];
+    };
     if check_password(state, payload.join_password.as_deref()).is_err() {
         let reason = if payload.join_password.as_deref().is_none_or(str::is_empty) {
             JoinReject::PasswordRequired

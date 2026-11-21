@@ -11,6 +11,16 @@
 //! live tests stay Valkey-only until kevy is validated for the
 //! `remove_from_index` SREM script.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 mod support;
 
 use bakasync::storage::valkey::Store;

@@ -141,6 +141,38 @@ fn allowlist_exempts_private_ip_and_cidr() {
 }
 
 #[test]
+fn every_blocked_cidr_covers_a_sample_ip() {
+    // One address inside each `BLOCKED_NETS` entry (`ip.rs`): the block list
+    // is parsed with `filter_map` (no panics), so a malformed list entry
+    // would silently drop its range here and fail this test instead of
+    // weakening the SSRF gate in production.
+    for raw in [
+        "0.1.2.3",
+        "10.1.2.3",
+        "100.64.0.1",
+        "127.0.0.1",
+        "169.254.10.20",
+        "172.16.5.4",
+        "192.168.1.1",
+        "224.0.0.9",
+        "240.0.0.1",
+        "::",
+        "::1",
+        "fc00::1",
+        "fe80::1",
+        "ff02::1",
+    ] {
+        let ip = IpAddr::from_str(raw).unwrap();
+        assert!(is_blocked_ip(ip), "{raw} must be blocked");
+    }
+    // Just outside the blocked ranges stays public.
+    for raw in ["1.1.1.3", "11.0.0.1", "93.184.216.34"] {
+        let ip = IpAddr::from_str(raw).unwrap();
+        assert!(!is_blocked_ip(ip), "{raw} must not be blocked");
+    }
+}
+
+#[test]
 fn allowlist_exempts_hostname_from_dns_recheck() {
     let private_dns = FakeDns {
         addresses: vec![IpAddr::from_str("192.168.1.20").unwrap()],

@@ -5,6 +5,16 @@
 //! empty values (numbers/bools fail parsing, exit code 2), and the
 //! exit codes of `admin create` / config errors.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 

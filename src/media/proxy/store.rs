@@ -152,7 +152,10 @@ impl MemoryTokenStore {
 
     /// Move the fake clock forward.
     pub fn advance(&self, secs: u64) {
-        self.inner.lock().expect("memory store lock").now_secs += secs;
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .now_secs += secs;
     }
 
     /// Expiry instant of a token key, for sliding-TTL assertions.
@@ -160,7 +163,7 @@ impl MemoryTokenStore {
     pub fn token_expires_at(&self, token: &str) -> Option<u64> {
         self.inner
             .lock()
-            .expect("memory store lock")
+            .unwrap_or_else(|e| e.into_inner())
             .tokens
             .get(token)
             .map(|(_, exp)| *exp)
@@ -178,7 +181,7 @@ impl MemoryTokenStore {
 
 impl TokenStore for MemoryTokenStore {
     async fn token_get(&self, token: &str) -> Result<Option<ProxyPayload>, TokenStoreError> {
-        let inner = self.inner.lock().expect("memory store lock");
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let payload = Self::live(&inner.tokens, &token.to_owned(), inner.now_secs)
             .and_then(|json| serde_json::from_str(&json).ok());
         Ok(payload)
@@ -192,14 +195,14 @@ impl TokenStore for MemoryTokenStore {
     ) -> Result<(), TokenStoreError> {
         let json = serde_json::to_string(payload)
             .map_err(|e| TokenStoreError::Unavailable(e.to_string()))?;
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let exp = inner.now_secs + ttl_secs;
         inner.tokens.insert(token.to_owned(), (json, exp));
         Ok(())
     }
 
     async fn token_refresh(&self, token: &str, ttl_secs: u64) -> Result<(), TokenStoreError> {
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let now = inner.now_secs;
         if let Some((_, exp)) = inner.tokens.get_mut(token) {
             *exp = now + ttl_secs;
@@ -208,7 +211,7 @@ impl TokenStore for MemoryTokenStore {
     }
 
     async fn by_url_get(&self, url_hash: &str) -> Result<Option<String>, TokenStoreError> {
-        let inner = self.inner.lock().expect("memory store lock");
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         Ok(Self::live(
             &inner.by_url,
             &url_hash.to_owned(),
@@ -222,7 +225,7 @@ impl TokenStore for MemoryTokenStore {
         token: &str,
         ttl_secs: u64,
     ) -> Result<(), TokenStoreError> {
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let exp = inner.now_secs + ttl_secs;
         inner
             .by_url
@@ -231,7 +234,7 @@ impl TokenStore for MemoryTokenStore {
     }
 
     async fn by_url_refresh(&self, url_hash: &str, ttl_secs: u64) -> Result<(), TokenStoreError> {
-        let mut inner = self.inner.lock().expect("memory store lock");
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let now = inner.now_secs;
         if let Some((_, exp)) = inner.by_url.get_mut(url_hash) {
             *exp = now + ttl_secs;

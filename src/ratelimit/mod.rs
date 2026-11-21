@@ -10,6 +10,8 @@
 //! in-process WS buckets have no I/O to fail. WS buckets are per-process by
 //! design (PLAN §4: single node, no Valkey pub/sub).
 
+use std::num::NonZeroU32;
+
 pub mod http;
 pub mod keys;
 pub mod metrics;
@@ -33,3 +35,14 @@ pub use throttle::{
     record_login_failure,
 };
 pub use ws::{WsCheck, WsMessageKind, WsRateLimits};
+
+/// `NonZeroU32` from a documented rate-limit literal. The match evaluates at
+/// compile time in `const` initializers, so a zero literal fails the build
+/// instead of panicking at runtime; every call site below goes through a
+/// `const`, never a runtime value.
+pub(crate) const fn nonzero(value: u32) -> NonZeroU32 {
+    match NonZeroU32::new(value) {
+        Some(v) => v,
+        None => panic!("rate-limit constant must be nonzero"),
+    }
+}

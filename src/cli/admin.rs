@@ -10,8 +10,6 @@
 
 use std::fmt::Debug;
 
-use serde::Serialize;
-
 use crate::auth::accounts::{self, RegisterOutcome, StoredAccount};
 use crate::auth::local::{effective_password_min, hash_password, validate_username};
 use crate::storage::valkey::{Store, keys};
@@ -128,30 +126,20 @@ impl AdminError {
     }
 }
 
-/// The `audit:admin` entry shape: `{"actor","action","target","time"}`.
-/// Serialized field order matches the historic `json!` layout.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct AuditEntry {
-    /// Who acted (`"cli"` for this command).
-    actor: String,
-    /// What happened (`admin.create` or `admin.promote`).
-    action: String,
-    /// Whose name was claimed or promoted.
-    target: String,
-    /// Unix seconds at creation.
-    time: u64,
-}
-
 /// One `audit:admin` JSON entry: actor, action, target, time (`PLAN.md` §4).
+/// Built with `json!` + `Display` (like
+/// [`crate::rest::admin_store::audit_entry`]): `Value::to_string` is
+/// infallible, so auditing never panics on serialization. Field order
+/// matches the historic struct layout.
 #[must_use]
 pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
-    let entry = AuditEntry {
-        actor: AUDIT_ACTOR_CLI.to_owned(),
-        action: action.to_owned(),
-        target: target.to_owned(),
-        time: now_secs,
-    };
-    serde_json::to_string(&entry).expect("audit entry serializes")
+    serde_json::json!({
+        "actor": AUDIT_ACTOR_CLI,
+        "action": action,
+        "target": target,
+        "time": now_secs,
+    })
+    .to_string()
 }
 
 /// Current Unix time in seconds, for audit entries.
@@ -193,7 +181,8 @@ pub async fn ensure_admin<S: AdminStore, P: PasswordReader>(
             "password must be at least {min} characters"
         )));
     }
-    let hash = hash_password(&password);
+    let hash = hash_password(&password)
+        .map_err(|err| AdminError::Store(format!("password hashing failed: {err}")))?;
     match store
         .create_admin(username, &hash)
         .await

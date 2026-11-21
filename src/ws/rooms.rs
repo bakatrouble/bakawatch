@@ -100,13 +100,16 @@ impl RoomRegistry {
     pub fn claim_ticker(&self, room: &str) -> bool {
         self.tickers
             .lock()
-            .expect("ticker guard")
+            .unwrap_or_else(|e| e.into_inner())
             .insert(room.to_owned())
     }
 
     /// Release the per-room ticker claim so the next join spawns a fresh one.
     pub fn release_ticker(&self, room: &str) {
-        self.tickers.lock().expect("ticker guard").remove(room);
+        self.tickers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(room);
     }
 }
 

@@ -4,6 +4,16 @@
 //! outsider denied), error codes, and fan-out on success, driven through the
 //! public router with a real session layer over `MemoryStore`.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use clap::Parser as _;
@@ -67,7 +77,11 @@ fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
 }
 
 fn store_identity(store: &KevyStore, room: &str, user: &str, secret: &str) {
-    store.hset(&keys::room_identity(room), user, &hash_secret(secret));
+    store.hset(
+        &keys::room_identity(room),
+        user,
+        &hash_secret(secret).unwrap(),
+    );
 }
 
 fn item(id: &str, name: &str) -> PlaylistItem {

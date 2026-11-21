@@ -14,6 +14,16 @@
 //! [`oidc_client`](bakasync::auth::oidc::oidc_client) against the
 //! `http://127.0.0.1:0`-bound server.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::collections::HashMap;
 use std::str::FromStr as _;
 use std::sync::{Arc, Mutex};
