@@ -2,13 +2,13 @@
 //!
 //! Mirrors `PLAN.md` §4 (`room:{id}:state` JSON). All wire names are camelCase
 //! via `serde(rename_all)`. Ownership transfer itself lives in
-//! [`super::ownership`]; the helpers here never change owner fields.
+//! [`crate::ownership`]; the helpers here never change owner fields.
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::presence::{PresenceFields, SeekPreview};
+use crate::presence::{PresenceFields, SeekPreview};
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -306,7 +306,7 @@ pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
 /// only random-shaped slugs rely on the flag.
 #[must_use]
 pub fn is_permanent(state: &RoomState) -> bool {
-    state.permanent || !super::slugs::looks_like_random_slug(&state.room_id)
+    state.permanent || !crate::slugs::looks_like_random_slug(&state.room_id)
 }
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
@@ -397,4 +397,5 @@ pub fn append_action_log(state: &mut RoomState, entry: ActionLogEntry, limit: us
 }
 
 #[cfg(test)]
+#[path = "state_tests.rs"]
 mod tests;

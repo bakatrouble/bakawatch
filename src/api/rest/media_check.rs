@@ -23,7 +23,9 @@ use axum::{
 use serde_json::Value;
 
 use crate::api::rest::http_problem::problem_response;
-use crate::api::rest::schema::media_check::{CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES};
+use crate::api::rest::schema::media_check::{
+    CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES,
+};
 use crate::config::ServeConfig;
 use crate::media::proxy::SystemDns;
 use crate::media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};

@@ -6,26 +6,22 @@
 //! Unit tests reach it once through `crate::test_support` (SYNC-188);
 //! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
-use crate::api::rest::account_routes::TRACK_SESSION_SCRIPT;
-use crate::api::rest::admin_store::AdminBackend;
 use async_trait::async_trait;
+use bakasync::api::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync::api::rest::admin_store::AdminBackend;
 use bakasync::auth::accounts::PasswordStore;
 use bakasync::auth::accounts::{
-
     AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER,
     StoredAccount, find_account_by_name, register_account,
 };
 use bakasync::auth::oidc_identity::{
-
     CLAIM_OIDC_SCRIPT, ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
 };
 use bakasync::auth::oidc_link::{
-
     LINK_IDENTITY_SCRIPT, LinkOutcome, OidcLinkStore, UNLINK_IDENTITY_SCRIPT, UnlinkOutcome,
 };
 use bakasync::auth::sessions::{USER_SESSIONS_TTL_SECS, user_sessions_key};
 use bakasync::cli::admin::{
-
     AUDIT_APPEND_SCRIPT, AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN,
 };
 use bakasync::media::ytdlp::lease::{LeaseBackend, TRACK_SCRIPT, UNTRACK_SCRIPT};
@@ -40,7 +36,6 @@ use bakasync::storage::valkey::{INCR_WITH_TTL_SCRIPT, YTDLP_NEG_TTL_SECS, keys};
 use kevy::{Argv, KevyCommands, KeyspaceStore as KevyKeyspace};
 use redis::{FromRedisValue, Value};
 use std::sync::{
-
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
 };

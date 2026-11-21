@@ -16,6 +16,7 @@
     )
 )]
 
+pub mod api;
 pub mod auth;
 pub mod cli;
 pub mod config;
@@ -26,7 +27,6 @@ pub mod realtime;
 pub mod storage;
 pub mod telemetry;
 pub mod web;
-pub mod api;
 
 #[cfg(test)]
 extern crate self as bakasync;

@@ -2,25 +2,82 @@
 //! the committed exports from the doc annotations, so the served specs and
 //! the web generators never go stale.
 //!
-//! The HTTP document (scoped `http`) goes to `docs/openapi/openapi.yaml`,
+//! The HTTP document (scoped `http`) goes to `src/api/docs/openapi.yaml`,
 //! and the WebSocket document (the `@asyncapi`/`@channel` blocks) goes to
-//! `docs/asyncapi/asyncapi.yaml`. Both carry the crate version through the
+//! `src/api/docs/asyncapi.yaml`. Both carry the crate version through the
 //! `{{CARGO_PKG_VERSION}}` placeholder in their root blocks, so
 //! `Cargo.toml` is the only place the version is written.
 //! `emit_cargo_directives(true)`, as the oas-forge docs suggest, rebuilds
 //! when a source changes and surfaces findings as Cargo warnings.
+//!
+//! The generated YAML files live inside the scanned `src` tree, so they are
+//! excluded from the scan inputs explicitly: oas-forge only excludes each
+//! run's own output, and the sibling document would otherwise count as an
+//! extra spec root (`MultipleRootsFound`). The same exclusion keeps the
+//! `crates/domain` annotations in the documents once the domain layer moves
+//! out of `src` (SYNC-202 step 1): both trees are scanned, the outputs are
+//! not, and regeneration stays byte-identical.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use oas_forge::{Generator, OutputKind};
 
-fn main() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+/// Maximal scan subtrees of `src`, excluding `excluded` (the generated-docs
+/// dir). oas-forge scans directory inputs recursively with no own exclude
+/// knob, so the tree is expanded around the excluded dir: a directory that
+/// contains it contributes its children instead of itself. Files are passed
+/// through directly (walkdir accepts file inputs), so top-level `src/*.rs`
+/// files keep being scanned.
+fn scan_inputs(src: &Path, excluded: &Path) -> Vec<PathBuf> {
+    fn expand(dir: &Path, excluded: &Path, out: &mut Vec<PathBuf>) {
+        if dir == excluded {
+            return;
+        }
+        if excluded.starts_with(dir) {
+            let mut children: Vec<PathBuf> = Vec::new();
+            let entries = std::fs::read_dir(dir).unwrap_or_else(|error| {
+                eprintln!("docs scan failed: cannot read {}: {error}", dir.display());
+                std::process::exit(1);
+            });
+            for entry in entries.filter_map(Result::ok) {
+                children.push(entry.path());
+            }
+            children.sort();
+            for child in children {
+                if child.is_dir() {
+                    expand(&child, excluded, out);
+                } else {
+                    out.push(child);
+                }
+            }
+        } else {
+            out.push(dir.to_path_buf());
+        }
+    }
 
-    if let Err(error) = Generator::new()
-        .input(root.join("src"))
-        .scope("http")
-        .output_as(OutputKind::Full, root.join("src/api/docs/openapi.yaml"))
+    let mut inputs = Vec::new();
+    expand(src, excluded, &mut inputs);
+    inputs
+}
+
+fn generate(root: &Path, domain_src: Option<&Path>) {
+    let docs = root.join("src/api/docs");
+    let mut inputs = scan_inputs(&root.join("src"), &docs);
+    // Domain annotations moved out of `src` (SYNC-202 step 1) stay in the
+    // documents via this second scan root. Guarded by existence so the
+    // script also runs on trees without the domain crate.
+    if let Some(domain_src) = domain_src
+        && domain_src.is_dir()
+    {
+        inputs.push(domain_src.to_path_buf());
+    }
+
+    let mut http = Generator::new().scope("http");
+    for input in &inputs {
+        http = http.input(input);
+    }
+    if let Err(error) = http
+        .output_as(OutputKind::Full, docs.join("openapi.yaml"))
         .emit_cargo_directives(true)
         .generate()
     {
@@ -28,16 +85,21 @@ fn main() {
         std::process::exit(1);
     }
 
-    if let Err(error) = Generator::new()
-        .input(root.join("src"))
-        .output_as(
-            OutputKind::AsyncApi,
-            root.join("src/api/docs/asyncapi.yaml"),
-        )
+    let mut ws = Generator::new();
+    for input in &inputs {
+        ws = ws.input(input);
+    }
+    if let Err(error) = ws
+        .output_as(OutputKind::AsyncApi, docs.join("asyncapi.yaml"))
         .emit_cargo_directives(true)
         .generate()
     {
         eprintln!("AsyncAPI generation failed: {error:?}");
         std::process::exit(1);
     }
+}
+
+fn main() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    generate(&root, Some(&root.join("crates/domain/src")));
 }

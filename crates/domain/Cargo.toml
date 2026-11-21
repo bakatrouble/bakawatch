@@ -1,0 +1,28 @@
+[package]
+name = "bakasync-domain"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+argon2 = "=0.6.0"
+petname = { version = "=3.2.0", default-features = false, features = ["default-words", "default-rng"] }
+
+[dev-dependencies]
+tokio = { version = "=1.54.1", features = ["macros", "rt"] }
+
+# SYNC-202 step 1: mirrors the root crate's lint policy. `unsafe_code` is
+# forbidden everywhere, and the panicking/debug helpers warn so new code
+# threads typed errors instead. Test code (`#[cfg(test)]`) is exempt via
+# `lib.rs`, like the root crate: tests fail loudly instead of typing errors.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"

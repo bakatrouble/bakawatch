@@ -15,20 +15,13 @@ use thiserror::Error;
 
 use crate::realtime::store::RoomStoreError;
 use crate::storage::valkey::{Store, StoreError, keys};
+pub use bakasync_domain::slugs::{
+    MAX_SLUG_LENGTH, RANDOM_SLUG_SEPARATOR, RANDOM_SLUG_WORDS, RESERVED_SLUGS,
+    generate_random_slug, is_valid_slug, looks_like_random_slug,
+};
 
-/// Maximum slug length (PLAN §2.8: 1–128 chars, same bound as `roomId`).
-pub const MAX_SLUG_LENGTH: usize = 128;
-/// Words per random slug (adverb–adjective–noun).
-pub const RANDOM_SLUG_WORDS: u8 = 3;
-/// Separator for random slugs; `-` is inside the custom slug charset.
-pub const RANDOM_SLUG_SEPARATOR: &str = "-";
 /// Random-claim attempts before giving up.
 pub const CLAIM_MAX_ATTEMPTS: usize = 8;
-
-/// Slugs that are never claimable (PLAN §2.8): route and API names.
-pub const RESERVED_SLUGS: &[&str] = &[
-    "api", "room", "login", "register", "account", "admin", "privacy", "terms", "imprint", "_next",
-];
 
 /// Atomically claims `room:{id}:state` (`SET NX`), adds the id to
 /// `room:index`, and — when the state JSON is user-owned (`ownerKind ==
@@ -96,16 +89,6 @@ impl SlugError {
     }
 }
 
-/// `true` when `slug` is `1..=128` chars over `[a-z0-9_-]`.
-#[must_use]
-pub fn is_valid_slug(slug: &str) -> bool {
-    !slug.is_empty()
-        && slug.len() <= MAX_SLUG_LENGTH
-        && slug
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
-}
-
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
 /// and the reserved list (PLAN §2.8).
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
@@ -114,36 +97,6 @@ pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
         return Err(SlugError::Invalid);
     }
     Ok(slug)
-}
-
-/// One `petname` adverb–adjective–noun slug. The bundled word lists are
-/// lowercase `[a-z]` only, so with the `-` separator the output always
-/// satisfies [`is_valid_slug`]; callers still check, defensively.
-#[must_use]
-pub fn generate_random_slug() -> String {
-    petname::petname(RANDOM_SLUG_WORDS, RANDOM_SLUG_SEPARATOR).unwrap_or_default()
-}
-
-/// `true` when `slug` has the random-petname shape: adverb–adjective–noun
-/// from the bundled `petname` word lists (SYNC-160 migration: old room
-/// records without the permanence flag count as permanent unless they look
-/// like this). Membership-tested against the default (medium) lists, so a
-/// custom slug that merely has two dashes (`my-cool-room`) still counts as
-/// custom unless its words happen to be petname words in order.
-#[must_use]
-pub fn looks_like_random_slug(slug: &str) -> bool {
-    let mut parts = slug.split(RANDOM_SLUG_SEPARATOR);
-    let (Some(adverb), Some(adjective), Some(noun)) = (parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    if parts.next().is_some() {
-        return false;
-    }
-    let lists = petname::Petnames::default();
-    lists.adverbs.contains(&adverb)
-        && lists.adjectives.contains(&adjective)
-        && lists.nouns.contains(&noun)
 }
 
 /// Run [`CLAIM_SCRIPT`]: `true` when this caller won the slug.

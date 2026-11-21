@@ -209,7 +209,8 @@ async fn run_serve(mut config: ServeConfig) {
             }
             let session_layer =
                 bakasync::auth::sessions::session_layer(&store, config.public_domain.as_deref());
-            let auth_state = bakasync::api::rest::auth::AuthState::new(meta.clone(), (&config).into());
+            let auth_state =
+                bakasync::api::rest::auth::AuthState::new(meta.clone(), (&config).into());
             let me_state = bakasync::api::rest::me::MeState::new(meta.clone(), (&config).into());
             let my_rooms_state = bakasync::api::rest::my_rooms::MyRoomsState::new(meta.clone());
             let password_state = bakasync::api::rest::account_routes::PasswordState::new(
@@ -219,8 +220,9 @@ async fn run_serve(mut config: ServeConfig) {
             );
             let oidc_state =
                 bakasync::api::rest::oidc_routes::OidcState::new(meta.clone(), (&config).into());
-            let rooms_state = bakasync::api::rest::rooms::RoomsState::new(store.clone(), meta.clone())
-                .with_ws(ws_state.clone());
+            let rooms_state =
+                bakasync::api::rest::rooms::RoomsState::new(store.clone(), meta.clone())
+                    .with_ws(ws_state.clone());
             let playlist_state = bakasync::api::rest::playlist::PlaylistState::new(
                 store.clone(),
                 meta.clone(),
@@ -233,9 +235,12 @@ async fn run_serve(mut config: ServeConfig) {
             );
             // Local-file range route (L01): needs the store for caps, meta,
             // and blocks; fan-out + pending + providers come from WS state.
-            if let Some(local_range) = bakasync::api::rest::local_range::LocalRangeState::live(&ws_state)
+            if let Some(local_range) =
+                bakasync::api::rest::local_range::LocalRangeState::live(&ws_state)
             {
-                app = app.merge(bakasync::api::rest::local_range::router(local_range.clone()));
+                app = app.merge(bakasync::api::rest::local_range::router(
+                    local_range.clone(),
+                ));
                 app = app.merge(bakasync::api::rest::local_hls::router(local_range));
             }
             app = app
