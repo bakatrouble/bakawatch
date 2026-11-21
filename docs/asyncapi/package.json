@@ -7,7 +7,7 @@
   "scripts": {
     "validate": "./node_modules/.bin/asyncapi validate asyncapi.yaml",
     "generate": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml @asyncapi/html-template -o out --force-write",
-    "gen:ws-client": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml ../../../asyncapi-websocket-ts-client-template -o ../../web/src/realtime/generated --force-write"
+    "gen:ws-client": "./node_modules/.bin/asyncapi generate fromTemplate asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o ../../web/src/realtime/generated --force-write"
   },
   "dependencies": {
     "@asyncapi/cli": "6.3.1",
