@@ -91,10 +91,41 @@ pub struct EntryIssueView {
     pub reason: String,
 }
 
+/// Shared per-entry import outcome: entries that became items plus the
+/// skipped/failed issues. Nested by the WS `playlist:import:result` event
+/// and the REST import response so both carry one definition.
+/// @openapi
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportOutcome {
+    /// Entries that became playlist items, in request order.
+    pub added: Vec<AddedItemView>,
+    /// Entries not added without an error.
+    pub skipped: Vec<EntryIssueView>,
+    /// Entries not added because of an error.
+    pub failed: Vec<EntryIssueView>,
+}
+
+impl ImportOutcome {
+    /// Build the per-entry outcome.
+    #[must_use]
+    pub fn new(
+        added: Vec<AddedItemView>,
+        skipped: Vec<EntryIssueView>,
+        failed: Vec<EntryIssueView>,
+    ) -> Self {
+        Self {
+            added,
+            skipped,
+            failed,
+        }
+    }
+}
+
 /// Per-entry import outcome (T24).
 ///
-/// Answers the sender's socket only; `added` items carry `{entryId, itemId}`,
-/// skipped/failed entries carry `{entryId, reason}`.
+/// Answers the sender's socket only; `outcome` carries `added`
+/// (`{entryId, itemId}`) plus skipped/failed (`{entryId, reason}`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -105,12 +136,8 @@ pub struct ImportResultMessage {
     /// Message name, fixed to `playlist:import:result`.
     #[serde(rename = "type")]
     pub msg_type: String,
-    /// Entries that became playlist items, in request order.
-    pub added: Vec<AddedItemView>,
-    /// Entries not added without an error.
-    pub skipped: Vec<EntryIssueView>,
-    /// Entries not added because of an error.
-    pub failed: Vec<EntryIssueView>,
+    /// Shared per-entry outcome.
+    pub outcome: ImportOutcome,
 }
 
 impl ImportResultMessage {
@@ -126,9 +153,7 @@ impl ImportResultMessage {
     ) -> Self {
         Self {
             msg_type: Self::TYPE.to_owned(),
-            added,
-            skipped,
-            failed,
+            outcome: ImportOutcome::new(added, skipped, failed),
         }
     }
 }

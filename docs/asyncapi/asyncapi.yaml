@@ -726,30 +726,16 @@ components:
       description: |-
         Admission public view changed (password or default role).
 
-        Carries the post-change `admissionVersion`; never the password hash/salt. Fanned out alongside `room:snapshot` after security mutations.
+        Carries the nested public `security` view; never the password hash/salt. Fanned out alongside `room:snapshot` after security mutations.
     AdmissionChangedPayload:
       type: object
       properties:
         roomId:
           type: string
           description: Room the event belongs to.
-        admissionVersion:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Post-change admission version.
-        joinPasswordEnabled:
-          type: boolean
-          description: Whether a join password is set.
-        joinPasswordUpdatedAt:
-          type:
-          - integer
-          - "null"
-          format: int64
-          description: When the password was last changed, null when never.
-        defaultJoinRole:
-          $ref: "#/components/schemas/Role"
-          description: Default role for newly joined users.
+        security:
+          $ref: "#/components/schemas/RoomSecurityPublic"
+          description: Public admission view (enabled flag, timestamps, version, role).
         structuralRevision:
           type: integer
           format: int64
@@ -757,11 +743,9 @@ components:
           description: Structure revision that moved.
       required:
       - roomId
-      - admissionVersion
-      - joinPasswordEnabled
-      - defaultJoinRole
+      - security
       - structuralRevision
-      description: "`room:admission:changed` payload: the public admission view after the change (never the password hash/salt)."
+      description: "`room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the structure revision that moved (never the password hash/salt)."
     AdvanceReason:
       type: string
       enum:
@@ -803,13 +787,9 @@ components:
         Shared inbound envelope for every client message (PLAN §2.3, flat).
 
         The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient like the old field reads: a wrongly typed value reads as absent and the socket's joined room applies.
-    ImportResultMessage:
+    ImportOutcome:
       type: object
       properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:import:result`.
-          const: playlist:import:result
         added:
           type: array
           items:
@@ -826,14 +806,27 @@ components:
             $ref: "#/components/schemas/EntryIssueView"
           description: Entries not added because of an error.
       required:
-      - type
       - added
       - skipped
       - failed
+      description: "Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition."
+    ImportResultMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `playlist:import:result`.
+          const: playlist:import:result
+        outcome:
+          $ref: "#/components/schemas/ImportOutcome"
+          description: Shared per-entry outcome.
+      required:
+      - type
+      - outcome
       description: |-
         Per-entry import outcome (T24).
 
-        Answers the sender's socket only; `added` items carry `{entryId, itemId}`, skipped/failed entries carry `{entryId, reason}`.
+        Answers the sender's socket only; `outcome` carries `added` (`{entryId, itemId}`) plus skipped/failed (`{entryId, reason}`).
     LocalMediaChunkMessage:
       type: object
       properties:
@@ -1191,6 +1184,21 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: Unpause / start playback (T11). `currentTimeMs` is advisory only.
+    PlaybackPosition:
+      type: object
+      properties:
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+      required:
+      - playback
+      - currentIndex
+      description: "Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition."
     PlaybackRateMessage:
       type: object
       properties:
@@ -1423,40 +1431,27 @@ components:
         userId:
           type: string
         role:
-          type: string
-          description: "`owner`, `moderator` or `guest`."
+          $ref: "#/components/schemas/Role"
         username:
+          type:
+          - string
+          - "null"
+        avatarStyle:
           type:
           - string
           - "null"
         connectedAt:
           type: integer
           format: int64
-        paused:
-          type: boolean
-        loading:
-          type: boolean
-        error:
-          type:
-          - string
-          - "null"
-          description: Client error text, or null when the viewer has none.
-        currentTimeMs:
-          type: number
-          format: double
-        updatedAt:
-          type: integer
-          format: int64
-          description: Server clock (ms) of the viewer's last presence update.
+        presence:
+          $ref: "#/components/schemas/PresenceFields"
+          description: Per-viewer heartbeat plus per-item preferences.
       required:
       - userId
       - role
       - connectedAt
-      - paused
-      - loading
-      - currentTimeMs
-      - updatedAt
-      description: "One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders."
+      - presence
+      description: "One viewer in `presence:batch`: identity plus the nested presence heartbeat the Users strip renders. The heartbeat nests the shared [`PresenceFields`] so snapshots and batches share one definition."
     PresenceFields:
       type: object
       properties:
@@ -1572,7 +1567,7 @@ components:
       description: |-
         Room structure-change notice (PLAN §2.3).
 
-        Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, currentIndex, playback, structuralRevision}`; the playback-mutation shape carries `{generation, playback, currentIndex, updatedAt, serverWallNowMs}`.
+        Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, state: {playlist, position: {playback, currentIndex}, structuralRevision}}`; the playback-mutation shape carries `{generation, position: {playback, currentIndex}, updatedAt, serverWallNowMs}`.
     RoomControlPayload:
       anyOf:
       - $ref: "#/components/schemas/RoomStructurePayload"
@@ -1755,14 +1750,9 @@ components:
           format: int64
           minimum: 0
           description: Room generation.
-        playback:
-          $ref: "#/components/schemas/Playback"
-          description: Playback anchor block of the room state.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Index of the current playlist item.
+        position:
+          $ref: "#/components/schemas/PlaybackPosition"
+          description: Shared playback anchor plus the current index.
         updatedAt:
           type: integer
           format: int64
@@ -1773,8 +1763,7 @@ components:
           description: Server wall clock (ms) when the event was published.
       required:
       - generation
-      - playback
-      - currentIndex
+      - position
       - updatedAt
       - serverWallNowMs
       description: "`room:control` payload from the playback-mutation emitter."
@@ -1834,19 +1823,9 @@ components:
           - string
           - "null"
           description: Display name, null when unset (falls back to the slug).
-        playlist:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlaylistItem"
-          description: Playlist items in order.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Index of the current playlist item.
-        playback:
-          $ref: "#/components/schemas/Playback"
-          description: Playback anchor block of the room state.
+        state:
+          $ref: "#/components/schemas/RoomStateView"
+          description: Shared playlist + position + structural revision slice.
         participants:
           type: object
           additionalProperties:
@@ -1880,17 +1859,10 @@ components:
           format: int64
           minimum: 0
           description: Room generation.
-        structuralRevision:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Structure revision that moved.
       required:
       - roomId
       - ownerId
-      - playlist
-      - currentIndex
-      - playback
+      - state
       - participants
       - actionLog
       - roomSecurity
@@ -1898,35 +1870,43 @@ components:
       - permanent
       - updatedAt
       - generation
-      - structuralRevision
       description: |-
         `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
 
         Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
-    RoomStructurePayload:
+    RoomStateView:
       type: object
       properties:
-        roomId:
-          type: string
-          description: Room the state belongs to.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Index of the current playlist item.
-        playback:
-          $ref: "#/components/schemas/Playback"
-          description: Playback anchor block of the room state.
+        playlist:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+          description: Playlist items in order.
+        position:
+          $ref: "#/components/schemas/PlaybackPosition"
+          description: Playback anchor plus the current index.
         structuralRevision:
           type: integer
           format: int64
           minimum: 0
           description: Structure revision that moved.
       required:
-      - roomId
-      - currentIndex
-      - playback
+      - playlist
+      - position
       - structuralRevision
+      description: "Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire."
+    RoomStructurePayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the state belongs to.
+        state:
+          $ref: "#/components/schemas/RoomStateView"
+          description: Shared playlist + position + structural revision slice.
+      required:
+      - roomId
+      - state
       description: "`room:control` payload from the join and ticker emitters."
     SeekPreview:
       type: object

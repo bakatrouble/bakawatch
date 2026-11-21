@@ -80,8 +80,8 @@ mod tests {
         set_join_password(&mut state, "s3cret-password", 200).expect("set password");
         let event = admission_changed_event(&state);
         assert_eq!(event["type"], "room:admission:changed");
-        assert_eq!(event["payload"]["admissionVersion"], 2);
-        assert_eq!(event["payload"]["joinPasswordEnabled"], true);
+        assert_eq!(event["payload"]["security"]["admissionVersion"], 2);
+        assert_eq!(event["payload"]["security"]["joinPasswordEnabled"], true);
         let text = serde_json::to_string(&event).expect("serialize");
         assert!(!text.contains("joinPasswordHash"), "hash leaked");
         assert!(!text.contains("joinPasswordSalt"), "salt leaked");
@@ -125,6 +125,6 @@ mod tests {
         let entries = presence_entries(&state);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].user_id, "u1");
-        assert_eq!(entries[0].role, "guest");
+        assert_eq!(entries[0].role, Role::Guest);
     }
 }

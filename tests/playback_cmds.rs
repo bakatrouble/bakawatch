@@ -368,8 +368,8 @@ fn control_event_carries_section_2_3_shape() {
         (Some("room:control"), Some("room-1"))
     );
     assert_eq!(event["payload"]["generation"], 2);
-    assert_eq!(event["payload"]["currentIndex"], 0);
+    assert_eq!(event["payload"]["position"]["currentIndex"], 0);
     assert_eq!(event["payload"]["updatedAt"], 7000);
     assert_eq!(event["payload"]["serverWallNowMs"], 7001);
-    assert_eq!(event["payload"]["playback"]["paused"], false);
+    assert_eq!(event["payload"]["position"]["playback"]["paused"], false);
 }

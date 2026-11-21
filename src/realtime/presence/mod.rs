@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::playback::MAX_POSITION_MS;
-use super::state::{Role, RoomState};
+use super::state::RoomState;
 use crate::ws::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
@@ -230,29 +230,17 @@ pub fn apply_viewer_preferences(
     Ok(())
 }
 
-/// Wire name of a room role (`owner`, `moderator`, `guest`).
-fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Owner => "owner",
-        Role::Moderator => "moderator",
-        Role::Guest => "guest",
-    }
-}
-
-/// One `presence:batch` entry: identity plus the live heartbeat the Users strip renders.
+/// One `presence:batch` entry: identity plus the nested presence heartbeat.
 /// Built from the typed [`PresenceEntry`], so the wire matches the AsyncAPI schema.
 pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry> {
     let participant = state.participants.get(user_id)?;
     Some(PresenceEntry {
         user_id: user_id.to_owned(),
-        role: role_name(participant.role).to_owned(),
+        role: participant.role,
         username: participant.username.clone(),
+        avatar_style: participant.avatar_style.clone(),
         connected_at: participant.connected_at,
-        paused: participant.presence.paused,
-        loading: participant.presence.loading,
-        error: participant.presence.error.clone(),
-        current_time_ms: participant.presence.current_time_ms,
-        updated_at: participant.presence.updated_at,
+        presence: participant.presence.clone(),
     })
 }
 

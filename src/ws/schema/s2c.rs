@@ -12,10 +12,64 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::realtime::actionlog::{ActionLogSnapshotEntry, action_log_newest_first};
+use crate::realtime::presence::PresenceFields;
 use crate::realtime::room_security::{RoomSecurityPublic, public_projection};
 use crate::realtime::state::{
-    Participant, Playback, PlaylistItem, RoomState, is_permanent, youtube_iframe_effective,
+    Participant, Playback, PlaylistItem, Role, RoomState, is_permanent, youtube_iframe_effective,
 };
+
+/// Shared playback position: the anchor block plus the playlist index.
+/// Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two
+/// `room:control` shapes and the snapshot share one definition.
+/// @openapi
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackPosition {
+    /// Playback anchor block of the room state.
+    pub playback: Playback,
+    /// Index of the current playlist item.
+    pub current_index: usize,
+}
+
+impl PlaybackPosition {
+    /// Build the position slice from `state`.
+    #[must_use]
+    pub fn of(state: &RoomState) -> Self {
+        Self {
+            playback: state.playback.clone(),
+            current_index: state.current_index,
+        }
+    }
+}
+
+/// Shared room-state view: the playlist slice plus the playback position
+/// and the structure revision. Nested by the snapshot, the join/ticker
+/// `room:control` shape, and the REST playlist state response, so the three
+/// carry one definition. `structural_revision` is the mutation counter;
+/// the CAS `revision` counter never rides the wire.
+/// @openapi
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomStateView {
+    /// Playlist items in order.
+    pub playlist: Vec<PlaylistItem>,
+    /// Playback anchor plus the current index.
+    pub position: PlaybackPosition,
+    /// Structure revision that moved.
+    pub structural_revision: u64,
+}
+
+impl RoomStateView {
+    /// Build the state view from `state`.
+    #[must_use]
+    pub fn of(state: &RoomState) -> Self {
+        Self {
+            playlist: state.playlist.clone(),
+            position: PlaybackPosition::of(state),
+            structural_revision: state.structural_revision,
+        }
+    }
+}
 
 /// `room:snapshot` payload: the full public room projection. `displayName`
 /// is null when unset; unknown future state fields never ride along.
@@ -32,12 +86,8 @@ pub struct RoomSnapshotPayload {
     pub owner_id: String,
     /// Display name, null when unset (falls back to the slug).
     pub display_name: Option<String>,
-    /// Playlist items in order.
-    pub playlist: Vec<PlaylistItem>,
-    /// Index of the current playlist item.
-    pub current_index: usize,
-    /// Playback anchor block of the room state.
-    pub playback: Playback,
+    /// Shared playlist + position + structural revision slice.
+    pub state: RoomStateView,
     /// Participants keyed by user id.
     pub participants: HashMap<String, Participant>,
     /// Action log, newest first.
@@ -54,8 +104,6 @@ pub struct RoomSnapshotPayload {
     pub updated_at: i64,
     /// Room generation.
     pub generation: u64,
-    /// Structure revision that moved.
-    pub structural_revision: u64,
 }
 
 /// Build the [`RoomSnapshotPayload`] projection for `state`.
@@ -65,9 +113,7 @@ pub fn snapshot_payload(state: &RoomState, youtube_iframe_default: bool) -> Room
         room_id: state.room_id.clone(),
         owner_id: state.owner_id.clone(),
         display_name: state.display_name.clone(),
-        playlist: state.playlist.clone(),
-        current_index: state.current_index,
-        playback: state.playback.clone(),
+        state: RoomStateView::of(state),
         participants: state.participants.clone(),
         action_log: action_log_newest_first(state),
         room_security: public_projection(state),
@@ -76,7 +122,6 @@ pub fn snapshot_payload(state: &RoomState, youtube_iframe_default: bool) -> Room
         permanent: is_permanent(state),
         updated_at: state.updated_at,
         generation: state.generation,
-        structural_revision: state.structural_revision,
     }
 }
 
@@ -122,12 +167,8 @@ impl RoomSnapshotMessage {
 pub struct RoomStructurePayload {
     /// Room the state belongs to.
     pub room_id: String,
-    /// Index of the current playlist item.
-    pub current_index: usize,
-    /// Playback anchor block of the room state.
-    pub playback: Playback,
-    /// Structure revision that moved.
-    pub structural_revision: u64,
+    /// Shared playlist + position + structural revision slice.
+    pub state: RoomStateView,
 }
 
 impl RoomStructurePayload {
@@ -136,9 +177,7 @@ impl RoomStructurePayload {
     pub fn of(state: &RoomState) -> Self {
         Self {
             room_id: state.room_id.clone(),
-            current_index: state.current_index,
-            playback: state.playback.clone(),
-            structural_revision: state.structural_revision,
+            state: RoomStateView::of(state),
         }
     }
 }
@@ -150,10 +189,8 @@ impl RoomStructurePayload {
 pub struct RoomPlaybackPayload {
     /// Room generation.
     pub generation: u64,
-    /// Playback anchor block of the room state.
-    pub playback: Playback,
-    /// Index of the current playlist item.
-    pub current_index: usize,
+    /// Shared playback anchor plus the current index.
+    pub position: PlaybackPosition,
     /// Server clock (ms) of the room's last update.
     pub updated_at: i64,
     /// Server wall clock (ms) when the event was published.
@@ -166,8 +203,7 @@ impl RoomPlaybackPayload {
     pub fn of(state: &RoomState, server_wall_now_ms: i64) -> Self {
         Self {
             generation: state.generation,
-            playback: state.playback.clone(),
-            current_index: state.current_index,
+            position: PlaybackPosition::of(state),
             updated_at: state.updated_at,
             server_wall_now_ms,
         }
@@ -188,9 +224,10 @@ pub enum RoomControlPayload {
 /// Room structure-change notice (PLAN §2.3).
 ///
 /// Emitted whenever `structural_revision` moves (join included). The join
-/// and ticker shape carries `{roomId, currentIndex, playback,
-/// structuralRevision}`; the playback-mutation shape carries `{generation,
-/// playback, currentIndex, updatedAt, serverWallNowMs}`.
+/// and ticker shape carries `{roomId, state: {playlist, position:
+/// {playback, currentIndex}, structuralRevision}}`; the playback-mutation
+/// shape carries `{generation, position: {playback, currentIndex},
+/// updatedAt, serverWallNowMs}`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -235,23 +272,21 @@ impl RoomControlMessage {
     }
 }
 
-/// One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders.
+/// One viewer in `presence:batch`: identity plus the nested presence
+/// heartbeat the Users strip renders. The heartbeat nests the shared
+/// [`PresenceFields`] so snapshots and batches share one definition.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct PresenceEntry {
     pub user_id: String,
-    /// `owner`, `moderator` or `guest`.
-    pub role: String,
+    pub role: Role,
     pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_style: Option<String>,
     pub connected_at: i64,
-    pub paused: bool,
-    pub loading: bool,
-    /// Client error text, or null when the viewer has none.
-    pub error: Option<String>,
-    pub current_time_ms: f64,
-    /// Server clock (ms) of the viewer's last presence update.
-    pub updated_at: i64,
+    /// Per-viewer heartbeat plus per-item preferences.
+    pub presence: PresenceFields,
 }
 
 /// `presence:batch` payload: one entry per participant.

@@ -34,9 +34,9 @@ type SdkResult<T> = {
     request?: Request;
 };
 
-function identityFields(): { userId?: string; userSecret?: string } {
+function identityFields(): { identity?: { userId?: string; userSecret?: string } } {
     const pair = readAnonymousIdentity();
-    return pair ? { userId: pair.uid, userSecret: pair.secret } : {};
+    return pair ? { identity: { userId: pair.uid, userSecret: pair.secret } } : {};
 }
 
 function throwPlaylistError(

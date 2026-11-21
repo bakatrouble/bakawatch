@@ -1,16 +1,17 @@
 //! Playlist REST DTOs (`POST/PATCH/DELETE /api/rooms/{id}/playlist/...`).
 //!
-//! Every mutating body carries the optional anonymous `userId + userSecret`
-//! pair, exactly like [`super::rooms::DeleteRequest`]: logged-in callers use
-//! the session cookie and omit the pair, anonymous callers attach the
-//! browser-kept pair. Success bodies reuse the existing wire shapes: the
-//! updated playlist projection for mutations, the created item for adds, and
-//! the per-entry import outcome for imports.
+//! Every mutating body nests the optional anonymous [`AnonymousIdentity`]
+//! pair as a typed `identity` field: logged-in callers use the session
+//! cookie and omit it, anonymous callers attach the browser-kept pair.
+//! Success bodies reuse the shared wire shapes: the updated playlist state
+//! nests [`RoomStateView`], the created item for adds, and the shared
+//! [`ImportOutcome`] for imports.
 
 use serde::{Deserialize, Serialize};
 
-use crate::realtime::state::PlaylistItem;
-use crate::ws::schema::s2c_media::{AddedItemView, EntryIssueView};
+use super::shared::AnonymousIdentity;
+use crate::ws::schema::s2c::RoomStateView;
+use crate::ws::schema::s2c_media::ImportOutcome;
 
 /// `POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL.
 #[derive(Debug, Deserialize)]
@@ -22,12 +23,9 @@ pub struct AddUrlRequest {
     /// Display name; defaults to the URL when absent.
     #[serde(default)]
     pub name: Option<String>,
-    /// Anonymous caller id (ignored when a session is present).
+    /// Anonymous caller identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous caller secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
 /// `POST /api/rooms/{id}/playlist/items/local` JSON body: queue a
@@ -47,12 +45,9 @@ pub struct AddLocalRequest {
     /// Early duration probe in seconds, when known.
     #[serde(default)]
     pub duration_seconds: Option<f64>,
-    /// Anonymous caller id (ignored when a session is present).
+    /// Anonymous caller identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous caller secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
 /// `PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item.
@@ -62,12 +57,9 @@ pub struct AddLocalRequest {
 pub struct RenameRequest {
     /// New display name (blank names rejected).
     pub name: String,
-    /// Anonymous caller id (ignored when a session is present).
+    /// Anonymous caller identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous caller secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
 /// `POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an
@@ -79,12 +71,9 @@ pub struct RenameRequest {
 pub struct MoveRequest {
     /// 0-based position to move the item to.
     pub to_index: u64,
-    /// Anonymous caller id (ignored when a session is present).
+    /// Anonymous caller identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous caller secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
 /// `POST /api/rooms/{id}/playlist/import` JSON body: import preview entries
@@ -97,12 +86,9 @@ pub struct ImportRequest {
     pub preview_id: String,
     /// Entry ids to import, in request order.
     pub entry_ids: Vec<String>,
-    /// Anonymous caller id (ignored when a session is present).
+    /// Anonymous caller identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous caller secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
 /// Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}`
@@ -111,41 +97,30 @@ pub struct ImportRequest {
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct PlaylistAuthBody {
-    /// Anonymous caller id (ignored when a session is present).
+    /// Anonymous caller identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous caller secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
-/// Success body for playlist mutations: the updated playlist projection.
-/// Field-for-field the playlist slice of `room:snapshot`.
+/// Success body for playlist mutations: the room id plus the shared
+/// [`RoomStateView`] (playlist, position, structural revision).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct PlaylistStateResponse {
     /// Room slug.
     pub room_id: String,
-    /// Playlist items in order.
-    pub playlist: Vec<PlaylistItem>,
-    /// 0-based index of the playing item.
-    pub current_index: usize,
-    /// Revision bumped by every mutation.
-    pub structural_revision: u64,
+    /// Shared playlist + position + structural revision slice.
+    pub state: RoomStateView,
 }
 
-/// Success body for `POST .../playlist/import`: the per-entry outcome, the
-/// same shape as the `playlist:import:result` socket event minus its `type`
-/// envelope.
+/// Success body for `POST .../playlist/import`: the shared per-entry
+/// outcome, the same [`ImportOutcome`] the `playlist:import:result` socket
+/// event nests.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct ImportResponse {
-    /// Entries that became playlist items, in request order.
-    pub added: Vec<AddedItemView>,
-    /// Entries not added without an error.
-    pub skipped: Vec<EntryIssueView>,
-    /// Entries not added because of an error.
-    pub failed: Vec<EntryIssueView>,
+    /// Shared per-entry outcome.
+    pub outcome: ImportOutcome,
 }

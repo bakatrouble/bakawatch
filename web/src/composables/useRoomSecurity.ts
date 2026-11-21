@@ -41,12 +41,12 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 // Public roomSecurity from a room:snapshot or room:admission:changed frame
-// (PLAN §2.3, §2.4): either a nested `roomSecurity` object or the same
-// fields flat. Partial so snapshots and admission frames merge; unknown
-// shapes yield no update, never a reset.
+// (PLAN §2.3, §2.4): either a nested `roomSecurity` object, the admission
+// `security` object, or the same fields flat. Partial so snapshots and
+// admission frames merge; unknown shapes yield no update, never a reset.
 export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
     const frame = unwrapPayload(message);
-    const source = asRecord(frame.roomSecurity) ?? frame;
+    const source = asRecord(frame.roomSecurity) ?? asRecord(frame.security) ?? frame;
     const partial: Partial<RoomSecurity> = {};
     if (typeof source.joinPasswordEnabled === 'boolean') {
         partial.joinPasswordEnabled = source.joinPasswordEnabled;

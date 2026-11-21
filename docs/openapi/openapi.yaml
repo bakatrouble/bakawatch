@@ -158,7 +158,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/OwnedRoomsProblem"
+                $ref: "#/components/schemas/ProblemBody"
         "401":
           description: No session
           content:
@@ -192,7 +192,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DisplayNameRequest"
+              $ref: "#/components/schemas/DisplayNameBody"
         required: true
         description: Display name to store
       responses:
@@ -201,7 +201,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DisplayNameResponse"
+                $ref: "#/components/schemas/DisplayNameBody"
         "400":
           description: Invalid display name
           content:
@@ -452,7 +452,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RegisterRequest"
+              $ref: "#/components/schemas/Credentials"
         required: true
         description: Username and password
       responses:
@@ -501,7 +501,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginRequest"
+              $ref: "#/components/schemas/Credentials"
         required: true
         description: Username and password
       responses:
@@ -1940,16 +1940,9 @@ components:
           - "null"
           format: double
           description: Early duration probe in seconds, when known.
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
       required:
       - localMediaId
       - name
@@ -1967,16 +1960,9 @@ components:
           - string
           - "null"
           description: Display name; defaults to the URL when absent.
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
       required:
       - url
       description: "`POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL."
@@ -2074,6 +2060,20 @@ components:
       - loginMethods
       - createdAt
       description: One row of the admin user list and the PATCH response.
+    AnonymousIdentity:
+      type: object
+      properties:
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      description: "Anonymous caller identity: the browser-kept pair, verified against the stored hash when no session is present. Both members are optional so an absent `identity` object and `{}` behave the same (no identity)."
     AuthUser:
       type: object
       properties:
@@ -2149,6 +2149,21 @@ components:
       - streamCount
       - message
       description: "Success body: camelCase renames produce the established `check` field names."
+    Credentials:
+      type: object
+      properties:
+        username:
+          type: string
+          description: 3–32 chars, `[a-zA-Z0-9_.-]`; matched case-insensitively.
+        password:
+          type: string
+          description: At least [`effective_password_min`](crate::auth::local::effective_password_min).
+      required:
+      - username
+      - password
+      description: >-
+        Shared credentials body for register and login. The two endpoints validate
+        identically; one struct covers both.
     CurrentItem:
       type: object
       properties:
@@ -2193,39 +2208,21 @@ components:
         confirm:
           type: string
           description: Must equal the room slug exactly.
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous owner id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous owner secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
       required:
       - confirm
-      description: "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept pair; logged-in callers only need `confirm`."
-    DisplayNameRequest:
+      description: "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept identity; logged-in callers only need `confirm`."
+    DisplayNameBody:
       type: object
       properties:
         displayName:
           type:
           - string
           - "null"
-          description: Trimmed, max 64 chars, no control characters.
-      description: "Request body: `null` (or blank) clears back to the username."
-    DisplayNameResponse:
-      type: object
-      properties:
-        displayName:
-          type:
-          - string
-          - "null"
-          description: Stored display name, `None` renders as `null`.
-      required:
-      - displayName
-      description: "Success body: the stored name (`null` when cleared)."
+          description: Trimmed, max 64 chars, no control characters; `None` renders as `null`.
+      description: "Shared display-name body: request and response carry the same optional `displayName`. `None` (or blank on the way in) clears back to the username."
     EntryIssueView:
       type: object
       properties:
@@ -2275,32 +2272,7 @@ components:
       - metrics
       - statistics
       description: "The `ytDlp` block of the health body: hook counters plus the crate statistics snapshot (`null` when no yt-dlp handle is attached)."
-    ImportRequest:
-      type: object
-      properties:
-        previewId:
-          type: string
-          description: Preview id from an earlier `playlist:preview` round-trip.
-        entryIds:
-          type: array
-          items:
-            type: string
-          description: Entry ids to import, in request order.
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller secret (ignored when a session is present).
-      required:
-      - previewId
-      - entryIds
-      description: "`POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist."
-    ImportResponse:
+    ImportOutcome:
       type: object
       properties:
         added:
@@ -2322,20 +2294,34 @@ components:
       - added
       - skipped
       - failed
-      description: "Success body for `POST .../playlist/import`: the per-entry outcome, the same shape as the `playlist:import:result` socket event minus its `type` envelope."
-    LoginRequest:
+      description: "Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition."
+    ImportRequest:
       type: object
       properties:
-        username:
+        previewId:
           type: string
-          description: Matched case-insensitively.
-        password:
-          type: string
-          description: Checked with argon2id constant-time verify.
+          description: Preview id from an earlier `playlist:preview` round-trip.
+        entryIds:
+          type: array
+          items:
+            type: string
+          description: Entry ids to import, in request order.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
       required:
-      - username
-      - password
-      description: Login request body.
+      - previewId
+      - entryIds
+      description: "`POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist."
+    ImportResponse:
+      type: object
+      properties:
+        outcome:
+          $ref: "#/components/schemas/ImportOutcome"
+          description: Shared per-entry outcome.
+      required:
+      - outcome
+      description: "Success body for `POST .../playlist/import`: the shared per-entry outcome, the same [`ImportOutcome`] the `playlist:import:result` socket event nests."
     LogoutResponse:
       type: object
       properties:
@@ -2411,16 +2397,9 @@ components:
           format: int64
           minimum: 0
           description: 0-based position to move the item to.
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
       required:
       - toIndex
       description: "`POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an item within the playlist. The item's own id is the move source; only the destination index travels in the body."
@@ -2476,39 +2455,6 @@ components:
       required:
       - rooms
       description: "`GET /api/me/rooms` response body."
-    OwnedRoomsProblem:
-      type: object
-      properties:
-        type:
-          type: string
-          description: The `bakasync:problem:owned_rooms` URN.
-        title:
-          type: string
-          description: The status reason phrase (`Bad Request`).
-        status:
-          type: integer
-          format: int32
-          minimum: 0
-          maximum: 65535
-          description: The numeric status (400).
-        detail:
-          type: string
-          description: The handler message, omitted when the handler has none.
-        error:
-          type: string
-          description: The stable code (`owned_rooms`).
-        rooms:
-          type: array
-          items:
-            type: string
-          description: Owned room ids, sorted; always present on this response.
-      required:
-      - type
-      - title
-      - status
-      - error
-      - rooms
-      description: "The owned-rooms `400` of `DELETE /api/account`: the problem plus the room ids the dialog names. `rooms` is always present here."
     Participant:
       type: object
       properties:
@@ -2538,19 +2484,12 @@ components:
         role:
           $ref: "#/components/schemas/Role"
           description: New role for the target participant.
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous owner id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous owner secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
       required:
       - role
-      description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept pair; logged-in callers only send the role."
+      description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role."
     PasswordRequest:
       type: object
       properties:
@@ -2616,19 +2555,27 @@ components:
       - direct
       - relay
       description: How the source is expected to play.
+    PlaybackPosition:
+      type: object
+      properties:
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+      required:
+      - playback
+      - currentIndex
+      description: "Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition."
     PlaylistAuthBody:
       type: object
       properties:
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
       description: "Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}` and `POST .../items/{itemId}/retry` have no other fields."
     PlaylistItem:
       type: object
@@ -2659,27 +2606,13 @@ components:
         roomId:
           type: string
           description: Room slug.
-        playlist:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlaylistItem"
-          description: Playlist items in order.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: 0-based index of the playing item.
-        structuralRevision:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Revision bumped by every mutation.
+        state:
+          $ref: "#/components/schemas/RoomStateView"
+          description: Shared playlist + position + structural revision slice.
       required:
       - roomId
-      - playlist
-      - currentIndex
-      - structuralRevision
-      description: "Success body for playlist mutations: the updated playlist projection. Field-for-field the playlist slice of `room:snapshot`."
+      - state
+      description: "Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, structural revision)."
     PresenceFields:
       type: object
       properties:
@@ -2718,13 +2651,17 @@ components:
           maximum: 65535
           description: The numeric status.
         detail:
-          type: string
+          type:
+          - string
+          - "null"
           description: The handler message, omitted when the handler has none.
         error:
           type: string
           description: The stable code, same as the URN suffix.
         rooms:
-          type: array
+          type:
+          - array
+          - "null"
           items:
             type: string
           description: Owned room ids; present only on the owned-rooms `400`.
@@ -2734,8 +2671,9 @@ components:
       - status
       - error
       description: >-
-        Every error response body, except the owned-rooms `400` (see
-        [`OwnedRoomsProblem`]). `detail` and `rooms` are omitted when absent.
+        Every error response body. `detail` and `rooms` are omitted when absent;
+        `rooms` carries the owned room ids only on the owned-rooms `400` of `DELETE
+        /api/account` (sorted, always present there).
     ProviderSelect:
       type: object
       properties:
@@ -2765,35 +2703,15 @@ components:
       - draining
       - valkey
       description: "`GET /api/ready` response body."
-    RegisterRequest:
-      type: object
-      properties:
-        username:
-          type: string
-          description: 3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively.
-        password:
-          type: string
-          description: At least [`effective_password_min`](crate::auth::local::effective_password_min).
-      required:
-      - username
-      - password
-      description: Register request body.
     RenameRequest:
       type: object
       properties:
         name:
           type: string
           description: New display name (blank names rejected).
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous caller secret (ignored when a session is present).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
       required:
       - name
       description: "`PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item."
@@ -2854,17 +2772,10 @@ components:
           - string
           - "null"
           description: New custom slug for the room (signed-in owner only).
-        userId:
-          type:
-          - string
-          - "null"
-          description: Anonymous owner id (ignored when a session is present).
-        userSecret:
-          type:
-          - string
-          - "null"
-          description: Anonymous owner secret (ignored when a session is present).
-      description: "`PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept pair; logged-in callers only send the fields they change."
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
+      description: "`PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept identity; logged-in callers only send the fields they change."
     RoomSnapshotPayload:
       type: object
       properties:
@@ -2879,19 +2790,9 @@ components:
           - string
           - "null"
           description: Display name, null when unset (falls back to the slug).
-        playlist:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlaylistItem"
-          description: Playlist items in order.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Index of the current playlist item.
-        playback:
-          $ref: "#/components/schemas/Playback"
-          description: Playback anchor block of the room state.
+        state:
+          $ref: "#/components/schemas/RoomStateView"
+          description: Shared playlist + position + structural revision slice.
         participants:
           type: object
           additionalProperties:
@@ -2925,17 +2826,10 @@ components:
           format: int64
           minimum: 0
           description: Room generation.
-        structuralRevision:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Structure revision that moved.
       required:
       - roomId
       - ownerId
-      - playlist
-      - currentIndex
-      - playback
+      - state
       - participants
       - actionLog
       - roomSecurity
@@ -2943,11 +2837,31 @@ components:
       - permanent
       - updatedAt
       - generation
-      - structuralRevision
       description: |-
         `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
 
         Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+    RoomStateView:
+      type: object
+      properties:
+        playlist:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+          description: Playlist items in order.
+        position:
+          $ref: "#/components/schemas/PlaybackPosition"
+          description: Playback anchor plus the current index.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Structure revision that moved.
+      required:
+      - playlist
+      - position
+      - structuralRevision
+      description: "Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire."
     SeekPreview:
       type: object
       properties:

@@ -85,7 +85,10 @@ mod tests {
             extra: HashMap::from([("author".to_owned(), serde_json::json!("Some Channel"))]),
         });
         let snap = build_snapshot_value(&s, false);
-        assert_eq!(snap["payload"]["playlist"][0]["author"], "Some Channel");
+        assert_eq!(
+            snap["payload"]["state"]["playlist"][0]["author"],
+            "Some Channel"
+        );
     }
 
     #[test]

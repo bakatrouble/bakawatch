@@ -44,13 +44,9 @@ export type AddLocalRequest = {
      */
     durationSeconds?: number | null;
     /**
-     * Anonymous caller id (ignored when a session is present).
+     * Anonymous caller identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous caller secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -66,13 +62,9 @@ export type AddUrlRequest = {
      */
     name?: string | null;
     /**
-     * Anonymous caller id (ignored when a session is present).
+     * Anonymous caller identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous caller secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -149,6 +141,20 @@ export type AdminUserRow = {
 };
 
 /**
+ * Anonymous caller identity: the browser-kept pair, verified against the stored hash when no session is present. Both members are optional so an absent `identity` object and `{}` behave the same (no identity).
+ */
+export type AnonymousIdentity = {
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
  * Success body for register (`201`) and login (`200`).
  */
 export type AuthUser = {
@@ -193,6 +199,20 @@ export type CheckSuccess = {
 };
 
 /**
+ * Shared credentials body for register and login. The two endpoints validate identically; one struct covers both.
+ */
+export type Credentials = {
+    /**
+     * 3–32 chars, `[a-zA-Z0-9_.-]`; matched case-insensitively.
+     */
+    username: string;
+    /**
+     * At least [`effective_password_min`](crate::auth::local::effective_password_min).
+     */
+    password: string;
+};
+
+/**
  * The current playlist item of one `GET /api/me/rooms` row (SYNC-167): the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued.
  */
 export type CurrentItem = {
@@ -231,7 +251,7 @@ export type DeleteAccountResponse = {
 };
 
 /**
- * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept pair; logged-in callers only need `confirm`.
+ * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept identity; logged-in callers only need `confirm`.
  */
 export type DeleteRequest = {
     /**
@@ -239,33 +259,19 @@ export type DeleteRequest = {
      */
     confirm: string;
     /**
-     * Anonymous owner id (ignored when a session is present).
+     * Anonymous owner identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous owner secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
- * Request body: `null` (or blank) clears back to the username.
+ * Shared display-name body: request and response carry the same optional `displayName`. `None` (or blank on the way in) clears back to the username.
  */
-export type DisplayNameRequest = {
+export type DisplayNameBody = {
     /**
-     * Trimmed, max 64 chars, no control characters.
+     * Trimmed, max 64 chars, no control characters; `None` renders as `null`.
      */
     displayName?: string | null;
-};
-
-/**
- * Success body: the stored name (`null` when cleared).
- */
-export type DisplayNameResponse = {
-    /**
-     * Stored display name, `None` renders as `null`.
-     */
-    displayName: string | null;
 };
 
 /**
@@ -323,31 +329,9 @@ export type HealthYtDlp = {
 };
 
 /**
- * `POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist.
+ * Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition.
  */
-export type ImportRequest = {
-    /**
-     * Preview id from an earlier `playlist:preview` round-trip.
-     */
-    previewId: string;
-    /**
-     * Entry ids to import, in request order.
-     */
-    entryIds: Array<string>;
-    /**
-     * Anonymous caller id (ignored when a session is present).
-     */
-    userId?: string | null;
-    /**
-     * Anonymous caller secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
-};
-
-/**
- * Success body for `POST .../playlist/import`: the per-entry outcome, the same shape as the `playlist:import:result` socket event minus its `type` envelope.
- */
-export type ImportResponse = {
+export type ImportOutcome = {
     /**
      * Entries that became playlist items, in request order.
      */
@@ -363,17 +347,31 @@ export type ImportResponse = {
 };
 
 /**
- * Login request body.
+ * `POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist.
  */
-export type LoginRequest = {
+export type ImportRequest = {
     /**
-     * Matched case-insensitively.
+     * Preview id from an earlier `playlist:preview` round-trip.
      */
-    username: string;
+    previewId: string;
     /**
-     * Checked with argon2id constant-time verify.
+     * Entry ids to import, in request order.
      */
-    password: string;
+    entryIds: Array<string>;
+    /**
+     * Anonymous caller identity (ignored when a session is present).
+     */
+    identity?: AnonymousIdentity;
+};
+
+/**
+ * Success body for `POST .../playlist/import`: the shared per-entry outcome, the same [`ImportOutcome`] the `playlist:import:result` socket event nests.
+ */
+export type ImportResponse = {
+    /**
+     * Shared per-entry outcome.
+     */
+    outcome: ImportOutcome;
 };
 
 /**
@@ -444,13 +442,9 @@ export type MoveRequest = {
      */
     toIndex: number;
     /**
-     * Anonymous caller id (ignored when a session is present).
+     * Anonymous caller identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous caller secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -502,36 +496,6 @@ export type MyRoomsResponse = {
 };
 
 /**
- * The owned-rooms `400` of `DELETE /api/account`: the problem plus the room ids the dialog names. `rooms` is always present here.
- */
-export type OwnedRoomsProblem = {
-    /**
-     * The `bakasync:problem:owned_rooms` URN.
-     */
-    type: string;
-    /**
-     * The status reason phrase (`Bad Request`).
-     */
-    title: string;
-    /**
-     * The numeric status (400).
-     */
-    status: number;
-    /**
-     * The handler message, omitted when the handler has none.
-     */
-    detail?: string;
-    /**
-     * The stable code (`owned_rooms`).
-     */
-    error: string;
-    /**
-     * Owned room ids, sorted; always present on this response.
-     */
-    rooms: Array<string>;
-};
-
-/**
  * One entry in the room's `participants` map (keyed by user id).
  */
 export type Participant = PresenceFields & {
@@ -545,7 +509,7 @@ export type Participant = PresenceFields & {
 };
 
 /**
- * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept pair; logged-in callers only send the role.
+ * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role.
  */
 export type ParticipantRoleRequest = {
     /**
@@ -553,13 +517,9 @@ export type ParticipantRoleRequest = {
      */
     role: Role;
     /**
-     * Anonymous owner id (ignored when a session is present).
+     * Anonymous owner identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous owner secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -612,17 +572,27 @@ export type Playback = {
 export type PlaybackMode = 'direct' | 'relay';
 
 /**
+ * Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition.
+ */
+export type PlaybackPosition = {
+    /**
+     * Playback anchor block of the room state.
+     */
+    playback: Playback;
+    /**
+     * Index of the current playlist item.
+     */
+    currentIndex: number;
+};
+
+/**
  * Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}` and `POST .../items/{itemId}/retry` have no other fields.
  */
 export type PlaylistAuthBody = {
     /**
-     * Anonymous caller id (ignored when a session is present).
+     * Anonymous caller identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous caller secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -640,7 +610,7 @@ export type PlaylistItem = {
 };
 
 /**
- * Success body for playlist mutations: the updated playlist projection. Field-for-field the playlist slice of `room:snapshot`.
+ * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, structural revision).
  */
 export type PlaylistStateResponse = {
     /**
@@ -648,17 +618,9 @@ export type PlaylistStateResponse = {
      */
     roomId: string;
     /**
-     * Playlist items in order.
+     * Shared playlist + position + structural revision slice.
      */
-    playlist: Array<PlaylistItem>;
-    /**
-     * 0-based index of the playing item.
-     */
-    currentIndex: number;
-    /**
-     * Revision bumped by every mutation.
-     */
-    structuralRevision: number;
+    state: RoomStateView;
 };
 
 /**
@@ -676,7 +638,7 @@ export type PresenceFields = {
 };
 
 /**
- * Every error response body, except the owned-rooms `400` (see [`OwnedRoomsProblem`]). `detail` and `rooms` are omitted when absent.
+ * Every error response body. `detail` and `rooms` are omitted when absent; `rooms` carries the owned room ids only on the owned-rooms `400` of `DELETE /api/account` (sorted, always present there).
  */
 export type ProblemBody = {
     /**
@@ -694,7 +656,7 @@ export type ProblemBody = {
     /**
      * The handler message, omitted when the handler has none.
      */
-    detail?: string;
+    detail?: string | null;
     /**
      * The stable code, same as the URN suffix.
      */
@@ -702,7 +664,7 @@ export type ProblemBody = {
     /**
      * Owned room ids; present only on the owned-rooms `400`.
      */
-    rooms?: Array<string>;
+    rooms?: Array<string> | null;
 };
 
 /**
@@ -735,20 +697,6 @@ export type ReadyResponse = {
 };
 
 /**
- * Register request body.
- */
-export type RegisterRequest = {
-    /**
-     * 3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively.
-     */
-    username: string;
-    /**
-     * At least [`effective_password_min`](crate::auth::local::effective_password_min).
-     */
-    password: string;
-};
-
-/**
  * `PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item.
  */
 export type RenameRequest = {
@@ -757,13 +705,9 @@ export type RenameRequest = {
      */
     name: string;
     /**
-     * Anonymous caller id (ignored when a session is present).
+     * Anonymous caller identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous caller secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -782,7 +726,7 @@ export type RoomSecurityPublic = {
 };
 
 /**
- * `PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept pair; logged-in callers only send the fields they change.
+ * `PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept identity; logged-in callers only send the fields they change.
  */
 export type RoomSettingsPatch = {
     /**
@@ -806,13 +750,9 @@ export type RoomSettingsPatch = {
      */
     slug?: string | null;
     /**
-     * Anonymous owner id (ignored when a session is present).
+     * Anonymous owner identity (ignored when a session is present).
      */
-    userId?: string | null;
-    /**
-     * Anonymous owner secret (ignored when a session is present).
-     */
-    userSecret?: string | null;
+    identity?: AnonymousIdentity;
 };
 
 /**
@@ -834,17 +774,9 @@ export type RoomSnapshotPayload = {
      */
     displayName?: string | null;
     /**
-     * Playlist items in order.
+     * Shared playlist + position + structural revision slice.
      */
-    playlist: Array<PlaylistItem>;
-    /**
-     * Index of the current playlist item.
-     */
-    currentIndex: number;
-    /**
-     * Playback anchor block of the room state.
-     */
-    playback: Playback;
+    state: RoomStateView;
     /**
      * Participants keyed by user id.
      */
@@ -879,6 +811,20 @@ export type RoomSnapshotPayload = {
      * Room generation.
      */
     generation: number;
+};
+
+/**
+ * Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire.
+ */
+export type RoomStateView = {
+    /**
+     * Playlist items in order.
+     */
+    playlist: Array<PlaylistItem>;
+    /**
+     * Playback anchor plus the current index.
+     */
+    position: PlaybackPosition;
     /**
      * Structure revision that moved.
      */
@@ -1058,7 +1004,7 @@ export type DeleteAccountErrors = {
     /**
      * Owned rooms block deletion, or bad confirmation
      */
-    400: OwnedRoomsProblem;
+    400: ProblemBody;
     /**
      * No session
      */
@@ -1088,7 +1034,7 @@ export type SetDisplayNameData = {
     /**
      * Display name to store
      */
-    body: DisplayNameRequest;
+    body: DisplayNameBody;
     path?: never;
     query?: never;
     url: '/api/account/display-name';
@@ -1115,7 +1061,7 @@ export type SetDisplayNameResponses = {
     /**
      * Display name stored
      */
-    200: DisplayNameResponse;
+    200: DisplayNameBody;
 };
 
 export type SetDisplayNameResponse = SetDisplayNameResponses[keyof SetDisplayNameResponses];
@@ -1297,7 +1243,7 @@ export type RegisterData = {
     /**
      * Username and password
      */
-    body: RegisterRequest;
+    body: Credentials;
     path?: never;
     query?: never;
     url: '/api/auth/register';
@@ -1337,7 +1283,7 @@ export type LoginData = {
     /**
      * Username and password
      */
-    body: LoginRequest;
+    body: Credentials;
     path?: never;
     query?: never;
     url: '/api/auth/login';

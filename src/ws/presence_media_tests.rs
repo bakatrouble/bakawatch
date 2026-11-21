@@ -151,8 +151,8 @@ async fn participant_update_stored_and_broadcast_as_presence_batch() {
         .iter()
         .find(|e| e["userId"] == "mod-1")
         .expect("sender entry");
-    assert_eq!(entry["currentTimeMs"], 1234.0);
-    assert_eq!(entry["loading"], true);
+    assert_eq!(entry["presence"]["currentTimeMs"], 1234.0);
+    assert_eq!(entry["presence"]["loading"], true);
 }
 
 #[tokio::test]
@@ -186,11 +186,11 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
     assert_eq!(events.len(), 1, "preview fans out exactly one control");
     assert_eq!(events[0].value["type"], "room:control");
     assert_eq!(
-        events[0].value["payload"]["playback"]["seekPreview"]["targetMs"],
+        events[0].value["payload"]["position"]["playback"]["seekPreview"]["targetMs"],
         5000.0
     );
     assert_eq!(
-        events[0].value["payload"]["playback"]["seekPreview"]["userId"],
+        events[0].value["payload"]["position"]["playback"]["seekPreview"]["userId"],
         "owner-1"
     );
 
@@ -206,7 +206,7 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
     let events = drain(&mut rx);
     assert_eq!(events.len(), 1, "clear fans out exactly one control");
     assert!(
-        events[0].value["payload"]["playback"]
+        events[0].value["payload"]["position"]["playback"]
             .get("seekPreview")
             .is_none()
     );

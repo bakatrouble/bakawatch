@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Deserializer};
 
+use super::shared::AnonymousIdentity;
 use crate::realtime::state::Role;
 
 /// Absent reads as `None` (leave unchanged); present-null reads as
@@ -21,7 +22,7 @@ where
 
 /// `PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged.
 /// `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null
-/// clears, a value sets. Anonymous owners pass their browser-kept pair;
+/// clears, a value sets. Anonymous owners pass their browser-kept identity;
 /// logged-in callers only send the fields they change.
 /// @openapi
 #[derive(Debug, Default, Deserialize)]
@@ -46,12 +47,9 @@ pub struct RoomSettingsPatch {
     /// New custom slug for the room (signed-in owner only).
     #[serde(default)]
     pub slug: Option<String>,
-    /// Anonymous owner id (ignored when a session is present).
+    /// Anonymous owner identity (ignored when a session is present).
     #[serde(default)]
-    pub user_id: Option<String>,
-    /// Anonymous owner secret (ignored when a session is present).
-    #[serde(default)]
-    pub user_secret: Option<String>,
+    pub identity: AnonymousIdentity,
 }
 
 #[cfg(test)]

@@ -327,7 +327,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
         &hash_secret("guest-secret").unwrap(),
     );
 
-    let pair = json!({ "userId": "anon-1", "userSecret": "anon-secret", "role": "moderator" });
+    let pair = json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"}, "role": "moderator" });
     let (status, _) = put_role(
         app(rooms.clone(), accounts.clone(), &sessions),
         "room-1",
@@ -347,7 +347,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
         app(rooms.clone(), accounts.clone(), &sessions),
         "room-1",
         "anon-2",
-        json!({ "userId": "anon-1", "userSecret": "wrong", "role": "guest" }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "role": "guest" }),
         None,
     )
     .await;
@@ -363,7 +363,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
         app(rooms.clone(), accounts, &sessions),
         "room-1",
         "anon-2",
-        json!({ "userId": "anon-2", "userSecret": "guest-secret", "role": "moderator" }),
+        json!({ "identity": {"userId": "anon-2", "userSecret": "guest-secret"}, "role": "moderator" }),
         None,
     )
     .await;

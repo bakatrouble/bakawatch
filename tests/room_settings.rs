@@ -288,7 +288,7 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
         "anon-1",
         &hash_secret("anon-secret").unwrap(),
     );
-    let pair = json!({ "userId": "anon-1", "userSecret": "anon-secret" });
+    let pair = json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"} });
 
     let mut body = json!({ "joinPassword": "anon-pw", "displayName": "Anon Lounge" });
     for (key, value) in pair.as_object().expect("object").iter() {
@@ -387,9 +387,9 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
     let before = read_room(&rooms, "room-1");
 
     for body in [
-        json!({ "userId": "anon-1", "userSecret": "wrong", "joinPassword": "nope" }),
-        json!({ "userId": "anon-1", "userSecret": "wrong", "defaultRole": "moderator" }),
-        json!({ "userId": "anon-1", "userSecret": "wrong", "youtubeIframe": true }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "joinPassword": "nope" }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "defaultRole": "moderator" }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "youtubeIframe": true }),
     ] {
         let (status, response) = patch(
             app(rooms.clone(), accounts.clone(), &sessions),
@@ -429,7 +429,7 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     let (status, response) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
         "room-1",
-        json!({ "userId": "mod-1", "userSecret": "wrong", "displayName": "Hijack" }),
+        json!({ "identity": {"userId": "mod-1", "userSecret": "wrong"}, "displayName": "Hijack" }),
         None,
     )
     .await;
@@ -463,7 +463,7 @@ async fn anonymous_correct_pairs_still_succeed() {
     let (status, _) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
         "room-1",
-        json!({ "userId": "anon-1", "userSecret": "anon-secret", "joinPassword": "anon-pw" }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"}, "joinPassword": "anon-pw" }),
         None,
     )
     .await;
@@ -477,7 +477,7 @@ async fn anonymous_correct_pairs_still_succeed() {
     let (status, body) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
         "room-1",
-        json!({ "userId": "mod-1", "userSecret": "mod-secret", "displayName": "Mod Lounge" }),
+        json!({ "identity": {"userId": "mod-1", "userSecret": "mod-secret"}, "displayName": "Mod Lounge" }),
         None,
     )
     .await;
@@ -487,7 +487,7 @@ async fn anonymous_correct_pairs_still_succeed() {
     let (status, response) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
         "room-1",
-        json!({ "userId": "mod-1", "userSecret": "mod-secret", "joinPassword": "nope" }),
+        json!({ "identity": {"userId": "mod-1", "userSecret": "mod-secret"}, "joinPassword": "nope" }),
         None,
     )
     .await;

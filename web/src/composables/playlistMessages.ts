@@ -139,22 +139,24 @@ function parseIssue(raw: unknown): PlaylistImportIssue | null {
     return entryId && reason ? { entryId, reason } : null;
 }
 
-// playlist:import:result {added[], skipped[], failed[]} (PLAN §2.9). The
-// server sends added as [{entryId, itemId}]; normalize to entry ids.
+// playlist:import:result {outcome: {added[], skipped[], failed[]}} (PLAN §2.9).
+// The server nests the per-entry outcome under `outcome`; accept the old
+// flat shape too so mixed deploys still parse.
 export function parsePlaylistImportResult(message: WireMessage): PlaylistImportResult | null {
     const frame = unwrapPayload(message);
     if (frame.type !== 'playlist:import:result') {
         return null;
     }
+    const outcome = asRecord(frame.outcome) ?? frame;
     if (
-        !Array.isArray(frame.added) ||
-        !Array.isArray(frame.skipped) ||
-        !Array.isArray(frame.failed)
+        !Array.isArray(outcome.added) ||
+        !Array.isArray(outcome.skipped) ||
+        !Array.isArray(outcome.failed)
     ) {
         return null;
     }
     const added: string[] = [];
-    for (const raw of frame.added) {
+    for (const raw of outcome.added) {
         if (typeof raw === 'string') {
             added.push(raw);
             continue;
@@ -166,14 +168,14 @@ export function parsePlaylistImportResult(message: WireMessage): PlaylistImportR
         }
     }
     const skipped: PlaylistImportIssue[] = [];
-    for (const raw of frame.skipped) {
+    for (const raw of outcome.skipped as unknown[]) {
         const issue = parseIssue(raw);
         if (issue) {
             skipped.push(issue);
         }
     }
     const failed: PlaylistImportIssue[] = [];
-    for (const raw of frame.failed) {
+    for (const raw of outcome.failed as unknown[]) {
         const issue = parseIssue(raw);
         if (issue) {
             failed.push(issue);
@@ -220,13 +222,20 @@ export function parseRoomErrorText(message: WireMessage): string | null {
     return reason === '' ? code : `${code}: ${reason}`;
 }
 
-// Snapshot playlist rows, dropping malformed entries.
+// Snapshot playlist rows, dropping malformed entries. The server nests the
+// playlist under `state.playlist`; accept the old flat shape too.
 export function parseSnapshotItems(frame: WireMessage): PlaylistSnapshotItem[] {
-    if (!Array.isArray(frame.playlist)) {
+    const state = asRecord(frame.state);
+    const rawList = Array.isArray(frame.playlist)
+        ? frame.playlist
+        : state && Array.isArray(state.playlist)
+          ? state.playlist
+          : null;
+    if (!rawList) {
         return [];
     }
     const items: PlaylistSnapshotItem[] = [];
-    for (const raw of frame.playlist) {
+    for (const raw of rawList) {
         const parsed = parseSnapshotItem(raw);
         if (parsed) {
             items.push(parsed);

@@ -1,26 +1,23 @@
-//! Auth endpoint DTOs (`POST /api/auth/register`, `/api/auth/login`).
+//! Auth endpoint DTOs (`POST /api/auth/register`, `POST /api/auth/login`).
 
 use serde::{Deserialize, Serialize};
 
-/// Register request body.
+/// Shared credentials body for register and login.
+/// The two endpoints validate identically; one struct covers both.
 /// @openapi
-#[derive(Debug, Deserialize)]
-pub struct RegisterRequest {
-    /// 3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Credentials {
+    /// 3–32 chars, `[a-zA-Z0-9_.-]`; matched case-insensitively.
     pub username: String,
     /// At least [`effective_password_min`](crate::auth::local::effective_password_min).
     pub password: String,
 }
 
-/// Login request body.
-/// @openapi
-#[derive(Debug, Deserialize)]
-pub struct LoginRequest {
-    /// Matched case-insensitively.
-    pub username: String,
-    /// Checked with argon2id constant-time verify.
-    pub password: String,
-}
+/// Register request body: the shared [`Credentials`].
+pub type RegisterRequest = Credentials;
+
+/// Login request body: the shared [`Credentials`].
+pub type LoginRequest = Credentials;
 
 /// Success body for register (`201`) and login (`200`).
 /// @openapi

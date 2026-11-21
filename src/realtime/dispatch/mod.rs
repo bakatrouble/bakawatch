@@ -89,17 +89,23 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
+        use crate::realtime::presence::PresenceFields;
+        use crate::realtime::state::Role;
         use crate::ws::schema::s2c::PresenceEntry;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),
-            role: "guest".to_owned(),
+            role: Role::Guest,
             username: None,
+            avatar_style: None,
             connected_at: 10,
-            paused: false,
-            loading: false,
-            error: None,
-            current_time_ms: 0.0,
-            updated_at: 10,
+            presence: PresenceFields {
+                paused: false,
+                loading: false,
+                error: None,
+                current_time_ms: 0.0,
+                updated_at: 10,
+                preferences: Default::default(),
+            },
         };
         let event = presence_batch_event("room-1", vec![entry]);
         assert_eq!(event["type"], "presence:batch");

@@ -10,18 +10,19 @@
 //! - `error`: the same stable code (kept for existing clients)
 //! - `rooms`: only on the owned-rooms `400` of `DELETE /api/account`
 //!
-//! These structs exist so the OpenAPI document (`crate::openapi`) can
-//! reference the real wire shape. oas-forge `@problem` emits a fixed
-//! `ProblemDetails` schema without `error` (and `rooms`), which would
-//! under-document the contract the web relies on (it matches the full
+//! One [`ProblemBody`] covers every error response: `rooms` is present only
+//! on the owned-rooms refusal, absent elsewhere. oas-forge `@problem` emits
+//! a fixed `ProblemDetails` schema without `error` (and `rooms`), which
+//! would under-document the contract the web relies on (it matches the full
 //! `type` value and shows `title`/`status`), so error responses use
 //! `@return STATUS: $ProblemBody application/problem+json` instead.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-/// Every error response body, except the owned-rooms `400` (see
-/// [`OwnedRoomsProblem`]). `detail` and `rooms` are omitted when absent.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Every error response body. `detail` and `rooms` are omitted when absent;
+/// `rooms` carries the owned room ids only on the owned-rooms `400` of
+/// `DELETE /api/account` (sorted, always present there).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 /// @openapi
 pub struct ProblemBody {
     /// The `bakasync:problem:<code>` URN.
@@ -41,26 +42,9 @@ pub struct ProblemBody {
     pub rooms: Option<Vec<String>>,
 }
 
-/// The owned-rooms `400` of `DELETE /api/account`: the problem plus the
-/// room ids the dialog names. `rooms` is always present here.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-/// @openapi
-pub struct OwnedRoomsProblem {
-    /// The `bakasync:problem:owned_rooms` URN.
-    #[serde(rename = "type")]
-    pub ty: String,
-    /// The status reason phrase (`Bad Request`).
-    pub title: String,
-    /// The numeric status (400).
-    pub status: u16,
-    /// The handler message, omitted when the handler has none.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub detail: Option<String>,
-    /// The stable code (`owned_rooms`).
-    pub error: String,
-    /// Owned room ids, sorted; always present on this response.
-    pub rooms: Vec<String>,
-}
+/// Backwards-compatible alias: the owned-rooms refusal is a [`ProblemBody`]
+/// with `rooms` always present.
+pub type OwnedRoomsProblem = ProblemBody;
 
 #[cfg(test)]
 mod tests {
@@ -123,7 +107,7 @@ mod tests {
             status: 400,
             detail: Some("delete or transfer owned rooms first".to_owned()),
             error: "owned_rooms".to_owned(),
-            rooms: ["b".to_owned(), "a".to_owned()].into(),
+            rooms: Some(["b".to_owned(), "a".to_owned()].into()),
         })
         .expect("typed problem serializes");
         assert_eq!(served, typed);
