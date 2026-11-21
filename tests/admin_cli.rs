@@ -25,8 +25,8 @@ mod support;
 use bakasync::cli::admin::{
     AUDIT_ACTOR_CLI, AdminError, AdminOutcome, AdminStore as _, audit_entry, ensure_admin,
 };
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::auth::local::{hash_password, verify_password};
+use bakasync_api::routes::rest::admin_store::AdminBackend;
 use support::kevy_store::KevyStore;
 
 /// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.

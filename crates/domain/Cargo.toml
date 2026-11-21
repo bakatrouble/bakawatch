@@ -4,20 +4,20 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-thiserror = "2.0.21"
-argon2 = "=0.6.0"
-petname = { version = "=3.2.0", default-features = false, features = ["default-words", "default-rng"] }
-base64 = "=0.23.1"
-rand = "=0.10.4"
-url = "=2.5.8"
-ipnet = "=2.12.2"
-sha2 = "=0.11.1"
-tokio = { version = "1.54.1", features = ["sync"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+argon2.workspace = true
+petname.workspace = true
+base64.workspace = true
+rand.workspace = true
+url.workspace = true
+ipnet.workspace = true
+sha2.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
-tokio = { version = "=1.54.1", features = ["macros", "rt"] }
+tokio.workspace = true
 
 # SYNC-202 step 1: mirrors the root crate's lint policy. `unsafe_code` is
 # forbidden everywhere, and the panicking/debug helpers warn so new code

@@ -11,9 +11,9 @@
 use axum::Router;
 use axum::response::Response;
 
-use crate::routes::rest::http_problem::problem_response;
 use crate::config::ServeConfig;
 use crate::ratelimit::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
+use crate::routes::rest::http_problem::problem_response;
 use bakasync_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use bakasync_media::url_safety::AllowList;
 use bakasync_store::valkey::Store;

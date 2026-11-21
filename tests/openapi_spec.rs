@@ -107,7 +107,7 @@ fn generated() -> serde_json::Value {
     // splits moved annotated types (api, then media, then ws, then store,
     // then domain, preserving the old relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let docs = root.join("routes/docs");
+    let docs = root.join("crates/api/src/routes/docs");
     let mut generator = oas_forge::Generator::new();
     for input in scan_inputs(&root.join("src"), &docs) {
         generator = generator.input(input);
@@ -135,7 +135,7 @@ fn generated() -> serde_json::Value {
 
 fn committed() -> serde_json::Value {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("routes/docs/openapi.yaml");
+        .join("crates/api/src/routes/docs/openapi.yaml");
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 
@@ -426,6 +426,6 @@ fn committed_document_matches_annotations() {
     assert_eq!(
         committed(),
         generated(),
-        "crates/api/src/api/docs/openapi.yaml is stale: run `cargo build` to regenerate"
+        "crates/api/src/routes/docs/openapi.yaml is stale: run `cargo build` to regenerate"
     );
 }

@@ -27,13 +27,13 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 mod support;
 
-use bakasync_api::routes::rest::account_routes::{PasswordState, router};
-use bakasync_api::routes::rest::admin_store::AdminBackend;
-use bakasync_api::routes::rest::auth::AuthConfig;
 use bakasync_api::auth::accounts::PasswordStore;
 use bakasync_api::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_api::auth::local;
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync_api::routes::rest::account_routes::{PasswordState, router};
+use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_api::routes::rest::auth::AuthConfig;
 use support::kevy_store::KevyStore;
 
 const OLD_PASSWORD: &str = "old-password-xyz";

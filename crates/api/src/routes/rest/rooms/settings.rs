@@ -41,8 +41,8 @@ use tower_sessions::Session;
 
 use super::RoomsState;
 use super::settings_patch::{SettingsError, apply_patch, authorize_and_validate, err};
-use crate::routes::rest::schema::room_settings::RoomSettingsPatch;
 use crate::auth::caller;
+use crate::routes::rest::schema::room_settings::RoomSettingsPatch;
 use bakasync_store::{AccountRepo, RenameOutcome, RoomRegistry};
 use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::delete::{check_owner, is_site_admin};

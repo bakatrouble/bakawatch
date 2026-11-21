@@ -4,37 +4,37 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bakasync-domain = { version = "0.1.0", path = "../domain" }
-bakasync-store = { version = "0.1.0", path = "../store" }
-bakasync-media = { version = "0.1.0", path = "../media" }
-bakasync-ws = { version = "0.1.0", path = "../ws" }
-axum = { version = "=0.8.9", features = ["ws"] }
-tokio = { version = "1.54.1", features = ["full"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-http = "=1.5.0"
-url = "=2.5.8"
-ipnet = "=2.12.2"
-reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "hickory-dns"] }
-thiserror = "2.0.21"
-governor = "=0.10.4"
-tower_governor = "=0.8.0"
-tower = { version = "0.5.3", features = ["util"] }
-tower-sessions = "=0.15.0"
-argon2 = "=0.6.0"
-openidconnect = "=4.1.0"
-oauth2 = "=5.0.0"
-time = "=0.3.55"
-async-trait = "=0.1.92"
-clap = { version = "=4.6.8", features = ["derive", "env"] }
-tracing-opentelemetry = "0.34.0"
-opentelemetry = "0.33.1"
-opentelemetry_sdk = "0.33.1"
-opentelemetry-otlp = "0.33.1"
-axum-reverse-proxy = "2.4.0"
-rustls = "0.23"
+bakasync-domain.workspace = true
+bakasync-store.workspace = true
+bakasync-media.workspace = true
+bakasync-ws.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+http.workspace = true
+url.workspace = true
+ipnet.workspace = true
+reqwest.workspace = true
+thiserror.workspace = true
+governor.workspace = true
+tower_governor.workspace = true
+tower.workspace = true
+tower-sessions.workspace = true
+argon2.workspace = true
+openidconnect.workspace = true
+oauth2.workspace = true
+time.workspace = true
+async-trait.workspace = true
+clap.workspace = true
+tracing-opentelemetry.workspace = true
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-otlp.workspace = true
+axum-reverse-proxy.workspace = true
+rustls.workspace = true
 
 # SYNC-208 step 7: mirrors the root, domain, store, media, and ws crates'
 # lint policy. `unsafe_code` is forbidden everywhere, and the panicking/debug

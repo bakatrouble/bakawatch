@@ -30,7 +30,8 @@ async fn spawn(state: WsState) -> SocketAddr {
         bakasync_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    let app = bakasync_api::routes::rest::health::router(health).merge(bakasync_ws::ws::router(state));
+    let app =
+        bakasync_api::routes::rest::health::router(health).merge(bakasync_ws::ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

@@ -4,27 +4,27 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bakasync-domain = { version = "0.1.0", path = "../domain" }
-bakasync-store = { version = "0.1.0", path = "../store" }
-bakasync-media = { version = "0.1.0", path = "../media" }
-axum = { version = "=0.8.9", features = ["ws"] }
-async-trait = "=0.1.92"
-argon2 = "=0.6.0"
-base64 = "=0.23.1"
-futures-util = "=0.3.34"
-governor = "=0.10.4"
-rand = "=0.10.4"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
-thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["full"] }
-tower-sessions = "=0.15.0"
-tracing = "0.1.44"
-url = "=2.5.8"
-yt-dlp = { version = "=2.10.0", default-features = false }
+bakasync-domain.workspace = true
+bakasync-store.workspace = true
+bakasync-media.workspace = true
+axum.workspace = true
+async-trait.workspace = true
+argon2.workspace = true
+base64.workspace = true
+futures-util.workspace = true
+governor.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower-sessions.workspace = true
+tracing.workspace = true
+url.workspace = true
+yt-dlp.workspace = true
 
 [dev-dependencies]
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-subscriber.workspace = true
 
 # SYNC-207 step 6: mirrors the root, domain, store, and media crates' lint
 # policy. `unsafe_code` is forbidden everywhere, and the panicking/debug

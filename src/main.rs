@@ -120,9 +120,12 @@ async fn run_serve(mut config: ServeConfig) {
             );
         }
     }
-    let health_state =
-        bakasync_api::routes::rest::HealthState::live(store.clone(), ws_state.clone(), ytdlp.clone())
-            .with_rate_metrics(rate_metrics.clone());
+    let health_state = bakasync_api::routes::rest::HealthState::live(
+        store.clone(),
+        ws_state.clone(),
+        ytdlp.clone(),
+    )
+    .with_rate_metrics(rate_metrics.clone());
     let mut app = bakasync_api::routes::rest::health::router(health_state)
         .merge(bakasync_api::routes::openapi::router())
         .merge(bakasync_ws::ws::router(ws_state.clone()));
@@ -132,7 +135,9 @@ async fn run_serve(mut config: ServeConfig) {
     if let Some(store) = store.clone() {
         let fanout = ws_state.fanout().clone();
         let metrics = rate_metrics.clone();
-        match bakasync_api::routes::rest::proxy::router_with_metrics(store, &config, fanout, metrics) {
+        match bakasync_api::routes::rest::proxy::router_with_metrics(
+            store, &config, fanout, metrics,
+        ) {
             Ok(proxy) => {
                 app = app.merge(proxy);
             }
@@ -213,7 +218,8 @@ async fn run_serve(mut config: ServeConfig) {
                 bakasync_api::routes::rest::auth::AuthState::new(meta.clone(), (&config).into());
             let me_state =
                 bakasync_api::routes::rest::me::MeState::new(meta.clone(), (&config).into());
-            let my_rooms_state = bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
+            let my_rooms_state =
+                bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
             let password_state = bakasync_api::routes::rest::account_routes::PasswordState::new(
                 meta.clone(),
                 bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
@@ -256,7 +262,9 @@ async fn run_serve(mut config: ServeConfig) {
                 .merge(bakasync_api::routes::rest::oidc_routes::router(oidc_state))
                 .merge(bakasync_api::routes::rest::rooms::router(rooms_state))
                 .merge(bakasync_api::routes::rest::playlist::router(playlist_state))
-                .merge(bakasync_api::routes::rest::admin::router(admin_state.clone()))
+                .merge(bakasync_api::routes::rest::admin::router(
+                    admin_state.clone(),
+                ))
                 .merge(bakasync_api::routes::rest::admin_rooms::router(admin_state))
                 .layer(session_layer);
         }

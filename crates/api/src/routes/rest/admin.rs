@@ -25,10 +25,12 @@ use axum::{
 use tower_sessions::{Session, SessionStore};
 
 use super::admin_store::{AdminBackend, audit_entry, revoke_all_sessions};
-use crate::routes::rest::http_problem::problem_response;
-use crate::routes::rest::schema::admin::{ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser};
 use crate::auth::accounts::StoredAccount;
 use crate::auth::caller;
+use crate::routes::rest::http_problem::problem_response;
+use crate::routes::rest::schema::admin::{
+    ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser,
+};
 use bakasync_store::{AccountRepo, AuditLog};
 
 /// Shared handler state: the account backend plus the live session records.

@@ -124,9 +124,21 @@ fn only_store_depends_on_valkey_or_sql_clients() {
     ] {
         let text = std::fs::read_to_string(root.join(manifest)).expect("read Cargo.toml");
         for dep in ["redis", "sea-orm", "sea-orm-migration", "sqlx"] {
-            // Match a dependency line (`redis = ...`), not prose.
+            // Only the dependency tables of each crate count as "depends". The
+            // root's `[workspace.dependencies]` is a version catalog: it names
+            // the client crates once, and members pick them up with
+            // `name.workspace = true`, which is what this rule checks for.
+            let mut in_catalog = false;
             let flagged = text.lines().any(|line| {
                 let line = line.trim_start();
+                if line.starts_with('[') {
+                    in_catalog = line == "[workspace.dependencies]";
+                    return false;
+                }
+                if in_catalog {
+                    return false;
+                }
+                // Match a dependency line (`redis = ...`), not prose.
                 line.starts_with(&format!("{dep} "))
                     || line.starts_with(&format!("{dep}="))
                     || line.starts_with(&format!("{dep}."))

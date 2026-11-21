@@ -27,9 +27,6 @@ use openidconnect::{
 use tower_sessions::Session;
 
 use super::oidc_link;
-use crate::routes::rest::http_problem::problem_response;
-use crate::routes::rest::schema::auth::AuthUser;
-use crate::routes::rest::schema::oidc_routes::CallbackQuery;
 use crate::auth::oidc_flow::{
     FindOrCreateError, FindOrCreateOutcome, OidcConfig, PendingLogin, find_or_create_account,
     save_pending, take_pending,
@@ -40,6 +37,9 @@ use crate::auth::oidc_provider::{
     NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
 };
 use crate::auth::sessions::login_session;
+use crate::routes::rest::http_problem::problem_response;
+use crate::routes::rest::schema::auth::AuthUser;
+use crate::routes::rest::schema::oidc_routes::CallbackQuery;
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, IdentityRepo};
 

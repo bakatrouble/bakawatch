@@ -19,10 +19,10 @@ use tower_governor::{
 
 use super::nonzero;
 
+use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
 use crate::routes::rest::http_problem::{
     problem_response, problem_response_with_headers, status_code,
 };
-use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
 
 /// Sustained rate for `GET/HEAD /api/media/proxy/[token]`, per client IP.
 pub const PROXY_IP_PER_MINUTE: u32 = 2400;

@@ -12,9 +12,9 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
+use bakasync_api::ratelimit::RateLimitMetrics;
 use bakasync_api::routes::rest::HealthState;
 use bakasync_api::routes::rest::health::router;
-use bakasync_api::ratelimit::RateLimitMetrics;
 use bakasync_media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
 
 fn fake_metrics() -> YtDlpMetrics {

@@ -18,13 +18,13 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::auth::accounts::AccountStore;
 use bakasync_api::auth::oidc_identity::OidcStore;
 use bakasync_api::auth::oidc_link::{
     LinkOutcome, OidcLinkStore, UnlinkOutcome, save_link_for, take_link_for,
 };
 use bakasync_api::auth::sessions::test_session;
+use bakasync_api::routes::rest::admin_store::AdminBackend;
 
 use common::{
     FakeIdp, KevyStore, http_get, http_json, link_flow, oidc_config, oidc_login, register,

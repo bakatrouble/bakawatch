@@ -16,9 +16,9 @@ use axum::body::Body;
 use axum::http::StatusCode;
 use axum::{Router, middleware};
 
-use crate::routes::rest::http_problem::problem_for_status;
 use crate::config::ServeConfig;
 use crate::config::uptrace::UPTRACE_DSN_HEADER;
+use crate::routes::rest::http_problem::problem_for_status;
 use crate::telemetry::{OTLP_BODY_LIMIT_BYTES, OTLP_LOGS_PATH, OTLP_TRACES_PATH};
 
 /// Reject bodies over `limit` with 413 before proxying. The body is

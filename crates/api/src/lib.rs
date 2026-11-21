@@ -37,9 +37,9 @@
     )
 )]
 
-pub mod routes;
 pub mod auth;
 pub mod config;
 pub mod ratelimit;
+pub mod routes;
 pub mod telemetry;
 pub mod ws_config;

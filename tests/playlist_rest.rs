@@ -21,10 +21,10 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::routes::rest::playlist::{PlaylistState, router};
 use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::config::Cli;
+use bakasync_api::routes::rest::playlist::{PlaylistState, router};
 use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::identity::hash_secret;
 use bakasync_ws::realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
