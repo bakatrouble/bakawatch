@@ -7,9 +7,7 @@
 //! preview entries bound to the room (swept via the
 //! `playlist:room:{room}:previews` index, one Lua script per sweep so no
 //! partial state remains and no keyspace SCAN is needed). It then removes the id
-//! from `room:index` (which frees the slug), from the owner's
-//! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
-//! never indexed), from `room:pending-prunes`, and from the SQL registry
+//! from `room:index`, from `room:pending-prunes`, and from the SQL registry
 //! ([`RoomRegistry::remove_room`](crate::storage::RoomRegistry)). Proxy
 //! tokens need no sweep: [`crate::media::proxy::handler::RoomExists`]
 //! reads the state key, so a deleted room rejects its tokens. The caller must
@@ -29,7 +27,7 @@ use serde_json::json;
 
 use super::admission::{Caller, SiteRole};
 use super::delete_store::DeleteStore;
-use super::state::{OwnerKind, RoomState};
+use super::state::RoomState;
 use crate::storage::valkey::keys;
 use crate::storage::{AuditLog, RoomRegistry};
 
@@ -64,11 +62,11 @@ impl DeleteError {
     }
 }
 
-/// `true` when the `confirm` body equals the room slug (which is the room
-/// id). Shared by the HTTP and WS paths.
+/// `true` when the `confirm` body equals the room slug (SYNC-186: the
+/// public slug, not the internal id). Shared by the HTTP and WS paths.
 #[must_use]
-pub fn confirm_matches(state: &RoomState, confirm: &str) -> bool {
-    state.room_id == confirm
+pub fn confirm_matches(slug: &str, confirm: &str) -> bool {
+    slug == confirm
 }
 
 /// `true` for a site-admin account caller (never anonymous).
@@ -112,48 +110,56 @@ pub async fn check_owner<S: DeleteStore>(
             user_id,
             user_secret,
         } => store
-            .identity_matches(&state.room_id, user_id, user_secret)
+            .identity_matches(&state.id, user_id, user_secret)
             .await
             .map_err(|err| DeleteError::Store(format!("{err:?}"))),
     }
 }
 
-/// Delete `room_id` when `actor` is the owner or a site admin. Removes every
-/// room key family (media and previews via their per-room index sets), frees
-/// the slug via `room:index`, removes the SQL registry row, and audits an
-/// admin deleting someone else's room through [`AuditLog`] (SQL in
-/// production, so the admin audit readers see it).
+/// Delete `slug` (public) when `actor` is the owner or a site admin.
+/// Resolves the slug to its internal id through the registry (SQL), removes
+/// every Valkey key family by id, then removes the SQL row. Audits an admin
+/// deleting someone else's room through [`AuditLog`] (SQL in production).
 pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
     store: &S,
     meta: &M,
-    room_id: &str,
+    slug: &str,
     actor: &Caller,
 ) -> Result<DeleteOutcome, DeleteError> {
-    let state = store
-        .load_state(room_id)
+    // SYNC-186: resolve the slug via the registry (SQL); fall back to the
+    // Valkey store for test backends that seed only it (there id == slug).
+    let state = match RoomRegistry::find_room(meta, slug)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?
-        .ok_or(DeleteError::NotFound)?;
+    {
+        Some(state) => state,
+        None => store
+            .load_state(slug)
+            .await
+            .map_err(|err| DeleteError::Store(format!("{err:?}")))?
+            .ok_or(DeleteError::NotFound)?,
+    };
+    let id = state.id.clone();
     let owner = check_owner(store, &state, actor).await?;
     let admin = is_site_admin(actor);
     if !owner && !admin {
         return Err(DeleteError::Forbidden);
     }
-    remove_room_data(store, room_id, &state)
+    remove_room_data(store, &id, &state)
         .await
         .map_err(|err| DeleteError::Store(store_error(&err)))?;
-    // The SQL registry mirrors the Valkey index; absent rows are ignored.
-    RoomRegistry::remove_room(meta, room_id)
+    // Valkey first, then the SQL row (SYNC-186); absent rows are ignored.
+    RoomRegistry::remove_room(meta, &id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     if admin && actor.user_id() != state.owner_id {
-        let entry = delete_audit_entry(actor.user_id(), room_id, crate::cli::admin::now_secs());
+        let entry = delete_audit_entry(actor.user_id(), slug, crate::cli::admin::now_secs());
         AuditLog::append_audit(meta, &entry)
             .await
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }
     tracing::info!(
-        room = %crate::telemetry::redact("roomId", room_id),
+        room = %crate::telemetry::redact("roomId", slug),
         actor = %crate::telemetry::redact("userId", actor.user_id()),
         admin = admin,
         "room deleted"
@@ -165,14 +171,12 @@ pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
 /// ownership check (SYNC-160 temporary-room sweeper): the state JSON, the
 /// identity and presence hashes, the local-media meta/block/owner sets and
 /// playlist previews (swept via their per-room index sets, never SCAN), the
-/// `room:index` member, the owner's `user:{uid}:rooms` member for user-owned
-/// rooms, and the `room:pending-prunes` member. The caller loads the state
-/// first (the owner kind decides the owner-set removal) and audits when its
-/// own path requires it.
+/// `room:index` member, and the `room:pending-prunes` member (SYNC-186: no
+/// owner index; owner lists live in SQL).
 pub async fn remove_room_data<S: DeleteStore>(
     store: &S,
     room_id: &str,
-    state: &RoomState,
+    _state: &RoomState,
 ) -> Result<(), S::Error> {
     let mut garbage = vec![
         keys::room_state(room_id),
@@ -187,15 +191,7 @@ pub async fn remove_room_data<S: DeleteStore>(
         garbage.push(keys::playlist_preview(&id));
     }
     store.delete_keys(&garbage).await?;
-    // The state was loaded by the caller, so the owner uid is still known
-    // even though the state key is already gone. Anonymous owners were never
-    // indexed (`None` skips the owner set).
-    let owner_uid = if state.owner_kind == OwnerKind::User {
-        Some(state.owner_id.as_str())
-    } else {
-        None
-    };
-    store.remove_from_index(room_id, owner_uid).await?;
+    store.remove_from_index(room_id).await?;
     store.remove_from_pending(room_id).await?;
     Ok(())
 }

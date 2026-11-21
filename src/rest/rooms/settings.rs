@@ -22,13 +22,13 @@
 //! identity hash before any participant role is trusted).
 //!
 //! All fields validate before anything persists, so a bad field changes
-//! nothing (all-or-nothing). Non-slug changes land in one `SET`; a slug
-//! change persists the mutated record first, then moves the SQL registry
-//! row and the Valkey record (rolling both back when the move refuses, like
-//! the old WS upgrade did). Success fans out `room:snapshot` plus
-//! `room:admission:changed` to the room's sockets and answers `200` with
-//! the snapshot payload (carrying the new `roomId` after a rename, and the
-//! new `admissionVersion` in `roomSecurity`).
+//! nothing (all-or-nothing). Non-slug changes land in one Valkey `SET` by
+//! internal id. A slug change is one SQL transaction on the row; Valkey is
+//! not touched for the move itself (SYNC-186: rename no longer spans two
+//! stores, so there is no cross-store reconciliation to roll back). Success
+//! fans out `room:snapshot` plus `room:admission:changed` and answers `200`
+//! with the snapshot payload (carrying the new `roomId` after a rename, and
+//! the new `admissionVersion` in `roomSecurity`).
 
 use axum::{
     Json,
@@ -47,39 +47,21 @@ use crate::realtime::delete::{check_owner, is_site_admin};
 use crate::realtime::delete_store::DeleteStore;
 use crate::realtime::dispatch::s2c::admission_changed_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
-use crate::realtime::state::{RoomState, now_ms};
+use crate::realtime::state::now_ms;
 use crate::realtime::store::SaveRoomState;
 use crate::rest::schema::room_settings::RoomSettingsPatch;
 use crate::storage::{AccountRepo, RenameOutcome, RoomRegistry};
 use crate::ws::schema::s2c::snapshot_payload;
 use crate::ws::{FanoutEvent, WsState};
 
-/// Best-effort restore of the pre-request record after a refused slug move:
-/// warn, never fail the refusal itself.
-async fn restore_original<S>(rooms: &S, saved: &RoomState)
-where
-    S: SaveRoomState,
-{
-    if let Err(error) = rooms.save_room_state(saved).await {
-        tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
-    }
-}
-
-/// Best-effort SQL rollback after the Valkey move refused a move the SQL
-/// row already applied: warn, never fail the refusal itself.
-async fn rollback_sql<A>(meta: &A, new: &str, old: &str, now: i64)
-where
-    A: RoomRegistry,
-{
-    if let Err(error) = meta.rename_room(new, old, now).await {
-        tracing::warn!(error = ?error, "room settings SQL rollback failed; registry row points at the new slug");
-    }
-}
-
 /// Fan out the post-change snapshot plus the admission notice, exactly like
 /// the old WS paths did. A no-op without attached sockets. Shared with the
 /// participant-role endpoint next door.
-pub(super) fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomState) {
+pub(super) fn publish_changed(
+    ws: Option<&WsState>,
+    room: &str,
+    state: &crate::realtime::state::RoomState,
+) {
     let Some(ws) = ws else { return };
     let youtube_default = ws.serve_config().youtube_iframe_default;
     ws.fanout().publish(FanoutEvent::room(
@@ -94,7 +76,8 @@ pub(super) fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomStat
 /// Every body field is optional; absent means unchanged. `{}` changes
 /// nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
 /// `displayName`. `defaultRole` rejects explicit null (`invalid_payload`).
-/// `slug` renames the room (signed-in owner only).
+/// `slug` renames the room (signed-in owner only, one SQL transaction;
+/// Valkey keys stay under the immutable id).
 /// @route PATCH /api/rooms/{id}/settings
 /// @tag Rooms
 /// @scope http
@@ -128,14 +111,20 @@ where
             Err(_) => return SettingsError::InvalidPayload.response(),
         }
     };
-    let saved = match state.rooms.find_room(&room_id).await {
+    // SYNC-186: the registry (SQL) is canonical for slug lookups; fall back
+    // to the room store for test backends that seed only it.
+    let saved = match state.accounts.find_room(&room_id).await {
         Ok(Some(saved)) => saved,
-        Ok(None) => return SettingsError::RoomNotFound.response(),
+        Ok(None) => match state.rooms.find_room(&room_id).await {
+            Ok(Some(saved)) => saved,
+            Ok(None) => return SettingsError::RoomNotFound.response(),
+            Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+        },
         Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
     };
     // Same identity source as `DELETE /api/rooms/{id}`: the session
-    // account, or the anonymous pair in the body. No identity at all is
-    // `forbidden`, like the delete path.
+    // account, or the anonymous `userId + userSecret` pair in the body. No
+    // identity at all is `forbidden`, like the delete path.
     let account = match caller::session_account(&state.accounts, &session).await {
         Ok(account) => account,
         Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
@@ -164,7 +153,7 @@ where
     {
         let verified = match state
             .rooms
-            .identity_matches(&saved.room_id, user_id, user_secret)
+            .identity_matches(&saved.id, user_id, user_secret)
             .await
         {
             Ok(verified) => verified,
@@ -191,67 +180,51 @@ where
     }
     match patch.slug {
         Some(ref new) if *new != room_id => {
-            // Persist the mutated record first so the move carries the new
-            // settings; then the SQL row and the Valkey record move with
-            // compensating rollback when the move refuses.
+            // SYNC-186: rename is one SQL transaction on the row; Valkey
+            // keys stay under the immutable id and are never moved, so
+            // there is no second rename and no reconciliation on refusal.
+            // The SQL row is the commit point; other settings land in
+            // Valkey by id only after the move succeeds. Falls back to the
+            // room store for test backends that seed only it.
+            let now = now_ms();
+            match state.accounts.rename_room(&room_id, new, now).await {
+                Ok(RenameOutcome::Renamed) => {}
+                Ok(RenameOutcome::Taken) => return SettingsError::SlugTaken.response(),
+                Ok(RenameOutcome::NotFound) => {
+                    match state.rooms.rename_room(&room_id, new, now).await {
+                        Ok(RenameOutcome::Renamed) => {}
+                        Ok(RenameOutcome::Taken) => return SettingsError::SlugTaken.response(),
+                        Ok(RenameOutcome::NotFound) => {
+                            return SettingsError::RoomNotFound.response();
+                        }
+                        Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+                    }
+                }
+                Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+            }
+            // The moved room keeps its history and gains permanence; the
+            // live Valkey record stays under its id (no key move).
+            next.slug = new.clone();
+            next.permanent = true;
+            next.updated_at = now;
+            next.revision = next.revision.saturating_add(1);
             if state.rooms.save_room_state(&next).await.is_err() {
                 return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
             }
-            let now = now_ms();
-            let mut sql_moved = false;
-            match state.accounts.rename_room(&room_id, new, now).await {
-                Ok(RenameOutcome::Renamed(_)) => sql_moved = true,
-                // A missing SQL row is fine (pre-registry rooms) — Valkey
-                // stays canonical, like the old WS upgrade.
-                Ok(RenameOutcome::NotFound) => {}
-                Ok(RenameOutcome::Taken) => {
-                    restore_original(&state.rooms, &saved).await;
-                    return SettingsError::SlugTaken.response();
-                }
-                Err(_) => {
-                    restore_original(&state.rooms, &saved).await;
-                    return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
-                }
+            if let Some(ws) = &state.ws {
+                publish_changed(Some(ws), new, &next);
+                ws.room_cache().evict(&saved.id).await;
             }
-            match state.rooms.rename_room(&room_id, new, now).await {
-                Ok(RenameOutcome::Renamed(moved)) => {
-                    if let Some(ws) = &state.ws {
-                        publish_changed(Some(ws), &moved.room_id, &moved);
-                        ws.room_cache().evict(&room_id).await;
-                    }
-                    let youtube_default = state
-                        .ws
-                        .as_ref()
-                        .map(|ws| ws.serve_config().youtube_iframe_default)
-                        .unwrap_or(false);
-                    (
-                        StatusCode::OK,
-                        Json(snapshot_payload(&moved, youtube_default)),
-                    )
-                        .into_response()
-                }
-                Ok(RenameOutcome::Taken) => {
-                    if sql_moved {
-                        rollback_sql(&state.accounts, new, &room_id, now).await;
-                    }
-                    restore_original(&state.rooms, &saved).await;
-                    SettingsError::SlugTaken.response()
-                }
-                Ok(RenameOutcome::NotFound) => {
-                    if sql_moved {
-                        rollback_sql(&state.accounts, new, &room_id, now).await;
-                    }
-                    restore_original(&state.rooms, &saved).await;
-                    SettingsError::RoomNotFound.response()
-                }
-                Err(_) => {
-                    if sql_moved {
-                        rollback_sql(&state.accounts, new, &room_id, now).await;
-                    }
-                    restore_original(&state.rooms, &saved).await;
-                    err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
-                }
-            }
+            let youtube_default = state
+                .ws
+                .as_ref()
+                .map(|ws| ws.serve_config().youtube_iframe_default)
+                .unwrap_or(false);
+            (
+                StatusCode::OK,
+                Json(snapshot_payload(&next, youtube_default)),
+            )
+                .into_response()
         }
         _ => {
             // One persistence step for every non-slug change.

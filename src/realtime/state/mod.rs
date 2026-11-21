@@ -194,7 +194,16 @@ impl Default for RoomSecurity {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoomState {
-    pub room_id: String,
+    /// Immutable internal id (SYNC-186): Valkey keys and the SQL row use
+    /// this; the public slug lives only in SQL and on the wire as `roomId`.
+    /// Serialized as `id` so the persisted record holds no slug.
+    pub id: String,
+    /// Public slug (SYNC-186): in-memory only, never persisted (`skip`).
+    /// Filled from the SQL slug index after loading the Valkey record;
+    /// empty when the record was read without its slug (tests use the id
+    /// as the slug). Wire builders prefer this, falling back to `id`.
+    #[serde(skip, default)]
+    pub slug: String,
     /// Persisted owner; changed only via ownership transfer, never derived from presence.
     pub owner_id: String,
     pub owner_kind: OwnerKind,
@@ -247,13 +256,25 @@ pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
     state.youtube_iframe.unwrap_or(default)
 }
 
-/// Effective permanence (SYNC-160 migration): the stored flag, or a
-/// custom (non-random-petname) slug. Old records predate the flag and parse
-/// it as `false`, so custom-slug rooms stay permanent without a rewrite;
-/// only random-shaped slugs rely on the flag.
+/// Effective permanence (SYNC-186): the stored flag only. The record
+/// holds no slug, so there is no custom-slug migration rule; new rooms set
+/// the flag at creation (custom slugs permanent, random slugs temporary).
 #[must_use]
 pub fn is_permanent(state: &RoomState) -> bool {
-    state.permanent || !super::slugs::looks_like_random_slug(&state.room_id)
+    state.permanent
+}
+
+/// Public slug for the wire (SYNC-186): the in-memory `slug` when present,
+/// else the internal id (tests and slug-less loads). Keeps every snapshot,
+/// control, and capability event on the public `roomId` while the record
+/// stays slug-free.
+#[must_use]
+pub fn public_slug(state: &RoomState) -> &str {
+    if state.slug.is_empty() {
+        &state.id
+    } else {
+        &state.slug
+    }
 }
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
@@ -266,15 +287,18 @@ pub fn now_ms() -> i64 {
 }
 
 /// Build a fresh room state: the creator is also the first owner.
+/// `id` is the immutable internal id; `slug` starts as the id (tests use
+/// the id as the slug) and the caller overwrites it when they differ.
 #[must_use]
 pub fn create_room_state(
-    room_id: &str,
+    id: &str,
     owner_id: &str,
     owner_kind: OwnerKind,
     now_ms: i64,
 ) -> RoomState {
     RoomState {
-        room_id: room_id.to_owned(),
+        id: id.to_owned(),
+        slug: id.to_owned(),
         owner_id: owner_id.to_owned(),
         owner_kind,
         owner_updated_at: now_ms,

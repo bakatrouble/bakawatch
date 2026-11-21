@@ -23,26 +23,22 @@ struct FakeIndexedBackend {
     accounts: KevyStore,
     rooms: Arc<Mutex<HashMap<String, RoomState>>>,
     index: Arc<Mutex<HashSet<String>>>,
-    owner_rooms: Arc<Mutex<HashMap<String, HashSet<String>>>>,
     scans: Arc<Mutex<usize>>,
 }
 
 impl FakeIndexedBackend {
-    /// Room put mirroring the claim: state, `room:index`, owner member for users.
+    /// Room put mirroring the claim: state by id, `room:index` by id (SYNC-186,
+    /// no owner index).
     fn put_room(&self, state: &RoomState) {
+        use bakasync::realtime::state::public_slug;
+        let slug = public_slug(state).to_owned();
+        // For these listing tests id == slug (create sets both same).
         self.rooms
             .lock()
             .unwrap()
-            .insert(state.room_id.clone(), state.clone());
-        self.index.lock().unwrap().insert(state.room_id.clone());
-        if state.owner_kind == OwnerKind::User {
-            self.owner_rooms
-                .lock()
-                .unwrap()
-                .entry(state.owner_id.clone())
-                .or_default()
-                .insert(state.room_id.clone());
-        }
+            .insert(state.id.clone(), state.clone());
+        self.index.lock().unwrap().insert(state.id.clone());
+        let _ = slug;
     }
 
     fn scan_count(&self) -> usize {
@@ -142,17 +138,10 @@ impl AdminBackend for FakeIndexedBackend {
     }
 
     async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        let ids: Vec<String> = self
-            .owner_rooms
-            .lock()
-            .unwrap()
-            .get(uid)
-            .map(|set| set.iter().cloned().collect())
-            .unwrap_or_default();
+        // SYNC-186: no owner index; scan the rooms map and filter (still no SCAN).
         let rooms = self.rooms.lock().unwrap();
-        Ok(ids
-            .iter()
-            .filter_map(|id| rooms.get(id))
+        Ok(rooms
+            .values()
             .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
             .cloned()
             .collect())
@@ -201,28 +190,19 @@ async fn account_list_comes_from_the_index_without_scan() {
 }
 
 #[tokio::test]
-async fn owned_rooms_come_from_the_owner_index() {
+async fn owned_rooms_come_from_scan_without_owner_index() {
     let backend = FakeIndexedBackend::default();
     backend.put_room(&create_room_state("r1", "u1", OwnerKind::User, 1000));
     backend.put_room(&create_room_state("r4", "u1", OwnerKind::User, 4000));
     backend.put_room(&create_room_state("r2", "u2", OwnerKind::User, 2000));
     backend.put_room(&create_room_state("r3", "u1", OwnerKind::Anonymous, 3000));
-    // Stale member with no state behind it: skipped.
-    {
-        let mut members = backend.owner_rooms.lock().unwrap();
-        members
-            .entry("u1".to_owned())
-            .or_default()
-            .insert("gone-room".to_owned());
-    }
-    assert!(backend.owner_rooms.lock().unwrap()["u1"].contains("r1"));
 
     let mut mine: Vec<String> = backend
         .list_owned_room_states("u1")
         .await
         .unwrap()
         .iter()
-        .map(|s| s.room_id.clone())
+        .map(|s| s.id.clone())
         .collect();
     mine.sort();
     assert_eq!(mine, vec!["r1", "r4"]);
@@ -231,7 +211,7 @@ async fn owned_rooms_come_from_the_owner_index() {
         .await
         .unwrap()
         .iter()
-        .map(|s| s.room_id.clone())
+        .map(|s| s.id.clone())
         .collect();
     assert_eq!(theirs, vec!["r2"]);
     assert!(
@@ -254,7 +234,7 @@ async fn room_list_reads_the_index_and_skips_ghosts() {
         .await
         .unwrap()
         .iter()
-        .map(|s| s.room_id.clone())
+        .map(|s| s.id.clone())
         .collect();
     ids.sort();
     assert_eq!(ids, vec!["r1"]);
@@ -262,8 +242,8 @@ async fn room_list_reads_the_index_and_skips_ghosts() {
 }
 
 #[tokio::test]
-async fn delete_clears_the_room_and_its_owner_index_member() {
-    /// Minimal [`DeleteStore`] mirroring the production Lua (owner set only when passed).
+async fn delete_clears_the_room_index_member() {
+    /// Minimal [`DeleteStore`] (SYNC-186: index only, no owner set).
     #[derive(Debug, Clone, Default)]
     struct FakeOwnerDelete {
         strings: Arc<Mutex<HashMap<String, String>>>,
@@ -275,25 +255,20 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             let mut strings = self.strings.lock().unwrap();
             let mut sets = self.sets.lock().unwrap();
             strings.insert(
-                keys::room_state(&state.room_id),
+                keys::room_state(&state.id),
                 serde_json::to_string(state).unwrap(),
             );
             sets.entry(keys::room_index().to_owned())
                 .or_default()
-                .insert(state.room_id.clone());
-            if state.owner_kind == OwnerKind::User {
-                sets.entry(keys::user_rooms(&state.owner_id))
-                    .or_default()
-                    .insert(state.room_id.clone());
-            }
+                .insert(state.id.clone());
         }
 
-        fn indexed(&self, set_key: &str, room_id: &str) -> bool {
+        fn indexed(&self, set_key: &str, id: &str) -> bool {
             self.sets
                 .lock()
                 .unwrap()
                 .get(set_key)
-                .is_some_and(|m| m.contains(room_id))
+                .is_some_and(|m| m.contains(id))
         }
     }
 
@@ -342,20 +317,10 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             Ok(())
         }
 
-        async fn remove_from_index(
-            &self,
-            room_id: &str,
-            owner: Option<&str>,
-        ) -> Result<(), Self::Error> {
+        async fn remove_from_index(&self, id: &str) -> Result<(), Self::Error> {
             let mut sets = self.sets.lock().unwrap();
             if let Some(members) = sets.get_mut(keys::room_index()) {
-                members.remove(room_id);
-            }
-            if let Some(uid) = owner {
-                let owner_key = keys::user_rooms(uid);
-                if let Some(members) = sets.get_mut(owner_key.as_str()) {
-                    members.remove(room_id);
-                }
+                members.remove(id);
             }
             Ok(())
         }
@@ -389,9 +354,9 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             Ok(Vec::new())
         }
 
-        async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
+        async fn remove_room(&self, id: &str) -> Result<(), Self::Error> {
             let mut strings = self.strings.lock().unwrap();
-            strings.remove(&keys::room_state(room_id));
+            strings.remove(&keys::room_state(id));
             Ok(())
         }
 
@@ -399,20 +364,25 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             &self,
             old_slug: &str,
             new_slug: &str,
-            now_ms: i64,
+            _now_ms: i64,
         ) -> Result<bakasync::storage::RenameOutcome, Self::Error> {
             use bakasync::storage::RenameOutcome;
+            // SYNC-186: slug-only index (this fake keys states by id == slug).
             let old_slug = old_slug.trim().to_lowercase();
             let new_slug = new_slug.trim().to_lowercase();
-            if old_slug.is_empty() {
+            if old_slug.is_empty()
+                || bakasync::realtime::slugs::normalize_custom_slug(&old_slug).is_err()
+            {
                 return Ok(RenameOutcome::NotFound);
             }
-            if new_slug.is_empty() {
+            if new_slug.is_empty()
+                || bakasync::realtime::slugs::normalize_custom_slug(&new_slug).is_err()
+            {
                 return Ok(RenameOutcome::Taken);
             }
             if old_slug == new_slug {
                 return Ok(match self.load_state(&old_slug).await? {
-                    Some(state) => RenameOutcome::Renamed(state.into()),
+                    Some(_) => RenameOutcome::Renamed,
                     None => RenameOutcome::NotFound,
                 });
             }
@@ -423,6 +393,7 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             if strings.contains_key(&keys::room_state(&new_slug)) {
                 return Ok(RenameOutcome::Taken);
             }
+            // Same id (this fake uses id == slug); move the record and mark permanent.
             let mut state: RoomState = serde_json::from_str(
                 strings
                     .remove(&keys::room_state(&old_slug))
@@ -430,9 +401,7 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
                     .as_str(),
             )
             .unwrap();
-            state.room_id = new_slug.clone();
             state.permanent = true;
-            state.updated_at = now_ms;
             strings.insert(
                 keys::room_state(&new_slug),
                 serde_json::to_string(&state).unwrap(),
@@ -441,15 +410,9 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             let mut sets = self.sets.lock().unwrap();
             if let Some(members) = sets.get_mut(keys::room_index()) {
                 members.remove(&old_slug);
-                members.insert(new_slug.clone());
-            }
-            if state.owner_kind == OwnerKind::User
-                && let Some(members) = sets.get_mut(keys::user_rooms(&state.owner_id).as_str())
-            {
-                members.remove(&old_slug);
                 members.insert(new_slug);
             }
-            Ok(RenameOutcome::Renamed(state.into()))
+            Ok(RenameOutcome::Renamed)
         }
 
         async fn sweep_candidates(&self, _: i64) -> Result<Vec<RoomState>, Self::Error> {
@@ -473,11 +436,6 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
     store.put_room(&create_room_state("r1", "u1", OwnerKind::User, 1000));
     store.put_room(&create_room_state("r2", "u1", OwnerKind::User, 2000));
     store.put_room(&create_room_state("r3", "a9", OwnerKind::Anonymous, 3000));
-    assert!(store.indexed(&keys::user_rooms("u1"), "r1"));
-    assert!(
-        !store.indexed(&keys::user_rooms("a9"), "r3"),
-        "anonymous rooms are never indexed"
-    );
 
     let actor = Caller::Account {
         user_id: "u1".to_owned(),
@@ -488,12 +446,6 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         DeleteOutcome::Deleted
     );
     assert!(!store.indexed(keys::room_index(), "r1"));
-    assert!(
-        !store.indexed(&keys::user_rooms("u1"), "r1"),
-        "delete removes the owner member"
-    );
-    assert!(
-        store.indexed(&keys::user_rooms("u1"), "r2"),
-        "other rooms of the owner stay"
-    );
+    assert!(store.indexed(keys::room_index(), "r2"));
+    assert!(store.indexed(keys::room_index(), "r3"));
 }

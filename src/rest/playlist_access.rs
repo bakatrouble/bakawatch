@@ -130,7 +130,7 @@ where
         user_secret,
     } = &actor
         && !rooms
-            .identity_matches(&state.room_id, user_id, user_secret)
+            .identity_matches(&state.id, user_id, user_secret)
             .await
             .map_err(|_| AuthDeny::Internal)?
     {

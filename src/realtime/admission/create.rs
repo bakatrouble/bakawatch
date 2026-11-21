@@ -1,15 +1,18 @@
-//! Store-backed room creation: runs the admission decision, then claims the
-//! slug atomically through `slugs.rs` (T04) and persists ownership through
-//! T05's [`create_room_state`](super::super::state::create_room_state).
+//! Store-backed room creation: runs the admission decision, then registers
+//! through the [`RoomRegistry`](crate::storage::RoomRegistry) shim (SYNC-186:
+//! the slug doubles as the internal id here; production creation goes
+//! through the SQL registry in `store_join`, which inserts the row first and
+//! writes Valkey under the new id).
 
 use thiserror::Error;
 
 use super::{Admission, SlugMode, decide};
 use crate::config::ServeConfig;
 use crate::realtime::slugs::{self, SlugError};
-use crate::realtime::state::{RoomState, create_room_state, now_ms};
+use crate::realtime::state::{RoomState, now_ms};
 use crate::realtime::store::RoomStoreError;
 use crate::storage::valkey::{Store, StoreError};
+use crate::storage::{RoomRegistration, RoomRegistry};
 
 /// A room [`create_room`] produced: freshly claimed (`created: true`) or an
 /// already-claimed room the caller now joins (`created: false`).
@@ -61,18 +64,17 @@ impl From<SlugError> for AdmissionError {
     }
 }
 
-/// Decide, then atomically claim the slug via `slugs.rs`.
+/// Decide, then register through the [`RoomRegistry`] shim.
 ///
 /// * Custom (account callers): an already-claimed slug joins
 ///   (`created: false`); a claim-race loss re-loads the winner and also
 ///   joins, and `slug_taken` is returned only when the winner's record is
-///   unexpectedly gone. Custom rooms are permanent (SYNC-160); anonymous
-///   callers can never reach this arm (`decide` rejects them first).
-/// * Random: [`slugs::claim_random_slug`] generates and retries. Random
-///   rooms are temporary (SYNC-160): swept after 24 h empty.
+///   unexpectedly gone. Custom rooms are permanent; anonymous callers can
+///   never reach this arm (`decide` rejects them first).
+/// * Random: generate and retry. Random rooms are temporary: swept after
+///   24 h empty.
 /// * The owner is the caller: account user id, or the anonymous `userId`
-///   ([`OwnerKind`](crate::realtime::state::OwnerKind) accordingly), stored
-///   via T05's [`create_room_state`].
+///   accordingly.
 pub async fn create_room(
     store: &Store,
     caller: &super::Caller,
@@ -86,15 +88,7 @@ pub async fn create_room(
     };
     let owner_id = caller.user_id().to_owned();
     let owner_kind = caller.owner_kind();
-    // Custom slugs are permanent, random slugs temporary (SYNC-160). The
-    // flag rides inside the claimed JSON so the winner's record reads back
-    // with it; old custom-slug records stay permanent via the migration
-    // rule in `is_permanent` even when the flag is absent.
-    let state_json = |slug: &str, permanent: bool| {
-        let mut state = create_room_state(slug, &owner_id, owner_kind, now_ms());
-        state.permanent = permanent;
-        serde_json::to_string(&state).map_err(RoomStoreError::from)
-    };
+    let now = now_ms();
 
     match slug_mode {
         SlugMode::Custom(slug) => {
@@ -105,19 +99,23 @@ pub async fn create_room(
                     created: false,
                 });
             }
-            match slugs::claim_custom_slug(store, &slug, &state_json(&slug, true)?).await {
-                Ok(slug) => {
-                    let state = store
-                        .get_room_state(&slug)
-                        .await?
-                        .expect("claimed room state must read back");
-                    Ok(RoomCreated {
-                        slug,
-                        state,
-                        created: true,
-                    })
-                }
-                Err(SlugError::Taken) => {
+            match store
+                .register_room(RoomRegistration {
+                    slug: &slug,
+                    owner_id: &owner_id,
+                    owner_kind,
+                    permanent: true,
+                    display_name: None,
+                    now_ms: now,
+                })
+                .await
+            {
+                Ok(Some(state)) => Ok(RoomCreated {
+                    slug: state.slug.clone(),
+                    state,
+                    created: true,
+                }),
+                Ok(None) => {
                     // Lost the race: the winner's record is authoritative.
                     if let Some(state) = store.get_room_state(&slug).await? {
                         Ok(RoomCreated {
@@ -129,23 +127,38 @@ pub async fn create_room(
                         Err(AdmissionError::Rejected(super::RejectReason::SlugTaken))
                     }
                 }
-                Err(error) => Err(error.into()),
+                Err(err) => Err(AdmissionError::Store(err)),
             }
         }
         SlugMode::Random => {
-            let slug = slugs::claim_random_slug(store, |candidate| {
-                state_json(candidate, false).expect("room state serializes")
-            })
-            .await?;
-            let state = store
-                .get_room_state(&slug)
-                .await?
-                .expect("claimed room state must read back");
-            Ok(RoomCreated {
-                slug,
-                state,
-                created: true,
-            })
+            for _ in 0..slugs::CLAIM_MAX_ATTEMPTS {
+                let candidate = slugs::generate_random_slug();
+                if !slugs::is_valid_slug(&candidate) {
+                    continue;
+                }
+                match store
+                    .register_room(RoomRegistration {
+                        slug: &candidate,
+                        owner_id: &owner_id,
+                        owner_kind,
+                        permanent: false,
+                        display_name: None,
+                        now_ms: now,
+                    })
+                    .await
+                {
+                    Ok(Some(state)) => {
+                        return Ok(RoomCreated {
+                            slug: state.slug.clone(),
+                            state,
+                            created: true,
+                        });
+                    }
+                    Ok(None) => continue,
+                    Err(err) => return Err(AdmissionError::Store(err)),
+                }
+            }
+            Err(SlugError::RetriesExhausted.into())
         }
     }
 }

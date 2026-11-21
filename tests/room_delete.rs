@@ -20,23 +20,24 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-/// Persist a room like the claim path does: state JSON, `room:index`,
-/// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
+/// Persist a room like the claim path does: state JSON by id,
+/// `room:index` by id, plus the slug side-index (SYNC-186, no owner index).
 fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
+    use bakasync::realtime::state::public_slug;
+    let slug = public_slug(state).to_owned();
     store.set(
-        &keys::room_state(&state.room_id),
+        &keys::room_state(&state.id),
         &serde_json::to_string(state).expect("state serializes"),
     );
-    store.sadd(keys::room_index(), &state.room_id);
-    if state.owner_kind == OwnerKind::User {
-        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
-    }
+    store.sadd(keys::room_index(), &state.id);
+    store.set(&format!("room:slug:{slug}"), &state.id);
+    store.set(&format!("room:id:{}", state.id), &slug);
 }
 
-fn indexed(store: &KevyStore, room_id: &str) -> bool {
+fn indexed(store: &KevyStore, id: &str) -> bool {
     store
         .set_members(keys::room_index())
-        .contains(&room_id.to_owned())
+        .contains(&id.to_owned())
 }
 
 fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::Router {

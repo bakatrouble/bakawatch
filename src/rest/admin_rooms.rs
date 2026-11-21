@@ -52,7 +52,9 @@ where
         Ok(states) => states,
         Err(_) => return internal_error(),
     };
-    states.sort_by(|a, b| a.room_id.cmp(&b.room_id));
+    states.sort_by(|a, b| {
+        crate::realtime::state::public_slug(a).cmp(crate::realtime::state::public_slug(b))
+    });
     let total = states.len();
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT) as usize;
     let offset = (query.offset as usize).min(total);
@@ -60,8 +62,8 @@ where
     let rooms: Vec<AdminRoomRow> = states[offset..end]
         .iter()
         .map(|saved| AdminRoomRow {
-            id: saved.room_id.clone(),
-            slug: saved.room_id.clone(),
+            id: saved.id.clone(),
+            slug: crate::realtime::state::public_slug(saved).to_owned(),
             owner_id: saved.owner_id.clone(),
             owner_kind: saved.owner_kind,
             participant_count: saved.participants.len(),
@@ -116,14 +118,16 @@ mod tests {
 
     impl FakeAdminBackend {
         fn put_room(&self, state: &crate::realtime::state::RoomState) {
+            let key = if state.slug.is_empty() {
+                state.id.clone()
+            } else {
+                state.slug.clone()
+            };
             self.rooms
                 .lock()
                 .expect("fake rooms lock")
-                .insert(state.room_id.clone(), state.clone());
-            self.index
-                .lock()
-                .expect("fake index lock")
-                .insert(state.room_id.clone());
+                .insert(key.clone(), state.clone());
+            self.index.lock().expect("fake index lock").insert(key);
         }
 
         fn index_ghost(&self, room_id: &str) {

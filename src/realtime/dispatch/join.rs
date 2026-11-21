@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::super::admission::{Caller, RejectReason};
-use super::super::state::{Role, RoomState};
+use super::super::state::{Role, RoomState, public_slug};
 use crate::ws::schema::s2c::{RoomControlMessage, RoomControlPayload, RoomStructurePayload};
 use crate::ws::schema::s2c_notices::{
     RoomJoinRejectedMessage, RoomJoinRejectedPayload, SessionCapabilitiesMessage,
@@ -192,11 +192,12 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
 /// (join included). Instant, per §2.3.
 #[must_use]
 pub fn control_event(state: &RoomState) -> Value {
+    let slug = public_slug(state).to_owned();
     let message = RoomControlMessage {
         msg_type: "room:control".to_owned(),
-        room_id: state.room_id.clone(),
+        room_id: slug.clone(),
         payload: RoomControlPayload::Structure(RoomStructurePayload {
-            room_id: state.room_id.clone(),
+            room_id: slug,
             current_index: state.current_index,
             playback: state.playback.clone(),
             structural_revision: state.structural_revision,

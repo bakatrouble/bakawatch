@@ -4,11 +4,10 @@ use super::*;
 use super::kevy_store::KevyStore;
 #[test]
 fn confirm_is_exact_slug_match() {
-    let state = create_room_state("my-room", "u1", OwnerKind::User, 1);
-    assert!(confirm_matches(&state, "my-room"));
-    assert!(!confirm_matches(&state, "my-room "));
-    assert!(!confirm_matches(&state, "MY-ROOM"));
-    assert!(!confirm_matches(&state, ""));
+    assert!(confirm_matches("my-room", "my-room"));
+    assert!(!confirm_matches("my-room", "my-room "));
+    assert!(!confirm_matches("my-room", "MY-ROOM"));
+    assert!(!confirm_matches("my-room", ""));
 }
 
 #[test]
@@ -30,17 +29,18 @@ fn audit_entry_shape_matches_admin_list() {
 
 use super::super::playlist_preview::{PreviewRecord, PreviewStore, save_preview};
 
-/// Persist a room like the claim path does: state JSON, `room:index`,
-/// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
+/// Persist a room like the claim path does: state JSON by id,
+/// `room:index` by id, plus the slug side-index (SYNC-186, no owner index).
 fn put_room(store: &KevyStore, state: &RoomState) {
+    use crate::realtime::state::public_slug;
+    let slug = public_slug(state).to_owned();
     store.set(
-        &keys::room_state(&state.room_id),
+        &keys::room_state(&state.id),
         &serde_json::to_string(state).expect("state serializes"),
     );
-    store.sadd(keys::room_index(), &state.room_id);
-    if state.owner_kind == OwnerKind::User {
-        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
-    }
+    store.sadd(keys::room_index(), &state.id);
+    store.set(&format!("room:slug:{slug}"), &state.id);
+    store.set(&format!("room:id:{}", state.id), &slug);
 }
 
 /// Store local media like the media write path does: the meta JSON
@@ -68,11 +68,6 @@ fn put_local_media(
 /// Whether the id is still in `room:index`.
 fn indexed(store: &KevyStore, room_id: &str) -> bool {
     indexed_in(store, keys::room_index(), room_id)
-}
-
-/// Whether `room_id` is still in the owner's `user:{uid}:rooms` set.
-fn owner_indexed(store: &KevyStore, uid: &str, room_id: &str) -> bool {
-    indexed_in(store, &keys::user_rooms(uid), room_id)
 }
 
 fn indexed_in(store: &KevyStore, set_key: &str, room_id: &str) -> bool {
@@ -205,16 +200,14 @@ async fn delete_user_room_clears_only_its_owner_member() {
         Ok(DeleteOutcome::Deleted)
     );
 
+    // SYNC-186: no owner index; only the room:index member goes away.
     assert!(!indexed(&store, "r1"));
     assert!(indexed(&store, "r2"));
     assert!(indexed(&store, "r3"));
-    assert!(!owner_indexed(&store, "owner-1", "r1"));
-    assert!(owner_indexed(&store, "owner-1", "r2"));
-    assert!(owner_indexed(&store, "owner-2", "r3"));
 }
 
 #[tokio::test]
-async fn delete_anonymous_room_touches_no_owner_index() {
+async fn delete_anonymous_room_clears_only_its_index_member() {
     let store = KevyStore::default();
     put_room(
         &store,
@@ -236,6 +229,4 @@ async fn delete_anonymous_room_touches_no_owner_index() {
 
     assert!(!indexed(&store, "a1"));
     assert!(indexed(&store, "u1"));
-    assert!(owner_indexed(&store, "owner-1", "u1"));
-    assert!(!store.has_key(&keys::user_rooms("anon-1")));
 }

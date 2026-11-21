@@ -58,14 +58,9 @@ pub trait DeleteStore: Sync {
         &self,
         room_keys: &[String],
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Remove the id from `room:index` (frees the slug) and, when the
-    /// owner is a user, from that owner's `user:{uid}:rooms` set.
-    /// `None` (anonymous owners were never indexed) skips the owner set.
-    fn remove_from_index(
-        &self,
-        room_id: &str,
-        owner: Option<&str>,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+    /// Remove the internal id from `room:index` (SYNC-186: owner lists live
+    /// in SQL, so no owner set is touched).
+    fn remove_from_index(&self, id: &str) -> impl Future<Output = Result<(), Self::Error>> + Send;
     /// Remove the id from `room:pending-prunes`.
     fn remove_from_pending(
         &self,
@@ -172,26 +167,11 @@ impl DeleteStore for Store {
         Ok(())
     }
 
-    async fn remove_from_index(
-        &self,
-        room_id: &str,
-        owner: Option<&str>,
-    ) -> Result<(), Self::Error> {
-        // `room:index` plus the owner's `user:{uid}:rooms` set when the
-        // owner is a user. The delete flow passes the owner it already
-        // loaded for the ownership check, so no keyspace scan is needed.
-        const SREM: &str = r#"redis.call('SREM', KEYS[1], ARGV[1])
-if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
-return 1"#;
+    async fn remove_from_index(&self, id: &str) -> Result<(), Self::Error> {
+        // `room:index` only (SYNC-186: owner lists live in SQL).
+        const SREM: &str = r#"redis.call('SREM', KEYS[1], ARGV[1]) return 1"#;
         let index = keys::room_index();
-        let owner_key = owner.map(keys::user_rooms);
-        let key_refs: Vec<&str> = match &owner_key {
-            Some(key) => vec![index, key.as_str()],
-            None => vec![index],
-        };
-        self.eval::<i64>(SREM, &key_refs, &[room_id])
-            .await
-            .map(|_| ())
+        self.eval::<i64>(SREM, &[index], &[id]).await.map(|_| ())
     }
 
     async fn remove_from_pending(&self, room_id: &str) -> Result<(), Self::Error> {

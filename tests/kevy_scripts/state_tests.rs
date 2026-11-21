@@ -1,45 +1,45 @@
-/// kevy runs the slug claim/release scripts: exactly one of 16 concurrent
-/// claims wins, and release frees the slug for re-claim.
+/// kevy runs the SQL-first room claim (SYNC-186): exactly one of 16
+/// concurrent registrations wins (slug unique, first claim wins).
 #[tokio::test]
 async fn kevy_slug_claim_race() {
-    use bakasync::realtime::slugs::{
-        SlugError, claim_custom_slug, claim_random_slug, is_valid_slug, release_slug,
-    };
+    use bakasync::realtime::state::OwnerKind;
+    use bakasync::storage::{RoomRegistration, RoomRegistry};
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
     };
     let slug = format!("race-{}-{}", std::process::id(), stamp());
-    release_slug(&store, &slug).await.expect("pre-clean");
+    // Cleanup any leftover from a previous run (best-effort).
+    let _ = store.remove_room(&slug).await;
 
     let mut tasks = Vec::new();
     for _ in 0..16 {
-        let (s, id) = (store.clone(), slug.clone());
+        let (s, slug) = (store.clone(), slug.clone());
         tasks.push(tokio::spawn(async move {
-            claim_custom_slug(&s, &id, "{}").await
+            s.register_room(RoomRegistration {
+                slug: &slug,
+                owner_id: "u1",
+                owner_kind: OwnerKind::User,
+                permanent: true,
+                display_name: None,
+                now_ms: 1,
+            })
+            .await
         }));
     }
     let mut wins = 0;
     for task in tasks {
-        match task.await.expect("join").map(|_| ()) {
-            Ok(()) => wins += 1,
-            Err(SlugError::Taken) => {}
-            Err(other) => panic!("unexpected claim error: {other}"),
+        match task.await.expect("join") {
+            Ok(Some(_)) => wins += 1,
+            Ok(None) => {}
+            Err(other) => panic!("unexpected claim error: {other:?}"),
         }
     }
     assert_eq!(wins, 1, "exactly one concurrent claim must win");
-
-    let random = claim_random_slug(&store, |_| r#"{"random":true}"#.to_owned())
-        .await
-        .expect("random claim");
-    assert!(is_valid_slug(&random));
-    release_slug(&store, &random).await.expect("release random");
-    // Release frees the slug: a re-claim wins with the new value.
-    release_slug(&store, &slug).await.expect("cleanup");
-    claim_custom_slug(&store, &slug, r#"{"v":3}"#)
-        .await
-        .expect("re-claim");
-    release_slug(&store, &slug).await.expect("cleanup");
+    // Cleanup.
+    if let Ok(Some(state)) = store.find_room(&slug).await {
+        let _ = store.remove_room(&state.id).await;
+    }
 }
 
 /// kevy runs the CAS script: stale revisions lose with the current record,
@@ -63,10 +63,10 @@ async fn kevy_room_state_cas() {
         CasOutcome::Missing
     ));
     store.put_room_state(&state).await.expect("put");
-    assert_eq!(
-        store.get_room_state(&room_id).await.expect("get"),
-        Some(state.clone())
-    );
+    // SYNC-186: the persisted record holds no slug (in-memory slug is skip).
+    let back = store.get_room_state(&room_id).await.expect("get").expect("present");
+    assert_eq!(back.id, state.id);
+    assert!(back.slug.is_empty(), "slug must not persist");
     assert_eq!(
         store.ttl(&keys::room_state(&room_id)).await.expect("ttl"),
         None
@@ -125,7 +125,10 @@ async fn kevy_room_state_pubsub() {
         .expect("payload");
     let (rev, inline) = decode_state_message(&payload).expect("decode");
     assert_eq!(rev, 0);
-    assert_eq!(inline.expect("inline state"), state);
+    let inline = inline.expect("inline state");
+    // SYNC-186: pub/sub carries the persisted record (no slug).
+    assert_eq!(inline.id, state.id);
+    assert!(inline.slug.is_empty(), "slug must not ride pub/sub");
 
     // A CAS bump arrives with the new revision inline.
     state.playback.paused = false;

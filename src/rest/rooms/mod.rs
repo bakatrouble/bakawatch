@@ -96,9 +96,16 @@ where
     S: DeleteStore + Clone + Send + Sync + 'static,
     A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
 {
-    let saved = match state.rooms.load_state(&room_id).await {
+    // SYNC-186: resolve the public slug through the registry (SQL) to the
+    // internal id, then operate by id. Fall back to the room store for test
+    // backends that seed only it (there id == slug).
+    let saved = match RoomRegistry::find_room(&state.accounts, &room_id).await {
         Ok(Some(saved)) => saved,
-        Ok(None) => return err(StatusCode::NOT_FOUND, "room_not_found"),
+        Ok(None) => match state.rooms.load_state(&room_id).await {
+            Ok(Some(saved)) => saved,
+            Ok(None) => return err(StatusCode::NOT_FOUND, "room_not_found"),
+            Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+        },
         Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
     };
     let account = match caller::session_account(&state.accounts, &session).await {
@@ -124,7 +131,7 @@ where
     if !owner && !delete::is_site_admin(&actor) {
         return err(StatusCode::FORBIDDEN, "forbidden");
     }
-    if !delete::confirm_matches(&saved, &body.confirm) {
+    if !delete::confirm_matches(&room_id, &body.confirm) {
         return err(StatusCode::BAD_REQUEST, "confirm_mismatch");
     }
     match delete::delete_room(&state.rooms, &state.accounts, &room_id, &actor).await {

@@ -195,7 +195,7 @@ async fn live_valkey_create_room_custom_slug_race() {
         assert_eq!(room.slug, slug);
         assert_eq!(room.state.owner_id, "user-1");
         assert_eq!(room.state.owner_kind, OwnerKind::User);
-        assert_eq!(room.state.room_id, slug);
+        assert!(!room.state.id.is_empty(), "internal id assigned");
         if room.created {
             created += 1;
         }
@@ -211,8 +211,12 @@ async fn live_valkey_create_room_custom_slug_race() {
     assert_eq!(random.state.owner_id, "anon-1");
     assert_eq!(random.state.owner_kind, OwnerKind::Anonymous);
 
-    slugs::release_slug(&store, &slug).await.expect("cleanup");
-    slugs::release_slug(&store, &random.slug)
-        .await
-        .expect("cleanup random");
+    // Cleanup by id (SYNC-186: Valkey keys are id-keyed).
+    for slug in [&slug, &random.slug] {
+        if let Some(state) = store.get_room_state(slug).await.expect("get") {
+            let _ = store
+                .del(&crate::storage::valkey::keys::room_state(&state.id))
+                .await;
+        }
+    }
 }

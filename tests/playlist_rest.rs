@@ -59,11 +59,15 @@ async fn register(
 }
 
 fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
+    use bakasync::realtime::state::public_slug;
+    let slug = public_slug(state).to_owned();
     store.set(
-        &keys::room_state(&state.room_id),
+        &keys::room_state(&state.id),
         &serde_json::to_string(state).expect("state serializes"),
     );
-    store.sadd(keys::room_index(), &state.room_id);
+    store.sadd(keys::room_index(), &state.id);
+    store.set(&format!("room:slug:{slug}"), &state.id);
+    store.set(&format!("room:id:{}", state.id), &slug);
 }
 
 fn store_identity(store: &KevyStore, room: &str, user: &str, secret: &str) {

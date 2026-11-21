@@ -42,15 +42,6 @@ pub fn user_index() -> &'static str {
     "user:index"
 }
 
-/// `user:{uid}:rooms` — SET of room ids owned by `uid` with
-/// `ownerKind == user`, maintained by the room-claim Lua script
-/// (`slugs.rs`) and cleared on delete (`delete_store.rs`). Anonymous-owned
-/// rooms are never members, so `/api/me/rooms` reads exactly this set.
-/// Rooms created before this set existed have no member (backfill gap).
-pub fn user_rooms(uid: &str) -> String {
-    format!("user:{uid}:rooms")
-}
-
 /// `user:name:{lowercase}` — username → uid; the name is lowercased here so
 /// lookups stay case-insensitive per §2.8.
 pub fn user_name(name: &str) -> String {
@@ -193,7 +184,6 @@ mod tests {
         assert_eq!(room_pending_prunes(), "room:pending-prunes");
         assert_eq!(user("u1"), "user:u1");
         assert_eq!(user_index(), "user:index");
-        assert_eq!(user_rooms("u1"), "user:u1:rooms");
         assert_eq!(user_name("Alice"), "user:name:alice");
         assert_eq!(user_name("ALICE"), "user:name:alice");
         assert_eq!(user_identities("u1"), "user:u1:identities");
@@ -243,7 +233,6 @@ mod tests {
             room_pending_prunes().to_owned(),
             user("x"),
             user_index().to_owned(),
-            user_rooms("x"),
             user_name("x"),
             user_identities("x"),
             audit_admin().to_owned(),

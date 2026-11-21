@@ -1,21 +1,19 @@
-//! Store-backed `room:join` flow (`PLAN.md` §2.8, §2.4, T09 follow-up).
+//! Store-backed `room:join` flow (SYNC-186).
 //!
-//! Same decision order as [`super::flow::handle_join_fake`], but against the
-//! Valkey [`Store`](crate::storage::valkey::Store): admission
-//! ([`create_room`](super::admission::create_room) claims the slug
-//! atomically), the anonymous-identity check, the room-password gate,
-//! participant insert, and S2C emission. Fake-store behavior is covered by
-//! the `flow` tests; only the Valkey seams (identity branches, store-error
-//! mapping) are new here. All store failures fail closed with a `room:error`
-//! `internal` event — never a silent anonymous join.
+//! Join or load by slug: one SQL lookup (slug to id) via the registry, then
+//! Valkey by id. Creation inserts the SQL row first (slug unique, first claim
+//! wins), then writes the Valkey record under the new id; the row insert is
+//! the commit point and a failed Valkey write removes the row (see
+//! [`SqlStore`](crate::storage::sql::SqlStore)). `None` registry (tests)
+//! falls back to the Valkey shim where the slug doubles as the id.
 
 use serde_json::Value;
 
-use super::super::admission::{Caller, create_room};
+use super::super::admission::{Admission, Caller, SlugMode, create_room, decide};
 use super::super::argon::verify_secret_async;
 use super::super::identity::store_identity;
 use super::super::slugs;
-use super::super::state::{Participant, Role, RoomState, add_participant};
+use super::super::state::{Participant, Role, RoomState, add_participant, public_slug};
 use super::join::{
     JoinPayload, JoinReject, capabilities_event, check_password, control_event, parse_join_payload,
     rejected_event, resolve_caller,
@@ -33,13 +31,10 @@ fn internal_error() -> Value {
     error_event("internal", None)
 }
 
-/// Run the full join flow against Valkey.
+/// Run the full join flow against Valkey (+ SQL registry when present).
 ///
 /// Returns exactly one `room:join:rejected` (or `room:error`) on failure, or
 /// `room:snapshot` + `session:capabilities` + `room:control` on success.
-/// A fresh claim also registers the room in the SQL registry (SYNC-164)
-/// from its creation-time state, so My Rooms lists it and the sweeper sees
-/// it; registry failures fail closed. `None` (tests) skips the registration.
 pub async fn handle_join_live(
     store: &Store,
     registry: Option<&SqlStore>,
@@ -61,64 +56,131 @@ pub async fn handle_join_live(
         Ok(caller) => caller,
         Err(reason) => return vec![rejected_event(reason, requested)],
     };
-    let room_key = requested.unwrap_or_default();
-    if !room_key.is_empty() {
-        match store.get_room_state(room_key).await {
-            Ok(Some(_)) => {
-                return join_room(
-                    store,
-                    room_key,
-                    &parsed,
-                    &caller,
-                    config.youtube_iframe_default,
-                    now_ms,
-                )
-                .await;
+    // Existing room? Resolve the slug to its id, then join by id.
+    if let Some(want) = requested {
+        if let Some(registry) = registry {
+            match registry.find_room(want).await {
+                Ok(Some(found)) => {
+                    let id = found.id.clone();
+                    let slug = public_slug(&found).to_owned();
+                    return join_room(
+                        store,
+                        &id,
+                        &slug,
+                        &parsed,
+                        &caller,
+                        config.youtube_iframe_default,
+                        now_ms,
+                    )
+                    .await;
+                }
+                Ok(None) => {}
+                Err(_) => return vec![internal_error()],
             }
-            Ok(None) => {}
-            Err(_) => return vec![internal_error()],
+        } else {
+            match store.get_room_state(want).await {
+                Ok(Some(_)) => {
+                    return join_room(
+                        store,
+                        want,
+                        want,
+                        &parsed,
+                        &caller,
+                        config.youtube_iframe_default,
+                        now_ms,
+                    )
+                    .await;
+                }
+                Ok(None) => {}
+                Err(_) => return vec![internal_error()],
+            }
         }
     }
-    // Missing room: creation path. A claim race that loses to a concurrent
-    // creator returns the winner's record (`created: false`) and joins it.
-    let created = match create_room(store, &caller, requested, config).await {
-        Ok(created) => {
-            tracing::debug!(
-                outcome = if created.created { "created" } else { "joined" },
-                room = %crate::telemetry::redact("roomId", &created.slug),
-                admission_version = created.state.room_security.admission_version,
-                "room admission"
-            );
-            created
+    // Missing room: creation path.
+    if let Some(registry) = registry {
+        // Admission first (pure decide), then the registry commit (SQL row
+        // first, Valkey second). A lost claim race returns Taken, which the
+        // winner's join path below turns into a join.
+        match decide(&caller, requested, false, config) {
+            Admission::Join => return vec![rejected_event(JoinReject::SlugInvalid, requested)],
+            Admission::Reject(reason) => return vec![rejected_event(reason.into(), requested)],
+            Admission::Create { slug_mode } => {
+                let (slug, permanent) = match slug_mode {
+                    SlugMode::Custom(slug) => (slug, true),
+                    SlugMode::Random => {
+                        // Random slug: generate until the registry accepts one.
+                        let mut candidate: Option<(String, bool)> = None;
+                        for _ in 0..slugs::CLAIM_MAX_ATTEMPTS {
+                            let slug = slugs::generate_random_slug();
+                            if !slugs::is_valid_slug(&slug) {
+                                continue;
+                            }
+                            candidate = Some((slug, false));
+                            break;
+                        }
+                        let Some((slug, permanent)) = candidate else {
+                            return vec![rejected_event(JoinReject::SlugTaken, requested)];
+                        };
+                        (slug, permanent)
+                    }
+                };
+                let reg = RoomRegistration {
+                    slug: &slug,
+                    owner_id: caller.user_id(),
+                    owner_kind: caller.owner_kind(),
+                    permanent,
+                    display_name: None,
+                    now_ms,
+                };
+                match registry.register_room(reg).await {
+                    Ok(Some(created)) => {
+                        let id = created.id.clone();
+                        let slug = public_slug(&created).to_owned();
+                        return join_room(
+                            store,
+                            &id,
+                            &slug,
+                            &parsed,
+                            &caller,
+                            config.youtube_iframe_default,
+                            now_ms,
+                        )
+                        .await;
+                    }
+                    Ok(None) => {
+                        // Lost the race: the winner now resolves; join it.
+                        if let Ok(Some(found)) = registry.find_room(&slug).await {
+                            let id = found.id.clone();
+                            let slug = public_slug(&found).to_owned();
+                            return join_room(
+                                store,
+                                &id,
+                                &slug,
+                                &parsed,
+                                &caller,
+                                config.youtube_iframe_default,
+                                now_ms,
+                            )
+                            .await;
+                        }
+                        return vec![rejected_event(JoinReject::SlugTaken, requested)];
+                    }
+                    Err(_) => return vec![internal_error()],
+                }
+            }
         }
+    }
+    // No registry (tests): Valkey-only creation via the shim.
+    let created = match create_room(store, &caller, requested, config).await {
+        Ok(created) => created,
         Err(crate::realtime::admission::AdmissionError::Rejected(reason)) => {
-            tracing::debug!(outcome = "rejected", reason = %reason.reason(), "room admission");
             return vec![rejected_event(reason.into(), requested)];
         }
         Err(_) => return vec![internal_error()],
     };
-    // Fresh claims register the SQL row from the creation-time state: the
-    // registry keeps the empty age from before this join's participant
-    // insert, so the sweeper's cutoff compares against creation. A lost
-    // claim race (`created: false`) leaves the winner's row alone.
-    if created.created
-        && let Some(registry) = registry
-    {
-        let reg = RoomRegistration {
-            slug: &created.slug,
-            owner_id: &created.state.owner_id,
-            owner_kind: created.state.owner_kind,
-            permanent: created.state.permanent,
-            display_name: created.state.display_name.as_deref(),
-            now_ms: created.state.owner_updated_at,
-        };
-        match registry.register_room(reg).await {
-            Ok(_) => {}
-            Err(_) => return vec![internal_error()],
-        }
-    }
     join_room(
         store,
+        &created.state.id.clone(),
         &created.slug,
         &parsed,
         &caller,
@@ -147,10 +209,12 @@ fn join_username(state: &RoomState, caller: &Caller, requested: Option<&str>) ->
 }
 
 /// Verify-or-store the anonymous identity, gate on the room password, add
-/// the participant, persist, and build the success events.
+/// the participant, persist, and build the success events. `id` is the
+/// internal Valkey id; `slug` is the public wire handle.
 async fn join_room(
     store: &Store,
-    room_id: &str,
+    id: &str,
+    slug: &str,
     payload: &JoinPayload,
     caller: &Caller,
     youtube_iframe_default: bool,
@@ -161,16 +225,16 @@ async fn join_room(
         user_secret,
     } = caller
     {
-        match store.hget(&keys::room_identity(room_id), user_id).await {
+        match store.hget(&keys::room_identity(id), user_id).await {
             Ok(Some(hash)) => match verify_secret_async(user_secret, &hash).await {
                 Ok(true) => {}
                 Ok(false) => {
-                    return vec![rejected_event(JoinReject::IdentityMismatch, Some(room_id))];
+                    return vec![rejected_event(JoinReject::IdentityMismatch, Some(slug))];
                 }
                 Err(_) => return vec![internal_error()],
             },
             Ok(None) => {
-                if store_identity(store, room_id, user_id, user_secret)
+                if store_identity(store, id, user_id, user_secret)
                     .await
                     .is_err()
                 {
@@ -180,7 +244,7 @@ async fn join_room(
             Err(_) => return vec![internal_error()],
         }
     }
-    let updated = room_state_update(store, room_id, |state| {
+    let updated = room_state_update(store, id, |state| {
         // Sync gate (same decision as the async one; re-validated on every
         // CAS retry, and free for rooms without a password).
         check_password(state, payload.join_password.as_deref())?;
@@ -196,19 +260,21 @@ async fn join_room(
         Ok::<Role, JoinReject>(role)
     })
     .await;
-    let (state, role) = match updated {
+    let (mut state, role) = match updated {
         Ok(ok) => ok,
         // Gate rejections answer exactly like the async gate did.
         Err(RoomStateUpdateError::Mutate(reason)) => {
-            return vec![rejected_event(reason, Some(room_id))];
+            return vec![rejected_event(reason, Some(slug))];
         }
         // Claimed between the existence check and now (deleted or raced):
         // fail closed rather than joining a phantom room.
         Err(_) => return vec![internal_error()],
     };
+    // The persisted record holds no slug; fill the public handle for the wire.
+    state.slug = slug.to_owned();
     vec![
         build_snapshot_value(&state, youtube_iframe_default),
-        capabilities_event(room_id, caller.user_id(), role),
+        capabilities_event(slug, caller.user_id(), role),
         control_event(&state),
     ]
 }
@@ -270,6 +336,8 @@ mod live_tests {
             .hget(&keys::room_identity(&room_id), "live-anon")
             .await
             .expect("identity hash");
+        // NOTE: this live test uses the no-registry shim where the slug
+        // doubles as the id; production resolves slug -> id via SQL first.
         assert!(stored.is_some_and(|h| h.starts_with("$argon2id$")));
 
         store
