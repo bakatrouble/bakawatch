@@ -41,5 +41,7 @@ async fn kevy_store() -> Option<(support::KevyServer, Store)> {
     Some((server, store))
 }
 
-include!("kevy_scripts/state_tests.rs");
-include!("kevy_scripts/session_tests.rs");
+#[path = "kevy_scripts/session_tests.rs"]
+mod session_tests;
+#[path = "kevy_scripts/state_tests.rs"]
+mod state_tests;

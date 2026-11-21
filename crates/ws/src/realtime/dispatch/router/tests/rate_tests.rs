@@ -1,3 +1,6 @@
+use super::basic_tests::rate_kind;
+use super::*;
+
 fn playback_type(op: PlaybackOp) -> &'static str {
     op.message_type()
 }
@@ -240,10 +243,7 @@ fn removed_room_setting_messages_have_no_handler() {
     // Room settings moved to `PATCH /api/rooms/{id}/settings`: the types
     // have no handler, so no WS role — guest, owner, or otherwise — reaches
     // a handler for them anymore.
-    assert_eq!(
-        HandlerId::for_message_type("room:youtube-iframe:set"),
-        None
-    );
+    assert_eq!(HandlerId::for_message_type("room:youtube-iframe:set"), None);
     // And the router itself answers `invalid_payload` for them.
     let _ = router;
     let reply = error_event("invalid_payload", None);

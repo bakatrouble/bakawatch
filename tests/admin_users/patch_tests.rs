@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn self_demote_and_self_disable_are_400() {
     let backend = Backend::default();

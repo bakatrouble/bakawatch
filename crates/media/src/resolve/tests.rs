@@ -140,8 +140,8 @@ fn input<'a, E: Extractor, T: ProbeTransport>(
     }
 }
 
-include!("tests/pipeline_tests.rs");
-include!("tests/args_tests.rs");
-include!("tests/ladder_tests.rs");
-include!("tests/paired_tests.rs");
-include!("tests/audio_lang_tests.rs");
+mod args_tests;
+mod audio_lang_tests;
+mod ladder_tests;
+mod paired_tests;
+mod pipeline_tests;

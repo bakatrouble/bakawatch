@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn native_youtube_always_runs_ytdlp() {
     let allow = AllowList::empty();
@@ -19,7 +21,6 @@ async fn native_youtube_always_runs_ytdlp() {
     assert_eq!(resolved.source_kind, SourceKind::Extracted);
     assert_eq!(resolved.text_tracks, Vec::new());
 }
-
 
 #[tokio::test]
 async fn ssrf_blocks_private_literal_before_extract() {
@@ -282,7 +283,11 @@ async fn youtube_split_av_resolves_to_paired_master_anchor() {
             .all(|s| s.src != paired.audios[0].src),
         "audio-only manifest is not selectable"
     );
-    assert!(paired.master_playlist.contains("CODECS=\"avc1.640028,mp4a.40.2\""));
+    assert!(
+        paired
+            .master_playlist
+            .contains("CODECS=\"avc1.640028,mp4a.40.2\"")
+    );
 }
 
 #[tokio::test]
@@ -314,4 +319,3 @@ async fn audio_only_hls_never_surfaces() {
         "audio-only manifest is not selectable"
     );
 }
-

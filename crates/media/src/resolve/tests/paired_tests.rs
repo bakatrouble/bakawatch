@@ -1,6 +1,7 @@
 // Paired-HLS regression tests: crate codec shapes and master body (SYNC-131).
 
-use super::paired_hls::{PairedAudio, PairedVideo, build_paired_master, pick_paired_hls};
+use super::super::paired_hls::{PairedAudio, PairedVideo, build_paired_master, pick_paired_hls};
+use super::*;
 
 /// Crate spellings: explicit `none` codecs arrive as `None` through the
 /// Rust yt-dlp crate (YouTube itag 270/233 shapes: ext mp4, `.m3u8` URL).

@@ -1,5 +1,5 @@
 use super::*;
 use crate::ratelimit::SEEK_PREVIEW_CELLS;
 
-include!("tests/basic_tests.rs");
-include!("tests/rate_tests.rs");
+mod basic_tests;
+mod rate_tests;

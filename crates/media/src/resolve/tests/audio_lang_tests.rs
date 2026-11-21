@@ -1,7 +1,8 @@
 // SYNC-153: the paired audio choice prefers the video's original language
 // over auto-dubbed tracks (YouTube D4slpOsnXPY ships 20+ dubbed renditions).
 
-use super::audio_lang as audio_lang_mod;
+use super::super::audio_lang as audio_lang_mod;
+use super::*;
 
 /// Audio-only HLS rendition in the Rust yt-dlp crate spelling (both codecs
 /// absent means an AAC rendition, e.g. YouTube itag 233/234).
@@ -66,7 +67,8 @@ fn real_extract_prefers_english_original_audio() {
     assert_eq!(formats[0].format_id, "233-0");
     assert_eq!(formats[0].language.as_deref(), Some("ar"));
 
-    let paired = super::paired_hls::pick_paired_hls(&formats, 1080, video_language).expect("pairs");
+    let paired =
+        super::super::paired_hls::pick_paired_hls(&formats, 1080, video_language).expect("pairs");
     assert_ne!(paired.audios[0].id, "233-0", "dubbed track must not win");
     assert!(
         paired.audios[0].id.ends_with("-19"),
@@ -101,7 +103,7 @@ fn falls_back_to_first_track_without_language_data() {
         hls_audio("a-first", None, None, false),
         hls_audio("a-second", None, None, false),
     ];
-    let paired = super::paired_hls::pick_paired_hls(&formats, 1080, None).expect("pairs");
+    let paired = super::super::paired_hls::pick_paired_hls(&formats, 1080, None).expect("pairs");
     assert_eq!(paired.audios[0].id, "a-first");
 }
 
@@ -118,7 +120,8 @@ fn original_track_wins_even_when_not_first() {
     assert!(!audio_lang_mod::is_original_audio(&dubbed, Some("en-US")));
     assert!(audio_lang_mod::is_original_audio(&original, Some("en-US")));
     let formats = vec![hls_video("v720", 720), dubbed, original];
-    let paired = super::paired_hls::pick_paired_hls(&formats, 1080, Some("en-US")).expect("pairs");
+    let paired =
+        super::super::paired_hls::pick_paired_hls(&formats, 1080, Some("en-US")).expect("pairs");
     assert_eq!(paired.audios[0].id, "a-original");
 }
 
@@ -133,7 +136,8 @@ fn dubbed_auto_never_wins_over_original() {
         hls_audio("a-dubbed", Some("ar"), Some("ar - dubbed-auto"), false),
         hls_audio("a-original", Some("en-US"), Some("English, medium"), false),
     ];
-    let paired = super::paired_hls::pick_paired_hls(&by_language, 1080, Some("en-US")).expect("pairs");
+    let paired = super::super::paired_hls::pick_paired_hls(&by_language, 1080, Some("en-US"))
+        .expect("pairs");
     assert_eq!(paired.audios[0].id, "a-original");
 
     // Original visible only through the default flag.
@@ -142,7 +146,8 @@ fn dubbed_auto_never_wins_over_original() {
         hls_audio("a-dubbed", None, Some("de-DE - dubbed-auto"), false),
         hls_audio("a-original", None, Some("Audio, medium"), true),
     ];
-    let paired = super::paired_hls::pick_paired_hls(&by_default, 1080, Some("en-US")).expect("pairs");
+    let paired =
+        super::super::paired_hls::pick_paired_hls(&by_default, 1080, Some("en-US")).expect("pairs");
     assert_eq!(paired.audios[0].id, "a-original");
 }
 

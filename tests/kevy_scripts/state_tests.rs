@@ -1,3 +1,5 @@
+use super::*;
+
 /// kevy runs the slug claim/release scripts: exactly one of 16 concurrent
 /// claims wins, and release frees the slug for re-claim.
 #[tokio::test]
@@ -46,9 +48,9 @@ async fn kevy_slug_claim_race() {
 /// fresh ones apply.
 #[tokio::test]
 async fn kevy_room_state_cas() {
+    use bakasync_store::valkey::keys;
     use bakasync_ws::realtime::state::{OwnerKind, create_room_state};
     use bakasync_ws::realtime::store::CasOutcome;
-    use bakasync_store::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -101,9 +103,9 @@ async fn kevy_room_state_cas() {
 async fn kevy_room_state_pubsub() {
     use std::time::Duration;
 
+    use bakasync_store::valkey::keys;
     use bakasync_ws::realtime::state::{OwnerKind, create_room_state};
     use bakasync_ws::realtime::store::{CasOutcome, decode_state_message};
-    use bakasync_store::valkey::keys;
     use futures_util::StreamExt as _;
 
     let Some((_kevy, store)) = kevy_store().await else {

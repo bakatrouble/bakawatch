@@ -1,0 +1,92 @@
+//! Successful responses: header pass-through, the private cache window,
+//! HEAD without a body, and TTL slides on a hit.
+
+use axum::http::StatusCode;
+
+use bakasync_media::proxy::{MintMeta, UpstreamResponse};
+use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
+
+use super::fakes::*;
+
+#[tokio::test]
+async fn successful_get_passes_headers_through_and_forwards_fetch_meta() {
+    let f = fixture();
+    let token = mint(
+        &f.state,
+        MintMeta {
+            referer: Some("https://app.example/".to_owned()),
+            ..Default::default()
+        },
+    )
+    .await;
+    f.transport.push(ok(b"bytes"));
+    let (status, headers, body) = fetch(f.state.clone(), &token, false, Some("bytes=0-4")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, b"bytes");
+    assert_eq!(headers["content-type"], "video/mp4");
+    assert_eq!(headers["content-length"], "5");
+    assert_eq!(headers["etag"], "\"v1\"");
+    assert_eq!(headers["last-modified"], "Tue, 01 Jan 2025 00:00:00 GMT");
+    assert_eq!(headers["access-control-allow-origin"], "*");
+    assert_eq!(headers["cache-control"], "private, no-store");
+    assert!(headers.get("set-cookie").is_none());
+    let seen = f.transport.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].range.as_deref(), Some("bytes=0-4"));
+    assert_eq!(seen[0].referer.as_deref(), Some("https://app.example/"));
+    assert!(!seen[0].head);
+    assert!(
+        seen[0].user_agent.contains("Mozilla/5.0"),
+        "default UA stamped"
+    );
+}
+
+#[tokio::test]
+async fn full_get_allows_private_sixty_second_cache() {
+    let f = fixture();
+    let token = mint(&f.state, MintMeta::default()).await;
+    f.transport.push(ok(b"bytes"));
+    let (_, headers, _) = fetch(f.state, &token, false, None).await;
+    assert_eq!(
+        headers["cache-control"],
+        "private, max-age=60, no-transform"
+    );
+}
+
+#[tokio::test]
+async fn head_returns_headers_without_body() {
+    let f = fixture();
+    let token = mint(&f.state, MintMeta::default()).await;
+    f.transport.push(UpstreamResponse {
+        status: 200,
+        headers: vec![
+            ("content-type".to_owned(), "video/mp4".to_owned()),
+            ("content-length".to_owned(), "999".to_owned()),
+        ],
+        body: vec![],
+    });
+    let (status, headers, body) = fetch(f.state.clone(), &token, true, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.is_empty());
+    assert_eq!(headers["content-length"], "999");
+    assert!(f.transport.seen()[0].head);
+}
+
+#[tokio::test]
+async fn successful_hit_slides_both_ttls() {
+    let f = fixture();
+    let token = mint(&f.state, MintMeta::default()).await;
+    f.store.advance(100);
+    f.transport.push(ok(b"x"));
+    let (status, _, _) = fetch(f.state.clone(), &token, false, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        f.store.token_expires_at(&token),
+        Some(10_100 + MEDIA_PROXY_TTL_SECS),
+        "token TTL slides on hit"
+    );
+    // The by-url index slid too: the same token is still deduped afterwards.
+    f.store.advance(MEDIA_PROXY_TTL_SECS - 200);
+    let again = mint(&f.state, MintMeta::default()).await;
+    assert_eq!(again, token);
+}

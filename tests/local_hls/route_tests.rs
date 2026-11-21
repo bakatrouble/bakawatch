@@ -1,3 +1,5 @@
+use super::*;
+
 // --- master route ---
 
 #[tokio::test]

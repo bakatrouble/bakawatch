@@ -1,6 +1,7 @@
 /// Rate-limit kind for a wire `type`, mirroring the transport's
 /// `ClientMessage::rate_limit_kind`.
-fn rate_kind(msg_type: &str) -> Option<WsMessageKind> {
+use super::*;
+pub(crate) fn rate_kind(msg_type: &str) -> Option<WsMessageKind> {
     match msg_type {
         "seek:preview" => Some(WsMessageKind::SeekPreview),
         "playback:seek" => Some(WsMessageKind::PlaybackSeek),
@@ -116,10 +117,7 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
     for (msg_type, outcome) in [
         ("participant:update", RouteOutcome::ParticipantUpdate),
         ("seek:preview", RouteOutcome::SeekPreview),
-        (
-            "viewer:media:preferences",
-            RouteOutcome::ViewerPreferences,
-        ),
+        ("viewer:media:preferences", RouteOutcome::ViewerPreferences),
     ] {
         assert_eq!(
             HandlerId::for_message_type(msg_type),
@@ -150,9 +148,13 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
             );
             continue;
         }
-        let RouteOutcome::Reply(events) =
-            router.route(msg_type, rate_kind(msg_type), None, SessionKind::Room, Role::Guest)
-        else {
+        let RouteOutcome::Reply(events) = router.route(
+            msg_type,
+            rate_kind(msg_type),
+            None,
+            SessionKind::Room,
+            Role::Guest,
+        ) else {
             panic!("{msg_type} by guest must nack, not dispatch");
         };
         assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
@@ -192,7 +194,11 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
     for msg_type in variants {
         match msg_type {
             // Intercepted by the transport before routing.
-            "room:delete" | "local-media:chunk" | "local-media:ready" | "local-media:abr:publish" | "viewer:remint" => {
+            "room:delete"
+            | "local-media:chunk"
+            | "local-media:ready"
+            | "local-media:abr:publish"
+            | "viewer:remint" => {
                 assert_eq!(HandlerId::for_message_type(msg_type), None, "{msg_type}");
             }
             _ => {
@@ -209,9 +215,13 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
 fn guest_mutation_nacks_unauthorized() {
     let router = Router::new();
     for msg_type in ["playback:play", "playlist:select"] {
-        let RouteOutcome::Reply(events) =
-            router.route(msg_type, rate_kind(msg_type), None, SessionKind::Room, Role::Guest)
-        else {
+        let RouteOutcome::Reply(events) = router.route(
+            msg_type,
+            rate_kind(msg_type),
+            None,
+            SessionKind::Room,
+            Role::Guest,
+        ) else {
             panic!("{msg_type} by guest must reply, not dispatch");
         };
         assert_eq!(events[0]["type"], "room:error");
@@ -225,9 +235,13 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
     // intercepts it before routing, so the router itself maps it to the
     // downstream `invalid_payload` nack for owners.
     let router = Router::new();
-    let RouteOutcome::Reply(denied) =
-        router.route("room:delete", None, None, SessionKind::Room, Role::Moderator)
-    else {
+    let RouteOutcome::Reply(denied) = router.route(
+        "room:delete",
+        None,
+        None,
+        SessionKind::Room,
+        Role::Moderator,
+    ) else {
         panic!("moderator must not pass the security gate");
     };
     assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);

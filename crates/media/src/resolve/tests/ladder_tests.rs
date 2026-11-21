@@ -4,7 +4,8 @@
 // these tests use both spellings: the literal marker (homelab parity) and
 // the crate's absent-codec shapes (itag 233/270).
 
-use super::ladder::build_selectable;
+use super::super::ladder::build_selectable;
+use super::*;
 
 fn format(id: &str, url: &str, height: Option<u32>) -> FormatInfo {
     FormatInfo {
@@ -51,9 +52,22 @@ fn hls_format(
 fn audio_only_hls_never_becomes_auto() {
     // Explicit-`none` spelling (homelab cc8f09a parity): the audio-only
     // manifest loses to the real master.
-    let audio_only =
-        hls_format("a", "https://cdn.example/audio.m3u8", "mp4", None, Some("none"), Some("mp4a.40.2"));
-    let master = hls_format("m", "https://cdn.example/master.m3u8", "m3u8", None, None, None);
+    let audio_only = hls_format(
+        "a",
+        "https://cdn.example/audio.m3u8",
+        "mp4",
+        None,
+        Some("none"),
+        Some("mp4a.40.2"),
+    );
+    let master = hls_format(
+        "m",
+        "https://cdn.example/master.m3u8",
+        "m3u8",
+        None,
+        None,
+        None,
+    );
     let selected = build_selectable(
         &[audio_only, master],
         "https://cdn.example/master.m3u8",
@@ -72,7 +86,14 @@ fn audio_only_hls_never_becomes_auto() {
 fn crate_style_audio_only_hls_is_not_playable() {
     // YouTube itag 233 shape through the yt-dlp crate: ext mp4, `.m3u8`
     // URL, both codecs absent. Must not become Auto next to progressive.
-    let audio_only = hls_format("a233", "https://cdn.example/a233/playlist/index.m3u8", "mp4", None, None, None);
+    let audio_only = hls_format(
+        "a233",
+        "https://cdn.example/a233/playlist/index.m3u8",
+        "mp4",
+        None,
+        None,
+        None,
+    );
     let progressive = format("p", "https://cdn.example/360.mp4", Some(360));
     let selected = build_selectable(
         &[audio_only, progressive],
@@ -112,9 +133,19 @@ fn crate_style_video_only_hls_is_not_auto() {
 #[test]
 fn true_master_without_codecs_stays_auto() {
     // A real master manifest reports no codecs with ext m3u8: still Auto.
-    let master = hls_format("m", "https://cdn.example/master.m3u8", "m3u8", None, None, None);
-    let selected =
-        build_selectable(std::slice::from_ref(&master), "https://cdn.example/master.m3u8", 1080);
+    let master = hls_format(
+        "m",
+        "https://cdn.example/master.m3u8",
+        "m3u8",
+        None,
+        None,
+        None,
+    );
+    let selected = build_selectable(
+        std::slice::from_ref(&master),
+        "https://cdn.example/master.m3u8",
+        1080,
+    );
     assert_eq!(selected.default_id.as_deref(), Some("auto"));
     assert!(selected.streams.first().unwrap().adaptive);
 }
@@ -126,8 +157,11 @@ fn muxed_progressive_with_omitted_acodec_stays() {
     // guard, so non-YouTube progressive behaviour is unchanged).
     let mut muxed = format("p", "https://cdn.example/720.mp4", Some(720));
     muxed.audio_codec = None;
-    let selected =
-        build_selectable(std::slice::from_ref(&muxed), "https://cdn.example/720.mp4", 1080);
+    let selected = build_selectable(
+        std::slice::from_ref(&muxed),
+        "https://cdn.example/720.mp4",
+        1080,
+    );
     assert_eq!(selected.playable_url, "https://cdn.example/720.mp4");
     assert_eq!(selected.streams.len(), 1);
 }

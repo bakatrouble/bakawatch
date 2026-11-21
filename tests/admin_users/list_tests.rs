@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn list_returns_sorted_rows_with_login_methods() {
     let backend = Backend::default();

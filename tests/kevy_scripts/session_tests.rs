@@ -1,3 +1,5 @@
+use super::*;
+
 /// kevy runs the viewer bind script (`cjson.decode` + `cjson.encode`
 /// round-trip) and the room sweep script.
 #[tokio::test]
@@ -107,8 +109,8 @@ async fn kevy_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
-    use bakasync_api::routes::rest::admin_store::AdminBackend as _;
     use bakasync_api::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore, user_sessions_key};
+    use bakasync_api::routes::rest::admin_store::AdminBackend as _;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -152,9 +154,9 @@ async fn kevy_session_delete_and_revoke() {
 #[tokio::test]
 async fn kevy_take_room_previews_and_media() {
     use bakasync_media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
+    use bakasync_store::valkey::keys;
     use bakasync_ws::realtime::delete_store::DeleteStore as _;
     use bakasync_ws::realtime::playlist_preview::{PreviewRecord, save_preview};
-    use bakasync_store::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;

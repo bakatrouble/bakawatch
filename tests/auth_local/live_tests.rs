@@ -1,3 +1,5 @@
+use super::*;
+
 /// Live register → login → logout over SQL + Valkey. Ignored by default;
 /// run with:
 /// `VALKEY_TEST_URL=redis://127.0.0.1:<free port> cargo test -- --ignored`
@@ -17,8 +19,7 @@ async fn live_valkey_register_login_logout() {
         .await
         .expect("connect to Valkey");
     let dir = tempfile::tempdir().expect("tempdir");
-    let db_url =
-        bakasync_store::test_helpers::sqlite_test_url(&dir.path().join("auth-local.db"));
+    let db_url = bakasync_store::test_helpers::sqlite_test_url(&dir.path().join("auth-local.db"));
     let meta = bakasync_store::test_helpers::connect_sql(&db_url, store.clone())
         .await
         .expect("connect to SQL metadata");

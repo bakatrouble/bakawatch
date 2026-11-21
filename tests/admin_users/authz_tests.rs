@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn no_session_get_is_401() {
     let backend = Backend::default();

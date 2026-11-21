@@ -301,6 +301,9 @@ async fn admin(backend: &Backend, sessions: &MemoryStore, username: &str) -> (St
     (cookie, uid)
 }
 
-include!("admin_users/authz_tests.rs");
-include!("admin_users/list_tests.rs");
-include!("admin_users/patch_tests.rs");
+#[path = "admin_users/authz_tests.rs"]
+mod authz_tests;
+#[path = "admin_users/list_tests.rs"]
+mod list_tests;
+#[path = "admin_users/patch_tests.rs"]
+mod patch_tests;

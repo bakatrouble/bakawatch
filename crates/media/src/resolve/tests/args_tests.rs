@@ -1,7 +1,10 @@
+use super::*;
+
 #[test]
 fn ladder_and_format_args_share_the_cap() {
     assert_eq!(PLAYBACK_MAX_HEIGHT, 1080);
-    let args = super::ladder::ytdlp_format_args("https://example.com/v", PLAYBACK_MAX_HEIGHT);
+    let args =
+        super::super::ladder::ytdlp_format_args("https://example.com/v", PLAYBACK_MAX_HEIGHT);
     assert!(args.iter().any(|a| a.contains("height<=1080")));
 }
 
