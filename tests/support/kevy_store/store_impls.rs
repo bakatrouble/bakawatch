@@ -1,6 +1,6 @@
 //! Backend trait impls for [`KevyStore`](super::KevyStore): the admin
 //! listing surface lives here; repositories and stores live in the child
-//! modules [`repos`], [`rooms`], [`locks`], and [`delete`].
+//! modules [`repos`], [`rooms`], [`locks`], [`tokens`], and [`delete`].
 
 use super::*;
 use bakasync_api::routes::rest::admin_store::AdminBackend;
@@ -14,6 +14,8 @@ mod locks;
 mod repos;
 #[path = "store_impls/rooms.rs"]
 mod rooms;
+#[path = "store_impls/tokens.rs"]
+mod tokens;
 
 impl AdminBackend for KevyStore {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, String> {

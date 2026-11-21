@@ -47,6 +47,25 @@ mod seek_log_tests;
 #[cfg(test)]
 mod timeline_tests;
 
+/// Spawned-kevy server for the realtime tests (SYNC-218): tests connect the
+/// store's Valkey-backed [`Store`](bakasync_store::valkey::Store) through
+/// [`bakasync_store::test_helpers`], never an in-memory map.
+#[cfg(test)]
+#[path = "../../../../tests/support/kevy_server.rs"]
+mod kevy_server;
+
+/// Connect the store's Valkey-backed token store to a fresh spawned kevy
+/// server, or `None` (the test skips) when kevy is unavailable.
+#[cfg(test)]
+pub(crate) async fn token_store() -> Option<(kevy_server::KevyServer, bakasync_store::valkey::Store)>
+{
+    let server = kevy_server::KevyServer::try_start()?;
+    let store = bakasync_store::test_helpers::connect_store(&server.url())
+        .await
+        .expect("connect to kevy");
+    Some((server, store))
+}
+
 pub use actionlog::{
     ActionLogSnapshotEntry, TransferReason, action_log_limit, action_log_newest_first,
     append_with_limit, persisted_newest_first, record_ownership_transfer, snapshot_entry,

@@ -12,6 +12,8 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
+mod support;
+
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -22,12 +24,14 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
 use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MemoryTokenStore, MintMeta, ProxyHls, ProxyPayload, ProxyState,
-    RoomCheckError, RoomExists, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
-    UpstreamTransport, mint_or_reuse, mint_synthetic_playlist,
+    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyHls, ProxyPayload, ProxyState, RoomCheckError,
+    RoomExists, StaleRefreshHook, UpstreamRequest, UpstreamResponse, UpstreamTransport,
+    mint_or_reuse, mint_synthetic_playlist,
 };
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+
+use support::kevy_store::KevyStore;
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -115,7 +119,7 @@ impl HlsRewrite for FakeHls {
     }
 }
 
-type TestState = ProxyState<MemoryTokenStore, FakeDns, FakeTransport, FakeRooms, NoopHook, FakeHls>;
+type TestState = ProxyState<KevyStore, FakeDns, FakeTransport, FakeRooms, NoopHook, FakeHls>;
 
 struct Fixture {
     state: TestState,
@@ -123,7 +127,7 @@ struct Fixture {
 }
 
 fn fixture(hls: FakeHls) -> Fixture {
-    let store = MemoryTokenStore::with_clock(10_000);
+    let store = KevyStore::default();
     let transport = FakeTransport::default();
     let state = ProxyState {
         tokens: store,
@@ -298,15 +302,15 @@ async fn route_serves_rewritten_playlist_as_mpegurl() {
         https://cdn.example/hls/high.m3u8\n\
         #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"en\",DEFAULT=YES,URI=\"audio.m3u8\"\n\
         #EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",URI=\"sess.json\"\n";
-    let store = MemoryTokenStore::with_clock(10_000);
+    let store = KevyStore::default();
     let transport = FakeTransport::default();
     let state: ProxyState<
-        MemoryTokenStore,
+        KevyStore,
         FakeDns,
         FakeTransport,
         FakeRooms,
         NoopHook,
-        ProxyHls<MemoryTokenStore, FakeDns>,
+        ProxyHls<KevyStore, FakeDns>,
     > = ProxyState {
         tokens: store.clone(),
         dns: FakeDns,

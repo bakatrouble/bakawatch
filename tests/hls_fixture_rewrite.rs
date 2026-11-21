@@ -4,7 +4,8 @@
 //! generated with ffmpeg (testsrc 1280x720 + sine audio, 4 s) and served
 //! over plain HTTP to confirm the shape: two variants (`low.m3u8`
 //! 640x360, `high.m3u8` 1280x720), each a 4 s VOD segment list. The test
-//! itself uses a fake DNS and [`MemoryTokenStore`]: no network.
+//! itself uses a fake DNS and [`KevyStore`](support::kevy_store::KevyStore):
+//! no network.
 
 #![allow(
     clippy::unwrap_used,
@@ -16,13 +17,15 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
+mod support;
+
 use std::net::IpAddr;
 
-use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MemoryTokenStore, ProxyHls, ProxyPayload,
-};
+use bakasync_media::proxy::{HlsRewrite, HlsRewriteOutcome, ProxyHls, ProxyPayload};
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+
+use support::kevy_store::KevyStore;
 
 #[derive(Clone, Default)]
 struct FixtureDns;
@@ -46,7 +49,7 @@ const FIXTURE_MASTER: &str = "#EXTM3U\n\
 
 #[tokio::test]
 async fn fixture_master_rewrite_keeps_variants_and_stays_same_origin() {
-    let store = MemoryTokenStore::with_clock(1_000);
+    let store = KevyStore::default();
     let hls = ProxyHls::new(store.clone(), FixtureDns, AllowList::empty());
     let target = "https://cdn.example/hls/master.m3u8";
     let outcome = hls

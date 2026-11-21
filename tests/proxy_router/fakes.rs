@@ -11,12 +11,13 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
 use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MemoryTokenStore, MintMeta, ProxyPayload, ProxyState,
-    RoomCheckError, RoomExists, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
-    UpstreamTransport, mint_or_reuse,
+    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyPayload, ProxyState, RoomCheckError, RoomExists,
+    StaleRefreshHook, UpstreamRequest, UpstreamResponse, UpstreamTransport, mint_or_reuse,
 };
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+
+use crate::support::kevy_store::KevyStore;
 
 #[derive(Clone, Default)]
 pub(crate) struct FakeDns;
@@ -109,17 +110,17 @@ impl HlsRewrite for FakeHls {
 }
 
 pub(crate) type TestState =
-    ProxyState<MemoryTokenStore, FakeDns, FakeTransport, FakeRooms, RecordingStaleHook, FakeHls>;
+    ProxyState<KevyStore, FakeDns, FakeTransport, FakeRooms, RecordingStaleHook, FakeHls>;
 
 pub(crate) struct Fixture {
     pub(crate) state: TestState,
     pub(crate) transport: FakeTransport,
     pub(crate) stale: RecordingStaleHook,
-    pub(crate) store: MemoryTokenStore,
+    pub(crate) store: KevyStore,
 }
 
 pub(crate) fn fixture() -> Fixture {
-    let store = MemoryTokenStore::with_clock(10_000);
+    let store = KevyStore::default();
     let transport = FakeTransport::default();
     let stale = RecordingStaleHook::default();
     let state = ProxyState {

@@ -3,8 +3,9 @@
 
 use axum::http::StatusCode;
 
-use bakasync_media::proxy::{MintMeta, UpstreamResponse};
+use bakasync_media::proxy::{MintMeta, UpstreamResponse, url_sha256_hex};
 use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
+use bakasync_store::valkey::keys;
 
 use super::fakes::*;
 
@@ -76,17 +77,31 @@ async fn head_returns_headers_without_body() {
 async fn successful_hit_slides_both_ttls() {
     let f = fixture();
     let token = mint(&f.state, MintMeta::default()).await;
-    f.store.advance(100);
+    // Stand in for elapsed time: shrink both TTLs, so the hit's sliding
+    // refresh is observable on a real (clockless) backend.
+    f.store.expire(&keys::media_proxy(&token), 100);
+    f.store.expire(
+        &keys::media_proxy_by_url(&url_sha256_hex("https://cdn.example/v.mp4")),
+        100,
+    );
     f.transport.push(ok(b"x"));
     let (status, _, _) = fetch(f.state.clone(), &token, false, None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(
-        f.store.token_expires_at(&token),
-        Some(10_100 + MEDIA_PROXY_TTL_SECS),
-        "token TTL slides on hit"
-    );
+    for (name, ttl) in [
+        ("token", f.store.token_ttl(&token)),
+        (
+            "by-url",
+            f.store
+                .by_url_ttl(&url_sha256_hex("https://cdn.example/v.mp4")),
+        ),
+    ] {
+        let ttl = ttl.expect("key has a TTL");
+        assert!(
+            ttl <= MEDIA_PROXY_TTL_SECS as i64 && ttl >= MEDIA_PROXY_TTL_SECS as i64 - 60,
+            "{name} TTL slides on hit, got {ttl}"
+        );
+    }
     // The by-url index slid too: the same token is still deduped afterwards.
-    f.store.advance(MEDIA_PROXY_TTL_SECS - 200);
     let again = mint(&f.state, MintMeta::default()).await;
     assert_eq!(again, token);
 }

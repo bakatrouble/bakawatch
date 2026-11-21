@@ -10,6 +10,22 @@ use crate::url_safety::dns::{DnsLookup, DnsLookupError};
 pub mod hls;
 pub mod mint;
 
+/// Spawned-kevy server for the proxy tests (SYNC-218): tests connect the
+/// store's Valkey-backed [`Store`](bakasync_store::valkey::Store) through
+/// [`bakasync_store::test_helpers`], never an in-memory map.
+#[path = "../../../../../tests/support/kevy_server.rs"]
+mod kevy_server;
+
+/// Connect the store's Valkey-backed token store to a fresh spawned kevy
+/// server, or `None` (the test skips) when kevy is unavailable.
+async fn token_store() -> Option<(kevy_server::KevyServer, bakasync_store::valkey::Store)> {
+    let server = kevy_server::KevyServer::try_start()?;
+    let store = bakasync_store::test_helpers::connect_store(&server.url())
+        .await
+        .expect("connect to kevy");
+    Some((server, store))
+}
+
 #[derive(Clone, Default)]
 struct FakeDns;
 

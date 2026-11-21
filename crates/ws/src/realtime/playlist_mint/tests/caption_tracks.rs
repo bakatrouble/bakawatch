@@ -42,7 +42,9 @@ fn wire_srcs(state: &RoomState) -> Vec<String> {
 
 #[tokio::test]
 async fn timedtext_track_is_proxied_same_origin() {
-    let store = MemoryTokenStore::with_clock(1_000);
+    let Some((_server, store)) = crate::realtime::token_store().await else {
+        return;
+    };
     let allow = AllowList::empty();
     let tracks = vec![caption_track("en-1", TIMEDTEXT_EN, "en")];
     let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
@@ -60,7 +62,9 @@ async fn timedtext_track_is_proxied_same_origin() {
 
 #[tokio::test]
 async fn non_youtube_track_stays_raw() {
-    let store = MemoryTokenStore::with_clock(1_000);
+    let Some((_server, store)) = crate::realtime::token_store().await else {
+        return;
+    };
     let allow = AllowList::empty();
     let tracks = vec![caption_track("en-1", "https://cdn.example/en.vtt", "en")];
     let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
@@ -81,7 +85,9 @@ async fn non_youtube_track_stays_raw() {
 async fn unmintable_timedtext_is_dropped_not_leaked() {
     // m.youtube.com matches the timedtext predicate but FakeDns cannot
     // resolve it, so the SSRF gate refuses the mint.
-    let store = MemoryTokenStore::with_clock(1_000);
+    let Some((_server, store)) = crate::realtime::token_store().await else {
+        return;
+    };
     let allow = AllowList::empty();
     let tracks = vec![caption_track(
         "en-1",
@@ -94,7 +100,9 @@ async fn unmintable_timedtext_is_dropped_not_leaked() {
 
 #[tokio::test]
 async fn finalized_item_carries_proxied_captions_on_the_wire() {
-    let store = MemoryTokenStore::with_clock(1_000);
+    let Some((_server, store)) = crate::realtime::token_store().await else {
+        return;
+    };
     let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
     let mut media = relay_media("https://cdn.example/v.mp4");
     media.text_tracks = vec![
@@ -129,7 +137,9 @@ async fn finalized_item_carries_proxied_captions_on_the_wire() {
 
 #[tokio::test]
 async fn direct_item_still_proxies_timedtext() {
-    let store = MemoryTokenStore::with_clock(1_000);
+    let Some((_server, store)) = crate::realtime::token_store().await else {
+        return;
+    };
     let mut state = seeded_state("https://cdn.example/v.mp4", "", "resolving");
     let mut media = direct_media("https://cdn.example/v.mp4");
     media.text_tracks = vec![caption_track("en-1", TIMEDTEXT_EN, "en")];
@@ -169,7 +179,9 @@ fn audio_track(
 
 #[tokio::test]
 async fn finalized_item_carries_audio_tracks_on_the_wire() {
-    let store = MemoryTokenStore::with_clock(1_000);
+    let Some((_server, store)) = crate::realtime::token_store().await else {
+        return;
+    };
     let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
     let mut media = relay_media("https://cdn.example/master.m3u8");
     media.audio_tracks = vec![

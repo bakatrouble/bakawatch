@@ -27,7 +27,6 @@ use std::future::Future;
 use bakasync_domain::media::{PlaybackMode, ResolveFailure, ResolvedMedia, SourceKind, TextTrack};
 use bakasync_domain::playlist_msg::decode_playlist_command;
 use bakasync_domain::safety::{AllowList, DnsLookup, DnsLookupError};
-use bakasync_domain::tokens::MemoryTokenStore;
 use bakasync_ws::WsConfig;
 use bakasync_ws::realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_ws::realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
@@ -144,7 +143,7 @@ fn ready_media() -> ResolvedMedia {
 async fn drive_with<F, Fut>(
     rooms: &FakeRooms,
     leases: &KevyStore,
-    tokens: &MemoryTokenStore,
+    tokens: &KevyStore,
     serve: &WsConfig,
     allow: &AllowList,
     resolve: F,
@@ -166,7 +165,7 @@ where
 fn drive<'a>(
     rooms: &'a FakeRooms,
     leases: &'a KevyStore,
-    tokens: &'a MemoryTokenStore,
+    tokens: &'a KevyStore,
     serve: &'a WsConfig,
     allow: &'a AllowList,
     calls: &'a Arc<AtomicU64>,
@@ -215,7 +214,7 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
     let rooms = FakeRooms::default();
     rooms.save_room(&state).await.expect("seed");
     let leases = KevyStore::default();
-    let tokens = MemoryTokenStore::with_clock(1_000);
+    let tokens = KevyStore::default();
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));
@@ -245,7 +244,7 @@ async fn advance_onto_ready_item_does_not_resolve() {
     let got = drive(
         &rooms,
         &KevyStore::default(),
-        &MemoryTokenStore::with_clock(1_000),
+        &KevyStore::default(),
         &serve_config(),
         &AllowList::empty(),
         &calls,
@@ -267,7 +266,7 @@ async fn advance_onto_error_item_does_not_resolve() {
     let got = drive(
         &rooms,
         &KevyStore::default(),
-        &MemoryTokenStore::with_clock(1_000),
+        &KevyStore::default(),
         &serve_config(),
         &AllowList::empty(),
         &calls,
@@ -294,7 +293,7 @@ async fn concurrent_resolves_run_only_once() {
         .await
         .expect("seed");
     let leases = KevyStore::default();
-    let tokens = MemoryTokenStore::with_clock(1_000);
+    let tokens = KevyStore::default();
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));

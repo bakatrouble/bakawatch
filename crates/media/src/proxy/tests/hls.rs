@@ -8,16 +8,16 @@ use std::time::Duration;
 use super::FakeDns;
 use crate::proxy::hls::ProxyHls;
 use crate::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
-use crate::proxy::store::{MemoryTokenStore, TokenStore};
-use crate::proxy::token::{ProxyPayload, TokenStoreError};
+use crate::proxy::store::TokenStore;
+use crate::proxy::token::{ProxyPayload, TokenStoreError, url_sha256_hex};
 use crate::url_safety::AllowList;
-use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
+use bakasync_store::valkey::{Store, keys};
 
-/// [`MemoryTokenStore`] wrapper counting `token_put` calls, so cache-hit
+/// [`Store`] wrapper counting `token_put` calls, so cache-hit
 /// tests can prove no child is re-minted.
 #[derive(Clone)]
 struct CountingStore {
-    inner: MemoryTokenStore,
+    inner: Store,
     puts: Arc<AtomicUsize>,
 }
 
@@ -64,11 +64,15 @@ impl TokenStore for CountingStore {
     }
 }
 
-fn counting() -> CountingStore {
-    CountingStore {
-        inner: MemoryTokenStore::with_clock(1_000),
-        puts: Arc::new(AtomicUsize::new(0)),
-    }
+async fn counting() -> Option<(super::kevy_server::KevyServer, CountingStore)> {
+    let (server, store) = super::token_store().await?;
+    Some((
+        server,
+        CountingStore {
+            inner: store,
+            puts: Arc::new(AtomicUsize::new(0)),
+        },
+    ))
 }
 
 fn rewriter(store: CountingStore) -> ProxyHls<CountingStore, FakeDns> {
@@ -135,7 +139,9 @@ const MASTER: &str = "#EXTM3U\n\
 
 #[tokio::test]
 async fn master_variants_media_and_session_uris_are_rewritten() {
-    let store = counting();
+    let Some((_server, store)) = counting().await else {
+        return;
+    };
     let hls = rewriter(store.clone());
     let target = "https://cdn.example/hls/master.m3u8";
     let HlsRewriteOutcome::Rewritten { body, content_type } = rewrite(&hls, MASTER, target).await
@@ -184,7 +190,9 @@ const MEDIA: &str = "#EXTM3U\n\
 
 #[tokio::test]
 async fn media_segments_key_and_map_uris_are_rewritten() {
-    let store = counting();
+    let Some((_server, store)) = counting().await else {
+        return;
+    };
     let hls = rewriter(store.clone());
     let target = "https://cdn.example/hls/media.m3u8";
     let HlsRewriteOutcome::Rewritten { body, .. } = rewrite(&hls, MEDIA, target).await else {
@@ -216,7 +224,9 @@ async fn media_segments_key_and_map_uris_are_rewritten() {
 
 #[tokio::test]
 async fn private_child_is_dropped_with_a_comment() {
-    let store = counting();
+    let Some((_server, store)) = counting().await else {
+        return;
+    };
     let hls = rewriter(store.clone());
     let target = "https://cdn.example/hls/media.m3u8";
     let body = "#EXTM3U\n\
@@ -249,7 +259,9 @@ async fn private_child_is_dropped_with_a_comment() {
 
 #[tokio::test]
 async fn part_and_preload_hint_uris_are_rewritten() {
-    let store = counting();
+    let Some((_server, store)) = counting().await else {
+        return;
+    };
     let hls = rewriter(store.clone());
     let target = "https://cdn.example/hls/ll.m3u8";
     let body = "#EXTM3U\n\
@@ -278,7 +290,9 @@ async fn part_and_preload_hint_uris_are_rewritten() {
 
 #[tokio::test]
 async fn cache_hit_avoids_remint() {
-    let store = counting();
+    let Some((_server, store)) = counting().await else {
+        return;
+    };
     let hls = rewriter(store.clone());
     let target = "https://cdn.example/hls/media.m3u8";
     let first = rewrite(&hls, MEDIA, target).await;
@@ -305,9 +319,21 @@ async fn cache_hit_avoids_remint() {
 
     let zero_ttl =
         ProxyHls::new(store.clone(), FakeDns, AllowList::empty()).with_ttl(Duration::ZERO);
-    // Past the 7 d by-url TTL the mint layer would re-mint — unless the
-    // (Instant-based) HLS cache shields it. Zero TTL recomputes instead.
-    store.inner.advance(MEDIA_PROXY_TTL_SECS + 1);
+    // Cold by-url index (the entries the first rewrite created are dropped,
+    // standing in for expiry past the 7 d TTL) — unless the (Instant-based)
+    // HLS cache shields it. Zero TTL recomputes instead.
+    for token_url in [
+        "https://cdn.example/hls/key.bin",
+        "https://cdn.example/hls/init.mp4",
+        "https://cdn.example/hls/seg0.ts",
+        "https://cdn.example/hls/seg1.ts",
+    ] {
+        store
+            .inner
+            .del(&keys::media_proxy_by_url(&url_sha256_hex(token_url)))
+            .await
+            .expect("drop by-url index");
+    }
     let HlsRewriteOutcome::Rewritten { .. } = rewrite(&hls, MEDIA, target).await else {
         panic!("default TTL still hits the cache after by-url expiry");
     };
@@ -326,7 +352,9 @@ async fn cache_hit_avoids_remint() {
 
 #[tokio::test]
 async fn non_hls_body_passes_through() {
-    let store = counting();
+    let Some((_server, store)) = counting().await else {
+        return;
+    };
     let hls = rewriter(store.clone());
     for body in [
         "{\"playable\":true}".as_bytes(),

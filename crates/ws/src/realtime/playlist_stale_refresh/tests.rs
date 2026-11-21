@@ -12,7 +12,8 @@ use super::*;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_domain::media::{PlaybackMode, SourceKind, TextTrack};
 use bakasync_domain::safety::DnsLookupError;
-use bakasync_domain::tokens::MemoryTokenStore;
+
+use bakasync_store::valkey::Store;
 
 #[derive(Debug, Default, Clone)]
 struct FakeRooms {
@@ -87,12 +88,12 @@ impl StaleResolve for FakeResolve {
     }
 }
 
-type TestHook = StaleRefresh<FakeRooms, MemoryTokenStore, FakeDns, FakeResolve, FakeClock>;
+type TestHook = StaleRefresh<FakeRooms, Store, FakeDns, FakeResolve, FakeClock>;
 
 struct Fixture {
     hook: TestHook,
     rooms: FakeRooms,
-    tokens: MemoryTokenStore,
+    tokens: Store,
     fanout: Fanout,
     clock: Arc<AtomicU64>,
     calls: Arc<AtomicU64>,
@@ -131,9 +132,8 @@ fn seeded_rooms() -> FakeRooms {
     rooms
 }
 
-fn fixture() -> Fixture {
+fn fixture(tokens: Store) -> Fixture {
     let rooms = seeded_rooms();
-    let tokens = MemoryTokenStore::with_clock(1_000);
     let fanout = Fanout::new(16);
     let clock = Arc::new(AtomicU64::new(1_700_000_000_000));
     let calls = Arc::new(AtomicU64::new(0));
@@ -179,7 +179,10 @@ fn saved_playable(rooms: &FakeRooms) -> String {
 
 #[tokio::test]
 async fn stale_payload_triggers_one_refresh_and_playable_changes() {
-    let f = fixture();
+    let Some((_server, tokens)) = crate::realtime::token_store().await else {
+        return;
+    };
+    let f = fixture(tokens);
     let mut rx = f.fanout.subscribe();
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
@@ -205,7 +208,10 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
 
 #[tokio::test]
 async fn second_stale_within_cooldown_starts_no_second_refresh() {
-    let f = fixture();
+    let Some((_server, tokens)) = crate::realtime::token_store().await else {
+        return;
+    };
+    let f = fixture(tokens);
     let mut rx = f.fanout.subscribe();
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
@@ -243,7 +249,10 @@ async fn second_stale_within_cooldown_starts_no_second_refresh() {
 
 #[tokio::test]
 async fn payload_without_room_or_item_ids_does_not_refresh() {
-    let f = fixture();
+    let Some((_server, tokens)) = crate::realtime::token_store().await else {
+        return;
+    };
+    let f = fixture(tokens);
     let mut rx = f.fanout.subscribe();
     for payload in [
         stale_payload(None, Some("i1")),
@@ -264,7 +273,10 @@ async fn payload_without_room_or_item_ids_does_not_refresh() {
 
 #[tokio::test]
 async fn refreshed_token_is_served() {
-    let f = fixture();
+    let Some((_server, tokens)) = crate::realtime::token_store().await else {
+        return;
+    };
+    let f = fixture(tokens);
     let mut rx = f.fanout.subscribe();
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))

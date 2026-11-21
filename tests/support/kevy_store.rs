@@ -254,6 +254,25 @@ impl KevyStore {
         let n: i64 = cv(self.expect(&["TTL", key])).expect("TTL");
         (n >= 0).then_some(n)
     }
+    /// Refresh a sliding TTL (`EXPIRE`); missing keys are a no-op, like the
+    /// Valkey [`Store`](bakasync_store::valkey::Store) `touch`. Used by the
+    /// sliding-TTL proxy tests only.
+    #[allow(dead_code)]
+    pub fn expire(&self, key: &str, ttl_secs: u64) {
+        self.expect(&["EXPIRE", key, &ttl_secs.to_string()]);
+    }
+    /// Remaining TTL of a proxy token key, for sliding-TTL assertions.
+    /// Used by the sliding-TTL proxy tests only.
+    #[allow(dead_code)]
+    pub fn token_ttl(&self, token: &str) -> Option<i64> {
+        self.ttl(&keys::media_proxy(token))
+    }
+    /// Remaining TTL of a by-url index key, for sliding-TTL assertions.
+    /// Used by the sliding-TTL proxy tests only.
+    #[allow(dead_code)]
+    pub fn by_url_ttl(&self, url_hash: &str) -> Option<i64> {
+        self.ttl(&keys::media_proxy_by_url(url_hash))
+    }
     pub fn audit_entries(&self) -> Vec<String> {
         cv(self.expect(&["LRANGE", keys::audit_admin(), "0", "-1"])).expect("LRANGE")
     }

@@ -37,7 +37,7 @@ pub use mint::{
     synthetic_body_has_raw_uri,
 };
 pub use routes::{router, router_with};
-pub use store::{MemoryTokenStore, TokenStore};
+pub use store::TokenStore;
 pub use token::{
     MintError, MintMeta, PROXY_TOKEN_BYTES, ProxyPayload, TokenStoreError, generate_token,
     url_sha256_hex,
