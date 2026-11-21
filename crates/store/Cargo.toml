@@ -24,12 +24,5 @@ tempfile.workspace = true
 # warn so new code threads typed errors instead. Test code (`#[cfg(test)]`)
 # is exempt via `lib.rs`, like the root crate: tests fail loudly instead
 # of threading typed errors.
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-unwrap_used = "warn"
-expect_used = "warn"
-dbg_macro = "warn"
-todo = "warn"
-unimplemented = "warn"
+[lints]
+workspace = true
