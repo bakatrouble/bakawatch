@@ -1765,7 +1765,8 @@ paths:
       description: |-
         Every body field is optional; absent means unchanged. `{}` changes
         nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
-        `displayName`. `slug` renames the room (signed-in owner only).
+        `displayName`. `defaultRole` rejects explicit null (`invalid_payload`).
+        `slug` renames the room (signed-in owner only).
       operationId: patch_room_settings
       tags:
       - Rooms
@@ -1784,7 +1785,9 @@ paths:
             schema:
               $ref: "#/components/schemas/RoomSettingsPatch"
         required: true
-        description: Settings to change; absent fields stay unchanged
+        description: >-
+          Settings to change; absent fields stay unchanged (defaultRole rejects explicit
+          null)
       responses:
         "200":
           description: Updated room state; the new roomId after a rename
@@ -2697,7 +2700,7 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Role"
           - type: "null"
-          description: Default role for newly joined users (`moderator` or `guest`).
+          description: "Default role for newly joined users (`moderator` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no \"clear\" for the default role."
         youtubeIframe:
           type:
           - boolean

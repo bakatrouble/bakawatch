@@ -342,6 +342,7 @@ async fn bad_fields_reject_all_or_nothing() {
     for (body, error) in [
         (json!({ "joinPassword": "" }), "invalid_payload"),
         (json!({ "defaultRole": "owner" }), "invalid_payload"),
+        (json!({ "defaultRole": null }), "invalid_payload"),
         (json!({ "youtubeIframe": "yes" }), "invalid_payload"),
         (json!({ "displayName": "n".repeat(65) }), "invalid_payload"),
         (json!({ "slug": "  " }), "invalid_payload"),
@@ -356,4 +357,157 @@ async fn bad_fields_reject_all_or_nothing() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "rejects {body}");
         assert_eq!(response["error"], error);
     }
+}
+
+/// SYNC-190: the anonymous owner's public id with the wrong secret must not
+/// inherit the owner role. Every owner-only field 403s and nothing persists.
+#[tokio::test]
+async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
+    let sessions = MemoryStore::default();
+    let accounts = KevyStore::default();
+    let rooms = KevyStore::default();
+    let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
+    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
+    put_room(&rooms, &state);
+    rooms.hset(
+        &keys::room_identity("room-1"),
+        "anon-1",
+        &hash_secret("anon-secret"),
+    );
+    let before = read_room(&rooms, "room-1");
+
+    for body in [
+        json!({ "userId": "anon-1", "userSecret": "wrong", "joinPassword": "nope" }),
+        json!({ "userId": "anon-1", "userSecret": "wrong", "defaultRole": "moderator" }),
+        json!({ "userId": "anon-1", "userSecret": "wrong", "youtubeIframe": true }),
+    ] {
+        let (status, response) = patch(
+            app(rooms.clone(), accounts.clone(), &sessions),
+            "room-1",
+            body.clone(),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "wrong secret refused {body}");
+        assert_eq!(response["error"], "unauthorized");
+    }
+    assert_eq!(read_room(&rooms, "room-1"), before, "nothing persists");
+}
+
+/// SYNC-190: the anonymous moderator's public id with the wrong secret must
+/// not keep the moderator role for the display name.
+#[tokio::test]
+async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
+    let sessions = MemoryStore::default();
+    let accounts = KevyStore::default();
+    let rooms = KevyStore::default();
+    let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
+    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
+    add_participant(&mut state, "mod-1", Participant::new(Role::Moderator, 1), 1);
+    put_room(&rooms, &state);
+    rooms.hset(
+        &keys::room_identity("room-1"),
+        "anon-1",
+        &hash_secret("anon-secret"),
+    );
+    rooms.hset(
+        &keys::room_identity("room-1"),
+        "mod-1",
+        &hash_secret("mod-secret"),
+    );
+
+    let (status, response) = patch(
+        app(rooms.clone(), accounts.clone(), &sessions),
+        "room-1",
+        json!({ "userId": "mod-1", "userSecret": "wrong", "displayName": "Hijack" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(response["error"], "unauthorized");
+    assert_eq!(read_room(&rooms, "room-1").display_name, None);
+}
+
+/// SYNC-190: the verified pairs still succeed on the fields each role may
+/// change (and the moderator role is still enforced for owner-only fields).
+#[tokio::test]
+async fn anonymous_correct_pairs_still_succeed() {
+    let sessions = MemoryStore::default();
+    let accounts = KevyStore::default();
+    let rooms = KevyStore::default();
+    let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
+    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
+    add_participant(&mut state, "mod-1", Participant::new(Role::Moderator, 1), 1);
+    put_room(&rooms, &state);
+    rooms.hset(
+        &keys::room_identity("room-1"),
+        "anon-1",
+        &hash_secret("anon-secret"),
+    );
+    rooms.hset(
+        &keys::room_identity("room-1"),
+        "mod-1",
+        &hash_secret("mod-secret"),
+    );
+
+    let (status, _) = patch(
+        app(rooms.clone(), accounts.clone(), &sessions),
+        "room-1",
+        json!({ "userId": "anon-1", "userSecret": "anon-secret", "joinPassword": "anon-pw" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        read_room(&rooms, "room-1")
+            .room_security
+            .join_password_enabled
+    );
+
+    let (status, body) = patch(
+        app(rooms.clone(), accounts.clone(), &sessions),
+        "room-1",
+        json!({ "userId": "mod-1", "userSecret": "mod-secret", "displayName": "Mod Lounge" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["displayName"], "Mod Lounge");
+
+    let (status, response) = patch(
+        app(rooms.clone(), accounts.clone(), &sessions),
+        "room-1",
+        json!({ "userId": "mod-1", "userSecret": "mod-secret", "joinPassword": "nope" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(response["error"], "unauthorized");
+}
+
+/// SYNC-190: `defaultRole` is not tri-state — explicit null is
+/// `invalid_payload` and persists nothing.
+#[tokio::test]
+async fn default_role_null_is_invalid_payload() {
+    let sessions = MemoryStore::default();
+    let accounts = KevyStore::default();
+    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let rooms = KevyStore::default();
+    put_room(&rooms, &owner_room(&uid));
+    let before = read_room(&rooms, "room-1").room_security.default_join_role;
+
+    let (status, response) = patch(
+        app(rooms.clone(), accounts.clone(), &sessions),
+        "room-1",
+        json!({ "defaultRole": null }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(response["error"], "invalid_payload");
+    assert_eq!(
+        read_room(&rooms, "room-1").room_security.default_join_role,
+        before,
+        "nothing persists"
+    );
 }

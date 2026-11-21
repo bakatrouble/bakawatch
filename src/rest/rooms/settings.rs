@@ -5,7 +5,8 @@
 //! JSON object with every field optional; absent means unchanged. `{}` is
 //! valid and changes nothing (it still 404s unknown rooms and 403s callers
 //! with no identity). Tri-state fields (`joinPassword`, `youtubeIframe`,
-//! `displayName`) clear on explicit null. This replaces the five WS
+//! `displayName`) clear on explicit null; `defaultRole` rejects explicit
+//! null (`invalid_payload`). This replaces the five WS
 //! client-to-server room-setting messages (`room:password:set`,
 //! `room:password:clear`, `room:default-role:set`,
 //! `room:youtube-iframe:set`, `room:display-name:set`) plus the WS slug
@@ -17,7 +18,8 @@
 //! slug additionally requires a signed-in account owner (anonymous owners
 //! get `unauthorized`). Identity comes from the same source as
 //! `DELETE /api/rooms/{id}`: the session account, or the anonymous
-//! `userId + userSecret` pair in the body.
+//! `userId + userSecret` pair in the body (verified against the stored
+//! identity hash before any participant role is trusted).
 //!
 //! All fields validate before anything persists, so a bad field changes
 //! nothing (all-or-nothing). Non-slug changes land in one `SET`; a slug
@@ -90,13 +92,14 @@ fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomState) {
 /// Update room settings.
 /// Every body field is optional; absent means unchanged. `{}` changes
 /// nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
-/// `displayName`. `slug` renames the room (signed-in owner only).
+/// `displayName`. `defaultRole` rejects explicit null (`invalid_payload`).
+/// `slug` renames the room (signed-in owner only).
 /// @route PATCH /api/rooms/{id}/settings
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
 /// @path-param id: String "Room slug"
-/// @body $RoomSettingsPatch "Settings to change; absent fields stay unchanged"
+/// @body $RoomSettingsPatch "Settings to change; absent fields stay unchanged (defaultRole rejects explicit null)"
 /// @return 200: $RoomSnapshotPayload "Updated room state; the new roomId after a rename"
 /// @return 400: $ProblemBody application/problem+json "Bad JSON shape or field value"
 /// @return 403: $ProblemBody application/problem+json "Missing identity, or a field needs a role the caller lacks"
@@ -148,6 +151,28 @@ where
             _ => return SettingsError::Forbidden.response(),
         },
     };
+    // Anonymous callers prove the pair against the stored hash before any
+    // participant role is trusted (SYNC-190): without this, anyone knowing
+    // a public participant id could send any secret and inherit its role.
+    // A mismatch is `unauthorized`, like the playlist REST path — never a
+    // downgrade that would still answer `{}` with 200.
+    if let Caller::Anonymous {
+        user_id,
+        user_secret,
+    } = &actor
+    {
+        let verified = match state
+            .rooms
+            .identity_matches(&saved.room_id, user_id, user_secret)
+            .await
+        {
+            Ok(verified) => verified,
+            Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+        };
+        if !verified {
+            return SettingsError::Unauthorized.response();
+        }
+    }
     // Owner check (id match, plus the secret check for anonymous owners)
     // reuses the delete seam; moderators read off the participant entry.
     let owner = match check_owner(&state.rooms, &saved, &actor).await {
@@ -247,7 +272,6 @@ where
     }
 }
 
-#[cfg(test)]
 #[cfg(test)]
 mod tests {
     use super::*;

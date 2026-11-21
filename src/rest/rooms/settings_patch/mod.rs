@@ -110,6 +110,11 @@ pub(super) fn authorize_and_validate(
     {
         return Err(SettingsError::InvalidPayload);
     }
+    // `defaultRole` is not tri-state: explicit null is `invalid_payload`,
+    // unlike `joinPassword`/`youtubeIframe`/`displayName` where null clears.
+    if patch.default_role == Some(None) {
+        return Err(SettingsError::InvalidPayload);
+    }
     if patch
         .default_role
         .is_some_and(|role| role == Some(Role::Owner))

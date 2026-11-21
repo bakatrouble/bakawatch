@@ -31,6 +31,8 @@ pub struct RoomSettingsPatch {
     #[serde(default, deserialize_with = "opt_opt")]
     pub join_password: Option<Option<String>>,
     /// Default role for newly joined users (`moderator` or `guest`).
+    /// Explicit null is rejected (`invalid_payload`): unlike the tri-state
+    /// fields, there is no "clear" for the default role.
     #[serde(default, deserialize_with = "opt_opt")]
     pub default_role: Option<Option<Role>>,
     /// YouTube IFrame override: boolean pins the room, null clears back to

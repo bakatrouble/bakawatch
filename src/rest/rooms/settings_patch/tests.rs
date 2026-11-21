@@ -162,6 +162,10 @@ fn bad_values_reject_before_any_write() {
             SettingsError::InvalidPayload,
         ),
         (
+            serde_json::json!({ "defaultRole": null }),
+            SettingsError::InvalidPayload,
+        ),
+        (
             serde_json::json!({ "slug": "  " }),
             SettingsError::InvalidPayload,
         ),
