@@ -176,100 +176,97 @@ async fn run_serve(mut config: ServeConfig) {
     }
     // Valkey. Without a store the routes stay unmounted (health still
     // reports the outage).
-    match store {
-        Some(store) => {
-            // Metadata backend (SYNC-163, one place): accounts, identities,
-            // the room registry, and the audit log live in SQLite via
-            // `SqlStore`; sessions, room state, presence, throttle counters,
-            // and everything else stay in Valkey through the inner handle.
-            // A dead metadata database refuses to start (fail-closed).
-            let meta = bakasync_store::sql::SqlStore::connect(
-                &config.database_url_resolved(),
-                store.clone(),
-            )
-            .await
-            .unwrap_or_else(|err| {
-                tracing::error!("metadata database unavailable: {err}");
-                std::process::exit(1)
-            });
-            // Share the SQL registry with every WS clone (creation registers
-            // it, deletion removes from it) and sweep from it: candidates
-            // from the registry, live Valkey recheck per room (SYNC-164).
-            ws_state.set_meta(meta.clone());
-            {
-                let (registry, sweep) = (meta.clone(), store.clone());
-                let live_registry = ws_state.registry().clone();
-                bakasync_ws::realtime::sweep::spawn_sweep_task_with_shutdown(
-                    registry,
-                    sweep,
-                    std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
-                    ws_state.shutdown_watcher(),
-                    move || {
-                        let registry = live_registry.clone();
-                        async move { registry.live_rooms().await }
-                    },
-                );
-            }
-            let session_layer = bakasync_api::auth::sessions::session_layer(
-                &store,
-                config.public_domain.as_deref(),
+    if let Some(store) = store {
+        // Metadata backend (SYNC-163, one place): accounts, identities,
+        // the room registry, and the audit log live in SQLite via
+        // `SqlStore`; sessions, room state, presence, throttle counters,
+        // and everything else stay in Valkey through the inner handle.
+        // A dead metadata database refuses to start (fail-closed).
+        let meta = bakasync_store::sql::SqlStore::connect(
+            &config.database_url_resolved(),
+            store.clone(),
+        )
+        .await
+        .unwrap_or_else(|err| {
+            tracing::error!("metadata database unavailable: {err}");
+            std::process::exit(1)
+        });
+        // Share the SQL registry with every WS clone (creation registers
+        // it, deletion removes from it) and sweep from it: candidates
+        // from the registry, live Valkey recheck per room (SYNC-164).
+        ws_state.set_meta(meta.clone());
+        {
+            let (registry, sweep) = (meta.clone(), store.clone());
+            let live_registry = ws_state.registry().clone();
+            bakasync_ws::realtime::sweep::spawn_sweep_task_with_shutdown(
+                registry,
+                sweep,
+                std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
+                ws_state.shutdown_watcher(),
+                move || {
+                    let registry = live_registry.clone();
+                    async move { registry.live_rooms().await }
+                },
             );
-            let auth_state =
-                bakasync_api::routes::rest::auth::AuthState::new(meta.clone(), (&config).into());
-            let me_state =
-                bakasync_api::routes::rest::me::MeState::new(meta.clone(), (&config).into());
-            let my_rooms_state =
-                bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
-            let password_state = bakasync_api::routes::rest::account_routes::PasswordState::new(
-                meta.clone(),
-                bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
-                (&config).into(),
-            );
-            let oidc_state = bakasync_api::routes::rest::oidc_routes::OidcState::new(
-                meta.clone(),
-                (&config).into(),
-            );
-            let rooms_state =
-                bakasync_api::routes::rest::rooms::RoomsState::new(store.clone(), meta.clone())
-                    .with_ws(ws_state.clone());
-            let playlist_state = bakasync_api::routes::rest::playlist::PlaylistState::new(
-                store.clone(),
-                meta.clone(),
-                config.clone(),
-            )
-            .with_ws(ws_state.clone());
-            let admin_state = bakasync_api::routes::rest::admin::AdminState::new(
-                meta.clone(),
-                bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
-            );
-            // Local-file range route (L01): needs the store for caps, meta,
-            // and blocks; fan-out + pending + providers come from WS state.
-            if let Some(local_range) =
-                bakasync_api::routes::rest::local_range::LocalRangeState::live(&ws_state)
-            {
-                app = app.merge(bakasync_api::routes::rest::local_range::router(
-                    local_range.clone(),
-                ));
-                app = app.merge(bakasync_api::routes::rest::local_hls::router(local_range));
-            }
-            app = app
-                .merge(bakasync_api::routes::rest::auth::router(auth_state))
-                .merge(bakasync_api::routes::rest::me::router(me_state))
-                .merge(bakasync_api::routes::rest::my_rooms::router(my_rooms_state))
-                .merge(bakasync_api::routes::rest::account_routes::router(
-                    password_state,
-                ))
-                .merge(bakasync_api::routes::rest::oidc_routes::router(oidc_state))
-                .merge(bakasync_api::routes::rest::rooms::router(rooms_state))
-                .merge(bakasync_api::routes::rest::playlist::router(playlist_state))
-                .merge(bakasync_api::routes::rest::admin::router(
-                    admin_state.clone(),
-                ))
-                .merge(bakasync_api::routes::rest::admin_rooms::router(admin_state))
-                .layer(session_layer);
         }
-        None => tracing::warn!("auth routes disabled: valkey unavailable at startup"),
-    };
+        let session_layer = bakasync_api::auth::sessions::session_layer(
+            &store,
+            config.public_domain.as_deref(),
+        );
+        let auth_state =
+            bakasync_api::routes::rest::auth::AuthState::new(meta.clone(), (&config).into());
+        let me_state =
+            bakasync_api::routes::rest::me::MeState::new(meta.clone(), (&config).into());
+        let my_rooms_state =
+            bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
+        let password_state = bakasync_api::routes::rest::account_routes::PasswordState::new(
+            meta.clone(),
+            bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
+            (&config).into(),
+        );
+        let oidc_state = bakasync_api::routes::rest::oidc_routes::OidcState::new(
+            meta.clone(),
+            (&config).into(),
+        );
+        let rooms_state =
+            bakasync_api::routes::rest::rooms::RoomsState::new(store.clone(), meta.clone())
+                .with_ws(ws_state.clone());
+        let playlist_state = bakasync_api::routes::rest::playlist::PlaylistState::new(
+            store.clone(),
+            meta.clone(),
+            config.clone(),
+        )
+        .with_ws(ws_state.clone());
+        let admin_state = bakasync_api::routes::rest::admin::AdminState::new(
+            meta.clone(),
+            bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
+        );
+        // Local-file range route (L01): needs the store for caps, meta,
+        // and blocks; fan-out + pending + providers come from WS state.
+        if let Some(local_range) =
+            bakasync_api::routes::rest::local_range::LocalRangeState::live(&ws_state)
+        {
+            app = app.merge(bakasync_api::routes::rest::local_range::router(
+                local_range.clone(),
+            ));
+            app = app.merge(bakasync_api::routes::rest::local_hls::router(local_range));
+        }
+        app = app
+            .merge(bakasync_api::routes::rest::auth::router(auth_state))
+            .merge(bakasync_api::routes::rest::me::router(me_state))
+            .merge(bakasync_api::routes::rest::my_rooms::router(my_rooms_state))
+            .merge(bakasync_api::routes::rest::account_routes::router(
+                password_state,
+            ))
+            .merge(bakasync_api::routes::rest::oidc_routes::router(oidc_state))
+            .merge(bakasync_api::routes::rest::rooms::router(rooms_state))
+            .merge(bakasync_api::routes::rest::playlist::router(playlist_state))
+            .merge(bakasync_api::routes::rest::admin::router(
+                admin_state.clone(),
+            ))
+            .merge(bakasync_api::routes::rest::admin_rooms::router(admin_state))
+            .layer(session_layer);
+    } else { tracing::warn!("auth routes disabled: valkey unavailable at startup") }
     // CSRF origin guard (SYNC-113): rejects cross-origin POST/PUT/PATCH/
     // DELETE by Origin (Referer fallback) before session Valkey I/O.
     // Layered here it wraps every route merged so far (health, WS, proxy,
@@ -284,12 +281,9 @@ async fn run_serve(mut config: ServeConfig) {
     ));
     // OTLP browser proxy (SYNC-100): same-origin POST /api/otlp/v1/* to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
-    match bakasync_api::routes::rest::otlp::router(&config) {
-        Some(otlp) => {
-            app = app.merge(otlp);
-        }
-        None => tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset"),
-    }
+    if let Some(otlp) = bakasync_api::routes::rest::otlp::router(&config) {
+        app = app.merge(otlp);
+    } else { tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset") }
     // Web frontend (SPA): merged LAST so every API route above keeps
     // priority. Release serves the embedded `web/dist` bundle; debug
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
