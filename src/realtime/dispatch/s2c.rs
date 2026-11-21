@@ -12,31 +12,15 @@
 use serde_json::Value;
 
 use super::super::state::{Role, RoomState};
+use crate::ws::schema::ServerMessage;
 use crate::ws::schema::s2c::PresenceEntry;
-use crate::ws::schema::s2c_notices::{
-    AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
-    SessionCapabilitiesMessage, SessionCapabilitiesPayload,
-};
 
 /// `room:admission:changed`: emitted when the join password or the default
 /// role changes. Carries the public admission view only — never the
 /// password hash or salt.
 #[must_use]
 pub fn admission_changed_event(state: &RoomState) -> Value {
-    let security = &state.room_security;
-    let message = AdmissionChangedMessage {
-        msg_type: "room:admission:changed".to_owned(),
-        room_id: state.room_id.clone(),
-        payload: AdmissionChangedPayload {
-            room_id: state.room_id.clone(),
-            admission_version: security.admission_version,
-            join_password_enabled: security.join_password_enabled,
-            join_password_updated_at: security.join_password_updated_at,
-            default_join_role: security.default_join_role,
-            structural_revision: state.structural_revision,
-        },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::admission_changed(state).into_value()
 }
 
 /// `session:capabilities` with an optional `viewerToken`. The token is
@@ -49,18 +33,7 @@ pub fn capabilities_event_full(
     role: Role,
     viewer_token: Option<&str>,
 ) -> Value {
-    let message = SessionCapabilitiesMessage {
-        msg_type: "session:capabilities".to_owned(),
-        room_id: room_id.to_owned(),
-        payload: SessionCapabilitiesPayload {
-            room_id: room_id.to_owned(),
-            user_id: user_id.to_owned(),
-            role,
-            can_mutate: !matches!(role, Role::Guest),
-            viewer_token: viewer_token.map(str::to_owned),
-        },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::capabilities(room_id, user_id, role, viewer_token).into_value()
 }
 
 /// `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
@@ -68,14 +41,7 @@ pub fn capabilities_event_full(
 /// treats this event as a close signal for member sockets.
 #[must_use]
 pub fn room_deleted_event(room_id: &str) -> Value {
-    let message = RoomDeletedMessage {
-        msg_type: "room:deleted".to_owned(),
-        room_id: room_id.to_owned(),
-        payload: RoomDeletedPayload {
-            room_id: room_id.to_owned(),
-        },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::room_deleted(room_id).into_value()
 }
 
 /// Presence entries for `presence:batch`: one per participant with the

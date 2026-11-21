@@ -17,7 +17,7 @@ use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, Varia
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ws::schema::s2c_media::LocalMediaReadyReplyMessage;
+use crate::ws::schema::ServerMessage;
 
 /// C2S publish message / S2C stored reply.
 pub const ABR_PUBLISH_MESSAGE_TYPE: &str = "local-media:abr:publish";
@@ -170,13 +170,7 @@ pub fn apply_abr_to_meta(meta: &mut super::LocalMediaMeta, publish: &AbrPublish)
 /// `local-media:ready` S2C reply for a stored parent publish.
 #[must_use]
 pub fn abr_ready_event(room_id: &str, parent_id: &str) -> Value {
-    let message = LocalMediaReadyReplyMessage {
-        msg_type: ABR_READY_MESSAGE_TYPE.to_owned(),
-        room_id: room_id.to_owned(),
-        local_media_id: parent_id.to_owned(),
-        ready: true,
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::local_media_ready_reply(room_id, parent_id).into_value()
 }
 
 /// Minimal encoding for `vt`/`uid` in generated URIs.
