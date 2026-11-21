@@ -429,7 +429,7 @@ impl bakasync_ws::realtime::store::SaveRoomState for KevyStore {
     }
 }
 
-impl bakasync_api::api::rest::playlist_access::PlaylistAuthStore for KevyStore {
+impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStore {
     type Error = String;
     async fn load_state(
         &self,
@@ -448,7 +448,7 @@ impl bakasync_api::api::rest::playlist_access::PlaylistAuthStore for KevyStore {
     }
 }
 
-impl bakasync_api::api::rest::playlist_store::PlaylistStore for KevyStore {
+impl bakasync_api::routes::rest::playlist_store::PlaylistStore for KevyStore {
     async fn save_state(
         &self,
         state: &bakasync_ws::realtime::state::RoomState,

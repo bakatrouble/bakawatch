@@ -1,7 +1,7 @@
 //! OIDC identity-link domain: session markers, link outcomes, and the
 //! [`OidcLinkStore`] backend trait (implemented for SQL; the in-process
 //! `KevyStore` test backend runs the same Lua). The HTTP handlers live in
-//! [`crate::api::rest::oidc_link`].
+//! [`crate::routes::rest::oidc_link`].
 //!
 //! Moved to [`bakasync_domain::identities`] (SYNC-203 step 2); this module
 //! re-exports [`LinkOutcome`], [`UnlinkOutcome`], [`OidcLinkStore`], and the

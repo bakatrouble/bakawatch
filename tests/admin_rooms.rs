@@ -25,9 +25,9 @@ use serde_json::Value;
 use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::api::rest::admin::AdminState;
-use bakasync_api::api::rest::admin_rooms::list_rooms;
-use bakasync_api::api::rest::schema::admin::ListQuery;
+use bakasync_api::routes::rest::admin::AdminState;
+use bakasync_api::routes::rest::admin_rooms::list_rooms;
+use bakasync_api::routes::rest::schema::admin::ListQuery;
 use bakasync_api::auth::accounts::PasswordStore;
 use bakasync_api::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,

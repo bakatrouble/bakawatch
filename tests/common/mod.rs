@@ -31,8 +31,8 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 #[path = "../support/kevy_store.rs"]
 mod kevy_store;
 
-use bakasync_api::api::rest::auth::{AuthConfig, AuthState, router as local_router};
-use bakasync_api::api::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_api::routes::rest::auth::{AuthConfig, AuthState, router as local_router};
+use bakasync_api::routes::rest::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::auth::oidc_flow::OidcConfig;
 use bakasync_api::auth::sessions::SESSION_COOKIE_NAME;
 pub use kevy_store::KevyStore;

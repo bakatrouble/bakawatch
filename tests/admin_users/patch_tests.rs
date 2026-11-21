@@ -141,7 +141,7 @@ async fn no_op_patch_writes_no_audit() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
-    use bakasync_api::api::rest::admin_store::AdminBackend as _;
+    use bakasync_api::routes::rest::admin_store::AdminBackend as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await

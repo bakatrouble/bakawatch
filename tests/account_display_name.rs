@@ -20,9 +20,9 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 mod support;
 
-use bakasync_api::api::rest::account_routes::{PasswordState, router};
-use bakasync_api::api::rest::auth::AuthConfig;
-use bakasync_api::api::rest::me::{MeConfig, MeState};
+use bakasync_api::routes::rest::account_routes::{PasswordState, router};
+use bakasync_api::routes::rest::auth::AuthConfig;
+use bakasync_api::routes::rest::me::{MeConfig, MeState};
 use bakasync_api::auth::accounts::{
     AccountStore as _, RegisterOutcome, presence_name, register_account,
     validate_account_display_name,
@@ -52,7 +52,7 @@ fn me_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    bakasync_api::api::rest::me::router(MeState::new(
+    bakasync_api::routes::rest::me::router(MeState::new(
         backend,
         MeConfig {
             allow_anonymous: true,

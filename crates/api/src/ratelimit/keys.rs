@@ -1,4 +1,4 @@
-//! [`RoomUser`] keys the in-process WS buckets ([`crate::api::ws`], T09). The three
+//! [`RoomUser`] keys the in-process WS buckets ([`crate::routes::ws`], T09). The three
 //! extractor structs key the HTTP layers built in [`crate::ratelimit::http`].
 //!
 //! Moved to `bakasync-ws` (SYNC-207 step 6) with the other WS-only rate

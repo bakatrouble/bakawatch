@@ -18,7 +18,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::auth::accounts::AccountStore;
 use bakasync_api::auth::oidc_identity::OidcStore;
 use bakasync_api::auth::oidc_link::{

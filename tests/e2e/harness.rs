@@ -18,8 +18,8 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
-use bakasync_api::api::rest::auth::{AuthState, router as auth_router};
-use bakasync_api::api::rest::rooms::{RoomsState, router as rooms_router};
+use bakasync_api::routes::rest::auth::{AuthState, router as auth_router};
+use bakasync_api::routes::rest::rooms::{RoomsState, router as rooms_router};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
 use bakasync_api::config::Cli;
 use bakasync_store::valkey::{Store, keys};

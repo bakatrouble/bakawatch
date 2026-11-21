@@ -24,7 +24,7 @@ use serde_json::Value;
 use support::kevy_store::KevyStore;
 use tower_sessions::{MemoryStore, Session};
 
-use bakasync_api::api::rest::my_rooms::{MyRoomsState, list_my_rooms};
+use bakasync_api::routes::rest::my_rooms::{MyRoomsState, list_my_rooms};
 use bakasync_api::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
 };

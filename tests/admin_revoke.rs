@@ -19,7 +19,7 @@ mod support;
 use support::kevy_store::KevyStore;
 use tower_sessions::{MemoryStore, SessionStore as _};
 
-use bakasync_api::api::rest::admin_store::revoke_all_sessions;
+use bakasync_api::routes::rest::admin_store::revoke_all_sessions;
 use bakasync_api::auth::accounts::PasswordStore;
 use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 

@@ -12,8 +12,8 @@ use async_trait::async_trait;
 use bakasync::cli::admin::{
     AUDIT_APPEND_SCRIPT, AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN,
 };
-use bakasync_api::api::rest::account_routes::TRACK_SESSION_SCRIPT;
-use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::routes::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::auth::accounts::PasswordStore;
 use bakasync_api::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,

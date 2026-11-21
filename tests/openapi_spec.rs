@@ -3,7 +3,7 @@
 //! The served document parses as YAML, carries the crate title and version,
 //! lists every path in PLAN §2.2, registers the components for the request
 //! and response types, documents errors as `application/problem+json` bodies
-//! with the real [`bakasync_api::api::rest::schema::problem`] shape, and names the
+//! with the real [`bakasync_api::routes::rest::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.
 //!
 //! `committed_document_matches_annotations` regenerates the document from
@@ -25,7 +25,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_api::api::rest::HealthState;
+use bakasync_api::routes::rest::HealthState;
 use bakasync_media::ytdlp::YtDlpMetrics;
 
 fn app() -> axum::Router {
@@ -35,7 +35,7 @@ fn app() -> axum::Router {
         YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    bakasync_api::api::rest::health::router(state).merge(bakasync_api::api::openapi::router())
+    bakasync_api::routes::rest::health::router(state).merge(bakasync_api::routes::openapi::router())
 }
 
 /// Parses a YAML document into a JSON-shaped value for structural checks.
@@ -107,7 +107,7 @@ fn generated() -> serde_json::Value {
     // splits moved annotated types (api, then media, then ws, then store,
     // then domain, preserving the old relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let docs = root.join("crates/api/src/api/docs");
+    let docs = root.join("routes/docs");
     let mut generator = oas_forge::Generator::new();
     for input in scan_inputs(&root.join("src"), &docs) {
         generator = generator.input(input);
@@ -135,7 +135,7 @@ fn generated() -> serde_json::Value {
 
 fn committed() -> serde_json::Value {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("crates/api/src/api/docs/openapi.yaml");
+        .join("routes/docs/openapi.yaml");
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 

@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::api::rest::playlist::{PlaylistState, router};
+use bakasync_api::routes::rest::playlist::{PlaylistState, router};
 use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::config::Cli;

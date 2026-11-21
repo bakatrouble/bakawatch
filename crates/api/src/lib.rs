@@ -10,7 +10,7 @@
 //!
 //! * [`auth`]: local accounts, OIDC, sessions — the HTTP/session auth the
 //!   API layer and `main` use.
-//! * [`api`]: the REST handlers (`api::rest`; the module name is still
+//! * [`routes`]: the REST handlers (`api::rest`; the module name is still
 //!   undecided and keeps its current `api/rest` shape for this step) plus
 //!   the served OpenAPI document (`api::openapi`).
 //! * [`config`]: [`config::ServeConfig`] and the clap CLI loader.
@@ -37,7 +37,7 @@
     )
 )]
 
-pub mod api;
+pub mod routes;
 pub mod auth;
 pub mod config;
 pub mod ratelimit;

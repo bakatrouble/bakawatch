@@ -45,9 +45,9 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync_api::api::rest::admin_store::AdminBackend;
-use bakasync_api::api::rest::me::{MeConfig, MeState, router as me_router};
-use bakasync_api::api::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_api::routes::rest::me::{MeConfig, MeState, router as me_router};
+use bakasync_api::routes::rest::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::auth::accounts::AccountStore;
 use bakasync_api::auth::oidc_flow::OidcConfig;
 use bakasync_api::auth::oidc_identity::OidcStore;

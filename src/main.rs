@@ -121,10 +121,10 @@ async fn run_serve(mut config: ServeConfig) {
         }
     }
     let health_state =
-        bakasync_api::api::rest::HealthState::live(store.clone(), ws_state.clone(), ytdlp.clone())
+        bakasync_api::routes::rest::HealthState::live(store.clone(), ws_state.clone(), ytdlp.clone())
             .with_rate_metrics(rate_metrics.clone());
-    let mut app = bakasync_api::api::rest::health::router(health_state)
-        .merge(bakasync_api::api::openapi::router())
+    let mut app = bakasync_api::routes::rest::health::router(health_state)
+        .merge(bakasync_api::routes::openapi::router())
         .merge(bakasync_ws::ws::router(ws_state.clone()));
     // Media proxy (T20): needs Valkey for its 7 d sliding token keys. Without
     // a store the route stays unmounted and token fetches 404 at the router.
@@ -132,7 +132,7 @@ async fn run_serve(mut config: ServeConfig) {
     if let Some(store) = store.clone() {
         let fanout = ws_state.fanout().clone();
         let metrics = rate_metrics.clone();
-        match bakasync_api::api::rest::proxy::router_with_metrics(store, &config, fanout, metrics) {
+        match bakasync_api::routes::rest::proxy::router_with_metrics(store, &config, fanout, metrics) {
             Ok(proxy) => {
                 app = app.merge(proxy);
             }
@@ -146,16 +146,16 @@ async fn run_serve(mut config: ServeConfig) {
     }
     // Playlist thumbnails (SYNC-147): disk-cached JPEG frames at
     // `GET /api/thumbnails/{key}`. Needs no store; always mounted.
-    app = app.merge(bakasync_api::api::rest::thumbnails::router());
+    app = app.merge(bakasync_api::routes::rest::thumbnails::router());
     // Local upload (T22): always 410; the provider browser holds the File.
-    app = app.merge(bakasync_api::api::rest::local::router());
+    app = app.merge(bakasync_api::routes::rest::local::router());
     // Media check (T22): SSRF-gated playability probe, 10/min per IP. The
     // check path never mints proxy tokens. Needs yt-dlp for non-native
     // URLs; without the shared handle the route stays unmounted (health
     // still reports the outage). (Built above and shared with /api/health.)
     // A missing handle was already warned about at build time.
     if let Some(handle) = ytdlp {
-        match bakasync_api::api::rest::media_check::production_router_with_metrics(
+        match bakasync_api::routes::rest::media_check::production_router_with_metrics(
             &config,
             handle,
             rate_metrics.clone(),
@@ -210,54 +210,54 @@ async fn run_serve(mut config: ServeConfig) {
                 config.public_domain.as_deref(),
             );
             let auth_state =
-                bakasync_api::api::rest::auth::AuthState::new(meta.clone(), (&config).into());
+                bakasync_api::routes::rest::auth::AuthState::new(meta.clone(), (&config).into());
             let me_state =
-                bakasync_api::api::rest::me::MeState::new(meta.clone(), (&config).into());
-            let my_rooms_state = bakasync_api::api::rest::my_rooms::MyRoomsState::new(meta.clone());
-            let password_state = bakasync_api::api::rest::account_routes::PasswordState::new(
+                bakasync_api::routes::rest::me::MeState::new(meta.clone(), (&config).into());
+            let my_rooms_state = bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
+            let password_state = bakasync_api::routes::rest::account_routes::PasswordState::new(
                 meta.clone(),
                 bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
                 (&config).into(),
             );
-            let oidc_state = bakasync_api::api::rest::oidc_routes::OidcState::new(
+            let oidc_state = bakasync_api::routes::rest::oidc_routes::OidcState::new(
                 meta.clone(),
                 (&config).into(),
             );
             let rooms_state =
-                bakasync_api::api::rest::rooms::RoomsState::new(store.clone(), meta.clone())
+                bakasync_api::routes::rest::rooms::RoomsState::new(store.clone(), meta.clone())
                     .with_ws(ws_state.clone());
-            let playlist_state = bakasync_api::api::rest::playlist::PlaylistState::new(
+            let playlist_state = bakasync_api::routes::rest::playlist::PlaylistState::new(
                 store.clone(),
                 meta.clone(),
                 config.clone(),
             )
             .with_ws(ws_state.clone());
-            let admin_state = bakasync_api::api::rest::admin::AdminState::new(
+            let admin_state = bakasync_api::routes::rest::admin::AdminState::new(
                 meta.clone(),
                 bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
             );
             // Local-file range route (L01): needs the store for caps, meta,
             // and blocks; fan-out + pending + providers come from WS state.
             if let Some(local_range) =
-                bakasync_api::api::rest::local_range::LocalRangeState::live(&ws_state)
+                bakasync_api::routes::rest::local_range::LocalRangeState::live(&ws_state)
             {
-                app = app.merge(bakasync_api::api::rest::local_range::router(
+                app = app.merge(bakasync_api::routes::rest::local_range::router(
                     local_range.clone(),
                 ));
-                app = app.merge(bakasync_api::api::rest::local_hls::router(local_range));
+                app = app.merge(bakasync_api::routes::rest::local_hls::router(local_range));
             }
             app = app
-                .merge(bakasync_api::api::rest::auth::router(auth_state))
-                .merge(bakasync_api::api::rest::me::router(me_state))
-                .merge(bakasync_api::api::rest::my_rooms::router(my_rooms_state))
-                .merge(bakasync_api::api::rest::account_routes::router(
+                .merge(bakasync_api::routes::rest::auth::router(auth_state))
+                .merge(bakasync_api::routes::rest::me::router(me_state))
+                .merge(bakasync_api::routes::rest::my_rooms::router(my_rooms_state))
+                .merge(bakasync_api::routes::rest::account_routes::router(
                     password_state,
                 ))
-                .merge(bakasync_api::api::rest::oidc_routes::router(oidc_state))
-                .merge(bakasync_api::api::rest::rooms::router(rooms_state))
-                .merge(bakasync_api::api::rest::playlist::router(playlist_state))
-                .merge(bakasync_api::api::rest::admin::router(admin_state.clone()))
-                .merge(bakasync_api::api::rest::admin_rooms::router(admin_state))
+                .merge(bakasync_api::routes::rest::oidc_routes::router(oidc_state))
+                .merge(bakasync_api::routes::rest::rooms::router(rooms_state))
+                .merge(bakasync_api::routes::rest::playlist::router(playlist_state))
+                .merge(bakasync_api::routes::rest::admin::router(admin_state.clone()))
+                .merge(bakasync_api::routes::rest::admin_rooms::router(admin_state))
                 .layer(session_layer);
         }
         None => tracing::warn!("auth routes disabled: valkey unavailable at startup"),
@@ -267,16 +267,16 @@ async fn run_serve(mut config: ServeConfig) {
     // Layered here it wraps every route merged so far (health, WS, proxy,
     // auth, rooms, admin). The OTLP proxy (merged below) and the SPA stay
     // outside; WS (GET) and OTLP paths are exempt inside the guard anyway.
-    let origin_guard = bakasync_api::api::rest::origin_guard::OriginGuard::from_public_domain(
+    let origin_guard = bakasync_api::routes::rest::origin_guard::OriginGuard::from_public_domain(
         config.public_domain.as_deref(),
     );
     app = app.layer(axum::middleware::from_fn_with_state(
         origin_guard,
-        bakasync_api::api::rest::origin_guard::guard_middleware,
+        bakasync_api::routes::rest::origin_guard::guard_middleware,
     ));
     // OTLP browser proxy (SYNC-100): same-origin POST /api/otlp/v1/* to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
-    match bakasync_api::api::rest::otlp::router(&config) {
+    match bakasync_api::routes::rest::otlp::router(&config) {
         Some(otlp) => {
             app = app.merge(otlp);
         }
@@ -291,8 +291,8 @@ async fn run_serve(mut config: ServeConfig) {
     // 404/405 fallbacks, relayed upstream errors) is rewritten here. Outer to
     // every route, so it covers the SPA fallback and the OTLP proxy too.
     app = app.layer(axum::middleware::from_fn_with_state(
-        bakasync_api::api::rest::http_problem::PROBLEM_EXEMPT_PATHS,
-        bakasync_api::api::rest::http_problem::problem_normalizer,
+        bakasync_api::routes::rest::http_problem::PROBLEM_EXEMPT_PATHS,
+        bakasync_api::routes::rest::http_problem::problem_normalizer,
     ));
     // One `http.server` span per request (method, route template, status).
     // Layered last so it covers every route above.

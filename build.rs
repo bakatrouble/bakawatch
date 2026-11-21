@@ -62,7 +62,7 @@ fn scan_inputs(src: &Path, excluded: &Path) -> Vec<PathBuf> {
 }
 
 fn generate(root: &Path, extra_srcs: &[&Path]) {
-    let docs = root.join("crates/api/src/api/docs");
+    let docs = root.join("crates/api/src/routes/docs");
     let mut inputs = scan_inputs(&root.join("src"), &docs);
     // The api tree holds the generated docs, so it is expanded around the
     // docs dir like `src` (never pushed whole): the YAML outputs would

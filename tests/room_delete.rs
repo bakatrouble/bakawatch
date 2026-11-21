@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::api::rest::admin_store::AdminBackend;
-use bakasync_api::api::rest::rooms::{RoomsState, router};
+use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_api::routes::rest::rooms::{RoomsState, router};
 use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_store::valkey::keys;

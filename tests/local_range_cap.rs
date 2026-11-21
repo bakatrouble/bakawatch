@@ -21,7 +21,7 @@ use axum::extract::ConnectInfo;
 use http::{Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakasync_api::api::rest::local_range::{self, LocalRangeState};
+use bakasync_api::routes::rest::local_range::{self, LocalRangeState};
 use bakasync_media::local::{
     BLOCK_BYTES, BlockCache as _, LocalMediaMeta, MAX_SINGLE_READ_BYTES, MediaMetaStore as _,
     MemoryLocalStore,

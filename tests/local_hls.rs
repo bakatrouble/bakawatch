@@ -20,8 +20,8 @@ use http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
-use bakasync_api::api::rest::local_hls;
-use bakasync_api::api::rest::local_range::LocalRangeState;
+use bakasync_api::routes::rest::local_hls;
+use bakasync_api::routes::rest::local_range::LocalRangeState;
 use bakasync_media::local::{
     AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, apply_abr_to_meta,
     parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,

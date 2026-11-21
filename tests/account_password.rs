@@ -27,9 +27,9 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 mod support;
 
-use bakasync_api::api::rest::account_routes::{PasswordState, router};
-use bakasync_api::api::rest::admin_store::AdminBackend;
-use bakasync_api::api::rest::auth::AuthConfig;
+use bakasync_api::routes::rest::account_routes::{PasswordState, router};
+use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_api::routes::rest::auth::AuthConfig;
 use bakasync_api::auth::accounts::PasswordStore;
 use bakasync_api::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_api::auth::local;

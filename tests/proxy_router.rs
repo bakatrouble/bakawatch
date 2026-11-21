@@ -192,7 +192,7 @@ async fn fetch(
 ) -> (StatusCode, HeaderMap, Vec<u8>) {
     let app = bakasync_media::proxy::routes::router(
         state,
-        bakasync_api::api::rest::proxy::proxy_error_response,
+        bakasync_api::routes::rest::proxy::proxy_error_response,
     );
     let mut builder = Request::builder()
         .method(if head { "HEAD" } else { "GET" })

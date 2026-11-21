@@ -1,7 +1,7 @@
 //! Authentication: local accounts, OIDC, sessions.
 //!
-//! The HTTP handlers used to live here; they moved to [`crate::api::rest`], with
-//! their wire DTOs in [`crate::api::rest::schema`]. What stays are the domain:
+//! The HTTP handlers used to live here; they moved to [`crate::routes::rest`], with
+//! their wire DTOs in [`crate::routes::rest::schema`]. What stays are the domain:
 //! stores, session handling, OIDC flows, and the traits the storage layer
 //! implements.
 
