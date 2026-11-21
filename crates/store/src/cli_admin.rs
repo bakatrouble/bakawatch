@@ -21,6 +21,17 @@ pub const SITE_ROLE_ADMIN: &str = "admin";
 /// fake backend so tests observe the same cap.
 pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 
+/// Current Unix time in seconds, for audit entries. Shared by the `admin
+/// create` flow and the route-layer audit writer so both stamp the same
+/// clock (moved here in SYNC-208 step 7 with the API split).
+#[must_use]
+pub fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 /// Append one JSON entry to `audit:admin` and keep only the newest
 /// [`AUDIT_ADMIN_MAX_ENTRIES`], in one Lua step (one round trip). The
 /// `LTRIM -10000 -1` bounds are literals matching the constant above: they

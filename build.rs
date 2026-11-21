@@ -2,21 +2,22 @@
 //! the committed exports from the doc annotations, so the served specs and
 //! the web generators never go stale.
 //!
-//! The HTTP document (scoped `http`) goes to `src/api/docs/openapi.yaml`,
-//! and the WebSocket document (the `@asyncapi`/`@channel` blocks) goes to
-//! `src/api/docs/asyncapi.yaml`. Both carry the crate version through the
+//! The HTTP document (scoped `http`) goes to
+//! `crates/api/src/api/docs/openapi.yaml`, and the WebSocket document (the
+//! `@asyncapi`/`@channel` blocks) goes to
+//! `crates/api/src/api/docs/asyncapi.yaml`. Both carry the crate version through the
 //! `{{CARGO_PKG_VERSION}}` placeholder in their root blocks, so
 //! `Cargo.toml` is the only place the version is written.
 //! `emit_cargo_directives(true)`, as the oas-forge docs suggest, rebuilds
 //! when a source changes and surfaces findings as Cargo warnings.
 //!
-//! The generated YAML files live inside the scanned `src` tree, so they are
-//! excluded from the scan inputs explicitly: oas-forge only excludes each
-//! run's own output, and the sibling document would otherwise count as an
-//! extra spec root (`MultipleRootsFound`). The same exclusion keeps the
-//! `crates/domain` annotations in the documents once the domain layer moves
-//! out of `src` (SYNC-202 step 1): both trees are scanned, the outputs are
-//! not, and regeneration stays byte-identical.
+//! The generated YAML files live inside the scanned `crates/api/src` tree,
+//! so they are excluded from the scan inputs explicitly: oas-forge only
+//! excludes each run's own output, and the sibling document would otherwise
+//! count as an extra spec root (`MultipleRootsFound`). The same exclusion
+//! keeps the `crates/domain` annotations in the documents once the domain
+//! layer moves out of `src` (SYNC-202 step 1): both trees are scanned, the
+//! outputs are not, and regeneration stays byte-identical.
 
 use std::path::{Path, PathBuf};
 
@@ -61,15 +62,22 @@ fn scan_inputs(src: &Path, excluded: &Path) -> Vec<PathBuf> {
 }
 
 fn generate(root: &Path, extra_srcs: &[&Path]) {
-    let docs = root.join("src/api/docs");
+    let docs = root.join("crates/api/src/api/docs");
     let mut inputs = scan_inputs(&root.join("src"), &docs);
+    // The api tree holds the generated docs, so it is expanded around the
+    // docs dir like `src` (never pushed whole): the YAML outputs would
+    // otherwise count as extra spec roots (`MultipleRootsFound`). Api comes
+    // before the other extra roots to preserve the original relative order
+    // (`src/api/*` sorted before `src/auth/*`, `src/media/*` and
+    // `src/api/ws/*` sorted before `src/realtime/*`, all before the domain
+    // root in the old input list), keeping regeneration byte-identical.
+    let mut api_inputs = scan_inputs(&root.join("crates/api/src"), &docs);
+    inputs.append(&mut api_inputs);
     // Domain, media, and ws annotations moved out of `src` (SYNC-202 step 1,
     // SYNC-206 step 5, SYNC-207 step 6) stay in the documents through these
     // extra scan roots. Media comes before ws before domain to preserve the
-    // original relative order (`src/api/ws/*` and `src/media/*` sorted
-    // before `src/realtime/*`, both before the domain root in the old input
-    // list), keeping regeneration byte-identical. Guarded by existence so the
-    // script also runs on trees without those crates.
+    // original relative order, keeping regeneration byte-identical. Guarded
+    // by existence so the script also runs on trees without those crates.
     for extra in extra_srcs {
         if extra.is_dir() {
             inputs.push((*extra).to_path_buf());

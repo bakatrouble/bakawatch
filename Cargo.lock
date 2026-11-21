@@ -601,6 +601,7 @@ dependencies = [
  "axum",
  "axum-reverse-proxy",
  "axum-vite-spa-bundle",
+ "bakasync-api",
  "bakasync-domain",
  "bakasync-media",
  "bakasync-store",
@@ -647,6 +648,44 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "yt-dlp",
+]
+
+[[package]]
+name = "bakasync-api"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "axum",
+ "axum-reverse-proxy",
+ "bakasync-domain",
+ "bakasync-media",
+ "bakasync-store",
+ "bakasync-ws",
+ "clap",
+ "governor",
+ "http",
+ "ipnet",
+ "oauth2",
+ "openidconnect",
+ "opentelemetry",
+ "opentelemetry-otlp",
+ "opentelemetry_sdk",
+ "redis",
+ "reqwest 0.13.5",
+ "rustls",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tower",
+ "tower-sessions",
+ "tower_governor",
+ "tracing",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
+ "url",
 ]
 
 [[package]]

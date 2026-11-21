@@ -8,7 +8,7 @@
 //!
 //! `committed_document_matches_annotations` regenerates the document from
 //! the current annotations into a temp dir and compares it with
-//! `src/api/docs/openapi.yaml`: `cargo build` rewrites the committed file
+//! `crates/api/src/api/docs/openapi.yaml`: `cargo build` rewrites the committed file
 //! (and `pnpm gen:api` in `web/`) whenever this fails.
 
 #![allow(
@@ -101,13 +101,18 @@ fn generated() -> serde_json::Value {
     let out = dir.path().join("openapi.yaml");
     // Mirrors build.rs: scan `src` except the generated-docs dir (oas-forge
     // only excludes each run's own output, so the sibling document would
-    // otherwise count as an extra spec root), plus `crates/media/src`,
-    // `crates/ws/src`, and `crates/domain/src` where the SYNC-205/206/207
-    // splits moved annotated types (media, then ws, then domain, preserving
-    // the old relative order).
+    // otherwise count as an extra spec root), plus `crates/api/src` (also
+    // expanded around the docs dir, which now lives there), `crates/media/src`,
+    // `crates/ws/src`, and `crates/domain/src` where the SYNC-205/206/207/208
+    // splits moved annotated types (api, then media, then ws, then domain,
+    // preserving the old relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let docs = root.join("crates/api/src/api/docs");
     let mut generator = oas_forge::Generator::new();
-    for input in scan_inputs(&root.join("src"), &root.join("src/api/docs")) {
+    for input in scan_inputs(&root.join("src"), &docs) {
+        generator = generator.input(input);
+    }
+    for input in scan_inputs(&root.join("crates/api/src"), &docs) {
         generator = generator.input(input);
     }
     for extra in [
@@ -128,8 +133,8 @@ fn generated() -> serde_json::Value {
 }
 
 fn committed() -> serde_json::Value {
-    let path =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/api/docs/openapi.yaml");
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("crates/api/src/api/docs/openapi.yaml");
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 
@@ -420,6 +425,6 @@ fn committed_document_matches_annotations() {
     assert_eq!(
         committed(),
         generated(),
-        "src/api/docs/openapi.yaml is stale: run `cargo build` to regenerate"
+        "crates/api/src/api/docs/openapi.yaml is stale: run `cargo build` to regenerate"
     );
 }

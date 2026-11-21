@@ -13,8 +13,8 @@
 //! [`bakasync_store::cli_admin`]; this module re-exports them so existing
 //! `crate::cli::admin::*` paths keep working.
 
-use crate::auth::accounts::StoredAccount;
-use crate::auth::local::{effective_password_min, hash_password, validate_username};
+use bakasync_api::auth::accounts::StoredAccount;
+use bakasync_api::auth::local::{effective_password_min, hash_password, validate_username};
 
 pub use bakasync_store::cli_admin::{
     AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT, AdminStore, CreateResult, SITE_ROLE_ADMIN,
@@ -93,10 +93,7 @@ pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
 /// Current Unix time in seconds, for audit entries.
 #[must_use]
 pub fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    bakasync_store::cli_admin::now_secs()
 }
 
 /// Promote `username` to admin, or create it as one.

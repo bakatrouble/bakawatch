@@ -1,0 +1,60 @@
+//! Account persistence: the `user:{uid}` HASH, `user:name:{lowercase}`
+//! claim, and `user:{uid}:identities` SET (`PLAN.md` §4).
+//!
+//! Moved to [`bakasync_domain::accounts`] (SYNC-203 step 2); this module
+//! re-exports the row type, claim types, store traits, and helpers so
+//! existing `crate::auth::accounts::*` paths keep working. The Valkey
+//! `impl` for [`Store`](bakasync_store::valkey::Store) lives in the
+//! `bakasync-store` crate (SYNC-205 step 4).
+//!
+//! The name claim is one atomic Lua step (`SET` name key + `HSET` the user
+//! row + `SADD` the identities set + `SADD` the `user:index` uid set), so
+//! the first claim wins and a duplicate — including a case variation — is
+//! rejected. [`Store`] is used through its existing helpers only
+//! ([`Store::eval`], [`Store::get`], [`Store::hget`]);
+//! nothing in `src/storage/valkey` is re-implemented here.
+
+pub use bakasync_domain::accounts::{
+    AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome,
+    SITE_ROLE_USER, StoredAccount, account_keys, find_account_by_name, lower_from_name_key,
+    new_uid, register_account, user_name_key, utc_now_secs,
+};
+
+/// Maximum account display-name length in characters.
+pub const MAX_ACCOUNT_DISPLAY_NAME_LEN: usize = 64;
+
+/// Errors from account display-name validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccountDisplayNameError {
+    /// Trimmed name exceeds 64 characters.
+    TooLong,
+    /// Trimmed name contains control characters.
+    InvalidCharacters,
+}
+
+/// Validate an account display name: trim, empty clears to `None`, else
+/// at most 64 characters with no control characters.
+pub fn validate_account_display_name(
+    raw: Option<&str>,
+) -> Result<Option<String>, AccountDisplayNameError> {
+    let trimmed = raw.map(str::trim).filter(|s| !s.is_empty());
+    let Some(name) = trimmed else {
+        return Ok(None);
+    };
+    if name.chars().count() > MAX_ACCOUNT_DISPLAY_NAME_LEN {
+        return Err(AccountDisplayNameError::TooLong);
+    }
+    if name.chars().any(|c| c.is_control()) {
+        return Err(AccountDisplayNameError::InvalidCharacters);
+    }
+    Ok(Some(name.to_owned()))
+}
+
+/// Presence name for an account user: the display name when set (and
+/// non-blank), else the username. The header menu and `presence:batch`
+/// entries use this; telemetry still only sees the hashed user id.
+pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'a str {
+    display_name
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(username)
+}
