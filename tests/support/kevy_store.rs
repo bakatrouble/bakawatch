@@ -1,8 +1,10 @@
 //! In-process test backend on kevy (SYNC-119): [`KevyStore`] runs the
 //! same commands and Lua scripts as the Valkey store through
-//! `KevyCommands::dispatch`, reusing the production script constants and
-//! decoding replies with the `redis` client itself. No spawned binary, no
-//! env vars. Clone shares the keyspace, like the fakes it replaces.
+//! `KevyCommands::dispatch`, reusing the production script constants from
+//! `bakasync-store` and decoding replies with a small local RESP parser
+//! (no `redis` crate here: every Valkey operation lives in `crates/store`).
+//! No spawned binary, no env vars. Clone shares the keyspace, like the
+//! fakes it replaces.
 //! Unit tests reach it once through `crate::test_support` (SYNC-188);
 //! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
@@ -11,16 +13,16 @@ use bakasync::api::rest::account_routes::TRACK_SESSION_SCRIPT;
 use bakasync::api::rest::admin_store::AdminBackend;
 use bakasync::auth::accounts::PasswordStore;
 use bakasync::auth::accounts::{
-    AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER,
-    StoredAccount, find_account_by_name, register_account,
+    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,
+    find_account_by_name, register_account,
 };
 use bakasync::auth::oidc_identity::{
-    CLAIM_OIDC_SCRIPT, ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
+    ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
 };
 use bakasync::auth::oidc_link::{
     LINK_IDENTITY_SCRIPT, LinkOutcome, OidcLinkStore, UNLINK_IDENTITY_SCRIPT, UnlinkOutcome,
 };
-use bakasync::auth::sessions::{USER_SESSIONS_TTL_SECS, user_sessions_key};
+use bakasync::auth::sessions::USER_SESSIONS_TTL_SECS;
 use bakasync::cli::admin::{
     AUDIT_APPEND_SCRIPT, AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN,
 };
@@ -28,17 +30,155 @@ use bakasync::media::ytdlp::lease::{LeaseBackend, TRACK_SCRIPT, UNTRACK_SCRIPT};
 use bakasync::media::ytdlp::lock::{LockBackend, RELEASE_SCRIPT, RENEW_SCRIPT};
 use bakasync::media::ytdlp::neg_cache::NegCacheBackend;
 use bakasync::ratelimit::throttle::ThrottleStore;
-use bakasync::realtime::delete_store::{DeleteStore, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT};
+use bakasync::realtime::delete_store::DeleteStore;
 use bakasync::realtime::identity::verify_secret;
-use bakasync::realtime::playlist_preview::{PreviewStore, SAVE_PREVIEW_SCRIPT};
+use bakasync::realtime::playlist_preview::PreviewStore;
 use bakasync::realtime::state::{OwnerKind, RoomState};
 use bakasync::storage::valkey::{INCR_WITH_TTL_SCRIPT, YTDLP_NEG_TTL_SECS, keys};
+use bakasync_store::accounts::CLAIM_ACCOUNT_SCRIPT;
+use bakasync_store::identities::CLAIM_OIDC_SCRIPT;
+use bakasync_store::valkey::ops::{SAVE_PREVIEW_SCRIPT, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT};
 use kevy::{Argv, KevyCommands, KeyspaceStore as KevyKeyspace};
-use redis::{FromRedisValue, Value};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
 };
+
+/// Minimal RESP value for decoding kevy replies. Local to this test
+/// support file: production decoding lives in `crates/store` (the `redis`
+/// crate), and this file must not touch Valkey client types.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Resp {
+    /// `$-1` / `*-1` / `_` (missing key, missing field, empty aggregate).
+    Nil,
+    /// `:` integer.
+    Int(i64),
+    /// `+` / `$` string (bytes are UTF-8 in every key/value this backend
+    /// stores).
+    Str(String),
+    /// `*` array.
+    Array(Vec<Resp>),
+}
+
+/// Decode one RESP frame from `reply`; server errors (`-`) become `Err`.
+fn parse_resp(reply: &[u8]) -> Result<Resp, String> {
+    fn take_line(input: &[u8]) -> Result<(&str, &[u8]), String> {
+        let end = input
+            .windows(2)
+            .position(|w| w == b"\r\n")
+            .ok_or_else(|| "kevy: truncated reply".to_owned())?;
+        let line =
+            std::str::from_utf8(&input[..end]).map_err(|_| "kevy: non-utf8 reply".to_owned())?;
+        Ok((line, &input[end + 2..]))
+    }
+    fn parse_one(input: &[u8]) -> Result<(Resp, &[u8]), String> {
+        let (line, rest) = take_line(input)?;
+        if line.is_empty() {
+            return Err("kevy: empty frame".to_owned());
+        }
+        let (kind, body) = line.split_at(1);
+        match kind {
+            "+" => Ok((Resp::Str(body.to_owned()), rest)),
+            "-" => Err(format!("kevy: {body}")),
+            ":" => body
+                .parse::<i64>()
+                .map(|n| (Resp::Int(n), rest))
+                .map_err(|_| "kevy: bad integer".to_owned()),
+            "$" => {
+                let len: i64 = body
+                    .parse()
+                    .map_err(|_| "kevy: bad bulk length".to_owned())?;
+                if len < 0 {
+                    return Ok((Resp::Nil, rest));
+                }
+                let len = len as usize;
+                if rest.len() < len + 2 {
+                    return Err("kevy: truncated bulk".to_owned());
+                }
+                let text = std::str::from_utf8(&rest[..len])
+                    .map_err(|_| "kevy: non-utf8 bulk".to_owned())?
+                    .to_owned();
+                Ok((Resp::Str(text), &rest[len + 2..]))
+            }
+            "*" => {
+                let len: i64 = body
+                    .parse()
+                    .map_err(|_| "kevy: bad array length".to_owned())?;
+                if len < 0 {
+                    return Ok((Resp::Nil, rest));
+                }
+                let mut items = Vec::with_capacity(len as usize);
+                let mut tail = rest;
+                for _ in 0..len {
+                    let (item, next) = parse_one(tail)?;
+                    items.push(item);
+                    tail = next;
+                }
+                Ok((Resp::Array(items), tail))
+            }
+            _ => Err("kevy: unknown frame".to_owned()),
+        }
+    }
+    let (value, _) = parse_one(reply)?;
+    Ok(value)
+}
+
+/// Decode a kevy reply into the shape the caller reads (the subset of the
+/// `redis` client's conversions this backend relies on).
+trait FromResp: Sized {
+    fn from_resp(value: Resp) -> Result<Self, String>;
+}
+
+impl FromResp for i64 {
+    fn from_resp(value: Resp) -> Result<Self, String> {
+        match value {
+            Resp::Int(n) => Ok(n),
+            Resp::Str(s) => s.parse().map_err(|_| "kevy: bad integer".to_owned()),
+            Resp::Nil => Err("kevy: nil is not an integer".to_owned()),
+            Resp::Array(_) => Err("kevy: array is not an integer".to_owned()),
+        }
+    }
+}
+
+impl FromResp for String {
+    fn from_resp(value: Resp) -> Result<Self, String> {
+        match value {
+            Resp::Str(s) => Ok(s),
+            Resp::Int(n) => Ok(n.to_string()),
+            Resp::Nil => Err("kevy: nil is not a string".to_owned()),
+            Resp::Array(_) => Err("kevy: array is not a string".to_owned()),
+        }
+    }
+}
+
+impl FromResp for Option<String> {
+    fn from_resp(value: Resp) -> Result<Self, String> {
+        match value {
+            Resp::Nil => Ok(None),
+            Resp::Str(s) => Ok(Some(s)),
+            Resp::Int(n) => Ok(Some(n.to_string())),
+            Resp::Array(_) => Err("kevy: array is not a string".to_owned()),
+        }
+    }
+}
+
+impl FromResp for Vec<String> {
+    fn from_resp(value: Resp) -> Result<Self, String> {
+        match value {
+            Resp::Array(items) => items
+                .into_iter()
+                .map(|item| match item {
+                    Resp::Str(s) => Ok(s),
+                    Resp::Int(n) => Ok(n.to_string()),
+                    Resp::Nil => Err("kevy: nil member".to_owned()),
+                    Resp::Array(_) => Err("kevy: nested array".to_owned()),
+                })
+                .collect(),
+            Resp::Nil => Ok(Vec::new()),
+            _ => Err("kevy: not an array".to_owned()),
+        }
+    }
+}
 #[derive(Debug, Default)]
 struct Inner {
     kevy: KevyCommands,
@@ -51,27 +191,24 @@ pub struct KevyStore {
     inner: Arc<Mutex<Inner>>,
     renews: Arc<AtomicU64>,
 }
-/// Decode a reply the way the `redis` client does.
-fn cv<T: FromRedisValue>(value: Value) -> Result<T, String> {
-    T::from_redis_value(value).map_err(|err| err.to_string())
+/// Decode a reply the way the store client does (subset used here).
+fn cv<T: FromResp>(value: Resp) -> Result<T, String> {
+    T::from_resp(value)
 }
 impl KevyStore {
     /// One command through in-process dispatch; server errors become `Err`.
-    fn cmd(&self, parts: &[&str]) -> Result<Value, String> {
+    fn cmd(&self, parts: &[&str]) -> Result<Resp, String> {
         let args: Vec<Vec<u8>> = parts.iter().map(|p| p.as_bytes().to_vec()).collect();
         let mut guard = self.inner.lock().expect("kevy lock poisoned");
         let Inner { kevy, store } = &mut *guard;
         let reply = kevy.dispatch(store, &Argv::from(args));
-        match redis::parse_redis_value(&reply).map_err(|err| err.to_string())? {
-            Value::ServerError(err) => Err(format!("kevy: {err:?}")),
-            value => Ok(value),
-        }
+        parse_resp(&reply)
     }
-    fn expect(&self, parts: &[&str]) -> Value {
+    fn expect(&self, parts: &[&str]) -> Resp {
         self.cmd(parts).unwrap_or_else(|err| panic!("kevy {err}"))
     }
     /// Run Lua exactly like `Store::eval`: `EVAL script nkeys keys... args...`.
-    pub fn eval(&self, script: &str, keys: &[&str], args: &[&str]) -> Value {
+    pub fn eval(&self, script: &str, keys: &[&str], args: &[&str]) -> Resp {
         let mut owned = vec!["EVAL".to_owned(), script.to_owned(), keys.len().to_string()];
         owned.extend(keys.iter().chain(args.iter()).map(|s| (*s).to_owned()));
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
@@ -85,10 +222,10 @@ impl KevyStore {
         Ok(())
     }
     fn session_ids(&self, uid: &str) -> Vec<String> {
-        self.set_members(&user_sessions_key(uid))
+        self.set_members(&keys::user_sessions(uid))
     }
     fn session_forget(&self, uid: &str, sid: &str) {
-        self.srem(&user_sessions_key(uid), sid);
+        self.srem(&keys::user_sessions(uid), sid);
     }
     fn set_role(&self, uid: &str, role: &str) {
         self.hset(&keys::user(uid), "site_role", role);
@@ -270,7 +407,7 @@ impl PasswordStore for KevyStore {
         Ok(())
     }
     async fn track_session(&self, uid: &str, sid: &str) -> Result<(), String> {
-        let key = user_sessions_key(uid);
+        let key = keys::user_sessions(uid);
         let ttl = USER_SESSIONS_TTL_SECS.to_string();
         self.eval_int(TRACK_SESSION_SCRIPT, &[key.as_str()], &[sid, &ttl])?;
         Ok(())

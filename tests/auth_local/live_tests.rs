@@ -13,16 +13,13 @@ async fn live_valkey_register_login_logout() {
     use bakasync::auth::sessions::session_layer;
     use bakasync::storage::AccountRepo as _;
 
-    let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-    let store = bakasync::storage::valkey::Store::connect(&url)
+    let store = bakasync_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
     let dir = tempfile::tempdir().expect("tempdir");
-    let db_url = format!(
-        "sqlite://{}?mode=rwc",
-        dir.path().join("auth-local.db").display()
-    );
-    let meta = bakasync::storage::sql::SqlStore::connect(&db_url, store.clone())
+    let db_url =
+        bakasync_store::test_helpers::sqlite_test_url(&dir.path().join("auth-local.db"));
+    let meta = bakasync_store::test_helpers::connect_sql(&db_url, store.clone())
         .await
         .expect("connect to SQL metadata");
     let stamp = std::time::SystemTime::now()

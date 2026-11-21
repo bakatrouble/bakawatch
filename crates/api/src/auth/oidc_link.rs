@@ -10,9 +10,8 @@
 
 use tower_sessions::{Session, session::Error as SessionError};
 
-pub use bakasync_domain::identities::{
-    LINK_IDENTITY_SCRIPT, LinkOutcome, OidcLinkStore, UNLINK_IDENTITY_SCRIPT, UnlinkOutcome,
-};
+pub use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
+pub use bakasync_store::identities::{LINK_IDENTITY_SCRIPT, UNLINK_IDENTITY_SCRIPT};
 
 /// Session key for the pending link target. Consumed one-time by the
 /// callback, so a stale marker can never turn a later login into a link.

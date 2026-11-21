@@ -16,7 +16,7 @@
 
 pub use bakasync_store::throttle::{
     LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, ThrottleSnapshot,
-    ThrottleStore,
+    ThrottleStore, login_throttle_keys,
 };
 
 /// Outcome of [`check_login_throttle`]. On `Err` the caller must deny:
@@ -27,15 +27,6 @@ pub struct ThrottleDecision {
     pub allowed: bool,
     /// Seconds to wait before retrying; zero when allowed.
     pub retry_after_secs: u64,
-}
-
-/// The `auth:fail:*` keys for one login attempt. The username is lowercased
-/// so throttling stays case-insensitive per §2.8.
-pub fn login_throttle_keys(client_ip: &str, username: &str) -> (String, String) {
-    (
-        bakasync_store::valkey::keys::auth_fail_ip(client_ip),
-        bakasync_store::valkey::keys::auth_fail_user(&username.to_lowercase()),
-    )
 }
 
 /// Pure throttle evaluation, shared by [`check_login_throttle`] and tests.
@@ -105,7 +96,7 @@ mod tests {
 
     use super::*;
 
-    use bakasync_store::valkey::Store;
+    use bakasync_store::test_helpers::connect_test_store;
 
     /// In-memory fake for [`ThrottleStore`]: counts with fixed-window expiry.
     #[derive(Default)]
@@ -227,8 +218,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs Valkey at VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
     async fn login_throttle_live_valkey() {
-        let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-        let store = Store::connect(&url).await.expect("connect to Valkey");
+        let store = connect_test_store().await.expect("connect to Valkey");
         let tag = format!(
             "t15-{}-{}",
             std::process::id(),

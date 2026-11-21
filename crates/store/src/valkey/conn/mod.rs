@@ -47,6 +47,27 @@ pub enum StoreError {
     Timeout { op: &'static str, timeout_ms: u64 },
 }
 
+impl StoreError {
+    /// Client-side failure with a message (e.g. a corrupt record that
+    /// parses as JSON but not as the expected shape). Centralizes the
+    /// `redis::RedisError` construction so no other crate names the
+    /// `redis` crate: callers report the condition, the store owns the
+    /// client type.
+    pub fn client_msg(msg: &'static str) -> Self {
+        Self::Redis(redis::RedisError::from((redis::ErrorKind::Client, msg)))
+    }
+
+    /// Client-side failure with a detail string (e.g. a serialization
+    /// error message). Same centralization as [`client_msg`](Self::client_msg).
+    pub fn client_detail(code: &'static str, detail: impl Into<String>) -> Self {
+        Self::Redis(redis::RedisError::from((
+            redis::ErrorKind::Client,
+            code,
+            detail.into(),
+        )))
+    }
+}
+
 /// Valkey-backed store. Cheap to clone; shares one managed connection.
 #[derive(Clone, Debug)]
 pub struct Store {

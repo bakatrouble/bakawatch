@@ -71,17 +71,15 @@ pub fn unique_tag() -> String {
 ///
 /// When `VALKEY_TEST_URL` is unset or Valkey is unreachable.
 pub async fn spawn(allow_anonymous: bool) -> E2e {
-    let url = std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-    let store = Store::connect(&url).await.expect("connect to Valkey");
+    let url = bakasync_store::test_helpers::valkey_test_url();
+    let store = bakasync_store::test_helpers::connect_store(&url)
+        .await
+        .expect("connect to Valkey");
     // Metadata lives in SQL like production (fresh temp database per
     // server); room state, sessions, and throttles stay on live Valkey.
     let db_dir = tempfile::tempdir().expect("temp database dir");
-    let db_url = format!(
-        "sqlite://{}?mode=rwc",
-        db_dir.path().join("e2e.db").display()
-    );
-    let meta = bakasync::storage::sql::SqlStore::connect(&db_url, store.clone())
+    let db_url = bakasync_store::test_helpers::sqlite_test_url(&db_dir.path().join("e2e.db"));
+    let meta = bakasync_store::test_helpers::connect_sql(&db_url, store.clone())
         .await
         .expect("connect to SQL metadata");
     let flag = format!("--allow-anonymous={allow_anonymous}");

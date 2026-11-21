@@ -64,10 +64,7 @@ impl BlockCache for Store {
             bakasync_store::valkey::LOCAL_BLOCK_TTL_SECS,
         )
         .await?;
-        const SADD: &str = r#"return redis.call('SADD', KEYS[1], ARGV[1])"#;
-        let blocks_key = keys::local_media_blocks(media_id);
-        self.eval::<i64>(SADD, &[blocks_key.as_str()], &[start.to_string().as_str()])
-            .await?;
+        self.block_index_add(media_id, start).await?;
         Ok(())
     }
 }

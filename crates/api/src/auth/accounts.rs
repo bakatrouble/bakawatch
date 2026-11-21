@@ -15,10 +15,11 @@
 //! nothing in `src/storage/valkey` is re-implemented here.
 
 pub use bakasync_domain::accounts::{
-    AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome,
-    SITE_ROLE_USER, StoredAccount, account_keys, find_account_by_name, lower_from_name_key,
-    new_uid, register_account, user_name_key, utc_now_secs,
+    AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, SITE_ROLE_USER,
+    StoredAccount, account_keys, find_account_by_name, lower_from_name_key, new_uid,
+    register_account, user_name_key, utc_now_secs,
 };
+pub use bakasync_store::accounts::CLAIM_ACCOUNT_SCRIPT;
 
 /// Maximum account display-name length in characters.
 pub const MAX_ACCOUNT_DISPLAY_NAME_LEN: usize = 64;

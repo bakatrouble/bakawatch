@@ -34,7 +34,7 @@ fn stamp() -> u128 {
 
 async fn kevy_store() -> Option<(support::KevyServer, Store)> {
     let server = support::KevyServer::try_start()?;
-    let store = Store::connect(&server.url())
+    let store = bakasync_store::test_helpers::connect_store(&server.url())
         .await
         .expect("connect to kevy");
     assert!(store.is_healthy().await, "kevy PING must succeed");

@@ -17,20 +17,6 @@ use rand::Rng as _;
 /// the admin role is set by the CLI or an admin, never here).
 pub const SITE_ROLE_USER: &str = "user";
 
-/// Atomic name-claim script, shared by the Valkey store and the in-process
-/// test backend: `EXISTS` the name key (taken) and the user
-/// row (uid collision), then `SET` the name, `HSET` the row, `SADD` the
-/// identities entry and the `user:index` uid. Returns 1 (created), 0
-/// (name taken), or -1 (uid collision).
-#[doc(hidden)]
-pub const CLAIM_ACCOUNT_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
-if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
-redis.call("SET", KEYS[1], ARGV[1])
-redis.call("HSET", KEYS[2], "username", ARGV[2], "password_hash", ARGV[3], "site_role", ARGV[4], "disabled", "false", "created_at", ARGV[5])
-redis.call("SADD", KEYS[3], "local")
-redis.call("SADD", KEYS[4], ARGV[1])
-return 1"#;
-
 /// One account row: the `user:{uid}` HASH fields plus its uid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredAccount {

@@ -6,6 +6,7 @@
 
 pub mod conn;
 pub mod keys;
+pub mod ops;
 pub mod timeout;
 
 pub use conn::{

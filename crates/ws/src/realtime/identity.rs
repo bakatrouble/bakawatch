@@ -162,9 +162,7 @@ mod tests {
     #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_identity_roundtrip() {
-        let url = std::env::var("VALKEY_TEST_URL")
-            .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-        let store = bakasync_store::valkey::Store::connect(&url)
+        let store = bakasync_store::test_helpers::connect_test_store()
             .await
             .expect("connect to Valkey");
 

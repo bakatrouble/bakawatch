@@ -13,17 +13,12 @@
 //! Without `BAKASYNC_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
 
-use super::SqlStore;
 use crate::contract::run_storage_contract;
 
 #[tokio::test]
 async fn storage_contract_holds_for_sql_backend() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let url = format!(
-        "sqlite://{}?mode=rwc",
-        dir.path().join("contract.db").display()
-    );
-    let store = SqlStore::connect_sql_only(&url)
+    let store = crate::test_helpers::connect_sqlite_test(&dir.path().join("contract.db"))
         .await
         .expect("sqlite connect plus migrations");
     run_storage_contract(&store)
@@ -42,11 +37,7 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
     };
 
     let dir = tempfile::tempdir().expect("tempdir");
-    let url = format!(
-        "sqlite://{}?mode=rwc",
-        dir.path().join("oidc-flow.db").display()
-    );
-    let store = SqlStore::connect_sql_only(&url)
+    let store = crate::test_helpers::connect_sqlite_test(&dir.path().join("oidc-flow.db"))
         .await
         .expect("sqlite connect plus migrations");
 
@@ -124,8 +115,7 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
 /// `postgres://user:pass@127.0.0.1:5432/bakasync_test`.
 #[tokio::test]
 async fn storage_contract_holds_for_postgres_backend() {
-    let base_url = match std::env::var("BAKASYNC_TEST_POSTGRES_URL")
-        .ok()
+    let base_url = match crate::test_helpers::postgres_test_base_url()
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty())
     {
@@ -146,58 +136,10 @@ async fn storage_contract_holds_for_postgres_backend() {
             .expect("clock")
             .as_nanos()
     );
-    let scratch_url = with_db_name(&base_url, &scratch);
-    create_database(&base_url, &scratch)
+    let store = crate::test_helpers::connect_postgres_scratch(&base_url, &scratch)
         .await
         .expect("create scratch postgres database");
-    let outcome = run_postgres_contract(&scratch_url).await;
-    drop_database(&base_url, &scratch).await;
+    let outcome = run_storage_contract(&store).await;
+    crate::test_helpers::drop_postgres_scratch(&base_url, &scratch).await;
     outcome.expect("storage contract");
-}
-
-async fn run_postgres_contract(url: &str) -> Result<(), String> {
-    let store = SqlStore::connect_sql_only(url)
-        .await
-        .map_err(|e| format!("postgres connect plus migrations: {e:?}"))?;
-    run_storage_contract(&store).await
-}
-
-/// `base` with its database path replaced by `db` (the scratch name, or
-/// the `postgres` maintenance database for admin statements).
-fn with_db_name(base: &str, db: &str) -> String {
-    let mut url = url::Url::parse(base).expect("postgres test URL parses");
-    url.set_path(db);
-    url.to_string()
-}
-
-/// `CREATE` the scratch database through the maintenance database; the
-/// test itself connects to the scratch one afterwards. The generated
-/// name is `[a-z0-9_]` only, so quoting is just belt and braces.
-async fn create_database(base_url: &str, db: &str) -> Result<(), sea_orm::DbErr> {
-    use sea_orm::ConnectionTrait;
-    let admin_url = with_db_name(base_url, "postgres");
-    let admin = sea_orm::Database::connect(admin_url).await?;
-    admin
-        .execute_unprepared(&format!(r#"CREATE DATABASE "{db}""#))
-        .await?;
-    admin.close().await?;
-    Ok(())
-}
-
-/// Best-effort cleanup: the store's pool is dropped before this runs, and
-/// `WITH (FORCE)` drops any stragglers. A failure only warns — the next
-/// run uses a fresh unique name either way.
-async fn drop_database(base_url: &str, db: &str) {
-    use sea_orm::ConnectionTrait;
-    let admin_url = with_db_name(base_url, "postgres");
-    let Ok(admin) = sea_orm::Database::connect(admin_url).await else {
-        return;
-    };
-    if let Err(err) = admin
-        .execute_unprepared(&format!(r#"DROP DATABASE IF EXISTS "{db}" WITH (FORCE)"#))
-        .await
-    {
-        eprintln!("postgres test cleanup: cannot drop {db}: {err}");
-    }
-    let _ = admin.close().await;
 }

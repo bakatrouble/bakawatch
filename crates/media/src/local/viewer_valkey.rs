@@ -31,21 +31,10 @@ impl ViewerStore for Store {
     ) -> Result<(), ViewerError> {
         // The capability and its room index membership land together, so a
         // room sweep never misses a stored key.
-        const SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
-redis.call("SADD", KEYS[2], ARGV[3])
-return 1"#;
         let json =
             serde_json::to_string(cap).map_err(|e| ViewerError::Unavailable(e.to_string()))?;
-        let ttl = ttl_secs.to_string();
-        self.eval::<i64>(
-            SCRIPT,
-            &[
-                keys::viewer_capability(room_id, user_id).as_str(),
-                keys::viewer_room_members(room_id).as_str(),
-            ],
-            &[json.as_str(), ttl.as_str(), user_id],
-        )
-        .await?;
+        self.viewer_put_capability(room_id, user_id, &json, ttl_secs)
+            .await?;
         Ok(())
     }
 
@@ -61,36 +50,14 @@ return 1"#;
     }
 
     async fn viewer_delete(&self, room_id: &str, user_id: &str) -> Result<(), ViewerError> {
-        const SCRIPT: &str = r#"redis.call("DEL", KEYS[1])
-redis.call("SREM", KEYS[2], ARGV[1])
-return 1"#;
-        self.eval::<i64>(
-            SCRIPT,
-            &[
-                keys::viewer_capability(room_id, user_id).as_str(),
-                keys::viewer_room_members(room_id).as_str(),
-            ],
-            &[user_id],
-        )
-        .await?;
+        self.viewer_delete_capability(room_id, user_id).await?;
         Ok(())
     }
 
     async fn viewer_delete_room(&self, room_id: &str) -> Result<(), ViewerError> {
         // One round trip: sweep the members index, DEL each capability key
         // it names, then drop the index, without scanning the keyspace.
-        const SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
-for _, u in ipairs(members) do
-  redis.call("DEL", "viewer:" .. ARGV[1] .. ":" .. u)
-end
-redis.call("DEL", KEYS[1])
-return #members"#;
-        self.eval::<i64>(
-            SCRIPT,
-            &[keys::viewer_room_members(room_id).as_str()],
-            &[room_id],
-        )
-        .await?;
+        self.viewer_sweep_room(room_id).await?;
         Ok(())
     }
 
@@ -103,29 +70,16 @@ return #members"#;
         ttl_secs: u64,
     ) -> Result<ValidateOutcome, ViewerError> {
         // Atomic check-bind-refresh: a concurrent first use loses the bind
-        // instead of overwriting it. Returns `{1, bound}` on success,
-        // `{0, bound-or-empty}` on token/IP mismatch, `{-1, ""}` when the
-        // capability is missing or corrupt.
-        const SCRIPT: &str = r#"local cur = redis.call("GET", KEYS[1])
-if not cur then return {-1, ""} end
-local ok, cap = pcall(cjson.decode, cur)
-if not ok or type(cap) ~= "table" then return {-1, ""} end
-if cap.token_hash ~= ARGV[1] then return {0, cap.bound_ip or ""} end
-local bound = cap.bound_ip or ""
-if bound == "" then
-  cap.bound_ip = ARGV[2]
-  redis.call("SET", KEYS[1], cjson.encode(cap), "EX", ARGV[3])
-  return {1, ARGV[2]}
-end
-if bound ~= ARGV[2] then return {0, bound} end
-redis.call("EXPIRE", KEYS[1], ARGV[3])
-return {1, bound}"#;
-        let ttl = ttl_secs.to_string();
+        // instead of overwriting it. The script returns `{1, bound}` on
+        // success, `{0, bound-or-empty}` on token/IP mismatch, `{-1, ""}`
+        // when the capability is missing or corrupt.
         let (code, _bound): (i32, String) = self
-            .eval(
-                SCRIPT,
-                &[keys::viewer_capability(room_id, user_id).as_str()],
-                &[hash_viewer_token(vt).as_str(), client_ip, ttl.as_str()],
+            .viewer_bind_capability(
+                room_id,
+                user_id,
+                &hash_viewer_token(vt),
+                client_ip,
+                ttl_secs,
             )
             .await?;
         Ok(if code == 1 {
@@ -144,9 +98,9 @@ mod live_tests {
     use super::*;
 
     async fn live_store(tag: &str) -> (Store, String) {
-        let url = std::env::var("VALKEY_TEST_URL")
-            .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-        let store = Store::connect(&url).await.expect("connect to Valkey");
+        let store = bakasync_store::test_helpers::connect_test_store()
+            .await
+            .expect("connect to Valkey");
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock")

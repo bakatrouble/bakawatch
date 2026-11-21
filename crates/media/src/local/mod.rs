@@ -125,19 +125,9 @@ impl MediaMetaStore for bakasync_store::valkey::Store {
     }
 
     async fn meta_put(&self, meta: &LocalMediaMeta) -> Result<(), MetaError> {
-        const META_PUT_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1])
-redis.call("SADD", KEYS[2], ARGV[2])
-return 1"#;
         let json =
             serde_json::to_string(meta).map_err(|e| MetaError::Unavailable(e.to_string()))?;
-        let meta_key = keys::local_media(&meta.id);
-        let ids_key = keys::local_media_room_ids(&meta.room_id);
-        self.eval::<i64>(
-            META_PUT_SCRIPT,
-            &[meta_key.as_str(), ids_key.as_str()],
-            &[json.as_str(), meta.id.as_str()],
-        )
-        .await?;
+        self.local_meta_put(&meta.id, &meta.room_id, &json).await?;
         Ok(())
     }
 
@@ -147,17 +137,7 @@ return 1"#;
         user_id: &str,
         media_id: &str,
     ) -> Result<(), MetaError> {
-        const OWNER_ADD_SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("SADD", KEYS[2], ARGV[1])
-return 1"#;
-        let owner_key = keys::local_media_room_owner(room_id, user_id);
-        let ids_key = keys::local_media_room_ids(room_id);
-        self.eval::<i64>(
-            OWNER_ADD_SCRIPT,
-            &[owner_key.as_str(), ids_key.as_str()],
-            &[media_id],
-        )
-        .await?;
+        self.local_owner_add(room_id, user_id, media_id).await?;
         Ok(())
     }
 }

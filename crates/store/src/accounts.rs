@@ -9,12 +9,26 @@
 //! ([`register_account`](bakasync_domain::accounts::register_account),
 //! [`find_account_by_name`](bakasync_domain::accounts::find_account_by_name)).
 
+use crate::valkey::keys::user_sessions;
 use crate::valkey::{Store, keys};
 use bakasync_domain::accounts::{
-    AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER,
-    StoredAccount, find_account_by_name, register_account,
+    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,
+    find_account_by_name, register_account,
 };
-use bakasync_domain::sessions::user_sessions_key;
+
+/// Atomic name-claim script: `EXISTS` the name key (taken) and the user
+/// row (uid collision), then `SET` the name, `HSET` the row, `SADD` the
+/// identities entry and the `user:index` uid. Returns 1 (created), 0
+/// (name taken), or -1 (uid collision). Canonical home of the script
+/// previously shared through `bakasync_domain::accounts`.
+#[doc(hidden)]
+pub const CLAIM_ACCOUNT_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
+if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
+redis.call("SET", KEYS[1], ARGV[1])
+redis.call("HSET", KEYS[2], "username", ARGV[2], "password_hash", ARGV[3], "site_role", ARGV[4], "disabled", "false", "created_at", ARGV[5])
+redis.call("SADD", KEYS[3], "local")
+redis.call("SADD", KEYS[4], ARGV[1])
+return 1"#;
 
 /// Durable account rows: create (case-insensitive unique), find by username
 /// and by uid, disable, and read/write the password hash. Valkey-free: the
@@ -150,7 +164,7 @@ return 1"#;
         let name_key = keys::user_name(&row.username);
         let ids_key = keys::user_identities(uid);
         let oidc_key = keys::user_oidc_index(uid);
-        let sessions_key = user_sessions_key(uid);
+        let sessions_key = user_sessions(uid);
         let rooms_key = keys::user_rooms(uid);
         let _: i64 = self
             .eval(

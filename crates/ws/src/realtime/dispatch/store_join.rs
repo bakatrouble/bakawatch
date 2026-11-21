@@ -225,9 +225,9 @@ mod live_tests {
         use super::super::flow::FakeStore;
         use super::*;
 
-        let url = std::env::var("VALKEY_TEST_URL")
-            .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-        let store = Store::connect(&url).await.expect("connect to Valkey");
+        let store = bakasync_store::test_helpers::connect_test_store()
+            .await
+            .expect("connect to Valkey");
         let config = WsConfig::test_config();
 
         // Keep FakeStore referenced so the mirror cannot drift silently:

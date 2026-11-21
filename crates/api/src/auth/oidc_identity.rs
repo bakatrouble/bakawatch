@@ -15,6 +15,6 @@
 //! only, and a login with no linked user creates a new account.
 
 pub use bakasync_domain::identities::{
-    CLAIM_OIDC_SCRIPT, ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
-    OidcStore,
+    ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER, OidcStore,
 };
+pub use bakasync_store::identities::CLAIM_OIDC_SCRIPT;

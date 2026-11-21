@@ -1,4 +1,5 @@
 use super::*;
+use bakasync_store::valkey::keys;
 
 #[test]
 fn validation_table() {
@@ -45,9 +46,11 @@ fn validation_table() {
     assert_eq!(SlugError::RetriesExhausted.reason(), "slug_taken");
 }
 
-/// The claim/release Lua scripts parse the state JSON for `ownerId` /
+/// The claim/release scripts parse the state JSON for `ownerId` /
 /// `ownerKind` (`user`), so the serialized field names are a contract:
-/// a rename here must update both scripts.
+/// a rename here must update the store scripts
+/// ([`bakasync_store::valkey::ops::CLAIM_SLUG_SCRIPT`],
+/// [`bakasync_store::valkey::ops::RELEASE_SLUG_SCRIPT`]).
 #[test]
 fn claim_scripts_owner_field_contract() {
     use crate::realtime::state::{OwnerKind, create_room_state};
@@ -62,11 +65,6 @@ fn claim_scripts_owner_field_contract() {
     assert_eq!(value["ownerKind"], "anonymous");
 }
 
-fn live_url() -> String {
-    std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:PORT)")
-}
-
 fn unique_tag() -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -76,12 +74,11 @@ fn unique_tag() -> String {
 }
 
 async fn is_indexed(store: &Store, slug: &str) -> bool {
-    const SISMEMBER: &str = "return redis.call('SISMEMBER', KEYS[1], ARGV[1])";
-    let present: i32 = store
-        .eval(SISMEMBER, &[keys::room_index()], &[slug])
+    use bakasync_store::valkey::keys;
+    store
+        .set_contains(keys::room_index(), slug)
         .await
-        .expect("sismember");
-    present == 1
+        .expect("sismember")
 }
 
 /// Live-Valkey race: N concurrent claims for one slug yield exactly one
@@ -90,7 +87,9 @@ async fn is_indexed(store: &Store, slug: &str) -> bool {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_slug_claim_race() {
-    let store = Store::connect(&live_url()).await.expect("connect");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect");
     let tag = unique_tag();
     let slug = format!("race-{tag}");
     release_slug(&store, &slug).await.expect("pre-clean");
@@ -142,7 +141,9 @@ async fn live_valkey_slug_claim_race() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_slug_reclaim_after_release() {
-    let store = Store::connect(&live_url()).await.expect("connect");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect");
     let slug = format!("reclaim-{}", unique_tag());
     release_slug(&store, &slug).await.expect("pre-clean");
 

@@ -170,6 +170,22 @@ pub fn local_media_room_ids(room_id: &str) -> String {
     format!("media:local:room:{room_id}:ids")
 }
 
+/// `user:{uid}:sessions` — SET of live session ids for one account.
+/// Canonical home of the builder previously shared through
+/// `bakasync_domain::sessions`: sessions are storage-owned state, and the
+/// TTL stays with the domain constant.
+pub fn user_sessions(uid: &str) -> String {
+    format!("user:{uid}:sessions")
+}
+
+/// `session:{id}` — one `tower-sessions` record (JSON, sliding ~30-day TTL).
+/// Sessions are a `tower-sessions` concern and PLAN §4 fixes no exact
+/// format, only the sliding expiry; this builder keeps the format in one
+/// place instead of scattered `format!` calls.
+pub fn session_record(id: &str) -> String {
+    format!("session:{id}")
+}
+
 /// `rate:{key}` — HTTP rate-limit token bucket, 5-min stale TTL.
 pub fn rate_limit(key: &str) -> String {
     format!("rate:{key}")
@@ -198,6 +214,8 @@ mod tests {
         assert_eq!(user_name("ALICE"), "user:name:alice");
         assert_eq!(user_identities("u1"), "user:u1:identities");
         assert_eq!(user_oidc_index("u1"), "user:u1:oidc");
+        assert_eq!(user_sessions("u1"), "user:u1:sessions");
+        assert_eq!(session_record("abc"), "session:abc");
         assert_eq!(audit_admin(), "audit:admin");
         assert_eq!(viewer_capability("r1", "u1"), "viewer:r1:u1");
         assert_eq!(viewer_room_members("r1"), "viewer:r1:members");

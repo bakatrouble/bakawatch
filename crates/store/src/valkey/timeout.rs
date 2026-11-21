@@ -19,13 +19,17 @@ use std::time::Duration;
 use super::StoreError;
 
 /// Bound one Valkey round trip by `timeout`; see the module docs for the
-/// policy (exceptions, scripts, logging).
-pub async fn with_timeout<T>(
+/// policy (exceptions, scripts, logging). Generic over the/backend error so
+/// tests can exercise the bound without naming client types.
+pub async fn with_timeout<T, E>(
     op: &'static str,
     key: Option<&str>,
     timeout: Duration,
-    fut: impl Future<Output = Result<T, redis::RedisError>>,
-) -> Result<T, StoreError> {
+    fut: impl Future<Output = Result<T, E>>,
+) -> Result<T, StoreError>
+where
+    StoreError: From<E>,
+{
     match tokio::time::timeout(timeout, fut).await {
         Ok(outcome) => Ok(outcome?),
         Err(_) => {

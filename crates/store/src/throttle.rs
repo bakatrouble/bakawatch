@@ -32,6 +32,17 @@ pub struct ThrottleSnapshot {
     pub user_ttl: Option<i64>,
 }
 
+/// The `auth:fail:*` keys for one login attempt. The username is lowercased
+/// so throttling stays case-insensitive per §2.8. Canonical home of the
+/// builder previously defined in `api::ratelimit::throttle`.
+#[must_use]
+pub fn login_throttle_keys(client_ip: &str, username: &str) -> (String, String) {
+    (
+        crate::valkey::keys::auth_fail_ip(client_ip),
+        crate::valkey::keys::auth_fail_user(&username.to_lowercase()),
+    )
+}
+
 /// Counter backend for the login throttle. Implemented for [`Store`]
 /// (Valkey `auth:fail:*` counters with TTL) and [`SqlStore`] (delegating to
 /// the inner Valkey handle); tests use a fake.

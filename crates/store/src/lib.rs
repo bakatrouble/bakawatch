@@ -52,6 +52,9 @@ pub mod password;
 pub mod room_state;
 pub mod rooms;
 pub mod sql;
+// Test-only by convention (see the module docs): panics carry the hint.
+#[allow(clippy::expect_used)]
+pub mod test_helpers;
 pub mod throttle;
 pub mod tokens;
 pub mod valkey;

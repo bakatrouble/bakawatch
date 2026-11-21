@@ -329,18 +329,15 @@ async fn live_valkey_revoke_keeps_current_session() {
     use bakasync::auth::sessions::{ValkeySessionStore, session_layer};
     use bakasync::storage::AccountRepo as _;
 
-    let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-    let store = bakasync::storage::valkey::Store::connect(&url)
+    let store = bakasync_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
     let dir = tempfile::tempdir().expect("tempdir");
-    let db_url = format!(
-        "sqlite://{}?mode=rwc",
-        dir.path().join("account-password.db").display()
-    );
+    let db_url =
+        bakasync_store::test_helpers::sqlite_test_url(&dir.path().join("account-password.db"));
     // Accounts live in SQL like production (fresh temp database per run);
     // sessions and the session index stay on live Valkey.
-    let meta = bakasync::storage::sql::SqlStore::connect(&db_url, store.clone())
+    let meta = bakasync_store::test_helpers::connect_sql(&db_url, store.clone())
         .await
         .expect("connect to SQL metadata");
     let sessions = ValkeySessionStore::new(store.clone());
@@ -366,14 +363,7 @@ async fn live_valkey_revoke_keeps_current_session() {
         session.save().await.unwrap();
         sids.push(session.id().expect("cycle_id assigns an id").to_string());
     }
-    let members: Vec<String> = store
-        .eval(
-            r#"return redis.call("SMEMBERS", KEYS[1])"#,
-            &[index_key.as_str()],
-            &[],
-        )
-        .await
-        .unwrap();
+    let members: Vec<String> = store.smembers(&index_key).await.unwrap();
     assert_eq!(members.len(), 2, "save() tracks both sessions");
 
     // Password add from the first session revokes the second.
@@ -388,14 +378,7 @@ async fn live_valkey_revoke_keeps_current_session() {
     assert_eq!(gone, None, "other session record deleted");
     let kept: Option<String> = store.get(&format!("session:{}", sids[0])).await.unwrap();
     assert!(kept.is_some(), "current session record kept");
-    let members: Vec<String> = store
-        .eval(
-            r#"return redis.call("SMEMBERS", KEYS[1])"#,
-            &[index_key.as_str()],
-            &[],
-        )
-        .await
-        .unwrap();
+    let members: Vec<String> = store.smembers(&index_key).await.unwrap();
     assert_eq!(members, [sids[0].clone()]);
     let hash = meta
         .password_hash(&uid)

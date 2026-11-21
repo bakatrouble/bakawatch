@@ -105,8 +105,9 @@ async fn session_record_json_roundtrip_shape() {
 async fn live_valkey_revoke_sessions_fast() {
     use bakasync_store::admin::AdminBackend;
 
-    let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-    let store = Store::connect(&url).await.expect("connect to Valkey");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect to Valkey");
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")

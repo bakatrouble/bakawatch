@@ -13,16 +13,16 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync::storage::valkey::{Store, keys};
+use bakasync::storage::valkey::keys;
 
 /// Exercises connect, ping, plain set/get/del, TTL set, and TTL refresh
 /// against a live Valkey.
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_roundtrip() {
-    let url = std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set to run this test (e.g. redis://127.0.0.1:6399)");
-    let store = Store::connect(&url).await.expect("connect to Valkey");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect to Valkey");
     assert!(store.is_healthy().await, "PING must succeed");
     store.ping().await.expect("ping must succeed");
 
@@ -69,7 +69,9 @@ async fn live_valkey_roundtrip() {
 
     // Invalid scheme is rejected without touching the network.
     assert!(
-        Store::connect("http://127.0.0.1:6399").await.is_err(),
+        bakasync_store::test_helpers::connect_store("http://127.0.0.1:6399")
+            .await
+            .is_err(),
         "non-redis scheme must be rejected"
     );
 

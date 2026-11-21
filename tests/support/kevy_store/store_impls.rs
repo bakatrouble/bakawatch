@@ -237,7 +237,7 @@ impl bakasync::storage::AccountRepo for KevyStore {
         self.del(&keys::user_name(&row.username));
         self.del(&keys::user_identities(uid));
         self.del(&format!("user:{uid}:oidc"));
-        self.del(&user_sessions_key(uid));
+        self.del(&keys::user_sessions(uid));
         self.del(&keys::user_rooms(uid));
         self.srem(keys::user_index(), uid);
         self.del(&keys::user(uid));

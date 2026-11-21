@@ -15,39 +15,6 @@ use std::time::Duration;
 /// Poll interval while a waiter watches for the lock or cache to clear.
 pub const LOCK_WAIT_POLL: Duration = Duration::from_millis(150);
 
-/// Lua: renew the TTL only when `token` still owns the lock. Shared by the
-/// store and the in-process test backend.
-#[doc(hidden)]
-pub const RENEW_SCRIPT: &str = r#"
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("EXPIRE", KEYS[1], ARGV[2])
-end
-return 0
-"#;
-
-/// Lua: delete the lock only when `token` still owns it. Shared by the store
-/// and the in-process test backend.
-#[doc(hidden)]
-pub const RELEASE_SCRIPT: &str = r#"
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("DEL", KEYS[1])
-end
-return 0
-"#;
-
-/// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
-/// index; the lease key itself is the liveness signal).
-#[doc(hidden)]
-pub const TRACK_SCRIPT: &str = r#"
-redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("EXPIRE", KEYS[1], ARGV[2])
-return 1
-"#;
-
-/// Lua: `SREM` the member.
-#[doc(hidden)]
-pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
-
 /// Heartbeat TTL: `ceil(timeout_ms / 2000) + 5`, clamped to 10–30 s.
 #[must_use]
 pub fn lock_heartbeat_ttl_secs(timeout_ms: u64) -> u64 {

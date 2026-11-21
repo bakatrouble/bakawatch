@@ -281,12 +281,12 @@ async fn room_deleted_sends_message_and_closes() {
 #[tokio::test]
 async fn live_valkey_join_then_snapshot() {
     use bakasync::api::ws::RoomBackend;
-    use bakasync::storage::valkey::Store;
     use clap::Parser as _;
 
-    let url = std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-    let store = Store::connect(&url).await.expect("connect to Valkey");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect to Valkey");
+    let url = bakasync_store::test_helpers::valkey_test_url();
     let serve = bakasync::config::Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str()])
         .expect("test config args")
         .serve;

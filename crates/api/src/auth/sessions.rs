@@ -22,8 +22,10 @@ use tower_sessions::{
 };
 
 use bakasync_store::valkey::Store;
+use bakasync_store::valkey::keys::session_record;
 
-pub use bakasync_domain::sessions::{USER_SESSIONS_TTL_SECS, user_sessions_key};
+pub use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
+pub use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
@@ -53,11 +55,11 @@ fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
     session_store::Error::Backend(err.to_string())
 }
 
-/// Valkey key for one session record. (Kept here, not in
-/// `store::keys`: sessions are a `tower-sessions` concern and §4 fixes no
-/// exact format, only the sliding ~30-day expiry.)
+/// Valkey key for one session record. Sessions are a `tower-sessions`
+/// concern and §4 fixes no exact format, only the sliding ~30-day expiry;
+/// the format lives in [`session_record`](bakasync_store::valkey::keys::session_record).
 fn session_key(id: &Id) -> String {
-    format!("session:{id}")
+    session_record(&id.to_string())
 }
 
 /// Typed view of the session-record data for the owner index: only a
@@ -130,73 +132,43 @@ impl ValkeySessionStore {
 /// `user:{uid}:sessions` index and refresh that index's TTL — all in one
 /// Lua step. `ARGV[3]` is the session id, or empty when the record carries
 /// no uid (the index step is skipped but the key slot must still be filled).
-const SESSION_WRITE_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
-redis.call("SETEX", KEYS[1], ARGV[2], ARGV[1])
-if ARGV[3] ~= "" then
-  redis.call("SADD", KEYS[2], ARGV[3])
-  redis.call("EXPIRE", KEYS[2], ARGV[4])
-end
-return 1"#;
-
+/// The script text lives in the store
+/// ([`bakasync_store::valkey::ops::SESSION_WRITE_SCRIPT`]).
+///
 /// Atomically overwrite a session record and track it: `SETEX`, then the
-/// same conditional index `SADD` + `EXPIRE` as
-/// [`SESSION_WRITE_SCRIPT`]. One round trip.
-const SESSION_SAVE_SCRIPT: &str = r#"redis.call("SETEX", KEYS[1], ARGV[2], ARGV[1])
-if ARGV[3] ~= "" then
-  redis.call("SADD", KEYS[2], ARGV[3])
-  redis.call("EXPIRE", KEYS[2], ARGV[4])
-end
-return 1"#;
-
+/// same conditional index `SADD` + `EXPIRE` as the write script above. The
+/// script text lives in the store
+/// ([`bakasync_store::valkey::ops::SESSION_SAVE_SCRIPT`]).
+///
 /// Atomically drop a session record and untrack it: `GET` the record, `DEL`
 /// it, parse the owner's uid out of the stored JSON, and `SREM` the id
 /// from `user:{uid}:sessions` — one round trip. Returns the uid found, or
-/// empty when the record was absent or carries none.
-const SESSION_DELETE_SCRIPT: &str = r#"local cur = redis.call("GET", KEYS[1])
-redis.call("DEL", KEYS[1])
-local uid = ""
-if cur then
-  local ok, rec = pcall(cjson.decode, cur)
-  if ok and type(rec) == "table" and type(rec.data) == "table" and type(rec.data.uid) == "string" then
-    uid = rec.data.uid
-  end
-end
-if uid ~= "" then
-  redis.call("SREM", "user:" .. uid .. ":sessions", ARGV[1])
-end
-return uid"#;
+/// empty when the record was absent or carries none. The script text lives
+/// in the store
+/// ([`bakasync_store::valkey::ops::SESSION_DELETE_SCRIPT`]).
 
 #[async_trait]
 impl SessionStore for ValkeySessionStore {
     async fn create(&self, record: &mut Record) -> session_store::Result<()> {
         // `SET NX`-style claim so an id collision gets a fresh id instead
         // of overwriting another session.
-        let index_ttl = USER_SESSIONS_TTL_SECS.to_string();
+        let index_ttl = USER_SESSIONS_TTL_SECS;
         for _ in 0..8 {
             let json = serde_json::to_string(record).map_err(backend_error)?;
-            let ttl = record_ttl_secs(record).to_string();
+            let ttl = record_ttl_secs(record);
             let key = session_key(&record.id);
             let (index, sid) = match record_uid(record) {
                 Some(uid) => (user_sessions_key(uid), record.id.to_string()),
-                // No uid: the index step is skipped (`ARGV[3] == ""`), so
+                // No uid: the index step is skipped (`sid` empty), so
                 // the key slot just needs a harmless placeholder.
                 None => (key.clone(), String::new()),
             };
-            let claimed: i64 = self
+            let claimed = self
                 .store
-                .eval(
-                    SESSION_WRITE_SCRIPT,
-                    &[key.as_str(), index.as_str()],
-                    &[
-                        json.as_str(),
-                        ttl.as_str(),
-                        sid.as_str(),
-                        index_ttl.as_str(),
-                    ],
-                )
+                .session_create_record(&key, &index, &json, ttl, &sid, index_ttl)
                 .await
                 .map_err(backend_error)?;
-            if claimed == 1 {
+            if claimed {
                 tracing::debug!("session created");
                 return Ok(());
             }
@@ -206,7 +178,7 @@ impl SessionStore for ValkeySessionStore {
     }
 
     async fn save(&self, record: &Record) -> session_store::Result<()> {
-        let index_ttl = USER_SESSIONS_TTL_SECS.to_string();
+        let index_ttl = USER_SESSIONS_TTL_SECS;
         let json = serde_json::to_string(record).map_err(backend_error)?;
         let key = session_key(&record.id);
         let (index, sid) = match record_uid(record) {
@@ -214,15 +186,13 @@ impl SessionStore for ValkeySessionStore {
             None => (key.clone(), String::new()),
         };
         self.store
-            .eval::<i64>(
-                SESSION_SAVE_SCRIPT,
-                &[key.as_str(), index.as_str()],
-                &[
-                    json.as_str(),
-                    record_ttl_secs(record).to_string().as_str(),
-                    sid.as_str(),
-                    index_ttl.as_str(),
-                ],
+            .session_save_record(
+                &key,
+                &index,
+                &json,
+                record_ttl_secs(record),
+                &sid,
+                index_ttl,
             )
             .await
             .map_err(backend_error)?;
@@ -251,7 +221,7 @@ impl SessionStore for ValkeySessionStore {
         let sid = session_id.to_string();
         let _: String = self
             .store
-            .eval(SESSION_DELETE_SCRIPT, &[key.as_str()], &[sid.as_str()])
+            .session_delete_record(&key, &sid)
             .await
             .map_err(backend_error)?;
         tracing::debug!("session deleted");

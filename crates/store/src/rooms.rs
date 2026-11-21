@@ -15,35 +15,8 @@ use crate::valkey::{Store, keys};
 use bakasync_domain::slugs::normalize_custom_slug;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state, state_publish_payload};
 
-/// Atomically claims `room:{id}:state` (`SET NX`), adds the id to
-/// `room:index`, and — when the state JSON is user-owned (`ownerKind ==
-/// "user") — adds the id to `user:{ownerId}:rooms` (anonymous-owned rooms
-/// are never indexed). Returns `1` on claim, `0` when the slug is taken.
-/// Same script as the room-creation path.
-const CLAIM_SCRIPT: &str = r#"
-if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then
-  return 0
-end
-redis.call('SADD', KEYS[2], ARGV[2])
-local ok, st = pcall(cjson.decode, ARGV[1])
-if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-  redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
-end
-return 1
-"#;
-
-/// Remove the id from `room:index` (frees the slug) and, when the owner is a
-/// user, from that owner's `user:{uid}:rooms` set. Same script as the delete
-/// flow.
-const REMOVE_FROM_INDEX_SCRIPT: &str = r#"redis.call('SREM', KEYS[1], ARGV[1])
-if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
-return 1"#;
-
 fn corrupt_store_error() -> crate::valkey::StoreError {
-    crate::valkey::StoreError::from(redis::RedisError::from((
-        redis::ErrorKind::Client,
-        "corrupt room state",
-    )))
+    crate::valkey::StoreError::client_msg("corrupt room state")
 }
 
 /// Read `room:{id}:state`; `None` when unknown. Present-but-corrupt records
@@ -70,16 +43,11 @@ async fn claim_custom_slug(
     state_json: &str,
 ) -> Result<String, ClaimFailed> {
     let slug = normalize_custom_slug(raw).map_err(|_| ClaimFailed::Invalid)?;
-    let state_key = keys::room_state(&slug);
-    let claimed: i32 = store
-        .eval(
-            CLAIM_SCRIPT,
-            &[state_key.as_str(), keys::room_index()],
-            &[state_json, slug.as_str()],
-        )
+    if store
+        .claim_room_slug(&slug, state_json)
         .await
-        .map_err(ClaimFailed::Store)?;
-    if claimed == 1 {
+        .map_err(ClaimFailed::Store)?
+    {
         Ok(slug)
     } else {
         Err(ClaimFailed::Taken)
@@ -99,16 +67,7 @@ async fn remove_from_index(
     room_id: &str,
     owner: Option<&str>,
 ) -> Result<(), crate::valkey::StoreError> {
-    let index = keys::room_index();
-    let owner_key = owner.map(keys::user_rooms);
-    let key_refs: Vec<&str> = match &owner_key {
-        Some(key) => vec![index, key.as_str()],
-        None => vec![index],
-    };
-    store
-        .eval::<i64>(REMOVE_FROM_INDEX_SCRIPT, &key_refs, &[room_id])
-        .await
-        .map(|_| ())
+    store.remove_room_from_index(room_id, owner).await
 }
 
 /// Inputs for one [`RoomRegistry::register_room`] call: the room's slug,
@@ -326,11 +285,7 @@ impl RoomRegistry for Store {
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
         let json = serde_json::to_string(&fresh).map_err(|err| {
-            crate::valkey::StoreError::from(redis::RedisError::from((
-                redis::ErrorKind::Client,
-                "room state",
-                err.to_string(),
-            )))
+            crate::valkey::StoreError::client_detail("room state", err.to_string())
         })?;
         match claim_custom_slug(self, &slug, &json).await {
             Ok(slug) => match read_room_state(self, &slug).await {
@@ -394,11 +349,7 @@ impl RoomRegistry for Store {
         fresh.updated_at = now_ms;
         fresh.revision = fresh.revision.saturating_add(1);
         let json = serde_json::to_string(&fresh).map_err(|err| {
-            crate::valkey::StoreError::from(redis::RedisError::from((
-                redis::ErrorKind::Client,
-                "room state",
-                err.to_string(),
-            )))
+            crate::valkey::StoreError::client_detail("room state", err.to_string())
         })?;
         let owner_key =
             (fresh.owner_kind == OwnerKind::User).then(|| keys::user_rooms(&fresh.owner_id));

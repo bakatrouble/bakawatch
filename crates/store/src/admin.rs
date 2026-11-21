@@ -14,9 +14,9 @@
 //! revocation deletes through the `user:{uid}:sessions` index shared with
 //! the A05 password change.
 
+use crate::valkey::keys::user_sessions;
 use bakasync_domain::accounts::{AccountStore, StoredAccount};
 use bakasync_domain::identities::OidcStore;
-use bakasync_domain::sessions::user_sessions_key;
 use bakasync_domain::state::{OwnerKind, RoomState};
 
 use crate::cli_admin::AdminStore;
@@ -186,14 +186,14 @@ impl AdminBackend for Store {
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
         const MEMBERS: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
-        let key = user_sessions_key(uid);
+        let key = user_sessions(uid);
         let empty: &[&str] = &[];
         self.eval(MEMBERS, &[key.as_str()], empty).await
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
         const SREM: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
-        let key = user_sessions_key(uid);
+        let key = user_sessions(uid);
         let _: i64 = self.eval(SREM, &[key.as_str()], &[sid]).await?;
         Ok(())
     }
@@ -201,7 +201,7 @@ impl AdminBackend for Store {
     async fn revoke_sessions_fast(&self, uid: &str) -> Result<Option<u64>, Self::Error> {
         // One round trip: DEL every member's `session:{sid}` record, then
         // the index. Stale members cost a no-op DEL and still leave.
-        let key = user_sessions_key(uid);
+        let key = user_sessions(uid);
         let count: i64 = self
             .eval(REVOKE_SESSIONS_SCRIPT, &[key.as_str()], &[])
             .await?;

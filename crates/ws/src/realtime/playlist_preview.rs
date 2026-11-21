@@ -298,14 +298,9 @@ pub trait PreviewStore {
     async fn get_preview(&self, key: &str) -> Result<Option<String>, String>;
 }
 
-/// Preview write script, shared by [`Store`] and the in-process
-/// `KevyStore` test backend: `SET` the preview with `EX`, then `SADD`
-/// the room's preview index, in one atomic step so room deletion never
-/// needs a keyspace SCAN.
-#[doc(hidden)]
-pub const SAVE_PREVIEW_SCRIPT: &str = r#"redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
-redis.call("SADD", KEYS[2], ARGV[3])
-return 1"#;
+/// Preview write script lives in the store
+/// ([`bakasync_store::valkey::ops::SAVE_PREVIEW_SCRIPT`]); this trait only
+/// describes the write so room deletion never needs a keyspace SCAN.
 
 #[async_trait]
 impl PreviewStore for Store {
@@ -317,15 +312,10 @@ impl PreviewStore for Store {
         room_id: &str,
         preview_id: &str,
     ) -> Result<(), String> {
-        let index_key = keys::playlist_room_previews(room_id);
-        self.eval::<i64>(
-            SAVE_PREVIEW_SCRIPT,
-            &[key.as_str(), index_key.as_str()],
-            &[value.as_str(), &ttl_secs.to_string(), preview_id],
-        )
-        .await
-        .map(|_| ())
-        .map_err(|err| err.to_string())
+        let _ = key;
+        self.preview_put_indexed(preview_id, room_id, &value, ttl_secs)
+            .await
+            .map_err(|err| err.to_string())
     }
 
     async fn get_preview(&self, key: &str) -> Result<Option<String>, String> {

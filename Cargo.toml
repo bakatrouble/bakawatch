@@ -25,7 +25,6 @@ dotenvy = "=0.15.7"
 http = "=1.5.0"
 url = "=2.5.8"
 ipnet = "=2.12.2"
-redis = { version = "=1.8.2", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "hickory-dns"] }
 thiserror = "2.0.21"
 tower_governor = "=0.8.0"
@@ -50,11 +49,6 @@ opentelemetry_sdk = "0.33.1"
 opentelemetry-otlp = "0.33.1"
 axum-reverse-proxy = "2.4.0"
 rustls = "0.23"
-
-# SYNC-163: SQLite metadata backend (SeaORM). SYNC-165 adds Postgres
-# behind the same traits. rustls (not OpenSSL) matches the repo's TLS stack.
-sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
-sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
 
 [build-dependencies]
 oas-forge = "=0.2.1"

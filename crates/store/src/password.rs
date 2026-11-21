@@ -8,8 +8,9 @@
 //! in-process test backend. (The SQL impl lives in [`crate::sql`], next to
 //! the other `SqlStore` repository impls.)
 
+use crate::valkey::keys::user_sessions;
 use bakasync_domain::accounts::PasswordStore;
-use bakasync_domain::sessions::{USER_SESSIONS_TTL_SECS, user_sessions_key};
+use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
 
 use crate::valkey::{Store, keys};
 
@@ -30,7 +31,7 @@ impl PasswordStore for Store {
     async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
         // The backfill write also refreshes the index TTL, like the
         // session-store scripts, so a live account's index never expires.
-        let key = user_sessions_key(uid);
+        let key = user_sessions(uid);
         let ttl = USER_SESSIONS_TTL_SECS.to_string();
         let _: i64 = self
             .eval(TRACK_SESSION_SCRIPT, &[key.as_str()], &[sid, ttl.as_str()])
@@ -40,14 +41,14 @@ impl PasswordStore for Store {
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
         const SCRIPT: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
-        let key = user_sessions_key(uid);
+        let key = user_sessions(uid);
         let empty: &[&str] = &[];
         self.eval(SCRIPT, &[key.as_str()], empty).await
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
         const SCRIPT: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
-        let key = user_sessions_key(uid);
+        let key = user_sessions(uid);
         let _: i64 = self.eval(SCRIPT, &[key.as_str()], &[sid]).await?;
         Ok(())
     }

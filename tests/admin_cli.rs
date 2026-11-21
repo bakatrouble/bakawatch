@@ -267,7 +267,7 @@ async fn live_valkey_admin_create_binary() {
     use bakasync::cli::admin::AdminStore as _;
     use bakasync::storage::AuditLog as _;
 
-    let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
+    let url = bakasync_store::test_helpers::valkey_test_url();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
@@ -316,7 +316,7 @@ async fn live_valkey_admin_create_binary() {
     );
     assert!(!text(&out).contains(password), "password never printed");
 
-    let meta = bakasync::storage::sql::SqlStore::connect_sql_only(&db_url)
+    let meta = bakasync_store::test_helpers::connect_sql_only(&db_url)
         .await
         .expect("connect to SQL metadata");
     let row = meta.find_by_name(&username).await.unwrap().unwrap();

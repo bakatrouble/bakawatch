@@ -18,42 +18,10 @@ pub use bakasync_domain::slugs::{
     MAX_SLUG_LENGTH, RANDOM_SLUG_SEPARATOR, RANDOM_SLUG_WORDS, RESERVED_SLUGS,
     generate_random_slug, is_valid_slug, looks_like_random_slug,
 };
-use bakasync_store::valkey::{Store, StoreError, keys};
+use bakasync_store::valkey::{Store, StoreError};
 
 /// Random-claim attempts before giving up.
 pub const CLAIM_MAX_ATTEMPTS: usize = 8;
-
-/// Atomically claims `room:{id}:state` (`SET NX`), adds the id to
-/// `room:index`, and — when the state JSON is user-owned (`ownerKind ==
-/// "user") — adds the id to `user:{ownerId}:rooms` (anonymous-owned rooms
-/// are never indexed). Returns `1` on claim, `0` when the slug is taken.
-const CLAIM_SCRIPT: &str = r#"
-if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then
-  return 0
-end
-redis.call('SADD', KEYS[2], ARGV[2])
-local ok, st = pcall(cjson.decode, ARGV[1])
-if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-  redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
-end
-return 1
-"#;
-
-/// Atomically removes the id from `room:index` and from its owner's
-/// `user:{uid}:rooms` set (owner parsed from the stored state JSON), then
-/// deletes `room:{id}:state`.
-const RELEASE_SCRIPT: &str = r#"
-local s = redis.call('GET', KEYS[1])
-redis.call('SREM', KEYS[2], ARGV[1])
-redis.call('DEL', KEYS[1])
-if s then
-  local ok, st = pcall(cjson.decode, s)
-  if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-    redis.call('SREM', 'user:' .. st.ownerId .. ':rooms', ARGV[1])
-  end
-end
-return 1
-"#;
 
 /// Slug errors. [`SlugError::reason`] carries the `room:join:rejected` code.
 #[derive(Debug, Error)]
@@ -96,17 +64,9 @@ pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
     bakasync_domain::slugs::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
 }
 
-/// Run [`CLAIM_SCRIPT`]: `true` when this caller won the slug.
+/// Run the store slug claim: `true` when this caller won the slug.
 async fn claim(store: &Store, slug: &str, state_json: &str) -> Result<bool, SlugError> {
-    let state_key = keys::room_state(slug);
-    let claimed: i32 = store
-        .eval(
-            CLAIM_SCRIPT,
-            &[state_key.as_str(), keys::room_index()],
-            &[state_json, slug],
-        )
-        .await?;
-    Ok(claimed == 1)
+    Ok(store.claim_room_slug(slug, state_json).await?)
 }
 
 /// Normalize `raw` and atomically claim it, storing `state_json`.
@@ -149,14 +109,7 @@ pub async fn claim_random_slug(
 /// Free a slug: remove the id from `room:index` and delete `room:{id}:state`
 /// in one atomic step. Called by room deletion (T25).
 pub async fn release_slug(store: &Store, slug: &str) -> Result<(), SlugError> {
-    let state_key = keys::room_state(slug);
-    let _: () = store
-        .eval(
-            RELEASE_SCRIPT,
-            &[state_key.as_str(), keys::room_index()],
-            &[slug],
-        )
-        .await?;
+    store.release_room_slug(slug).await?;
     Ok(())
 }
 #[cfg(test)]

@@ -63,10 +63,7 @@ impl PlaylistStore for bakasync_store::valkey::Store {
         self.put_room_state(state).await.map_err(|err| match err {
             bakasync_ws::realtime::store::RoomStoreError::Store(err) => err,
             bakasync_ws::realtime::store::RoomStoreError::Json(_) => {
-                bakasync_store::valkey::StoreError::from(redis::RedisError::from((
-                    redis::ErrorKind::Client,
-                    "corrupt room state",
-                )))
+                bakasync_store::valkey::StoreError::client_msg("corrupt room state")
             }
         })
     }
@@ -79,18 +76,10 @@ impl PlaylistStore for bakasync_store::valkey::Store {
         let raw = self
             .get_preview(&bakasync_store::valkey::keys::playlist_preview(preview_id))
             .await
-            .map_err(|_| {
-                bakasync_store::valkey::StoreError::from(redis::RedisError::from((
-                    redis::ErrorKind::Client,
-                    "preview store failure",
-                )))
-            })?;
+            .map_err(|_| bakasync_store::valkey::StoreError::client_msg("preview store failure"))?;
         raw.map(|json| {
             serde_json::from_str(&json).map_err(|_| {
-                bakasync_store::valkey::StoreError::from(redis::RedisError::from((
-                    redis::ErrorKind::Client,
-                    "corrupt preview record",
-                )))
+                bakasync_store::valkey::StoreError::client_msg("corrupt preview record")
             })
         })
         .transpose()

@@ -15,9 +15,10 @@ use super::heartbeat::HeartbeatGuard;
 use bakasync_store::valkey::keys;
 
 pub use bakasync_domain::leases::{
-    LOCK_WAIT_POLL, LockBackend, LockError, RELEASE_SCRIPT, RENEW_SCRIPT, extract_failover_wait_ms,
-    fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs,
+    LOCK_WAIT_POLL, LockBackend, LockError, extract_failover_wait_ms, fresh_lock_token,
+    heartbeat_interval, lock_heartbeat_ttl_secs,
 };
+pub use bakasync_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 
 /// Cluster-wide single-flight for a URL hash: only the lock holder runs
 /// `work`; waiters poll `read_ready` (the shared cache) and the lock until
@@ -121,8 +122,6 @@ where
 mod tests {
     use super::*;
 
-    use bakasync_store::valkey::Store;
-
     #[test]
     fn lock_ttl_formula_table() {
         // Port of `derivedLockHeartbeatTtlSeconds`: ceil(ms/2000)+5 in 10–30.
@@ -160,7 +159,7 @@ mod tests {
     async fn live_valkey_lock_roundtrip() {
         let url =
             std::env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_owned());
-        let Ok(store) = Store::connect(&url).await else {
+        let Ok(store) = bakasync_store::test_helpers::connect_store(&url).await else {
             eprintln!("SKIP: no Valkey at {url}");
             return;
         };

@@ -81,9 +81,9 @@ fn decode_state_message_malformed_falls_back() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_room_state_roundtrip() {
-    let url = std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-    let store = Store::connect(&url).await.expect("connect to Valkey");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect to Valkey");
 
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -119,9 +119,9 @@ async fn live_valkey_room_state_roundtrip() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_room_state_cas() {
-    let url = std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
-    let store = Store::connect(&url).await.expect("connect to Valkey");
+    let store = bakasync_store::test_helpers::connect_test_store()
+        .await
+        .expect("connect to Valkey");
 
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

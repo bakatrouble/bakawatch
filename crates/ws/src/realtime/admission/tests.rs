@@ -3,7 +3,7 @@
 use super::*;
 use crate::realtime::slugs;
 use crate::realtime::state::OwnerKind;
-use bakasync_store::valkey::Store;
+use bakasync_store::test_helpers::connect_test_store;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
     let mut config = WsConfig::test_config();
@@ -150,11 +150,6 @@ fn caller_owner_mapping() {
     assert_eq!(account().owner_kind(), OwnerKind::User);
 }
 
-fn live_url() -> String {
-    std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:PORT)")
-}
-
 fn unique_slug(prefix: &str) -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -170,7 +165,7 @@ fn unique_slug(prefix: &str) -> String {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_create_room_custom_slug_race() {
-    let store = Store::connect(&live_url()).await.expect("connect");
+    let store = connect_test_store().await.expect("connect");
     let config = test_config(true);
     let slug = unique_slug("admit-race");
     let caller = account();

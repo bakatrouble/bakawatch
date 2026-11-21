@@ -332,10 +332,9 @@ mod tests {
     #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_state_pubsub_updates_cache() {
-        use bakasync_store::valkey::Store;
-
-        let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
-        let store = Store::connect(&url).await.expect("connect to Valkey");
+        let store = bakasync_store::test_helpers::connect_test_store()
+            .await
+            .expect("connect to Valkey");
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock")
