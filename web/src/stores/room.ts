@@ -15,7 +15,7 @@ import {
 import { advanceTargetForEnded } from '../player/advance';
 import { isRemoteSeekActive } from '../player/playback-sync';
 import { playerLog } from '../player/playerLog';
-import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
+import { getLastRttMs, serverNowEstimateMs } from '../player/server-clock';
 import {
     decideSyncAction,
     type RoomPlayback,
@@ -343,11 +343,9 @@ export const useRoomStore = defineStore('room', () => {
     }
 
     function onPresence(message: WireMessage): void {
-        // The frame's entries; serverTimeMs is not sent today, so that branch is a fallback.
-        const batch = message as unknown as PresenceBatchBody & { serverTimeMs?: number };
-        if (typeof batch.serverTimeMs === 'number') {
-            observeServerNowMs(batch.serverTimeMs);
-        }
+        // Per-entry clocks drive the Users strip; the server clock estimate
+        // itself comes from session:clock (see onClock in useRoomFeed).
+        const batch = message as unknown as PresenceBatchBody;
         const entries = batch.entries ?? [];
         presenceCount.value = entries.length;
         presenceEntries.value = entries;

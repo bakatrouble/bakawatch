@@ -64,7 +64,7 @@ impl PlaylistCmdError {
 
 /// C2S message types handled by T12, registered in the dispatch
 /// [`Router`](super::dispatch::router::Router). `playlist:select` stays
-/// registered so old clients get `selection_locked`, not `invalid_payload`;
+/// registered so senders get `selection_locked`, not `invalid_payload`;
 /// `playlist:advance` (SYNC-144/145/146) is the only playing-item switch.
 pub const PLAYLIST_MESSAGE_TYPES: [&str; 11] = [
     "playlist:add:url",

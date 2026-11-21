@@ -5,7 +5,7 @@
 //! (relay URLs stay as source URLs; T20 mints them at join time). SSRF
 //! rejections surface as `playable: false`, never as a 500.
 //!
-//! Response shape (parity with the old `check.ts`):
+//! Response shape:
 //! success `{playable, url, title, playbackMode, durationSeconds, isLive,
 //! native, streamCount, message}`, failure `{playable: false, url, title,
 //! failureReason, message}`. The `10/min per IP` limit is installed by
@@ -35,8 +35,8 @@ use crate::media::ytdlp::YtDlp;
 use crate::ratelimit::{MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections};
 use crate::rest::schema::media_check::{CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES};
 
-/// Trimmed input with a bare host upgraded to `https://` (parity with the
-/// old `normalizeCheckUrl`). Returns `None` for empty input.
+/// Trimmed input with a bare host upgraded to `https://`.
+/// Returns `None` for empty input.
 fn normalize_check_url(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -48,7 +48,7 @@ fn normalize_check_url(raw: &str) -> Option<String> {
     Some(format!("https://{trimmed}"))
 }
 
-/// Native iframe providers (parity with the old `player-utils.ts`): the
+/// Native iframe providers: the
 /// `native` response field is true only for these hosts, not for direct
 /// media files. The resolver keeps its own copy; this one must stay in sync.
 fn is_native_provider(raw_url: &str) -> bool {
@@ -67,8 +67,8 @@ fn is_native_provider(raw_url: &str) -> bool {
         .any(|h| host == **h || host.ends_with(&format!(".{h}")))
 }
 
-/// Legacy `ResolveFailureReason` code for a resolver failure. SSRF denials
-/// map to `source_unreachable`, matching the old resolver.
+/// `ResolveFailureReason` code for a resolver failure. SSRF denials
+/// map to `source_unreachable`.
 fn failure_code(failure: &ResolveFailure) -> &'static str {
     match failure {
         ResolveFailure::SsrfBlocked(_) | ResolveFailure::SourceUnreachable(_) => {
@@ -79,7 +79,7 @@ fn failure_code(failure: &ResolveFailure) -> &'static str {
     }
 }
 
-/// User-facing message for a resolver failure (legacy `check.ts` wording).
+/// User-facing message for a resolver failure.
 fn failure_message(failure: &ResolveFailure) -> String {
     match failure {
         ResolveFailure::SsrfBlocked(_) => {
@@ -92,7 +92,7 @@ fn failure_message(failure: &ResolveFailure) -> String {
     }
 }
 
-/// User-facing message for a playable URL (legacy `check.ts` wording).
+/// User-facing message for a playable URL.
 fn success_message(playback_mode: PlaybackMode, native: bool, is_live: bool) -> &'static str {
     if native {
         "Supported natively — ready to sync in a room."
@@ -144,9 +144,9 @@ where
 /// that is not a usable URL.
 type CheckResponse = Response;
 
-/// `POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies
-/// are 400 with the legacy messages; resolver failures are 200 with
-/// `playable: false` (SSRF denials included: a failure, not a 500).
+/// `POST /api/media/check`: `{url}` in, verdict shape out. Malformed bodies
+/// are 400 with `invalid_url`/`invalid_json` problems; resolver failures are
+/// 200 with `playable: false` (SSRF denials included: a failure, not a 500).
 /// @route POST /api/media/check
 /// @scope http
 /// @security none
@@ -194,7 +194,7 @@ where
         _ => return invalid(),
     };
     // The resolver re-parses and SSRF-gates `url`; this pre-check only keeps
-    // the legacy 400 for inputs that are not URLs at all.
+    // the 400 for inputs that are not URLs at all.
     let url = parsed.to_string();
     let echo_url = url.clone();
     let MediaCheckDeps {

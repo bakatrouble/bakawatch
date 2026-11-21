@@ -78,7 +78,7 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "playlist:preview"
         | "playlist:import" => Some(OpClass::Mutate),
         // Preferences and local-media relay chunks/ready/abr.
-        // P2P signaling (`local-media:webrtc:signal`, `webrtc:signal`) is
+        // P2P signaling (`local-media:webrtc:signal`) is
         // deliberately NOT gated: it carries no room state, and a guest
         // viewer must be able to offer/answer to the provider or P2P never
         // starts (L02 deviation from this matrix). The signal handler still
@@ -284,12 +284,11 @@ mod tests {
     #[test]
     fn webrtc_signal_is_signaling_not_a_mutation() {
         // L02 deviation: guests must reach the provider or P2P never starts.
-        for msg in ["local-media:webrtc:signal", "webrtc:signal"] {
-            assert_eq!(op_class_for(msg), None, "{msg}");
-            for session in SESSIONS {
-                for role in ROLES {
-                    assert!(authorize(session, role, msg), "{session:?} {role:?} {msg}");
-                }
+        let msg = "local-media:webrtc:signal";
+        assert_eq!(op_class_for(msg), None, "{msg}");
+        for session in SESSIONS {
+            for role in ROLES {
+                assert!(authorize(session, role, msg), "{session:?} {role:?} {msg}");
             }
         }
     }

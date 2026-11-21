@@ -63,7 +63,7 @@ pub(super) async fn handle_participant_update(
     let actor = actor(sock);
     let now = now_ms();
     // Decode through the `ws::schema` struct after the room lookup so
-    // `room_not_found` keeps its old precedence over `invalid_payload`.
+    // `room_not_found` keeps its precedence over `invalid_payload`.
     let broadcast = |room_state: &crate::realtime::state::RoomState| {
         state.fanout().publish(FanoutEvent::room(
             &room,

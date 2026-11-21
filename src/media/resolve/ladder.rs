@@ -1,7 +1,6 @@
 //! Selectable-stream ladder (T19, PLAN §2.4).
 //!
-//! Heights are capped by [`PLAYBACK_MAX_HEIGHT`] (1080, parity with the old
-//! `policy.ts:8-11`). The same constant drives [`ytdlp_format_args`], so the
+//! Heights are capped by [`PLAYBACK_MAX_HEIGHT`] (1080). The same constant drives [`ytdlp_format_args`], so the
 //! yt-dlp `-f`/`-S` selection and the ladder can never disagree.
 //!
 //! The format-args builder lives here, not in `src/media/ytdlp`: the ladder
@@ -18,7 +17,7 @@ use crate::media::ytdlp::FormatInfo;
 /// PLAN §2.4: keep 1080 for v1; raising it needs new rungs + relay bandwidth.
 pub const PLAYBACK_MAX_HEIGHT: u32 = 1080;
 
-/// Ladder rungs kept from the old app (`PLAYBACK_LADDER_HEIGHTS`).
+/// Selectable ladder rungs (px heights).
 pub const LADDER_HEIGHTS: [u32; 4] = [360, 480, 720, 1080];
 
 /// yt-dlp selection flags (no `--dump-single-json`, no URL): the per-extract
@@ -39,7 +38,7 @@ pub fn ytdlp_selection_args(max_height: u32) -> Vec<String> {
     ]
 }
 
-/// yt-dlp dump args mirroring the old `derivedYtDlpDumpArgs` (`policy.ts:71`).
+/// yt-dlp dump args.
 /// The caller appends nothing: `source_url` is already included last.
 #[must_use]
 pub fn ytdlp_format_args(source_url: &str, max_height: u32) -> Vec<String> {

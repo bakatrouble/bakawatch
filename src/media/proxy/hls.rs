@@ -22,7 +22,7 @@
 //! change. Rewritten bodies are served as `application/vnd.apple.mpegurl`.
 //!
 //! Rewritten bodies are cached in-process, keyed by playlist URL hash
-//! (bounded LRU, short TTL; old `hls-rewrite-cache.ts` parity).
+//! (bounded LRU, short TTL).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -39,7 +39,7 @@ use super::token::{MintError, MintMeta, ProxyPayload, url_sha256_hex};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 
-/// Content type of every rewritten playlist (old `playlistResponse` parity).
+/// Content type of every rewritten playlist.
 pub const REWRITTEN_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-8";
 
 /// Line replacing a dropped child: no URL is echoed (it is private by
@@ -164,9 +164,8 @@ where
     }
 }
 
-/// Body sniff: only `#EXTM3U` playlists are rewritten (old
-/// `shouldAttemptPlaylistRewrite` parity; the handler already applied the
-/// cheaper URL/content-type hint).
+/// Body sniff: only `#EXTM3U` playlists are rewritten (the handler already
+/// applied the cheaper URL/content-type hint).
 fn looks_like_playlist(text: &str) -> bool {
     text.trim_start_matches(|c: char| c == '\u{FEFF}' || c.is_whitespace())
         .starts_with("#EXTM3U")

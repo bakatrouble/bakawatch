@@ -221,10 +221,10 @@ export const localRangeHandlerHeadApiMediaLocalId = <ThrowOnError extends boolea
 export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, MeErrors, ThrowOnError> => (options?.client ?? client).get<MeResponses, MeErrors, ThrowOnError>({ url: '/api/me', ...options });
 
 /**
- * `POST /api/media/check`: `{url}` in, legacy shape out. Malformed bodies
+ * `POST /api/media/check`: `{url}` in, verdict shape out. Malformed bodies
  *
- * are 400 with the legacy messages; resolver failures are 200 with
- * `playable: false` (SSRF denials included: a failure, not a 500).
+ * are 400 with `invalid_url`/`invalid_json` problems; resolver failures are
+ * 200 with `playable: false` (SSRF denials included: a failure, not a 500).
  */
 export const checkHandler = <ThrowOnError extends boolean = false>(options: Options<CheckHandlerData, ThrowOnError>): RequestResult<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError> => (options.client ?? client).post<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError>({
     url: '/api/media/check',

@@ -1,6 +1,6 @@
 // Presence heartbeat sender (SYNC-94): participant:update {paused?, loading?,
 // error?, currentTimeMs?} over the page RoomSocket. A single 500 ms poll
-// applies the old app's cadence: a heartbeat at least every 2000 ms, an
+// applies the presence cadence: a heartbeat at least every 2000 ms, an
 // immediate send when paused/loading/error flips, and an immediate send when
 // currentTimeMs drifts by >= 750 ms from the last sent value. Nothing is sent
 // while not joined (no snapshot yet) or while sending is not allowed.
@@ -9,7 +9,7 @@ import type { PresenceSnapshot } from '../player/sync';
 import type { RoomSocket } from '../realtime/ws';
 import { notePresenceSend } from '../telemetry/events';
 
-// At least this often while joined (the old app's heartbeat cadence).
+// At least this often while joined (the heartbeat cadence).
 export const PRESENCE_HEARTBEAT_MS = 2000;
 // Immediate resend once the playhead moves this far from the last send.
 export const PRESENCE_DRIFT_MS = 750;

@@ -62,7 +62,7 @@ pub struct PlaylistItem {
     pub extra: HashMap<String, serde_json::Value>,
 }
 
-/// Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`.
+/// Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

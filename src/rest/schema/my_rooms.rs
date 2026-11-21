@@ -41,7 +41,7 @@ pub struct MyRoomRow {
     pub has_password: bool,
     /// Room permanence (SYNC-160): custom-slug rooms are permanent and never
     /// swept; random-slug rooms are temporary and cleaned up after 24 h empty.
-    /// Effective value (old custom-slug records migrate to permanent).
+    /// Effective value (custom-slug rooms read as permanent via `is_permanent`).
     #[serde(rename = "permanent")]
     pub permanent: bool,
     /// Role newcomers join with (`guest` or `moderator`).

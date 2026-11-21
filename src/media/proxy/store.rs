@@ -14,7 +14,7 @@ use crate::storage::valkey::Store;
 
 pub trait TokenStore: Clone + Send + Sync {
     /// Load and parse the payload, or `Ok(None)` when absent, expired, or
-    /// corrupt (corrupt parses as absent, matching the old TS parser).
+    /// corrupt (corrupt parses as absent).
     fn token_get(
         &self,
         token: &str,

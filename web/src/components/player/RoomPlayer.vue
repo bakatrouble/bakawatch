@@ -34,11 +34,11 @@ Playback corrections arrive imperatively // through applyActions.
             captions?: CaptionChoice[];
             streamId?: string | null;
             captionId?: string | null;
-            // MIME type for extensionless local sources; null keeps old behavior.
+            // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
             mimeType?: string | null;
             // Queue advance (SYNC-144/146): the current item's id when a next
             // item exists, else null. End-of-media emits `local-ended` instead
-            // of the seek+pause stop; Embed/Player omit it (legacy).
+            // of the seek+pause stop; Embed/Player omit it (no queue advance there).
             advanceOnEnded?: string | null;
             // Room slug attached to player.transition telemetry (SYNC-149).
             roomId?: string | null;

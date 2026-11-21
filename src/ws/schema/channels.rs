@@ -63,12 +63,6 @@ fn send_viewer_remint() {}
 fn send_local_media_webrtc_signal() {}
 
 /// @channel /api/ws
-/// @send WebrtcSignalLegacy: $WebrtcSignalLegacyMessage
-/// @openapi message WebrtcSignalLegacy
-/// name: webrtc:signal
-fn send_webrtc_signal() {}
-
-/// @channel /api/ws
 /// @send PlaybackPlay: $PlaybackPlayMessage
 /// @openapi message PlaybackPlay
 /// name: playback:play
@@ -241,12 +235,6 @@ fn send_participant_role_update() {}
 /// @openapi message RoomSnapshot
 /// name: room:snapshot
 fn receive_room_snapshot() {}
-
-/// @channel /api/ws
-/// @receive RoomState: $RoomStateMessage
-/// @openapi message RoomState
-/// name: room:state
-fn receive_room_state() {}
 
 /// @channel /api/ws
 /// @receive RoomControl: $RoomControlMessage

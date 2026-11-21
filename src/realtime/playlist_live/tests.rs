@@ -126,7 +126,7 @@ fn failed_resolve_sets_error_and_keeps_row() {
 
 /// Typed decode coverage for all eleven playlist commands: each valid
 /// envelope decodes, and each invalid shape fails the struct decode (the
-/// transport maps the failure to `invalid_payload`, like the old reads).
+/// transport maps the failure to `invalid_payload`).
 #[test]
 fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
     use crate::ws::schema::decode_playlist_command;

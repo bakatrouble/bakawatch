@@ -28,8 +28,6 @@ channels:
         $ref: "#/components/messages/ViewerRemint"
       LocalMediaSignal:
         $ref: "#/components/messages/LocalMediaSignal"
-      WebrtcSignalLegacy:
-        $ref: "#/components/messages/WebrtcSignalLegacy"
       PlaybackPlay:
         $ref: "#/components/messages/PlaybackPlay"
       PlaybackPause:
@@ -88,8 +86,6 @@ channels:
         $ref: "#/components/messages/ParticipantRoleUpdate"
       RoomSnapshot:
         $ref: "#/components/messages/RoomSnapshot"
-      RoomState:
-        $ref: "#/components/messages/RoomState"
       RoomControl:
         $ref: "#/components/messages/RoomControl"
       RoomDeleted:
@@ -165,12 +161,6 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaSignal"
-  send_webrtc_signal:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/WebrtcSignalLegacy"
   send_playback_play:
     action: send
     channel:
@@ -345,12 +335,6 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/RoomSnapshot"
-  receive_room_state:
-    action: receive
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomState"
   receive_room_control:
     action: receive
     channel:
@@ -607,10 +591,6 @@ components:
       name: room:snapshot
       payload:
         $ref: "#/components/schemas/RoomSnapshotMessage"
-    RoomState:
-      name: room:state
-      payload:
-        $ref: "#/components/schemas/RoomStateMessage"
     RoomYoutubeIframeSet:
       name: room:youtube-iframe:set
       payload:
@@ -635,10 +615,6 @@ components:
       name: viewer:remint
       payload:
         $ref: "#/components/schemas/ViewerRemintMessage"
-    WebrtcSignalLegacy:
-      name: webrtc:signal
-      payload:
-        $ref: "#/components/schemas/WebrtcSignalLegacyMessage"
   schemas:
     AbrPublishMessage:
       type: object
@@ -663,7 +639,8 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), like the earlier field reads
+            did.
         parentLocalMediaId:
           type: string
           description: Parent local media id the renditions belong to.
@@ -716,15 +693,6 @@ components:
           format: int64
           minimum: 0
           description: Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]).
-        size:
-          type:
-          - integer
-          - "null"
-          format: int64
-          minimum: 0
-          description: >-
-            Alias for `sizeBytes` the old client sends; `sizeBytes` wins when both are
-            present. Never serialized by the server (C2S only).
         name:
           type: string
           description: Display name.
@@ -984,7 +952,8 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), like the earlier field reads
+            did.
         localMediaId:
           type: string
           description: Provider's local media id.
@@ -999,16 +968,7 @@ components:
           - "null"
           format: int64
           minimum: 0
-          description: File size in bytes (`size` is accepted as an alias on the wire).
-        size:
-          type:
-          - integer
-          - "null"
-          format: int64
-          minimum: 0
-          description: >-
-            Alias for `sizeBytes` the old client sends; `sizeBytes` wins when both are
-            present. Never serialized by the server (C2S only).
+          description: File size in bytes.
         contentType:
           type:
           - string
@@ -1074,7 +1034,7 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), as the earlier field reads did.
         localMediaId:
           type: string
           description: Media the P2P session bootstraps.
@@ -1129,7 +1089,7 @@ components:
       - once
       - always
       default: "off"
-      description: "Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`."
+      description: "Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`."
     Participant:
       type: object
       properties:
@@ -1216,7 +1176,8 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), like the earlier field reads
+            did.
         paused:
           type:
           - boolean
@@ -1233,7 +1194,7 @@ components:
           - "null"
           description: >-
             Sender's playback error; `null`/`""` clears it. Absent means no change;
-            explicit `null` clears — the nesting tells them apart, like the old field patch did.
+            explicit `null` clears — the nesting tells them apart, like the earlier field patch did.
         currentTimeMs:
           type:
           - number
@@ -2714,27 +2675,6 @@ components:
         `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
 
         Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
-    RoomStateMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:state`.
-          const: room:state
-        roomId:
-          type: string
-          description: Room the snapshot belongs to.
-        payload:
-          $ref: "#/components/schemas/RoomSnapshotPayload"
-          description: Full room projection, same shape as `room:snapshot`.
-      required:
-      - type
-      - roomId
-      - payload
-      description: |-
-        Legacy alias of the snapshot with the same payload.
-
-        New code emits `room:snapshot`; kept because the old client accepted both names.
     RoomStructurePayload:
       type: object
       properties:
@@ -2837,7 +2777,8 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), like the earlier field reads
+            did.
         targetMs:
           type:
           - number
@@ -2845,8 +2786,8 @@ components:
           format: double
           description: >-
             Probe target in ms. Required when `active` is true; ignored when `active` is
-            false (any shape reads as absent there, like the old handler which never validated
-            the clearing path).
+            false (any shape reads as absent there, like the earlier handler which never
+            validated the clearing path).
         active:
           type: boolean
           description: "`true` sets the preview, `false` clears it. Required: a missing or wrongly typed flag nacks `invalid_payload`."
@@ -2974,8 +2915,8 @@ components:
           - "null"
           format: int64
           description: >-
-            ICE media index, 0–64. The wire name keeps the legacy `MLine` capitalization,
-            which is not standard camelCase.
+            ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is
+            not standard camelCase.
       required:
       - type
       description: "P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding."
@@ -3025,7 +2966,8 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), like the earlier field reads
+            did.
         itemId:
           type:
           - string
@@ -3037,7 +2979,7 @@ components:
           - "null"
           description: >-
             Rendition choice; `null` clears it. Absent means no change; explicit `null`
-            clears — the nesting tells them apart, like the old patch did.
+            clears — the nesting tells them apart, like the earlier patch did.
         textTrackId:
           type:
           - string
@@ -3074,52 +3016,11 @@ components:
           - "null"
           description: >-
             Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
+            value reads as absent (the room lookup ignores it), like the earlier field reads
+            did.
       required:
       - type
       description: |-
         Range-route capability rotation (L01).
 
         Answers `session:capabilities` + `viewerToken` on the sender's socket.
-    WebrtcSignalLegacyMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `webrtc:signal`.
-          const: webrtc:signal
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        localMediaId:
-          type: string
-          description: Media the P2P session bootstraps.
-        targetUserId:
-          type: string
-          description: Receiving participant (must be in the same room).
-        signal:
-          $ref: "#/components/schemas/SignalBody"
-          description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
-      required:
-      - type
-      - localMediaId
-      - targetUserId
-      - signal
-      description: |-
-        P2P WebRTC signal, legacy bare name (L02, C2S only).
-
-        Accepted like the canonical name; the S2C echo always uses the canonical `local-media:webrtc:signal` name.

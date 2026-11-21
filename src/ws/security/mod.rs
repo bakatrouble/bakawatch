@@ -40,7 +40,7 @@ use crate::ws::schema::c2s_room::{
 
 /// One decoded room-security command: the `ws::schema` struct for the wire
 /// message. The transport decodes the flat envelope through this enum, so a
-/// shape violation nacks `invalid_payload` exactly where the old field reads
+/// shape violation nacks `invalid_payload` exactly where the earlier field reads
 /// did.
 #[derive(Clone, Debug)]
 pub enum SecurityCommand {
@@ -199,7 +199,7 @@ pub async fn handle_room_security(
         return nack(out_tx, crate::realtime::gate::UNAUTHORIZED_CODE).await;
     }
     // Decode through the `ws::schema` structs: a shape violation nacks
-    // `invalid_payload`, like the old field reads did. The room lookup and
+    // `invalid_payload`, like the earlier field reads did. The room lookup and
     // the role check above still run first, so their codes keep precedence.
     let cmd = match decode_security_command(&envelope.msg_type, &envelope.wire_value()) {
         Ok(cmd) => cmd,

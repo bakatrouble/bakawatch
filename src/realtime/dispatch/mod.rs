@@ -2,7 +2,7 @@
 //!
 //! [`join`] validates `room:join` and builds its S2C events,
 //! [`snapshot`] projects the snapshot, [`s2c`] adds the remaining S2C
-//! constructors (`room:state` alias, `room:admission:changed`,
+//! constructors (`room:admission:changed`,
 //! `session:capabilities` with `viewerToken`, `room:deleted`), and [`router`]
 //! maps message types to handlers. This module adds the shared pieces: the
 //! `presence:batch` cadence helper, the `room:control` change rule, and the
@@ -13,7 +13,7 @@
 //! Valkey for the production transport; [`flow`] mirrors it on [`FakeStore`](flow::FakeStore)
 //! for tests.
 //!
-//! S2C events not yet emitted on a timer (later tickets): `room:state`
+//! S2C events not yet emitted on a timer (later tickets): `room:snapshot`
 //! structure ticks (~100 ms), `local-media:*` relay/P2P signaling,
 //! `playlist:*` preview/import results (T10–T12), and `room:deleted` emission
 //! itself (T25; the message constructor and the socket close live here).

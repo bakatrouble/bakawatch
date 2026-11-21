@@ -97,7 +97,7 @@ pub fn apply_sync_op(
         PlaylistCommand::Select(_) => {
             // The queue has no click-to-play (SYNC-144): the playing item
             // moves only through `playlist:advance`. The type stays
-            // registered so old clients get `selection_locked`, and the
+            // registered so senders get `selection_locked`, and the
             // Rust gate (here, both backends) enforces it, not the UI.
             Err(PlaylistCmdError::SelectLocked)
         }
@@ -145,7 +145,7 @@ pub fn apply_sync_op(
             Ok(SyncOutcome::Done)
         }
         PlaylistCommand::ItemDuration(msg) => {
-            // The old handler preferred `durationSeconds`, then the
+            // Preferred order: `durationSeconds`, then the
             // `durationMs`/`duration` aliases, with no unit conversion.
             let secs = msg
                 .duration_seconds

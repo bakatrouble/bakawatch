@@ -1,12 +1,11 @@
 //! Caption track list (N03, PLAN §2.5).
 //!
 //! Builds the playlist-item `textTracks[]` list from yt-dlp subtitle
-//! metadata, and owns the [`TextTrack`] wire shape. The shape matches the
-//! old `playlistTextTrackSchema` (`id`/`src`/`label`/`language`/`kind`/
-//! `type`/`isDefault`), except `type` carries the bare container format
-//! (`vtt`, `srt`) instead of the old `text/vtt` MIME.
+//! metadata, and owns the [`TextTrack`] wire shape
+//! (`id`/`src`/`label`/`language`/`kind`/`type`/`isDefault`): `type`
+//! carries the bare container format (`vtt`, `srt`).
 //!
-//! Rules (ported from the old `parse-dump.ts` + `caption-tracks.ts`):
+//! Rules:
 //!
 //! * one track per language; manual subtitles win over automatic captions,
 //!   and a VTT candidate replaces an already-picked non-VTT one;
@@ -27,7 +26,7 @@ use super::track_order::order_tracks;
 use serde::Serialize;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
-/// Label length cap, matching the old title sanitizer's 64-char slice.
+/// Label length cap: 64 chars.
 const MAX_LABEL_CHARS: usize = 64;
 
 /// Track kind: manual upload vs machine-generated caption.
@@ -59,8 +58,8 @@ pub struct TextTrack {
     pub track_type: String,
     /// True for the original-language track (else the first track).
     pub is_default: bool,
-    /// True while `src` is unminted. Skipped on the wire so the old
-    /// schema still validates.
+    /// True while `src` is unminted. Skipped on the wire (server-internal
+    /// mint flag, never sent to clients).
     #[serde(skip_serializing)]
     pub needs_mint: bool,
 }
@@ -279,7 +278,7 @@ mod tests {
 
     #[test]
     fn vtt_upgrades_non_vtt_pick_and_manual_wins_ties() {
-        // Ported rule (old parse-dump.ts): first pick per language wins,
+        // First pick per language wins, except a VTT candidate replaces a
         // except a VTT candidate replaces a non-VTT pick — even an
         // automatic VTT over a manual SRT (players handle VTT natively).
         // Same-format ties keep the manual track (visited first).

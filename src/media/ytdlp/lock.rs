@@ -1,8 +1,7 @@
 //! Single-flight extract lock for yt-dlp URLs (N02, PLAN §4).
 //!
 //! Before an extract, the winner takes `media:ytdlp:lock:{hash}` with
-//! `SET NX` and a TTL from [`lock_heartbeat_ttl_secs`] (a port of
-//! `derivedLockHeartbeatTtlSeconds`, old `policy.ts:45-48`). Losers poll the
+//! `SET NX` and a TTL from [`lock_heartbeat_ttl_secs`]. Losers poll the
 //! shared cache ([`LOCK_WAIT_POLL`]) for up to
 //! [`extract_failover_wait_ms`] (`2 * timeout + 15 s`) and proceed once the
 //! cache fills or the lock clears. The holder renews the TTL with a
@@ -22,12 +21,11 @@ use std::time::Duration;
 use super::heartbeat::HeartbeatGuard;
 use crate::storage::valkey::{Store, StoreError, keys};
 
-/// Poll interval while a waiter watches for the lock or cache to clear
-/// (old `extract-lock.ts` `WAIT_POLL_MS`).
+/// Poll interval while a waiter watches for the lock or cache to clear.
 pub const LOCK_WAIT_POLL: Duration = Duration::from_millis(150);
 
-/// Lua: renew the TTL only when `token` still owns the lock
-/// (old `lease-lua.ts` `RENEW_SCRIPT`). Shared by [`Store`] and the
+/// Lua: renew the TTL only when `token` still owns the lock. Shared by
+/// [`Store`] and the
 /// in-process `KevyStore` test backend.
 #[doc(hidden)]
 pub const RENEW_SCRIPT: &str = r#"
@@ -37,8 +35,8 @@ end
 return 0
 "#;
 
-/// Lua: delete the lock only when `token` still owns it
-/// (old `lease-lua.ts` `RELEASE_SCRIPT`). Shared by [`Store`] and the
+/// Lua: delete the lock only when `token` still owns it. Shared by
+/// [`Store`] and the
 /// in-process `KevyStore` test backend.
 #[doc(hidden)]
 pub const RELEASE_SCRIPT: &str = r#"
@@ -48,8 +46,7 @@ end
 return 0
 "#;
 
-/// Port of `derivedLockHeartbeatTtlSeconds` (old `policy.ts:45-48`):
-/// `ceil(timeout_ms / 2000) + 5`, clamped to 10–30 s.
+/// Heartbeat TTL: `ceil(timeout_ms / 2000) + 5`, clamped to 10–30 s.
 #[must_use]
 pub fn lock_heartbeat_ttl_secs(timeout_ms: u64) -> u64 {
     timeout_ms.div_ceil(2000).saturating_add(5).clamp(10, 30)
@@ -61,8 +58,7 @@ pub fn extract_failover_wait_ms(timeout_ms: u64) -> u64 {
     timeout_ms.saturating_mul(2).saturating_add(15_000)
 }
 
-/// Heartbeat tick: a third of the TTL, at least every second
-/// (old `extract-lock.ts`: `Math.max(1_000, ttl * 1000 / 3)`).
+/// Heartbeat tick: a third of the TTL, at least every second.
 #[must_use]
 pub fn heartbeat_interval(ttl_secs: u64) -> Duration {
     Duration::from_millis((ttl_secs.saturating_mul(1000) / 3).max(1_000))
@@ -280,7 +276,7 @@ mod tests {
                 "timeout_ms={timeout_ms}"
             );
         }
-        // Failover budget: 2 x timeout + 15 s (old `policy.ts`).
+        // Failover budget: 2 x timeout + 15 s.
         assert_eq!(extract_failover_wait_ms(30_000), 75_000);
         assert_eq!(extract_failover_wait_ms(0), 15_000);
         // Heartbeat tick: TTL/3, floored at 1 s.

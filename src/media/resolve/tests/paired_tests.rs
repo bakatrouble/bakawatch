@@ -67,8 +67,8 @@ fn master_pairs_each_rung_with_real_codecs() {
     let body = &paired.master_playlist;
     assert!(body.starts_with("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n"));
     assert!(body.contains("AUDIO=\"audio\""));
-    // The audio codec rides along per variant; the old literal `"audio"`
-    // codec string (plus its unbalanced quote) is gone.
+    // The audio codec rides along per variant; no bare `"audio"` codec
+    // entry (asserted absent below).
     assert!(body.contains("CODECS=\"avc1.640028,mp4a.40.2\""));
     assert!(!body.contains(",\"audio\""));
     assert_eq!(body.matches("#EXT-X-STREAM-INF").count(), 2);
@@ -96,9 +96,12 @@ fn master_omits_resolution_without_width() {
         ..with_width.clone()
     };
     assert!(
-        build_paired_master(&[with_width], std::slice::from_ref(&audio)).contains("RESOLUTION=1280x720")
+        build_paired_master(&[with_width], std::slice::from_ref(&audio))
+            .contains("RESOLUTION=1280x720")
     );
-    assert!(!build_paired_master(&[without_width], std::slice::from_ref(&audio)).contains("RESOLUTION"));
+    assert!(
+        !build_paired_master(&[without_width], std::slice::from_ref(&audio)).contains("RESOLUTION")
+    );
 }
 
 #[test]
@@ -118,8 +121,5 @@ fn rejects_unsuitable_tracks() {
     };
     assert!(pick_paired_hls(&[vp9, crate_audio_format("a")], 1080, None).is_none());
     assert!(pick_paired_hls(&[crate_video_format("v720", 720), opus], 1080, None).is_none());
-    assert!(
-        pick_paired_hls(&[quoted, crate_audio_format("a")], 1080, None).is_none()
-    );
+    assert!(pick_paired_hls(&[quoted, crate_audio_format("a")], 1080, None).is_none());
 }
-

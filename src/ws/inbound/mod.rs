@@ -131,7 +131,7 @@ impl InboundEnvelope {
     /// The flat wire object: the message type, the envelope meta, and the
     /// inline fields side by side. Handlers decode their `ws::schema` struct
     /// from this value so a shape violation nacks `invalid_payload` exactly
-    /// where the old field reads did.
+    /// where the earlier field reads did.
     #[must_use]
     pub fn wire_value(&self) -> Value {
         let mut map = serde_json::Map::with_capacity(self.fields.len() + 3);

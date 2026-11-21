@@ -15,7 +15,7 @@ use thiserror::Error;
 
 use crate::storage::valkey::{Store, StoreError, keys};
 
-/// Maximum slug length (PLAN §2.8: 1–128 chars, same bound as the old `roomId`).
+/// Maximum slug length (PLAN §2.8: 1–128 chars, same bound as `roomId`).
 pub const MAX_SLUG_LENGTH: usize = 128;
 /// Words per random slug (adverb–adjective–noun).
 pub const RANDOM_SLUG_WORDS: u8 = 3;

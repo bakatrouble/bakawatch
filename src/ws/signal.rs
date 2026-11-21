@@ -25,20 +25,18 @@ use crate::ws::schema::s2c_media::LocalMediaSignalReceiveMessage;
 
 /// Canonical C2S/S2C message name.
 pub const SIGNAL_MESSAGE_TYPE: &str = "local-media:webrtc:signal";
-/// Bare name old clients send; accepted like the rate-limit table does.
-pub const SIGNAL_MESSAGE_TYPE_LEGACY: &str = "webrtc:signal";
 /// `room:error` code when the target is not a participant of the room
 /// (including when the room itself is unknown).
 pub const TARGET_NOT_IN_ROOM_CODE: &str = "target_not_in_room";
-/// Bounds from the old contracts (`schemas.ts` webrtc signal schema).
+/// Bounds from the `schemas.ts` webrtc signal schema.
 pub const SDP_MAX_LEN: usize = 256 * 1024;
-/// Bounds from the old contracts (`schemas.ts` webrtc signal schema).
+/// Bounds from the `schemas.ts` webrtc signal schema.
 pub const CANDIDATE_MAX_LEN: usize = 8 * 1024;
-/// Bounds from the old contracts (`schemas.ts` webrtc signal schema).
+/// Bounds from the `schemas.ts` webrtc signal schema.
 pub const SDP_MID_MAX_LEN: usize = 64;
-/// Bounds from the old contracts (`schemas.ts` webrtc signal schema).
+/// Bounds from the `schemas.ts` webrtc signal schema.
 pub const SDP_MLINE_INDEX_MAX: i64 = 64;
-/// Identity bound shared with the old `userIdSchema` (1–128 chars).
+/// Identity bound shared with `userIdSchema` (1–128 chars).
 pub const USER_ID_MAX_LEN: usize = 128;
 /// Media id bound: non-empty, room for a uuid and schema growth.
 pub const LOCAL_MEDIA_ID_MAX_LEN: usize = 128;
@@ -94,15 +92,6 @@ fn bounded_str(raw: &str, max: usize) -> Option<String> {
 /// from the known fields only.
 pub fn parse_signal_message(
     msg: &crate::ws::schema::c2s_signal::LocalMediaSignalMessage,
-) -> Result<ParsedSignal, SignalError> {
-    parse_signal_fields(&msg.local_media_id, &msg.target_user_id, &msg.signal)
-}
-
-/// Validate the inline fields of a decoded legacy C2S signal message.
-/// Same shape as the canonical name; the S2C echo always uses the canonical
-/// `local-media:webrtc:signal` name.
-pub fn parse_legacy_signal_message(
-    msg: &crate::ws::schema::c2s_signal::WebrtcSignalLegacyMessage,
 ) -> Result<ParsedSignal, SignalError> {
     parse_signal_fields(&msg.local_media_id, &msg.target_user_id, &msg.signal)
 }
@@ -205,19 +194,11 @@ pub async fn handle_webrtc_signal(
     sock: &mut SocketState,
     envelope: &super::InboundEnvelope,
 ) -> bool {
-    use crate::ws::schema::c2s_signal::{LocalMediaSignalMessage, WebrtcSignalLegacyMessage};
+    use crate::ws::schema::c2s_signal::LocalMediaSignalMessage;
     let wire = envelope.wire_value();
-    // The bare legacy name carries the same fields; the S2C echo always
-    // uses the canonical name.
-    let parsed = if envelope.msg_type == SIGNAL_MESSAGE_TYPE_LEGACY {
-        serde_json::from_value::<WebrtcSignalLegacyMessage>(wire)
-            .map_err(|_| SignalError::InvalidPayload)
-            .and_then(|msg| parse_legacy_signal_message(&msg))
-    } else {
-        serde_json::from_value::<LocalMediaSignalMessage>(wire)
-            .map_err(|_| SignalError::InvalidPayload)
-            .and_then(|msg| parse_signal_message(&msg))
-    };
+    let parsed = serde_json::from_value::<LocalMediaSignalMessage>(wire)
+        .map_err(|_| SignalError::InvalidPayload)
+        .and_then(|msg| parse_signal_message(&msg));
     let Ok(parsed) = parsed else {
         return reply(out_tx, error_event("invalid_payload", None)).await;
     };

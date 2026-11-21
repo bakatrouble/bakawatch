@@ -18,9 +18,9 @@ use crate::ws::schema::s2c::PresenceEntry;
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
 pub const MAX_VIEWER_PREFERENCES: usize = 50;
-/// Client error text cap, mirroring the old `errorMessageSchema` (300 chars).
+/// Client error text cap (300 chars, mirrors `errorMessageSchema`).
 pub const MAX_ERROR_LEN: usize = 300;
-/// Preference/item id caps, mirroring the old `itemIdSchema` (1–128 chars).
+/// Preference/item id caps (1–128 chars, mirrors `itemIdSchema`).
 pub const MAX_ID_LEN: usize = 128;
 
 /// Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release.

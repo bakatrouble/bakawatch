@@ -22,8 +22,7 @@ pub fn rate_limit_kind_for(msg_type: &str) -> Option<WsMessageKind> {
         "seek:preview" => Some(WsMessageKind::SeekPreview),
         "playback:seek" => Some(WsMessageKind::PlaybackSeek),
         "participant:update" => Some(WsMessageKind::ParticipantUpdate),
-        // Old clients send the bare name; current contracts namespace it.
-        "webrtc:signal" | "local-media:webrtc:signal" => Some(WsMessageKind::WebrtcSignal),
+        "local-media:webrtc:signal" => Some(WsMessageKind::WebrtcSignal),
         "playlist:preview" => Some(WsMessageKind::PlaylistPreview),
         _ => None,
     }

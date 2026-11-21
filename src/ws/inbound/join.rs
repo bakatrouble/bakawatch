@@ -37,7 +37,7 @@ pub(super) async fn handle_room_delete(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // Decode through the C2S struct: a shape violation nacks
-    // `invalid_payload`, like the old `confirm` read did.
+    // `invalid_payload`, like the earlier `confirm` read did.
     let msg: RoomDeleteMessage = match decode_envelope(envelope) {
         Ok(msg) => msg,
         Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
@@ -88,7 +88,7 @@ pub(super) async fn handle_join(
     envelope: &InboundEnvelope,
 ) -> bool {
     let account = state.account_caller(session).await;
-    // Decode through the C2S struct. A shape violation follows the old
+    // Decode through the C2S struct. A shape violation follows the earlier
     // parse-failure path: the flow answers `room:join:rejected` /
     // `slug_invalid`, never `room:error` (only overlong display fields use
     // the `invalid_payload` path below).

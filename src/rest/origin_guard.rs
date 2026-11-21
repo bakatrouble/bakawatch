@@ -4,8 +4,8 @@
 //! malicious site can trigger an authenticated `POST`/`PUT`/`PATCH`/`DELETE`
 //! with the victim's session. The guard rejects such requests when the
 //! `Origin` header names a different origin than the configured public
-//! origin. `Origin` is absent on same-origin `GET` form posts only in old
-//! browsers; non-browser clients (curl, the admin CLI) send neither `Origin`
+//! origin. `Origin` is absent on same-origin `GET` form posts in browsers
+//! that omit it; non-browser clients (curl, the admin CLI) send neither `Origin`
 //! nor `Referer`, so requests with both headers absent are allowed.
 //!
 //! The expected origin comes from `PUBLIC_DOMAIN` with the same scheme rule

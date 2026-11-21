@@ -2,7 +2,7 @@
 //!
 //! C2S `playlist:add:local {localMediaId, name, mimeType, sizeBytes,
 //! durationSeconds?}` (owner or moderator only; the gate runs in the router
-//! first): validates the payload against the old `playlistAddLocalSchema`
+//! first): validates the payload against the `playlistAddLocalSchema`
 //! bounds, enforces `ROOM_PLAYLIST_LIMIT`, and inserts a `local_file` item
 //! with `playbackMode: relay` and `ingestStatus: resolving`. The item stays
 //! `resolving` until the provider publishes `local-media:ready` for that id,
@@ -105,7 +105,7 @@ pub fn sanitize_media_title(raw: &str) -> Option<String> {
 
 /// Validate a decoded C2S `playlist:add:local` message. Serde already
 /// enforced the JSON shapes; the bounds below (uuid id, sanitized name,
-/// trimmed MIME, size range, finite positive duration) match the old
+/// trimmed MIME, size range, finite positive duration) match the
 /// `playlistAddLocalSchema` reads. Any violation is `BadPayload`.
 pub fn parse_add_local(msg: &PlaylistAddLocalMessage) -> Result<ParsedAddLocal, PlaylistCmdError> {
     if !is_uuid(&msg.local_media_id) {

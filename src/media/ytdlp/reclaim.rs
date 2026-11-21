@@ -24,8 +24,7 @@ use crate::storage::valkey::keys;
 /// Item error reason recorded when a resolve is abandoned.
 pub const RESOLVE_ABANDONED: &str = "resolve_abandoned";
 
-/// Port of `derivedResolveReclaimIntervalMs` (old `policy.ts`):
-/// `max(5 s, lock_ttl * 500 ms)`.
+/// Reclaim interval: `max(5 s, lock_ttl * 500 ms)`.
 #[must_use]
 pub fn reclaim_interval_ms(timeout_ms: u64) -> u64 {
     lock_heartbeat_ttl_secs(timeout_ms)

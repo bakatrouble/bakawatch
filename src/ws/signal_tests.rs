@@ -104,39 +104,37 @@ fn event_echoes_sender_and_strips_unknown_fields() {
 }
 
 #[test]
-fn legacy_name_decodes_the_same_fields() {
-    use crate::ws::schema::c2s_signal::WebrtcSignalLegacyMessage;
-    let mut envelope = offer_envelope();
-    envelope.as_object_mut().expect("object").insert(
-        "type".to_owned(),
-        Value::String(SIGNAL_MESSAGE_TYPE_LEGACY.to_owned()),
-    );
-    let msg: WebrtcSignalLegacyMessage =
-        serde_json::from_value(envelope).expect("legacy envelope decodes");
-    let parsed = parse_legacy_signal_message(&msg).expect("valid legacy signal");
-    assert_eq!(parsed.signal_type, SignalType::Offer);
-    assert_eq!(parsed.target_user_id, "provider-1");
-    // The S2C echo always uses the canonical name.
-    let event = signal_event("room-1", "viewer-9", &parsed);
-    assert_eq!(event["type"], SIGNAL_MESSAGE_TYPE);
+fn guest_may_signal_any_session_kind() {
+    // Deviation from the T10 matrix: signaling is not room state.
+    assert_eq!(gate::op_class_for(SIGNAL_MESSAGE_TYPE), None);
+    for session in [
+        SessionKind::Room,
+        SessionKind::Player,
+        SessionKind::Control,
+        SessionKind::Embed,
+    ] {
+        assert!(
+            gate::authorize(session, Role::Guest, SIGNAL_MESSAGE_TYPE),
+            "{session:?} guest"
+        );
+    }
 }
 
 #[test]
-fn guest_may_signal_any_session_kind() {
-    // Deviation from the T10 matrix: signaling is not room state.
-    for name in [SIGNAL_MESSAGE_TYPE, SIGNAL_MESSAGE_TYPE_LEGACY] {
-        assert_eq!(gate::op_class_for(name), None, "{name} is never gated");
-        for session in [
-            SessionKind::Room,
-            SessionKind::Player,
-            SessionKind::Control,
-            SessionKind::Embed,
-        ] {
-            assert!(
-                gate::authorize(session, Role::Guest, name),
-                "{session:?} guest"
-            );
-        }
+fn blank_ids_are_invalid_payload() {
+    for (key, value) in [
+        ("localMediaId", "   ".to_owned()),
+        ("localMediaId", "x".repeat(LOCAL_MEDIA_ID_MAX_LEN + 1)),
+        ("targetUserId", String::new()),
+        ("targetUserId", "y".repeat(USER_ID_MAX_LEN + 1)),
+    ] {
+        let mut payload = offer_payload();
+        payload[key] = json!(value);
+        assert_eq!(
+            decode(&payload),
+            Err(SignalError::InvalidPayload),
+            "{key} is bounded and non-blank"
+        );
     }
 }
 

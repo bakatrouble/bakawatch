@@ -122,12 +122,22 @@ fn playlist_import_routes_for_mutators_without_bucket() {
 #[test]
 fn signal_routes_for_guests_and_buckets_after_its_burst() {
     use crate::ratelimit::ws::{WEBRTC_SIGNAL_BATCH, WEBRTC_SIGNAL_CELLS};
-    use crate::ws::signal::{SIGNAL_MESSAGE_TYPE, SIGNAL_MESSAGE_TYPE_LEGACY};
+    use crate::ws::signal::SIGNAL_MESSAGE_TYPE;
 
     let router = Router::new();
-    for name in [SIGNAL_MESSAGE_TYPE, SIGNAL_MESSAGE_TYPE_LEGACY] {
-        assert_eq!(router.handler_for(name), Some(HandlerId::Signal));
-    }
+    assert_eq!(
+        router.handler_for(SIGNAL_MESSAGE_TYPE),
+        Some(HandlerId::Signal)
+    );
+    // The bare legacy name no longer routes: it falls through to the
+    // `invalid_payload` reply below.
+    assert_eq!(router.handler_for("webrtc:signal"), None);
+    let RouteOutcome::Reply(rejected) =
+        router.route("webrtc:signal", None, SessionKind::Room, Role::Guest)
+    else {
+        panic!("bare webrtc:signal must reply, not dispatch");
+    };
+    assert_eq!(rejected[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
     // Guests pass the gate: signaling is not a mutation (L02).
     assert!(matches!(
         router.route(SIGNAL_MESSAGE_TYPE, None, SessionKind::Room, Role::Guest),

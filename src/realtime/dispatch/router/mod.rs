@@ -165,10 +165,6 @@ impl Router {
             crate::ws::signal::SIGNAL_MESSAGE_TYPE.to_owned(),
             HandlerId::Signal,
         );
-        handlers.insert(
-            crate::ws::signal::SIGNAL_MESSAGE_TYPE_LEGACY.to_owned(),
-            HandlerId::Signal,
-        );
         for msg_type in [
             "room:password:set",
             "room:password:clear",

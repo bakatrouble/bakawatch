@@ -222,7 +222,7 @@ player store. */
 
     // The resolved playback engine: the useHls prop (extension-based URLs)
     // plus extensionless proxy URLs whose probed Content-Type is an HLS
-    // manifest. The old player derived the same decision from the probe.
+    // manifest. The useHls prop now carries a decision the probe used to make.
     const isHlsMedia = ref(props.useHls);
 
     // Latest request wins: a slow HEAD for an old source never overwrites a newer one.

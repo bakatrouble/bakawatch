@@ -33,16 +33,14 @@ return 1
 #[doc(hidden)]
 pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
 
-/// Encode a reclaim-SET member (old `resolve-lease.ts`
-/// `encodePendingMember`): `roomId\titemId`.
+/// Encode a reclaim-SET member: `roomId\titemId`.
 #[must_use]
 pub fn encode_pending_member(room_id: &str, item_id: &str) -> String {
     format!("{room_id}\t{item_id}")
 }
 
-/// Decode a reclaim-SET member (old `resolve-lease.ts`
-/// `parsePendingMember`): `None` for malformed members, which the reclaim
-/// pass drops.
+/// Decode a reclaim-SET member: `None` for malformed members, which the
+/// reclaim pass drops.
 #[must_use]
 pub fn parse_pending_member(member: &str) -> Option<(String, String)> {
     let idx = member.find('\t')?;
@@ -164,9 +162,8 @@ where
     ) -> Result<Self, B::Error> {
         let token = fresh_lock_token();
         let lease_key = keys::ytdlp_resolve_lease(room_id, item_id);
-        // The reclaim index lives twice as long as one lease (old
-        // `resolve-lease.ts` `pendingSetTtlSeconds`); the lease key itself
-        // is the liveness signal.
+        // The reclaim index lives twice as long as one lease; the lease key
+        // itself is the liveness signal.
         backend
             .track_pending(
                 &encode_pending_member(room_id, item_id),

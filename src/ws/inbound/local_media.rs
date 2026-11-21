@@ -52,7 +52,7 @@ pub(super) async fn handle_local_chunk(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // Decode through the C2S struct: a shape violation nacks
-    // `invalid_payload`, like the old field reads did.
+    // `invalid_payload`, like the earlier field reads did.
     let msg: crate::ws::schema::c2s_media::LocalMediaChunkMessage = match decode_envelope(envelope)
     {
         Ok(msg) => msg,
@@ -101,7 +101,7 @@ pub(super) async fn handle_local_ready(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // Decode through the C2S struct: a shape violation nacks
-    // `invalid_payload`, like the old field reads did.
+    // `invalid_payload`, like the earlier field reads did.
     let msg: crate::ws::schema::c2s_media::LocalMediaReadyMessage = match decode_envelope(envelope)
     {
         Ok(msg) => msg,
@@ -132,9 +132,8 @@ pub(super) async fn handle_local_ready(
         room_id: room.clone(),
         owner_user_id: owner.clone(),
         name: msg.name.unwrap_or_default(),
-        // The old handler preferred the `size` alias over `sizeBytes`; the
-        // struct keeps both so the preference stays byte-identical.
-        size_bytes: msg.size_alias.or(msg.size_bytes),
+        // `sizeBytes` carries the file size; no wire alias remains.
+        size_bytes: msg.size_bytes,
         content_type: msg.content_type,
         ready: true,
         abr: None,

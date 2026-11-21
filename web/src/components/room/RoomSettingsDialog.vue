@@ -1,5 +1,5 @@
 // Room settings dialog: opens the owner-only RoomSettings panel from // the top bar Settings
-button. Rendered only for the owner (the room page // gates it with v-if), like the old inline
+button. Rendered only for the owner (the room page // gates it with v-if), like the previous inline
 section did.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';

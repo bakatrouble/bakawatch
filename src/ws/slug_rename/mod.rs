@@ -125,7 +125,7 @@ pub async fn handle_room_slug_set(
     };
     let user_id = user_id.clone();
     // Decode through the C2S struct: a missing, blank, or wrongly typed
-    // `slug` nacks `invalid_payload`, like the old field read did.
+    // `slug` nacks `invalid_payload`, like the earlier field read did.
     let msg: RoomSlugSetMessage = match decode_envelope(envelope) {
         Ok(msg) => msg,
         Err(_) => return nack(out_tx, "invalid_payload").await,

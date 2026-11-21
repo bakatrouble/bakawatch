@@ -18,7 +18,7 @@ pub(crate) struct MediaCheckRequest {
 /// Bounds the buffer the handler parses and echoes back.
 pub const MEDIA_CHECK_URL_MAX_BYTES: usize = 2048;
 
-/// Success body: camelCase renames produce the legacy field names.
+/// Success body: camelCase renames produce the established `check` field names.
 /// @openapi
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,7 +34,7 @@ pub(crate) struct CheckSuccess {
     pub(crate) message: &'static str,
 }
 
-/// Failure body: camelCase renames produce the legacy field names.
+/// Failure body: camelCase renames produce the established `check` field names.
 /// @openapi
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

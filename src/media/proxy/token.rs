@@ -19,9 +19,7 @@ use thiserror::Error;
 /// Random bytes per proxy token (PLAN §3: `rand 0.10.4` + `base64 0.23.1`).
 pub const PROXY_TOKEN_BYTES: usize = 32;
 
-/// Payload stored at `media:proxy:{token}`. Mirrors the old
-/// `ProxyTokenPayload` (`proxy-token.ts`), minus `createdAt` (kept here as
-/// `created_at_ms` for audit parity).
+/// Payload stored at `media:proxy:{token}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProxyPayload {
     /// Upstream URL. For a synthetic playlist token this is an anchor URL
@@ -36,8 +34,8 @@ pub struct ProxyPayload {
     /// Upstream `User-Agent`; defaults to [`crate::media::proxy::DEFAULT_FETCH_UA`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_agent: Option<String>,
-    /// Room that owns this token. `None` means room-independent (old app:
-    /// `roomStillExists` passes when `roomId` is undefined).
+    /// Room that owns this token. `None` means room-independent (no room
+    /// check applies).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room_id: Option<String>,
     /// Playlist item this token was minted for, when known.
@@ -153,7 +151,7 @@ mod tests {
         let json = serde_json::to_string(&payload).expect("serializes");
         let back: ProxyPayload = serde_json::from_str(&json).expect("parses");
         assert_eq!(back, payload);
-        // Corrupt payloads parse as absent (old-TS parity: 404, not 500).
+        // Corrupt payloads parse as absent (404, not 500).
         assert!(serde_json::from_str::<ProxyPayload>("{oops").is_err());
     }
 }

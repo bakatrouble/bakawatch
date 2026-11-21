@@ -52,7 +52,7 @@ export async function checkMedia(input: MediaCheckRequest): Promise<MediaCheckRe
     }
     const problem = problemFrom(result.response, result.error);
     if (result.response.status === 400) {
-        // Not a URL at all: surface as unplayable, mirroring the old mock.
+        // Not a URL at all: surface as unplayable, mirroring the mock client's invalid-url mapping.
         const url = input.url.trim();
         return {
             playable: false,

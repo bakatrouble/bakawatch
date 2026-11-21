@@ -2,7 +2,7 @@
 //!
 //! YouTube serves separate single-track HLS playlists (no muxed master), so
 //! one H.264 video rung per height is paired with every AAC audio rendition
-//! in a generated master (mirrors the old `hls-pairing.ts`). The default
+//! in a generated master. The default
 //! (original-language, else first) rendition is the `DEFAULT=YES` alternate;
 //! the player switches the rest per-viewer via hls.js, so room playback
 //! state never changes. Parsing uses `m3u8-rs`; nothing here is handrolled.

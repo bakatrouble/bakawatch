@@ -1,6 +1,6 @@
 // Real HTTP client for the backend routes that exist (PLAN §2.2).
-// Split by area; this barrel re-exports every name the old http.ts
-// exported so nothing outside this folder changes.
+// Split by area; this barrel re-exports every name the original http.ts
+// module exported so nothing outside this folder changes.
 
 export type {
     DeleteAccountInput,

@@ -1,5 +1,5 @@
-// Client estimate of server wall time, blended from true send-time wall
-// stamps (presence:batch serverTimeMs, session:clock). New stamps move a
+// Client estimate of server wall time, blended from session:clock wall
+// stamps (serverNowMs). New stamps move a
 // running offset with an exponential average; lone wild samples are
 // ignored so one bad stamp cannot yank the estimate.
 import { playerLog } from './playerLog';

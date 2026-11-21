@@ -168,7 +168,7 @@ fn wrong_password_rejected_and_snapshot_hides_secrets() {
     let with_token = handle_join_fake(
         &mut store,
         &json!({"roomId": "locked", "userId": "anon-9", "userSecret": "s9",
-                    "joinPassword": "s3cret-pw", "controlToken": "legacy"}),
+                    "joinPassword": "s3cret-pw", "controlToken": "dropped"}),
         None,
         &config,
         4000,

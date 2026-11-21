@@ -44,7 +44,7 @@ pub(super) async fn handle_playlist(
     let now = now_ms();
     let serve = state.serve_config();
     // Decode through the `ws::schema` structs: a shape violation nacks
-    // `invalid_payload` through the op error, like the old reads did.
+    // `invalid_payload` through the op error, like the earlier reads did.
     let wire = envelope.wire_value();
     let cmd = match decode_playlist_command(&envelope.msg_type, &wire) {
         Ok(cmd) => cmd,
@@ -63,7 +63,7 @@ pub(super) async fn handle_playlist(
     // duration, or the mutation permission when the duration is unknown)
     // and nacks with the same `unauthorized` code. Unknown reasons never
     // reach the gate: the struct decode above already rejected them with
-    // `invalid_payload`, like the old op check did. This check sits before
+    // `invalid_payload`, like the earlier op check did. This check sits before
     // both backends: the single choke point.
     if let PlaylistCommand::Advance(msg) = &cmd
         && !authorize_advance(sock.role, msg.reason.as_str())
@@ -214,7 +214,7 @@ pub(super) async fn handle_playlist_preview(
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
     // Decode through the C2S struct: a shape violation nacks
-    // `invalid_payload`, like the old `url` read did (missing or
+    // `invalid_payload`, like the earlier `url` read did (missing or
     // non-string urls fell through to the same code).
     let msg: crate::ws::schema::c2s_playlist_ingest::PlaylistPreviewMessage =
         match super::decode_envelope(envelope) {

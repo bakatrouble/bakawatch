@@ -69,7 +69,10 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
         }
         if msg == "participant:update" {
             // Presence is open to every joined member, guests included.
-            assert_eq!(router.route(msg, None, SessionKind::Room, Role::Guest), outcome);
+            assert_eq!(
+                router.route(msg, None, SessionKind::Room, Role::Guest),
+                outcome
+            );
             continue;
         }
         let RouteOutcome::Reply(events) = router.route(msg, None, SessionKind::Room, Role::Guest)

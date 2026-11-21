@@ -81,8 +81,8 @@
 
     function onRoomError(message: WireMessage): void {
         const detail = message.message;
-        const legacy = typeof detail === 'string' && detail !== '' ? detail : null;
-        wsError.value = parseRoomErrorText(message) ?? legacy ?? 'Room error.';
+        const detailText = typeof detail === 'string' && detail !== '' ? detail : null;
+        wsError.value = parseRoomErrorText(message) ?? detailText ?? 'Room error.';
     }
 
     const {

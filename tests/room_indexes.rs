@@ -49,7 +49,7 @@ impl FakeIndexedBackend {
         *self.scans.lock().unwrap()
     }
 
-    /// Old-listings SCAN loop, kept so tests prove it is never called.
+    /// Unindexed-listings SCAN loop; tests prove it is never called.
     fn scan_keys(&self, _pattern: &str) -> Vec<String> {
         *self.scans.lock().unwrap() += 1;
         Vec::new()

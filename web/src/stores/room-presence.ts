@@ -109,7 +109,7 @@ export function buildPresenceUsers(
     });
 }
 
-// One presence-batch line for the (legacy) text list: name plus state.
+// One presence-batch line for the text list: name plus state.
 export function presenceLine(entry: PresenceEntry, names: Map<string, string>): string {
     const name = names.get(entry.userId) ?? entry.userId;
     const error = entryError(entry);

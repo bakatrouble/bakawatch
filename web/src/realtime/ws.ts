@@ -45,7 +45,6 @@ const RECONNECT_MAX_MS = 10_000;
 // Runtime copy of the ServerMessage union's `type` members (a renamed wire type fails the build).
 const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'room:snapshot',
-    'room:state',
     'room:control',
     'room:deleted',
     'room:join:rejected',
@@ -261,7 +260,7 @@ export class RoomSocket {
                 this.bridge(client, type);
             }
         }
-        // No inbound binary frames in the room protocol; the old raw handler dropped them too.
+        // No inbound binary frames in the room protocol; drop them.
         client.onBinary(() => {});
         // A close while this socket is current (not one we closed on purpose) runs the backoff reconnect.
         client.onClose(() => {

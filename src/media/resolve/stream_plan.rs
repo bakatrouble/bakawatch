@@ -1,7 +1,6 @@
 //! `direct` vs `relay` plan (T19, PLAN §2.5).
 //!
-//! Mirrors the old `stream-plan.ts` + `requires-relay.ts`: native providers
-//! play direct without a probe; private/loopback hosts and SoundCloud-family
+//! Native providers play direct without a probe; private/loopback hosts and SoundCloud-family
 //! hosts always relay; otherwise the CORS probe decides.
 
 use crate::media::resolve::PlaybackMode;

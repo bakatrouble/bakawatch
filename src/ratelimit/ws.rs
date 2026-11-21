@@ -45,7 +45,7 @@ pub const PLAYLIST_PREVIEW_CELLS: u32 = 30;
 /// `playlist:preview` replenishment period: 60 s / 30.
 pub const PLAYLIST_PREVIEW_PERIOD: Duration = Duration::from_secs(2);
 /// Cells consumed per `webrtc:signal` message: clients batch up to 4 signals
-/// per message (old design), so one message costs 4 cells.
+/// per message, so one message costs 4 cells.
 pub const WEBRTC_SIGNAL_BATCH: u32 = 4;
 
 type RoomLimiter = RateLimiter<RoomUser, DashMapStateStore<RoomUser>, QuantaClock>;

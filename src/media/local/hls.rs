@@ -59,10 +59,6 @@ pub struct AbrVariant {
     /// Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,
-    /// Alias for `sizeBytes` the old client sends; `sizeBytes` wins when
-    /// both are present. Never serialized by the server (C2S only).
-    #[serde(default, skip_serializing_if = "Option::is_none", rename = "size")]
-    pub size_alias: Option<u64>,
     /// Display name.
     #[serde(default)]
     pub name: String,
@@ -129,7 +125,7 @@ pub fn parse_abr_publish(
 
 /// Validate one decoded rendition. Serde already enforced the JSON shapes;
 /// the bounds below (id trim/length, height/bandwidth ranges, label/name
-/// lengths, size range with the `size` alias) match the old field reads.
+/// lengths, `sizeBytes` range) are the publish contract.
 fn parse_variant(item: &AbrVariant) -> Result<AbrVariant, AbrPublishError> {
     let local_media_id = item.local_media_id.trim();
     if local_media_id.is_empty() || local_media_id.len() > 128 {
@@ -144,10 +140,8 @@ fn parse_variant(item: &AbrVariant) -> Result<AbrVariant, AbrPublishError> {
     if item.label.chars().count() > MAX_LABEL_CHARS {
         return Err(AbrPublishError("bad_label"));
     }
-    let size_bytes = item.size_bytes.or(item.size_alias);
-    let size_given = item.size_bytes.is_some() || item.size_alias.is_some();
-    let size_ok = matches!(size_bytes, Some(s) if (1..=MAX_VARIANT_BYTES).contains(&s));
-    if !size_ok && (size_bytes.is_some() || size_given) {
+    let size_ok = matches!(item.size_bytes, Some(s) if (1..=MAX_VARIANT_BYTES).contains(&s));
+    if !size_ok && item.size_bytes.is_some() {
         return Err(AbrPublishError("bad_size"));
     }
     if item.name.len() > 256 {
@@ -155,10 +149,7 @@ fn parse_variant(item: &AbrVariant) -> Result<AbrVariant, AbrPublishError> {
     }
     let mut variant = item.clone();
     variant.local_media_id = local_media_id.to_owned();
-    // The old reads preferred `sizeBytes` over the `size` alias.
-    variant.size_bytes = size_bytes;
-    variant.size_alias = None;
-    // The old reads trimmed the MIME and dropped empty values.
+    // Normalize the MIME: trim it, drop empty or over-128-char values.
     variant.mime_type = variant
         .mime_type
         .take()

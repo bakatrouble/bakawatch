@@ -82,7 +82,7 @@ export type AuthUser = {
 };
 
 /**
- * Failure body: camelCase renames produce the legacy field names.
+ * Failure body: camelCase renames produce the established `check` field names.
  */
 export type CheckFailure = {
     playable: boolean;
@@ -93,7 +93,7 @@ export type CheckFailure = {
 };
 
 /**
- * Success body: camelCase renames produce the legacy field names.
+ * Success body: camelCase renames produce the established `check` field names.
  */
 export type CheckSuccess = {
     playable: boolean;
@@ -262,7 +262,7 @@ export type MyRoomRow = {
      */
     hasPassword: boolean;
     /**
-     * Room permanence (SYNC-160): custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (old custom-slug records migrate to permanent).
+     * Room permanence (SYNC-160): custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (custom-slug rooms read as permanent via `is_permanent`).
      */
     permanent: boolean;
     /**

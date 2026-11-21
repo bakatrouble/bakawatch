@@ -91,7 +91,7 @@ pub fn parse_import_payload(message: &PlaylistImportMessage) -> Option<(String, 
     Some((preview_id.to_owned(), message.entry_ids.clone()))
 }
 
-/// Legacy `Value` entry point for the import payload, kept for the
+/// `Value` entry point for the import payload, for the
 /// transport path that still holds the raw envelope fields: decodes through
 /// [`PlaylistImportMessage`] first so unknown shapes nack `invalid_payload`
 /// exactly as before.

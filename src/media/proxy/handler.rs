@@ -29,8 +29,7 @@ use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::storage::valkey::Store;
 use crate::storage::valkey::conn::MEDIA_PROXY_TTL_SECS;
-/// Upstream statuses that usually mean signed CDN URLs died (old
-/// `isStaleUpstreamStatus`).
+/// Upstream statuses that usually mean signed CDN URLs died.
 fn is_stale_upstream_status(status: u16) -> bool {
     status == 401 || status == 403
 }
@@ -38,7 +37,7 @@ fn is_stale_upstream_status(status: u16) -> bool {
 /// Maximum redirect hops per proxy request (PLAN §2.2: 1 hop).
 const MAX_REDIRECT_HOPS: u8 = 1;
 
-/// Content type for directly served playlists (old `playlistResponse`).
+/// Content type for directly served playlists.
 const PLAYLIST_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-8";
 
 /// Room-existence check for proxy tokens. The production impl reads the
@@ -97,7 +96,7 @@ pub struct ProxyState<S, D, T, R, K, H> {
 }
 
 /// Serve one proxy request. `head_only` selects `HEAD` semantics (status +
-/// headers, no body, and no JSON error bodies — parity with the old app).
+/// headers, no body, and no JSON error bodies).
 #[allow(clippy::too_many_lines)]
 pub async fn serve_proxy<S, D, T, R, K, H>(
     state: &ProxyState<S, D, T, R, K, H>,
@@ -318,7 +317,7 @@ where
     body_response(status, headers, (!head_only).then_some(response.body))
 }
 
-/// RFC 9457 problem for `GET`, bare status for `HEAD` (old-app parity). The
+/// RFC 9457 problem for `GET`, bare status for `HEAD`. The
 /// message is the existing `error` value, unchanged.
 fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
     if head_only {

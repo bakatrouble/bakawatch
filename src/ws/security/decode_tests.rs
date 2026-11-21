@@ -1,6 +1,6 @@
 //! Typed decode tests for the six room-security commands: each valid
 //! envelope decodes, and each invalid shape nacks `invalid_payload` — the
-//! same code the old field reads produced.
+//! same code the earlier field reads produced.
 
 use serde_json::json;
 

@@ -2,8 +2,8 @@
 //!
 //! [`super::join`] builds `room:snapshot`, `session:capabilities`, and
 //! `room:control` for the join flow itself. This module adds the constructors
-//! the follow-up wiring needs: the `room:state` legacy alias, the
-//! `room:admission:changed` notice, the `session:capabilities` variant with
+//! the follow-up wiring needs: the `room:admission:changed` notice, the
+//! `session:capabilities` variant with
 //! an optional `viewerToken`, and `room:deleted`. Emission timing stays with
 //! the callers: admission changes and deletion are owned by their own
 //! tickets; the transport only forwards what it is given (and closes the
@@ -12,24 +12,11 @@
 use serde_json::Value;
 
 use super::super::state::{Role, RoomState};
-use crate::ws::schema::s2c::{PresenceEntry, RoomStateMessage, snapshot_payload};
+use crate::ws::schema::s2c::PresenceEntry;
 use crate::ws::schema::s2c_notices::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
     SessionCapabilitiesMessage, SessionCapabilitiesPayload,
 };
-
-/// `room:state`: legacy alias of the snapshot with the same payload.
-/// Kept because the old client accepted both names; new code emits the
-/// `room:snapshot` form and this alias only where a legacy surface needs it.
-#[must_use]
-pub fn state_event(state: &RoomState, youtube_iframe_default: bool) -> Value {
-    let message = RoomStateMessage {
-        msg_type: "room:state".to_owned(),
-        room_id: state.room_id.clone(),
-        payload: snapshot_payload(state, youtube_iframe_default),
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
-}
 
 /// `room:admission:changed`: emitted when the join password or the default
 /// role changes. Carries the public admission view only — never the
@@ -119,16 +106,6 @@ mod tests {
 
     fn sample_state() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 100)
-    }
-
-    #[test]
-    fn state_alias_matches_snapshot_payload() {
-        let state = sample_state();
-        let alias = state_event(&state, false);
-        let snapshot = super::super::snapshot::build_snapshot_value(&state, false);
-        assert_eq!(alias["type"], "room:state");
-        assert_eq!(alias["payload"], snapshot["payload"]);
-        assert_eq!(alias["roomId"], "room-1");
     }
 
     #[test]

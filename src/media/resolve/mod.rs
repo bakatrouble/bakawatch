@@ -183,7 +183,7 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub cors: &'a CorsProbe<T>,
 }
 
-/// Native iframe providers (parity with old `player-utils.ts`).
+/// Native iframe providers (embedded, never proxied).
 const NATIVE_HOSTS: &[&str] = &[
     "youtube.com",
     "youtu.be",
@@ -191,7 +191,7 @@ const NATIVE_HOSTS: &[&str] = &[
     "vimeo.com",
 ];
 
-/// Direct-play file extensions (parity with old `directMediaPattern`).
+/// Direct-play file extensions.
 const DIRECT_EXTS: &[&str] = &[
     "mp4", "webm", "m3u8", "mpd", "mp3", "ogg", "wav", "flac", "m4a", "aac", "weba", "m4v", "mov",
     "ogv",
@@ -222,7 +222,7 @@ fn can_play_natively(raw_url: &str) -> bool {
 }
 
 /// Progressive MPEG-TS top-level playback (not HLS segments). Browsers cannot
-/// play these (parity with old `jellyfin-emby-url.ts`).
+/// play these.
 fn is_unsupported_mpeg_ts(raw_url: &str) -> bool {
     let Ok(url) = url::Url::parse(raw_url) else {
         return false;
@@ -242,7 +242,7 @@ fn is_unsupported_mpeg_ts(raw_url: &str) -> bool {
     path.ends_with("/stream") && (container == "m2ts" || container == "ts" || container == "mpegts")
 }
 
-/// Heuristic Jellyfin/Emby playback path (parity with old `looksLike…`).
+/// Heuristic Jellyfin/Emby playback path.
 fn looks_like_jellyfin_emby(raw_url: &str) -> bool {
     let Ok(url) = url::Url::parse(raw_url) else {
         return false;

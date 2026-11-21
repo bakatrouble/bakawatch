@@ -70,8 +70,8 @@ fn a_scrub_then_release_is_one_entry() {
 
 #[test]
 fn non_boolean_in_progress_reads_as_absent() {
-    // The old handler only honored `inProgress: true`; any other shape
-    // behaved like an absent flag (a logged final seek). The typed decode
+    // Only `inProgress: true` counts as in-progress; any other shape
+    // behaves like an absent flag (a logged final seek). The typed decode
     // preserves that leniency.
     let mut state = create_room_state("room-s", "owner-1", OwnerKind::User, 1_000);
     run_seek(

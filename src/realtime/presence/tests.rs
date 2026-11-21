@@ -156,7 +156,7 @@ fn seek_preview_typed_decoding_rejects_bad_envelopes() {
     decode_seek(json!({"type": "seek:preview", "active": true, "targetMs": 5000.0}))
         .expect("set decodes");
     decode_seek(json!({"type": "seek:preview", "active": false})).expect("clear decodes");
-    // Clearing ignores a wrongly typed target, like the old handler.
+    // Clearing ignores a wrongly typed target.
     decode_seek(json!({"type": "seek:preview", "active": false, "targetMs": "soon"}))
         .expect("clearing ignores targetMs");
     // Every other invalid shape nacks `invalid_payload`.

@@ -72,8 +72,7 @@ where
 
 /// Mint a token whose body is served directly (paired-HLS master from T19).
 /// `anchor_url` is SSRF-gated and stored for the proxy's check; the body is
-/// never fetched. Always a fresh token with no by-url index (parity with old
-/// `createSyntheticPlaylistUrl`).
+/// never fetched. Always a fresh token with no by-url index.
 pub async fn mint_synthetic_playlist<S, D>(
     store: &S,
     dns: &D,

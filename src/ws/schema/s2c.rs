@@ -100,26 +100,6 @@ pub struct RoomSnapshotMessage {
     pub payload: RoomSnapshotPayload,
 }
 
-/// Legacy alias of the snapshot with the same payload.
-///
-/// New code emits `room:snapshot`; kept because the old client accepted both
-/// names.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "room:state"
-pub struct RoomStateMessage {
-    /// Message name, fixed to `room:state`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Room the snapshot belongs to.
-    pub room_id: String,
-    /// Full room projection, same shape as `room:snapshot`.
-    pub payload: RoomSnapshotPayload,
-}
-
 /// `room:control` payload from the join and ticker emitters.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

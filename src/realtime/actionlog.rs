@@ -57,8 +57,8 @@ pub fn append_with_limit(state: &mut RoomState, entry: ActionLogEntry, configure
 
 /// Detail/payload object for an ownership transfer: old id, new id, reason.
 ///
-/// Keys `previousOwnerId` / `newOwnerId` match the T05 entry so old and new
-/// readers agree; `reason` is the T13 addition.
+/// Keys `previousOwnerId` / `newOwnerId` match the T05 entry for cross-version
+/// agreement; `reason` is the T13 addition.
 #[must_use]
 pub fn transfer_payload(old_owner_id: &str, new_owner_id: &str, reason: TransferReason) -> Value {
     json!({

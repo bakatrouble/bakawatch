@@ -92,7 +92,7 @@ describe('describePlaylistRow', () => {
         expect(parsed?.author).toBe('Some Channel');
     });
 
-    it('reads a missing author as null so old items stay readable', () => {
+    it('reads a missing author as null so author-less items stay readable', () => {
         const parsed = parseSnapshotItem({
             id: 'item-1',
             name: 'Some Video',

@@ -4,7 +4,7 @@
 //! the flat envelope fields lives in the `parse_*` helpers; persistence and
 //! `room:control` fan-out stay with the WS transport. The gate rejects guests
 //! first; the `playback:seek` WS bucket (§2.7) runs in the router.
-//! Semantics mirror the old app: play/pause reanchor from the projected
+//! Semantics: play/pause reanchor from the projected
 //! playhead (client `currentTimeMs` is advisory, only logged), seeks clamp to
 //! the item duration when known, `serverNowMs` never moves backwards, and
 //! every success bumps `generation` + `structural_revision` and logs.
@@ -16,9 +16,9 @@ use super::playback_decode::PlaybackCommand;
 use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
 use crate::ws::schema::s2c::{RoomControlMessage, RoomControlPayload, RoomPlaybackPayload};
 
-/// Position cap (ms): one day, as in the old zod bounds. Larger is rejected.
+/// Position cap (ms): one day. Larger is rejected.
 pub const MAX_POSITION_MS: f64 = 86_400_000.0;
-/// `playback:rate` bounds from the old schema (0.25–3.0). Out-of-range is
+/// `playback:rate` bounds (0.25–3.0). Out-of-range is
 /// rejected, never clamped.
 pub const MIN_PLAYBACK_RATE: f64 = 0.25;
 /// `playback:rate` upper bound.
@@ -76,7 +76,7 @@ pub enum PlaybackError {
 }
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
-/// elapsed wall-clock × rate (old `resolveCurrentTimelineMs`), capped at the
+/// elapsed wall-clock × rate, capped at the
 /// current item's known duration so an unpaused room never runs past the end
 /// of the clip. Unknown durations (no `durationSeconds`/`durationMs` extra)
 /// behave as before.
@@ -95,12 +95,12 @@ pub(crate) fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     }
 }
 
-/// Monotonic server clock: never moves backwards (old `nextMonotonicMs`).
+/// Monotonic server clock: never moves backwards.
 fn next_server_now_ms(previous: i64, now_ms: i64) -> i64 {
     previous.saturating_add(1).max(now_ms)
 }
 
-/// Current item duration in ms when known: `durationSeconds` (old wire name)
+/// Current item duration in ms when known: `durationSeconds`
 /// or `durationMs` in the item extras. Non-positive/non-finite is unknown.
 /// `pub(crate)` so the advance op reuses the same duration source.
 pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
@@ -118,8 +118,8 @@ pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
     }
 }
 
-/// Every success bumps `generation` + `structural_revision` (old
-/// `bumpRoomRevisions`) and stamps `updated_at`.
+/// Every success bumps `generation` + `structural_revision`
+/// and stamps `updated_at`.
 fn bump(state: &mut RoomState, now_ms: i64) {
     state.generation = state.generation.saturating_add(1);
     state.structural_revision = state.structural_revision.saturating_add(1);
@@ -148,7 +148,7 @@ fn log(
 
 /// Shared play/pause body: reanchor from the projection, flip the flag,
 /// advance the clock, log. Client time is advisory only — trusting it caused
-/// cross-peer seek storms in the old app.
+/// cross-peer seek storms.
 fn set_paused(
     state: &mut RoomState,
     paused: bool,
@@ -259,7 +259,7 @@ pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, li
 }
 
 /// Shared loop body. Unchanged modes still bump but log nothing: there is no
-/// transition to record (mirrors the old handler returning true).
+/// transition to record.
 fn set_loop(
     state: &mut RoomState,
     video: bool,

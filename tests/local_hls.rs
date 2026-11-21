@@ -69,7 +69,6 @@ fn abr_info() -> AbrInfo {
                 label: "720p".to_owned(),
                 mime_type: Some("video/mp4".to_owned()),
                 size_bytes: Some(30_000_000),
-                size_alias: None,
                 name: "v720.mp4".to_owned(),
             },
             AbrVariant {
@@ -79,7 +78,6 @@ fn abr_info() -> AbrInfo {
                 label: "480p".to_owned(),
                 mime_type: Some("video/mp4".to_owned()),
                 size_bytes: Some(15_000_000),
-                size_alias: None,
                 name: "v480.mp4".to_owned(),
             },
         ],

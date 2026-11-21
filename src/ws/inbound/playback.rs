@@ -45,9 +45,9 @@ pub(super) async fn handle_playback(
     let limit = serve.room_action_log_limit;
     let youtube_iframe_default = serve.youtube_iframe_default;
     // Decode through the `ws::schema` struct: a shape violation nacks
-    // `invalid_payload`, like the old field reads did. The room lookup
+    // `invalid_payload`, like the earlier field reads did. The room lookup
     // still runs first in each branch below so `room_not_found` keeps its
-    // old precedence over `invalid_payload`.
+    // precedence over `invalid_payload`.
     let wire = envelope.wire_value();
     let msg_type = envelope.msg_type.clone();
     match state.backend() {
@@ -79,7 +79,7 @@ pub(super) async fn handle_playback(
         RoomBackend::Live(store) => {
             // Decode inside the mutation so the store load still runs
             // first: a missing room nacks `room_not_found` before the
-            // payload shape is judged, like the old field reads did.
+            // payload shape is judged, like the earlier field reads did.
             let updated = room_state_update(store, &room, |room_state| {
                 let cmd = decode_command(&msg_type, &wire).map_err(|_| "invalid_payload")?;
                 playback::apply_command(room_state, &cmd, &actor, now, limit);

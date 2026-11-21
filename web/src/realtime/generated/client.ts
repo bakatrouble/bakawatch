@@ -9,13 +9,13 @@ export type ParticipantUpdateMessage = { readonly type: "participant:update" } &
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
   roomId?: (string | null);
   /** Whether the sender's player is paused. */
   paused?: (boolean | null);
   /** Whether the sender's player is buffering. */
   loading?: (boolean | null);
-  /** Sender's playback error; `null`/`""` clears it. Absent means no change; explicit `null` clears — the nesting tells them apart, like the old field patch did. */
+  /** Sender's playback error; `null`/`""` clears it. Absent means no change; explicit `null` clears — the nesting tells them apart, like the earlier field patch did. */
   error?: (string | null);
   /** Sender's playhead in ms; finite and `>= 0`. */
   currentTimeMs?: (number | null);
@@ -28,9 +28,9 @@ export type SeekPreviewMessage = { readonly type: "seek:preview" } & {
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
   roomId?: (string | null);
-  /** Probe target in ms. Required when `active` is true; ignored when `active` is false (any shape reads as absent there, like the old handler which never validated the clearing path). */
+  /** Probe target in ms. Required when `active` is true; ignored when `active` is false (any shape reads as absent there, like the earlier handler which never validated the clearing path). */
   targetMs?: (number | null);
   /** `true` sets the preview, `false` clears it. Required: a missing or wrongly typed flag nacks `invalid_payload`. */
   active: boolean;
@@ -43,11 +43,11 @@ export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:prefe
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
   roomId?: (string | null);
   /** Playlist item the choice applies to; must exist in the playlist. */
   itemId?: (string | null);
-  /** Rendition choice; `null` clears it. Absent means no change; explicit `null` clears — the nesting tells them apart, like the old patch did. */
+  /** Rendition choice; `null` clears it. Absent means no change; explicit `null` clears — the nesting tells them apart, like the earlier patch did. */
   streamId?: (string | null);
   /** Caption-track choice (`null` disables captions explicitly). Absent means no change; explicit `null` clears. */
   textTrackId?: (string | null);
@@ -75,16 +75,14 @@ export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" 
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
   roomId?: (string | null);
   /** Provider's local media id. */
   localMediaId: string;
   /** Display name of the file. */
   name?: (string | null);
-  /** File size in bytes (`size` is accepted as an alias on the wire). */
+  /** File size in bytes. */
   sizeBytes?: (number | null);
-  /** Alias for `sizeBytes` the old client sends; `sizeBytes` wins when both are present. Never serialized by the server (C2S only). */
-  size?: (number | null);
   /** MIME type of the file. */
   contentType?: (string | null);
   /** `false` unmarks the provider; defaults to `true`. */
@@ -98,7 +96,7 @@ export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publ
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
   roomId?: (string | null);
   /** Parent local media id the renditions belong to. */
   parentLocalMediaId: string;
@@ -117,8 +115,6 @@ export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publ
     mimeType?: (string | null);
     /** Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]). */
     sizeBytes?: (number | null);
-    /** Alias for `sizeBytes` the old client sends; `sizeBytes` wins when both are present. Never serialized by the server (C2S only). */
-    size?: (number | null);
     /** Display name. */
     name?: string;
   })[];
@@ -131,7 +127,7 @@ export type ViewerRemintMessage = { readonly type: "viewer:remint" } & {
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
   roomId?: (string | null);
 };
 
@@ -142,7 +138,7 @@ export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
   requestId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
+  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), as the earlier field reads did. */
   roomId?: (string | null);
   /** Media the P2P session bootstraps. */
   localMediaId: string;
@@ -158,35 +154,7 @@ export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
     candidate?: (string | null);
     /** ICE media id, at most 64 chars. */
     sdpMid?: (string | null);
-    /** ICE media index, 0–64. The wire name keeps the legacy `MLine` capitalization, which is not standard camelCase. */
-    sdpMLineIndex?: (number | null);
-  };
-};
-
-export type WebrtcSignalMessage = { readonly type: "webrtc:signal" } & {
-  /** Message name, fixed to `webrtc:signal`. */
-  type: "webrtc:signal";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Media the P2P session bootstraps. */
-  localMediaId: string;
-  /** Receiving participant (must be in the same room). */
-  targetUserId: string;
-  /** P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding. */
-  signal: {
-    /** The four signal kinds (`schemas.ts`: offer | answer | ice | hangup). */
-    type: ("offer" | "answer" | "ice" | "hangup");
-    /** SDP blob, at most 256 KiB. */
-    sdp?: (string | null);
-    /** ICE candidate, at most 8 KiB. */
-    candidate?: (string | null);
-    /** ICE media id, at most 64 chars. */
-    sdpMid?: (string | null);
-    /** ICE media index, 0–64. The wire name keeps the legacy `MLine` capitalization, which is not standard camelCase. */
+    /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
     sdpMLineIndex?: (number | null);
   };
 };
@@ -254,7 +222,7 @@ export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } 
   sourceUserId?: (string | null);
   /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
   roomId?: (string | null);
-  /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
   mode: ("off" | "once" | "always");
 };
 
@@ -267,7 +235,7 @@ export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playli
   sourceUserId?: (string | null);
   /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
   roomId?: (string | null);
-  /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
   mode: ("off" | "once" | "always");
 };
 
@@ -633,107 +601,9 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       playbackRate: number;
       timelineAnchorMs: number;
       serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
       videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
-      playlistLoop: ("off" | "once" | "always");
-      /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
-      seekPreview?: ({
-        userId: string;
-        targetMs: number;
-        active: boolean;
-        updatedAt: number;
-      } | null);
-    };
-    /** Participants keyed by user id. */
-    participants: {
-      [key: string]: ({
-        paused?: boolean;
-        loading?: boolean;
-        error?: (string | null);
-        currentTimeMs?: number;
-        updatedAt?: number;
-        preferences?: {
-          [key: string]: {
-            streamId?: (string | null);
-            textTrackId?: (string | null);
-            updatedAt?: number;
-          };
-        };
-      });
-    };
-    /** Action log, newest first. */
-    actionLog: ({
-      at: number;
-      roomId: string;
-      actorUserId?: (string | null);
-      actorUsername?: (string | null);
-      action: string;
-      payload?: unknown;
-      error?: (string | null);
-    })[];
-    /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
-    roomSecurity: {
-      joinPasswordEnabled: boolean;
-      joinPasswordUpdatedAt?: (number | null);
-      admissionVersion: number;
-      /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
-      defaultJoinRole: ("owner" | "moderator" | "guest");
-    };
-    /** Effective YouTube IFrame value (room override over server default). */
-    youtubeIframe: boolean;
-    /** Per-room override, null when unset. */
-    youtubeIframeOverride?: (boolean | null);
-    /** Custom-slug rooms are permanent; random-slug rooms are swept. */
-    permanent: boolean;
-    /** Server clock (ms) of the room's last update. */
-    updatedAt: number;
-    /** Room generation. */
-    generation: number;
-    /** Structure revision that moved. */
-    structuralRevision: number;
-  };
-};
-
-export type RoomStateMessage = { readonly type: "room:state" } & {
-  /** Message name, fixed to `room:state`. */
-  type: "room:state";
-  /** Room the snapshot belongs to. */
-  roomId: string;
-  /**
-   * `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
-   * 
-   * Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
-   */
-  payload: {
-    /** Room the snapshot belongs to. */
-    roomId: string;
-    /** Persisted owner id. */
-    ownerId: string;
-    /** Display name, null when unset (falls back to the slug). */
-    displayName?: (string | null);
-    /** Playlist items in order. */
-    playlist: ({
-      id: string;
-      name?: string;
-      sourceKind?: string;
-      playbackMode?: string;
-      sourceUrl?: string;
-      playableUrl?: string;
-      ingestStatus?: string;
-      [key: string]: unknown;
-    })[];
-    /** Index of the current playlist item. */
-    currentIndex: number;
-    /** Playback anchor block of the room state. */
-    playback: {
-      paused: boolean;
-      playbackRate: number;
-      timelineAnchorMs: number;
-      serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
-      videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
       playlistLoop: ("off" | "once" | "always");
       /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
       seekPreview?: ({
@@ -810,9 +680,9 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
       playbackRate: number;
       timelineAnchorMs: number;
       serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
       videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
       playlistLoop: ("off" | "once" | "always");
       /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
       seekPreview?: ({
@@ -833,9 +703,9 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
       playbackRate: number;
       timelineAnchorMs: number;
       serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
       videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names match the old app: `off`/`once`/`always`. */
+      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
       playlistLoop: ("off" | "once" | "always");
       /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
       seekPreview?: ({
@@ -1070,15 +940,15 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
     candidate?: (string | null);
     /** ICE media id, at most 64 chars. */
     sdpMid?: (string | null);
-    /** ICE media index, 0–64. The wire name keeps the legacy `MLine` capitalization, which is not standard camelCase. */
+    /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
     sdpMLineIndex?: (number | null);
   };
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | WebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | PlaylistImportMessage | RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | RoomDisplayNameSetMessage | RoomSlugSetMessage | ParticipantRoleUpdateMessage;
+export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | PlaylistImportMessage | RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | RoomDisplayNameSetMessage | RoomSlugSetMessage | ParticipantRoleUpdateMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = RoomSnapshotMessage | RoomStateMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
+export type ServerMessage = RoomSnapshotMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

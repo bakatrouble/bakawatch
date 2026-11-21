@@ -39,8 +39,8 @@ pub use queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP, RequestIdDedupe};
 pub use room_cache::RoomCache;
 pub use rooms::{RoomRegistry, SocketId};
 pub use signal::{
-    SDP_MAX_LEN, SIGNAL_MESSAGE_TYPE, SIGNAL_MESSAGE_TYPE_LEGACY, TARGET_NOT_IN_ROOM_CODE,
-    handle_webrtc_signal, signal_event, target_in_room,
+    SDP_MAX_LEN, SIGNAL_MESSAGE_TYPE, TARGET_NOT_IN_ROOM_CODE, handle_webrtc_signal, signal_event,
+    target_in_room,
 };
 pub use transport::{
     CLOSE_DRAINING, CLOSE_HANDSHAKE_TIMEOUT, CLOSE_PONG_TIMEOUT, CLOSE_QUEUE_FULL, SocketConfig,

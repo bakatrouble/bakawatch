@@ -217,7 +217,7 @@ mod tests {
             "roomId": "room-1",
             "userId": "u1",
             "userSecret": "s1",
-            "controlToken": "legacy",
+            "controlToken": "dropped",
             "bogus": 1,
         }))
         .expect("parse");
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(valid.room_id.as_deref(), Some("room-1"));
         assert_eq!(valid.session_kind, SessionKind::Player);
         // Each invalid shape fails the struct decode; the transport maps
-        // the failure to the old `room:join:rejected` / `slug_invalid` path.
+        // the failure to the `room:join:rejected` / `slug_invalid` path.
         for bad in [
             json!({"type": "room:join", "userId": 42}),
             json!({"type": "room:join", "sessionKind": "bogus"}),
@@ -257,7 +257,8 @@ mod tests {
             );
         }
         // A wrongly typed room id reads as absent (the room lookup ignores
-        // it); the flow then rejects the join like the old strict parse did.
+        // it); the flow then rejects the join (a wrongly typed room id
+        // reads as absent).
         let lenient: RoomJoinMessage = serde_json::from_value(json!({
             "type": "room:join",
             "roomId": 42,

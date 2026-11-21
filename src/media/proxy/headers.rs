@@ -1,7 +1,6 @@
 //! Response headers for the media proxy (T20, PLAN §2.2).
 //!
-//! Header list mirrors the old `passthroughHeaders` / `playlistResponse`
-//! (`src/server/media/http/proxy.ts`): only this set is ever forwarded, so
+//! Header list: only this set is ever forwarded, so
 //! upstream `set-cookie` and friends never leak to browsers. Every proxied
 //! response carries `access-control-allow-origin: *` because `<track>`
 //! subtitle fetches are CORS-gated.
@@ -9,8 +8,7 @@
 use axum::http::{HeaderMap, HeaderValue};
 
 /// Default browser `User-Agent` stamped on upstream fetches when the token
-/// carries none. Same string as the old `MEDIA_FETCH_UA` so CDN/hotlink
-/// behavior stays consistent.
+/// carries none. This fixed string keeps CDN/hotlink behavior consistent.
 pub const DEFAULT_FETCH_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
 /// Upstream headers forwarded to the client (lowercase compare).
@@ -77,10 +75,9 @@ pub fn playlist_headers(content_type: &str) -> HeaderMap {
 }
 
 /// Heuristic before buffering a body: is this likely an HLS playlist?
-/// Port of the old `playlistTargetHint` (URL suffix, mpegurl content type,
-/// or opaque CDN octet-stream without a segment/media extension). The
-/// `#EXTM3U` body sniff from `shouldAttemptPlaylistRewrite` stays in T21
-/// with the rewrite itself.
+/// (URL suffix, mpegurl content type, or opaque CDN octet-stream without a
+/// segment/media extension). The `#EXTM3U` body sniff stays in T21 with the
+/// rewrite itself.
 #[must_use]
 pub fn hls_target_hint(target_url: &str, content_type: &str) -> bool {
     let ct = content_type.to_ascii_lowercase();
@@ -177,8 +174,8 @@ mod tests {
             "https://cdn.example/seg",
             "application/octet-stream"
         ));
-        // "octet-streamx" still contains "octet-stream": opaque, like the
-        // old `includes` check, so a bare segment name is a hint ...
+        // "octet-streamx" still contains "octet-stream": opaque (substring
+        // match), so a bare segment name is a hint ...
         assert!(hls_target_hint(
             "https://cdn.example/seg",
             "application/octet-streamx"

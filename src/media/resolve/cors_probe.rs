@@ -1,6 +1,6 @@
 //! CORS probe for upstream playback (T19, PLAN §2.5).
 //!
-//! Mirrors the old `cors-probe.ts`: a synthetic `Origin` request, HEAD+Range
+//! A synthetic `Origin` request, HEAD+Range first with a tiny GET-Range
 //! first with a tiny GET-Range fallback, requiring a real ACAO match (`*` or
 //! the exact probe origin). Transport goes through `upstream_buffered_client()`
 //! (buffered probe bodies take the 30 s total timeout on top of the 5 s
@@ -21,7 +21,7 @@ use crate::media::upstream::upstream_buffered_client;
 /// matching is deterministic.
 pub const PROBE_ORIGIN: &str = "https://playback.bakasync.local";
 
-/// Probe request budget per HTTP verb, matching the old 4 s timeout.
+/// Probe request budget per HTTP verb (4 s).
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 
 /// In-memory cache TTL for probe verdicts. Process-local only, never Valkey.

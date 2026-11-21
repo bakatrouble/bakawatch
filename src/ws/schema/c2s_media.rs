@@ -36,7 +36,7 @@ pub struct ParticipantUpdateMessage {
     pub source_user_id: Option<String>,
     /// Room id; falls back to the socket's joined room when absent. A
     /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
+    /// like the earlier field reads did.
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",
@@ -51,7 +51,7 @@ pub struct ParticipantUpdateMessage {
     pub loading: Option<bool>,
     /// Sender's playback error; `null`/`""` clears it. Absent means no
     /// change; explicit `null` clears — the nesting tells them apart, like
-    /// the old field patch did.
+    /// the earlier field patch did.
     #[serde(
         default,
         deserialize_with = "opt_opt_string",
@@ -87,7 +87,7 @@ pub struct SeekPreviewMessage {
     pub source_user_id: Option<String>,
     /// Room id; falls back to the socket's joined room when absent. A
     /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
+    /// like the earlier field reads did.
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",
@@ -95,7 +95,7 @@ pub struct SeekPreviewMessage {
     )]
     pub room_id: Option<String>,
     /// Probe target in ms. Required when `active` is true; ignored when
-    /// `active` is false (any shape reads as absent there, like the old
+    /// `active` is false (any shape reads as absent there, like the earlier
     /// handler which never validated the clearing path).
     #[serde(
         default,
@@ -133,7 +133,7 @@ pub struct ViewerMediaPreferencesMessage {
     pub source_user_id: Option<String>,
     /// Room id; falls back to the socket's joined room when absent. A
     /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
+    /// like the earlier field reads did.
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",
@@ -144,7 +144,7 @@ pub struct ViewerMediaPreferencesMessage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
     /// Rendition choice; `null` clears it. Absent means no change; explicit
-    /// `null` clears — the nesting tells them apart, like the old patch did.
+    /// `null` clears — the nesting tells them apart, like the earlier patch did.
     #[serde(
         default,
         deserialize_with = "opt_opt_string",
@@ -216,7 +216,7 @@ pub struct LocalMediaReadyMessage {
     pub source_user_id: Option<String>,
     /// Room id; falls back to the socket's joined room when absent. A
     /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
+    /// like the earlier field reads did.
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",
@@ -228,13 +228,9 @@ pub struct LocalMediaReadyMessage {
     /// Display name of the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// File size in bytes (`size` is accepted as an alias on the wire).
+    /// File size in bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,
-    /// Alias for `sizeBytes` the old client sends; `sizeBytes` wins when
-    /// both are present. Never serialized by the server (C2S only).
-    #[serde(default, skip_serializing_if = "Option::is_none", rename = "size")]
-    pub size_alias: Option<u64>,
     /// MIME type of the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_type: Option<String>,
@@ -265,7 +261,7 @@ pub struct AbrPublishMessage {
     pub source_user_id: Option<String>,
     /// Room id; falls back to the socket's joined room when absent. A
     /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
+    /// like the earlier field reads did.
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",
@@ -301,7 +297,7 @@ pub struct ViewerRemintMessage {
     pub source_user_id: Option<String>,
     /// Room id; falls back to the socket's joined room when absent. A
     /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
+    /// like the earlier field reads did.
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",

@@ -42,7 +42,7 @@ pub fn ensure_started(room_id: &str, state: WsState) {
             };
             if !baselined {
                 // Suppress the initial `room:control`: the baseline is the
-                // first cached state, like the old priming GET.
+                // first cached state, like the earlier priming GET.
                 last_revision = Some(cached.structural_revision);
                 baselined = true;
             }

@@ -247,7 +247,7 @@ pub enum ChunkParseError {
 /// bytes; the data form requires a trimmed media id and base64 `data`.
 pub fn parse_chunk_payload(msg: &LocalMediaChunkMessage) -> Result<ChunkOutcome, ChunkParseError> {
     // Whitespace-only ids are rejected, but a padded id keeps its raw form
-    // for the parked-request lookup, like the old field reads did.
+    // for the parked-request lookup.
     if msg.request_id.trim().is_empty() {
         return Err(ChunkParseError::BadPayload);
     }

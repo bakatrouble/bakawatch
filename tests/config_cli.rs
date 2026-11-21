@@ -98,7 +98,7 @@ fn no_room_creators_refuses_to_start() {
 #[test]
 fn admin_create_without_valkey_url_is_a_config_error() {
     // A06 implemented the command: a valid username with no store to talk
-    // to is a config error (exit 1), not the old placeholder (exit 2).
+    // to is a config error (exit 1), not the unimplemented-placeholder path (exit 2).
     let out = bin()
         .current_dir(std::env::temp_dir())
         .arg("admin")

@@ -85,7 +85,7 @@ export async function persistHandleBestEffort(
 }
 
 // All persisted handle records for one room (reload-restore flow). Records
-// whose handle is missing (old writes, evicted blobs) come back with a
+// whose handle is missing (earlier writes, evicted blobs) come back with a
 // null handle so the caller can show a notice instead of failing.
 export async function listPersistedHandles(roomId: string): Promise<PersistedHandleRecord[]> {
     const db = await openHandlesDb();
@@ -128,7 +128,7 @@ export async function listPersistedHandles(roomId: string): Promise<PersistedHan
 }
 
 // Read permission state without a user gesture; null when the handle has
-// no permission API (plain fallback or an old browser).
+// no permission API (plain fallback or a browser without the permission API).
 export async function queryHandlePermission(handle: FsFileHandle): Promise<PermissionState | null> {
     try {
         if (!handle.queryPermission) {
@@ -172,8 +172,8 @@ const EXTENSION_MIME: Record<string, string> = {
     aac: 'audio/aac',
 };
 
-// Port of the old resolvePlayableMimeType gate: File.type first, then the
-// extension. Null means "not a playable local file".
+// MIME-type gate: File.type first, then the extension. Null means
+// "not a playable local file".
 export function resolveShareableMimeType(file: File): string | null {
     const declared = file.type.trim().toLowerCase();
     if (declared.startsWith('video/') || declared.startsWith('audio/')) {
@@ -189,7 +189,7 @@ export interface ProbedMedia {
     height: number | null;
 }
 
-// Metadata probe (old probeVideoFile): hidden video element, metadata
+// Metadata probe: hidden video element, metadata
 // only. Height is null for audio files (videoHeight 0) or probe failures.
 export function probeLocalMedia(file: File): Promise<ProbedMedia> {
     return new Promise((resolve) => {
