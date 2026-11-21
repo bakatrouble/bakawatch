@@ -127,7 +127,7 @@ async fn hls_routes_answer_410_when_provider_offline() {
 
 // --- inbound publish gate ---
 
-fn envelope(value: Value) -> InboundEnvelope {
+fn envelope(value: Value) -> ClientMessage {
     serde_json::from_value(value).unwrap()
 }
 

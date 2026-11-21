@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::playback::{
     MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
 };
+use crate::ws::schema::ClientMessage;
 use crate::ws::schema::c2s_playback::{
     PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage, PlaybackPauseMessage,
     PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
@@ -65,9 +66,29 @@ fn check_rate(rate: f64) -> Result<f64, PlaybackError> {
     Ok(rate)
 }
 
+/// Range-check one decoded command's bounds. `Err` means nack
+/// `invalid_payload`.
+fn check_command(cmd: &PlaybackCommand) -> Result<(), PlaybackError> {
+    match cmd {
+        PlaybackCommand::Play(msg) => {
+            check_current_time_ms(msg.current_time_ms)?;
+        }
+        PlaybackCommand::Pause(msg) => {
+            check_current_time_ms(msg.current_time_ms)?;
+        }
+        PlaybackCommand::Seek(msg) => {
+            check_target_ms(msg.target_ms)?;
+        }
+        PlaybackCommand::Rate(msg) => {
+            check_rate(msg.playback_rate)?;
+        }
+        PlaybackCommand::LoopVideo(_) | PlaybackCommand::LoopPlaylist(_) => {}
+    }
+    Ok(())
+}
 /// Decode one playback command from the flat envelope value (the message
 /// type plus its fields, as the handlers see them). Serde validates the
-/// shape; the range checks above validate the bounds. `Err` means nack
+/// shape; [`check_command`] validates the bounds. `Err` means nack
 /// `invalid_payload`.
 pub fn decode_command(msg_type: &str, envelope: &Value) -> Result<PlaybackCommand, PlaybackError> {
     let op = PlaybackOp::from_message_type(msg_type).ok_or(PlaybackError::InvalidPayload)?;
@@ -92,20 +113,23 @@ pub fn decode_command(msg_type: &str, envelope: &Value) -> Result<PlaybackComman
             serde_json::from_value(envelope.clone()).map_err(invalid)?,
         ),
     };
-    match &cmd {
-        PlaybackCommand::Play(msg) => {
-            check_current_time_ms(msg.current_time_ms)?;
-        }
-        PlaybackCommand::Pause(msg) => {
-            check_current_time_ms(msg.current_time_ms)?;
-        }
-        PlaybackCommand::Seek(msg) => {
-            check_target_ms(msg.target_ms)?;
-        }
-        PlaybackCommand::Rate(msg) => {
-            check_rate(msg.playback_rate)?;
-        }
-        PlaybackCommand::LoopVideo(_) | PlaybackCommand::LoopPlaylist(_) => {}
-    }
+    check_command(&cmd)?;
+    Ok(cmd)
+}
+
+/// Build one playback command from its already-parsed typed message: no
+/// re-decode, just the range checks. `Err` means nack `invalid_payload`,
+/// like the old field reads did.
+pub fn command_from_message(msg: &ClientMessage) -> Result<PlaybackCommand, PlaybackError> {
+    let cmd = match msg {
+        ClientMessage::PlaybackPlay(inner) => PlaybackCommand::Play(inner.clone()),
+        ClientMessage::PlaybackPause(inner) => PlaybackCommand::Pause(inner.clone()),
+        ClientMessage::PlaybackSeek(inner) => PlaybackCommand::Seek(inner.clone()),
+        ClientMessage::PlaybackRate(inner) => PlaybackCommand::Rate(inner.clone()),
+        ClientMessage::PlaybackLoopVideo(inner) => PlaybackCommand::LoopVideo(inner.clone()),
+        ClientMessage::PlaybackLoopPlaylist(inner) => PlaybackCommand::LoopPlaylist(inner.clone()),
+        _ => return Err(PlaybackError::InvalidPayload),
+    };
+    check_command(&cmd)?;
     Ok(cmd)
 }

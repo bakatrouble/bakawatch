@@ -1,8 +1,7 @@
-use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, RoomBackend, WsState};
-use super::{InboundEnvelope, SocketState, send_values};
+use super::{SocketState, send_values};
 use crate::media::proxy::SystemDns;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::realtime::dispatch::router::error_event;
@@ -12,7 +11,11 @@ use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_live;
 use crate::realtime::playlist_preview;
 use crate::realtime::state::now_ms;
-use crate::ws::schema::c2s_playlist::{PlaylistCommand, decode_playlist_command};
+use crate::ws::schema::ClientMessage;
+use crate::ws::schema::c2s_playlist::PlaylistCommand;
+use crate::ws::schema::c2s_playlist_cmd::command_from_message;
+use crate::ws::schema::c2s_playlist_ingest::PlaylistPreviewMessage;
+use crate::ws::schema::s2c_notices::RoomErrorMessage;
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
@@ -25,15 +28,10 @@ pub(super) async fn handle_playlist(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    envelope: &InboundEnvelope,
+    msg: &ClientMessage,
 ) -> bool {
-    let room = envelope
-        .fields
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let room = msg
+        .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let Some(room) = room else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -42,10 +40,10 @@ pub(super) async fn handle_playlist(
     let actor_opt = (!actor.is_empty()).then_some(actor.as_str());
     let now = now_ms();
     let serve = state.serve_config();
-    // Decode through the `ws::schema` structs: a shape violation nacks
-    // `invalid_payload` through the op error, like the earlier reads did.
-    let wire = envelope.wire_value();
-    let cmd = match decode_playlist_command(&envelope.msg_type, &wire) {
+    // The message already parsed once at the transport; building the
+    // command from the typed variant keeps the `invalid_payload` nack where
+    // the old reads did.
+    let cmd = match command_from_message(msg) {
         Ok(cmd) => cmd,
         Err(_) => {
             return send_values(
@@ -87,7 +85,7 @@ pub(super) async fn handle_playlist(
             };
             match playlist_live::apply_sync_op(room_state, &cmd, &ctx, can_mutate) {
                 Ok(_) => {
-                    tracing::debug!(msg_type = %envelope.msg_type, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
+                    tracing::debug!(msg_type = %msg.message_type(), room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
                     state.fanout().publish(FanoutEvent::room(
                         &room,
                         build_snapshot_value(room_state, serve.youtube_iframe_default),
@@ -170,7 +168,10 @@ pub(super) async fn handle_playlist(
             }
             let mut direct = Vec::new();
             for event in final_events {
-                if event["type"].as_str() == Some("room:error") {
+                let is_error = serde_json::from_value::<RoomErrorMessage>(event.clone())
+                    .map(|msg| msg.msg_type == "room:error")
+                    .unwrap_or(false);
+                if is_error {
                     direct.push(event);
                 } else {
                     state.fanout().publish(FanoutEvent::room(&room, event));
@@ -196,27 +197,18 @@ pub(super) async fn handle_playlist_preview(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    envelope: &InboundEnvelope,
+    msg: &PlaylistPreviewMessage,
 ) -> bool {
-    let payload = envelope.payload();
-    let room = payload
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let room = msg
+        .envelope
+        .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let Some(room) = room else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
-    // Decode through the C2S struct: a shape violation nacks
-    // `invalid_payload`, like the earlier `url` read did (missing or
-    // non-string urls fell through to the same code).
-    let msg: crate::ws::schema::c2s_playlist_ingest::PlaylistPreviewMessage =
-        match super::decode_envelope(envelope) {
-            Ok(msg) => msg,
-            Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
-        };
+    // The message already parsed once at the transport; a shape violation
+    // nacks `invalid_payload` there, like the earlier `url` read did
+    // (missing or non-string urls fell through to the same code).
     let url = msg.url.clone();
     let serve = state.serve_config();
     let allow = playlist_live::allowlist(serve);

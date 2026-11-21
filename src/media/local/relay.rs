@@ -195,7 +195,8 @@ pub fn local_media_read_event(
     serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
-/// Same event with the owner filled in as the target.
+/// Same event with the owner filled in as the target, built through the
+/// typed S2C struct (no index writes into built JSON).
 #[must_use]
 pub fn local_media_read_event_for(
     room_id: &str,
@@ -205,9 +206,16 @@ pub fn local_media_read_event_for(
     start: u64,
     end: u64,
 ) -> Value {
-    let mut event = local_media_read_event(room_id, request_id, local_media_id, start, end);
-    event["targetUserId"] = Value::String(owner_user_id.to_owned());
-    event
+    let message = LocalMediaReadMessage {
+        msg_type: "local-media:read".to_owned(),
+        room_id: room_id.to_owned(),
+        request_id: request_id.to_owned(),
+        target_user_id: owner_user_id.to_owned(),
+        local_media_id: local_media_id.to_owned(),
+        start,
+        end,
+    };
+    serde_json::to_value(message).unwrap_or(Value::Null)
 }
 
 /// A parsed C2S `local-media:chunk` payload.

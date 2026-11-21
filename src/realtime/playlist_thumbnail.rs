@@ -77,7 +77,7 @@ pub fn thumbnail_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Opt
         source_url: item.source_url.clone(),
         key: thumbnail_key(&item.source_url),
         fetch_url: item.playable_url.clone(),
-        duration_secs: item.extra.get("durationSeconds").and_then(Value::as_f64),
+        duration_secs: item.duration_ms().map(|ms| ms as f64 / 1000.0),
     })
 }
 

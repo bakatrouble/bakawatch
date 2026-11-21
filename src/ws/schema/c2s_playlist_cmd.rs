@@ -8,6 +8,7 @@
 //! [`crate::realtime::playlist_local`], and
 //! [`crate::realtime::playlist_import`].
 
+use super::c2s::ClientMessage;
 use super::c2s_playlist::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
     PlaylistItemTitleMessage, PlaylistSelectMessage,
@@ -24,6 +25,22 @@ pub enum PlaylistCommand {
     ItemError(PlaylistItemErrorMessage),
     ItemDuration(PlaylistItemDurationMessage),
     ItemTitle(PlaylistItemTitleMessage),
+}
+
+/// Build one playlist command from its already-parsed typed message: no
+/// re-decode. `Err` is the wire-shaped decode failure the caller maps to
+/// `invalid_payload`.
+pub fn command_from_message(msg: &ClientMessage) -> Result<PlaylistCommand, serde_json::Error> {
+    match msg {
+        ClientMessage::PlaylistSelect(inner) => Ok(PlaylistCommand::Select(inner.clone())),
+        ClientMessage::PlaylistAdvance(inner) => Ok(PlaylistCommand::Advance(inner.clone())),
+        ClientMessage::PlaylistItemError(inner) => Ok(PlaylistCommand::ItemError(inner.clone())),
+        ClientMessage::PlaylistItemDuration(inner) => {
+            Ok(PlaylistCommand::ItemDuration(inner.clone()))
+        }
+        ClientMessage::PlaylistItemTitle(inner) => Ok(PlaylistCommand::ItemTitle(inner.clone())),
+        _ => Err(serde::de::Error::custom("not a playlist command")),
+    }
 }
 
 /// Decode one playlist command from the flat envelope value (the message

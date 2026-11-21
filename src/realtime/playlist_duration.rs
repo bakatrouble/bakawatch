@@ -65,12 +65,7 @@ pub fn duration_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Opti
     if item.ingest_status != "ready" || known_duration_secs(item).is_some() {
         return None;
     }
-    if item
-        .extra
-        .get("isLive")
-        .and_then(serde_json::Value::as_bool)
-        == Some(true)
-    {
+    if item.is_live() {
         return None;
     }
     if !is_fetchable_playable(&item.playable_url) {

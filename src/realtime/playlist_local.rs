@@ -15,7 +15,7 @@
 //! collapse whitespace, reject `javascript:`/`data:`, cap 256). Deviations:
 //! no NFC normalization and a bidi-focused format table (see below).
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::state::RoomState;
@@ -215,11 +215,7 @@ pub fn apply_local_ready(
         .find(|item| {
             item.source_kind == "local_file"
                 && item.ingest_status == "resolving"
-                && item
-                    .extra
-                    .get("localMediaId")
-                    .and_then(Value::as_str)
-                    .is_some_and(|id| id == local_media_id)
+                && item.local_media_id().is_some_and(|id| id == local_media_id)
         })
         .map(|item| item.id.clone());
     let Some(item_id) = found else {

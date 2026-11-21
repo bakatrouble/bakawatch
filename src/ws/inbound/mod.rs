@@ -1,10 +1,11 @@
-//! Inbound dispatch: flat envelope → router → room backend (T09).
+//! Inbound dispatch: typed message → handler → room backend (T09).
 //!
 //! The wire envelope is flat (`PLAN.md` §2.3):
-//! `{type, requestId?, sourceUserId?, …fields inline}`. Unknown fields ride
-//! along in [`InboundEnvelope::fields`] so the contract stays
-//! forward-compatible; a missing `type` rejects the frame. The field map is
-//! handed to the dispatch router as the message payload.
+//! `{type, requestId?, sourceUserId?, …fields inline}`. Inbound text frames
+//! parse once into the typed [`ClientMessage`] union (SYNC-192); a failed
+//! parse answers `invalid_payload` when a `type` is present (unknown or
+//! retired types land here too) and is ignored otherwise. Dispatch matches
+//! on the enum — no per-field peeks, no string-keyed router table.
 //!
 //! `room:join` resolves the account caller from the session (when the session
 //! layer is mounted), runs the backend join flow, sends snapshot +
@@ -17,19 +18,20 @@ mod playback;
 mod playlist;
 mod presence_media;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
-use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::{SocketId, WsState};
 use crate::ratelimit::keys::RoomUser;
 use crate::realtime::dispatch::join::SessionKind;
-use crate::realtime::dispatch::router::RouteOutcome;
+use crate::realtime::dispatch::router::{RouteOutcome, error_event};
 use crate::realtime::state::Role;
+use crate::ws::schema::ClientMessage;
+use crate::ws::schema::s2c_notices::RoomErrorMessage;
 
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;
@@ -97,81 +99,11 @@ impl SocketState {
     }
 }
 
-/// Inbound envelope shape (PLAN §2.3, flat). `fields` holds every message
-/// field inline and doubles as the dispatch payload.
-#[derive(Clone, Debug, Deserialize)]
-pub struct InboundEnvelope {
-    /// Message name, e.g. `room:join`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for dedupe.
-    #[serde(default, rename = "requestId")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, rename = "sourceUserId")]
-    pub source_user_id: Option<String>,
-    /// All remaining message fields, inline.
-    #[serde(flatten)]
-    pub fields: HashMap<String, Value>,
-}
-
-impl InboundEnvelope {
-    /// The inline fields as the dispatch payload object.
-    #[must_use]
-    pub fn payload(&self) -> Value {
-        Value::Object(
-            self.fields
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect(),
-        )
-    }
-
-    /// The flat wire object: the message type, the envelope meta, and the
-    /// inline fields side by side. Handlers decode their `ws::schema` struct
-    /// from this value so a shape violation nacks `invalid_payload` exactly
-    /// where the earlier field reads did.
-    #[must_use]
-    pub fn wire_value(&self) -> Value {
-        let mut map = serde_json::Map::with_capacity(self.fields.len() + 3);
-        map.insert("type".to_owned(), Value::String(self.msg_type.clone()));
-        if let Some(request_id) = &self.request_id {
-            map.insert("requestId".to_owned(), Value::String(request_id.clone()));
-        }
-        if let Some(source_user_id) = &self.source_user_id {
-            map.insert(
-                "sourceUserId".to_owned(),
-                Value::String(source_user_id.clone()),
-            );
-        }
-        for (key, value) in &self.fields {
-            map.insert(key.clone(), value.clone());
-        }
-        Value::Object(map)
-    }
-}
-
-/// Decode the flat envelope ([`InboundEnvelope::wire_value`]) through the
-/// message's `ws::schema` struct. `Err` is the wire-shaped decode failure;
-/// every handler maps it to the existing `invalid_payload` path.
-pub(crate) fn decode_envelope<T>(envelope: &InboundEnvelope) -> Result<T, serde_json::Error>
-where
-    T: serde::de::DeserializeOwned,
-{
-    serde_json::from_value(envelope.wire_value())
-}
-
-/// The sender's room slug: the payload's `roomId` when present (the join
-/// payload carries it before the socket has joined anything), else the
+/// The sender's room slug: the message envelope's `roomId` when present (the
+/// join message carries it before the socket has joined anything), else the
 /// socket's joined room. Every value here is a slug or a join attempt.
-pub(crate) fn room_for_envelope(sock: &SocketState, envelope: &InboundEnvelope) -> Option<String> {
-    envelope
-        .fields
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+pub(crate) fn room_for_message(sock: &SocketState, msg: &ClientMessage) -> Option<String> {
+    msg.room_slug()
         .or_else(|| sock.rooms.iter().next().cloned())
 }
 
@@ -190,7 +122,18 @@ async fn send_values(out_tx: &mpsc::Sender<axum::extract::ws::Message>, events: 
     true
 }
 
-/// Route one validated, de-duplicated envelope and answer on this socket.
+/// `room:error` code of a direct router reply, read through the typed S2C
+/// struct. Every `Reply` outcome is built by [`error_event`], so this decode
+/// always succeeds; anything else reports as a plain reply.
+fn reply_code(events: &[Value]) -> String {
+    events
+        .first()
+        .and_then(|event| serde_json::from_value::<RoomErrorMessage>(event.clone()).ok())
+        .map(|msg| msg.payload.code)
+        .unwrap_or_else(|| "reply".to_owned())
+}
+
+/// Route one validated, de-duplicated message and answer on this socket.
 ///
 /// Room-wide effects (`room:control`) are fanned out with the room id; the
 /// joining socket receives them through its own fan-out subscription.
@@ -201,13 +144,13 @@ pub async fn dispatch_inbound_envelope(
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
     session: &Option<tower_sessions::Session>,
-    envelope: InboundEnvelope,
+    msg: ClientMessage,
 ) -> bool {
-    // `room:delete` (T25) is handled here: the router (T09) has no handler
-    // for it and would nack `invalid_payload`. The gate already restricts it
-    // to owners.
-    if envelope.msg_type == "room:delete" {
-        return handle_room_delete(state, out_tx, sock, &envelope).await;
+    // `room:delete` (T25) is handled here: the router has no handler for it
+    // and would nack `invalid_payload`. The gate already restricts it to
+    // owners.
+    if let ClientMessage::RoomDelete(inner) = &msg {
+        return handle_room_delete(state, out_tx, sock, inner).await;
     }
     // L01 local-file relay: `local-media:chunk` completes a parked provider
     // read, `local-media:ready` publishes relay meta + provider presence,
@@ -215,29 +158,27 @@ pub async fn dispatch_inbound_envelope(
     // `local-media:abr:publish` (ABR record + snapshot fan-out + ready
     // reply). None has a router handler; all are mutation-gated here like
     // the router would.
-    if envelope.msg_type == "local-media:chunk" {
-        return handle_local_chunk(state, out_tx, sock, &envelope).await;
+    if let ClientMessage::LocalMediaChunk(inner) = &msg {
+        return handle_local_chunk(state, out_tx, sock, inner).await;
     }
-    if envelope.msg_type == "local-media:ready" {
-        return handle_local_ready(state, out_tx, sock, &envelope).await;
+    if let ClientMessage::LocalMediaReady(inner) = &msg {
+        return handle_local_ready(state, out_tx, sock, inner).await;
     }
-    if envelope.msg_type == "local-media:abr:publish" {
-        return handle_abr_publish(state, out_tx, sock, &envelope).await;
+    if let ClientMessage::LocalMediaAbrPublish(inner) = &msg {
+        return handle_abr_publish(state, out_tx, sock, inner).await;
     }
-    if envelope.msg_type == "viewer:remint" {
-        return handle_viewer_remint(state, out_tx, sock, &envelope).await;
+    if let ClientMessage::ViewerRemint(inner) = &msg {
+        return handle_viewer_remint(state, out_tx, sock, inner).await;
     }
-    let room = room_for_envelope(sock, &envelope);
+    let room = room_for_message(sock, &msg);
     let user = sock.user_id.clone().or_else(|| {
-        envelope
-            .source_user_id
-            .clone()
+        msg.source_user_id()
             .or_else(|| {
-                envelope
-                    .fields
-                    .get("userId")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
+                if let ClientMessage::RoomJoin(join) = &msg {
+                    join.user_id.clone()
+                } else {
+                    None
+                }
             })
             .filter(|u| !u.trim().is_empty())
     });
@@ -252,56 +193,81 @@ pub async fn dispatch_inbound_envelope(
     if let Some(room) = room.as_deref() {
         tracing::Span::current().record("room", room);
     }
-    let (ok, outcome) = match state.router().route(
-        &envelope.msg_type,
-        key.as_ref(),
-        sock.session_kind,
-        sock.role,
-    ) {
+    let msg_type = msg.message_type();
+    let (ok, outcome) = match state
+        .router()
+        .route(&msg, key.as_ref(), sock.session_kind, sock.role)
+    {
         RouteOutcome::Reply(events) => {
-            let code = events
-                .first()
-                .and_then(|event| event["payload"]["code"].as_str())
-                .unwrap_or("reply")
-                .to_owned();
+            let code = reply_code(&events);
             (send_values(out_tx, &events).await, code)
         }
-        RouteOutcome::Join => (
-            handle_join(state, out_tx, sock, session, &envelope).await,
-            "join".to_owned(),
-        ),
+        RouteOutcome::Join => {
+            let ClientMessage::RoomJoin(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                handle_join(state, out_tx, sock, session, inner).await,
+                "join".to_owned(),
+            )
+        }
         RouteOutcome::Playback(op) => (
-            handle_playback(state, out_tx, sock, &envelope, op).await,
+            handle_playback(state, out_tx, sock, &msg, op).await,
             "playback".to_owned(),
         ),
         RouteOutcome::Playlist => (
-            handle_playlist(state, out_tx, sock, &envelope).await,
+            handle_playlist(state, out_tx, sock, &msg).await,
             "playlist".to_owned(),
         ),
-        RouteOutcome::PlaylistPreview => (
-            handle_playlist_preview(state, out_tx, sock, &envelope).await,
-            "playlist_preview".to_owned(),
-        ),
-        RouteOutcome::Signal => (
-            super::signal::handle_webrtc_signal(state, out_tx, sock, &envelope).await,
-            "signal".to_owned(),
-        ),
-        RouteOutcome::ParticipantUpdate => (
-            handle_participant_update(state, out_tx, sock, &envelope).await,
-            "participant_update".to_owned(),
-        ),
-        RouteOutcome::SeekPreview => (
-            handle_seek_preview(state, out_tx, sock, &envelope).await,
-            "seek_preview".to_owned(),
-        ),
-        RouteOutcome::ViewerPreferences => (
-            handle_viewer_preferences(state, out_tx, sock, &envelope).await,
-            "viewer_preferences".to_owned(),
-        ),
+        RouteOutcome::PlaylistPreview => {
+            let ClientMessage::PlaylistPreview(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                handle_playlist_preview(state, out_tx, sock, inner).await,
+                "playlist_preview".to_owned(),
+            )
+        }
+        RouteOutcome::Signal => {
+            let ClientMessage::LocalMediaSignal(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                super::signal::handle_webrtc_signal(state, out_tx, sock, inner).await,
+                "signal".to_owned(),
+            )
+        }
+        RouteOutcome::ParticipantUpdate => {
+            let ClientMessage::ParticipantUpdate(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                handle_participant_update(state, out_tx, sock, inner).await,
+                "participant_update".to_owned(),
+            )
+        }
+        RouteOutcome::SeekPreview => {
+            let ClientMessage::SeekPreview(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                handle_seek_preview(state, out_tx, sock, inner).await,
+                "seek_preview".to_owned(),
+            )
+        }
+        RouteOutcome::ViewerPreferences => {
+            let ClientMessage::ViewerMediaPreferences(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                handle_viewer_preferences(state, out_tx, sock, inner).await,
+                "viewer_preferences".to_owned(),
+            )
+        }
     };
     tracing::Span::current().record("ws_outcome", &outcome);
     tracing::debug!(
-        msg_type = %envelope.msg_type,
+        msg_type = %msg_type,
         outcome = %outcome,
         elapsed_ms = started.elapsed().as_millis(),
         room = ?room.as_deref().map(|id| crate::telemetry::redact("roomId", id)),
@@ -315,31 +281,52 @@ pub async fn dispatch_inbound_envelope(
 mod tests {
     use super::*;
 
-    #[test]
-    fn envelope_parses_flat_fields() {
-        let envelope: InboundEnvelope = serde_json::from_str(
-            r#"{"type":"room:join","requestId":"r1","sourceUserId":"u1","roomId":"room-9","username":"alice"}"#,
-        )
-        .unwrap();
-        assert_eq!(envelope.msg_type, "room:join");
-        assert_eq!(envelope.request_id.as_deref(), Some("r1"));
-        assert_eq!(envelope.source_user_id.as_deref(), Some("u1"));
-        let payload = envelope.payload();
-        assert_eq!(payload["roomId"], "room-9");
-        assert_eq!(payload["username"], "alice");
-        assert!(payload.get("requestId").is_none(), "meta is not a field");
+    fn typed(value: Value) -> ClientMessage {
+        serde_json::from_value(value).expect("valid client message")
     }
 
     #[test]
-    fn envelope_allows_minimal_shape() {
-        let envelope: InboundEnvelope = serde_json::from_str(r#"{"type":"x"}"#).unwrap();
-        assert_eq!(envelope.msg_type, "x");
-        assert!(envelope.request_id.is_none());
-        assert_eq!(envelope.payload(), serde_json::json!({}));
+    fn typed_message_parses_flat_fields() {
+        let msg = typed(serde_json::json!({
+            "type": "room:join",
+            "requestId": "r1",
+            "sourceUserId": "u1",
+            "roomId": "room-9",
+            "username": "alice",
+        }));
+        let ClientMessage::RoomJoin(join) = &msg else {
+            panic!("room:join must parse to its variant");
+        };
+        assert_eq!(msg.message_type(), "room:join");
+        assert_eq!(msg.request_id(), Some("r1"));
+        assert_eq!(msg.source_user_id().as_deref(), Some("u1"));
+        assert_eq!(msg.room_slug().as_deref(), Some("room-9"));
+        assert_eq!(join.username.as_deref(), Some("alice"));
+        assert_eq!(join.envelope.request_id.as_deref(), Some("r1"));
     }
 
     #[test]
-    fn envelope_rejects_missing_type() {
-        assert!(serde_json::from_str::<InboundEnvelope>(r#"{"requestId":"r1"}"#).is_err());
+    fn typed_message_allows_minimal_shape() {
+        let msg = typed(serde_json::json!({"type": "participant:update"}));
+        assert_eq!(msg.message_type(), "participant:update");
+        assert!(msg.request_id().is_none());
+        assert!(msg.room_slug().is_none());
+    }
+
+    #[test]
+    fn typed_message_rejects_missing_type() {
+        assert!(
+            serde_json::from_value::<ClientMessage>(serde_json::json!({"requestId": "r1"}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn typed_message_rejects_unknown_type() {
+        // Unknown types keep today's `invalid_payload` reply: the parse
+        // fails and the transport nacks without routing.
+        assert!(serde_json::from_value::<ClientMessage>(serde_json::json!({"type": "x"})).is_err());
+        let reply = error_event("invalid_payload", None);
+        assert_eq!(reply_code(&[reply]), "invalid_payload");
     }
 }

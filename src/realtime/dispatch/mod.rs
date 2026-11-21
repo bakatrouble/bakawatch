@@ -32,7 +32,6 @@ pub use join::{
 };
 pub use router::{
     HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event,
-    rate_limit_kind_for,
 };
 pub use snapshot::build_snapshot_value;
 
