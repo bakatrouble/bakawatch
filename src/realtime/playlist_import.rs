@@ -34,7 +34,8 @@ use super::playlist_preview::{PreviewRecord, canonical_video_url};
 use super::state::RoomState;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
-use crate::ws::schema::s2c_media::{AddedItemView, EntryIssueView, ImportResultMessage};
+use crate::ws::schema::ServerMessage;
+use crate::ws::schema::s2c_media::{AddedItemView, EntryIssueView};
 
 /// C2S message type handled here (§2.3).
 pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";
@@ -146,9 +147,8 @@ pub fn invalid_payload_event() -> Value {
 /// `playlist:import:result` event for one import run.
 #[must_use]
 pub fn import_result_event(outcome: &ImportOutcome) -> Value {
-    let message = ImportResultMessage {
-        msg_type: IMPORT_RESULT_TYPE.to_owned(),
-        added: outcome
+    ServerMessage::import_result(
+        outcome
             .added
             .iter()
             .map(|item| AddedItemView {
@@ -156,7 +156,7 @@ pub fn import_result_event(outcome: &ImportOutcome) -> Value {
                 item_id: item.item_id.clone(),
             })
             .collect(),
-        skipped: outcome
+        outcome
             .skipped
             .iter()
             .map(|issue| EntryIssueView {
@@ -164,7 +164,7 @@ pub fn import_result_event(outcome: &ImportOutcome) -> Value {
                 reason: issue.reason.clone(),
             })
             .collect(),
-        failed: outcome
+        outcome
             .failed
             .iter()
             .map(|issue| EntryIssueView {
@@ -172,8 +172,8 @@ pub fn import_result_event(outcome: &ImportOutcome) -> Value {
                 reason: issue.reason.clone(),
             })
             .collect(),
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    )
+    .into_value()
 }
 
 /// Run the import against `state`: each requested entry is added (with

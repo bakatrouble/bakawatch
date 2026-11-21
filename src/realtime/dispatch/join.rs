@@ -14,11 +14,7 @@ use serde_json::Value;
 
 use super::super::admission::{Caller, RejectReason};
 use super::super::state::{Role, RoomState};
-use crate::ws::schema::s2c::{RoomControlMessage, RoomControlPayload, RoomStructurePayload};
-use crate::ws::schema::s2c_notices::{
-    RoomJoinRejectedMessage, RoomJoinRejectedPayload, SessionCapabilitiesMessage,
-    SessionCapabilitiesPayload,
-};
+use crate::ws::schema::ServerMessage;
 
 /// Session kind from `room:join` (§2.3). Defaults to `room`.
 /// @openapi
@@ -161,48 +157,20 @@ pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(
 /// `room:join:rejected` S2C envelope.
 #[must_use]
 pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value {
-    let message = RoomJoinRejectedMessage {
-        msg_type: "room:join:rejected".to_owned(),
-        payload: RoomJoinRejectedPayload {
-            reason: reason.reason().to_owned(),
-            room_id: room_id.map(str::to_owned),
-        },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::join_rejected(reason.reason(), room_id).into_value()
 }
 
 /// `session:capabilities` S2C envelope for the joined user.
 #[must_use]
 pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
-    let message = SessionCapabilitiesMessage {
-        msg_type: "session:capabilities".to_owned(),
-        room_id: room_id.to_owned(),
-        payload: SessionCapabilitiesPayload {
-            room_id: room_id.to_owned(),
-            user_id: user_id.to_owned(),
-            role,
-            can_mutate: !matches!(role, Role::Guest),
-            viewer_token: None,
-        },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::capabilities(room_id, user_id, role, None).into_value()
 }
 
 /// `room:control` S2C envelope: emitted whenever the structure changes
 /// (join included). Instant, per §2.3.
 #[must_use]
 pub fn control_event(state: &RoomState) -> Value {
-    let message = RoomControlMessage {
-        msg_type: "room:control".to_owned(),
-        room_id: state.room_id.clone(),
-        payload: RoomControlPayload::Structure(RoomStructurePayload {
-            room_id: state.room_id.clone(),
-            current_index: state.current_index,
-            playback: state.playback.clone(),
-            structural_revision: state.structural_revision,
-        }),
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::room_control_structure(state).into_value()
 }
 
 #[cfg(test)]

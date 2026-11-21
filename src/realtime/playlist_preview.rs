@@ -34,7 +34,8 @@ use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpError};
 use crate::storage::valkey::Store;
 use crate::storage::valkey::keys;
-use crate::ws::schema::s2c_media::{PreviewEntryView, PreviewResultMessage};
+use crate::ws::schema::ServerMessage;
+use crate::ws::schema::s2c_media::PreviewEntryView;
 
 /// C2S message type handled here (§2.3).
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
@@ -272,13 +273,12 @@ pub fn fetch_error_event(err: &YtDlpError) -> Value {
 /// `playlist:preview:result` event for a stored record.
 #[must_use]
 pub fn preview_result_event(record: &PreviewRecord) -> Value {
-    let message = PreviewResultMessage {
-        msg_type: PREVIEW_RESULT_TYPE.to_owned(),
-        preview_id: record.preview_id.clone(),
-        truncated: record.truncated,
-        entries: record.entries.iter().map(PreviewEntry::view).collect(),
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::preview_result(
+        record.preview_id.clone(),
+        record.truncated,
+        record.entries.iter().map(PreviewEntry::view).collect(),
+    )
+    .into_value()
 }
 
 /// Key-value surface a preview needs: indexed put plus read. Implemented

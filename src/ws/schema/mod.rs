@@ -22,6 +22,7 @@ pub mod c2s_playlist_ingest;
 pub mod c2s_room;
 pub mod c2s_signal;
 pub mod s2c;
+pub mod s2c_envelope;
 pub mod s2c_media;
 pub mod s2c_notices;
 
@@ -132,6 +133,7 @@ impl Envelope {
 }
 
 pub use c2s::ClientMessage;
+pub use s2c_envelope::ServerMessage;
 
 pub use c2s_media::{
     AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, ParticipantUpdateMessage,

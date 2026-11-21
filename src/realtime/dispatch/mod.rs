@@ -37,7 +37,8 @@ pub use snapshot::build_snapshot_value;
 
 use serde_json::Value;
 
-use crate::ws::schema::s2c::{PresenceBatchBody, PresenceBatchMessage, PresenceEntry};
+use crate::ws::schema::ServerMessage;
+use crate::ws::schema::s2c::PresenceEntry;
 
 /// `presence:batch` cadence in millis (§2.3: ~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -57,15 +58,7 @@ pub fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> boo
 /// `localPlayback` state; callers build them from presence data.
 #[must_use]
 pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value {
-    let message = PresenceBatchMessage {
-        msg_type: "presence:batch".to_owned(),
-        room_id: room_id.to_owned(),
-        payload: PresenceBatchBody {
-            room_id: room_id.to_owned(),
-            entries,
-        },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::presence_batch(room_id, entries).into_value()
 }
 
 /// `room:control` is emitted on change: callers compare the room's

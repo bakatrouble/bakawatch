@@ -10,7 +10,7 @@
 use serde_json::Value;
 
 use super::super::state::RoomState;
-use crate::ws::schema::s2c::{RoomSnapshotMessage, snapshot_payload};
+use crate::ws::schema::ServerMessage;
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///
@@ -23,12 +23,7 @@ use crate::ws::schema::s2c::{RoomSnapshotMessage, snapshot_payload};
 /// below.
 #[must_use]
 pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
-    let message = RoomSnapshotMessage {
-        msg_type: "room:snapshot".to_owned(),
-        room_id: state.room_id.clone(),
-        payload: snapshot_payload(state, youtube_iframe_default),
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::room_snapshot(state, youtube_iframe_default).into_value()
 }
 
 #[cfg(test)]

@@ -37,6 +37,23 @@ pub struct RoomDeletedMessage {
     pub payload: RoomDeletedPayload,
 }
 
+impl RoomDeletedMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:deleted";
+
+    /// Build the room-gone notice for `room_id`.
+    #[must_use]
+    pub fn new(room_id: &str) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            payload: RoomDeletedPayload {
+                room_id: room_id.to_owned(),
+            },
+        }
+    }
+}
+
 /// `room:join:rejected` payload: the reject reason plus the room id (null
 /// when no room was resolved).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -66,6 +83,23 @@ pub struct RoomJoinRejectedMessage {
     pub msg_type: String,
     /// `{reason, roomId}` — `roomId` is null when no room was resolved.
     pub payload: RoomJoinRejectedPayload,
+}
+
+impl RoomJoinRejectedMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:join:rejected";
+
+    /// Build the rejection for `reason`; `room_id` is null when unresolved.
+    #[must_use]
+    pub fn new(reason: &str, room_id: Option<&str>) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            payload: RoomJoinRejectedPayload {
+                reason: reason.to_owned(),
+                room_id: room_id.map(str::to_owned),
+            },
+        }
+    }
 }
 
 /// `room:admission:changed` payload: the public admission view after the
@@ -108,6 +142,29 @@ pub struct AdmissionChangedMessage {
     pub payload: AdmissionChangedPayload,
 }
 
+impl AdmissionChangedMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:admission:changed";
+
+    /// Build the admission notice from `state` (public view only).
+    #[must_use]
+    pub fn of(state: &crate::realtime::state::RoomState) -> Self {
+        let security = &state.room_security;
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: state.room_id.clone(),
+            payload: AdmissionChangedPayload {
+                room_id: state.room_id.clone(),
+                admission_version: security.admission_version,
+                join_password_enabled: security.join_password_enabled,
+                join_password_updated_at: security.join_password_updated_at,
+                default_join_role: security.default_join_role,
+                structural_revision: state.structural_revision,
+            },
+        }
+    }
+}
+
 /// `session:capabilities` payload for the joined user. `viewerToken` rides
 /// along only for local-file rooms (absent otherwise).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -147,6 +204,28 @@ pub struct SessionCapabilitiesMessage {
     pub payload: SessionCapabilitiesPayload,
 }
 
+impl SessionCapabilitiesMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "session:capabilities";
+
+    /// Build the capabilities for `user_id`; `viewer_token` rides along for
+    /// local-file rooms only (`None` omits it).
+    #[must_use]
+    pub fn new(room_id: &str, user_id: &str, role: Role, viewer_token: Option<&str>) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            payload: SessionCapabilitiesPayload {
+                room_id: room_id.to_owned(),
+                user_id: user_id.to_owned(),
+                role,
+                can_mutate: !matches!(role, Role::Guest),
+                viewer_token: viewer_token.map(str::to_owned),
+            },
+        }
+    }
+}
+
 /// `session:clock` payload (heartbeat): the server wall clock plus the
 /// round-trip time of the pong.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -175,6 +254,23 @@ pub struct SessionClockMessage {
     pub msg_type: String,
     /// `{serverNowMs, rttMs}`.
     pub payload: SessionClockPayload,
+}
+
+impl SessionClockMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "session:clock";
+
+    /// Build the clock report for one pong.
+    #[must_use]
+    pub fn new(server_now_ms: u64, rtt_ms: u64) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            payload: SessionClockPayload {
+                server_now_ms,
+                rtt_ms,
+            },
+        }
+    }
 }
 
 /// `room:error` payload: the error code plus the optional detail the
@@ -216,4 +312,37 @@ pub struct RoomErrorMessage {
     pub msg_type: String,
     /// `{code, reason?, retryAfterMs?}`.
     pub payload: RoomErrorPayload,
+}
+
+impl RoomErrorMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:error";
+
+    /// Build the error for `code`; `retry_after_ms` rides along on
+    /// `rate_limited` only.
+    #[must_use]
+    pub fn new(code: &str, retry_after_ms: Option<u64>) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            payload: RoomErrorPayload {
+                code: code.to_owned(),
+                reason: None,
+                retry_after_ms,
+            },
+        }
+    }
+
+    /// Build the error for `code` with a failure `reason` (resolver/preview
+    /// failures).
+    #[must_use]
+    pub fn with_reason(code: &str, reason: &str) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            payload: RoomErrorPayload {
+                code: code.to_owned(),
+                reason: Some(reason.to_owned()),
+                retry_after_ms: None,
+            },
+        }
+    }
 }

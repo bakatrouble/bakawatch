@@ -53,6 +53,22 @@ pub struct PreviewResultMessage {
     pub entries: Vec<PreviewEntryView>,
 }
 
+impl PreviewResultMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "playlist:preview:result";
+
+    /// Build the preview result for `preview_id`.
+    #[must_use]
+    pub fn new(preview_id: String, truncated: bool, entries: Vec<PreviewEntryView>) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            preview_id,
+            truncated,
+            entries,
+        }
+    }
+}
+
 /// One imported entry: the preview id plus the new playlist item id.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -97,6 +113,26 @@ pub struct ImportResultMessage {
     pub failed: Vec<EntryIssueView>,
 }
 
+impl ImportResultMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "playlist:import:result";
+
+    /// Build the per-entry import outcome.
+    #[must_use]
+    pub fn new(
+        added: Vec<AddedItemView>,
+        skipped: Vec<EntryIssueView>,
+        failed: Vec<EntryIssueView>,
+    ) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            added,
+            skipped,
+            failed,
+        }
+    }
+}
+
 /// Ask the provider for `[start, end]` of a local file (L01, S2C).
 ///
 /// `targetUserId` addresses the owner's socket; other members ignore it.
@@ -125,6 +161,33 @@ pub struct LocalMediaReadMessage {
     pub end: u64,
 }
 
+impl LocalMediaReadMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "local-media:read";
+
+    /// Build the byte-range read for `target_user_id`'s sockets.
+    #[must_use]
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        room_id: &str,
+        request_id: &str,
+        target_user_id: &str,
+        local_media_id: &str,
+        start: u64,
+        end: u64,
+    ) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            request_id: request_id.to_owned(),
+            target_user_id: target_user_id.to_owned(),
+            local_media_id: local_media_id.to_owned(),
+            start,
+            end,
+        }
+    }
+}
+
 /// ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).
 ///
 /// Sent to the publishing provider after the record is stored; the room
@@ -145,6 +208,22 @@ pub struct LocalMediaReadyReplyMessage {
     pub local_media_id: String,
     /// Always `true`: the stored ABR record is ready.
     pub ready: bool,
+}
+
+impl LocalMediaReadyReplyMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "local-media:ready";
+
+    /// Build the stored-ABR reply for a parent file.
+    #[must_use]
+    pub fn new(room_id: &str, local_media_id: &str) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            local_media_id: local_media_id.to_owned(),
+            ready: true,
+        }
+    }
 }
 
 /// Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
@@ -171,4 +250,26 @@ pub struct LocalMediaSignalReceiveMessage {
     /// Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus
     /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`.
     pub signal: SignalBody,
+}
+
+impl LocalMediaSignalReceiveMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "local-media:webrtc:signal";
+
+    /// Build the forwarded signal echo from the validated C2S fields.
+    #[must_use]
+    pub fn new(
+        room_id: &str,
+        from_user_id: &str,
+        local_media_id: &str,
+        signal: SignalBody,
+    ) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            local_media_id: local_media_id.to_owned(),
+            from_user_id: from_user_id.to_owned(),
+            signal,
+        }
+    }
 }

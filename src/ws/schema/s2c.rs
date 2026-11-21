@@ -100,6 +100,21 @@ pub struct RoomSnapshotMessage {
     pub payload: RoomSnapshotPayload,
 }
 
+impl RoomSnapshotMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:snapshot";
+
+    /// Build the snapshot envelope for `room_id` and its projection.
+    #[must_use]
+    pub fn new(room_id: String, payload: RoomSnapshotPayload) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id,
+            payload,
+        }
+    }
+}
+
 /// `room:control` payload from the join and ticker emitters.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -113,6 +128,19 @@ pub struct RoomStructurePayload {
     pub playback: Playback,
     /// Structure revision that moved.
     pub structural_revision: u64,
+}
+
+impl RoomStructurePayload {
+    /// Build the join/ticker payload from `state`.
+    #[must_use]
+    pub fn of(state: &RoomState) -> Self {
+        Self {
+            room_id: state.room_id.clone(),
+            current_index: state.current_index,
+            playback: state.playback.clone(),
+            structural_revision: state.structural_revision,
+        }
+    }
 }
 
 /// `room:control` payload from the playback-mutation emitter.
@@ -130,6 +158,20 @@ pub struct RoomPlaybackPayload {
     pub updated_at: i64,
     /// Server wall clock (ms) when the event was published.
     pub server_wall_now_ms: i64,
+}
+
+impl RoomPlaybackPayload {
+    /// Build the playback-mutation payload from `state`.
+    #[must_use]
+    pub fn of(state: &RoomState, server_wall_now_ms: i64) -> Self {
+        Self {
+            generation: state.generation,
+            playback: state.playback.clone(),
+            current_index: state.current_index,
+            updated_at: state.updated_at,
+            server_wall_now_ms,
+        }
+    }
 }
 
 /// The two `room:control` payload shapes, told apart by their keys.
@@ -165,6 +207,34 @@ pub struct RoomControlMessage {
     pub payload: RoomControlPayload,
 }
 
+impl RoomControlMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:control";
+
+    /// Build the join/ticker `room:control` envelope for `state`.
+    #[must_use]
+    pub fn structure(state: &RoomState) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: state.room_id.clone(),
+            payload: RoomControlPayload::Structure(RoomStructurePayload::of(state)),
+        }
+    }
+
+    /// Build the playback-mutation `room:control` envelope for `state`.
+    #[must_use]
+    pub fn playback(state: &RoomState, server_wall_now_ms: i64) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: state.room_id.clone(),
+            payload: RoomControlPayload::Playback(RoomPlaybackPayload::of(
+                state,
+                server_wall_now_ms,
+            )),
+        }
+    }
+}
+
 /// One viewer in `presence:batch`: identity plus the live heartbeat the Users strip renders.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -193,6 +263,17 @@ pub struct PresenceBatchBody {
     pub entries: Vec<PresenceEntry>,
 }
 
+impl PresenceBatchBody {
+    /// Build the batch body for `room_id`.
+    #[must_use]
+    pub fn new(room_id: &str, entries: Vec<PresenceEntry>) -> Self {
+        Self {
+            room_id: room_id.to_owned(),
+            entries,
+        }
+    }
+}
+
 /// Per-user clock batch (~250 ms cadence, PLAN §2.3).
 ///
 /// Entries carry per-user clocks plus `localPlayback` state once presence
@@ -211,4 +292,19 @@ pub struct PresenceBatchMessage {
     pub room_id: String,
     /// `{roomId, entries}` — one entry per participant.
     pub payload: PresenceBatchBody,
+}
+
+impl PresenceBatchMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "presence:batch";
+
+    /// Build the batch envelope for `room_id`.
+    #[must_use]
+    pub fn new(room_id: &str, entries: Vec<PresenceEntry>) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            payload: PresenceBatchBody::new(room_id, entries),
+        }
+    }
 }

@@ -27,8 +27,8 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::ws::SocketId;
+use crate::ws::schema::ServerMessage;
 use crate::ws::schema::c2s_media::LocalMediaChunkMessage;
-use crate::ws::schema::s2c_media::LocalMediaReadMessage;
 
 /// Result delivered to one parked provider read.
 pub type ChunkResult = Result<Vec<u8>, ChunkError>;
@@ -183,16 +183,8 @@ pub fn local_media_read_event(
     start: u64,
     end: u64,
 ) -> Value {
-    let message = LocalMediaReadMessage {
-        msg_type: "local-media:read".to_owned(),
-        room_id: room_id.to_owned(),
-        request_id: request_id.to_owned(),
-        target_user_id: String::new(),
-        local_media_id: local_media_id.to_owned(),
-        start,
-        end,
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    ServerMessage::local_media_read(room_id, request_id, "", local_media_id, start, end)
+        .into_value()
 }
 
 /// Same event with the owner filled in as the target, built through the
@@ -206,16 +198,15 @@ pub fn local_media_read_event_for(
     start: u64,
     end: u64,
 ) -> Value {
-    let message = LocalMediaReadMessage {
-        msg_type: "local-media:read".to_owned(),
-        room_id: room_id.to_owned(),
-        request_id: request_id.to_owned(),
-        target_user_id: owner_user_id.to_owned(),
-        local_media_id: local_media_id.to_owned(),
+    ServerMessage::local_media_read(
+        room_id,
+        request_id,
+        owner_user_id,
+        local_media_id,
         start,
         end,
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    )
+    .into_value()
 }
 
 /// A parsed C2S `local-media:chunk` payload.

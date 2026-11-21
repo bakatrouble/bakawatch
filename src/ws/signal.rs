@@ -20,8 +20,8 @@ use tokio::sync::mpsc;
 
 use super::{FanoutEvent, RoomBackend, WsState, inbound::SocketState};
 use crate::realtime::dispatch::router::error_event;
+use crate::ws::schema::ServerMessage;
 use crate::ws::schema::c2s_signal::{LocalMediaSignalMessage, SignalBody};
-use crate::ws::schema::s2c_media::LocalMediaSignalReceiveMessage;
 
 /// Canonical C2S/S2C message name.
 pub const SIGNAL_MESSAGE_TYPE: &str = "local-media:webrtc:signal";
@@ -140,20 +140,19 @@ fn parse_signal_fields(
 /// unknown C2S fields are stripped.
 #[must_use]
 pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) -> Value {
-    let message = LocalMediaSignalReceiveMessage {
-        msg_type: SIGNAL_MESSAGE_TYPE.to_owned(),
-        room_id: room_id.to_owned(),
-        local_media_id: parsed.local_media_id.clone(),
-        from_user_id: from_user_id.to_owned(),
-        signal: SignalBody {
+    ServerMessage::local_media_signal_receive(
+        room_id,
+        from_user_id,
+        &parsed.local_media_id,
+        SignalBody {
             signal_type: parsed.signal_type,
             sdp: parsed.sdp.clone(),
             candidate: parsed.candidate.clone(),
             sdp_mid: parsed.sdp_mid.clone(),
             sdp_mline_index: parsed.sdp_mline_index,
         },
-    };
-    serde_json::to_value(message).unwrap_or(Value::Null)
+    )
+    .into_value()
 }
 
 /// Whether `target` is a participant of `room`: read-only over the backend.
