@@ -21,7 +21,10 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
-use serde_json::{Map, Value, json};
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::rest::schema::problem::ProblemBody;
 
 /// Media type of every problem body.
 pub const PROBLEM_CONTENT_TYPE: &str = "application/problem+json";
@@ -76,7 +79,8 @@ pub fn problem_response_with_headers(
 /// Build a problem response with extension members beyond `error` and add
 /// `headers`. Use only where a client already reads the member; a member
 /// named like an RFC 9457 member (`type`, `title`, `status`, `detail`,
-/// `error`) is ignored.
+/// `error`) is ignored. The fixed members come from the typed
+/// [`ProblemBody`], so the wire shape matches every other problem response.
 #[must_use]
 pub fn problem_response_with_members(
     status: StatusCode,
@@ -85,23 +89,44 @@ pub fn problem_response_with_members(
     members: &[(&str, Value)],
     headers: HeaderMap,
 ) -> Response {
-    let mut body = Map::new();
-    body.insert("type".to_owned(), json!(problem_type(code)));
-    body.insert(
-        "title".to_owned(),
-        json!(status.canonical_reason().unwrap_or("Unknown")),
-    );
-    body.insert("status".to_owned(), json!(status.as_u16()));
-    if let Some(detail) = detail {
-        body.insert("detail".to_owned(), json!(detail));
-    }
-    body.insert("error".to_owned(), json!(code));
+    let base = ProblemBody {
+        ty: problem_type(code),
+        title: status.canonical_reason().unwrap_or("Unknown").to_owned(),
+        status: status.as_u16(),
+        detail: detail.map(str::to_owned),
+        error: code.to_owned(),
+        rooms: None,
+    };
+    let mut body = match serde_json::to_value(base).expect("problem body serializes") {
+        Value::Object(map) => map,
+        _ => unreachable!("ProblemBody serializes to a JSON object"),
+    };
     for (name, value) in members {
         if !matches!(*name, "type" | "title" | "status" | "detail" | "error") {
             body.insert((*name).to_owned(), value.clone());
         }
     }
-    let bytes = serde_json::to_vec(&Value::Object(body)).expect("problem body serializes");
+    let bytes = serde_json::to_vec(&body).expect("problem body serializes");
+    problem_response_from_bytes(status, bytes, headers)
+}
+
+/// Build a problem response from an already-typed body (for example the
+/// owned-rooms [`OwnedRoomsProblem`](crate::rest::schema::problem::OwnedRoomsProblem)).
+/// The body serializes as-is with the problem `Content-Type`; `headers` are
+/// added the same way as [`problem_response_with_headers`].
+#[must_use]
+pub fn problem_response_typed<T: Serialize>(
+    status: StatusCode,
+    body: &T,
+    headers: HeaderMap,
+) -> Response {
+    let bytes = serde_json::to_vec(body).expect("problem body serializes");
+    problem_response_from_bytes(status, bytes, headers)
+}
+
+/// Assemble the response from serialized problem bytes and extra headers.
+/// The problem `Content-Type` always wins over any in `headers`.
+fn problem_response_from_bytes(status: StatusCode, bytes: Vec<u8>, headers: HeaderMap) -> Response {
     let mut response = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, PROBLEM_CONTENT_TYPE)
@@ -184,6 +209,7 @@ pub async fn problem_normalizer(
 mod tests {
     use super::*;
     use axum::body::to_bytes;
+    use serde_json::json;
 
     async fn parts(response: Response) -> (StatusCode, HeaderMap, Value) {
         let (parts, body) = response.into_parts();

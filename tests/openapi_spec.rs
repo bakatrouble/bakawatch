@@ -109,20 +109,29 @@ const EXPECTED_PATHS: &[&str] = &[
 /// operations (no separate components), and `OwnerKind` lives in WS-owned
 /// `realtime::state` without an HTTP annotation, so its values are written
 /// out on `AdminRoomRow.ownerKind` instead of a component. New: the real
-/// problem bodies (`ProblemBody`, `OwnedRoomsProblem`) and the typed
-/// admin-rooms page (`AdminRoomsResponse`).
+/// problem bodies (`ProblemBody`, `OwnedRoomsProblem`), the typed
+/// admin-rooms page (`AdminRoomsResponse`), the typed health and readiness
+/// reports (`HealthResponse`, `HealthYtDlp`, `YtDlpMetricsBody`,
+/// `ReadyResponse`), and the named `{ok: true}` bodies (`LogoutResponse`,
+/// `UnlinkResponse`, `DeleteAccountResponse`).
 const EXPECTED_SCHEMAS: &[&str] = &[
     "MeUser",
     "MeResponse",
+    "HealthResponse",
+    "HealthYtDlp",
+    "YtDlpMetricsBody",
+    "ReadyResponse",
     "MyRoomRow",
     "MyRoomsResponse",
     "RegisterRequest",
     "LoginRequest",
     "AuthUser",
+    "LogoutResponse",
     "PasswordRequest",
     "DisplayNameRequest",
     "DisplayNameResponse",
     "DeleteAccountRequest",
+    "DeleteAccountResponse",
     "DeleteRequest",
     "PatchUser",
     "AdminUserRow",
@@ -132,6 +141,7 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "CheckSuccess",
     "CheckFailure",
     "ProviderSelect",
+    "UnlinkResponse",
     "PlaybackMode",
     "AddUrlRequest",
     "AddLocalRequest",

@@ -10,6 +10,8 @@
 
 use std::fmt::Debug;
 
+use serde::Serialize;
+
 use crate::auth::accounts::{self, RegisterOutcome, StoredAccount};
 use crate::auth::local::{effective_password_min, hash_password, validate_username};
 use crate::storage::valkey::{Store, keys};
@@ -126,16 +128,30 @@ impl AdminError {
     }
 }
 
+/// The `audit:admin` entry shape: `{"actor","action","target","time"}`.
+/// Serialized field order matches the historic `json!` layout.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct AuditEntry {
+    /// Who acted (`"cli"` for this command).
+    actor: String,
+    /// What happened (`admin.create` or `admin.promote`).
+    action: String,
+    /// Whose name was claimed or promoted.
+    target: String,
+    /// Unix seconds at creation.
+    time: u64,
+}
+
 /// One `audit:admin` JSON entry: actor, action, target, time (`PLAN.md` §4).
 #[must_use]
 pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
-    serde_json::json!({
-        "actor": AUDIT_ACTOR_CLI,
-        "action": action,
-        "target": target,
-        "time": now_secs,
-    })
-    .to_string()
+    let entry = AuditEntry {
+        actor: AUDIT_ACTOR_CLI.to_owned(),
+        action: action.to_owned(),
+        target: target.to_owned(),
+        time: now_secs,
+    };
+    serde_json::to_string(&entry).expect("audit entry serializes")
 }
 
 /// Current Unix time in seconds, for audit entries.

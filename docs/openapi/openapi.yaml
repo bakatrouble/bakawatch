@@ -152,12 +152,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required:
-                - ok
+                $ref: "#/components/schemas/DeleteAccountResponse"
         "400":
           description: Owned rooms block deletion, or bad confirmation
           content:
@@ -562,12 +557,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required:
-                - ok
+                $ref: "#/components/schemas/LogoutResponse"
         "403":
           description: Local accounts are disabled
           content:
@@ -596,13 +586,13 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/HealthResponse"
         "503":
           description: Valkey is down; body still carries the metrics
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/HealthResponse"
   /api/ready:
     get:
       summary: Readiness probe.
@@ -619,13 +609,13 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ReadyResponse"
         "503":
           description: Draining or Valkey is down
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/ReadyResponse"
   /api/media/local:
     post:
       summary: Local upload (always disabled).
@@ -1138,12 +1128,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required:
-                - ok
+                $ref: "#/components/schemas/UnlinkResponse"
         "400":
           description: Last login method, or unknown provider
           content:
@@ -2125,6 +2110,15 @@ components:
           - "null"
           description: Typed username confirmation (OIDC-only accounts).
       description: Request body for `DELETE /api/account`.
+    DeleteAccountResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Always `true` when the account is deleted.
+      required:
+      - ok
+      description: Success body for `DELETE /api/account`.
     DeleteRequest:
       type: object
       properties:
@@ -2177,6 +2171,42 @@ components:
       - entryId
       - reason
       description: "One entry that was not added: preview id plus the reason."
+    HealthResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: "`true` when the process is up and Valkey answers `PING`."
+        valkey:
+          type: string
+          description: "`\"up\"` or `\"down\"`."
+        draining:
+          type: boolean
+          description: Whether the server is draining.
+        ytDlp:
+          $ref: "#/components/schemas/HealthYtDlp"
+          description: yt-dlp hook counters and statistics snapshot.
+        rateLimit:
+          description: Per-limit 429 rejection counters.
+      required:
+      - ok
+      - valkey
+      - draining
+      - ytDlp
+      - rateLimit
+      description: "`GET /api/health` response body."
+    HealthYtDlp:
+      type: object
+      properties:
+        metrics:
+          $ref: "#/components/schemas/YtDlpMetricsBody"
+          description: Hook-counter snapshot with camelCase keys.
+        statistics:
+          description: Crate statistics snapshot, or `null` with no handle attached.
+      required:
+      - metrics
+      - statistics
+      description: "The `ytDlp` block of the health body: hook counters plus the crate statistics snapshot (`null` when no yt-dlp handle is attached)."
     ImportRequest:
       type: object
       properties:
@@ -2238,6 +2268,15 @@ components:
       - username
       - password
       description: Login request body.
+    LogoutResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Always `true` when logout succeeds.
+      required:
+      - ok
+      description: Success body for `POST /api/auth/logout`.
     LoopMode:
       type: string
       enum:
@@ -2627,6 +2666,27 @@ components:
           - string
           - "null"
       description: "Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a `{\"provider\": ...}` JSON body. Defaults to `oidc`."
+    ReadyResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: "`true` when ready to serve traffic."
+        ready:
+          type: boolean
+          description: "`true` when ready to serve traffic (same as `ok`)."
+        draining:
+          type: boolean
+          description: Whether the server is draining.
+        valkey:
+          type: string
+          description: "`\"up\"` or `\"down\"`."
+      required:
+      - ok
+      - ready
+      - draining
+      - valkey
+      description: "`GET /api/ready` response body."
     RegisterRequest:
       type: object
       properties:
@@ -2829,6 +2889,15 @@ components:
       - active
       - updatedAt
       description: "Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release."
+    UnlinkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Always `true` when the identity is unlinked.
+      required:
+      - ok
+      description: Success body for `DELETE /api/auth/oidc/link`.
     ViewerMediaPreference:
       type: object
       properties:
@@ -2844,3 +2913,44 @@ components:
           type: integer
           format: int64
       description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
+    YtDlpMetricsBody:
+      type: object
+      properties:
+        videoFetched:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`VideoFetched` events seen since process start."
+        videoFetchFailed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`VideoFetchFailed` events seen since process start."
+        formatsSelected:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`FormatSelected` events seen since process start."
+        postprocessStarted:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`PostProcessStarted` events seen since process start."
+        postprocessCompleted:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`PostProcessCompleted` events seen since process start."
+        postprocessFailed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`PostProcessFailed` events seen since process start."
+      required:
+      - videoFetched
+      - videoFetchFailed
+      - formatsSelected
+      - postprocessStarted
+      - postprocessCompleted
+      - postprocessFailed
+      description: "`YtDlpMetrics` with camelCase keys for the health body. (The metrics struct itself keeps snake_case; the rename lives here so the T16-owned module is untouched.)"

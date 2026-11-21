@@ -8,7 +8,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::json;
+use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::auth::caller;
@@ -37,6 +37,14 @@ fn unauthenticated() -> OidcResponse {
         "unauthenticated",
         "authentication required",
     )
+}
+
+/// Success body for `DELETE /api/auth/oidc/link`.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct UnlinkResponse {
+    /// Always `true` when the identity is unlinked.
+    pub ok: bool,
 }
 
 /// Finish a link callback for `link_uid`: attach the verified `sub` (never
@@ -85,11 +93,11 @@ where
         ),
         Ok(LinkOutcome::Linked | LinkOutcome::AlreadyLinked) => (
             StatusCode::OK,
-            Json(json!(AuthUser {
+            Json(AuthUser {
                 uid: account.uid,
                 username: account.username,
                 site_role: account.site_role,
-            })),
+            }),
         )
             .into_response(),
     }
@@ -137,7 +145,7 @@ where
 /// @operation-id oidc_unlink
 /// @query-param provider: String optional "Identity provider; defaults to oidc"
 /// @body optional $ProviderSelect "Provider selector as a JSON body"
-/// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Identity unlinked"
+/// @return 200: $UnlinkResponse "Identity unlinked"
 /// @return 400: $ProblemBody application/problem+json "Last login method, or unknown provider"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 404: $ProblemBody application/problem+json "Nothing linked, or OIDC disabled"
@@ -204,6 +212,8 @@ where
             "identity_not_linked",
             "no linked identity for this provider",
         ),
-        Ok(UnlinkOutcome::Removed) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
+        Ok(UnlinkOutcome::Removed) => {
+            (StatusCode::OK, Json(UnlinkResponse { ok: true })).into_response()
+        }
     }
 }

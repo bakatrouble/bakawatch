@@ -24,7 +24,6 @@ use axum::{
 use openidconnect::{
     AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge, core::CoreResponseType,
 };
-use serde_json::json;
 use tower_sessions::Session;
 
 use super::oidc_link;
@@ -281,11 +280,11 @@ where
     }
     (
         StatusCode::OK,
-        Json(json!(AuthUser {
+        Json(AuthUser {
             uid: account.uid.clone(),
             username: account.username.clone(),
             site_role: account.site_role.clone(),
-        })),
+        }),
     )
         .into_response()
 }

@@ -10,17 +10,26 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use serde_json::json;
+use serde::Serialize;
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use crate::http_problem::{problem_response, problem_response_with_members};
+use crate::http_problem::{problem_response, problem_response_typed, problem_type};
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::auth::accounts::PasswordStore;
 use crate::auth::caller;
 use crate::realtime::argon::verify_account_password_async;
 use crate::rest::schema::account_delete::DeleteAccountRequest;
+use crate::rest::schema::problem::OwnedRoomsProblem;
 use crate::storage::{AccountRepo, RoomRegistry};
+
+/// Success body for `DELETE /api/account`.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DeleteAccountResponse {
+    /// Always `true` when the account is deleted.
+    pub ok: bool,
+}
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
     problem_response(status, code, Some(message))
@@ -34,7 +43,7 @@ fn err(status: StatusCode, code: &str, message: &str) -> Response {
 /// @scope http
 /// @security sessionCookie
 /// @body optional $DeleteAccountRequest "Password or typed-name confirmation"
-/// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Account deleted"
+/// @return 200: $DeleteAccountResponse "Account deleted"
 /// @return 400: $OwnedRoomsProblem application/problem+json "Owned rooms block deletion, or bad confirmation"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Wrong password or wrong typed name"
@@ -65,13 +74,18 @@ where
     if !owned.is_empty() {
         let mut sorted = owned;
         sorted.sort();
-        return problem_response_with_members(
-            StatusCode::BAD_REQUEST,
-            "owned_rooms",
-            Some("delete or transfer owned rooms first"),
-            &[("rooms", json!(sorted))],
-            HeaderMap::new(),
-        );
+        let body = OwnedRoomsProblem {
+            ty: problem_type("owned_rooms"),
+            title: StatusCode::BAD_REQUEST
+                .canonical_reason()
+                .unwrap_or("Unknown")
+                .to_owned(),
+            status: StatusCode::BAD_REQUEST.as_u16(),
+            detail: Some("delete or transfer owned rooms first".to_owned()),
+            error: "owned_rooms".to_owned(),
+            rooms: sorted,
+        };
+        return problem_response_typed(StatusCode::BAD_REQUEST, &body, HeaderMap::new());
     }
     if !account.password_hash.is_empty() {
         let Some(current) = body.current_password.as_deref() else {
@@ -132,5 +146,5 @@ where
     }
     let _ = session.delete().await;
     tracing::info!(outcome = "deleted", user = %crate::telemetry::redact("userId", &account.uid), "account delete");
-    (StatusCode::OK, Json(json!({ "ok": true }))).into_response()
+    (StatusCode::OK, Json(DeleteAccountResponse { ok: true })).into_response()
 }

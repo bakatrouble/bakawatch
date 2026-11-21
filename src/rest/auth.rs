@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
-use serde_json::{Value, json};
+use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::auth::accounts::{self, RegisterOutcome};
@@ -72,7 +72,15 @@ impl<S> AuthState<S> {
 /// problem (see [`crate::http_problem`]).
 pub type AuthResponse = Response;
 
-fn ok(status: StatusCode, body: Value) -> AuthResponse {
+/// Success body for `POST /api/auth/logout`.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LogoutResponse {
+    /// Always `true` when logout succeeds.
+    pub ok: bool,
+}
+
+fn ok<T: Serialize>(status: StatusCode, body: T) -> AuthResponse {
     (status, Json(body)).into_response()
 }
 
@@ -178,11 +186,11 @@ where
             tracing::info!(outcome = "created", user = %crate::telemetry::redact("username", &body.username), "auth register");
             ok(
                 StatusCode::CREATED,
-                json!(AuthUser {
+                AuthUser {
                     uid,
                     username: body.username,
                     site_role: accounts::SITE_ROLE_USER.to_owned(),
-                }),
+                },
             )
         }
     }
@@ -286,11 +294,11 @@ where
     tracing::info!(outcome = "ok", user = %crate::telemetry::redact("username", &account.username), "auth login");
     ok(
         StatusCode::OK,
-        json!(AuthUser {
+        AuthUser {
             uid: account.uid,
             username: account.username,
             site_role: account.site_role,
-        }),
+        },
     )
 }
 
@@ -301,7 +309,7 @@ where
 /// @tag Auth
 /// @scope http
 /// @security none
-/// @return 200: { type: object, properties: { ok: { type: boolean } }, required: [ok] } "Logged out"
+/// @return 200: $LogoutResponse "Logged out"
 /// @return 403: $ProblemBody application/problem+json "Local accounts are disabled"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn logout<S>(State(state): State<AuthState<S>>, session: Session) -> AuthResponse
@@ -319,7 +327,7 @@ where
         return internal_error();
     }
     tracing::info!("auth logout");
-    ok(StatusCode::OK, json!({ "ok": true }))
+    ok(StatusCode::OK, LogoutResponse { ok: true })
 }
 
 /// Uniform body for unknown users and wrong passwords.
