@@ -5,6 +5,8 @@ use super::{SocketState, send_values};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
+// SYNC-223: `PlaylistCtx` is only built in the `Fake` arm (behind `test-helpers`).
+#[cfg(any(test, feature = "test-helpers"))]
 use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_live;
 use crate::realtime::playlist_preview;
@@ -72,6 +74,7 @@ pub(crate) async fn handle_playlist(
     // into both backends so Fake and Live reject identically.
     let can_mutate = can_mutate(sock.session_kind, sock.role);
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let ctx = PlaylistCtx {
                 actor_id: actor_opt,
@@ -217,6 +220,7 @@ pub(crate) async fn handle_playlist_preview(
         Err(err) => return send_values(out_tx, &[err.event()]).await,
     };
     let existing: Vec<String> = match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get(&room) else {

@@ -98,6 +98,14 @@ axum-vite-spa-bundle.workspace = true
 oas-forge.workspace = true
 
 [dev-dependencies]
+# SYNC-223: integration tests use test helpers from these crates, so the
+# `test-helpers` feature is enabled here (never in [dependencies], so
+# release builds never contain the helpers or doubles).
+bakasync-domain = { workspace = true, features = ["test-helpers"] }
+bakasync-store = { workspace = true, features = ["test-helpers"] }
+bakasync-media = { workspace = true, features = ["test-helpers"] }
+bakasync-ws = { workspace = true, features = ["test-helpers"] }
+bakasync-api = { workspace = true, features = ["test-helpers"] }
 oas-forge.workspace = true
 kevy.workspace = true
 serde-saphyr.workspace = true

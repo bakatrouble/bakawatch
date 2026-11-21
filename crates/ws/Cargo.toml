@@ -25,6 +25,14 @@ yt-dlp.workspace = true
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
+# SYNC-223: this crate's unit tests use the store's test helpers (the store
+# dependency builds without `cfg(test)`), so dev-dependencies enable them.
+bakasync-store = { workspace = true, features = ["test-helpers"] }
+
+# SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
+# release builds never contain them (`FakeStore`, `RoomBackend::Fake`).
+[features]
+test-helpers = []
 
 # SYNC-207 step 6: mirrors the root, domain, store, and media crates' lint
 # policy. `unsafe_code` is forbidden everywhere, and the panicking/debug

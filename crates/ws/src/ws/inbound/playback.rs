@@ -44,6 +44,7 @@ pub(crate) async fn handle_playback(
     // reads did. The room lookup still runs first in each branch below so
     // `room_not_found` keeps its precedence over `invalid_payload`.
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {

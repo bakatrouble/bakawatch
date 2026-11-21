@@ -160,6 +160,7 @@ pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) ->
 /// `target_not_in_room`). Never writes.
 pub async fn target_in_room(state: &WsState, room: &str, target: &str) -> bool {
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => fake
             .lock()
             .await

@@ -21,6 +21,16 @@ tracing.workspace = true
 url.workspace = true
 yt-dlp.workspace = true
 
+# SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
+# release builds never contain them. This crate's unit tests use the store's
+# test helpers, so dev-dependencies enable the store's feature (unit tests
+# build the store dependency without `cfg(test)`).
+[dev-dependencies]
+bakasync-store = { workspace = true, features = ["test-helpers"] }
+
+[features]
+test-helpers = []
+
 # SYNC-206 step 5: mirrors the root, domain, and store crates' lint policy.
 # `unsafe_code` is forbidden everywhere, and the panicking/debug helpers
 # warn so new code threads typed errors instead. Test code (`#[cfg(test)]`)

@@ -66,6 +66,7 @@ pub(crate) async fn handle_participant_update(
         ));
     };
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
@@ -112,6 +113,7 @@ pub(crate) async fn handle_seek_preview(
     let actor = actor(sock);
     let now = now_ms();
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
@@ -161,6 +163,7 @@ pub(crate) async fn handle_viewer_preferences(
     let actor = actor(sock);
     let now = now_ms();
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {

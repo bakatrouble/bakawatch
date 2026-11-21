@@ -19,6 +19,12 @@ tokio.workspace = true
 [dev-dependencies]
 tokio.workspace = true
 
+# SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
+# release builds never contain them. Domain's doubles are all `#[cfg(test)]`
+# unit-only; the feature exists for uniformity across crates.
+[features]
+test-helpers = []
+
 # SYNC-202 step 1: mirrors the root crate's lint policy. `unsafe_code` is
 # forbidden everywhere, and the panicking/debug helpers warn so new code
 # threads typed errors instead. Test code (`#[cfg(test)]`) is exempt via

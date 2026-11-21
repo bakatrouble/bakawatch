@@ -97,14 +97,23 @@ fn default_serve_config() -> WsConfig {
 }
 
 impl WsState {
-    /// Default state: 1024-event fan-out, default socket config, in-memory
-    /// room backend (tests override with [`WsState::with_backend`]).
+    /// Default state: 1024-event fan-out, default socket config, and the
+    /// room backend (in-memory [`RoomBackend::fake`] when the `test-helpers`
+    /// feature is compiled in, fail-closed
+    /// [`RoomBackend::disabled`](RoomBackend::disabled) otherwise; tests
+    /// override with [`WsState::with_backend`]).
     pub fn new() -> Self {
+        // SYNC-223: `RoomBackend::fake` is test-only behind `test-helpers`.
+        // Production (`main`) always overrides this via `with_backend`.
+        #[cfg(any(test, feature = "test-helpers"))]
+        let backend = RoomBackend::fake();
+        #[cfg(not(any(test, feature = "test-helpers")))]
+        let backend = RoomBackend::disabled();
         Self {
             fanout: Fanout::new(FANOUT_CAPACITY),
             shutdown_tx: watch::channel(false).0,
             socket_config: SocketConfig::default(),
-            backend: RoomBackend::fake(),
+            backend,
             serve: default_serve_config(),
             registry: RoomRegistry::default(),
             room_cache: RoomCache::default(),

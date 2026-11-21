@@ -95,12 +95,15 @@ pub fn blocks_for_range(start: u64, end: u64) -> Vec<u64> {
 }
 
 /// In-memory [`BlockCache`] for tests: no TTL, plus hit/miss counters so
-/// tests prove a cache hit avoids a provider read.
+/// tests prove a cache hit avoids a provider read. Behind `test-helpers`
+/// (SYNC-223) so release builds never contain it.
+#[cfg(any(test, feature = "test-helpers"))]
 #[derive(Clone, Debug, Default)]
 pub struct MemoryBlockCache {
     inner: std::sync::Arc<std::sync::Mutex<MemoryBlocks>>,
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 #[derive(Debug, Default)]
 struct MemoryBlocks {
     blocks: std::collections::HashMap<(String, u64), Vec<u8>>,
@@ -109,6 +112,7 @@ struct MemoryBlocks {
     misses: u64,
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 impl MemoryBlockCache {
     /// Cache hits so far.
     #[must_use]
@@ -137,6 +141,7 @@ impl MemoryBlockCache {
     }
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 impl BlockCache for MemoryBlockCache {
     async fn block_get(&self, media_id: &str, start: u64) -> Result<Option<Vec<u8>>, BlockError> {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());

@@ -49,7 +49,11 @@ pub mod password;
 pub mod repos;
 pub mod room_state;
 pub mod sql;
-// Test-only by convention (see the module docs): panics carry the hint.
+// Test-only behind `test-helpers` (SYNC-223): integration tests connect
+// through these helpers, and so do some crates' unit tests (via their own
+// dev-dependencies). Never enabled by `[dependencies]`, so release builds
+// never contain this module.
+#[cfg(any(test, feature = "test-helpers"))]
 #[allow(clippy::expect_used)]
 pub mod test_helpers;
 pub mod throttle;

@@ -9,6 +9,8 @@
 //! connection. Records are JSON (`serde_json`); the key TTL tracks the
 //! record's `expiry_date`, giving the sliding ~30-day expiry from §4.
 
+// SYNC-223: only `test_session` (gated below) needs `Arc`.
+#[cfg(any(test, feature = "test-helpers"))]
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -244,6 +246,9 @@ pub fn session_layer(
 }
 
 /// Session type used in tests: any [`SessionStore`] works with [`Session`].
+/// Behind the `test-helpers` feature (SYNC-223) so release builds never
+/// contain it: integration tests enable the feature via dev-dependencies.
+#[cfg(any(test, feature = "test-helpers"))]
 pub fn test_session<S: SessionStore>(store: S) -> Session {
     Session::new(None, Arc::new(store), None)
 }

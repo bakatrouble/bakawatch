@@ -14,9 +14,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::StreamExt as _;
-use tokio::sync::{RwLock, broadcast, watch};
+use tokio::sync::{RwLock, watch};
+// SYNC-223: `broadcast` only feeds the `Fake` subscriber (behind `test-helpers`).
+#[cfg(any(test, feature = "test-helpers"))]
+use tokio::sync::broadcast;
 
 use super::{RoomBackend, WsState};
+// SYNC-223: `FakeStore` is test-only behind `test-helpers`.
+#[cfg(any(test, feature = "test-helpers"))]
 use crate::realtime::dispatch::FakeStore;
 use crate::realtime::state::RoomState;
 use crate::realtime::store::decode_state_message;
@@ -72,6 +77,7 @@ impl RoomCache {
             state.shutdown_watcher(),
         );
         let handle = match state.backend() {
+            #[cfg(any(test, feature = "test-helpers"))]
             RoomBackend::Fake(fake) => {
                 let fake = fake.clone();
                 tokio::spawn(async move {
@@ -123,6 +129,8 @@ async fn apply_payload(room: &str, cache: &RoomCache, backend: &RoomBackend, pay
 }
 
 /// Fake subscriber: one resync GET on start and on lag, then bus messages.
+// SYNC-223: test-only behind `test-helpers` (drives the `Fake` backend).
+#[cfg(any(test, feature = "test-helpers"))]
 async fn fake_subscriber(
     room: &str,
     cache: &RoomCache,

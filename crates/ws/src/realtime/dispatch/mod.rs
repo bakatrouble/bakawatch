@@ -18,6 +18,11 @@
 //! `playlist:*` preview/import results (T10–T12), and `room:deleted` emission
 //! itself (T25; the message constructor and the socket close live here).
 
+// SYNC-223: the whole fake join flow (`FakeStore`, `handle_join_fake` and
+// their private helpers) is behind `test-helpers` so release builds never
+// contain it. Integration tests enable the feature via dev-dependencies;
+// unit tests see it through `cfg(test)`.
+#[cfg(any(test, feature = "test-helpers"))]
 pub mod flow;
 pub mod join;
 pub mod router;
@@ -25,6 +30,7 @@ pub mod s2c;
 pub mod snapshot;
 pub mod store_join;
 
+#[cfg(any(test, feature = "test-helpers"))]
 pub use flow::{FakeStore, handle_join_fake};
 pub use join::{
     JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload,

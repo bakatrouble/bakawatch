@@ -24,10 +24,15 @@ pub mod hls;
 pub mod range;
 pub mod relay;
 pub mod viewer;
+#[cfg(any(test, feature = "test-helpers"))]
 mod viewer_memory;
 mod viewer_valkey;
 
-pub use blocks::{BLOCK_BYTES, BlockCache, BlockError, MemoryBlockCache, blocks_for_range};
+pub use blocks::{BLOCK_BYTES, BlockCache, BlockError, blocks_for_range};
+// SYNC-223: in-memory block cache for tests, behind `test-helpers` so
+// release builds never contain it.
+#[cfg(any(test, feature = "test-helpers"))]
+pub use blocks::MemoryBlockCache;
 pub use hls::{
     ABR_PUBLISH_MESSAGE_TYPE, ABR_READY_MESSAGE_TYPE, AbrInfo, AbrPublish, AbrPublishError,
     AbrPublishFields, AbrVariant, HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, MAX_VARIANTS, MIN_VARIANTS,
@@ -149,11 +154,15 @@ impl<T: ViewerStore + MediaMetaStore + BlockCache> LocalStore for T {}
 
 /// In-memory [`LocalStore`] for tests (no network, fake clock for viewer
 /// TTLs). Blocks and metas never expire here; viewer entries do.
+/// Behind the `test-helpers` feature (SYNC-223) so release builds never
+/// contain it: integration tests enable the feature via dev-dependencies.
+#[cfg(any(test, feature = "test-helpers"))]
 #[derive(Clone, Debug, Default)]
 pub struct MemoryLocalStore {
     inner: std::sync::Arc<std::sync::Mutex<MemoryInner>>,
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 #[derive(Debug, Default)]
 struct MemoryInner {
     now_secs: u64,
@@ -169,6 +178,7 @@ struct MemoryInner {
     block_index: std::collections::HashSet<(String, u64)>,
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 impl MemoryLocalStore {
     /// Empty store whose clock reads `start_secs`.
     #[must_use]
@@ -213,6 +223,7 @@ impl MemoryLocalStore {
     }
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 impl MediaMetaStore for MemoryLocalStore {
     async fn meta_get(&self, id: &str) -> Result<Option<LocalMediaMeta>, MetaError> {
         Ok(self
@@ -258,6 +269,7 @@ impl MediaMetaStore for MemoryLocalStore {
     }
 }
 
+#[cfg(any(test, feature = "test-helpers"))]
 impl BlockCache for MemoryLocalStore {
     async fn block_get(&self, media_id: &str, start: u64) -> Result<Option<Vec<u8>>, BlockError> {
         Ok(self

@@ -182,15 +182,13 @@ async fn run_serve(mut config: ServeConfig) {
         // `SqlStore`; sessions, room state, presence, throttle counters,
         // and everything else stay in Valkey through the inner handle.
         // A dead metadata database refuses to start (fail-closed).
-        let meta = bakasync_store::sql::SqlStore::connect(
-            &config.database_url_resolved(),
-            store.clone(),
-        )
-        .await
-        .unwrap_or_else(|err| {
-            tracing::error!("metadata database unavailable: {err}");
-            std::process::exit(1)
-        });
+        let meta =
+            bakasync_store::sql::SqlStore::connect(&config.database_url_resolved(), store.clone())
+                .await
+                .unwrap_or_else(|err| {
+                    tracing::error!("metadata database unavailable: {err}");
+                    std::process::exit(1)
+                });
         // Share the SQL registry with every WS clone (creation registers
         // it, deletion removes from it) and sweep from it: candidates
         // from the registry, live Valkey recheck per room (SYNC-164).
@@ -209,25 +207,19 @@ async fn run_serve(mut config: ServeConfig) {
                 },
             );
         }
-        let session_layer = bakasync_api::auth::sessions::session_layer(
-            &store,
-            config.public_domain.as_deref(),
-        );
+        let session_layer =
+            bakasync_api::auth::sessions::session_layer(&store, config.public_domain.as_deref());
         let auth_state =
             bakasync_api::routes::rest::auth::AuthState::new(meta.clone(), (&config).into());
-        let me_state =
-            bakasync_api::routes::rest::me::MeState::new(meta.clone(), (&config).into());
-        let my_rooms_state =
-            bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
+        let me_state = bakasync_api::routes::rest::me::MeState::new(meta.clone(), (&config).into());
+        let my_rooms_state = bakasync_api::routes::rest::my_rooms::MyRoomsState::new(meta.clone());
         let password_state = bakasync_api::routes::rest::account_routes::PasswordState::new(
             meta.clone(),
             bakasync_api::auth::sessions::ValkeySessionStore::new(store.clone()),
             (&config).into(),
         );
-        let oidc_state = bakasync_api::routes::rest::oidc_routes::OidcState::new(
-            meta.clone(),
-            (&config).into(),
-        );
+        let oidc_state =
+            bakasync_api::routes::rest::oidc_routes::OidcState::new(meta.clone(), (&config).into());
         let rooms_state =
             bakasync_api::routes::rest::rooms::RoomsState::new(store.clone(), meta.clone())
                 .with_ws(ws_state.clone());
@@ -266,7 +258,9 @@ async fn run_serve(mut config: ServeConfig) {
             ))
             .merge(bakasync_api::routes::rest::admin_rooms::router(admin_state))
             .layer(session_layer);
-    } else { tracing::warn!("auth routes disabled: valkey unavailable at startup") }
+    } else {
+        tracing::warn!("auth routes disabled: valkey unavailable at startup")
+    }
     // CSRF origin guard (SYNC-113): rejects cross-origin POST/PUT/PATCH/
     // DELETE by Origin (Referer fallback) before session Valkey I/O.
     // Layered here it wraps every route merged so far (health, WS, proxy,
@@ -283,7 +277,9 @@ async fn run_serve(mut config: ServeConfig) {
     // collector. Mounted only when the endpoint is set; otherwise 404.
     if let Some(otlp) = bakasync_api::routes::rest::otlp::router(&config) {
         app = app.merge(otlp);
-    } else { tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset") }
+    } else {
+        tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset")
+    }
     // Web frontend (SPA): merged LAST so every API route above keeps
     // priority. Release serves the embedded `web/dist` bundle; debug
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default

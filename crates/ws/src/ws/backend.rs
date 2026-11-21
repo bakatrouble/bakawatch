@@ -6,14 +6,21 @@
 //! [`RoomBackend::Disabled`] fails joins closed when the server started
 //! without a store (auth routes are unmounted in that case too).
 
+// SYNC-223: `Arc`/`Mutex` only wrap the test-only `FakeStore`.
+#[cfg(any(test, feature = "test-helpers"))]
 use std::sync::Arc;
 
 use serde_json::Value;
+#[cfg(any(test, feature = "test-helpers"))]
 use tokio::sync::Mutex;
 
 use crate::config::WsConfig;
 use crate::realtime::admission::Caller;
-use crate::realtime::dispatch::{FakeStore, handle_join_fake, store_join};
+// SYNC-223: `FakeStore`/`handle_join_fake` are test-only behind
+// `test-helpers`; `store_join` is the production path.
+use crate::realtime::dispatch::store_join;
+#[cfg(any(test, feature = "test-helpers"))]
+use crate::realtime::dispatch::{FakeStore, handle_join_fake};
 use crate::realtime::state::RoomState;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
@@ -21,7 +28,9 @@ use bakasync_store::valkey::Store;
 /// Where room joins read and write.
 #[derive(Clone, Debug)]
 pub enum RoomBackend {
-    /// In-memory rooms for tests (no network).
+    /// In-memory rooms for tests (no network). Behind `test-helpers`
+    /// (SYNC-223) so release builds never contain the fake.
+    #[cfg(any(test, feature = "test-helpers"))]
     Fake(Arc<Mutex<FakeStore>>),
     /// Valkey-backed rooms (production).
     Live(Store),
@@ -30,7 +39,8 @@ pub enum RoomBackend {
 }
 
 impl RoomBackend {
-    /// In-memory backend for tests.
+    /// In-memory backend for tests. Behind `test-helpers` (SYNC-223).
+    #[cfg(any(test, feature = "test-helpers"))]
     #[must_use]
     pub fn fake() -> Self {
         Self::Fake(Arc::new(Mutex::new(FakeStore::default())))
@@ -53,7 +63,9 @@ impl RoomBackend {
     pub fn store(&self) -> Option<&Store> {
         match self {
             Self::Live(store) => Some(store),
-            Self::Fake(_) | Self::Disabled => None,
+            #[cfg(any(test, feature = "test-helpers"))]
+            Self::Fake(_) => None,
+            Self::Disabled => None,
         }
     }
 
@@ -68,6 +80,7 @@ impl RoomBackend {
         registry: Option<&SqlStore>,
     ) -> Vec<Value> {
         match self {
+            #[cfg(any(test, feature = "test-helpers"))]
             Self::Fake(fake) => {
                 let mut guard = fake.lock().await;
                 handle_join_fake(&mut guard, payload, account, config, now_ms)
@@ -87,6 +100,7 @@ impl RoomBackend {
     /// The fake arm counts calls (Valkey `GET` analogue for cache tests).
     pub async fn load(&self, room_id: &str) -> Option<RoomState> {
         match self {
+            #[cfg(any(test, feature = "test-helpers"))]
             Self::Fake(fake) => fake.lock().await.counted_load(room_id),
             Self::Live(store) => store.get_room_state(room_id).await.ok().flatten(),
             Self::Disabled => None,
@@ -94,9 +108,12 @@ impl RoomBackend {
     }
 
     /// Fake `GET` calls since creation (0 for live/disabled). Cache tests
-    /// assert this stays flat during steady state.
+    /// assert this stays flat during steady state. Test-only behind
+    /// `test-helpers` (SYNC-223): only the `Fake` arm reads the counter.
+    #[cfg(any(test, feature = "test-helpers"))]
     pub async fn get_calls(&self) -> u64 {
         match self {
+            #[cfg(any(test, feature = "test-helpers"))]
             Self::Fake(fake) => fake.lock().await.get_calls,
             Self::Live(_) | Self::Disabled => 0,
         }
@@ -109,6 +126,7 @@ impl RoomBackend {
     /// stamp through [`add_participant`](crate::realtime::add_participant).
     pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
         match self {
+            #[cfg(any(test, feature = "test-helpers"))]
             Self::Fake(fake) => {
                 let mut guard = fake.lock().await;
                 if guard.rooms.contains_key(room_id) {
@@ -130,6 +148,10 @@ impl RoomBackend {
     }
 }
 
+// SYNC-223: the default backend is the fail-closed one when the fake is
+// compiled out; `main` always overrides it via `with_backend`, and tests
+// override it with `with_backend(RoomBackend::fake())`.
+#[cfg(any(test, feature = "test-helpers"))]
 impl Default for RoomBackend {
     fn default() -> Self {
         Self::fake()

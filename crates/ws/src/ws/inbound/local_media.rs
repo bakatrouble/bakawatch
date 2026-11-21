@@ -153,6 +153,7 @@ pub(crate) async fn handle_local_ready(
         action_log_limit: serve.room_action_log_limit,
     };
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             if let Some(room_state) = guard.rooms.get_mut(&room)
@@ -278,6 +279,7 @@ pub(crate) async fn handle_abr_publish(
     let now = now_ms();
     let youtube_iframe_default = state.serve_config().youtube_iframe_default;
     match state.backend() {
+        #[cfg(any(test, feature = "test-helpers"))]
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
