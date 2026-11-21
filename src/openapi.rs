@@ -49,7 +49,7 @@ use axum::{
 fn http_api_root() {}
 
 /// Committed YAML exports, embedded at compile time and served for the
-/// `/docs` reference pages (Scalar and Redoc). Both carry the crate version
+/// `/docs/scalar` and `/docs/redoc` reference pages. Both carry the crate version
 /// from the `{{CARGO_PKG_VERSION}}` placeholder at generation time.
 const OPENAPI_YAML: &str = include_str!("../docs/openapi/openapi.yaml");
 const ASYNCAPI_YAML: &str = include_str!("../docs/asyncapi/asyncapi.yaml");

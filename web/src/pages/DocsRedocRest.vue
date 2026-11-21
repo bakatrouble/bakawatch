@@ -22,7 +22,7 @@
 
 <template>
     <div class="min-h-[70dvh]">
-        <docs-bar base="/docs2" />
+        <docs-bar />
         <div ref="el" />
     </div>
 </template>

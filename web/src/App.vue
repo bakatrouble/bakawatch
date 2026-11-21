@@ -73,7 +73,7 @@
                             >Privacy</router-link
                         >
                         <router-link to="/terms" class="hover:text-foreground">Terms</router-link>
-                        <router-link to="/docs/rest" class="hover:text-foreground"
+                        <router-link to="/docs/scalar/rest" class="hover:text-foreground"
                             >API docs</router-link
                         >
                     </nav>
