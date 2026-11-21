@@ -16,11 +16,11 @@
 
 use std::time::Duration;
 
+use bakasync::api::ws::Fanout;
+use bakasync::api::ws::schema::LocalMediaChunkMessage;
 use bakasync::media::local::relay::{
     ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame, parse_chunk_payload,
 };
-use bakasync::ws::Fanout;
-use bakasync::ws::schema::LocalMediaChunkMessage;
 use base64::Engine as _;
 
 /// Decode the flat JSON envelope through the C2S struct, then parse — the
@@ -98,7 +98,7 @@ async fn binary_chunk_completes_pending_read() {
     ready_rx.await.unwrap();
 
     let (request_id, parked) = pending.begin();
-    fanout.publish(bakasync::ws::FanoutEvent::broadcast(
+    fanout.publish(bakasync::api::ws::FanoutEvent::broadcast(
         bakasync::media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
     ));
     let got = tokio::time::timeout(Duration::from_secs(5), parked)

@@ -3,7 +3,7 @@
 //! The served document parses as YAML, carries the crate title and version,
 //! lists every path in PLAN §2.2, registers the components for the request
 //! and response types, documents errors as `application/problem+json` bodies
-//! with the real [`bakasync::rest::schema::problem`] shape, and names the
+//! with the real [`bakasync::api::rest::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.
 //!
 //! `committed_document_matches_annotations` regenerates the document from
@@ -25,8 +25,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
+use bakasync::api::rest::HealthState;
 use bakasync::media::ytdlp::YtDlpMetrics;
-use bakasync::rest::HealthState;
 
 fn app() -> axum::Router {
     let state = HealthState::fake(
@@ -35,7 +35,7 @@ fn app() -> axum::Router {
         YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    bakasync::rest::health::router(state).merge(bakasync::openapi::router())
+    bakasync::api::rest::health::router(state).merge(bakasync::api::openapi::router())
 }
 
 /// Parses a YAML document into a JSON-shaped value for structural checks.
@@ -74,7 +74,7 @@ fn generated() -> serde_json::Value {
 
 fn committed() -> serde_json::Value {
     let path =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/openapi/openapi.yaml");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/openapi.yaml");
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 

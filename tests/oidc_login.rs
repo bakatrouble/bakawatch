@@ -45,13 +45,13 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
+use bakasync::api::rest::admin_store::AdminBackend;
+use bakasync::api::rest::me::{MeConfig, MeState, router as me_router};
+use bakasync::api::rest::oidc_routes::{OidcState, router as oidc_router};
 use bakasync::auth::accounts::AccountStore;
 use bakasync::auth::oidc_flow::OidcConfig;
 use bakasync::auth::oidc_identity::OidcStore;
 use bakasync::auth::sessions::SESSION_COOKIE_NAME;
-use bakasync::rest::admin_store::AdminBackend;
-use bakasync::rest::me::{MeConfig, MeState, router as me_router};
-use bakasync::rest::oidc_routes::{OidcState, router as oidc_router};
 
 const CLIENT_ID: &str = "test-client";
 const CLIENT_SECRET: &str = "test-secret";

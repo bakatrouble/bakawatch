@@ -24,7 +24,7 @@ use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
 use super::store::TokenStore;
 use super::token::url_sha256_hex;
 use super::transport::{UpstreamRequest, UpstreamTransport};
-use crate::http_problem::problem_response;
+use crate::api::rest::http_problem::problem_response;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::storage::valkey::Store;

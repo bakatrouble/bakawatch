@@ -1,6 +1,6 @@
 //! Rate-limit key types and `tower-governor` key extractors.
 //!
-//! [`RoomUser`] keys the in-process WS buckets ([`crate::ws`], T09). The three
+//! [`RoomUser`] keys the in-process WS buckets ([`crate::api::ws`], T09). The three
 //! extractor structs key the HTTP layers built in [`crate::ratelimit::http`].
 
 use std::net::{IpAddr, SocketAddr};

@@ -107,8 +107,8 @@ async fn kevy_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
+    use bakasync::api::rest::admin_store::AdminBackend as _;
     use bakasync::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore, user_sessions_key};
-    use bakasync::rest::admin_store::AdminBackend as _;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;

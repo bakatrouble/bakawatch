@@ -20,7 +20,7 @@ fn main() {
     if let Err(error) = Generator::new()
         .input(root.join("src"))
         .scope("http")
-        .output_as(OutputKind::Full, root.join("docs/openapi/openapi.yaml"))
+        .output_as(OutputKind::Full, root.join("src/api/docs/openapi.yaml"))
         .emit_cargo_directives(true)
         .generate()
     {
@@ -32,7 +32,7 @@ fn main() {
         .input(root.join("src"))
         .output_as(
             OutputKind::AsyncApi,
-            root.join("docs/asyncapi/asyncapi.yaml"),
+            root.join("src/api/docs/asyncapi.yaml"),
         )
         .emit_cargo_directives(true)
         .generate()

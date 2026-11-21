@@ -19,7 +19,7 @@ use tower_governor::{
 
 use super::nonzero;
 
-use crate::http_problem::{problem_response, problem_response_with_headers, status_code};
+use crate::api::rest::http_problem::{problem_response, problem_response_with_headers, status_code};
 use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
 
 /// Sustained rate for `GET/HEAD /api/media/proxy/[token]`, per client IP.

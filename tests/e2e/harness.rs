@@ -18,12 +18,12 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
+use bakasync::api::rest::auth::{AuthState, router as auth_router};
+use bakasync::api::rest::rooms::{RoomsState, router as rooms_router};
+use bakasync::api::ws::{RoomBackend, WsState};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
 use bakasync::config::Cli;
-use bakasync::rest::auth::{AuthState, router as auth_router};
-use bakasync::rest::rooms::{RoomsState, router as rooms_router};
 use bakasync::storage::valkey::{Store, keys};
-use bakasync::ws::{RoomBackend, WsState};
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -95,7 +95,7 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     // comes from SQL; without this, sockets resolve callers against the
     // (empty) Valkey fallback.
     ws_state.set_meta(meta.clone());
-    let app = bakasync::ws::router(ws_state.clone())
+    let app = bakasync::api::ws::router(ws_state.clone())
         .merge(auth_router(AuthState::new(meta.clone(), (&serve).into())))
         .merge(rooms_router(
             RoomsState::new(store.clone(), meta.clone()).with_ws(ws_state),

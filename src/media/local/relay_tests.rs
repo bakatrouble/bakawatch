@@ -57,7 +57,7 @@ fn read_event_targets_the_owner() {
 
 #[test]
 fn chunk_parses_data_and_provider_errors() {
-    use crate::ws::schema::c2s_media::LocalMediaChunkMessage;
+    use crate::api::ws::schema::c2s_media::LocalMediaChunkMessage;
 
     /// Decode the flat envelope through the C2S struct, then parse.
     fn decode(payload: &serde_json::Value) -> Result<ChunkOutcome, ChunkParseError> {

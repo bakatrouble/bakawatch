@@ -141,7 +141,7 @@ async fn no_op_patch_writes_no_audit() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
-    use bakasync::rest::admin_store::AdminBackend as _;
+    use bakasync::api::rest::admin_store::AdminBackend as _;
     use bakasync::storage::valkey::Store;
 
     let url = std::env::var("VALKEY_TEST_URL")

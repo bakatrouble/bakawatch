@@ -7,10 +7,10 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::realtime::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
-use crate::ws::schema::c2s_media::{
+use crate::api::ws::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
+use crate::realtime::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 
 fn room() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);

@@ -3,7 +3,7 @@
 //! Implemented for [`SqlStore`](crate::storage::sql::SqlStore), which is
 //! what production wires. A Valkey [`Store`](crate::storage::valkey::Store)
 //! impl remains for the WS no-metadata fallback
-//! ([`WsState::account_profile`](crate::ws::WsState::account_profile));
+//! ([`WsState::account_profile`](crate::api::ws::WsState::account_profile));
 //! the in-process `KevyStore` test backend implements the same trait over
 //! the account helpers
 //! ([`register_account`](crate::auth::accounts::register_account),

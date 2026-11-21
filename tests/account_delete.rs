@@ -20,12 +20,12 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie
 
 mod support;
 
+use bakasync::api::rest::account_routes::{PasswordState, router};
+use bakasync::api::rest::auth::AuthConfig;
 use bakasync::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync::auth::local;
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync::realtime::state::OwnerKind;
-use bakasync::rest::account_routes::{PasswordState, router};
-use bakasync::rest::auth::AuthConfig;
 use bakasync::storage::{AccountRepo, RoomRegistration, RoomRegistry};
 use support::kevy_store::KevyStore;
 

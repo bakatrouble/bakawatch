@@ -21,15 +21,15 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
+use bakasync::api::rest::playlist::{PlaylistState, router};
+use bakasync::api::ws::WsState;
 use bakasync::auth::accounts::{RegisterOutcome, register_account};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync::config::Cli;
 use bakasync::realtime::identity::hash_secret;
 use bakasync::realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
 use bakasync::realtime::state::{OwnerKind, Participant, PlaylistItem, Role, create_room_state};
-use bakasync::rest::playlist::{PlaylistState, router};
 use bakasync::storage::valkey::keys;
-use bakasync::ws::WsState;
 
 mod support;
 
@@ -137,7 +137,7 @@ async fn call(
     (status, body)
 }
 
-fn snapshot_of(rx: &mut tokio::sync::broadcast::Receiver<bakasync::ws::FanoutEvent>) -> Value {
+fn snapshot_of(rx: &mut tokio::sync::broadcast::Receiver<bakasync::api::ws::FanoutEvent>) -> Value {
     let event = rx.try_recv().expect("snapshot fanned out");
     assert_eq!(event.room_id.as_deref(), Some("room-1"));
     assert_eq!(event.value["type"], "room:snapshot");

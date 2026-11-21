@@ -22,7 +22,7 @@
 //! [`OidcStore`]: crate::auth::oidc_identity::OidcStore
 //! [`OidcLinkStore`]: crate::auth::oidc_link::OidcLinkStore
 //! [`PasswordStore`]: crate::auth::accounts::PasswordStore
-//! [`AdminBackend`]: crate::rest::admin_store::AdminBackend
+//! [`AdminBackend`]: crate::api::rest::admin_store::AdminBackend
 //! [`AdminStore`]: crate::cli::admin::AdminStore
 
 mod accounts;

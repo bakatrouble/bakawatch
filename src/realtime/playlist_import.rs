@@ -32,10 +32,10 @@ use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
 use super::playlist_preview::{PreviewRecord, canonical_video_url};
 use super::state::RoomState;
+use crate::api::ws::schema::ServerMessage;
+use crate::api::ws::schema::s2c_media::{AddedItemView, EntryIssueView};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
-use crate::ws::schema::ServerMessage;
-use crate::ws::schema::s2c_media::{AddedItemView, EntryIssueView};
 
 /// C2S message type handled here (§2.3).
 pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";

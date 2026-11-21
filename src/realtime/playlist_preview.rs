@@ -27,6 +27,8 @@ use url::Url;
 
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use super::playlist_cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
+use crate::api::ws::schema::ServerMessage;
+use crate::api::ws::schema::s2c_media::PreviewEntryView;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::UrlSafetyError;
 use crate::media::url_safety::assert_public_http_url_resolved_with_allowlist;
@@ -34,8 +36,6 @@ use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpError};
 use crate::storage::valkey::Store;
 use crate::storage::valkey::keys;
-use crate::ws::schema::ServerMessage;
-use crate::ws::schema::s2c_media::PreviewEntryView;
 
 /// C2S message type handled here (§2.3).
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";

@@ -1,5 +1,5 @@
 //! Stale-refresh hook tests: fake rooms/tokens/DNS/clock/resolver, a real
-//! [`Fanout`](crate::ws::Fanout) for the snapshot. No sleeps for time travel:
+//! [`Fanout`](crate::api::ws::Fanout) for the snapshot. No sleeps for time travel:
 //! the fake clock jumps past the cooldown; snapshot receives (with a bounded
 //! wait for the spawned task) prove the refresh landed.
 

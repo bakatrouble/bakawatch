@@ -188,8 +188,8 @@ async fn revision_increments_on_every_successful_write() {
 
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
+    use bakasync::api::ws::schema::decode_playlist_command;
     use bakasync::realtime::playlist_cmd::rename;
-    use bakasync::ws::schema::decode_playlist_command;
 
     let fake = std::sync::Arc::new(Fake::default());
     let mut seeded = create_room_state("r1", "u1", OwnerKind::User, 1000);

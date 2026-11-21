@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::actionlog::append_with_limit;
 use super::playback_decode::PlaybackCommand;
 use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
-use crate::ws::schema::ServerMessage;
+use crate::api::ws::schema::ServerMessage;
 
 /// Position cap (ms): one day. Larger is rejected.
 pub const MAX_POSITION_MS: f64 = 86_400_000.0;

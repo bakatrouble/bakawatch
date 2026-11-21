@@ -128,7 +128,7 @@ impl AdminError {
 
 /// One `audit:admin` JSON entry: actor, action, target, time (`PLAN.md` §4).
 /// Built with `json!` + `Display` (like
-/// [`crate::rest::admin_store::audit_entry`]): `Value::to_string` is
+/// [`crate::api::rest::admin_store::audit_entry`]): `Value::to_string` is
 /// infallible, so auditing never panics on serialization. Field order
 /// matches the historic struct layout.
 #[must_use]

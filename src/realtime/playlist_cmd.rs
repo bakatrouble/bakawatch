@@ -3,7 +3,7 @@
 //! Every mutation bumps `structural_revision` and appends one T13 action-log
 //! entry. The caller fans out `room:snapshot`. The socket path gates in
 //! router/gate first; the REST path authorizes in
-//! [`crate::rest::playlist_access`] first. Live store + T19 resolver wiring
+//! [`crate::api::rest::playlist_access`] first. Live store + T19 resolver wiring
 //! lives in [`super::playlist_live`].
 
 use std::collections::HashMap;

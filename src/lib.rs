@@ -20,16 +20,13 @@ pub mod auth;
 pub mod cli;
 pub mod config;
 pub mod error;
-pub mod http_problem;
 pub mod media;
-pub mod openapi;
 pub mod ratelimit;
 pub mod realtime;
-pub mod rest;
 pub mod storage;
 pub mod telemetry;
 pub mod web;
-pub mod ws;
+pub mod api;
 
 #[cfg(test)]
 extern crate self as bakasync;

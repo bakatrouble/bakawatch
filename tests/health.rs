@@ -12,10 +12,10 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
+use bakasync::api::rest::HealthState;
+use bakasync::api::rest::health::router;
 use bakasync::media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
 use bakasync::ratelimit::RateLimitMetrics;
-use bakasync::rest::HealthState;
-use bakasync::rest::health::router;
 
 fn fake_metrics() -> YtDlpMetrics {
     YtDlpMetrics {
@@ -119,7 +119,7 @@ async fn live_ytdlp_handle_reports_non_null_statistics() {
             return;
         }
     };
-    let state = HealthState::live(None, bakasync::ws::WsState::new(), Some(ytdlp));
+    let state = HealthState::live(None, bakasync::api::ws::WsState::new(), Some(ytdlp));
     let (_, value) = get(router(state), "/api/health").await;
     assert!(
         value["ytDlp"]["statistics"].is_object(),
@@ -184,7 +184,7 @@ async fn live_valkey_probes_are_200() {
     let store = bakasync::storage::valkey::Store::connect(&url)
         .await
         .expect("connect to Valkey");
-    let state = HealthState::live(Some(store), bakasync::ws::WsState::new(), None);
+    let state = HealthState::live(Some(store), bakasync::api::ws::WsState::new(), None);
     let (health_status, health) = get(router(state.clone()), "/api/health").await;
     assert_eq!(health_status, StatusCode::OK);
     assert_eq!(health["ok"], serde_json::json!(true));

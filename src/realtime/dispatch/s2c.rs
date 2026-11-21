@@ -12,8 +12,8 @@
 use serde_json::Value;
 
 use super::super::state::{Role, RoomState};
-use crate::ws::schema::ServerMessage;
-use crate::ws::schema::s2c::PresenceEntry;
+use crate::api::ws::schema::ServerMessage;
+use crate::api::ws::schema::s2c::PresenceEntry;
 
 /// `room:admission:changed`: emitted when the join password or the default
 /// role changes. Carries the public admission view only — never the

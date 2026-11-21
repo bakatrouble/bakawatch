@@ -17,7 +17,7 @@ use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, Varia
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ws::schema::ServerMessage;
+use crate::api::ws::schema::ServerMessage;
 
 /// C2S publish message / S2C stored reply.
 pub const ABR_PUBLISH_MESSAGE_TYPE: &str = "local-media:abr:publish";
@@ -90,7 +90,7 @@ pub struct AbrPublishError(pub &'static str);
 /// (trimmed, non-empty, ≤128 chars), a finite positive duration within
 /// [`MAX_DURATION_SECS`], and 1–8 renditions with unique ids and heights.
 pub fn parse_abr_publish(
-    msg: &crate::ws::schema::c2s_media::AbrPublishMessage,
+    msg: &crate::api::ws::schema::c2s_media::AbrPublishMessage,
 ) -> Result<AbrPublish, AbrPublishError> {
     let parent_id = msg.parent_local_media_id.trim();
     if parent_id.is_empty() || parent_id.len() > 128 {

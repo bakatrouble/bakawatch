@@ -39,7 +39,7 @@ fn run_cmd(
         "type".to_owned(),
         serde_json::Value::String(msg_type.to_owned()),
     );
-    let cmd = crate::ws::schema::decode_playlist_command(msg_type, &envelope)
+    let cmd = crate::api::ws::schema::decode_playlist_command(msg_type, &envelope)
         .map_err(|_| PlaylistCmdError::BadPayload)?;
     super::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }

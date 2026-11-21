@@ -1,7 +1,7 @@
 //! HLS playlist rewrite for the media proxy (T21, PLAN §2.2 + §2.5 + §4).
 //!
 //! [`ProxyHls`] is the production [`HlsRewrite`] impl, wired in
-//! [`crate::rest::proxy`]. The handler buffers an HLS body and calls it;
+//! [`crate::api::rest::proxy`]. The handler buffers an HLS body and calls it;
 //! every URI in the playlist becomes a same-origin `/api/media/proxy/{token}`
 //! path, minted through [`mint_or_reuse`](super::mint::mint_or_reuse) so each
 //! child passes the SSRF gate (T18) carrying the parent token's referer,

@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 
 mod support;
 
+use bakasync::api::rest::admin_store::AdminBackend;
 use bakasync::auth::accounts::{AccountStore, ClaimOutcome, NewAccount, RegisterOutcome};
 use bakasync::auth::accounts::{StoredAccount, new_uid, register_account};
 use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
@@ -23,7 +24,6 @@ use bakasync::realtime::admission::{Caller, SiteRole};
 use bakasync::realtime::delete::{DeleteOutcome, delete_room};
 use bakasync::realtime::delete_store::DeleteStore;
 use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
-use bakasync::rest::admin_store::AdminBackend;
 use bakasync::storage::valkey::keys;
 use support::kevy_store::KevyStore;
 

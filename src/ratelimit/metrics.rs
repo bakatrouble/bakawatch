@@ -3,7 +3,7 @@
 //! `tower-governor` exposes no counters, so each limited route carries an
 //! axum middleware ([`count_rejections`]) placed **outer** to its governor
 //! layer. The middleware increments one [`AtomicU64`] per limit name on
-//! each 429. [`HealthState`](crate::rest::HealthState) snapshots the
+//! each 429. [`HealthState`](crate::api::rest::HealthState) snapshots the
 //! counters under `rateLimit: {limits: {name: {rejected: n}}}`.
 //!
 //! The proxy route stacks two governors (per-IP outer, per-token inner), so

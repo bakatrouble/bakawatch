@@ -1,0 +1,2948 @@
+openapi: "3.1.0"
+info:
+  title: bakasync
+  version: "0.1.0"
+paths:
+  /api/account:
+    delete:
+      summary: Delete your account.
+      description: |-
+        Refused while the user still owns rooms (the response lists them).
+        `200 {ok:true}` on success.
+      operationId: delete_account
+      tags:
+      - Account
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+        required: false
+        description: Password or typed-name confirmation
+      responses:
+        "200":
+          description: Account deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteAccountResponse"
+        "400":
+          description: Owned rooms block deletion, or bad confirmation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Wrong password or wrong typed name
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/account/display-name:
+    post:
+      summary: Set or clear your display name.
+      description: |-
+        Stores the trimmed name (`null` clears back to the username).
+        `200` with the stored value; `400` on invalid input.
+      operationId: set_display_name
+      tags:
+      - Account
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisplayNameBody"
+        required: true
+        description: Display name to store
+      responses:
+        "200":
+          description: Display name stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisplayNameBody"
+        "400":
+          description: Invalid display name
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/account/password:
+    post:
+      summary: Add or change your password.
+      description: |-
+        Adds one for OIDC-only accounts, changes it for local ones. `204` on
+        success; the current session survives, every other session of the user
+        is deleted and untracked.
+      operationId: change_password
+      tags:
+      - Account
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordRequest"
+        required: true
+        description: Current and new password
+      responses:
+        "204":
+          description: Password set; other sessions revoked
+        "400":
+          description: Missing current password or short new password
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Local accounts disabled, or wrong current password
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/admin/users:
+    get:
+      summary: List users (admin only).
+      description: Paginated over users sorted by lowercase username.
+      operationId: list_users
+      tags:
+      - Admin
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        description: Page size, clamped to 200
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 50
+      - name: offset
+        in: query
+        required: false
+        description: Rows to skip
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+      security:
+      - sessionCookie: []
+      responses:
+        "200":
+          description: User rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUserRow"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Admin role required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/admin/users/{uid}":
+    patch:
+      summary: Set a user's site role and/or disabled flag.
+      description: |-
+        Each applied change appends one `audit:admin` entry. Disabling revokes
+        every session of the target; an empty body is a no-op returning the
+        current row.
+      operationId: patch_user
+      tags:
+      - Admin
+      parameters:
+      - name: uid
+        in: path
+        required: true
+        description: Target account uid
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchUser"
+        required: true
+        description: Site role and/or disabled flag
+      responses:
+        "200":
+          description: Updated row
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserRow"
+        "400":
+          description: Bad site role or self demote/disable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Admin role required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/admin/rooms:
+    get:
+      summary: List rooms (admin only).
+      description: Paginated admin-only room list sorted by slug.
+      operationId: list_rooms
+      tags:
+      - Admin
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        description: Page size, clamped to 200
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 50
+      - name: offset
+        in: query
+        required: false
+        description: Rows to skip
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+      security:
+      - sessionCookie: []
+      responses:
+        "200":
+          description: Room rows with total
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRoomsResponse"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Admin role required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/register:
+    post:
+      summary: Register a local account.
+      description: |-
+        Validates the name, claims it atomically, hashes the password, and
+        creates the session. `201` with the user; `409` on a taken name
+        (any case); `400` on bad input; `403` when local auth is off.
+      operationId: register
+      tags:
+      - Auth
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+        required: true
+        description: Username and password
+      responses:
+        "201":
+          description: Account created; session set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Invalid username or short password
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Local accounts are disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Username is already taken
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/login:
+    post:
+      summary: Log in with username and password.
+      description: |-
+        Throttle check first, then lookup + verify with a uniform `401` for
+        unknown users and wrong passwords. Disabled accounts get `403`.
+        Success creates the session.
+      operationId: login
+      tags:
+      - Auth
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+        required: true
+        description: Username and password
+      responses:
+        "200":
+          description: Logged in; session set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid username or password
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Local accounts disabled, or account disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Too many login attempts
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+              description: Seconds until the client may retry
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/logout:
+    post:
+      summary: Log out.
+      description: |-
+        Destroys the session (record removed from Valkey, cookie cleared).
+        Always `200` while local auth is on.
+      operationId: logout
+      tags:
+      - Auth
+      security: []
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogoutResponse"
+        "403":
+          description: Local accounts are disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/health:
+    get:
+      summary: Liveness probe.
+      description: |-
+        `200` when the process is up and Valkey answers `PING`, `503` when
+        Valkey is down. The metrics block is included in both cases.
+      operationId: health
+      tags:
+      - Health
+      security: []
+      responses:
+        "200":
+          description: Process is up and Valkey answers PING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Valkey is down; body still carries the metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/ready:
+    get:
+      summary: Readiness probe.
+      description: |-
+        `200` when ready to serve traffic, `503` while draining or when Valkey
+        is down.
+      operationId: ready
+      tags:
+      - Health
+      security: []
+      responses:
+        "200":
+          description: Ready to serve traffic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+        "503":
+          description: Draining or Valkey is down
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+  /api/media/local:
+    post:
+      summary: Local upload (always disabled).
+      description: The provider browser holds the file; the server takes no upload.
+      operationId: local_upload_disabled
+      tags:
+      - Media
+      security: []
+      responses:
+        "410":
+          description: Uploads are disabled; the provider browser holds the file
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/media/local/{id}/hls":
+    get:
+      summary: Fetch the HLS master playlist.
+      description: |-
+        One variant per ABR rendition, else a single variant wrapping the
+        parent file.
+      operationId: master_handler
+      tags:
+      - Media
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Local media id
+        schema:
+          type: string
+      - name: vt
+        in: query
+        required: true
+        description: Viewer capability token
+        schema:
+          type: string
+      - name: uid
+        in: query
+        required: true
+        description: Viewer user id
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Master playlist
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+        "403":
+          description: Missing or invalid viewer capability
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown id or media not ready
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "410":
+          description: Provider offline; room viewers invalidated
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over a rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure or missing peer address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/media/local/{id}/hls/{variantId}":
+    get:
+      summary: Fetch an HLS variant playlist.
+      description: VOD, fixed 6 s segments as byte ranges of the file.
+      operationId: variant_handler
+      tags:
+      - Media
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Local media id
+        schema:
+          type: string
+      - name: variantId
+        in: path
+        required: true
+        description: ABR rendition file, or the parent id itself
+        schema:
+          type: string
+      - name: vt
+        in: query
+        required: true
+        description: Viewer capability token
+        schema:
+          type: string
+      - name: uid
+        in: query
+        required: true
+        description: Viewer user id
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Variant playlist
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+        "403":
+          description: Missing or invalid viewer capability
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown id, media not ready, or unknown variant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "410":
+          description: Provider offline; room viewers invalidated
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over a rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure or missing peer address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/media/local/{id}":
+    get:
+      summary: Read a local file as capability-gated byte ranges.
+      description: |-
+        Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
+        query pair is required; the viewer id keys the per-viewer limit
+        (missing answers 400 like the governor's own denial).
+      operationId: local_range_handler_get_api_media_local_id
+      tags:
+      - Media
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Local media id
+        schema:
+          type: string
+      - name: vt
+        in: query
+        required: true
+        description: Viewer capability token
+        schema:
+          type: string
+      - name: uid
+        in: query
+        required: true
+        description: Viewer user id
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Full body
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Requested byte range
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Missing viewer id
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing or invalid viewer capability
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown id or media not ready
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "410":
+          description: Provider offline; room viewers invalidated
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "416":
+          description: Unsatisfiable range
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over a rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure or missing peer address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Provider answered with an error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "504":
+          description: Provider read timed out
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    head:
+      summary: Read a local file as capability-gated byte ranges.
+      description: |-
+        Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
+        query pair is required; the viewer id keys the per-viewer limit
+        (missing answers 400 like the governor's own denial).
+      operationId: local_range_handler_head_api_media_local_id
+      tags:
+      - Media
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Local media id
+        schema:
+          type: string
+      - name: vt
+        in: query
+        required: true
+        description: Viewer capability token
+        schema:
+          type: string
+      - name: uid
+        in: query
+        required: true
+        description: Viewer user id
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Full body
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Requested byte range
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Missing viewer id
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing or invalid viewer capability
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown id or media not ready
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "410":
+          description: Provider offline; room viewers invalidated
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "416":
+          description: Unsatisfiable range
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over a rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure or missing peer address
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Provider answered with an error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "504":
+          description: Provider read timed out
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/me:
+    get:
+      summary: Read your identity and room rights.
+      description: Always `200` except for a backend failure (`500`).
+      operationId: me
+      tags:
+      - Account
+      security: []
+      responses:
+        "200":
+          description: Current user or anonymous rights
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/media/check:
+    post:
+      summary: Probe a media URL for playability.
+      description: |-
+        `{url}` in, verdict shape out. Malformed bodies are 400 with
+        `invalid_url`/`invalid_json` problems; resolver failures are 200 with
+        `playable: false` (SSRF denials included: a failure, not a 500).
+      operationId: check_handler
+      tags:
+      - Media
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  description: URL (or bare host, upgraded to https://) to check for playability.
+              required:
+              - url
+        required: true
+        description: URL to check for playability
+      responses:
+        "200":
+          description: "Playability verdict: CheckSuccess, or CheckFailure with playable false"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CheckSuccess"
+                - $ref: "#/components/schemas/CheckFailure"
+        "400":
+          description: Missing or malformed URL
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the 10/min per-IP limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/me/rooms:
+    get:
+      summary: List the rooms you own, newest first.
+      description: |-
+        `401` without a logged-in account, `500` on a backend failure, else
+        `200` with the owned rooms.
+      operationId: list_my_rooms
+      tags:
+      - Rooms
+      security:
+      - sessionCookie: []
+      responses:
+        "200":
+          description: Rooms owned by the logged-in account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyRoomsResponse"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/link:
+    get:
+      summary: Link an OIDC identity.
+      description: |-
+        Requires a session. Records the user as the link target, then starts
+        the same PKCE redirect as login.
+      operationId: oidc_link
+      tags:
+      - Auth
+      security:
+      - sessionCookie: []
+      responses:
+        "302":
+          description: Redirect to the identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+              required: true
+              description: IdP authorize URL
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Session unwritable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Identity provider unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    delete:
+      summary: Unlink an OIDC identity.
+      description: |-
+        Requires a session. `400` when the unlink would leave no login method,
+        `404` when nothing is linked.
+      operationId: oidc_unlink
+      tags:
+      - Auth
+      parameters:
+      - name: provider
+        in: query
+        required: false
+        description: Identity provider; defaults to oidc
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderSelect"
+        required: false
+        description: Provider selector as a JSON body
+      responses:
+        "200":
+          description: Identity unlinked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnlinkResponse"
+        "400":
+          description: Last login method, or unknown provider
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Nothing linked, or OIDC disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/login:
+    get:
+      summary: Start OIDC login.
+      description: |-
+        Discovers the provider, stashes the pending login in the session, and
+        redirects (302) to the IdP. `404` when OIDC is disabled, `502` when the
+        IdP is unreachable, `500` when the session is unwritable.
+      operationId: oidc_login
+      tags:
+      - Auth
+      security: []
+      responses:
+        "302":
+          description: Redirect to the identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+              required: true
+              description: IdP authorize URL
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Session unwritable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Identity provider unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/callback:
+    get:
+      summary: Finish OIDC login.
+      description: |-
+        Validates `state`, exchanges the code, and verifies the ID token
+        (signature + `nonce`); then attaches the identity to the link target
+        or finds-or-creates the account and creates the session. `404` when
+        OIDC is disabled.
+      operationId: oidc_callback
+      tags:
+      - Auth
+      parameters:
+      - name: code
+        in: query
+        required: false
+        description: Authorization code on success.
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        description: Must equal the pending login's `state`.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: IdP-side failure (e.g. `access_denied`).
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Logged in, linked, or found account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Missing code/state or state mismatch
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: Provider refused, or session changed mid-link
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Account disabled, or identity linked elsewhere
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Identity already linked to another account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Backend or session failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Code exchange failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items":
+    post:
+      summary: Queue a remote URL.
+      description: |-
+        SSRF-gated and room-limit enforced through the same reducer the socket
+        ran; the resolver follow-up applies before the response, so the created
+        item already carries its final state.
+      operationId: add_url_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddUrlRequest"
+        required: true
+        description: Remote URL plus the anonymous identity pair when there is no session
+      responses:
+        "201":
+          description: The created playlist item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistItem"
+        "400":
+          description: invalid_payload or ssrf_blocked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: playlist_limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/local":
+    post:
+      summary: Queue a provider-held local file.
+      description: |-
+        Validated through the same bounds the socket enforced; the item stays
+        `resolving` until the provider publishes `local-media:ready`.
+      operationId: add_local_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddLocalRequest"
+        required: true
+        description: Local media descriptor plus the anonymous identity pair when there is no session
+      responses:
+        "201":
+          description: The created playlist item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistItem"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: playlist_limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/{itemId}":
+    patch:
+      summary: Rename a playlist item by id (blank names rejected).
+      operationId: rename_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+        description: New display name plus the anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    delete:
+      summary: Remove a playlist item by id, keeping `currentIndex` valid.
+      operationId: remove_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistAuthBody"
+        required: true
+        description: The anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/{itemId}/retry":
+    post:
+      summary: Reset an item to `resolving` so the resolver runs again.
+      operationId: retry_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistAuthBody"
+        required: true
+        description: The anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/{itemId}/move":
+    post:
+      summary: Move an item within the playlist by id.
+      operationId: move_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveRequest"
+        required: true
+        description: Destination index plus the anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/import":
+    post:
+      summary: Import preview entries into the playlist.
+      description: |-
+        The same per-entry outcome the socket answered with: unknown ids are
+        skipped, duplicates and full playlists spill to `skipped`, unavailable or
+        rejected entries land in `failed`. The room gets `room:snapshot` through
+        the shared fan-out.
+      operationId: import_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRequest"
+        required: true
+        description: >-
+          Preview id and entry ids plus the anonymous identity pair when there is no
+          session
+      responses:
+        "200":
+          description: The per-entry import outcome
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or preview
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}":
+    delete:
+      summary: Delete a room.
+      description: |-
+        Auth (403) is checked before confirm (400): a non-owner always gets 403
+        regardless of the confirm value. Anonymous owners authenticate with
+        their browser-kept pair in the body.
+      operationId: delete_room_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteRequest"
+        required: true
+        description: Confirm plus the anonymous owner pair when there is no session
+      responses:
+        "204":
+          description: Room deleted
+        "400":
+          description: Confirm does not match the slug
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Neither owner nor admin
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/participants/{userId}/role":
+    put:
+      summary: Change one participant's role.
+      description: |-
+        Owner only; the owner's own entry cannot change. Anonymous callers pass
+        their browser-kept pair in the body, verified before any role decision.
+      operationId: update_participant_role
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        description: Participant whose role changes
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParticipantRoleRequest"
+        required: true
+        description: New role plus the anonymous pair when there is no session
+      responses:
+        "200":
+          description: Updated room state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSnapshotPayload"
+        "400":
+          description: Bad JSON shape, blank target, owner as the new role, or the owner's own entry
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing identity, or a caller that is not the owner
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or unknown participant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/settings":
+    patch:
+      summary: Update room settings.
+      description: |-
+        Every body field is optional; absent means unchanged. `{}` changes
+        nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
+        `displayName`. `defaultRole` rejects explicit null (`invalid_payload`).
+        `slug` renames the room (signed-in owner only).
+      operationId: patch_room_settings
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSettingsPatch"
+        required: true
+        description: >-
+          Settings to change; absent fields stay unchanged (defaultRole rejects explicit
+          null)
+      responses:
+        "200":
+          description: Updated room state; the new roomId after a rename
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSnapshotPayload"
+        "400":
+          description: Bad JSON shape or field value
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing identity, or a field needs a role the caller lacks
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Slug already taken
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/media/proxy/{token}":
+    get:
+      summary: Fetch media bytes through a one-time proxy token.
+      description: |-
+        Mints nothing: the token was minted at join time. Serves upstream bytes
+        (full body or rewritten HLS playlist), honoring range requests.
+        Crate-visible so the route constructors can live in their own module.
+      operationId: proxy_handler_get_api_media_proxy_token
+      tags:
+      - Media
+      parameters:
+      - name: token
+        in: path
+        required: true
+        description: Proxy token minted at join time
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Upstream bytes (full body or HLS playlist)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Upstream byte range
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown token or deleted room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Signed upstream URL expired; refresh runs async
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the IP or per-token rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store or upstream failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Upstream fetch failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    head:
+      summary: Fetch media bytes through a one-time proxy token.
+      description: |-
+        Mints nothing: the token was minted at join time. Serves upstream bytes
+        (full body or rewritten HLS playlist), honoring range requests.
+        Crate-visible so the route constructors can live in their own module.
+      operationId: proxy_handler_head_api_media_proxy_token
+      tags:
+      - Media
+      parameters:
+      - name: token
+        in: path
+        required: true
+        description: Proxy token minted at join time
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Upstream bytes (full body or HLS playlist)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Upstream byte range
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown token or deleted room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Signed upstream URL expired; refresh runs async
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the IP or per-token rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store or upstream failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Upstream fetch failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: bakasync_session
+      description: Session cookie set by login and read by every protected operation.
+  schemas:
+    ActionLogSnapshotEntry:
+      type: object
+      properties:
+        at:
+          type: integer
+          format: int64
+        roomId:
+          type: string
+        actorUserId:
+          type:
+          - string
+          - "null"
+        actorUsername:
+          type:
+          - string
+          - "null"
+        action:
+          type: string
+        payload: {}
+        error:
+          type:
+          - string
+          - "null"
+      required:
+      - at
+      - roomId
+      - action
+      description: |-
+        `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+
+        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+    AddLocalRequest:
+      type: object
+      properties:
+        localMediaId:
+          type: string
+          description: Provider's local media id (uuid).
+        name:
+          type: string
+          description: Sanitized display title.
+        mimeType:
+          type: string
+          description: Provider-declared MIME type.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: File size in bytes, `1..=MAX_SIZE_BYTES`.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Early duration probe in seconds, when known.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      required:
+      - localMediaId
+      - name
+      - mimeType
+      - sizeBytes
+      description: "`POST /api/rooms/{id}/playlist/items/local` JSON body: queue a provider-held local file previously announced with `local-media:ready`."
+    AddUrlRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          description: Remote media URL (SSRF-gated, room limit enforced).
+        name:
+          type:
+          - string
+          - "null"
+          description: Display name; defaults to the URL when absent.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      required:
+      - url
+      description: "`POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL."
+    AddedItemView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: Preview entry id (`entry-{index}`).
+        itemId:
+          type: string
+          description: New playlist item id.
+      required:
+      - entryId
+      - itemId
+      description: "One imported entry: the preview id plus the new playlist item id."
+    AdminRoomRow:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        ownerId:
+          type: string
+        ownerKind:
+          description: >-
+            Owner kind (`user` or `anonymous`). The enum lives in WS-owned
+            `realtime::state` and carries no HTTP annotation, so the schema is written out here; it matches
+            the lowercase wire values.
+          type: string
+          enum:
+          - user
+          - anonymous
+        participantCount:
+          type: integer
+          format: int64
+          minimum: 0
+        createdAt:
+          type: integer
+          format: int64
+      required:
+      - id
+      - slug
+      - ownerId
+      - ownerKind
+      - participantCount
+      - createdAt
+      description: "One row of `GET /api/admin/rooms`: the room record projected to the list shape."
+    AdminRoomsResponse:
+      type: object
+      properties:
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminRoomRow"
+          description: Room rows for the page, sorted by slug.
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Rows across all pages.
+      required:
+      - rooms
+      - total
+      description: "`GET /api/admin/rooms` response body."
+    AdminUserRow:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Account uid (`user:{uid}` suffix).
+        username:
+          type: string
+          description: Username as registered (case preserved).
+        siteRole:
+          type: string
+          description: Site role (`user` or `admin`, §2.10).
+        disabled:
+          type: boolean
+          description: Disabled accounts cannot log in (§2.10).
+        loginMethods:
+          type: array
+          items:
+            type: string
+          description: Login methods (`local`, `oidc`).
+        createdAt:
+          type: string
+          description: Unix seconds at creation, as stored.
+      required:
+      - id
+      - username
+      - siteRole
+      - disabled
+      - loginMethods
+      - createdAt
+      description: One row of the admin user list and the PATCH response.
+    AnonymousIdentity:
+      type: object
+      properties:
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      description: "Anonymous caller identity: the browser-kept pair, verified against the stored hash when no session is present. Both members are optional so an absent `identity` object and `{}` behave the same (no identity)."
+    AuthUser:
+      type: object
+      properties:
+        uid:
+          type: string
+          description: The claimed `user:{uid}` id.
+        username:
+          type: string
+          description: Username as registered (case preserved).
+        siteRole:
+          type: string
+          description: Site role (`user` here; `admin` is set elsewhere, §2.10).
+      required:
+      - uid
+      - username
+      - siteRole
+      description: Success body for register (`201`) and login (`200`).
+    CheckFailure:
+      type: object
+      properties:
+        playable:
+          type: boolean
+        url:
+          type: string
+        title:
+          type: string
+        failureReason:
+          type: string
+        message:
+          type: string
+      required:
+      - playable
+      - url
+      - title
+      - failureReason
+      - message
+      description: "Failure body: camelCase renames produce the established `check` field names."
+    CheckSuccess:
+      type: object
+      properties:
+        playable:
+          type: boolean
+        url:
+          type: string
+        title:
+          type: string
+        playbackMode:
+          $ref: "#/components/schemas/PlaybackMode"
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+        isLive:
+          type: boolean
+        native:
+          type: boolean
+        streamCount:
+          type: integer
+          format: int64
+          minimum: 0
+        message:
+          type: string
+      required:
+      - playable
+      - url
+      - title
+      - playbackMode
+      - durationSeconds
+      - isLive
+      - native
+      - streamCount
+      - message
+      description: "Success body: camelCase renames produce the established `check` field names."
+    Credentials:
+      type: object
+      properties:
+        username:
+          type: string
+          description: 3–32 chars, `[a-zA-Z0-9_.-]`; matched case-insensitively.
+        password:
+          type: string
+          description: At least [`effective_password_min`](crate::auth::local::effective_password_min).
+      required:
+      - username
+      - password
+      description: >-
+        Shared credentials body for register and login. The two endpoints validate
+        identically; one struct covers both.
+    CurrentItem:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Item name, or the source URL when the item has no name.
+        thumbnailUrl:
+          type:
+          - string
+          - "null"
+          description: Served thumbnail (`/api/thumbnails/{key}`), null when none.
+      required:
+      - name
+      - thumbnailUrl
+      description: "The current playlist item of one `GET /api/me/rooms` row (SYNC-167): the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued."
+    DeleteAccountRequest:
+      type: object
+      properties:
+        currentPassword:
+          type:
+          - string
+          - "null"
+          description: Current password (local accounts with a password).
+        typedUsername:
+          type:
+          - string
+          - "null"
+          description: Typed username confirmation (OIDC-only accounts).
+      description: Request body for `DELETE /api/account`.
+    DeleteAccountResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Always `true` when the account is deleted.
+      required:
+      - ok
+      description: Success body for `DELETE /api/account`.
+    DeleteRequest:
+      type: object
+      properties:
+        confirm:
+          type: string
+          description: Must equal the room slug exactly.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
+      required:
+      - confirm
+      description: "`DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept identity; logged-in callers only need `confirm`."
+    DisplayNameBody:
+      type: object
+      properties:
+        displayName:
+          type:
+          - string
+          - "null"
+          description: Trimmed, max 64 chars, no control characters; `None` renders as `null`.
+      description: "Shared display-name body: request and response carry the same optional `displayName`. `None` (or blank on the way in) clears back to the username."
+    EntryIssueView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: Preview entry id (or the unknown id the client sent).
+        reason:
+          type: string
+          description: "`unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason."
+      required:
+      - entryId
+      - reason
+      description: "One entry that was not added: preview id plus the reason."
+    HealthResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: "`true` when the process is up and Valkey answers `PING`."
+        valkey:
+          type: string
+          description: "`\"up\"` or `\"down\"`."
+        draining:
+          type: boolean
+          description: Whether the server is draining.
+        ytDlp:
+          $ref: "#/components/schemas/HealthYtDlp"
+          description: yt-dlp hook counters and statistics snapshot.
+        rateLimit:
+          description: Per-limit 429 rejection counters.
+      required:
+      - ok
+      - valkey
+      - draining
+      - ytDlp
+      - rateLimit
+      description: "`GET /api/health` response body."
+    HealthYtDlp:
+      type: object
+      properties:
+        metrics:
+          $ref: "#/components/schemas/YtDlpMetricsBody"
+          description: Hook-counter snapshot with camelCase keys.
+        statistics:
+          description: Crate statistics snapshot, or `null` with no handle attached.
+      required:
+      - metrics
+      - statistics
+      description: "The `ytDlp` block of the health body: hook counters plus the crate statistics snapshot (`null` when no yt-dlp handle is attached)."
+    ImportOutcome:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/AddedItemView"
+          description: Entries that became playlist items, in request order.
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryIssueView"
+          description: Entries not added without an error.
+        failed:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryIssueView"
+          description: Entries not added because of an error.
+      required:
+      - added
+      - skipped
+      - failed
+      description: "Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition."
+    ImportRequest:
+      type: object
+      properties:
+        previewId:
+          type: string
+          description: Preview id from an earlier `playlist:preview` round-trip.
+        entryIds:
+          type: array
+          items:
+            type: string
+          description: Entry ids to import, in request order.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      required:
+      - previewId
+      - entryIds
+      description: "`POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist."
+    ImportResponse:
+      type: object
+      properties:
+        outcome:
+          $ref: "#/components/schemas/ImportOutcome"
+          description: Shared per-entry outcome.
+      required:
+      - outcome
+      description: "Success body for `POST .../playlist/import`: the shared per-entry outcome, the same [`ImportOutcome`] the `playlist:import:result` socket event nests."
+    LogoutResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Always `true` when logout succeeds.
+      required:
+      - ok
+      description: Success body for `POST /api/auth/logout`.
+    LoopMode:
+      type: string
+      enum:
+      - "off"
+      - once
+      - always
+      default: "off"
+      description: "Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`."
+    MeResponse:
+      type: object
+      properties:
+        user:
+          anyOf:
+          - $ref: "#/components/schemas/MeUser"
+          - type: "null"
+          description: "`None` for anonymous callers (including disabled accounts)."
+        loginMethods:
+          type: array
+          items:
+            type: string
+          description: >-
+            Login methods on the account (`["local"]`, `["oidc"]`, both, or `[]` for an
+            OIDC-only user whose link predates the identities SET).
+        canCreateRooms:
+          type: boolean
+          description: "`ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in."
+        canChooseSlug:
+          type: boolean
+          description: "`false` for anonymous callers, `true` when logged in (§2.8)."
+      required:
+      - user
+      - loginMethods
+      - canCreateRooms
+      - canChooseSlug
+      description: "`GET /api/me` response body."
+    MeUser:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Account uid.
+        username:
+          type: string
+          description: Username as registered (case preserved).
+        displayName:
+          type:
+          - string
+          - "null"
+          description: Optional display name (null when unset).
+        siteRole:
+          type: string
+          description: Site role (`user` or `admin`, §2.10).
+      required:
+      - id
+      - username
+      - displayName
+      - siteRole
+      description: The logged-in user block of the response.
+    MoveRequest:
+      type: object
+      properties:
+        toIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based position to move the item to.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      required:
+      - toIndex
+      description: "`POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an item within the playlist. The item's own id is the move source; only the destination index travels in the body."
+    MyRoomRow:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room slug.
+        displayName:
+          type: string
+          description: Optional display name (SYNC-150); null when unset.
+        createdAt:
+          type: integer
+          format: int64
+          description: "`ownerUpdatedAt` in unix millis."
+        hasPassword:
+          type: boolean
+          description: Whether a join password is set.
+        permanent:
+          type: boolean
+          description: "Room permanence (SYNC-160): custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (custom-slug rooms read as permanent via `is_permanent`)."
+        defaultJoinRole:
+          type: string
+          description: Role newcomers join with (`guest` or `moderator`).
+        currentItem:
+          anyOf:
+          - $ref: "#/components/schemas/CurrentItem"
+          - type: "null"
+          description: Current playlist item (SYNC-167); null when nothing is queued.
+        viewerCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Joined viewers (SYNC-167): the live participant count."
+      required:
+      - roomId
+      - createdAt
+      - hasPassword
+      - permanent
+      - defaultJoinRole
+      - currentItem
+      - viewerCount
+      description: "One row of `GET /api/me/rooms`: the owned room projected to the list shape the web modal depends on."
+    MyRoomsResponse:
+      type: object
+      properties:
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyRoomRow"
+          description: Owned rooms, newest first, at most [`MY_ROOMS_MAX`].
+      required:
+      - rooms
+      description: "`GET /api/me/rooms` response body."
+    Participant:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        username:
+          type:
+          - string
+          - "null"
+        avatarStyle:
+          type:
+          - string
+          - "null"
+        connectedAt:
+          type: integer
+          format: int64
+          description: Join time in unix millis; decides prune succession order (§2.4).
+      required:
+      - role
+      - connectedAt
+      allOf:
+      - $ref: "#/components/schemas/PresenceFields"
+      description: One entry in the room's `participants` map (keyed by user id).
+    ParticipantRoleRequest:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+          description: New role for the target participant.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
+      required:
+      - role
+      description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role."
+    PasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type:
+          - string
+          - "null"
+          description: Required when the account already has a password hash.
+        newPassword:
+          type: string
+          description: Must reach the configured minimum (floor 8).
+      required:
+      - newPassword
+      description: "`POST /api/account/password` request body (camelCase, §2.10)."
+    PatchUser:
+      type: object
+      properties:
+        siteRole:
+          type:
+          - string
+          - "null"
+          description: "`user` or `admin`; anything else is `400 invalid_site_role`."
+        disabled:
+          type:
+          - boolean
+          - "null"
+          description: "`true` disables (revoking every session), `false` re-enables."
+      description: "`PATCH /api/admin/users/{uid}` body: each present field is applied when it differs; `{}` is a no-op returning the current row."
+    Playback:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        playbackRate:
+          type: number
+          format: double
+        timelineAnchorMs:
+          type: integer
+          format: int64
+        serverNowMs:
+          type: integer
+          format: int64
+        videoLoop:
+          $ref: "#/components/schemas/LoopMode"
+        playlistLoop:
+          $ref: "#/components/schemas/LoopMode"
+        seekPreview:
+          anyOf:
+          - $ref: "#/components/schemas/SeekPreview"
+          - type: "null"
+          description: Live seek-bar probe; `None` while nobody previews (SYNC-95).
+      required:
+      - paused
+      - playbackRate
+      - timelineAnchorMs
+      - serverNowMs
+      - videoLoop
+      - playlistLoop
+      description: Playback anchor block of the room state.
+    PlaybackMode:
+      type: string
+      enum:
+      - direct
+      - relay
+      description: How the source is expected to play.
+    PlaybackPosition:
+      type: object
+      properties:
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+      required:
+      - playback
+      - currentIndex
+      description: "Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition."
+    PlaylistAuthBody:
+      type: object
+      properties:
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      description: "Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}` and `POST .../items/{itemId}/retry` have no other fields."
+    PlaylistItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sourceKind:
+          type: string
+        playbackMode:
+          type: string
+        sourceUrl:
+          type: string
+        playableUrl:
+          type: string
+        ingestStatus:
+          type: string
+      required:
+      - id
+      additionalProperties: {}
+      description: >-
+        One playlist entry. Core fields from §2.4; anything future milestones add rides
+        along in `extra`.
+    PlaylistStateResponse:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room slug.
+        state:
+          $ref: "#/components/schemas/RoomStateView"
+          description: Shared playlist + position + structural revision slice.
+      required:
+      - roomId
+      - state
+      description: "Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, structural revision)."
+    PresenceFields:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        loading:
+          type: boolean
+        error:
+          type:
+          - string
+          - "null"
+        currentTimeMs:
+          type: number
+          format: double
+        updatedAt:
+          type: integer
+          format: int64
+        preferences:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ViewerMediaPreference"
+      description: "Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged."
+    ProblemBody:
+      type: object
+      properties:
+        type:
+          type: string
+          description: The `bakasync:problem:<code>` URN.
+        title:
+          type: string
+          description: The status reason phrase.
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 65535
+          description: The numeric status.
+        detail:
+          type:
+          - string
+          - "null"
+          description: The handler message, omitted when the handler has none.
+        error:
+          type: string
+          description: The stable code, same as the URN suffix.
+        rooms:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+          description: Owned room ids; present only on the owned-rooms `400`.
+      required:
+      - type
+      - title
+      - status
+      - error
+      description: >-
+        Every error response body. `detail` and `rooms` are omitted when absent;
+        `rooms` carries the owned room ids only on the owned-rooms `400` of `DELETE
+        /api/account` (sorted, always present there).
+    ProviderSelect:
+      type: object
+      properties:
+        provider:
+          type:
+          - string
+          - "null"
+      description: "Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a `{\"provider\": ...}` JSON body. Defaults to `oidc`."
+    ReadyResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: "`true` when ready to serve traffic."
+        ready:
+          type: boolean
+          description: "`true` when ready to serve traffic (same as `ok`)."
+        draining:
+          type: boolean
+          description: Whether the server is draining.
+        valkey:
+          type: string
+          description: "`\"up\"` or `\"down\"`."
+      required:
+      - ok
+      - ready
+      - draining
+      - valkey
+      description: "`GET /api/ready` response body."
+    RenameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: New display name (blank names rejected).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      required:
+      - name
+      description: "`PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item."
+    Role:
+      type: string
+      enum:
+      - owner
+      - moderator
+      - guest
+      default: guest
+      description: "Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only."
+    RoomSecurityPublic:
+      type: object
+      properties:
+        joinPasswordEnabled:
+          type: boolean
+        joinPasswordUpdatedAt:
+          type:
+          - integer
+          - "null"
+          format: int64
+        admissionVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        defaultJoinRole:
+          $ref: "#/components/schemas/Role"
+      required:
+      - joinPasswordEnabled
+      - admissionVersion
+      - defaultJoinRole
+      description: "The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included."
+    RoomSettingsPatch:
+      type: object
+      properties:
+        joinPassword:
+          type:
+          - string
+          - "null"
+          description: "Join password: string sets it (empty is rejected), null clears it."
+        defaultRole:
+          anyOf:
+          - $ref: "#/components/schemas/Role"
+          - type: "null"
+          description: "Default role for newly joined users (`moderator` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no \"clear\" for the default role."
+        youtubeIframe:
+          type:
+          - boolean
+          - "null"
+          description: "YouTube IFrame override: boolean pins the room, null clears back to the server default."
+        displayName:
+          type:
+          - string
+          - "null"
+          description: "Display name: string sets it (blank clears to the slug), null clears to the slug."
+        slug:
+          type:
+          - string
+          - "null"
+          description: New custom slug for the room (signed-in owner only).
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
+      description: "`PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept identity; logged-in callers only send the fields they change."
+    RoomSnapshotPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the snapshot belongs to.
+        ownerId:
+          type: string
+          description: Persisted owner id.
+        displayName:
+          type:
+          - string
+          - "null"
+          description: Display name, null when unset (falls back to the slug).
+        state:
+          $ref: "#/components/schemas/RoomStateView"
+          description: Shared playlist + position + structural revision slice.
+        participants:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Participant"
+          description: Participants keyed by user id.
+        actionLog:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionLogSnapshotEntry"
+          description: Action log, newest first.
+        roomSecurity:
+          $ref: "#/components/schemas/RoomSecurityPublic"
+          description: Public security view (never hash/salt).
+        youtubeIframe:
+          type: boolean
+          description: Effective YouTube IFrame value (room override over server default).
+        youtubeIframeOverride:
+          type:
+          - boolean
+          - "null"
+          description: Per-room override, null when unset.
+        permanent:
+          type: boolean
+          description: Custom-slug rooms are permanent; random-slug rooms are swept.
+        updatedAt:
+          type: integer
+          format: int64
+          description: Server clock (ms) of the room's last update.
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Room generation.
+      required:
+      - roomId
+      - ownerId
+      - state
+      - participants
+      - actionLog
+      - roomSecurity
+      - youtubeIframe
+      - permanent
+      - updatedAt
+      - generation
+      description: |-
+        `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
+
+        Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+    RoomStateView:
+      type: object
+      properties:
+        playlist:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+          description: Playlist items in order.
+        position:
+          $ref: "#/components/schemas/PlaybackPosition"
+          description: Playback anchor plus the current index.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Structure revision that moved.
+      required:
+      - playlist
+      - position
+      - structuralRevision
+      description: "Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire."
+    SeekPreview:
+      type: object
+      properties:
+        userId:
+          type: string
+        targetMs:
+          type: number
+          format: double
+        active:
+          type: boolean
+        updatedAt:
+          type: integer
+          format: int64
+      required:
+      - userId
+      - targetMs
+      - active
+      - updatedAt
+      description: "Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release."
+    UnlinkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: Always `true` when the identity is unlinked.
+      required:
+      - ok
+      description: Success body for `DELETE /api/auth/oidc/link`.
+    ViewerMediaPreference:
+      type: object
+      properties:
+        streamId:
+          type:
+          - string
+          - "null"
+        textTrackId:
+          type:
+          - string
+          - "null"
+        updatedAt:
+          type: integer
+          format: int64
+      description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
+    YtDlpMetricsBody:
+      type: object
+      properties:
+        videoFetched:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`VideoFetched` events seen since process start."
+        videoFetchFailed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`VideoFetchFailed` events seen since process start."
+        formatsSelected:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`FormatSelected` events seen since process start."
+        postprocessStarted:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`PostProcessStarted` events seen since process start."
+        postprocessCompleted:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`PostProcessCompleted` events seen since process start."
+        postprocessFailed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`PostProcessFailed` events seen since process start."
+      required:
+      - videoFetched
+      - videoFetchFailed
+      - formatsSelected
+      - postprocessStarted
+      - postprocessCompleted
+      - postprocessFailed
+      description: "`YtDlpMetrics` with camelCase keys for the health body. (The metrics struct itself keeps snake_case; the rename lives here so the T16-owned module is untouched.)"

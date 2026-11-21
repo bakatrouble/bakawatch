@@ -1,13 +1,13 @@
 //! Rate-bucket and gate-check helpers for [`Router`](super::Router).
 //!
-//! [`ClientMessage::rate_limit_kind`](crate::ws::schema::ClientMessage::rate_limit_kind)
+//! [`ClientMessage::rate_limit_kind`](crate::api::ws::schema::ClientMessage::rate_limit_kind)
 //! maps a hot message to its WS bucket; [`error_event`] builds the
 //! `room:error` S2C envelope. [`Router::route`] consults both before reaching
 //! the handler match.
 
 use serde_json::Value;
 
-use crate::ws::schema::ServerMessage;
+use crate::api::ws::schema::ServerMessage;
 
 /// `room:error` code for messages with no handler (or a bad envelope).
 pub const INVALID_PAYLOAD_CODE: &str = "invalid_payload";

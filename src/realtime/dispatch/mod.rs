@@ -7,7 +7,7 @@
 //! maps message types to handlers. This module adds the shared pieces: the
 //! `presence:batch` cadence helper, the `room:control` change rule, and the
 //! S2C envelope constructors. Callers publish the returned values through the
-//! `ws` [`Fanout`](crate::ws::Fanout) broadcast wrapper so every socket in the
+//! `ws` [`Fanout`](crate::api::ws::Fanout) broadcast wrapper so every socket in the
 //! room receives `room:*` and `presence:batch` events (in-process fan-out,
 //! no Valkey pub/sub per §1). [`store_join`] runs the same flow against
 //! Valkey for the production transport; [`flow`] mirrors it on [`FakeStore`](flow::FakeStore)
@@ -37,8 +37,8 @@ pub use snapshot::build_snapshot_value;
 
 use serde_json::Value;
 
-use crate::ws::schema::ServerMessage;
-use crate::ws::schema::s2c::PresenceEntry;
+use crate::api::ws::schema::ServerMessage;
+use crate::api::ws::schema::s2c::PresenceEntry;
 
 /// `presence:batch` cadence in millis (§2.3: ~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -89,9 +89,9 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
+        use crate::api::ws::schema::s2c::PresenceEntry;
         use crate::realtime::presence::PresenceFields;
         use crate::realtime::state::Role;
-        use crate::ws::schema::s2c::PresenceEntry;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),
             role: Role::Guest,

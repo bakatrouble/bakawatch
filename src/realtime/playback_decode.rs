@@ -9,8 +9,8 @@ use serde_json::Value;
 use super::playback::{
     MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
 };
-use crate::ws::schema::ClientMessage;
-use crate::ws::schema::c2s_playback::{
+use crate::api::ws::schema::ClientMessage;
+use crate::api::ws::schema::c2s_playback::{
     PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage, PlaybackPauseMessage,
     PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
 };

@@ -17,8 +17,8 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use bakasync::api::ws::{ClientMessage, RoomBackend, SocketState, WsState};
 use bakasync::realtime::{OwnerKind, PlaylistItem, Role, create_room_state};
-use bakasync::ws::{ClientMessage, RoomBackend, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";
@@ -53,7 +53,7 @@ async fn abr_publish_restamps_parent_playable_to_hls() {
     sock.rooms.insert(ROOM.to_owned());
     sock.user_id = Some(OWNER.to_owned());
     sock.role = Role::Owner;
-    let ok = bakasync::ws::dispatch_inbound_envelope(
+    let ok = bakasync::api::ws::dispatch_inbound_envelope(
         &state,
         &tx,
         &mut sock,

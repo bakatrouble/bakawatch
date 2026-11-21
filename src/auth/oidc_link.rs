@@ -1,7 +1,7 @@
 //! OIDC identity-link domain: session markers, link outcomes, and the
 //! [`OidcLinkStore`] backend trait (implemented for SQL; the in-process
 //! `KevyStore` test backend runs the same Lua). The HTTP handlers live in
-//! [`crate::rest::oidc_link`].
+//! [`crate::api::rest::oidc_link`].
 
 use tower_sessions::{Session, session::Error as SessionError};
 

@@ -9,7 +9,7 @@
 //! answer back. A request with no answer inside the route's timeout 504s.
 //!
 //! Provider presence for one media id lives in [`ProviderTable`] (in-process,
-//! owned by [`WsState`](crate::ws::WsState)): `local-media:ready` marks the
+//! owned by [`WsState`](crate::api::ws::WsState)): `local-media:ready` marks the
 //! owner's socket, disconnects unmark it. Zero sockets invalidates the room's
 //! viewer capabilities (the range route then answers 410).
 //!
@@ -26,9 +26,9 @@ use rand::RngExt as _;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::ws::SocketId;
-use crate::ws::schema::ServerMessage;
-use crate::ws::schema::c2s_media::LocalMediaChunkMessage;
+use crate::api::ws::SocketId;
+use crate::api::ws::schema::ServerMessage;
+use crate::api::ws::schema::c2s_media::LocalMediaChunkMessage;
 
 /// Result delivered to one parked provider read.
 pub type ChunkResult = Result<Vec<u8>, ChunkError>;

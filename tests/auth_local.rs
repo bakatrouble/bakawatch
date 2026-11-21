@@ -26,10 +26,10 @@ use tower_sessions::{
 
 mod support;
 
+use bakasync::api::rest::admin_store::AdminBackend;
+use bakasync::api::rest::auth::{AuthConfig, AuthState, router};
 use bakasync::auth::sessions::SESSION_COOKIE_NAME;
 use bakasync::ratelimit::throttle::LOGIN_MAX_FAILS_PER_USER;
-use bakasync::rest::admin_store::AdminBackend;
-use bakasync::rest::auth::{AuthConfig, AuthState, router};
 use support::kevy_store::KevyStore;
 
 fn enabled_config() -> AuthConfig {

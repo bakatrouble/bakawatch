@@ -129,7 +129,7 @@ where
 /// [`spawn_reclaim_task`] that stops on the server shutdown signal: the
 /// loop breaks as soon as `shutdown` fires (or is already fired), between
 /// passes as well as mid-sleep. `main.rs` passes
-/// [`WsState::shutdown_watcher`](crate::ws::WsState::shutdown_watcher).
+/// [`WsState::shutdown_watcher`](crate::api::ws::WsState::shutdown_watcher).
 pub fn spawn_reclaim_task_with_shutdown<B, H, Fut>(
     backend: B,
     interval: Duration,

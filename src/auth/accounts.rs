@@ -110,7 +110,7 @@ pub trait AccountStore: Sync {
 
 /// Account password writes plus the per-user session index. Implemented for
 /// [`Store`] (Valkey); tests use the in-process test backend. Lives here
-/// (not in [`crate::rest`]) because the storage layer implements it.
+/// (not in [`crate::api::rest`]) because the storage layer implements it.
 pub trait PasswordStore: AccountStore {
     /// Overwrite the `password_hash` field of `user:{uid}`.
     fn set_password_hash(

@@ -18,10 +18,10 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
+use bakasync::api::rest::admin_store::AdminBackend;
+use bakasync::api::rest::me::{MeConfig, MeState, router};
 use bakasync::auth::accounts::{RegisterOutcome, register_account};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::rest::admin_store::AdminBackend;
-use bakasync::rest::me::{MeConfig, MeState, router};
 use bakasync::storage::AccountRepo;
 
 mod support;

@@ -21,12 +21,12 @@ mod tests;
 
 use serde_json::Value;
 
+use crate::api::ws::schema::ClientMessage;
 use crate::ratelimit::keys::RoomUser;
 use crate::ratelimit::ws::WsRateLimits;
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::playback::PlaybackOp;
 use crate::realtime::state::Role;
-use crate::ws::schema::ClientMessage;
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 
 use super::join::SessionKind;
@@ -56,7 +56,7 @@ pub enum HandlerId {
     ViewerPreferences,
     /// A T23 playlist preview (see [`crate::realtime::playlist_preview`]).
     PlaylistPreview,
-    /// An L02 P2P signal (see [`crate::ws::signal`]).
+    /// An L02 P2P signal (see [`crate::api::ws::signal`]).
     Signal,
 }
 

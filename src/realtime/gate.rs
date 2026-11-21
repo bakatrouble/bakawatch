@@ -97,7 +97,7 @@ pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
 /// guests on the room/player/embed surfaces, and the server dedupes by
 /// item id). So the type is never role-gated in [`op_class_for`], and this
 /// coarse predicate runs in the transport
-/// ([`crate::ws::inbound`]) before dispatching to either backend — it is
+/// ([`crate::api::ws::inbound`]) before dispatching to either backend — it is
 /// not the whole `ended` rule. The advance op itself additionally requires
 /// the room's own projection to have reached the item's known duration
 /// (minus tolerance), and only accepts an `ended` report for an unknown

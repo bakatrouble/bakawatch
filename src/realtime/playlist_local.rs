@@ -7,7 +7,7 @@
 //! with `playbackMode: relay` and `ingestStatus: resolving`. The item stays
 //! `resolving` until the provider publishes `local-media:ready` for that id,
 //! at which point [`apply_local_ready`] flips it to `ready` (called from the
-//! `local-media:ready` arm in [`crate::ws::inbound`]). Both ops bump
+//! `local-media:ready` arm in [`crate::api::ws::inbound`]). Both ops bump
 //! `structural_revision` and record one action-log entry; the caller fans out
 //! `room:snapshot`, exactly like the [`super::playlist_cmd`] pattern.
 //!

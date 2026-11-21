@@ -24,7 +24,7 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = crate::ws::schema::decode_playlist_command("playlist:advance", &envelope)
+    let cmd = crate::api::ws::schema::decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload)?;
     crate::realtime::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }

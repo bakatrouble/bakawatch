@@ -91,8 +91,8 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
+    use crate::api::rest::admin_store::AdminBackend;
     use crate::auth::accounts::{AccountStore, RegisterOutcome, register_account};
-    use crate::rest::admin_store::AdminBackend;
 
     use crate::auth::sessions::{login_session, test_session};
 

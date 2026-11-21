@@ -2,7 +2,7 @@
 //! `playlist:*` commands (T12) — select, advance, and the player
 //! write-backs. (Adds, reorder, rename, remove, retry, and import run the
 //! same pure reducers from the REST handlers in
-//! [`crate::rest::playlist`].)
+//! [`crate::api::rest::playlist`].)
 //!
 //! Pure ops live in [`super::playlist_cmd`] and [`super::playlist_advance`];
 //! [`apply_sync_op`] applies every command except the resolver run and
@@ -21,6 +21,7 @@ use super::playlist_duration::{DurationJob, duration_job_for};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::state::RoomState;
 use super::store::{RoomStateUpdateError, room_state_update};
+use crate::api::ws::schema::c2s_playlist::PlaylistCommand;
 use crate::config::ServeConfig;
 use crate::media::proxy::SystemDns;
 use crate::media::resolve::ResolveFailure;
@@ -29,7 +30,6 @@ use crate::media::resolve::{ResolveInput, ResolvedMedia, resolve_media_source};
 use crate::media::url_safety::AllowList;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::storage::valkey::Store;
-use crate::ws::schema::c2s_playlist::PlaylistCommand;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]
