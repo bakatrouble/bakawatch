@@ -8,12 +8,6 @@
 //! [`spawn_reclaim_task`] runs the pass on a [`tokio`] interval: the single
 //! spawn site for the scheduler (wired from `main.rs` once a resolve
 //! handler exists).
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use std::future::Future;
 use std::time::Duration;
 
@@ -178,7 +172,7 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[test]
     fn reclaim_interval_table() {
         // Port of `derivedResolveReclaimIntervalMs`: max(5 s, ttl * 500 ms).

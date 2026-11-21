@@ -3,7 +3,8 @@
 //! `KevyCommands::dispatch`, reusing the production script constants and
 //! decoding replies with the `redis` client itself. No spawned binary, no
 //! env vars. Clone shares the keyspace, like the fakes it replaces.
-//! Shared via `#[path]` (unit tests add `extern crate self as bakasync`);
+//! Unit tests reach it once through `crate::test_support` (SYNC-188);
+//! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
 use async_trait::async_trait;
 use bakasync::auth::accounts::PasswordStore;

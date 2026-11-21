@@ -4,16 +4,6 @@ use serde::Serialize;
 
 use crate::media::resolve::PlaybackMode;
 
-/// `POST /api/media/check` request body: the URL to probe.
-/// (Schema-only: the handler parses the raw body itself.)
-/// @openapi
-#[allow(dead_code)]
-#[derive(Debug, serde::Deserialize)]
-pub(crate) struct MediaCheckRequest {
-    /// URL (or bare host, upgraded to `https://`) to check for playability.
-    pub url: String,
-}
-
 /// Max media-check URL length in bytes (raw input, before normalization).
 /// Bounds the buffer the handler parses and echoes back.
 pub const MEDIA_CHECK_URL_MAX_BYTES: usize = 2048;

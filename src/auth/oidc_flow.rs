@@ -7,12 +7,6 @@
 //! verifier round-trip through the session, [`derive_username`], and
 //! [`find_or_create_account`]. No email claim is read anywhere: a login with
 //! no linked `(provider, sub)` row creates a new account, never merges.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use tower_sessions::Session;
 
 use super::accounts::{StoredAccount, account_keys, new_uid, utc_now_secs};
@@ -252,7 +246,7 @@ mod tests {
 
     use super::*;
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[test]
     fn username_prefers_preferred_username() {
         assert_eq!(derive_username(Some("Alice_99"), "sub"), "Alice_99");

@@ -7,12 +7,6 @@
 //! ([`AdminStore`](crate::cli::admin::AdminStore)), not a second one, and
 //! revocation deletes through the `user:{uid}:sessions` index shared with
 //! the A05 password change.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use tower_sessions::{SessionStore, session::Id};
 
 use super::admin::internal_error;

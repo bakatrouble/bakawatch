@@ -7,11 +7,6 @@
 
 #[cfg(test)]
 mod fake;
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use axum::{
     Json, Router,
     extract::State,

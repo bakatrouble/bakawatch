@@ -306,15 +306,9 @@ impl AdminStore for Store {
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
-
-#[cfg(test)]
 mod tests {
-    use super::kevy_store::KevyStore;
     use super::{AUDIT_ADMIN_MAX_ENTRIES, AdminStore};
+    use crate::test_support::KevyStore;
 
     #[tokio::test]
     async fn audit_append_is_capped_like_the_valkey_script() {

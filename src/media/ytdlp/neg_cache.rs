@@ -5,12 +5,6 @@
 //! entry returns the cached failure without calling yt-dlp. Successful
 //! results are never stored here — the crate's `cache-redis` backend owns
 //! those keys (PLAN §9).
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
@@ -109,7 +103,7 @@ mod tests {
         backend.get(&keys::ytdlp_neg(hash))
     }
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[test]
     fn negative_ttl_is_sixty_seconds() {
         assert_eq!(YTDLP_NEG_TTL_SECS, 60);

@@ -11,12 +11,6 @@
 //! [`OidcStore`] extends [`AccountStore`](super::accounts::AccountStore)
 //! (one shared backend error type) and is implemented for
 //! [`Store`](crate::storage::valkey::Store) (atomic Lua); tests use the in-process test backend.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use super::accounts::AccountStore;
 use crate::storage::valkey::{Store, keys};
 
@@ -150,7 +144,7 @@ mod tests {
     use super::super::accounts::AccountStore;
     use super::*;
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[tokio::test]
     async fn lookup_miss_then_claim_then_hit() {
         let store = KevyStore::default();

@@ -7,12 +7,6 @@
 //! rejected. [`Store`] is used through its existing helpers only
 //! ([`Store::eval`], [`Store::get`], [`Store::hget`]);
 //! nothing in `src/storage/valkey` is re-implemented here.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
@@ -22,8 +16,6 @@ use crate::storage::valkey::{Store, keys};
 /// Site role assigned to every account created here (`PLAN.md` §2.10:
 /// the admin role is set by the CLI or an admin, never here).
 pub const SITE_ROLE_USER: &str = "user";
-/// Login method recorded in `user:{uid}:identities` for password accounts.
-pub const IDENTITY_LOCAL: &str = "local";
 
 /// Atomic name-claim script, shared by [`Store`] and the in-process
 /// `KevyStore` test backend: `EXISTS` the name key (taken) and the user
@@ -330,7 +322,7 @@ pub async fn find_account_by_name<S: AccountStore>(
 mod tests {
     use super::*;
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[tokio::test]
     async fn register_claims_name_once_case_insensitive() {
         let store = KevyStore::default();

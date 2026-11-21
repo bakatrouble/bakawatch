@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex};
 
 use tower_sessions::{MemoryStore, Session};
 
-use super::kevy_store::KevyStore;
 use super::{MyRoomsState, list_my_rooms};
 use crate::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
@@ -15,6 +14,7 @@ use crate::auth::accounts::{
 use crate::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use crate::auth::sessions::{login_session, test_session};
 use crate::rest::admin_store::AdminBackend;
+use crate::test_support::KevyStore;
 use serde_json::Value;
 
 /// In-memory [`AdminBackend`]: accounts delegate to

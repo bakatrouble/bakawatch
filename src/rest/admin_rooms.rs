@@ -2,12 +2,6 @@
 //! (`PLAN.md` §2.2, §2.10). `total` counts every readable room; index ids
 //! without a state are skipped with a warning. `createdAt` is
 //! `ownerUpdatedAt` in unix millis.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -336,7 +330,7 @@ mod tests {
         (status, serde_json::from_slice(&bytes).expect("json body"))
     }
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[tokio::test]
     async fn no_session_is_401() {
         let (backend, _) = admin_backend().await;

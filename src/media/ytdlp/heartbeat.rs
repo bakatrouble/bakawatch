@@ -4,12 +4,6 @@
 //! it is dropped or stopped, so a finished extract or resolve never leaks
 //! a heartbeat task. Used by the extract [`lock`](super::lock) and the
 //! resolve [`lease`](super::lease), which share the same heartbeat rule.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use std::time::Duration;
 
 use super::lock::LockBackend;
@@ -73,7 +67,7 @@ impl Drop for HeartbeatGuard {
 mod tests {
     use super::*;
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[tokio::test]
     async fn heartbeat_renews_and_stops_on_drop() {
         let backend = KevyStore::default();

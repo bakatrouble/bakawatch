@@ -1,7 +1,7 @@
 use super::super::state::{OwnerKind, create_room_state};
 use super::*;
 
-use super::kevy_store::KevyStore;
+use crate::test_support::KevyStore;
 #[test]
 fn confirm_is_exact_slug_match() {
     let state = create_room_state("my-room", "u1", OwnerKind::User, 1);

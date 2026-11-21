@@ -7,12 +7,6 @@
 //! cache fills or the lock clears. The holder renews the TTL with a
 //! [`HeartbeatGuard`](super::heartbeat::HeartbeatGuard) that stops on drop,
 //! so a crash lets the TTL expire and a waiter take over.
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use std::fmt::{Debug, Display};
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -254,7 +248,7 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[test]
     fn lock_ttl_formula_table() {
         // Port of `derivedLockHeartbeatTtlSeconds`: ceil(ms/2000)+5 in 10–30.

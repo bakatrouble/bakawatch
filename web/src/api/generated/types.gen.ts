@@ -221,6 +221,16 @@ export type DeleteAccountRequest = {
 };
 
 /**
+ * Success body for `DELETE /api/account`.
+ */
+export type DeleteAccountResponse = {
+    /**
+     * Always `true` when the account is deleted.
+     */
+    ok: boolean;
+};
+
+/**
  * `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their browser-kept pair; logged-in callers only need `confirm`.
  */
 export type DeleteRequest = {
@@ -270,6 +280,46 @@ export type EntryIssueView = {
      * `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason.
      */
     reason: string;
+};
+
+/**
+ * `GET /api/health` response body.
+ */
+export type HealthResponse = {
+    /**
+     * `true` when the process is up and Valkey answers `PING`.
+     */
+    ok: boolean;
+    /**
+     * `"up"` or `"down"`.
+     */
+    valkey: string;
+    /**
+     * Whether the server is draining.
+     */
+    draining: boolean;
+    /**
+     * yt-dlp hook counters and statistics snapshot.
+     */
+    ytDlp: HealthYtDlp;
+    /**
+     * Per-limit 429 rejection counters.
+     */
+    rateLimit: unknown;
+};
+
+/**
+ * The `ytDlp` block of the health body: hook counters plus the crate statistics snapshot (`null` when no yt-dlp handle is attached).
+ */
+export type HealthYtDlp = {
+    /**
+     * Hook-counter snapshot with camelCase keys.
+     */
+    metrics: YtDlpMetricsBody;
+    /**
+     * Crate statistics snapshot, or `null` with no handle attached.
+     */
+    statistics: unknown;
 };
 
 /**
@@ -327,6 +377,16 @@ export type LoginRequest = {
 };
 
 /**
+ * Success body for `POST /api/auth/logout`.
+ */
+export type LogoutResponse = {
+    /**
+     * Always `true` when logout succeeds.
+     */
+    ok: boolean;
+};
+
+/**
  * Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`.
  */
 export type LoopMode = 'off' | 'once' | 'always';
@@ -373,16 +433,6 @@ export type MeUser = {
      * Site role (`user` or `admin`, §2.10).
      */
     siteRole: string;
-};
-
-/**
- * `POST /api/media/check` request body: the URL to probe. (Schema-only: the handler parses the raw body itself.)
- */
-export type MediaCheckRequest = {
-    /**
-     * URL (or bare host, upgraded to `https://`) to check for playability.
-     */
-    url: string;
 };
 
 /**
@@ -663,6 +713,28 @@ export type ProviderSelect = {
 };
 
 /**
+ * `GET /api/ready` response body.
+ */
+export type ReadyResponse = {
+    /**
+     * `true` when ready to serve traffic.
+     */
+    ok: boolean;
+    /**
+     * `true` when ready to serve traffic (same as `ok`).
+     */
+    ready: boolean;
+    /**
+     * Whether the server is draining.
+     */
+    draining: boolean;
+    /**
+     * `"up"` or `"down"`.
+     */
+    valkey: string;
+};
+
+/**
  * Register request body.
  */
 export type RegisterRequest = {
@@ -824,12 +896,52 @@ export type SeekPreview = {
 };
 
 /**
+ * Success body for `DELETE /api/auth/oidc/link`.
+ */
+export type UnlinkResponse = {
+    /**
+     * Always `true` when the identity is unlinked.
+     */
+    ok: boolean;
+};
+
+/**
  * One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly).
  */
 export type ViewerMediaPreference = {
     streamId?: string | null;
     textTrackId?: string | null;
     updatedAt?: number;
+};
+
+/**
+ * `YtDlpMetrics` with camelCase keys for the health body. (The metrics struct itself keeps snake_case; the rename lives here so the T16-owned module is untouched.)
+ */
+export type YtDlpMetricsBody = {
+    /**
+     * `VideoFetched` events seen since process start.
+     */
+    videoFetched: number;
+    /**
+     * `VideoFetchFailed` events seen since process start.
+     */
+    videoFetchFailed: number;
+    /**
+     * `FormatSelected` events seen since process start.
+     */
+    formatsSelected: number;
+    /**
+     * `PostProcessStarted` events seen since process start.
+     */
+    postprocessStarted: number;
+    /**
+     * `PostProcessCompleted` events seen since process start.
+     */
+    postprocessCompleted: number;
+    /**
+     * `PostProcessFailed` events seen since process start.
+     */
+    postprocessFailed: number;
 };
 
 export type ProxyHandlerGetApiMediaProxyTokenData = {
@@ -967,12 +1079,10 @@ export type DeleteAccountResponses = {
     /**
      * Account deleted
      */
-    200: {
-        ok: boolean;
-    };
+    200: DeleteAccountResponse;
 };
 
-export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+export type DeleteAccountResponse2 = DeleteAccountResponses[keyof DeleteAccountResponses];
 
 export type SetDisplayNameData = {
     /**
@@ -1287,12 +1397,10 @@ export type LogoutResponses = {
     /**
      * Logged out
      */
-    200: {
-        ok: boolean;
-    };
+    200: LogoutResponse;
 };
 
-export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+export type LogoutResponse2 = LogoutResponses[keyof LogoutResponses];
 
 export type HealthData = {
     body?: never;
@@ -1305,9 +1413,7 @@ export type HealthErrors = {
     /**
      * Valkey is down; body still carries the metrics
      */
-    503: {
-        [key: string]: unknown;
-    };
+    503: HealthResponse;
 };
 
 export type HealthError = HealthErrors[keyof HealthErrors];
@@ -1316,12 +1422,10 @@ export type HealthResponses = {
     /**
      * Process is up and Valkey answers PING
      */
-    200: {
-        [key: string]: unknown;
-    };
+    200: HealthResponse;
 };
 
-export type HealthResponse = HealthResponses[keyof HealthResponses];
+export type HealthResponse2 = HealthResponses[keyof HealthResponses];
 
 export type ReadyData = {
     body?: never;
@@ -1334,9 +1438,7 @@ export type ReadyErrors = {
     /**
      * Draining or Valkey is down
      */
-    503: {
-        [key: string]: unknown;
-    };
+    503: ReadyResponse;
 };
 
 export type ReadyError = ReadyErrors[keyof ReadyErrors];
@@ -1345,12 +1447,10 @@ export type ReadyResponses = {
     /**
      * Ready to serve traffic
      */
-    200: {
-        [key: string]: unknown;
-    };
+    200: ReadyResponse;
 };
 
-export type ReadyResponse = ReadyResponses[keyof ReadyResponses];
+export type ReadyResponse2 = ReadyResponses[keyof ReadyResponses];
 
 export type LocalUploadDisabledData = {
     body?: never;
@@ -1661,7 +1761,12 @@ export type CheckHandlerData = {
     /**
      * URL to check for playability
      */
-    body: MediaCheckRequest;
+    body: {
+        /**
+         * URL (or bare host, upgraded to https://) to check for playability.
+         */
+        url: string;
+    };
     path?: never;
     query?: never;
     url: '/api/media/check';
@@ -1758,9 +1863,7 @@ export type OidcUnlinkResponses = {
     /**
      * Identity unlinked
      */
-    200: {
-        ok: boolean;
-    };
+    200: UnlinkResponse;
 };
 
 export type OidcUnlinkResponse = OidcUnlinkResponses[keyof OidcUnlinkResponses];
