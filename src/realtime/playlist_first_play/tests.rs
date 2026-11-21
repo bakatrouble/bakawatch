@@ -31,14 +31,7 @@ fn run_advance(
     });
     let cmd = crate::ws::schema::decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload)?;
-    crate::realtime::playlist_live::apply_sync_op(
-        state,
-        &cmd,
-        &ctx(),
-        &FakeDns,
-        &AllowList::empty(),
-        can_mutate,
-    )
+    crate::realtime::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 
 struct FakeDns;

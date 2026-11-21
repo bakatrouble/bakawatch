@@ -1,4 +1,8 @@
-//! Live playlist wiring: Live store + T19 resolver for `playlist:*` (T12).
+//! Live playlist wiring: Live store + T19 resolver for the socket-kept
+//! `playlist:*` commands (T12) — select, advance, and the player
+//! write-backs. (Adds, reorder, rename, remove, retry, and import run the
+//! same pure reducers from the REST handlers in
+//! [`crate::rest::playlist`].)
 //!
 //! Pure ops live in [`super::playlist_cmd`] and [`super::playlist_advance`];
 //! [`apply_sync_op`] applies every command except the resolver run and
@@ -12,12 +16,8 @@ use serde_json::Value;
 use super::dispatch::router::error_event;
 use super::dispatch::snapshot::build_snapshot_value;
 use super::playlist_advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance};
-use super::playlist_cmd::{
-    PlaylistCmdError, PlaylistCtx, add_resolving, item_duration, item_error, item_title, remove,
-    rename, reorder, retry_reset,
-};
+use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, item_duration, item_error, item_title};
 use super::playlist_duration::{DurationJob, duration_job_for};
-use super::playlist_local::{ParsedAddLocal, add_local, parse_add_local};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::state::RoomState;
 use super::store::{RoomStateUpdateError, room_state_update};
@@ -27,7 +27,6 @@ use crate::media::resolve::ResolveFailure;
 use crate::media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use crate::media::resolve::{ResolveInput, ResolvedMedia, resolve_media_source};
 use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::storage::valkey::Store;
 use crate::ws::schema::c2s_playlist::PlaylistCommand;
@@ -60,40 +59,9 @@ pub fn apply_sync_op(
     state: &mut RoomState,
     cmd: &PlaylistCommand,
     ctx: &PlaylistCtx<'_>,
-    dns: &dyn DnsLookup,
-    allow: &AllowList,
     can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
     match cmd {
-        PlaylistCommand::AddUrl(msg) => {
-            let url = msg.url.clone();
-            let name = msg.name.clone();
-            let id = add_resolving(state, &url, name.as_deref(), ctx, dns, allow)?;
-            Ok(SyncOutcome::Resolve {
-                item_id: id,
-                url,
-                name,
-            })
-        }
-        PlaylistCommand::AddLocal(msg) => {
-            // Local files never run the T19 resolver: the item stays
-            // `resolving` until the provider publishes `local-media:ready`.
-            let parsed: ParsedAddLocal = parse_add_local(msg)?;
-            let caller = ctx.actor_id.unwrap_or_default().to_owned();
-            add_local(state, &parsed, &caller, ctx)?;
-            Ok(SyncOutcome::Done)
-        }
-        PlaylistCommand::Retry(msg) => {
-            let item_id = msg.item_id.clone();
-            retry_reset(state, &item_id, ctx)?;
-            let (url, name) = state
-                .playlist
-                .iter()
-                .find(|i| i.id == item_id)
-                .map(|i| (i.source_url.clone(), Some(i.name.clone())))
-                .unwrap_or_default();
-            Ok(SyncOutcome::Resolve { item_id, url, name })
-        }
         PlaylistCommand::Select(_) => {
             // The queue has no click-to-play (SYNC-144): the playing item
             // moves only through `playlist:advance`. The type stays
@@ -125,20 +93,6 @@ pub fn apply_sync_op(
                     }
                 }
             }
-        }
-        PlaylistCommand::Reorder(msg) => {
-            let from = usize::try_from(msg.from).map_err(|_| PlaylistCmdError::BadPayload)?;
-            let to = usize::try_from(msg.to).map_err(|_| PlaylistCmdError::BadPayload)?;
-            reorder(state, from, to, ctx)?;
-            Ok(SyncOutcome::Done)
-        }
-        PlaylistCommand::Rename(msg) => {
-            rename(state, &msg.item_id, &msg.name, ctx)?;
-            Ok(SyncOutcome::Done)
-        }
-        PlaylistCommand::Remove(msg) => {
-            remove(state, &msg.item_id, ctx)?;
-            Ok(SyncOutcome::Done)
         }
         PlaylistCommand::ItemError(msg) => {
             item_error(state, &msg.item_id, &msg.error, ctx)?;
@@ -211,9 +165,8 @@ pub async fn begin_playlist_live(
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    let allow = allowlist(serve);
     let updated = room_state_update(store, room_id, |state| {
-        apply_sync_op(state, cmd, &ctx, &SystemDns, &allow, can_mutate)
+        apply_sync_op(state, cmd, &ctx, can_mutate)
     })
     .await;
     match updated {

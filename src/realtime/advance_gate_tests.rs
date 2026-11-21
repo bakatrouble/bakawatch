@@ -17,17 +17,6 @@ use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::playlist_live::SyncOutcome;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
-
-/// DNS that never resolves: the advance arm never reaches it.
-struct NoDns;
-
-impl DnsLookup for NoDns {
-    fn lookup(&self, _hostname: &str) -> Result<Vec<std::net::IpAddr>, DnsLookupError> {
-        Err(DnsLookupError::Failed("no network in tests".to_owned()))
-    }
-}
 
 const NOW: i64 = 1_700_000_000_000;
 
@@ -55,14 +44,7 @@ fn run_advance(
     });
     let cmd = crate::ws::schema::decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| PlaylistCmdError::BadPayload)?;
-    super::playlist_live::apply_sync_op(
-        state,
-        &cmd,
-        &ctx(),
-        &NoDns,
-        &AllowList::empty(),
-        can_mutate,
-    )
+    super::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 
 fn ctx() -> PlaylistCtx<'static> {

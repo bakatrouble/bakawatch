@@ -15,6 +15,7 @@ pub mod media_check;
 pub mod my_rooms;
 pub mod oidc_link;
 pub mod oidc_routes;
+pub mod playlist;
 pub mod problem;
 pub mod room_settings;
 pub mod rooms;

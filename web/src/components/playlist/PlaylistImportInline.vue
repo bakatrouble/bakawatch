@@ -42,11 +42,11 @@ controller via the W03 // client subscription.
         selected.value = toggleSelected(selected.value, entryId, input?.checked ?? false);
     }
 
-    function onImport(): void {
+    async function onImport(): Promise<void> {
         if (!preview.value) {
             return;
         }
-        props.controller.confirmImport(preview.value.previewId, [...selected.value]);
+        await props.controller.confirmImport(preview.value.previewId, [...selected.value]);
     }
 
     function onCancel(): void {

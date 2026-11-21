@@ -19,7 +19,6 @@ use serde_json::{Value, json};
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::state::RoomState;
-use crate::ws::schema::c2s_playlist_ingest::PlaylistAddLocalMessage;
 
 /// C2S message type handled here (§2.3).
 pub const ADD_LOCAL_MESSAGE_TYPE: &str = "playlist:add:local";
@@ -40,6 +39,23 @@ pub struct ParsedAddLocal {
     pub mime_type: String,
     pub size_bytes: u64,
     pub duration_secs: Option<f64>,
+}
+
+/// Transport-neutral `add:local` fields. The socket decoded its
+/// `PlaylistAddLocalMessage` into this shape; the REST handler builds it from
+/// its JSON body. Validation bounds are unchanged.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AddLocalParams {
+    /// Provider's local media id (uuid).
+    pub local_media_id: String,
+    /// Display title (sanitized).
+    pub name: String,
+    /// Provider-declared MIME type.
+    pub mime_type: String,
+    /// File size in bytes.
+    pub size_bytes: u64,
+    /// Early duration probe in seconds, when known.
+    pub duration_seconds: Option<f64>,
 }
 
 /// Strict `8-4-4-4-12` hex check (mirrors `z.string().uuid()`; any version).
@@ -103,23 +119,23 @@ pub fn sanitize_media_title(raw: &str) -> Option<String> {
     }
 }
 
-/// Validate a decoded C2S `playlist:add:local` message. Serde already
-/// enforced the JSON shapes; the bounds below (uuid id, sanitized name,
+/// Validate decoded `add:local` fields. Serde already enforced the JSON
+/// shapes on the transport; the bounds below (uuid id, sanitized name,
 /// trimmed MIME, size range, finite positive duration) match the
 /// `playlistAddLocalSchema` reads. Any violation is `BadPayload`.
-pub fn parse_add_local(msg: &PlaylistAddLocalMessage) -> Result<ParsedAddLocal, PlaylistCmdError> {
-    if !is_uuid(&msg.local_media_id) {
+pub fn parse_add_local(params: &AddLocalParams) -> Result<ParsedAddLocal, PlaylistCmdError> {
+    if !is_uuid(&params.local_media_id) {
         return Err(PlaylistCmdError::BadPayload);
     }
-    let name = sanitize_media_title(&msg.name).ok_or(PlaylistCmdError::BadPayload)?;
-    let mime_type = msg.mime_type.trim();
+    let name = sanitize_media_title(&params.name).ok_or(PlaylistCmdError::BadPayload)?;
+    let mime_type = params.mime_type.trim();
     if mime_type.is_empty() || mime_type.chars().count() > MAX_MIME_CHARS {
         return Err(PlaylistCmdError::BadPayload);
     }
-    if !(1..=MAX_SIZE_BYTES).contains(&msg.size_bytes) {
+    if !(1..=MAX_SIZE_BYTES).contains(&params.size_bytes) {
         return Err(PlaylistCmdError::BadPayload);
     }
-    let duration_secs = match msg.duration_seconds {
+    let duration_secs = match params.duration_seconds {
         None => None,
         Some(secs) => {
             if !secs.is_finite() || secs <= 0.0 || secs > MAX_DURATION_SECS {
@@ -129,10 +145,10 @@ pub fn parse_add_local(msg: &PlaylistAddLocalMessage) -> Result<ParsedAddLocal, 
         }
     };
     Ok(ParsedAddLocal {
-        local_media_id: msg.local_media_id.clone(),
+        local_media_id: params.local_media_id.clone(),
         name,
         mime_type: mime_type.to_owned(),
-        size_bytes: msg.size_bytes,
+        size_bytes: params.size_bytes,
         duration_secs,
     })
 }

@@ -1,16 +1,17 @@
 //! SYNC-148: an `add:url` row appears while metadata is still fetching.
+//! (Adds now arrive over REST; the sync half is the same `add_resolving`
+//! reducer both surfaces call.)
 use std::net::IpAddr;
 use std::str::FromStr as _;
 
-use serde_json::json;
-
-use super::{SyncOutcome, apply_sync_op};
 use crate::media::resolve::{PlaybackMode, ResolvedMedia, SourceKind, TextTrack};
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
-use crate::realtime::playlist_cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
+use crate::realtime::playlist_cmd::{
+    PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
+};
 use crate::realtime::{OwnerKind, create_room_state};
-use crate::ws::schema::{PlaylistCommand, decode_playlist_command};
+use serde_json::json;
 
 struct PublicDns;
 
@@ -33,21 +34,11 @@ fn ctx() -> PlaylistCtx<'static> {
 }
 
 fn add_url(state: &mut crate::realtime::RoomState) -> (String, String) {
+    // The sync half the REST handler runs: validate + insert the
+    // `resolving` row, then resolve out of band.
     let url = "https://example.com/v.mp4".to_owned();
-    let cmd: PlaylistCommand = decode_playlist_command(
-        "playlist:add:url",
-        &serde_json::json!({"type": "playlist:add:url", "url": url}),
-    )
-    .expect("envelope decodes");
-    let outcome = apply_sync_op(state, &cmd, &ctx(), &PublicDns, &AllowList::empty(), true)
+    let item_id = add_resolving(state, &url, None, &ctx(), &PublicDns, &AllowList::empty())
         .expect("add:url applies");
-    let SyncOutcome::Resolve {
-        item_id, url: back, ..
-    } = outcome
-    else {
-        panic!("add:url must ask for a resolve, got Done");
-    };
-    assert_eq!(back, url);
     (item_id, url)
 }
 
@@ -138,34 +129,15 @@ fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
         );
         envelope
     }
-    // One valid envelope per command.
+    // One valid envelope per socket-kept command (the user-driven mutations
+    // now decode through the REST DTOs instead).
     for (msg_type, fields) in [
-        (
-            "playlist:add:url",
-            json!({"url": "https://example.com/v.mp4"}),
-        ),
-        (
-            "playlist:add:local",
-            json!({
-                "localMediaId": "550e8400-e29b-41d4-a716-446655440000",
-                "name": "clip.mp4",
-                "mimeType": "video/mp4",
-                "sizeBytes": 1024,
-            }),
-        ),
         ("playlist:select", json!({"index": 1})),
         ("playlist:select", json!({})),
         (
             "playlist:advance",
             json!({"itemId": "item-1", "reason": "skip"}),
         ),
-        ("playlist:reorder", json!({"from": 0, "to": 1})),
-        (
-            "playlist:rename",
-            json!({"itemId": "item-1", "name": "New"}),
-        ),
-        ("playlist:remove", json!({"itemId": "item-1"})),
-        ("playlist:retry", json!({"itemId": "item-1"})),
         (
             "playlist:item:error",
             json!({"itemId": "item-1", "error": "boom"}),
@@ -186,24 +158,33 @@ fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
         decode_playlist_command(msg_type, &envelope(msg_type, fields.clone()))
             .unwrap_or_else(|_| panic!("valid {msg_type} decodes: {fields}"));
     }
-    // Each invalid shape fails the struct decode.
+    // Each invalid shape fails the struct decode, and so do the retired
+    // socket commands: unknown types never decode.
     for (msg_type, fields) in [
-        ("playlist:add:url", json!({})),
-        ("playlist:add:url", json!({"url": 42})),
+        (
+            "playlist:add:url",
+            json!({"url": "https://example.com/v.mp4"}),
+        ),
         (
             "playlist:add:local",
-            json!({"localMediaId": "550e8400-e29b-41d4-a716-446655440000", "mimeType": "v", "sizeBytes": 1}),
+            json!({"localMediaId": "550e8400-e29b-41d4-a716-446655440000", "name": "n", "mimeType": "v", "sizeBytes": 1}),
+        ),
+        ("playlist:reorder", json!({"from": 0, "to": 1})),
+        (
+            "playlist:rename",
+            json!({"itemId": "item-1", "name": "New"}),
+        ),
+        ("playlist:remove", json!({"itemId": "item-1"})),
+        ("playlist:retry", json!({"itemId": "item-1"})),
+        (
+            "playlist:import",
+            json!({"previewId": "p1", "entryIds": []}),
         ),
         (
             "playlist:advance",
             json!({"itemId": "item-1", "reason": "bogus"}),
         ),
         ("playlist:advance", json!({"itemId": "item-1"})),
-        ("playlist:reorder", json!({"from": 0})),
-        ("playlist:reorder", json!({"from": "a", "to": 1})),
-        ("playlist:rename", json!({"itemId": "item-1"})),
-        ("playlist:remove", json!({})),
-        ("playlist:retry", json!({})),
         ("playlist:item:error", json!({"itemId": "item-1"})),
         (
             "playlist:item:duration",

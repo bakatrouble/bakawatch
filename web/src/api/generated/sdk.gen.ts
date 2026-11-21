@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
+import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -337,6 +337,137 @@ export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Option
  * OIDC is disabled.
  */
 export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
+
+/**
+ * Queue a remote URL.
+ *
+ * SSRF-gated and room-limit enforced through the same reducer the socket
+ * ran; the resolver follow-up applies before the response, so the created
+ * item already carries its final state.
+ */
+export const addUrlHandler = <ThrowOnError extends boolean = false>(options: Options<AddUrlHandlerData, ThrowOnError>): RequestResult<AddUrlHandlerResponses, AddUrlHandlerErrors, ThrowOnError> => (options.client ?? client).post<AddUrlHandlerResponses, AddUrlHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/items',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Queue a provider-held local file.
+ *
+ * Validated through the same bounds the socket enforced; the item stays
+ * `resolving` until the provider publishes `local-media:ready`.
+ */
+export const addLocalHandler = <ThrowOnError extends boolean = false>(options: Options<AddLocalHandlerData, ThrowOnError>): RequestResult<AddLocalHandlerResponses, AddLocalHandlerErrors, ThrowOnError> => (options.client ?? client).post<AddLocalHandlerResponses, AddLocalHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/items/local',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove a playlist item by id, keeping `currentIndex` valid.
+ */
+export const removeHandler = <ThrowOnError extends boolean = false>(options: Options<RemoveHandlerData, ThrowOnError>): RequestResult<RemoveHandlerResponses, RemoveHandlerErrors, ThrowOnError> => (options.client ?? client).delete<RemoveHandlerResponses, RemoveHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/items/{itemId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rename a playlist item by id (blank names rejected).
+ */
+export const renameHandler = <ThrowOnError extends boolean = false>(options: Options<RenameHandlerData, ThrowOnError>): RequestResult<RenameHandlerResponses, RenameHandlerErrors, ThrowOnError> => (options.client ?? client).patch<RenameHandlerResponses, RenameHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/items/{itemId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reset an item to `resolving` so the resolver runs again.
+ */
+export const retryHandler = <ThrowOnError extends boolean = false>(options: Options<RetryHandlerData, ThrowOnError>): RequestResult<RetryHandlerResponses, RetryHandlerErrors, ThrowOnError> => (options.client ?? client).post<RetryHandlerResponses, RetryHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/items/{itemId}/retry',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Move an item within the playlist by id.
+ */
+export const moveHandler = <ThrowOnError extends boolean = false>(options: Options<MoveHandlerData, ThrowOnError>): RequestResult<MoveHandlerResponses, MoveHandlerErrors, ThrowOnError> => (options.client ?? client).post<MoveHandlerResponses, MoveHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/items/{itemId}/move',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Import preview entries into the playlist.
+ *
+ * The same per-entry outcome the socket answered with: unknown ids are
+ * skipped, duplicates and full playlists spill to `skipped`, unavailable or
+ * rejected entries land in `failed`. The room gets `room:snapshot` through
+ * the shared fan-out.
+ */
+export const importHandler = <ThrowOnError extends boolean = false>(options: Options<ImportHandlerData, ThrowOnError>): RequestResult<ImportHandlerResponses, ImportHandlerErrors, ThrowOnError> => (options.client ?? client).post<ImportHandlerResponses, ImportHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/playlist/import',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Delete a room.

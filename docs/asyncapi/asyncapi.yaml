@@ -40,22 +40,10 @@ channels:
         $ref: "#/components/messages/PlaybackLoopVideo"
       PlaybackLoopPlaylist:
         $ref: "#/components/messages/PlaybackLoopPlaylist"
-      PlaylistAddUrl:
-        $ref: "#/components/messages/PlaylistAddUrl"
-      PlaylistAddLocal:
-        $ref: "#/components/messages/PlaylistAddLocal"
       PlaylistSelect:
         $ref: "#/components/messages/PlaylistSelect"
       PlaylistAdvance:
         $ref: "#/components/messages/PlaylistAdvance"
-      PlaylistReorder:
-        $ref: "#/components/messages/PlaylistReorder"
-      PlaylistRename:
-        $ref: "#/components/messages/PlaylistRename"
-      PlaylistRemove:
-        $ref: "#/components/messages/PlaylistRemove"
-      PlaylistRetry:
-        $ref: "#/components/messages/PlaylistRetry"
       PlaylistItemError:
         $ref: "#/components/messages/PlaylistItemError"
       PlaylistItemDuration:
@@ -64,8 +52,6 @@ channels:
         $ref: "#/components/messages/PlaylistItemTitle"
       PlaylistPreview:
         $ref: "#/components/messages/PlaylistPreview"
-      PlaylistImport:
-        $ref: "#/components/messages/PlaylistImport"
       RoomJoin:
         $ref: "#/components/messages/RoomJoin"
       RoomDelete:
@@ -241,26 +227,6 @@ operations:
     description: One of off, once, always.
     tags:
     - name: playback
-  send_playlist_add_url:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistAddUrl"
-    summary: Queue a URL.
-    description: Resolves and probes the target, then appends it to the playlist.
-    tags:
-    - name: playlist
-  send_playlist_add_local:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistAddLocal"
-    summary: Queue a provider-held local file.
-    description: The file must have been announced with local-media:ready.
-    tags:
-    - name: playlist
   send_playlist_select:
     action: send
     channel:
@@ -279,46 +245,6 @@ operations:
     - $ref: "#/channels/api_ws/messages/PlaylistAdvance"
     summary: Advance to the next item.
     description: Honors the playlist loop mode when the end is reached.
-    tags:
-    - name: playlist
-  send_playlist_reorder:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistReorder"
-    summary: Move an item within the playlist.
-    description: The current index tracks the move.
-    tags:
-    - name: playlist
-  send_playlist_rename:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistRename"
-    summary: Rename a playlist item.
-    description: Display names from the room win over probed titles.
-    tags:
-    - name: playlist
-  send_playlist_remove:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistRemove"
-    summary: Remove an item from the playlist.
-    description: Playing-item removal advances; the index re-bases.
-    tags:
-    - name: playlist
-  send_playlist_retry:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistRetry"
-    summary: Retry a failed item.
-    description: Re-runs resolve and probe for an item stuck in error.
     tags:
     - name: playlist
   send_playlist_item_error:
@@ -359,16 +285,6 @@ operations:
     - $ref: "#/channels/api_ws/messages/PlaylistPreview"
     summary: Preview a URL without queueing it.
     description: Runs resolve and probe, answers with playlist:preview:result.
-    tags:
-    - name: playlist
-  send_playlist_import:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistImport"
-    summary: Import a playlist URL.
-    description: Expands it into items, answers with playlist:import:result.
     tags:
     - name: playlist
   send_room_join:
@@ -613,22 +529,10 @@ components:
       name: playback:seek
       payload:
         $ref: "#/components/schemas/PlaybackSeekMessage"
-    PlaylistAddLocal:
-      name: playlist:add:local
-      payload:
-        $ref: "#/components/schemas/PlaylistAddLocalMessage"
-    PlaylistAddUrl:
-      name: playlist:add:url
-      payload:
-        $ref: "#/components/schemas/PlaylistAddUrlMessage"
     PlaylistAdvance:
       name: playlist:advance
       payload:
         $ref: "#/components/schemas/PlaylistAdvanceMessage"
-    PlaylistImport:
-      name: playlist:import
-      payload:
-        $ref: "#/components/schemas/PlaylistImportMessage"
     PlaylistItemDuration:
       name: playlist:item:duration
       payload:
@@ -645,22 +549,6 @@ components:
       name: playlist:preview
       payload:
         $ref: "#/components/schemas/PlaylistPreviewMessage"
-    PlaylistRemove:
-      name: playlist:remove
-      payload:
-        $ref: "#/components/schemas/PlaylistRemoveMessage"
-    PlaylistRename:
-      name: playlist:rename
-      payload:
-        $ref: "#/components/schemas/PlaylistRenameMessage"
-    PlaylistReorder:
-      name: playlist:reorder
-      payload:
-        $ref: "#/components/schemas/PlaylistReorderMessage"
-    PlaylistRetry:
-      name: playlist:retry
-      payload:
-        $ref: "#/components/schemas/PlaylistRetryMessage"
     PlaylistSelect:
       name: playlist:select
       payload:
@@ -1541,96 +1429,6 @@ components:
       - type
       - targetMs
       description: Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
-    PlaylistAddLocalMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:add:local`.
-          const: playlist:add:local
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        localMediaId:
-          type: string
-          description: Provider's local media id (uuid).
-        name:
-          type: string
-          description: Sanitized display title.
-        mimeType:
-          type: string
-          description: Provider-declared MIME type.
-        sizeBytes:
-          type: integer
-          format: int64
-          minimum: 0
-          description: File size in bytes, `1..=MAX_SIZE_BYTES`.
-        durationSeconds:
-          type:
-          - number
-          - "null"
-          format: double
-          description: Early duration probe in seconds, when known.
-      required:
-      - type
-      - localMediaId
-      - name
-      - mimeType
-      - sizeBytes
-      description: |-
-        Add a provider-held local file as a `resolving` item (G04).
-
-        The item stays `resolving` until the provider publishes `local-media:ready` for the same `localMediaId`.
-    PlaylistAddUrlMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:add:url`.
-          const: playlist:add:url
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        url:
-          type: string
-          description: Remote media URL (SSRF-gated, room limit enforced).
-        name:
-          type:
-          - string
-          - "null"
-          description: Display name; defaults to the URL when absent.
-      required:
-      - type
-      - url
-      description: Add a remote URL as a `resolving` item (T12 + T19 resolver).
     PlaylistAdvanceMessage:
       type: object
       properties:
@@ -1669,46 +1467,6 @@ components:
         Advance the queue past its current item (SYNC-144/145/146).
 
         Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/moderator only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
-    PlaylistImportMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:import`.
-          const: playlist:import
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        previewId:
-          type: string
-          description: Preview id from `playlist:preview:result`.
-        entryIds:
-          type: array
-          items:
-            type: string
-          description: Entry ids to import, in request order.
-      required:
-      - type
-      - previewId
-      - entryIds
-      description: |-
-        Import preview entries into the playlist (T24).
-
-        Answers `playlist:import:result` on the sender's socket and fans out `room:snapshot`. Missing previews nack `preview_not_found`; cross-room or cross-caller use nacks `unauthorized`.
     PlaylistItem:
       type: object
       properties:
@@ -1885,142 +1643,6 @@ components:
         SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
 
         The record is stored under `playlist:preview:{previewId}` (TTL 900 s) and answered with `playlist:preview:result` on the sender's socket.
-    PlaylistRemoveMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:remove`.
-          const: playlist:remove
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        itemId:
-          type: string
-          description: Item id to remove.
-      required:
-      - type
-      - itemId
-      description: Remove an item by id, keeping `currentIndex` valid.
-    PlaylistRenameMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:rename`.
-          const: playlist:rename
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        itemId:
-          type: string
-          description: Item id to rename.
-        name:
-          type: string
-          description: New display name.
-      required:
-      - type
-      - itemId
-      - name
-      description: Rename an item by id (blank names rejected).
-    PlaylistReorderMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:reorder`.
-          const: playlist:reorder
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        from:
-          type: integer
-          format: int64
-          minimum: 0
-          description: 0-based position to move from.
-        to:
-          type: integer
-          format: int64
-          minimum: 0
-          description: 0-based position to move to.
-      required:
-      - type
-      - from
-      - to
-      description: Move the item at `from` to `to`, tracking the current item by id.
-    PlaylistRetryMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:retry`.
-          const: playlist:retry
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        itemId:
-          type: string
-          description: Item id to reset.
-      required:
-      - type
-      - itemId
-      description: Reset an item to `resolving` so the caller re-runs the resolver.
     PlaylistSelectMessage:
       type: object
       properties:

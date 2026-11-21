@@ -137,24 +137,6 @@ fn send_playback_loop_video() {}
 fn send_playback_loop_playlist() {}
 
 /// @channel /api/ws
-/// Queue a URL.
-/// Resolves and probes the target, then appends it to the playlist.
-/// @tag playlist
-/// @send PlaylistAddUrl: $PlaylistAddUrlMessage
-/// @openapi message PlaylistAddUrl
-/// name: playlist:add:url
-fn send_playlist_add_url() {}
-
-/// @channel /api/ws
-/// Queue a provider-held local file.
-/// The file must have been announced with local-media:ready.
-/// @tag playlist
-/// @send PlaylistAddLocal: $PlaylistAddLocalMessage
-/// @openapi message PlaylistAddLocal
-/// name: playlist:add:local
-fn send_playlist_add_local() {}
-
-/// @channel /api/ws
 /// Jump the playlist to an item.
 /// Reanchors playback at the item start.
 /// @tag playlist
@@ -171,42 +153,6 @@ fn send_playlist_select() {}
 /// @openapi message PlaylistAdvance
 /// name: playlist:advance
 fn send_playlist_advance() {}
-
-/// @channel /api/ws
-/// Move an item within the playlist.
-/// The current index tracks the move.
-/// @tag playlist
-/// @send PlaylistReorder: $PlaylistReorderMessage
-/// @openapi message PlaylistReorder
-/// name: playlist:reorder
-fn send_playlist_reorder() {}
-
-/// @channel /api/ws
-/// Rename a playlist item.
-/// Display names from the room win over probed titles.
-/// @tag playlist
-/// @send PlaylistRename: $PlaylistRenameMessage
-/// @openapi message PlaylistRename
-/// name: playlist:rename
-fn send_playlist_rename() {}
-
-/// @channel /api/ws
-/// Remove an item from the playlist.
-/// Playing-item removal advances; the index re-bases.
-/// @tag playlist
-/// @send PlaylistRemove: $PlaylistRemoveMessage
-/// @openapi message PlaylistRemove
-/// name: playlist:remove
-fn send_playlist_remove() {}
-
-/// @channel /api/ws
-/// Retry a failed item.
-/// Re-runs resolve and probe for an item stuck in error.
-/// @tag playlist
-/// @send PlaylistRetry: $PlaylistRetryMessage
-/// @openapi message PlaylistRetry
-/// name: playlist:retry
-fn send_playlist_retry() {}
 
 /// @channel /api/ws
 /// Report an item error.
@@ -243,15 +189,6 @@ fn send_playlist_item_title() {}
 /// @openapi message PlaylistPreview
 /// name: playlist:preview
 fn send_playlist_preview() {}
-
-/// @channel /api/ws
-/// Import a playlist URL.
-/// Expands it into items, answers with playlist:import:result.
-/// @tag playlist
-/// @send PlaylistImport: $PlaylistImportMessage
-/// @openapi message PlaylistImport
-/// name: playlist:import
-fn send_playlist_import() {}
 
 /// @channel /api/ws
 /// Join a room.

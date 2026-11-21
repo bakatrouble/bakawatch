@@ -86,36 +86,23 @@ fn playlist_preview_routes_and_buckets_before_handler() {
 }
 
 #[test]
-fn playlist_import_routes_for_mutators_without_bucket() {
+fn playlist_import_left_the_socket_for_rest() {
+    use crate::realtime::dispatch::router::INVALID_PAYLOAD_CODE;
     use crate::realtime::playlist_import::IMPORT_MESSAGE_TYPE;
 
+    // `playlist:import` moved to REST (`POST /api/rooms/{id}/playlist/import`):
+    // the socket no longer registers it, so every role gets `invalid_payload`
+    // instead of a dispatch. The REST auth decision is covered in
+    // tests/playlist_rest.rs.
     let router = Router::new();
-    assert_eq!(
-        router.handler_for(IMPORT_MESSAGE_TYPE),
-        Some(HandlerId::PlaylistImport)
-    );
-    // No WS bucket applies to the import (only the preview is
-    // bucket-checked), so it routes straight to the handler.
-    assert_eq!(rate_limit_kind_for(IMPORT_MESSAGE_TYPE), None);
-    // Gate first: guests never reach the import.
-    let RouteOutcome::Reply(events) =
-        router.route(IMPORT_MESSAGE_TYPE, None, SessionKind::Room, Role::Guest)
-    else {
-        panic!("guest import must nack, not dispatch");
-    };
-    assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    for session in [
-        SessionKind::Room,
-        SessionKind::Player,
-        SessionKind::Control,
-        SessionKind::Embed,
-    ] {
-        for role in [Role::Owner, Role::Moderator] {
-            assert!(matches!(
-                router.route(IMPORT_MESSAGE_TYPE, None, session, role),
-                RouteOutcome::PlaylistImport
-            ));
-        }
+    assert_eq!(router.handler_for(IMPORT_MESSAGE_TYPE), None);
+    for role in [Role::Owner, Role::Moderator, Role::Guest] {
+        let RouteOutcome::Reply(events) =
+            router.route(IMPORT_MESSAGE_TYPE, None, SessionKind::Room, role)
+        else {
+            panic!("{role:?} import must nack, not dispatch");
+        };
+        assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
     }
 }
 

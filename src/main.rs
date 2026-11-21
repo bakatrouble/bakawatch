@@ -280,6 +280,12 @@ async fn run_serve(mut config: ServeConfig) {
                 bakasync::rest::oidc_routes::OidcState::new(meta.clone(), (&config).into());
             let rooms_state = bakasync::rest::rooms::RoomsState::new(store.clone(), meta.clone())
                 .with_ws(ws_state.clone());
+            let playlist_state = bakasync::rest::playlist::PlaylistState::new(
+                store.clone(),
+                meta.clone(),
+                config.clone(),
+            )
+            .with_ws(ws_state.clone());
             let admin_state = bakasync::rest::admin::AdminState::new(
                 meta.clone(),
                 bakasync::auth::sessions::ValkeySessionStore::new(store.clone()),
@@ -298,6 +304,7 @@ async fn run_serve(mut config: ServeConfig) {
                 .merge(bakasync::rest::account_routes::router(password_state))
                 .merge(bakasync::rest::oidc_routes::router(oidc_state))
                 .merge(bakasync::rest::rooms::router(rooms_state))
+                .merge(bakasync::rest::playlist::router(playlist_state))
                 .merge(bakasync::rest::admin::router(admin_state.clone()))
                 .merge(bakasync::rest::admin_rooms::router(admin_state))
                 .layer(session_layer);

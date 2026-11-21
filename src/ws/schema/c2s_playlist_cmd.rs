@@ -1,13 +1,17 @@
 //! Typed C2S playlist command union: decode the flat envelope into one of
-//! the eleven `playlist:*` message structs in
+//! the five socket-kept `playlist:*` message structs in
 //! [`super::c2s_playlist`](crate::ws::schema::c2s_playlist).
+//!
+//! The user-driven mutations (add url, add local, reorder, rename, remove,
+//! retry, import) moved to REST (`src/rest/playlist.rs`); their reducers
+//! live in [`crate::realtime::playlist_cmd`],
+//! [`crate::realtime::playlist_local`], and
+//! [`crate::realtime::playlist_import`].
 
 use super::c2s_playlist::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
-    PlaylistItemTitleMessage, PlaylistRemoveMessage, PlaylistRenameMessage, PlaylistReorderMessage,
-    PlaylistRetryMessage, PlaylistSelectMessage,
+    PlaylistItemTitleMessage, PlaylistSelectMessage,
 };
-use super::c2s_playlist_ingest::{PlaylistAddLocalMessage, PlaylistAddUrlMessage};
 
 /// One decoded C2S playlist command: the `ws::schema` struct for the wire
 /// message. The transport decodes the flat envelope through this enum, so a
@@ -15,14 +19,8 @@ use super::c2s_playlist_ingest::{PlaylistAddLocalMessage, PlaylistAddUrlMessage}
 /// did.
 #[derive(Clone, Debug)]
 pub enum PlaylistCommand {
-    AddUrl(PlaylistAddUrlMessage),
-    AddLocal(PlaylistAddLocalMessage),
     Select(PlaylistSelectMessage),
     Advance(PlaylistAdvanceMessage),
-    Reorder(PlaylistReorderMessage),
-    Rename(PlaylistRenameMessage),
-    Remove(PlaylistRemoveMessage),
-    Retry(PlaylistRetryMessage),
     ItemError(PlaylistItemErrorMessage),
     ItemDuration(PlaylistItemDurationMessage),
     ItemTitle(PlaylistItemTitleMessage),
@@ -37,20 +35,10 @@ pub fn decode_playlist_command(
     envelope: &serde_json::Value,
 ) -> Result<PlaylistCommand, serde_json::Error> {
     match msg_type {
-        "playlist:add:url" => serde_json::from_value(envelope.clone()).map(PlaylistCommand::AddUrl),
-        "playlist:add:local" => {
-            serde_json::from_value(envelope.clone()).map(PlaylistCommand::AddLocal)
-        }
         "playlist:select" => serde_json::from_value(envelope.clone()).map(PlaylistCommand::Select),
         "playlist:advance" => {
             serde_json::from_value(envelope.clone()).map(PlaylistCommand::Advance)
         }
-        "playlist:reorder" => {
-            serde_json::from_value(envelope.clone()).map(PlaylistCommand::Reorder)
-        }
-        "playlist:rename" => serde_json::from_value(envelope.clone()).map(PlaylistCommand::Rename),
-        "playlist:remove" => serde_json::from_value(envelope.clone()).map(PlaylistCommand::Remove),
-        "playlist:retry" => serde_json::from_value(envelope.clone()).map(PlaylistCommand::Retry),
         "playlist:item:error" => {
             serde_json::from_value(envelope.clone()).map(PlaylistCommand::ItemError)
         }

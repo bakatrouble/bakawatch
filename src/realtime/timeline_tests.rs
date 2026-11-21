@@ -11,17 +11,6 @@ use super::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
 use super::playlist_live::SyncOutcome;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
-
-/// DNS that never resolves: the select/advance arms never reach it.
-struct NoDns;
-
-impl DnsLookup for NoDns {
-    fn lookup(&self, _hostname: &str) -> Result<Vec<std::net::IpAddr>, DnsLookupError> {
-        Err(DnsLookupError::Failed("no network in tests".to_owned()))
-    }
-}
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
 /// cap: the six C2S playback commands round-trip through their wire names.
@@ -52,14 +41,7 @@ fn run_cmd(
     );
     let cmd = crate::ws::schema::decode_playlist_command(msg_type, &envelope)
         .map_err(|_| PlaylistCmdError::BadPayload)?;
-    super::playlist_live::apply_sync_op(
-        state,
-        &cmd,
-        &ctx(),
-        &NoDns,
-        &AllowList::empty(),
-        can_mutate,
-    )
+    super::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 
 fn ctx() -> PlaylistCtx<'static> {

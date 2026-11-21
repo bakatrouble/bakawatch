@@ -53,18 +53,14 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         // `playlist:select` stays Mutate-gated (defense in depth: the op
         // itself also rejects with `selection_locked`); `playlist:advance`
         // is reason-gated in the transport instead (see [`authorize_advance`]).
-        "playlist:add:url"
-        | "playlist:add:local"
-        | "playlist:select"
-        | "playlist:reorder"
-        | "playlist:rename"
-        | "playlist:remove"
-        | "playlist:retry"
+        // The user-driven mutations (add url, add local, reorder, rename,
+        // remove, retry, import) moved to REST and gate through
+        // `authorize_playlist_mutation`, which calls [`can_mutate`] here.
+        "playlist:select"
         | "playlist:item:error"
         | "playlist:item:duration"
         | "playlist:item:title"
-        | "playlist:preview"
-        | "playlist:import" => Some(OpClass::Mutate),
+        | "playlist:preview" => Some(OpClass::Mutate),
         // Preferences and local-media relay chunks/ready/abr.
         // P2P signaling (`local-media:webrtc:signal`) is
         // deliberately NOT gated: it carries no room state, and a guest
@@ -246,7 +242,7 @@ mod tests {
         assert!(authorize(
             SessionKind::Player,
             Role::Moderator,
-            "playlist:import"
+            "playlist:preview"
         ));
         assert!(authorize(
             SessionKind::Control,
@@ -304,18 +300,11 @@ mod tests {
             "playback:rate",
             "playback:loop:video",
             "playback:loop:playlist",
-            "playlist:add:url",
-            "playlist:add:local",
             "playlist:select",
-            "playlist:reorder",
-            "playlist:rename",
-            "playlist:remove",
-            "playlist:retry",
             "playlist:item:error",
             "playlist:item:duration",
             "playlist:item:title",
             "playlist:preview",
-            "playlist:import",
             "seek:preview",
             "viewer:media:preferences",
             "local-media:chunk",

@@ -183,30 +183,31 @@ fn participant_role_update_is_owner_only_security() {
 }
 
 #[test]
-fn local_file_add_routes_to_playlist_for_mutators() {
-    // G04 registered `playlist:add:local` as a T12 playlist command, so
-    // mutators dispatch while guests still nack `unauthorized`.
+fn retired_playlist_mutations_are_no_longer_socket_commands() {
+    use crate::realtime::dispatch::router::INVALID_PAYLOAD_CODE;
+
+    // add url, add local, reorder, rename, remove, and retry moved to REST:
+    // the socket no longer registers them, so every role gets
+    // `invalid_payload` instead of a dispatch.
     let router = Router::new();
-    assert_eq!(
-        router.handler_for("playlist:add:local"),
-        Some(HandlerId::Playlist)
-    );
-    for (session, role) in [
-        (SessionKind::Player, Role::Owner),
-        (SessionKind::Control, Role::Moderator),
-        (SessionKind::Embed, Role::Moderator),
+    for msg_type in [
+        "playlist:add:url",
+        "playlist:add:local",
+        "playlist:reorder",
+        "playlist:rename",
+        "playlist:remove",
+        "playlist:retry",
     ] {
-        assert!(matches!(
-            router.route("playlist:add:local", None, session, role),
-            RouteOutcome::Playlist
-        ));
+        assert_eq!(router.handler_for(msg_type), None, "{msg_type}");
+        for role in [Role::Owner, Role::Moderator, Role::Guest] {
+            let RouteOutcome::Reply(events) =
+                router.route(msg_type, None, SessionKind::Room, role)
+            else {
+                panic!("{role:?} {msg_type} must nack, not dispatch");
+            };
+            assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+        }
     }
-    let RouteOutcome::Reply(events) =
-        router.route("playlist:add:local", None, SessionKind::Room, Role::Guest)
-    else {
-        panic!("guest add:local must nack, not dispatch");
-    };
-    assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
 }
 
 #[test]

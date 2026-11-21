@@ -1286,6 +1286,426 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items":
+    post:
+      summary: Queue a remote URL.
+      description: |-
+        SSRF-gated and room-limit enforced through the same reducer the socket
+        ran; the resolver follow-up applies before the response, so the created
+        item already carries its final state.
+      operationId: add_url_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddUrlRequest"
+        required: true
+        description: Remote URL plus the anonymous identity pair when there is no session
+      responses:
+        "201":
+          description: The created playlist item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistItem"
+        "400":
+          description: invalid_payload or ssrf_blocked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: playlist_limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/local":
+    post:
+      summary: Queue a provider-held local file.
+      description: |-
+        Validated through the same bounds the socket enforced; the item stays
+        `resolving` until the provider publishes `local-media:ready`.
+      operationId: add_local_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddLocalRequest"
+        required: true
+        description: Local media descriptor plus the anonymous identity pair when there is no session
+      responses:
+        "201":
+          description: The created playlist item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistItem"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: playlist_limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/{itemId}":
+    patch:
+      summary: Rename a playlist item by id (blank names rejected).
+      operationId: rename_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+        required: true
+        description: New display name plus the anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    delete:
+      summary: Remove a playlist item by id, keeping `currentIndex` valid.
+      operationId: remove_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistAuthBody"
+        required: true
+        description: The anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/{itemId}/retry":
+    post:
+      summary: Reset an item to `resolving` so the resolver runs again.
+      operationId: retry_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistAuthBody"
+        required: true
+        description: The anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/items/{itemId}/move":
+    post:
+      summary: Move an item within the playlist by id.
+      operationId: move_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        description: Playlist item id
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveRequest"
+        required: true
+        description: Destination index plus the anonymous identity pair when there is no session
+      responses:
+        "200":
+          description: The updated playlist state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistStateResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or item
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/playlist/import":
+    post:
+      summary: Import preview entries into the playlist.
+      description: |-
+        The same per-entry outcome the socket answered with: unknown ids are
+        skipped, duplicates and full playlists spill to `skipped`, unavailable or
+        rejected entries land in `failed`. The room gets `room:snapshot` through
+        the shared fan-out.
+      operationId: import_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRequest"
+        required: true
+        description: >-
+          Preview id and entry ids plus the anonymous identity pair when there is no
+          session
+      responses:
+        "200":
+          description: The per-entry import outcome
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResponse"
+        "400":
+          description: invalid_payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or preview
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   "/api/rooms/{id}":
     delete:
       summary: Delete a room.
@@ -1441,6 +1861,82 @@ components:
         `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
 
         Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+    AddLocalRequest:
+      type: object
+      properties:
+        localMediaId:
+          type: string
+          description: Provider's local media id (uuid).
+        name:
+          type: string
+          description: Sanitized display title.
+        mimeType:
+          type: string
+          description: Provider-declared MIME type.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: File size in bytes, `1..=MAX_SIZE_BYTES`.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Early duration probe in seconds, when known.
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      required:
+      - localMediaId
+      - name
+      - mimeType
+      - sizeBytes
+      description: "`POST /api/rooms/{id}/playlist/items/local` JSON body: queue a provider-held local file previously announced with `local-media:ready`."
+    AddUrlRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          description: Remote media URL (SSRF-gated, room limit enforced).
+        name:
+          type:
+          - string
+          - "null"
+          description: Display name; defaults to the URL when absent.
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      required:
+      - url
+      description: "`POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL."
+    AddedItemView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: Preview entry id (`entry-{index}`).
+        itemId:
+          type: string
+          description: New playlist item id.
+      required:
+      - entryId
+      - itemId
+      description: "One imported entry: the preview id plus the new playlist item id."
     AdminRoomRow:
       type: object
       properties:
@@ -1665,6 +2161,67 @@ components:
       required:
       - displayName
       description: "Success body: the stored name (`null` when cleared)."
+    EntryIssueView:
+      type: object
+      properties:
+        entryId:
+          type: string
+          description: Preview entry id (or the unknown id the client sent).
+        reason:
+          type: string
+          description: "`unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason."
+      required:
+      - entryId
+      - reason
+      description: "One entry that was not added: preview id plus the reason."
+    ImportRequest:
+      type: object
+      properties:
+        previewId:
+          type: string
+          description: Preview id from an earlier `playlist:preview` round-trip.
+        entryIds:
+          type: array
+          items:
+            type: string
+          description: Entry ids to import, in request order.
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      required:
+      - previewId
+      - entryIds
+      description: "`POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist."
+    ImportResponse:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/AddedItemView"
+          description: Entries that became playlist items, in request order.
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryIssueView"
+          description: Entries not added without an error.
+        failed:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryIssueView"
+          description: Entries not added because of an error.
+      required:
+      - added
+      - skipped
+      - failed
+      description: "Success body for `POST .../playlist/import`: the per-entry outcome, the same shape as the `playlist:import:result` socket event minus its `type` envelope."
     LoginRequest:
       type: object
       properties:
@@ -1745,6 +2302,27 @@ components:
       required:
       - url
       description: "`POST /api/media/check` request body: the URL to probe. (Schema-only: the handler parses the raw body itself.)"
+    MoveRequest:
+      type: object
+      properties:
+        toIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based position to move the item to.
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      required:
+      - toIndex
+      description: "`POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an item within the playlist. The item's own id is the move source; only the destination index travels in the body."
     MyRoomRow:
       type: object
       properties:
@@ -1918,6 +2496,20 @@ components:
       - direct
       - relay
       description: How the source is expected to play.
+    PlaylistAuthBody:
+      type: object
+      properties:
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      description: "Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}` and `POST .../items/{itemId}/retry` have no other fields."
     PlaylistItem:
       type: object
       properties:
@@ -1941,6 +2533,33 @@ components:
       description: >-
         One playlist entry. Core fields from §2.4; anything future milestones add rides
         along in `extra`.
+    PlaylistStateResponse:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room slug.
+        playlist:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+          description: Playlist items in order.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0-based index of the playing item.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Revision bumped by every mutation.
+      required:
+      - roomId
+      - playlist
+      - currentIndex
+      - structuralRevision
+      description: "Success body for playlist mutations: the updated playlist projection. Field-for-field the playlist slice of `room:snapshot`."
     PresenceFields:
       type: object
       properties:
@@ -2018,6 +2637,25 @@ components:
       - username
       - password
       description: Register request body.
+    RenameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: New display name (blank names rejected).
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous caller secret (ignored when a session is present).
+      required:
+      - name
+      description: "`PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item."
     Role:
       type: string
       enum:

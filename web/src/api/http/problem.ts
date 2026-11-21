@@ -21,6 +21,7 @@ export const PROBLEM_TYPE = {
     ownedRooms: 'bakasync:problem:owned_rooms',
     passwordTooShort: 'bakasync:problem:password_too_short',
     roomNotFound: 'bakasync:problem:room_not_found',
+    playlistLimit: 'bakasync:problem:playlist_limit',
     selfActionForbidden: 'bakasync:problem:self_action_forbidden',
     slugInvalid: 'bakasync:problem:slug_invalid',
     slugTaken: 'bakasync:problem:slug_taken',

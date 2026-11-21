@@ -47,8 +47,6 @@ pub enum HandlerId {
     Playback(PlaybackOp),
     /// A T12 playlist command (see [`crate::realtime::playlist_cmd`]).
     Playlist,
-    /// A T24 playlist import (see [`crate::realtime::playlist_import`]).
-    PlaylistImport,
     /// A room-security op: `participant:role:update` (see
     /// [`crate::realtime::room_security`]). Owner-only (see
     /// [`crate::realtime::gate`]). Room settings (passwords, default role,
@@ -85,13 +83,10 @@ pub enum RouteOutcome {
     /// loads, applies, persists, and fans out `room:control`.
     Playback(PlaybackOp),
     /// Run a T12 playlist command: the transport loads the room, applies the
-    /// op (resolving via T19 for add/retry), persists, and fans out
-    /// `room:snapshot`. The payload is re-read from the inbound envelope.
+    /// op (resolving via T19 for first-play of imported items), persists,
+    /// and fans out `room:snapshot`. The payload is re-read from the inbound
+    /// envelope.
     Playlist,
-    /// Run a T24 playlist import: load the preview, add or report each
-    /// entry, reply `playlist:import:result` on the sender's socket, and fan
-    /// out `room:snapshot`. The payload is re-read from the inbound envelope.
-    PlaylistImport,
     /// Run a T23 playlist preview: validate, enumerate flat, store, and
     /// reply `playlist:preview:result` on the sender's socket.
     PlaylistPreview,
@@ -139,10 +134,6 @@ impl Router {
         for msg_type in PLAYLIST_MESSAGE_TYPES {
             handlers.insert(msg_type.to_owned(), HandlerId::Playlist);
         }
-        handlers.insert(
-            crate::realtime::playlist_import::IMPORT_MESSAGE_TYPE.to_owned(),
-            HandlerId::PlaylistImport,
-        );
         handlers.insert(
             crate::realtime::playlist_preview::PREVIEW_MESSAGE_TYPE.to_owned(),
             HandlerId::PlaylistPreview,
@@ -213,7 +204,6 @@ impl Router {
             Some(HandlerId::Join) => RouteOutcome::Join,
             Some(HandlerId::Playback(op)) => RouteOutcome::Playback(op),
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,
-            Some(HandlerId::PlaylistImport) => RouteOutcome::PlaylistImport,
             Some(HandlerId::PlaylistPreview) => RouteOutcome::PlaylistPreview,
             Some(HandlerId::Signal) => RouteOutcome::Signal,
             Some(HandlerId::RoomSecurity) => RouteOutcome::RoomSecurity,

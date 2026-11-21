@@ -20,6 +20,76 @@ export type ActionLogSnapshotEntry = {
 };
 
 /**
+ * `POST /api/rooms/{id}/playlist/items/local` JSON body: queue a provider-held local file previously announced with `local-media:ready`.
+ */
+export type AddLocalRequest = {
+    /**
+     * Provider's local media id (uuid).
+     */
+    localMediaId: string;
+    /**
+     * Sanitized display title.
+     */
+    name: string;
+    /**
+     * Provider-declared MIME type.
+     */
+    mimeType: string;
+    /**
+     * File size in bytes, `1..=MAX_SIZE_BYTES`.
+     */
+    sizeBytes: number;
+    /**
+     * Early duration probe in seconds, when known.
+     */
+    durationSeconds?: number | null;
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
+ * `POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL.
+ */
+export type AddUrlRequest = {
+    /**
+     * Remote media URL (SSRF-gated, room limit enforced).
+     */
+    url: string;
+    /**
+     * Display name; defaults to the URL when absent.
+     */
+    name?: string | null;
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
+ * One imported entry: the preview id plus the new playlist item id.
+ */
+export type AddedItemView = {
+    /**
+     * Preview entry id (`entry-{index}`).
+     */
+    entryId: string;
+    /**
+     * New playlist item id.
+     */
+    itemId: string;
+};
+
+/**
  * One row of `GET /api/admin/rooms`: the room record projected to the list shape.
  */
 export type AdminRoomRow = {
@@ -189,6 +259,60 @@ export type DisplayNameResponse = {
 };
 
 /**
+ * One entry that was not added: preview id plus the reason.
+ */
+export type EntryIssueView = {
+    /**
+     * Preview entry id (or the unknown id the client sent).
+     */
+    entryId: string;
+    /**
+     * `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason.
+     */
+    reason: string;
+};
+
+/**
+ * `POST /api/rooms/{id}/playlist/import` JSON body: import preview entries into the playlist.
+ */
+export type ImportRequest = {
+    /**
+     * Preview id from an earlier `playlist:preview` round-trip.
+     */
+    previewId: string;
+    /**
+     * Entry ids to import, in request order.
+     */
+    entryIds: Array<string>;
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
+ * Success body for `POST .../playlist/import`: the per-entry outcome, the same shape as the `playlist:import:result` socket event minus its `type` envelope.
+ */
+export type ImportResponse = {
+    /**
+     * Entries that became playlist items, in request order.
+     */
+    added: Array<AddedItemView>;
+    /**
+     * Entries not added without an error.
+     */
+    skipped: Array<EntryIssueView>;
+    /**
+     * Entries not added because of an error.
+     */
+    failed: Array<EntryIssueView>;
+};
+
+/**
  * Login request body.
  */
 export type LoginRequest = {
@@ -259,6 +383,24 @@ export type MediaCheckRequest = {
      * URL (or bare host, upgraded to `https://`) to check for playability.
      */
     url: string;
+};
+
+/**
+ * `POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an item within the playlist. The item's own id is the move source; only the destination index travels in the body.
+ */
+export type MoveRequest = {
+    /**
+     * 0-based position to move the item to.
+     */
+    toIndex: number;
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
 };
 
 /**
@@ -402,6 +544,20 @@ export type Playback = {
 export type PlaybackMode = 'direct' | 'relay';
 
 /**
+ * Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}` and `POST .../items/{itemId}/retry` have no other fields.
+ */
+export type PlaylistAuthBody = {
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
  * One playlist entry. Core fields from §2.4; anything future milestones add rides along in `extra`.
  */
 export type PlaylistItem = {
@@ -413,6 +569,28 @@ export type PlaylistItem = {
     playableUrl?: string;
     ingestStatus?: string;
     [key: string]: unknown;
+};
+
+/**
+ * Success body for playlist mutations: the updated playlist projection. Field-for-field the playlist slice of `room:snapshot`.
+ */
+export type PlaylistStateResponse = {
+    /**
+     * Room slug.
+     */
+    roomId: string;
+    /**
+     * Playlist items in order.
+     */
+    playlist: Array<PlaylistItem>;
+    /**
+     * 0-based index of the playing item.
+     */
+    currentIndex: number;
+    /**
+     * Revision bumped by every mutation.
+     */
+    structuralRevision: number;
 };
 
 /**
@@ -478,6 +656,24 @@ export type RegisterRequest = {
      * At least [`effective_password_min`](crate::auth::local::effective_password_min).
      */
     password: string;
+};
+
+/**
+ * `PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item.
+ */
+export type RenameRequest = {
+    /**
+     * New display name (blank names rejected).
+     */
+    name: string;
+    /**
+     * Anonymous caller id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous caller secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
 };
 
 /**
@@ -1664,6 +1860,345 @@ export type OidcCallbackResponses = {
 };
 
 export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
+
+export type AddUrlHandlerData = {
+    /**
+     * Remote URL plus the anonymous identity pair when there is no session
+     */
+    body: AddUrlRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/items';
+};
+
+export type AddUrlHandlerErrors = {
+    /**
+     * invalid_payload or ssrf_blocked
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or item
+     */
+    404: ProblemBody;
+    /**
+     * playlist_limit
+     */
+    409: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type AddUrlHandlerError = AddUrlHandlerErrors[keyof AddUrlHandlerErrors];
+
+export type AddUrlHandlerResponses = {
+    /**
+     * The created playlist item
+     */
+    201: PlaylistItem;
+};
+
+export type AddUrlHandlerResponse = AddUrlHandlerResponses[keyof AddUrlHandlerResponses];
+
+export type AddLocalHandlerData = {
+    /**
+     * Local media descriptor plus the anonymous identity pair when there is no session
+     */
+    body: AddLocalRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/items/local';
+};
+
+export type AddLocalHandlerErrors = {
+    /**
+     * invalid_payload
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room
+     */
+    404: ProblemBody;
+    /**
+     * playlist_limit
+     */
+    409: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type AddLocalHandlerError = AddLocalHandlerErrors[keyof AddLocalHandlerErrors];
+
+export type AddLocalHandlerResponses = {
+    /**
+     * The created playlist item
+     */
+    201: PlaylistItem;
+};
+
+export type AddLocalHandlerResponse = AddLocalHandlerResponses[keyof AddLocalHandlerResponses];
+
+export type RemoveHandlerData = {
+    /**
+     * The anonymous identity pair when there is no session
+     */
+    body: PlaylistAuthBody;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Playlist item id
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/items/{itemId}';
+};
+
+export type RemoveHandlerErrors = {
+    /**
+     * invalid_payload
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or item
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type RemoveHandlerError = RemoveHandlerErrors[keyof RemoveHandlerErrors];
+
+export type RemoveHandlerResponses = {
+    /**
+     * The updated playlist state
+     */
+    200: PlaylistStateResponse;
+};
+
+export type RemoveHandlerResponse = RemoveHandlerResponses[keyof RemoveHandlerResponses];
+
+export type RenameHandlerData = {
+    /**
+     * New display name plus the anonymous identity pair when there is no session
+     */
+    body: RenameRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Playlist item id
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/items/{itemId}';
+};
+
+export type RenameHandlerErrors = {
+    /**
+     * invalid_payload
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or item
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type RenameHandlerError = RenameHandlerErrors[keyof RenameHandlerErrors];
+
+export type RenameHandlerResponses = {
+    /**
+     * The updated playlist state
+     */
+    200: PlaylistStateResponse;
+};
+
+export type RenameHandlerResponse = RenameHandlerResponses[keyof RenameHandlerResponses];
+
+export type RetryHandlerData = {
+    /**
+     * The anonymous identity pair when there is no session
+     */
+    body: PlaylistAuthBody;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Playlist item id
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/items/{itemId}/retry';
+};
+
+export type RetryHandlerErrors = {
+    /**
+     * invalid_payload
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or item
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type RetryHandlerError = RetryHandlerErrors[keyof RetryHandlerErrors];
+
+export type RetryHandlerResponses = {
+    /**
+     * The updated playlist state
+     */
+    200: PlaylistStateResponse;
+};
+
+export type RetryHandlerResponse = RetryHandlerResponses[keyof RetryHandlerResponses];
+
+export type MoveHandlerData = {
+    /**
+     * Destination index plus the anonymous identity pair when there is no session
+     */
+    body: MoveRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Playlist item id
+         */
+        itemId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/items/{itemId}/move';
+};
+
+export type MoveHandlerErrors = {
+    /**
+     * invalid_payload
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or item
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type MoveHandlerError = MoveHandlerErrors[keyof MoveHandlerErrors];
+
+export type MoveHandlerResponses = {
+    /**
+     * The updated playlist state
+     */
+    200: PlaylistStateResponse;
+};
+
+export type MoveHandlerResponse = MoveHandlerResponses[keyof MoveHandlerResponses];
+
+export type ImportHandlerData = {
+    /**
+     * Preview id and entry ids plus the anonymous identity pair when there is no session
+     */
+    body: ImportRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/playlist/import';
+};
+
+export type ImportHandlerErrors = {
+    /**
+     * invalid_payload
+     */
+    400: ProblemBody;
+    /**
+     * unauthorized
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or preview
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type ImportHandlerError = ImportHandlerErrors[keyof ImportHandlerErrors];
+
+export type ImportHandlerResponses = {
+    /**
+     * The per-entry import outcome
+     */
+    200: ImportResponse;
+};
+
+export type ImportHandlerResponse = ImportHandlerResponses[keyof ImportHandlerResponses];
 
 export type DeleteRoomHandlerData = {
     /**

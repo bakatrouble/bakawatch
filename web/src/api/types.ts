@@ -44,18 +44,6 @@ export interface PlaylistPreview {
     totalCount: number;
 }
 
-export interface ImportEntryIssue {
-    entryId: string;
-    reason: string;
-}
-
-// playlist:import:result (PLAN §2.9)
-export interface ImportResult {
-    added: string[];
-    skipped: ImportEntryIssue[];
-    failed: ImportEntryIssue[];
-}
-
 export interface RoomSummary {
     id: string;
     slug: string;

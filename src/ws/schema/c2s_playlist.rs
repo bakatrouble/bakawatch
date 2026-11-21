@@ -1,7 +1,9 @@
 //! Flat C2S playlist queue and write-back commands (T12).
 //!
 //! Owner or moderator only (§2.4). Queue ops fan out `room:snapshot`;
-//! player write-backs stamp item state. Adds, preview, and import live in
+//! player write-backs stamp item state. The user-driven mutations (add,
+//! reorder, rename, remove, retry, import) moved to REST
+//! (`src/rest/playlist.rs`); preview lives in
 //! [`super::c2s_playlist_ingest`].
 
 use serde::{Deserialize, Serialize};
@@ -85,130 +87,6 @@ pub struct PlaylistAdvanceMessage {
     /// `skip` or `ended`. Serde enforces the spelling; anything else nacks
     /// `invalid_payload` like the old `reason` read did.
     pub reason: AdvanceReason,
-}
-
-/// Move the item at `from` to `to`, tracking the current item by id.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playlist:reorder"
-pub struct PlaylistReorderMessage {
-    /// Message name, fixed to `playlist:reorder`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
-    /// 0-based position to move from.
-    pub from: u64,
-    /// 0-based position to move to.
-    pub to: u64,
-}
-
-/// Rename an item by id (blank names rejected).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playlist:rename"
-pub struct PlaylistRenameMessage {
-    /// Message name, fixed to `playlist:rename`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
-    /// Item id to rename.
-    pub item_id: String,
-    /// New display name.
-    pub name: String,
-}
-
-/// Remove an item by id, keeping `currentIndex` valid.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playlist:remove"
-pub struct PlaylistRemoveMessage {
-    /// Message name, fixed to `playlist:remove`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
-    /// Item id to remove.
-    pub item_id: String,
-}
-
-/// Reset an item to `resolving` so the caller re-runs the resolver.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playlist:retry"
-pub struct PlaylistRetryMessage {
-    /// Message name, fixed to `playlist:retry`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
-    /// Item id to reset.
-    pub item_id: String,
 }
 
 /// Player write-back: record a playback error message for an item.

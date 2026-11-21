@@ -42,7 +42,7 @@ the useLocalShare controller prop.
             canMutate: () => props.canMutate,
             items: () => props.items,
             currentIndex: () => props.currentIndex,
-            moveItem: (from, to) => props.controller.moveItem(from, to),
+            moveItem: (itemId, to) => props.controller.moveItem(itemId, to),
         },
     );
 
@@ -76,13 +76,13 @@ the useLocalShare controller prop.
         },
     ]);
 
-    function onAdd(): void {
+    async function onAdd(): Promise<void> {
         // Playlist links preview inline; single links keep the direct add path.
         if (isPlaylistLink(addUrl.value)) {
             props.controller.requestPreview(addUrl.value);
             return;
         }
-        if (props.controller.addUrl(addUrl.value)) {
+        if (await props.controller.addUrl(addUrl.value)) {
             addUrl.value = '';
         }
     }
@@ -317,7 +317,7 @@ the useLocalShare controller prop.
                         square
                         aria-label="retry"
                         title="Retry"
-                        @click="props.controller.retryItem(item.id)"
+                        @click="void props.controller.retryItem(item.id)"
                     >
                         <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
                     </u-button>
@@ -329,7 +329,7 @@ the useLocalShare controller prop.
                         square
                         aria-label="remove"
                         title="Remove"
-                        @click="props.controller.removeItem(item.id)"
+                        @click="void props.controller.removeItem(item.id)"
                     >
                         <trash2-icon class="size-3.5" aria-hidden="true" />
                     </u-button>
@@ -357,7 +357,7 @@ the useLocalShare controller prop.
                     square
                     aria-label="remove"
                     title="Remove"
-                    @click="props.controller.removeItem(item.id)"
+                    @click="void props.controller.removeItem(item.id)"
                 >
                     <trash2-icon class="size-3.5" aria-hidden="true" />
                 </u-button>

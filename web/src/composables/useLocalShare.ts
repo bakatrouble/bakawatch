@@ -1,6 +1,6 @@
 // Local-file share provider (PLAN §2.3, §2.6, task G08/S06): the provider
 // browser holds the File in memory (no upload), probes duration with a
-// hidden video element, sends playlist:add:local, answers the server's
+// hidden video element, queues it through the REST add:local route, answers the server's
 // local-media:read range requests with local-media:chunk (binary G03 frame
 // first, JSON base64 fallback), then sends local-media:ready. ABR
 // publishing lives in useLocalAbr (composed here); the FSA handle persist
@@ -9,6 +9,8 @@
 // LocalShareButton; every inbound read is routed through the page's
 // RoomSocket subscription here.
 import { onMounted, onUnmounted, ref } from 'vue';
+import { addPlaylistLocal } from '../api/http/playlist';
+import { ApiError } from '../api/types';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import {
     canUseFilePicker,
@@ -240,9 +242,10 @@ export function useLocalShare(socket: RoomSocket, getRoomId: () => string) {
         void refreshRestore();
     });
 
-    // Full share flow: validate, hold the File, probe duration, send
-    // playlist:add:local, then local-media:ready {ready: true} so the
-    // server flips the item from resolving to ready (G04).
+    // Full share flow: validate, hold the File, probe duration, queue the
+    // file through the REST add:local route, then local-media:ready
+    // {ready: true} so the server flips the item from resolving to ready
+    // (G04).
     async function shareFile(picked: PickedLocalFile): Promise<LocalShareResult> {
         const { file, handle } = picked;
         const fail = (error: string): LocalShareResult => ({
@@ -269,16 +272,17 @@ export function useLocalShare(socket: RoomSocket, getRoomId: () => string) {
             });
         }
         const duration = await probeLocalDurationSeconds(file);
-        const added = send('playlist:add:local', {
-            localMediaId,
-            name: file.name || 'Local media',
-            mimeType,
-            sizeBytes: file.size,
-            ...(duration !== null ? { durationSeconds: duration } : {}),
-        });
-        if (!added) {
+        try {
+            await addPlaylistLocal(getRoomId(), {
+                localMediaId,
+                name: file.name || 'Local media',
+                mimeType,
+                sizeBytes: file.size,
+                ...(duration !== null ? { durationSeconds: duration } : {}),
+            });
+        } catch (error) {
             forgetSharedFile(localMediaId);
-            return fail('Not connected.');
+            return fail(error instanceof ApiError ? error.message : 'Could not queue the file.');
         }
         send('local-media:ready', {
             localMediaId,

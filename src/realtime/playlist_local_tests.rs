@@ -13,23 +13,20 @@ fn ctx<'a>(actor: Option<&'a str>) -> PlaylistCtx<'a> {
     }
 }
 
-fn payload() -> Value {
-    json!({
-        "type": "playlist:add:local",
-        "localMediaId": UUID,
-        "name": "clip.mp4",
-        "mimeType": "video/mp4",
-        "sizeBytes": 1024,
-        "durationSeconds": 12.5,
-    })
+fn params() -> AddLocalParams {
+    AddLocalParams {
+        local_media_id: UUID.to_owned(),
+        name: "clip.mp4".to_owned(),
+        mime_type: "video/mp4".to_owned(),
+        size_bytes: 1024,
+        duration_seconds: Some(12.5),
+    }
 }
 
-/// Decode the flat envelope through the C2S struct, then validate —
-/// the same path the transport handler takes.
-fn decode(payload: &Value) -> Result<ParsedAddLocal, PlaylistCmdError> {
-    let msg: crate::ws::schema::c2s_playlist_ingest::PlaylistAddLocalMessage =
-        serde_json::from_value(payload.clone()).map_err(|_| PlaylistCmdError::BadPayload)?;
-    parse_add_local(&msg)
+/// Validate the transport-neutral params — the same path the REST handler
+/// takes (the socket used to decode its C2S struct into this shape).
+fn decode(params: &AddLocalParams) -> Result<ParsedAddLocal, PlaylistCmdError> {
+    parse_add_local(params)
 }
 
 fn state() -> RoomState {
@@ -39,7 +36,7 @@ fn state() -> RoomState {
 #[test]
 fn add_creates_resolving_local_file_item() {
     let mut s = state();
-    let parsed = decode(&payload()).expect("valid payload");
+    let parsed = decode(&params()).expect("valid payload");
     let before = s.structural_revision;
     let id = add_local(&mut s, &parsed, "owner-1", &ctx(Some("owner-1"))).expect("add");
     let item = s.playlist.iter().find(|i| i.id == id).expect("item kept");
@@ -59,7 +56,7 @@ fn add_creates_resolving_local_file_item() {
 #[test]
 fn ready_flips_resolving_item_to_ready() {
     let mut s = state();
-    let parsed = decode(&payload()).expect("valid payload");
+    let parsed = decode(&params()).expect("valid payload");
     add_local(&mut s, &parsed, "owner-1", &ctx(Some("owner-1"))).expect("add");
     let before = s.structural_revision;
     assert!(apply_local_ready(&mut s, UUID, &ctx(Some("owner-1"))));
@@ -116,7 +113,7 @@ fn limit_reached_gives_playlist_limit() {
         playlist_limit: 1,
         action_log_limit: 500,
     };
-    let parsed = decode(&payload()).expect("valid payload");
+    let parsed = decode(&params()).expect("valid payload");
     add_local(&mut s, &parsed, "owner-1", &c).expect("first add");
     let err = add_local(&mut s, &parsed, "owner-1", &c).expect_err("limited");
     assert_eq!(err, PlaylistCmdError::Limit);
@@ -125,70 +122,49 @@ fn limit_reached_gives_playlist_limit() {
 
 #[test]
 fn invalid_uuid_is_invalid_payload() {
-    for bad in [
-        payload(),
-        json!({"type": "playlist:add:local", "localMediaId": "not-a-uuid", "name": "n", "mimeType": "v", "sizeBytes": 1}),
-        json!({"type": "playlist:add:local", "localMediaId": "", "name": "n", "mimeType": "v", "sizeBytes": 1}),
-        json!({"type": "playlist:add:local", "name": "n", "mimeType": "v", "sizeBytes": 1}),
-    ] {
-        let p = bad;
-        if p.get("localMediaId")
-            .is_some_and(|v| v.as_str() == Some(UUID))
-        {
-            continue;
-        }
-        let err = decode(&p).expect_err("bad uuid");
-        assert_eq!(err.code(), "invalid_payload", "{p}");
+    for bad_id in ["not-a-uuid", "", "550e8400-e29b-41d4-a716"] {
+        let mut p = params();
+        p.local_media_id = bad_id.to_owned();
+        assert_eq!(
+            decode(&p).expect_err("bad uuid").code(),
+            "invalid_payload",
+            "{bad_id}"
+        );
     }
     // Bounds around the valid shape.
-    let mut no_name = payload();
-    no_name["name"] = json!("   ");
+    let mut no_name = params();
+    no_name.name = "   ".to_owned();
     assert_eq!(
         decode(&no_name).expect_err("blank").code(),
         "invalid_payload"
     );
-    let mut bad_mime = payload();
-    bad_mime["mimeType"] = json!("");
+    let mut bad_mime = params();
+    bad_mime.mime_type = String::new();
     assert_eq!(
         decode(&bad_mime).expect_err("mime").code(),
         "invalid_payload"
     );
-    let mut bad_size = payload();
-    bad_size["sizeBytes"] = json!(0);
+    let mut bad_size = params();
+    bad_size.size_bytes = 0;
     assert_eq!(
         decode(&bad_size).expect_err("size").code(),
         "invalid_payload"
     );
-    let mut bad_dur = payload();
-    bad_dur["durationSeconds"] = json!(-1.0);
+    let mut bad_dur = params();
+    bad_dur.duration_seconds = Some(-1.0);
     assert_eq!(decode(&bad_dur).expect_err("dur").code(), "invalid_payload");
 }
 
 #[test]
-fn guest_is_rejected_by_the_gate() {
+fn add_local_left_the_socket_but_keeps_its_gate() {
+    // `playlist:add:local` moved to REST: the WS gate no longer classifies
+    // it, and the REST path reuses the same mutation permission through
+    // `authorize_playlist_mutation` (covered in tests/playlist_rest.rs).
+    assert_eq!(gate::op_class_for(ADD_LOCAL_MESSAGE_TYPE), None);
     use crate::realtime::dispatch::join::SessionKind;
-    for session in [
-        SessionKind::Room,
-        SessionKind::Player,
-        SessionKind::Control,
-        SessionKind::Embed,
-    ] {
-        assert!(!gate::authorize(
-            session,
-            Role::Guest,
-            ADD_LOCAL_MESSAGE_TYPE
-        ));
-        assert!(gate::authorize(
-            session,
-            Role::Owner,
-            ADD_LOCAL_MESSAGE_TYPE
-        ));
-        assert!(gate::authorize(
-            session,
-            Role::Moderator,
-            ADD_LOCAL_MESSAGE_TYPE
-        ));
-    }
+    assert!(gate::can_mutate(SessionKind::Room, Role::Owner));
+    assert!(gate::can_mutate(SessionKind::Room, Role::Moderator));
+    assert!(!gate::can_mutate(SessionKind::Room, Role::Guest));
 }
 
 #[test]

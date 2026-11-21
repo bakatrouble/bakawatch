@@ -28,6 +28,15 @@ export type {
     MediaCheckSuccess,
 } from './media';
 export { checkMedia } from './media';
+export {
+    addPlaylistLocal,
+    addPlaylistUrl,
+    importPlaylist,
+    movePlaylistItem,
+    removePlaylistItem,
+    renamePlaylistItem,
+    retryPlaylistItem,
+} from './playlist';
 export type { ProblemError } from './problem';
 export { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 export type { MyRoomRow } from './rooms';

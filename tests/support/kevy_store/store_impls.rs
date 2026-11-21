@@ -428,3 +428,57 @@ impl bakasync::realtime::store::SaveRoomState for KevyStore {
         Ok(())
     }
 }
+
+impl bakasync::rest::playlist_access::PlaylistAuthStore for KevyStore {
+    type Error = String;
+    async fn load_state(
+        &self,
+        room_id: &str,
+    ) -> Result<Option<bakasync::realtime::state::RoomState>, String> {
+        Ok(self.read_state("playlist rest", room_id))
+    }
+    async fn identity_matches(
+        &self,
+        room_id: &str,
+        uid: &str,
+        secret: &str,
+    ) -> Result<bool, String> {
+        let hash = self.hget(&keys::room_identity(room_id), uid);
+        Ok(hash.is_some_and(|hash| verify_secret(secret, &hash)))
+    }
+}
+
+impl bakasync::rest::playlist_store::PlaylistStore for KevyStore {
+    async fn save_state(
+        &self,
+        state: &bakasync::realtime::state::RoomState,
+    ) -> Result<(), String> {
+        let json =
+            serde_json::to_string(state).map_err(|_| "room state serializes".to_owned())?;
+        self.set(&keys::room_state(&state.room_id), &json);
+        Ok(())
+    }
+    async fn load_preview(
+        &self,
+        preview_id: &str,
+    ) -> Result<
+        Option<bakasync::realtime::playlist_preview::PreviewRecord>,
+        String,
+    > {
+        self.get(&keys::playlist_preview(preview_id))
+            .map(|json| {
+                serde_json::from_str(&json).map_err(|_| "corrupt preview record".to_owned())
+            })
+            .transpose()
+    }
+    async fn resolve_media(
+        &self,
+        _serve: &bakasync::config::ServeConfig,
+        _url: &str,
+        _name: Option<&str>,
+    ) -> Option<Result<bakasync::media::resolve::ResolvedMedia, String>> {
+        // The in-process fake never resolves: items stay `resolving`, exactly
+        // like the WS Fake backend.
+        None
+    }
+}

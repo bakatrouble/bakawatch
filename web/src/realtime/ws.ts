@@ -84,6 +84,15 @@ export function ensureAnonymousIdentity(): { uid: string; secret: string } {
     return { uid, secret };
 }
 
+// Read the stored anonymous pair without creating one (null when the socket
+// never joined anonymously). REST playlist calls attach it the same way
+// room:join does; logged-in callers have no pair and use the session cookie.
+export function readAnonymousIdentity(): { uid: string; secret: string } | null {
+    const uid = window.localStorage.getItem(ANON_UID_KEY);
+    const secret = window.localStorage.getItem(ANON_SECRET_KEY);
+    return uid && secret ? { uid, secret } : null;
+}
+
 function newRequestId(): string {
     return crypto.randomUUID();
 }

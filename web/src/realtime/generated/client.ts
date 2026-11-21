@@ -239,42 +239,6 @@ export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playli
   mode: ("off" | "once" | "always");
 };
 
-export type PlaylistAddUrlMessage = { readonly type: "playlist:add:url" } & {
-  /** Message name, fixed to `playlist:add:url`. */
-  type: "playlist:add:url";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Remote media URL (SSRF-gated, room limit enforced). */
-  url: string;
-  /** Display name; defaults to the URL when absent. */
-  name?: (string | null);
-};
-
-export type PlaylistAddLocalMessage = { readonly type: "playlist:add:local" } & {
-  /** Message name, fixed to `playlist:add:local`. */
-  type: "playlist:add:local";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Provider's local media id (uuid). */
-  localMediaId: string;
-  /** Sanitized display title. */
-  name: string;
-  /** Provider-declared MIME type. */
-  mimeType: string;
-  /** File size in bytes, `1..=MAX_SIZE_BYTES`. */
-  sizeBytes: number;
-  /** Early duration probe in seconds, when known. */
-  durationSeconds?: (number | null);
-};
-
 export type PlaylistSelectMessage = { readonly type: "playlist:select" } & {
   /** Message name, fixed to `playlist:select`. */
   type: "playlist:select";
@@ -301,62 +265,6 @@ export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & {
   itemId: string;
   /** Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode. */
   reason: ("skip" | "ended");
-};
-
-export type PlaylistReorderMessage = { readonly type: "playlist:reorder" } & {
-  /** Message name, fixed to `playlist:reorder`. */
-  type: "playlist:reorder";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** 0-based position to move from. */
-  from: number;
-  /** 0-based position to move to. */
-  to: number;
-};
-
-export type PlaylistRenameMessage = { readonly type: "playlist:rename" } & {
-  /** Message name, fixed to `playlist:rename`. */
-  type: "playlist:rename";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Item id to rename. */
-  itemId: string;
-  /** New display name. */
-  name: string;
-};
-
-export type PlaylistRemoveMessage = { readonly type: "playlist:remove" } & {
-  /** Message name, fixed to `playlist:remove`. */
-  type: "playlist:remove";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Item id to remove. */
-  itemId: string;
-};
-
-export type PlaylistRetryMessage = { readonly type: "playlist:retry" } & {
-  /** Message name, fixed to `playlist:retry`. */
-  type: "playlist:retry";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Item id to reset. */
-  itemId: string;
 };
 
 export type PlaylistItemErrorMessage = { readonly type: "playlist:item:error" } & {
@@ -419,21 +327,6 @@ export type PlaylistPreviewMessage = { readonly type: "playlist:preview" } & {
   roomId?: (string | null);
   /** Playlist URL to enumerate. */
   url: string;
-};
-
-export type PlaylistImportMessage = { readonly type: "playlist:import" } & {
-  /** Message name, fixed to `playlist:import`. */
-  type: "playlist:import";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Preview id from `playlist:preview:result`. */
-  previewId: string;
-  /** Entry ids to import, in request order. */
-  entryIds: string[];
 };
 
 export type RoomJoinMessage = { readonly type: "room:join" } & {
@@ -870,7 +763,7 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | PlaylistImportMessage | RoomJoinMessage | RoomDeleteMessage | ParticipantRoleUpdateMessage;
+export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | RoomJoinMessage | RoomDeleteMessage | ParticipantRoleUpdateMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = RoomSnapshotMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];

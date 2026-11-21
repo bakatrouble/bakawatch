@@ -1,9 +1,10 @@
 //! Playlist commands (`PLAN.md` §2.3, T12): pure [`RoomState`] ops.
 //!
 //! Every mutation bumps `structural_revision` and appends one T13 action-log
-//! entry. The caller fans out `room:snapshot`. Gate/rate-limit run in
-//! router/gate first; Live store + T19 resolver wiring lives in
-//! [`super::playlist_live`].
+//! entry. The caller fans out `room:snapshot`. The socket path gates in
+//! router/gate first; the REST path authorizes in
+//! [`crate::rest::playlist_access`] first. Live store + T19 resolver wiring
+//! lives in [`super::playlist_live`].
 
 use std::collections::HashMap;
 
@@ -66,15 +67,12 @@ impl PlaylistCmdError {
 /// [`Router`](super::dispatch::router::Router). `playlist:select` stays
 /// registered so senders get `selection_locked`, not `invalid_payload`;
 /// `playlist:advance` (SYNC-144/145/146) is the only playing-item switch.
-pub const PLAYLIST_MESSAGE_TYPES: [&str; 11] = [
-    "playlist:add:url",
-    "playlist:add:local",
+/// The user-driven mutations (add url, add local, reorder, rename, remove,
+/// retry, import) moved to REST; only the player write-backs and the
+/// select/advance queue ops stay on the socket.
+pub const PLAYLIST_MESSAGE_TYPES: [&str; 5] = [
     "playlist:select",
     "playlist:advance",
-    "playlist:reorder",
-    "playlist:rename",
-    "playlist:remove",
-    "playlist:retry",
     "playlist:item:error",
     "playlist:item:duration",
     "playlist:item:title",

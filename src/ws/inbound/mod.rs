@@ -37,7 +37,7 @@ use local_media::{
     handle_abr_publish, handle_local_chunk, handle_local_ready, handle_viewer_remint,
 };
 use playback::handle_playback;
-use playlist::{handle_playlist, handle_playlist_import, handle_playlist_preview};
+use playlist::{handle_playlist, handle_playlist_preview};
 use presence_media::{handle_participant_update, handle_seek_preview, handle_viewer_preferences};
 
 /// Session for this socket, when the session layer is mounted.
@@ -281,10 +281,6 @@ pub async fn dispatch_inbound_envelope(
         RouteOutcome::PlaylistPreview => (
             handle_playlist_preview(state, out_tx, sock, &envelope).await,
             "playlist_preview".to_owned(),
-        ),
-        RouteOutcome::PlaylistImport => (
-            handle_playlist_import(state, out_tx, sock, &envelope).await,
-            "playlist_import".to_owned(),
         ),
         RouteOutcome::Signal => (
             super::signal::handle_webrtc_signal(state, out_tx, sock, &envelope).await,

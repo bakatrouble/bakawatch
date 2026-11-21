@@ -41,7 +41,7 @@ interface DragOptions<T extends { id: string }> {
     canMutate: () => boolean;
     items: () => T[];
     currentIndex: () => number;
-    moveItem: (from: number, to: number) => boolean;
+    moveItem: (itemId: string, to: number) => Promise<boolean>;
 }
 
 const DRAG_THRESHOLD_PX = 4;
@@ -283,7 +283,7 @@ export function usePlaylistDrag<T extends { id: string }>(
         const from = startOrder.indexOf(id);
         const to = finalOrder.indexOf(id);
         if (from !== -1 && to !== -1 && from !== to) {
-            options.moveItem(from, to);
+            void options.moveItem(id, to);
         } else {
             dragOrder.value = null;
         }

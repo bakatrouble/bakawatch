@@ -34,7 +34,6 @@ use super::playlist_preview::{PreviewRecord, canonical_video_url};
 use super::state::RoomState;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
-use crate::ws::schema::c2s_playlist_ingest::PlaylistImportMessage;
 use crate::ws::schema::s2c_media::{AddedItemView, EntryIssueView, ImportResultMessage};
 
 /// C2S message type handled here (§2.3).
@@ -79,26 +78,42 @@ pub struct ImportOutcome {
 }
 
 /// Parse the import payload: non-empty `previewId` plus an `entryIds` array
-/// of strings. `None` means the sender gets `invalid_payload`. Decodes
-/// through the [`PlaylistImportMessage`] struct; the non-empty check stays
-/// here because an empty id is a range violation, not a shape violation.
+/// of strings. `None` means the sender gets `invalid_payload`. The empty id
+/// check stays here because an empty id is a range violation, not a shape
+/// violation.
 #[must_use]
-pub fn parse_import_payload(message: &PlaylistImportMessage) -> Option<(String, Vec<String>)> {
-    let preview_id = message.preview_id.trim();
+pub fn parse_import_payload(
+    preview_id: &str,
+    entry_ids: Vec<String>,
+) -> Option<(String, Vec<String>)> {
+    let preview_id = preview_id.trim();
     if preview_id.is_empty() {
         return None;
     }
-    Some((preview_id.to_owned(), message.entry_ids.clone()))
+    if entry_ids.iter().any(|id| id.is_empty()) {
+        return None;
+    }
+    Some((preview_id.to_owned(), entry_ids))
 }
 
-/// `Value` entry point for the import payload, for the
-/// transport path that still holds the raw envelope fields: decodes through
-/// [`PlaylistImportMessage`] first so unknown shapes nack `invalid_payload`
-/// exactly as before.
+/// `Value` entry point for the import payload: decodes `{previewId,
+/// entryIds}` (plus an ignored `type` envelope key when present) so unknown
+/// shapes nack `invalid_payload` exactly as before.
 #[must_use]
 pub fn parse_import_payload_value(payload: &Value) -> Option<(String, Vec<String>)> {
-    let message: PlaylistImportMessage = serde_json::from_value(payload.clone()).ok()?;
-    parse_import_payload(&message)
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ImportPayload {
+        #[serde(default)]
+        preview_id: Option<String>,
+        #[serde(default)]
+        entry_ids: Option<Vec<String>>,
+    }
+    let message: ImportPayload = serde_json::from_value(payload.clone()).ok()?;
+    parse_import_payload(
+        message.preview_id.as_deref().unwrap_or_default(),
+        message.entry_ids?,
+    )
 }
 
 /// Room/caller binding check: the record must belong to this room and this

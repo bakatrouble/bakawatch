@@ -7,19 +7,14 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::net::IpAddr;
 use std::pin::Pin;
-use std::str::FromStr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use bakasync::media::url_safety::AllowList;
-use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync::realtime::CasOutcome;
 use bakasync::realtime::playlist_cmd::PlaylistCtx;
-use bakasync::realtime::playlist_live::apply_sync_op;
 use bakasync::realtime::{
     OwnerKind, PlaybackError, PlaylistItem, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomState,
     RoomStateUpdateError, RoomStoreError, apply_play, create_room_state, room_state_update_with,
@@ -96,14 +91,6 @@ fn item(id: &str) -> PlaylistItem {
         playable_url: String::new(),
         ingest_status: "resolving".to_owned(),
         extra: HashMap::new(),
-    }
-}
-
-struct PublicDns;
-
-impl DnsLookup for PublicDns {
-    fn lookup(&self, _hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError> {
-        Ok(vec![IpAddr::from_str("93.184.216.34").expect("public ip")])
     }
 }
 
@@ -190,25 +177,35 @@ async fn revision_increments_on_every_successful_write() {
 }
 
 #[tokio::test]
-async fn concurrent_play_and_playlist_add_both_survive() {
+async fn concurrent_play_and_playlist_rename_both_survive() {
+    use bakasync::realtime::playlist_cmd::rename;
+    use bakasync::ws::schema::decode_playlist_command;
+
     let fake = std::sync::Arc::new(Fake::default());
-    fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
-    let allow = AllowList::empty();
+    let mut seeded = create_room_state("r1", "u1", OwnerKind::User, 1000);
+    // The rename needs an item to retitle.
+    seeded.playlist.push(PlaylistItem {
+        id: "item-0".to_owned(),
+        name: "old".to_owned(),
+        ..Default::default()
+    });
+    fake.seed(seeded);
     let ctx = playlist_ctx();
-    let payload =
-        json!({"type": "playlist:add:url", "url": "https://example.com/video.mp4", "name": "clip"});
-    let cmd: bakasync::ws::schema::PlaylistCommand =
-        bakasync::ws::schema::decode_playlist_command("playlist:add:url", &payload)
-            .expect("envelope decodes");
-    // Winner: playlist:add commits first (revision 0 -> 1).
+    // Sanity: the retired `playlist:add:url` socket command no longer
+    // decodes; the queue op it used to run is unchanged.
+    decode_playlist_command("playlist:add:url", &json!({"type": "playlist:add:url"}))
+        .expect_err("retired socket command must not decode");
+    // Winner: playlist:rename commits first (revision 0 -> 1).
     let (after_add, _) = room_state_update_with(
         || fake.load("r1"),
         |rev, next| fake.cas(rev, next),
-        |state: &mut RoomState| apply_sync_op(state, &cmd, &ctx, &PublicDns, &allow, true),
+        |state: &mut RoomState| {
+            rename(state, "item-0", "new", &ctx).map_err(|e| e.code().to_owned())
+        },
     )
     .await
-    .expect("add commits");
-    assert_eq!(after_add.playlist.len(), 1);
+    .expect("rename commits");
+    assert_eq!(after_add.playlist[0].name, "new");
     assert_eq!(after_add.revision, 1);
     // Loser: playback:play read revision 0 before the add, so its first CAS
     // conflicts and the retry replays the op on the winner's record.
@@ -234,7 +231,7 @@ async fn concurrent_play_and_playlist_add_both_survive() {
     .await
     .expect("play retries onto the winner");
     assert!(!after_play.playback.paused, "play applied");
-    assert_eq!(after_play.playlist.len(), 1, "add survived");
-    assert_eq!(after_play.playlist[0].name, "clip");
+    assert_eq!(after_play.playlist.len(), 1, "rename survived");
+    assert_eq!(after_play.playlist[0].name, "new");
     assert_eq!(after_play.revision, 2);
 }
