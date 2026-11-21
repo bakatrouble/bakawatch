@@ -4,7 +4,8 @@
 //! Moved to [`bakasync_domain::accounts`] (SYNC-203 step 2); this module
 //! re-exports the row type, claim types, store traits, and helpers so
 //! existing `crate::auth::accounts::*` paths keep working. The Valkey
-//! `impl` for [`Store`] stays here.
+//! `impl` for [`Store`](bakasync_store::valkey::Store) lives in the
+//! `bakasync-store` crate (SYNC-205 step 4).
 //!
 //! The name claim is one atomic Lua step (`SET` name key + `HSET` the user
 //! row + `SADD` the identities set + `SADD` the `user:index` uid set), so
@@ -12,8 +13,6 @@
 //! rejected. [`Store`] is used through its existing helpers only
 //! ([`Store::eval`], [`Store::get`], [`Store::hget`]);
 //! nothing in `src/storage/valkey` is re-implemented here.
-
-use crate::storage::valkey::{Store, keys};
 
 pub use bakasync_domain::accounts::{
     AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome,
@@ -58,62 +57,6 @@ pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'
     display_name
         .filter(|s| !s.trim().is_empty())
         .unwrap_or(username)
-}
-
-impl AccountStore for Store {
-    type Error = crate::storage::valkey::StoreError;
-
-    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
-        let n: i64 = self
-            .eval(
-                CLAIM_ACCOUNT_SCRIPT,
-                &[
-                    new.name_key,
-                    new.user_key,
-                    new.identities_key,
-                    keys::user_index(),
-                ],
-                &[
-                    new.uid,
-                    new.username,
-                    new.password_hash,
-                    SITE_ROLE_USER,
-                    new.created_at,
-                ],
-            )
-            .await?;
-        Ok(match n {
-            1 => ClaimOutcome::Created,
-            0 => ClaimOutcome::NameTaken,
-            _ => ClaimOutcome::UidCollision,
-        })
-    }
-
-    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
-        self.get(name_key).await
-    }
-
-    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        let key = crate::storage::valkey::keys::user(uid);
-        let username: Option<String> = self.hget(&key, "username").await?;
-        let Some(username) = username else {
-            return Ok(None);
-        };
-        let display_name: Option<String> = self.hget(&key, "displayName").await?;
-        let password_hash: Option<String> = self.hget(&key, "password_hash").await?;
-        let site_role: Option<String> = self.hget(&key, "site_role").await?;
-        let disabled: Option<String> = self.hget(&key, "disabled").await?;
-        let created_at: Option<String> = self.hget(&key, "created_at").await?;
-        Ok(Some(StoredAccount {
-            uid: uid.to_owned(),
-            username,
-            display_name: display_name.filter(|s| !s.is_empty()),
-            password_hash: password_hash.unwrap_or_default(),
-            site_role: site_role.unwrap_or_else(|| SITE_ROLE_USER.to_owned()),
-            disabled: disabled.as_deref() == Some("true"),
-            created_at: created_at.unwrap_or_default(),
-        }))
-    }
 }
 
 #[cfg(test)]

@@ -25,51 +25,10 @@ use crate::api::rest::schema::account_routes::PasswordRequest;
 use crate::auth::accounts::{PasswordStore, StoredAccount};
 use crate::auth::caller;
 use crate::auth::local;
-use crate::auth::sessions::user_sessions_key;
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
 use crate::storage::AccountRepo;
-use crate::storage::valkey::{Store, keys};
 
-/// Account writes plus the per-user session index the password change
-/// needs. Implemented for [`Store`] (Valkey); tests use the in-process test backend.
-/// `KevyStore` test backend: `SADD` the session id, then refresh the
-/// index TTL (best-effort liveness signal; the session record is the
-/// source of truth).
-#[doc(hidden)]
-pub const TRACK_SESSION_SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("EXPIRE", KEYS[1], ARGV[2])
-return 1"#;
-
-impl PasswordStore for Store {
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        self.hset(&keys::user(uid), "password_hash", hash).await
-    }
-
-    async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        // The backfill write also refreshes the index TTL, like the
-        // session-store scripts, so a live account's index never expires.
-        let key = user_sessions_key(uid);
-        let ttl = crate::auth::sessions::USER_SESSIONS_TTL_SECS.to_string();
-        let _: i64 = self
-            .eval(TRACK_SESSION_SCRIPT, &[key.as_str()], &[sid, ttl.as_str()])
-            .await?;
-        Ok(())
-    }
-
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        const SCRIPT: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
-        let key = user_sessions_key(uid);
-        let empty: &[&str] = &[];
-        self.eval(SCRIPT, &[key.as_str()], empty).await
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        const SCRIPT: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
-        let key = user_sessions_key(uid);
-        let _: i64 = self.eval(SCRIPT, &[key.as_str()], &[sid]).await?;
-        Ok(())
-    }
-}
+pub use bakasync_store::password::TRACK_SESSION_SCRIPT;
 
 /// Shared handler state: account rows + session index, live session
 /// records, and config. `T` deletes the revoked records.

@@ -12,8 +12,8 @@ use sea_orm::{Condition, Set, TransactionTrait};
 
 use super::entities::room;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::storage::valkey::keys;
-use crate::storage::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
+use crate::valkey::keys;
+use crate::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
 use bakasync_domain::slugs::normalize_custom_slug;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 

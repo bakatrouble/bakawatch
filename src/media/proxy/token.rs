@@ -2,20 +2,14 @@
 //!
 //! Thin re-export of [`bakasync_domain::tokens`] (SYNC-204 step 3): payload,
 //! meta, errors, helpers, and mint functions live in the domain crate. The
-//! `From<StoreError>` conversion stays here — the domain crate must not
-//! depend on storage. Behaviour is unchanged; `realtime` imports from the
-//! domain crate directly.
+//! `From<StoreError>` conversion lives in the `bakasync-store` crate
+//! (SYNC-205 step 4), next to the Valkey `TokenStore` impl — the domain
+//! crate must not depend on storage.
 
 pub use bakasync_domain::tokens::{
     MintError, MintMeta, PROXY_TOKEN_BYTES, ProxyPayload, TokenStoreError, generate_token,
     url_sha256_hex,
 };
-
-impl From<crate::storage::valkey::StoreError> for TokenStoreError {
-    fn from(err: crate::storage::valkey::StoreError) -> Self {
-        Self::Unavailable(err.to_string())
-    }
-}
 
 #[cfg(test)]
 mod tests {

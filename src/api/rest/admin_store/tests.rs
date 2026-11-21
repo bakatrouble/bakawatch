@@ -51,25 +51,3 @@ async fn revoke_all_sessions_drops_records_and_index() {
         "index gone"
     );
 }
-
-#[test]
-fn hgetall_parse_skips_gone_and_nameless_rows() {
-    assert_eq!(stored_account_from_hgetall("u1", &[]), None);
-    assert_eq!(
-        stored_account_from_hgetall("u1", &["disabled".to_owned(), "false".to_owned()]),
-        None
-    );
-    let row = stored_account_from_hgetall(
-        "u1",
-        &[
-            "username".to_owned(),
-            "Amy".to_owned(),
-            "disabled".to_owned(),
-            "true".to_owned(),
-        ],
-    )
-    .expect("row");
-    assert_eq!(row.username, "Amy");
-    assert!(row.disabled);
-    assert_eq!(row.site_role, SITE_ROLE_USER);
-}

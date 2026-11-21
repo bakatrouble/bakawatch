@@ -5,13 +5,13 @@
 //! the slug claim ([`slugs`](bakasync_domain::slugs) normalization plus the
 //! claim script below), the room-state reads (inline `GET` + parse over
 //! [`keys`]), and the index listings in
-//! [`AdminBackend`](crate::api::rest::admin_store::AdminBackend). The sweep
+//! [`AdminBackend`](crate::admin::AdminBackend). The sweep
 //! lookup is backed by the existing room index and state for now (a SQL
 //! backend will serve it from a query later). No behaviour change from the
 //! previous `realtime::*` helpers: same scripts, same mappings.
 
-use crate::api::rest::admin_store::AdminBackend;
-use crate::storage::valkey::{Store, keys};
+use crate::admin::AdminBackend;
+use crate::valkey::{Store, keys};
 use bakasync_domain::slugs::normalize_custom_slug;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state, state_publish_payload};
 
@@ -39,8 +39,8 @@ const REMOVE_FROM_INDEX_SCRIPT: &str = r#"redis.call('SREM', KEYS[1], ARGV[1])
 if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
 return 1"#;
 
-fn corrupt_store_error() -> crate::storage::valkey::StoreError {
-    crate::storage::valkey::StoreError::from(redis::RedisError::from((
+fn corrupt_store_error() -> crate::valkey::StoreError {
+    crate::valkey::StoreError::from(redis::RedisError::from((
         redis::ErrorKind::Client,
         "corrupt room state",
     )))
@@ -51,7 +51,7 @@ fn corrupt_store_error() -> crate::storage::valkey::StoreError {
 async fn read_room_state(
     store: &Store,
     room_id: &str,
-) -> Result<Option<RoomState>, crate::storage::valkey::StoreError> {
+) -> Result<Option<RoomState>, crate::valkey::StoreError> {
     let raw: Option<String> = store.get(&keys::room_state(room_id)).await?;
     match raw {
         None => Ok(None),
@@ -89,7 +89,7 @@ async fn claim_custom_slug(
 enum ClaimFailed {
     Invalid,
     Taken,
-    Store(crate::storage::valkey::StoreError),
+    Store(crate::valkey::StoreError),
 }
 
 /// Remove the id from `room:index` and, when `owner` is a user, from that
@@ -98,7 +98,7 @@ async fn remove_from_index(
     store: &Store,
     room_id: &str,
     owner: Option<&str>,
-) -> Result<(), crate::storage::valkey::StoreError> {
+) -> Result<(), crate::valkey::StoreError> {
     let index = keys::room_index();
     let owner_key = owner.map(keys::user_rooms);
     let key_refs: Vec<&str> = match &owner_key {
@@ -310,7 +310,7 @@ pub trait RoomRegistry: Sync {
 }
 
 impl RoomRegistry for Store {
-    type Error = crate::storage::valkey::StoreError;
+    type Error = crate::valkey::StoreError;
 
     async fn register_room(
         &self,
@@ -326,7 +326,7 @@ impl RoomRegistry for Store {
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
         let json = serde_json::to_string(&fresh).map_err(|err| {
-            crate::storage::valkey::StoreError::from(redis::RedisError::from((
+            crate::valkey::StoreError::from(redis::RedisError::from((
                 redis::ErrorKind::Client,
                 "room state",
                 err.to_string(),
@@ -394,7 +394,7 @@ impl RoomRegistry for Store {
         fresh.updated_at = now_ms;
         fresh.revision = fresh.revision.saturating_add(1);
         let json = serde_json::to_string(&fresh).map_err(|err| {
-            crate::storage::valkey::StoreError::from(redis::RedisError::from((
+            crate::valkey::StoreError::from(redis::RedisError::from((
                 redis::ErrorKind::Client,
                 "room state",
                 err.to_string(),
@@ -457,7 +457,7 @@ impl RoomRegistry for Store {
 }
 
 impl LiveRoomState for Store {
-    type Error = crate::storage::valkey::StoreError;
+    type Error = crate::valkey::StoreError;
 
     async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
         read_room_state(self, slug).await

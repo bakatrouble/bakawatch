@@ -151,7 +151,7 @@ impl Store {
     /// schema). Room ownership resolution uses this: an identity with an
     /// account row is a `user`, otherwise `anonymous`.
     pub async fn account_exists(&self, uid: &str) -> Result<bool, StoreError> {
-        let key = crate::storage::valkey::keys::user(uid);
+        let key = crate::valkey::keys::user(uid);
         let mut c = self.conn();
         self.run("account_exists", Some(key.as_str()), c.exists(key.clone()))
             .await

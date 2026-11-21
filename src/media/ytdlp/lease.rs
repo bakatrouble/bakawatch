@@ -8,54 +8,12 @@
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use super::lock::LockBackend;
-use crate::storage::valkey::{Store, StoreError, keys};
+use crate::storage::valkey::keys;
 
 pub use bakasync_domain::leases::{
     LeaseBackend, TRACK_SCRIPT, UNTRACK_SCRIPT, encode_pending_member, parse_pending_member,
 };
 use bakasync_domain::leases::{fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs};
-
-impl LeaseBackend for Store {
-    async fn write_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<(), StoreError> {
-        self.set_with_ttl(key, token, ttl_secs).await
-    }
-
-    async fn lease_owner(&self, key: &str) -> Result<Option<String>, StoreError> {
-        self.get(key).await
-    }
-
-    async fn renew_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        LockBackend::renew(self, key, token, ttl_secs).await
-    }
-
-    async fn release_lease(&self, key: &str, token: &str) -> Result<(), StoreError> {
-        LockBackend::release(self, key, token).await
-    }
-
-    async fn track_pending(&self, member: &str, set_ttl_secs: u64) -> Result<(), StoreError> {
-        let ttl = set_ttl_secs.to_string();
-        let _: i64 = self
-            .eval(
-                TRACK_SCRIPT,
-                &[keys::ytdlp_pending_resolves()],
-                &[member, ttl.as_str()],
-            )
-            .await?;
-        Ok(())
-    }
-
-    async fn untrack_pending(&self, member: &str) -> Result<(), StoreError> {
-        let _: i64 = self
-            .eval(UNTRACK_SCRIPT, &[keys::ytdlp_pending_resolves()], &[member])
-            .await?;
-        Ok(())
-    }
-
-    async fn pending_members(&self) -> Result<Vec<String>, StoreError> {
-        self.smembers(keys::ytdlp_pending_resolves()).await
-    }
-}
 
 /// A held resolve lease: the heartbeat renews the lease key until the guard
 /// drops; [`finish`](Self::finish) additionally removes the lease key and

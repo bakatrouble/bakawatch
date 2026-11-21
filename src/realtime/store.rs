@@ -2,12 +2,14 @@
 //!
 //! [`Store::get_room_state`] reads `room:{id}:state` (key from
 //! [`crate::storage::valkey::keys`]); [`Store::put_room_state`] writes the whole JSON
-//! with one `SET` — atomic, no TTL, per `PLAN.md` §4. Concurrent writers must
-//! use [`room_state_update`] instead: it fences the read-modify-write with the
-//! [`ROOM_STATE_CAS_SCRIPT`] compare-and-set on [`RoomState::revision`],
-//! retrying a bounded number of times. Implemented as an inherent
-//! `impl Store` block in this module (same crate), so the store's existing
-//! API is extended, not changed.
+//! with one `SET` — atomic, no TTL, per `PLAN.md` §4. The inherent
+//! `impl Store` block (plus [`RoomStoreError`] and [`CasOutcome`]) lives in
+//! the `bakasync-store` crate (SYNC-205 step 4) and is re-exported here;
+//! this module keeps the CAS retry seam, the pub/sub decoder, and the
+//! `SaveRoomState` trait. Concurrent writers must use
+//! [`room_state_update`] instead: it fences the read-modify-write with the
+//! compare-and-set on [`RoomState::revision`],
+//! retrying a bounded number of times.
 
 use std::future::Future;
 
@@ -17,7 +19,12 @@ use thiserror::Error;
 
 use super::ownership::OwnerKindResolver;
 use super::state::{OwnerKind, RoomState};
-use crate::storage::valkey::{Store, StoreError, keys};
+use crate::storage::valkey::{Store, StoreError};
+
+#[cfg(test)]
+use crate::storage::valkey::keys;
+
+pub use bakasync_store::room_state::{CasOutcome, RoomStoreError};
 
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —
@@ -67,33 +74,6 @@ pub fn decode_state_message(payload: &str) -> Option<(u64, Option<RoomState>)> {
     Some((envelope.revision, envelope.state))
 }
 
-/// Atomically stores `room:{id}:state` only when its `revision` still
-/// matches: `KEYS[1]` is the room state key, `ARGV[1]` the expected revision,
-/// `ARGV[2]` the new JSON (already carrying `expected + 1`). Returns
-/// `{1, new}` on match, `{0, current}` on mismatch, `{0, ''}` when absent.
-/// Style follows [`super::slugs`]: one atomic Lua step, no WATCH round trip.
-const ROOM_STATE_CAS_SCRIPT: &str = r#"
-local cur = redis.call('GET', KEYS[1])
-if not cur then return {0, ''} end
-local ok, curj = pcall(cjson.decode, cur)
-if not ok or type(curj) ~= 'table' then return {0, cur} end
-local rev = tonumber(curj['revision']) or 0
-if rev ~= tonumber(ARGV[1]) then return {0, cur} end
-redis.call('SET', KEYS[1], ARGV[2])
-return {1, ARGV[2]}
-"#;
-
-/// Errors from room-state persistence.
-#[derive(Debug, Error)]
-pub enum RoomStoreError {
-    /// The underlying Valkey command failed.
-    #[error(transparent)]
-    Store(#[from] StoreError),
-    /// The stored JSON did not serialize or parse.
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
-}
-
 /// Store seam for `PATCH /api/rooms/{id}/settings`: persist one mutated
 /// room record. Implemented for [`Store`]; tests use the in-process test
 /// backend.
@@ -113,79 +93,6 @@ impl SaveRoomState for Store {
     async fn save_room_state(&self, state: &RoomState) -> Result<(), Self::Error> {
         self.put_room_state(state).await
     }
-}
-
-impl Store {
-    /// Load the persisted room state, or `None` when the room is unknown.
-    /// A present-but-corrupt record surfaces [`RoomStoreError::Json`].
-    pub async fn get_room_state(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
-        let raw: Option<String> = self.get(&keys::room_state(room_id)).await?;
-        raw.map(|json| serde_json::from_str(&json).map_err(RoomStoreError::from))
-            .transpose()
-    }
-
-    /// Persist the whole room state JSON with one `SET` (atomic, no TTL).
-    /// Ownership transfers must go through
-    /// [`super::ownership::transfer_ownership`] before this call so the
-    /// owner fields and their log entry land in the same write. Publishes
-    /// the new record on `room:{id}:state` (SYNC-112); a publish failure
-    /// warns but never fails the write.
-    pub async fn put_room_state(&self, state: &RoomState) -> Result<(), RoomStoreError> {
-        let json = serde_json::to_string(state)?;
-        self.set(&keys::room_state(&state.room_id), &json).await?;
-        Self::publish_best_effort(self, &state.room_id, state).await;
-        Ok(())
-    }
-
-    /// Best-effort room-state publish: warn, never error.
-    async fn publish_best_effort(&self, room_id: &str, state: &RoomState) {
-        let payload = state_publish_payload(state);
-        if let Err(err) = self.publish(&keys::room_state(room_id), &payload).await {
-            tracing::warn!(room = %crate::telemetry::redact("roomId", room_id), %err, "room state publish failed");
-        }
-    }
-
-    /// Compare-and-set the room record: stores `next` only when the stored
-    /// `revision` still equals `expected_revision` (one atomic `EVAL`).
-    /// [`CasOutcome::Applied`] hands the stored record back; the conflict
-    /// arm carries the current record when it parses. Takes `next` by value
-    /// so the retry seam needs no borrowed-across-await closures.
-    pub async fn cas_room_state(
-        &self,
-        room_id: &str,
-        expected_revision: u64,
-        next: RoomState,
-    ) -> Result<CasOutcome, RoomStoreError> {
-        let key = keys::room_state(room_id);
-        let json = serde_json::to_string(&next)?;
-        let expected = expected_revision.to_string();
-        let (applied, current): (i32, String) = self
-            .eval(
-                ROOM_STATE_CAS_SCRIPT,
-                &[key.as_str()],
-                &[expected.as_str(), json.as_str()],
-            )
-            .await?;
-        if applied == 1 {
-            Self::publish_best_effort(self, room_id, &next).await;
-            return Ok(CasOutcome::Applied(next));
-        }
-        if current.is_empty() {
-            return Ok(CasOutcome::Missing);
-        }
-        Ok(CasOutcome::Conflict(serde_json::from_str(&current).ok()))
-    }
-}
-
-/// Outcome of [`Store::cas_room_state`].
-#[derive(Debug)]
-pub enum CasOutcome {
-    /// The expected revision matched; carries the stored record back.
-    Applied(RoomState),
-    /// Another writer won; carries the current record when it parses.
-    Conflict(Option<RoomState>),
-    /// The key is absent (deleted between the read and the CAS).
-    Missing,
 }
 
 /// Errors from [`room_state_update`]. Conflict exhaustion maps to the

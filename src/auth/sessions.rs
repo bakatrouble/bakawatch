@@ -23,7 +23,7 @@ use tower_sessions::{
 
 use crate::storage::valkey::Store;
 
-pub use bakasync_domain::sessions::user_sessions_key;
+pub use bakasync_domain::sessions::{USER_SESSIONS_TTL_SECS, user_sessions_key};
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
@@ -31,10 +31,6 @@ pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
 pub const SESSION_USER_KEY: &str = "uid";
 /// Sliding session lifetime in days (`PLAN.md` §4: ~30 days).
 pub const SESSION_TTL_DAYS: i64 = 30;
-/// TTL for the `user:{uid}:sessions` index: the session lifetime plus one
-/// day of headroom, refreshed on every session write so a live account's
-/// index never expires out from under it.
-pub const USER_SESSIONS_TTL_SECS: u64 = 31 * 24 * 3600;
 
 /// Whether the session cookie gets the `Secure` flag (`PLAN.md` §2.7).
 /// `Secure` is set whenever `PUBLIC_DOMAIN` points at production https:

@@ -13,5 +13,5 @@ pub enum Error {
     Config(#[from] crate::config::ConfigError),
     /// Valkey store failure.
     #[error(transparent)]
-    Store(#[from] crate::storage::valkey::StoreError),
+    Store(#[from] bakasync_store::valkey::StoreError),
 }

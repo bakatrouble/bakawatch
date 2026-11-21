@@ -4,7 +4,8 @@
 //! Moved to [`bakasync_domain::identities`] (SYNC-203 step 2); this module
 //! re-exports the constants, claim types, and [`OidcStore`] trait so
 //! existing `crate::auth::oidc_identity::*` paths keep working. The Valkey
-//! `impl` for [`Store`](crate::storage::valkey::Store) stays here.
+//! `impl` for [`Store`](bakasync_store::valkey::Store) lives in the
+//! `bakasync-store` crate (SYNC-205 step 4).
 //!
 //! The provider label is the constant [`OIDC_PROVIDER`]: the config carries a
 //! single IdP (`OIDC_ISSUER`), so one label is unambiguous within a
@@ -13,53 +14,10 @@
 //! accounts (account-takeover risk, §2.8): lookup is by `(provider, sub)`
 //! only, and a login with no linked user creates a new account.
 
-use crate::storage::valkey::{Store, keys};
-
 pub use bakasync_domain::identities::{
     CLAIM_OIDC_SCRIPT, ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
     OidcStore,
 };
-
-impl OidcStore for Store {
-    async fn lookup_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        self.get(&format!("user:identity:{provider}:{sub}")).await
-    }
-
-    async fn claim_oidc_account(
-        &self,
-        new: NewOidcAccount<'_>,
-    ) -> Result<ClaimOidcOutcome, Self::Error> {
-        let identity_key = format!("user:identity:{}:{}", new.provider, new.subject);
-        let n: i64 = self
-            .eval(
-                CLAIM_OIDC_SCRIPT,
-                &[
-                    new.name_key,
-                    new.user_key,
-                    new.identities_key,
-                    identity_key.as_str(),
-                    keys::user_index(),
-                ],
-                &[new.uid, new.username, new.created_at, OIDC_IDENTITY_MEMBER],
-            )
-            .await?;
-        Ok(match n {
-            1 => ClaimOidcOutcome::Created,
-            0 => ClaimOidcOutcome::NameTaken,
-            -1 => ClaimOidcOutcome::UidCollision,
-            _ => ClaimOidcOutcome::IdentityTaken,
-        })
-    }
-
-    async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        self.smembers(&crate::storage::valkey::keys::user_identities(uid))
-            .await
-    }
-}
 
 #[cfg(test)]
 mod tests {

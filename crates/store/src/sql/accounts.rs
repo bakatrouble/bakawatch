@@ -1,5 +1,5 @@
 //! Account rows on SQL: [`AccountStore`], [`OidcStore`], [`AccountRepo`],
-//! and the CLI [`AdminStore`] for [`SqlStore`].
+//! and [`PasswordStore`] for [`SqlStore`].
 //!
 //! The name claim maps to one `INSERT` with the unique `username_lower`
 //! index doing the first-claim-wins work; the loser's kind (taken name
@@ -12,11 +12,10 @@ use sea_orm::{IntoActiveModel, TransactionTrait};
 
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::cli::admin::{AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN};
-use crate::storage::AccountRepo;
+use crate::AccountRepo;
 use bakasync_domain::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,
-    find_account_by_name, register_account,
+    AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, SITE_ROLE_USER,
+    StoredAccount, find_account_by_name, register_account,
 };
 use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 
@@ -33,7 +32,7 @@ fn row_to_account(row: account::Model) -> StoredAccount {
 }
 
 /// Lowercase name from a `user:name:{lower}` claim key (the suffix is
-/// already lowercased by [`keys::user_name`](crate::storage::valkey::keys::user_name)).
+/// already lowercased by [`keys::user_name`](crate::valkey::keys::user_name)).
 fn lower_from_name_key(name_key: &str) -> String {
     match name_key.strip_prefix("user:name:") {
         Some(lower) => lower.to_owned(),
@@ -296,43 +295,26 @@ impl AccountRepo for SqlStore {
     }
 }
 
-impl CliAdminStore for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        find_account_by_name(self, username).await
+impl PasswordStore for SqlStore {
+    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
+        AccountRepo::set_password_hash(self, uid, hash).await
     }
 
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        let Some(row) = account::Entity::find_by_id(uid.to_owned())
-            .one(&self.db)
-            .await?
-        else {
-            return Ok(());
-        };
-        let mut active = row.into_active_model();
-        active.site_role = Set(role.to_owned());
-        active.update(&self.db).await?;
-        Ok(())
+    async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
+        PasswordStore::track_session(self.valkey()?, uid, sid)
+            .await
+            .map_err(SqlStoreError::from)
     }
 
-    async fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<CreateResult, Self::Error> {
-        // Same shape as the Valkey impl: the A01 atomic claim (which always
-        // writes role `user`), then the role overwrite on the fresh row.
-        match register_account(self, username, password_hash).await? {
-            RegisterOutcome::Created { uid } => {
-                self.set_site_role(&uid, SITE_ROLE_ADMIN).await?;
-                Ok(CreateResult::Created { uid })
-            }
-            RegisterOutcome::NameTaken => Ok(CreateResult::NameTaken),
-        }
+    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
+        PasswordStore::live_session_ids(self.valkey()?, uid)
+            .await
+            .map_err(SqlStoreError::from)
     }
 
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        super::audit_log::append_entry(&self.db, entry_json).await
+    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
+        PasswordStore::forget_session(self.valkey()?, uid, sid)
+            .await
+            .map_err(SqlStoreError::from)
     }
 }

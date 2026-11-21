@@ -1,17 +1,18 @@
 //! Account repository: the durable account rows behind [`AccountRepo`].
 //!
-//! Implemented for [`SqlStore`](crate::storage::sql::SqlStore), which is
-//! what production wires. A Valkey [`Store`](crate::storage::valkey::Store)
+//! Implemented for [`SqlStore`](crate::sql::SqlStore), which is
+//! what production wires. A Valkey [`Store`](crate::valkey::Store)
 //! impl remains for the WS no-metadata fallback
-//! ([`WsState::account_profile`](crate::api::ws::WsState::account_profile));
-//! the in-process `KevyStore` test backend implements the same trait over
+//! (the WS `account_profile` lookup); the in-process `KevyStore` test
+//! backend implements the same trait over
 //! the account helpers
 //! ([`register_account`](bakasync_domain::accounts::register_account),
 //! [`find_account_by_name`](bakasync_domain::accounts::find_account_by_name)).
 
-use crate::storage::valkey::{Store, keys};
+use crate::valkey::{Store, keys};
 use bakasync_domain::accounts::{
-    AccountStore, RegisterOutcome, StoredAccount, find_account_by_name, register_account,
+    AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER,
+    StoredAccount, find_account_by_name, register_account,
 };
 use bakasync_domain::sessions::user_sessions_key;
 
@@ -82,7 +83,7 @@ pub trait AccountRepo: Sync {
 }
 
 impl AccountRepo for Store {
-    type Error = crate::storage::valkey::StoreError;
+    type Error = crate::valkey::StoreError;
 
     async fn create_account(
         &self,
@@ -167,5 +168,61 @@ return 1"#;
             )
             .await?;
         Ok(true)
+    }
+}
+
+impl AccountStore for Store {
+    type Error = crate::valkey::StoreError;
+
+    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
+        let n: i64 = self
+            .eval(
+                CLAIM_ACCOUNT_SCRIPT,
+                &[
+                    new.name_key,
+                    new.user_key,
+                    new.identities_key,
+                    keys::user_index(),
+                ],
+                &[
+                    new.uid,
+                    new.username,
+                    new.password_hash,
+                    SITE_ROLE_USER,
+                    new.created_at,
+                ],
+            )
+            .await?;
+        Ok(match n {
+            1 => ClaimOutcome::Created,
+            0 => ClaimOutcome::NameTaken,
+            _ => ClaimOutcome::UidCollision,
+        })
+    }
+
+    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
+        self.get(name_key).await
+    }
+
+    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        let key = crate::valkey::keys::user(uid);
+        let username: Option<String> = self.hget(&key, "username").await?;
+        let Some(username) = username else {
+            return Ok(None);
+        };
+        let display_name: Option<String> = self.hget(&key, "displayName").await?;
+        let password_hash: Option<String> = self.hget(&key, "password_hash").await?;
+        let site_role: Option<String> = self.hget(&key, "site_role").await?;
+        let disabled: Option<String> = self.hget(&key, "disabled").await?;
+        let created_at: Option<String> = self.hget(&key, "created_at").await?;
+        Ok(Some(StoredAccount {
+            uid: uid.to_owned(),
+            username,
+            display_name: display_name.filter(|s| !s.is_empty()),
+            password_hash: password_hash.unwrap_or_default(),
+            site_role: site_role.unwrap_or_else(|| SITE_ROLE_USER.to_owned()),
+            disabled: disabled.as_deref() == Some("true"),
+            created_at: created_at.unwrap_or_default(),
+        }))
     }
 }

@@ -12,33 +12,12 @@ use std::future::Future;
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use crate::storage::valkey::{Store, StoreError, keys};
+use crate::storage::valkey::keys;
 
 pub use bakasync_domain::leases::{
     LOCK_WAIT_POLL, LockBackend, LockError, RELEASE_SCRIPT, RENEW_SCRIPT, extract_failover_wait_ms,
     fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs,
 };
-
-impl LockBackend for Store {
-    type Error = StoreError;
-
-    async fn try_acquire(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        self.set_nx_with_ttl(key, token, ttl_secs).await
-    }
-
-    async fn renew(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        let ttl = ttl_secs.to_string();
-        let renewed: i64 = self
-            .eval(RENEW_SCRIPT, &[key], &[token, ttl.as_str()])
-            .await?;
-        Ok(renewed == 1)
-    }
-
-    async fn release(&self, key: &str, token: &str) -> Result<(), StoreError> {
-        let _: i64 = self.eval(RELEASE_SCRIPT, &[key], &[token]).await?;
-        Ok(())
-    }
-}
 
 /// Cluster-wide single-flight for a URL hash: only the lock holder runs
 /// `work`; waiters poll `read_ready` (the shared cache) and the lock until
@@ -144,6 +123,7 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
 
+    use crate::storage::valkey::Store;
     use crate::test_support::KevyStore;
     #[test]
     fn lock_ttl_formula_table() {

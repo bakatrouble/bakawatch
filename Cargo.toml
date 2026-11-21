@@ -4,10 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = [".", "crates/domain"]
+members = [".", "crates/domain", "crates/store"]
 
 [dependencies]
 bakasync-domain = { version = "0.1.0", path = "crates/domain" }
+bakasync-store = { version = "0.1.0", path = "crates/store" }
 axum = { version = "=0.8.9", features = ["ws"] }
 futures-util = "=0.3.34"
 governor = "=0.10.4"

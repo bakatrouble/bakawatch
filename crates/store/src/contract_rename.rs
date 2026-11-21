@@ -40,7 +40,7 @@ where
         .await
         .map_err(|e| fail("rename_taken", format!("{e:?}")))?
     {
-        crate::storage::RenameOutcome::Taken => {}
+        crate::RenameOutcome::Taken => {}
         other => {
             return Err(fail(
                 "rename_taken",
@@ -65,7 +65,7 @@ where
         .await
         .map_err(|e| fail("rename_missing", format!("{e:?}")))?
     {
-        crate::storage::RenameOutcome::NotFound => {}
+        crate::RenameOutcome::NotFound => {}
         other => {
             return Err(fail(
                 "rename_missing",
@@ -81,7 +81,7 @@ where
         .await
         .map_err(|e| fail("rename", format!("{e:?}")))?
     {
-        crate::storage::RenameOutcome::Renamed(state) => {
+        crate::RenameOutcome::Renamed(state) => {
             if state.room_id != "rename-dst" || !state.permanent {
                 return Err(fail(
                     "rename",

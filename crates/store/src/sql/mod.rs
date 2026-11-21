@@ -22,14 +22,13 @@
 //! [`OidcStore`]: bakasync_domain::identities::OidcStore
 //! [`OidcLinkStore`]: bakasync_domain::identities::OidcLinkStore
 //! [`PasswordStore`]: bakasync_domain::accounts::PasswordStore
-//! [`AdminBackend`]: crate::api::rest::admin_store::AdminBackend
-//! [`AdminStore`]: crate::cli::admin::AdminStore
+//! [`AdminBackend`]: crate::admin::AdminBackend
+//! [`AdminStore`]: crate::cli_admin::AdminStore
 
 mod accounts;
-mod audit_log;
+pub(crate) mod audit_log;
 mod entities;
 mod identities;
-mod meta;
 mod migration;
 mod rooms;
 #[cfg(test)]
@@ -39,7 +38,7 @@ pub use entities::{account, audit, identity, room};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use sea_orm_migration::MigratorTrait;
 
-use crate::storage::valkey::Store;
+use crate::valkey::Store;
 
 /// Backend error for [`SqlStore`]: one type serves every trait impl so a
 /// single store value fits all handler states.
@@ -48,7 +47,7 @@ pub enum SqlStoreError {
     /// SeaORM/SQLite failure.
     Db(sea_orm::DbErr),
     /// Inner-Valkey failure (throttle, session index, room-state reads).
-    Valkey(crate::storage::valkey::StoreError),
+    Valkey(crate::valkey::StoreError),
     /// Room record JSON failure (read or write).
     Json(serde_json::Error),
     /// Bad `DATABASE_URL` (anything but a `sqlite:` or `postgres://` URL).
@@ -87,8 +86,8 @@ impl From<sea_orm::DbErr> for SqlStoreError {
     }
 }
 
-impl From<crate::storage::valkey::StoreError> for SqlStoreError {
-    fn from(err: crate::storage::valkey::StoreError) -> Self {
+impl From<crate::valkey::StoreError> for SqlStoreError {
+    fn from(err: crate::valkey::StoreError) -> Self {
         Self::Valkey(err)
     }
 }
@@ -145,7 +144,7 @@ impl SqlStore {
 
     /// The inner Valkey handle, or [`SqlStoreError::Unavailable`] when
     /// the store was built with [`connect_sql_only`](Self::connect_sql_only).
-    fn valkey(&self) -> Result<&Store, SqlStoreError> {
+    pub(crate) fn valkey(&self) -> Result<&Store, SqlStoreError> {
         self.valkey.as_ref().ok_or(SqlStoreError::Unavailable(
             "valkey-backed half called on a Valkey-less store",
         ))

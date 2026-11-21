@@ -1,10 +1,12 @@
 //! Admin audit log: the `audit:admin` list behind [`AuditLog`].
 //!
-//! The Valkey implementation wraps the existing A06 append writer
-//! ([`AdminStore::append_audit`](crate::cli::admin::AdminStore)) and reads
-//! pages back with one `LRANGE`. No Lua script is moved or rewritten here.
+//! The Valkey implementation appends with the shared
+//! [`AUDIT_APPEND_SCRIPT`](crate::cli_admin::AUDIT_APPEND_SCRIPT)
+//! (one `RPUSH` plus the cap trim, in one Lua step) and reads pages back
+//! with one `LRANGE`.
 
-use crate::storage::valkey::Store;
+use crate::cli_admin::AUDIT_APPEND_SCRIPT;
+use crate::valkey::Store;
 
 /// Durable admin audit records: append entries and list them back paged.
 /// Entries are opaque JSON strings (actor, action, target, time); the list
@@ -33,10 +35,16 @@ pub trait AuditLog: Sync {
 }
 
 impl AuditLog for Store {
-    type Error = crate::storage::valkey::StoreError;
+    type Error = crate::valkey::StoreError;
 
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        crate::cli::admin::AdminStore::append_audit(self, entry_json).await
+        self.eval::<i64>(
+            AUDIT_APPEND_SCRIPT,
+            &[crate::valkey::keys::audit_admin()],
+            &[entry_json],
+        )
+        .await
+        .map(|_| ())
     }
 
     async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
@@ -45,7 +53,7 @@ impl AuditLog for Store {
         let start = (offset as i64).to_string();
         let stop = (offset as i64) + (limit as i64) - 1;
         let stop = stop.to_string();
-        let key = crate::storage::valkey::keys::audit_admin();
+        let key = crate::valkey::keys::audit_admin();
         self.eval(SCRIPT, &[key], &[start.as_str(), stop.as_str()])
             .await
     }

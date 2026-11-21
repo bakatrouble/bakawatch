@@ -3,33 +3,23 @@
 //!
 //! The decision logic ([`ensure_admin`]) is backend-agnostic over
 //! [`AdminStore`] and [`PasswordReader`], so unit tests run on the
-//! the in-process test backend with no Valkey. [`Store`] is the
-//! production backend,
-//! built on the A01 account helpers (no second user schema). Exit codes: 0
-//! success, 1 config or store error, 2 usage error.
+//! the in-process test backend with no Valkey. [`Store`](bakasync_store::valkey::Store)
+//! is the production backend, built on the A01 account helpers (no second
+//! user schema). Exit codes: 0 success, 1 config or store error, 2 usage
+//! error.
+//!
+//! Moved to `bakasync-store` (SYNC-205 step 4): the [`AdminStore`] trait,
+//! its outcome type, and the site-role/audit constants live in
+//! [`bakasync_store::cli_admin`]; this module re-exports them so existing
+//! `crate::cli::admin::*` paths keep working.
 
-use std::fmt::Debug;
-
-use crate::auth::accounts::{self, RegisterOutcome, StoredAccount};
+use crate::auth::accounts::StoredAccount;
 use crate::auth::local::{effective_password_min, hash_password, validate_username};
-use crate::storage::valkey::{Store, keys};
 
-/// Site role written by this command (`PLAN.md` §2.10).
-pub const SITE_ROLE_ADMIN: &str = "admin";
-/// Maximum `audit:admin` entries: the append script trims the list to this
-/// length so the audit log cannot grow without bound. Mirrored by the
-/// fake backend so tests observe the same cap.
-pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
+pub use bakasync_store::cli_admin::{
+    AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT, AdminStore, CreateResult, SITE_ROLE_ADMIN,
+};
 
-/// Append one JSON entry to `audit:admin` and keep only the newest
-/// [`AUDIT_ADMIN_MAX_ENTRIES`], in one Lua step (one round trip). The
-/// `LTRIM -10000 -1` bounds are literals matching the constant above: they
-/// drop the oldest entries, never the newest. Shared by [`Store`] and the
-/// in-process `KevyStore` test backend.
-#[doc(hidden)]
-pub const AUDIT_APPEND_SCRIPT: &str = r#"redis.call("RPUSH", KEYS[1], ARGV[1])
-redis.call("LTRIM", KEYS[1], -10000, -1)
-return 1"#;
 /// Actor recorded in `audit:admin` entries: the local shell user,
 /// recorded as `"cli"`.
 pub const AUDIT_ACTOR_CLI: &str = "cli";
@@ -37,48 +27,6 @@ pub const AUDIT_ACTOR_CLI: &str = "cli";
 pub const AUDIT_ACTION_CREATE: &str = "admin.create";
 /// Audit action for promoting an existing account (password untouched).
 pub const AUDIT_ACTION_PROMOTE: &str = "admin.promote";
-
-/// Backend for [`ensure_admin`]: account lookup/creation plus the
-/// `audit:admin` append.
-pub trait AdminStore: Sync {
-    /// Backend error; surfaced as exit code 1 (never silent).
-    type Error: Debug + Send;
-    /// Find an account by username (case-insensitive).
-    fn find_by_name(
-        &self,
-        username: &str,
-    ) -> impl Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
-    /// Overwrite the `site_role` field of `user:{uid}`.
-    fn set_site_role(
-        &self,
-        uid: &str,
-        role: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Create an account as an admin; [`CreateResult::NameTaken`] when the
-    /// (case-insensitive) name lost a concurrent claim.
-    fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> impl Future<Output = Result<CreateResult, Self::Error>> + Send;
-    /// Append one JSON entry to `audit:admin` (no TTL).
-    fn append_audit(
-        &self,
-        entry_json: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
-/// Outcome of [`AdminStore::create_admin`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CreateResult {
-    /// Name claim, user row, and identities entry written; carries the uid.
-    Created {
-        /// The claimed uid (also stored under `user:name:{lowercase}`).
-        uid: String,
-    },
-    /// The name was claimed concurrently; the caller re-reads and promotes.
-    NameTaken,
-}
 
 /// Password source for [`ensure_admin`]: [`TerminalTwicePrompt`] in
 /// production, one stdin line for automation ([`read_password_stdin`]),
@@ -256,42 +204,6 @@ async fn append_audit<S: AdminStore>(
         .append_audit(&entry)
         .await
         .map_err(|err| AdminError::Store(format!("audit write failed: {err:?}")))
-}
-
-impl AdminStore for Store {
-    type Error = crate::storage::valkey::StoreError;
-
-    async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        accounts::find_account_by_name(self, username).await
-    }
-
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        self.hset(&keys::user(uid), "site_role", role).await
-    }
-
-    async fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<CreateResult, Self::Error> {
-        // Reuse the A01 atomic claim (which always writes role `user`),
-        // then overwrite the role on the fresh row: HTTP auth reads the row
-        // per request, so the gap is not observable as a login.
-        match accounts::register_account(self, username, password_hash).await? {
-            RegisterOutcome::Created { uid } => {
-                self.hset(&keys::user(&uid), "site_role", SITE_ROLE_ADMIN)
-                    .await?;
-                Ok(CreateResult::Created { uid })
-            }
-            RegisterOutcome::NameTaken => Ok(CreateResult::NameTaken),
-        }
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        self.eval::<i64>(AUDIT_APPEND_SCRIPT, &[keys::audit_admin()], &[entry_json])
-            .await
-            .map(|_| ())
-    }
 }
 
 #[cfg(test)]

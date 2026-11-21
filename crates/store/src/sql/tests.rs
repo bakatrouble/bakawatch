@@ -7,14 +7,14 @@
 //! `postgres://user:pass@127.0.0.1:5432/bakasync_test`), created before
 //! the run and dropped after, so runs never see each other's data. No
 //! Valkey is needed: the suite only exercises the SQL-backed halves.
-//! [`run_storage_contract`](crate::storage::contract::run_storage_contract)
+//! [`run_storage_contract`](crate::contract::run_storage_contract)
 //! then proves the same behaviour on every SQL backend.
 //!
 //! Without `BAKASYNC_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
 
 use super::SqlStore;
-use crate::storage::contract::run_storage_contract;
+use crate::contract::run_storage_contract;
 
 #[tokio::test]
 async fn storage_contract_holds_for_sql_backend() {
@@ -35,7 +35,7 @@ async fn storage_contract_holds_for_sql_backend() {
 /// the identity link, a second login finds it, and the link unlinks.
 #[tokio::test]
 async fn oidc_login_flow_creates_finds_and_links_through_sql() {
-    use crate::storage::IdentityRepo;
+    use crate::IdentityRepo;
     use bakasync_domain::identities::{
         FindOrCreateOutcome, LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome,
         find_or_create_account,

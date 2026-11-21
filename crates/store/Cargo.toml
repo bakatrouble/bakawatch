@@ -1,0 +1,36 @@
+[package]
+name = "bakasync-store"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bakasync-domain = { version = "0.1.0", path = "../domain" }
+redis = { version = "=1.8.2", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp"] }
+sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
+sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
+async-trait = "=0.1.92"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "=0.11.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["full"] }
+tracing = "0.1.44"
+url = "=2.5.8"
+
+[dev-dependencies]
+tempfile = "3"
+
+# SYNC-205 step 4: mirrors the root and domain crates' lint policy.
+# `unsafe_code` is forbidden everywhere, and the panicking/debug helpers
+# warn so new code threads typed errors instead. Test code (`#[cfg(test)]`)
+# is exempt via `lib.rs`, like the root crate: tests fail loudly instead
+# of threading typed errors.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"

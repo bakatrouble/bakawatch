@@ -9,7 +9,7 @@ use sea_orm::{Condition, Set};
 
 use super::entities::identity;
 use super::{SqlStore, SqlStoreError};
-use crate::storage::IdentityRepo;
+use crate::IdentityRepo;
 use bakasync_domain::accounts::utc_now_secs;
 use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome};
 
