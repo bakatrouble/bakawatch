@@ -192,8 +192,11 @@ async fn connect_sqlite(url: &str) -> Result<DatabaseConnection, SqlStoreError> 
             SqlStoreError::Config(format!("cannot create database dir {parent:?}: {err}"))
         })?;
     }
+    // One connection: the migrations run DDL (drop and recreate tables and
+    // indexes); spread over a pool, a connection can work from a stale schema
+    // and fail with "index already exists" (seen under parallel test load).
     let mut opt = ConnectOptions::new(with_create_mode(url));
-    opt.sqlx_logging(false).max_connections(8);
+    opt.sqlx_logging(false).max_connections(1);
     let db = Database::connect(opt).await?;
     migration::Migrator::up(&db, None).await?;
     Ok(db)
