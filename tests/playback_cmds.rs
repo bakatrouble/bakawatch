@@ -9,6 +9,16 @@
 //! Commands run through the typed path: [`decode_command`] validates the
 //! flat envelope through the `ws::schema` struct, [`apply_command`] mutates.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use serde_json::{Value, json};
 
 use bakasync::realtime::{

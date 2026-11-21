@@ -2,15 +2,14 @@
 //! reads over cached 256 KiB blocks (`private, max-age=15`), with provider
 //! fallback (504), 200/206/416, per-IP 2400/min + per-viewer 1200/min (10x) layers.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::extract::{ConnectInfo, Path, Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::Response;
 use axum::routing::get;
-use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
 use crate::http_problem::problem_response;
 use crate::media::local::{
@@ -19,6 +18,9 @@ use crate::media::local::{
     local_media_read_event_for, parse_range_header, validate_viewer_capability,
 };
 use crate::media::local::{MAX_AGE_SECS, relay::PendingChunks, relay::ProviderTable};
+/// Peer address and per-viewer limiter key, re-exported from
+/// [`crate::rest::local_gate`] so existing paths keep working.
+pub use crate::rest::local_gate::{LocalViewerExtractor, MaybePeer};
 use crate::rest::schema::local_range::LocalQuery;
 use crate::ws::{Fanout, FanoutEvent, WsState};
 
@@ -28,6 +30,16 @@ pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 /// Sustained per-viewer rate and burst (mirrors the proxy per-token 1200/min).
 pub const LOCAL_VIEWER_PER_MINUTE: u32 = 1200;
 pub const LOCAL_VIEWER_BURST: u32 = 1200;
+
+/// [`LOCAL_VIEWER_PER_MINUTE`] as a [`NonZeroU32`], evaluated at compile
+/// time so a zero literal fails the build. Shared by the range and HLS
+/// routers.
+pub(crate) const LOCAL_VIEWER_PER_MINUTE_NZ: std::num::NonZeroU32 =
+    crate::ratelimit::nonzero(LOCAL_VIEWER_PER_MINUTE);
+/// [`LOCAL_VIEWER_BURST`] as a [`NonZeroU32`], evaluated at compile time
+/// so a zero literal fails the build. Shared by the range and HLS routers.
+pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
+    crate::ratelimit::nonzero(LOCAL_VIEWER_BURST);
 
 /// Shared range-route state over [`LocalStore`]; tests inject [`MemoryLocalStore`](crate::media::local::MemoryLocalStore).
 #[derive(Clone, Debug)]
@@ -51,53 +63,6 @@ impl LocalRangeState<crate::storage::valkey::Store> {
             providers: ws.providers().clone(),
             provider_timeout: PROVIDER_TIMEOUT,
         })
-    }
-}
-
-/// Peer address for the range route: `None` fails closed with 500. Newtype
-/// because axum 0.8's `Option<T>` extractor needs `OptionalFromRequestParts`.
-pub struct MaybePeer(pub Option<IpAddr>);
-
-impl<St> axum::extract::FromRequestParts<St> for MaybePeer
-where
-    St: Send + Sync,
-{
-    type Rejection = std::convert::Infallible;
-
-    async fn from_request_parts(
-        parts: &mut axum::http::request::Parts,
-        _state: &St,
-    ) -> Result<Self, Self::Rejection> {
-        Ok(Self(
-            parts
-                .extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|info| info.0.ip()),
-        ))
-    }
-}
-
-/// Keys the per-viewer limit on the `uid` query value (missing denies 400).
-#[derive(Clone, Debug, Default)]
-pub struct LocalViewerExtractor;
-
-impl KeyExtractor for LocalViewerExtractor {
-    type Key = String;
-
-    fn extract<T>(&self, req: &http::Request<T>) -> Result<String, GovernorError> {
-        req.uri()
-            .query()
-            .unwrap_or_default()
-            .split('&')
-            .filter_map(|pair| pair.split_once('='))
-            .find(|(name, _)| *name == "uid")
-            .map(|(_, value)| value.trim().to_owned())
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| GovernorError::Other {
-                code: StatusCode::BAD_REQUEST,
-                msg: None,
-                headers: None,
-            })
     }
 }
 
@@ -176,13 +141,13 @@ async fn read_block_from_provider<S: LocalStore>(
 }
 
 /// RFC 9457 problem for `GET`, bare status for `HEAD` (a `HEAD` answer has
-/// no body, proxy parity).
+/// no body, proxy parity). Built by direct assignment: `status` is already
+/// a `StatusCode`, so this cannot fail.
 fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
     if head_only {
-        return Response::builder()
-            .status(status)
-            .body(Body::empty())
-            .expect("static error status builds");
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = status;
+        return response;
     }
     problem_response(status, message, None)
 }
@@ -259,12 +224,11 @@ pub async fn serve_local_range<S: LocalStore>(
                 "range_not_satisfiable",
                 head_only,
             );
-            response.headers_mut().insert(
-                header::CONTENT_RANGE,
-                format!("bytes */{size}")
-                    .parse()
-                    .expect("static range builds"),
-            );
+            // `size` is numeric, so this value always parses; the `if let`
+            // keeps the impossible failure from panicking.
+            if let Ok(value) = format!("bytes */{size}").parse() {
+                response.headers_mut().insert(header::CONTENT_RANGE, value);
+            }
             return response;
         }
     };
@@ -309,11 +273,21 @@ pub async fn serve_local_range<S: LocalStore>(
     if status == StatusCode::PARTIAL_CONTENT {
         builder = builder.header("content-range", content_range_value(start, end, size));
     }
-    match head_only {
-        true => builder.body(Body::empty()).expect("range status builds"),
-        false => builder
-            .body(Body::from(bytes))
-            .expect("range status builds"),
+    // The builder fails only on invalid status/header values: the status is
+    // a `StatusCode`, the header names are literals, and the values come
+    // from numeric sizes or provider meta. A corrupt provider content-type
+    // would panic under `expect`, so it answers 500 here instead.
+    let body = match head_only {
+        true => builder.body(Body::empty()),
+        false => builder.body(Body::from(bytes)),
+    };
+    match body {
+        Ok(response) => response,
+        Err(_) => error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "store_unavailable",
+            head_only,
+        ),
     }
 }
 
@@ -377,14 +351,11 @@ where
             "/api/media/local/{id}",
             get(local_range_handler::<S>).head(local_range_handler::<S>),
         )
-        .layer(
-            crate::ratelimit::http::keyed_limit(
-                LOCAL_VIEWER_PER_MINUTE,
-                LOCAL_VIEWER_BURST,
-                LocalViewerExtractor,
-            )
-            .expect("local viewer constants are nonzero"),
-        )
+        .layer(crate::ratelimit::http::keyed_limit_nonzero(
+            LOCAL_VIEWER_PER_MINUTE_NZ,
+            LOCAL_VIEWER_BURST_NZ,
+            LocalViewerExtractor,
+        ))
         .layer(crate::ratelimit::http::proxy_ip_limit())
         .with_state(state)
 }

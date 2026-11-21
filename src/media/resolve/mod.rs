@@ -9,6 +9,7 @@
 pub mod audio_lang;
 pub mod audio_tracks;
 pub mod captions;
+mod classify;
 pub mod cors_probe;
 pub mod enrich;
 pub mod ladder;
@@ -21,6 +22,11 @@ use serde::Serialize;
 pub use self::audio_tracks::AudioTrack;
 pub use self::captions::{TextTrack, TrackKind};
 
+/// Re-exported so [`enrich`](self::enrich) and tests keep their paths.
+pub(crate) use self::classify::{
+    can_play_natively, has_direct_extension, is_native_provider, is_unsupported_mpeg_ts,
+    shape_jellyfin_emby,
+};
 use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
 use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
 use self::paired_hls::{PairedHls, pick_paired_hls};
@@ -181,109 +187,6 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub extractor: &'a E,
     /// CORS prober over `upstream_buffered_client()` or a test fake.
     pub cors: &'a CorsProbe<T>,
-}
-
-/// Native iframe providers (embedded, never proxied).
-const NATIVE_HOSTS: &[&str] = &[
-    "youtube.com",
-    "youtu.be",
-    "youtube-nocookie.com",
-    "vimeo.com",
-];
-
-/// Direct-play file extensions.
-const DIRECT_EXTS: &[&str] = &[
-    "mp4", "webm", "m3u8", "mpd", "mp3", "ogg", "wav", "flac", "m4a", "aac", "weba", "m4v", "mov",
-    "ogv",
-];
-
-fn is_native_provider(raw_url: &str) -> bool {
-    let Ok(url) = url::Url::parse(raw_url) else {
-        return false;
-    };
-    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    NATIVE_HOSTS
-        .iter()
-        .any(|h| host == **h || host.ends_with(&format!(".{h}")))
-}
-
-fn has_direct_extension(raw_url: &str) -> bool {
-    let path = raw_url
-        .split(['?', '#'])
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let ext = path.rsplit('.').next().unwrap_or_default();
-    DIRECT_EXTS.contains(&ext)
-}
-
-fn can_play_natively(raw_url: &str) -> bool {
-    has_direct_extension(raw_url) || is_native_provider(raw_url)
-}
-
-/// Progressive MPEG-TS top-level playback (not HLS segments). Browsers cannot
-/// play these.
-fn is_unsupported_mpeg_ts(raw_url: &str) -> bool {
-    let Ok(url) = url::Url::parse(raw_url) else {
-        return false;
-    };
-    let path = url.path().to_ascii_lowercase();
-    if path.contains(".m3u8") {
-        return false;
-    }
-    if path.ends_with(".m2ts") || path.ends_with(".mts") || path.ends_with(".ts") {
-        return true;
-    }
-    let container = url
-        .query_pairs()
-        .find(|(k, _)| k.eq_ignore_ascii_case("container"))
-        .map(|(_, v)| v.to_ascii_lowercase())
-        .unwrap_or_default();
-    path.ends_with("/stream") && (container == "m2ts" || container == "ts" || container == "mpegts")
-}
-
-/// Heuristic Jellyfin/Emby playback path.
-fn looks_like_jellyfin_emby(raw_url: &str) -> bool {
-    let Ok(url) = url::Url::parse(raw_url) else {
-        return false;
-    };
-    let path = url.path().to_ascii_lowercase();
-    let has_videos = path.contains("/videos/") || path.contains("/audio/");
-    if !has_videos {
-        return false;
-    }
-    if path.contains(".m3u8") || path.ends_with("/main.m3u8") || path.ends_with("/master.m3u8") {
-        return true;
-    }
-    url.query_pairs()
-        .any(|(k, _)| k.eq_ignore_ascii_case("mediasourceid") || k.eq_ignore_ascii_case("api_key"))
-}
-
-/// Force browser-safe remux/transcode params on Jellyfin/Emby HLS URLs.
-pub(crate) fn shape_jellyfin_emby(raw_url: &str) -> String {
-    if !looks_like_jellyfin_emby(raw_url) {
-        return raw_url.to_owned();
-    }
-    let Ok(mut url) = url::Url::parse(raw_url) else {
-        return raw_url.to_owned();
-    };
-    for (key, value) in [
-        ("VideoCodec", "h264"),
-        ("AudioCodec", "aac"),
-        ("SegmentContainer", "ts"),
-    ] {
-        let mut pairs: Vec<(String, String)> = url
-            .query_pairs()
-            .filter(|(k, _)| !k.eq_ignore_ascii_case(key))
-            .map(|(k, v)| (k.into_owned(), v.into_owned()))
-            .collect();
-        pairs.push((key.to_owned(), value.to_owned()));
-        url.query_pairs_mut().clear();
-        for (k, v) in &pairs {
-            url.query_pairs_mut().append_pair(k, v);
-        }
-    }
-    url.to_string()
 }
 
 /// Run the PLAN §2.5 pipeline (network only via injected dependencies).

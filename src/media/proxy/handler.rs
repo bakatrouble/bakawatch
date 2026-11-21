@@ -321,25 +321,21 @@ where
 /// message is the existing `error` value, unchanged.
 fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
     if head_only {
-        return Response::builder()
-            .status(status)
-            .body(Body::empty())
-            .expect("static error status builds");
+        // No builder `Result`: `status` is already a `StatusCode`.
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = status;
+        return response;
     }
     problem_response(status, message, None)
 }
 
 fn body_response(status: StatusCode, headers: HeaderMap, body: Option<Vec<u8>>) -> Response {
-    let mut builder = Response::builder().status(status);
-    for (name, value) in &headers {
-        builder = builder.header(name, value);
-    }
-    match body {
-        Some(bytes) => builder
-            .body(Body::from(bytes))
-            .expect("proxy status builds"),
-        None => builder.body(Body::empty()).expect("proxy status builds"),
-    }
+    // `passthrough_headers`/`playlist_headers` only insert pre-validated
+    // values, so field assignment cannot fail (unlike the builder).
+    let mut response = Response::new(Body::from(body.unwrap_or_default()));
+    *response.status_mut() = status;
+    *response.headers_mut() = headers;
+    response
 }
 
 /// Fetch media bytes through a one-time proxy token.

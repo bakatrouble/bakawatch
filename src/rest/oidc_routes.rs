@@ -87,7 +87,16 @@ fn failure_response(failure: &OidcFailure, fallback: &str) -> OidcResponse {
 /// `link_for_uid` first, the callback branches on it). `502` when the IdP
 /// is unreachable, `500` when the session is unwritable.
 pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response {
-    let adapter = NoProxyAdapter::new();
+    let adapter = match NoProxyAdapter::new() {
+        Ok(adapter) => adapter,
+        Err(error) => {
+            return failure_response(
+                &OidcFailure::Client(format!("oidc http client failed: {error}")),
+                "identity provider unavailable",
+            )
+            .into_response();
+        }
+    };
     let client = match discover_client(config, &adapter).await {
         Ok(client) => client,
         Err(failure) => {
@@ -215,7 +224,15 @@ where
     if pending.state != received_state {
         return err(StatusCode::BAD_REQUEST, "invalid_state", "state mismatch");
     }
-    let adapter = NoProxyAdapter::new();
+    let adapter = match NoProxyAdapter::new() {
+        Ok(adapter) => adapter,
+        Err(error) => {
+            return failure_response(
+                &OidcFailure::Client(format!("oidc http client failed: {error}")),
+                "identity provider unavailable",
+            );
+        }
+    };
     let client = match discover_client(&state.config, &adapter).await {
         Ok(client) => client,
         Err(failure) => {
@@ -256,6 +273,13 @@ where
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
                 "could not allocate a username",
+            );
+        }
+        Err(FindOrCreateError::RowMissing) => {
+            return err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                "authentication backend unavailable",
             );
         }
     };

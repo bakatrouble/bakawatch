@@ -17,6 +17,8 @@ use governor::{
     state::keyed::DashMapStateStore,
 };
 
+use super::nonzero;
+
 use crate::ratelimit::keys::RoomUser;
 
 /// `seek:preview`: 480 cells per 24 s (10x) (PLAN §2.7).
@@ -48,12 +50,39 @@ pub const PLAYLIST_PREVIEW_PERIOD: Duration = Duration::from_secs(2);
 /// per message, so one message costs 4 cells.
 pub const WEBRTC_SIGNAL_BATCH: u32 = 4;
 
+/// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
+/// time so a zero literal fails the build instead of panicking at runtime.
+const SEEK_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(SEEK_PREVIEW_CELLS);
+/// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
+/// time so a zero literal fails the build instead of panicking at runtime.
+const PLAYBACK_SEEK_CELLS_NZ: NonZeroU32 = nonzero(PLAYBACK_SEEK_CELLS);
+/// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
+/// time so a zero literal fails the build instead of panicking at runtime.
+const PARTICIPANT_UPDATE_CELLS_NZ: NonZeroU32 = nonzero(PARTICIPANT_UPDATE_CELLS);
+/// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
+/// time so a zero literal fails the build instead of panicking at runtime.
+const WEBRTC_SIGNAL_CELLS_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_CELLS);
+/// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
+/// time so a zero literal fails the build instead of panicking at runtime.
+const PLAYLIST_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_CELLS);
+/// [`WEBRTC_SIGNAL_BATCH`] as a [`NonZeroU32`], evaluated at compile time.
+const WEBRTC_SIGNAL_BATCH_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_BATCH);
+
 type RoomLimiter = RateLimiter<RoomUser, DashMapStateStore<RoomUser>, QuantaClock>;
 
-fn quota(cells: u32, period: Duration) -> Quota {
-    Quota::with_period(period)
-        .expect("WS rate-limit periods are nonzero")
-        .allow_burst(NonZeroU32::new(cells).expect("WS rate-limit bursts are nonzero"))
+fn quota(cells: NonZeroU32, period: Duration) -> Quota {
+    match Quota::with_period(period) {
+        Some(quota) => quota.allow_burst(cells),
+        // `period` is always one of the nonzero `*_PERIOD` consts;
+        // `with_period` fails only on a zero period, so this arm is dead by
+        // construction. Loud startup failure (fail-closed) instead of a panic.
+        None => {
+            tracing::error!(
+                "ws rate-limit quota failed for nonzero period; refusing to run unlimited"
+            );
+            std::process::exit(1);
+        }
+    }
 }
 
 /// WS message kinds with a per-`(room, user)` bucket (PLAN §2.7).
@@ -110,15 +139,21 @@ impl WsRateLimits {
     /// Build all four buckets with the PLAN §2.7 quotas.
     pub fn new() -> Self {
         Self {
-            seek_preview: RoomLimiter::dashmap(quota(SEEK_PREVIEW_CELLS, SEEK_PREVIEW_PERIOD)),
-            playback_seek: RoomLimiter::dashmap(quota(PLAYBACK_SEEK_CELLS, PLAYBACK_SEEK_PERIOD)),
+            seek_preview: RoomLimiter::dashmap(quota(SEEK_PREVIEW_CELLS_NZ, SEEK_PREVIEW_PERIOD)),
+            playback_seek: RoomLimiter::dashmap(quota(
+                PLAYBACK_SEEK_CELLS_NZ,
+                PLAYBACK_SEEK_PERIOD,
+            )),
             participant_update: RoomLimiter::dashmap(quota(
-                PARTICIPANT_UPDATE_CELLS,
+                PARTICIPANT_UPDATE_CELLS_NZ,
                 PARTICIPANT_UPDATE_PERIOD,
             )),
-            webrtc_signal: RoomLimiter::dashmap(quota(WEBRTC_SIGNAL_CELLS, WEBRTC_SIGNAL_PERIOD)),
+            webrtc_signal: RoomLimiter::dashmap(quota(
+                WEBRTC_SIGNAL_CELLS_NZ,
+                WEBRTC_SIGNAL_PERIOD,
+            )),
             playlist_preview: RoomLimiter::dashmap(quota(
-                PLAYLIST_PREVIEW_CELLS,
+                PLAYLIST_PREVIEW_CELLS_NZ,
                 PLAYLIST_PREVIEW_PERIOD,
             )),
         }
@@ -128,15 +163,17 @@ impl WsRateLimits {
     /// [`WEBRTC_SIGNAL_BATCH`] cells per message; the rest consume one.
     /// A batch that can never fit (config bug) denies (fail-closed).
     pub fn check(&self, kind: WsMessageKind, key: &RoomUser) -> WsCheck {
+        // Every arm carries a nonzero cell count by construction
+        // (`NonZeroU32::MIN` is 1; the batch const is compile-time checked),
+        // so no `Option` handling is needed to build the `NonZeroU32`.
         let (limiter, cells) = match kind {
-            WsMessageKind::SeekPreview => (&self.seek_preview, 1),
-            WsMessageKind::PlaybackSeek => (&self.playback_seek, 1),
-            WsMessageKind::ParticipantUpdate => (&self.participant_update, 1),
-            WsMessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH),
-            WsMessageKind::PlaylistPreview => (&self.playlist_preview, 1),
+            WsMessageKind::SeekPreview => (&self.seek_preview, NonZeroU32::MIN),
+            WsMessageKind::PlaybackSeek => (&self.playback_seek, NonZeroU32::MIN),
+            WsMessageKind::ParticipantUpdate => (&self.participant_update, NonZeroU32::MIN),
+            WsMessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
+            WsMessageKind::PlaylistPreview => (&self.playlist_preview, NonZeroU32::MIN),
         };
-        let n = NonZeroU32::new(cells).expect("WS batch sizes are nonzero");
-        match limiter.check_key_n(key, n) {
+        match limiter.check_key_n(key, cells) {
             Ok(Ok(())) => WsCheck::allowed(),
             Ok(Err(not_until)) => WsCheck::denied(not_until.wait_time_from(limiter.clock().now())),
             Err(_) => WsCheck::denied(Duration::ZERO),

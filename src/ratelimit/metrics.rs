@@ -128,7 +128,9 @@ impl RateLimitMetrics {
                 },
             },
         };
-        serde_json::to_value(snapshot).expect("rate-limit snapshot serializes")
+        // Plain counters serialize infallibly in practice (`u64` fields); the
+        // null fallback keeps this infallible instead of panicking.
+        serde_json::to_value(snapshot).unwrap_or(Value::Null)
     }
 }
 

@@ -2,6 +2,16 @@
 //! (listing them), wrong password/typed name refused with nothing removed,
 //! success removes the account, its sessions, and blocks future logins.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
@@ -70,7 +80,7 @@ async fn local_user(
     username: &str,
     password: &str,
 ) -> (String, String) {
-    let hash = local::hash_password(password);
+    let hash = local::hash_password(password).unwrap();
     let uid = match register_account(backend, username, &hash).await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),

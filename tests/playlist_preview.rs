@@ -5,6 +5,16 @@
 //! within the preview, unavailable entries, caller binding, the 900 s TTL,
 //! and SSRF rejection.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::Mutex;

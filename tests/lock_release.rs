@@ -1,6 +1,16 @@
 //! A `release` failure is warned on and never fails the extract: the winner
 //! path still returns the work result (the TTL would reclaim the lock).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::time::Duration;
 
 mod support;

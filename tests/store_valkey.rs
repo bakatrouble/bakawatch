@@ -3,6 +3,16 @@
 //! Ignored by default: it needs a real Valkey. Run it with, e.g.:
 //! `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test --test store_valkey -- --ignored`
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use bakasync::storage::valkey::{Store, keys};
 
 /// Exercises connect, ping, plain set/get/del, TTL set, and TTL refresh

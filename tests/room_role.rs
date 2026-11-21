@@ -3,6 +3,16 @@
 //! `tests/room_settings.rs`, driven via `oneshot` with a real
 //! `SessionManagerLayer` over `MemoryStore`).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
@@ -309,12 +319,12 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     rooms.hset(
         &keys::room_identity("room-1"),
         "anon-1",
-        &hash_secret("anon-secret"),
+        &hash_secret("anon-secret").unwrap(),
     );
     rooms.hset(
         &keys::room_identity("room-1"),
         "anon-2",
-        &hash_secret("guest-secret"),
+        &hash_secret("guest-secret").unwrap(),
     );
 
     let pair = json!({ "userId": "anon-1", "userSecret": "anon-secret", "role": "moderator" });

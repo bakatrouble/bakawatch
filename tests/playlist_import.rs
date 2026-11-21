@@ -5,6 +5,16 @@
 //! request, the mid-import playlist limit, caller/room binding, expired
 //! previews, unknown entry ids, and the lazy (no-resolver) ingest status.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::Mutex;

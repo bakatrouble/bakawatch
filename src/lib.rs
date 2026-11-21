@@ -3,6 +3,19 @@
 //! Modules are declared here so integration tests can exercise the real
 //! router; the binary (`main.rs`) builds on top of this crate.
 
+// See `Cargo.toml [lints]`: test code may unwrap/expect freely (unit tests
+// run under `cfg(test)`), while production builds deny panicking helpers.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::dbg_macro,
+        clippy::todo,
+        clippy::unimplemented
+    )
+)]
+
 pub mod auth;
 pub mod cli;
 pub mod config;

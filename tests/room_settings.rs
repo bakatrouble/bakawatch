@@ -2,6 +2,16 @@
 //! `DELETE /api/rooms/{id}` coverage in `tests/room_delete.rs`, now driven
 //! via `oneshot` with a real `SessionManagerLayer` over `MemoryStore`).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
@@ -276,7 +286,7 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     rooms.hset(
         &keys::room_identity("room-1"),
         "anon-1",
-        &hash_secret("anon-secret"),
+        &hash_secret("anon-secret").unwrap(),
     );
     let pair = json!({ "userId": "anon-1", "userSecret": "anon-secret" });
 
@@ -372,7 +382,7 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
     rooms.hset(
         &keys::room_identity("room-1"),
         "anon-1",
-        &hash_secret("anon-secret"),
+        &hash_secret("anon-secret").unwrap(),
     );
     let before = read_room(&rooms, "room-1");
 
@@ -408,12 +418,12 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     rooms.hset(
         &keys::room_identity("room-1"),
         "anon-1",
-        &hash_secret("anon-secret"),
+        &hash_secret("anon-secret").unwrap(),
     );
     rooms.hset(
         &keys::room_identity("room-1"),
         "mod-1",
-        &hash_secret("mod-secret"),
+        &hash_secret("mod-secret").unwrap(),
     );
 
     let (status, response) = patch(
@@ -442,12 +452,12 @@ async fn anonymous_correct_pairs_still_succeed() {
     rooms.hset(
         &keys::room_identity("room-1"),
         "anon-1",
-        &hash_secret("anon-secret"),
+        &hash_secret("anon-secret").unwrap(),
     );
     rooms.hset(
         &keys::room_identity("room-1"),
         "mod-1",
-        &hash_secret("mod-secret"),
+        &hash_secret("mod-secret").unwrap(),
     );
 
     let (status, _) = patch(

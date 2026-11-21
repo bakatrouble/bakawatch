@@ -6,6 +6,16 @@
 //! 640x360, `high.m3u8` 1280x720), each a 4 s VOD segment list. The test
 //! itself uses a fake DNS and [`MemoryTokenStore`]: no network.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::net::IpAddr;
 
 use bakasync::media::proxy::{

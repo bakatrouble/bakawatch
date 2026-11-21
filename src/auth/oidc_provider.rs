@@ -29,11 +29,12 @@ pub(crate) struct NoProxyAdapter {
 }
 
 impl NoProxyAdapter {
-    /// Adapter over the shared no-proxy client.
-    pub(crate) fn new() -> Self {
-        Self {
-            client: oidc_client(),
-        }
+    /// Adapter over the shared no-proxy client. Fails only when the TLS
+    /// backend cannot initialize; handlers map it to a 500.
+    pub(crate) fn new() -> Result<Self, reqwest::Error> {
+        Ok(Self {
+            client: oidc_client()?,
+        })
     }
 }
 
@@ -72,6 +73,8 @@ pub(crate) enum OidcFailure {
     Exchange(String),
     /// The response carried no ID token.
     MissingIdToken,
+    /// The local HTTP client failed to build (TLS backend unavailable).
+    Client(String),
     /// The ID token signature, audience, issuer, expiry, or nonce is bad.
     InvalidToken(String),
 }
@@ -79,7 +82,7 @@ pub(crate) enum OidcFailure {
 impl OidcFailure {
     pub(crate) fn status(&self) -> StatusCode {
         match self {
-            Self::BadConfig(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::BadConfig(_) | Self::Client(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Discovery(_) | Self::Exchange(_) | Self::MissingIdToken => {
                 StatusCode::BAD_GATEWAY
             }
@@ -90,6 +93,7 @@ impl OidcFailure {
     pub(crate) fn code(&self) -> &'static str {
         match self {
             Self::BadConfig(_) => "oidc_misconfigured",
+            Self::Client(_) => "oidc_client_error",
             Self::Discovery(_) => "oidc_unavailable",
             Self::Exchange(_) => "oidc_exchange_failed",
             Self::MissingIdToken => "oidc_missing_id_token",
@@ -105,6 +109,7 @@ impl OidcFailure {
             Self::Discovery(detail) | Self::Exchange(detail) | Self::InvalidToken(detail) => {
                 Some(detail)
             }
+            Self::Client(detail) => Some(detail),
             Self::MissingIdToken => None,
         }
     }
@@ -199,7 +204,7 @@ mod tests {
     #[test]
     fn adapter_builds_over_no_proxy_client() {
         // The adapter holds a usable client; no I/O is performed.
-        let adapter = NoProxyAdapter::new();
+        let adapter = NoProxyAdapter::new().unwrap();
         let req = adapter
             .client
             .get("http://idp.invalid/.well-known/openid-configuration")

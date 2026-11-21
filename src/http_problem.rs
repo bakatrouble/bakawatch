@@ -18,7 +18,7 @@
 
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use serde::Serialize;
@@ -97,16 +97,19 @@ pub fn problem_response_with_members(
         error: code.to_owned(),
         rooms: None,
     };
-    let mut body = match serde_json::to_value(base).expect("problem body serializes") {
-        Value::Object(map) => map,
-        _ => unreachable!("ProblemBody serializes to a JSON object"),
+    // `ProblemBody` is plain `String`/`u16`/`Option<String>` fields: derived
+    // serialization into a JSON object cannot fail. The fallback is dead by
+    // construction (kept infallible instead of panicking).
+    let mut body = match serde_json::to_value(base) {
+        Ok(Value::Object(map)) => map,
+        _ => serde_json::Map::new(),
     };
     for (name, value) in members {
         if !matches!(*name, "type" | "title" | "status" | "detail" | "error") {
             body.insert((*name).to_owned(), value.clone());
         }
     }
-    let bytes = serde_json::to_vec(&body).expect("problem body serializes");
+    let bytes = serde_json::to_vec(&body).unwrap_or_default();
     problem_response_from_bytes(status, bytes, headers)
 }
 
@@ -120,18 +123,24 @@ pub fn problem_response_typed<T: Serialize>(
     body: &T,
     headers: HeaderMap,
 ) -> Response {
-    let bytes = serde_json::to_vec(body).expect("problem body serializes");
+    // All typed bodies used here are plain structs (see `OwnedRoomsProblem`):
+    // serialization cannot fail in practice; the empty-body fallback keeps
+    // this infallible instead of panicking.
+    let bytes = serde_json::to_vec(body).unwrap_or_default();
     problem_response_from_bytes(status, bytes, headers)
 }
 
 /// Assemble the response from serialized problem bytes and extra headers.
-/// The problem `Content-Type` always wins over any in `headers`.
+/// The problem `Content-Type` always wins over any in `headers`. Built by
+/// direct field assignment (no builder `Result`): `status` is already a
+/// `StatusCode` and the content type is a valid static, so this cannot fail.
 fn problem_response_from_bytes(status: StatusCode, bytes: Vec<u8>, headers: HeaderMap) -> Response {
-    let mut response = Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, PROBLEM_CONTENT_TYPE)
-        .body(Body::from(bytes))
-        .expect("static problem status builds");
+    let mut response = Response::new(Body::from(bytes));
+    *response.status_mut() = status;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(PROBLEM_CONTENT_TYPE),
+    );
     for (name, value) in &headers {
         if name != header::CONTENT_TYPE {
             response.headers_mut().append(name.clone(), value.clone());

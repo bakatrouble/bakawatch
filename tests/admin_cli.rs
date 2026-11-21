@@ -7,6 +7,16 @@
 //! `docker run -d --rm -p 127.0.0.1:<free port>:6379 valkey/valkey:9.1-alpine`,
 //! then `docker stop <id>`).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
@@ -82,7 +92,7 @@ fn audit_fields(entry: &str) -> (String, String, String, u64) {
 #[tokio::test]
 async fn existing_account_is_promoted_and_keeps_password() {
     let store = KevyStore::default();
-    let old_hash = hash_password("old-password-xyz");
+    let old_hash = hash_password("old-password-xyz").unwrap();
     seed(&store, "Alice", &old_hash, "user").await;
     // The reader must not be touched on the promote path.
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));

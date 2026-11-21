@@ -9,7 +9,7 @@
 
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use axum::routing::get;
 
@@ -75,18 +75,31 @@ async fn gate<S: LocalStore>(
 }
 
 /// Playlist body: HLS content type, short private cache, open CORS.
+/// Built by direct field assignment (no builder `Result`): the status and
+/// content type are fixed, and the numeric cache/length values always parse,
+/// so a corrupt-looking value skips its header instead of panicking.
 fn playlist_response(text: String) -> Response {
-    Response::builder()
-        .status(StatusCode::OK)
-        .header("content-type", HLS_CONTENT_TYPE)
-        .header(
-            "cache-control",
-            format!("private, max-age={HLS_MAX_AGE_SECS}"),
-        )
-        .header("access-control-allow-origin", "*")
-        .header("content-length", text.len().to_string())
-        .body(Body::from(text))
-        .expect("playlist status builds")
+    let len = text.len();
+    let mut response = Response::new(Body::from(text));
+    *response.status_mut() = StatusCode::OK;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(HLS_CONTENT_TYPE),
+    );
+    if let Ok(cache) = format!("private, max-age={HLS_MAX_AGE_SECS}").parse() {
+        headers.insert(header::CACHE_CONTROL, cache);
+    }
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        HeaderValue::from_static("*"),
+    );
+    // `len` is digits, so this always parses; the `if let` keeps the
+    // impossible failure from panicking.
+    if let Ok(length) = len.to_string().parse() {
+        headers.insert(header::CONTENT_LENGTH, length);
+    }
+    response
 }
 
 /// Fetch the HLS master playlist.
@@ -213,14 +226,11 @@ where
             "/api/media/local/{id}/hls/{variantId}",
             get(variant_handler::<S>),
         )
-        .layer(
-            crate::ratelimit::http::keyed_limit(
-                crate::rest::local_range::LOCAL_VIEWER_PER_MINUTE,
-                crate::rest::local_range::LOCAL_VIEWER_BURST,
-                LocalViewerExtractor,
-            )
-            .expect("local viewer constants are nonzero"),
-        )
+        .layer(crate::ratelimit::http::keyed_limit_nonzero(
+            crate::rest::local_range::LOCAL_VIEWER_PER_MINUTE_NZ,
+            crate::rest::local_range::LOCAL_VIEWER_BURST_NZ,
+            LocalViewerExtractor,
+        ))
         .layer(crate::ratelimit::http::proxy_ip_limit())
         .with_state(state)
 }

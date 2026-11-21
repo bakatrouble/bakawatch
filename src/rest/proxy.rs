@@ -42,7 +42,8 @@ pub fn router_with_metrics(
         ProxyState {
             tokens: store.clone(),
             dns: SystemDns,
-            upstream: ReqwestUpstream::new(),
+            upstream: ReqwestUpstream::new()
+                .map_err(|e| format!("media egress client failed: {e}"))?,
             rooms: store.clone(),
             stale_hook: StaleRefresh::live(&store, &fanout, config),
             hls: ProxyHls::new(store, SystemDns, allow.clone()),

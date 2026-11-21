@@ -300,7 +300,10 @@ pub fn production_router_with_metrics(
     Ok(router_with_metrics(
         ProductionDeps {
             extractor: ytdlp,
-            cors: Arc::new(CorsProbe::new(ReqwestTransport::with_upstream(config))),
+            cors: Arc::new(CorsProbe::new(
+                ReqwestTransport::with_upstream(config)
+                    .map_err(|e| format!("media egress client failed: {e}"))?,
+            )),
             dns: SystemDns,
             allow,
         },

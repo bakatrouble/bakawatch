@@ -5,6 +5,16 @@
 //! writes commit only on a revision match, so a concurrent winner forces the
 //! loser to re-read and replay its mutation instead of last-writer-wins.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;

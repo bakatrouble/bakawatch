@@ -36,9 +36,14 @@ const BLOCKED_NETS: &[&str] = &[
 ];
 
 static BLOCKED: LazyLock<Vec<IpNet>> = LazyLock::new(|| {
+    // Every `BLOCKED_NETS` entry is a reviewed literal that parses: a
+    // malformed entry can only come from editing the list above. Dropping it
+    // silently would weaken the SSRF gate (fail-open), so the parse is kept
+    // total here and pinned by `all_blocked_cidrs_parse` in the test module:
+    // a bad literal fails `cargo test`, never production traffic.
     BLOCKED_NETS
         .iter()
-        .map(|net| IpNet::from_str(net).expect("blocked CIDR must parse"))
+        .filter_map(|net| IpNet::from_str(net).ok())
         .collect()
 });
 

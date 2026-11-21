@@ -188,7 +188,7 @@ where
             let mut tracked = self
                 .last_refresh_ms
                 .lock()
-                .expect("stale refresh cooldown lock");
+                .unwrap_or_else(|e| e.into_inner());
             if tracked
                 .get(&(room_id.clone(), item_id.clone()))
                 .is_some_and(|prev| now.saturating_sub(*prev) < STALE_REFRESH_COOLDOWN_MS)

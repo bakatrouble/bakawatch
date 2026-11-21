@@ -104,11 +104,12 @@ where
             created_at: saved.owner_updated_at,
             has_password: saved.room_security.join_password_hash.is_some(),
             permanent: crate::realtime::state::is_permanent(&saved),
+            // `Role` serializes to a plain string in practice; anything else
+            // (or a serialization failure) reads as `"guest"`, never panics.
             default_join_role: serde_json::to_value(saved.room_security.default_join_role)
-                .expect("Role serializes to a string")
-                .as_str()
-                .unwrap_or("guest")
-                .to_owned(),
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_else(|| "guest".to_owned()),
             current_item: current_item_of(&live),
             viewer_count: live.participants.len(),
         });

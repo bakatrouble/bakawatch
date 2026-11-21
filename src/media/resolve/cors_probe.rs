@@ -72,12 +72,11 @@ pub struct ReqwestTransport {
 
 impl ReqwestTransport {
     /// Build from the shared buffered media egress client (proxy env honored
-    /// by reqwest).
-    #[must_use]
-    pub fn with_upstream(config: &ServeConfig) -> Self {
-        Self {
-            client: upstream_buffered_client(config),
-        }
+    /// by reqwest). Fails only when the TLS backend cannot initialize.
+    pub fn with_upstream(config: &ServeConfig) -> Result<Self, reqwest::Error> {
+        Ok(Self {
+            client: upstream_buffered_client(config)?,
+        })
     }
 }
 

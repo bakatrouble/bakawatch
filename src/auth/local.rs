@@ -59,13 +59,13 @@ pub fn effective_password_min(configured: u32) -> u32 {
 }
 
 /// Hash a password with argon2id (default parameters) and a fresh random
-/// salt. Returns the PHC string (starts with `$argon2id$`).
-#[must_use]
-pub fn hash_password(password: &str) -> String {
+/// salt. Returns the PHC string (starts with `$argon2id$`). Fails only when
+/// the password exceeds argon2's length cap or the allocator is exhausted;
+/// callers map the error into their domain type (fail closed).
+pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
     Argon2::default()
         .hash_password(password.as_bytes())
-        .expect("argon2id with default params cannot fail")
-        .to_string()
+        .map(|hash| hash.to_string())
 }
 
 /// Check a candidate password against a stored PHC hash with the crate's
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn hash_then_verify_roundtrip() {
-        let hash = hash_password("correct horse battery staple");
+        let hash = hash_password("correct horse battery staple").unwrap();
         assert!(hash.starts_with("$argon2id$"));
         assert!(verify_password("correct horse battery staple", &hash));
         assert!(!verify_password("wrong password", &hash));

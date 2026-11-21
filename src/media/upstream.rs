@@ -44,15 +44,18 @@ pub const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Total request budget for buffered playlist/metadata fetches only.
 pub const UPSTREAM_BUFFERED_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Build the shared media egress client with explicit timeouts.
-fn build_upstream_client(connect: Duration, total: Option<Duration>) -> reqwest::Client {
+/// Build the shared media egress client with explicit timeouts. Fails only
+/// when the TLS backend cannot initialize; callers surface the error
+/// (startup fails closed, request paths answer 500/502).
+fn build_upstream_client(
+    connect: Duration,
+    total: Option<Duration>,
+) -> Result<reqwest::Client, reqwest::Error> {
     let mut builder = reqwest::Client::builder().connect_timeout(connect);
     if let Some(total) = total {
         builder = builder.timeout(total);
     }
-    builder
-        .build()
-        .expect("default reqwest client builds with rustls")
+    builder.build()
 }
 
 /// Build the shared media egress client.
@@ -61,16 +64,13 @@ fn build_upstream_client(connect: Duration, total: Option<Duration>) -> reqwest:
 /// `config` argument is intentionally unused at the HTTP layer: reqwest reads
 /// the same variables itself, in both cases. Sets only a connect timeout;
 /// streaming callers manage their own read budgets.
-#[must_use]
-pub fn upstream_client(_config: &ServeConfig) -> reqwest::Client {
+pub fn upstream_client(_config: &ServeConfig) -> Result<reqwest::Client, reqwest::Error> {
     build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)
 }
 
 /// Build the buffered-body media egress client: the connect timeout plus a
-/// 30 s total timeout for playlist and metadata fetches where the body is
-/// buffered (CORS probe, resolve). Never use this for media segment streams.
-#[must_use]
-pub fn upstream_buffered_client(_config: &ServeConfig) -> reqwest::Client {
+/// 30 s total timeout on top of it. Never use this for media segment streams.
+pub fn upstream_buffered_client(_config: &ServeConfig) -> Result<reqwest::Client, reqwest::Error> {
     build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, Some(UPSTREAM_BUFFERED_TIMEOUT))
 }
 
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn builds_and_constructs_requests_without_io() {
-        let client = upstream_client(&test_config());
+        let client = upstream_client(&test_config()).unwrap();
         // `RequestBuilder::build` performs no I/O; it only proves the client
         // is usable. `.invalid.` never resolves, and nothing is sent.
         let req = client
@@ -105,15 +105,15 @@ mod tests {
     #[test]
     fn distinct_builds_are_independent_clients() {
         let cfg = test_config();
-        let a = upstream_client(&cfg);
-        let b = upstream_client(&cfg);
+        let a = upstream_client(&cfg).unwrap();
+        let b = upstream_client(&cfg).unwrap();
         // Separate `Client` values share no connection pool.
         assert!(!std::ptr::eq(&a, &b));
     }
 
     #[test]
     fn buffered_client_builds_requests_without_io() {
-        let client = upstream_buffered_client(&test_config());
+        let client = upstream_buffered_client(&test_config()).unwrap();
         let req = client
             .get("http://example.invalid/media")
             .build()
@@ -138,12 +138,14 @@ mod tests {
                 drop(socket);
             }
         });
-        let client = build_upstream_client(Duration::from_secs(5), Some(UPSTREAM_BUFFERED_TIMEOUT));
+        let client =
+            build_upstream_client(Duration::from_secs(5), Some(UPSTREAM_BUFFERED_TIMEOUT)).unwrap();
         // The production 30 s budget is asserted by const value (a live wait
         // would stall the suite); the short client below proves the timeout
         // path returns an error instead of hanging.
         assert_eq!(UPSTREAM_BUFFERED_TIMEOUT, Duration::from_secs(30));
-        let fast = build_upstream_client(Duration::from_secs(5), Some(Duration::from_millis(100)));
+        let fast = build_upstream_client(Duration::from_secs(5), Some(Duration::from_millis(100)))
+            .unwrap();
         let err = fast
             .get(format!("http://{addr}/media"))
             .send()

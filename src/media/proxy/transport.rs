@@ -94,27 +94,19 @@ pub struct ReqwestUpstream {
 }
 
 impl ReqwestUpstream {
-    /// Build the manual-redirect egress client.
-    #[must_use]
-    pub fn proxy_client() -> reqwest::Client {
+    /// Build the manual-redirect egress client. Fails only when the TLS
+    /// backend cannot initialize; route constructors surface the error.
+    pub fn proxy_client() -> Result<reqwest::Client, reqwest::Error> {
         reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()
-            .expect("manual-redirect reqwest client builds with rustls")
     }
 
     /// Transport over a fresh manual-redirect client.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            client: Self::proxy_client(),
-        }
-    }
-}
-
-impl Default for ReqwestUpstream {
-    fn default() -> Self {
-        Self::new()
+    pub fn new() -> Result<Self, reqwest::Error> {
+        Ok(Self {
+            client: Self::proxy_client()?,
+        })
     }
 }
 

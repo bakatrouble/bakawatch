@@ -2,6 +2,16 @@
 //! logged-in session user (409 on cross-account conflict), unlink drops it
 //! unless it is the last login method, and both routes need a session.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 mod common;
 
 use axum::http::StatusCode;

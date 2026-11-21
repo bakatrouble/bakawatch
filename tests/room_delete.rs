@@ -2,6 +2,16 @@
 //! former `src/routes/rooms/tests.rs` handler unit tests, now driven via
 //! `oneshot` with a real `SessionManagerLayer` over `MemoryStore`).
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
@@ -258,9 +268,9 @@ async fn anonymous_owner_deletes_with_pair_and_frees_slug() {
     rooms.hset(
         &keys::room_identity("my-room"),
         "anon-1",
-        &hash_secret("s3cret"),
+        &hash_secret("s3cret").unwrap(),
     );
-    assert_ne!(hash_secret("s3cret"), "s3cret");
+    assert_ne!(hash_secret("s3cret").unwrap(), "s3cret");
     let (status, _) = delete(
         app(rooms.clone(), KevyStore::default(), &sessions),
         "my-room",

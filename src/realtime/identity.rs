@@ -48,13 +48,13 @@ pub fn generate_secret() -> String {
 
 /// Hash a user secret with argon2id (default parameters) and a fresh random
 /// salt. Returns the PHC string (starts with `$argon2id$`), which is what
-/// [`store_identity`] persists.
-#[must_use]
-pub fn hash_secret(secret: &str) -> String {
+/// [`store_identity`] persists. Fails only when the secret exceeds argon2's
+/// length cap or the allocator is exhausted; callers map the error into
+/// their domain type (fail closed).
+pub fn hash_secret(secret: &str) -> Result<String, argon2::password_hash::Error> {
     Argon2::default()
         .hash_password(secret.as_bytes())
-        .expect("argon2id with default params cannot fail")
-        .to_string()
+        .map(|hash| hash.to_string())
 }
 
 /// Check a candidate secret against a stored PHC hash with the crate's
@@ -136,14 +136,14 @@ mod tests {
     #[test]
     fn hash_then_verify_roundtrip() {
         let secret = generate_secret();
-        let hash = hash_secret(&secret);
+        let hash = hash_secret(&secret).unwrap();
         assert!(verify_secret(&secret, &hash));
         assert!(!verify_secret("wrong-secret", &hash));
     }
 
     #[test]
     fn phc_string_names_argon2id() {
-        let hash = hash_secret("candidate");
+        let hash = hash_secret("candidate").unwrap();
         assert!(
             hash.starts_with("$argon2id$"),
             "PHC string must name argon2id, got: {hash}"

@@ -8,6 +8,16 @@
 //! valkey/valkey:9.1-alpine`, then
 //! `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test --test e2e -- --ignored`.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::dbg_macro,
+    clippy::todo,
+    clippy::unimplemented
+)]
+// Test-only crate: tests fail loudly on bugs instead of threading typed
+// errors everywhere (see `Cargo.toml [lints]`).
+
 mod anon_gate;
 mod delete_room;
 mod harness;

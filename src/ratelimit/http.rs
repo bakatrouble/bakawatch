@@ -6,6 +6,7 @@
 //! key (username) is awkward in a layer, so it is a plain function the auth
 //! handler calls.
 
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 use axum::body::Body;
@@ -15,6 +16,8 @@ use governor::middleware::NoOpMiddleware;
 use tower_governor::{
     GovernorError, GovernorLayer, governor::GovernorConfigBuilder, key_extractor::KeyExtractor,
 };
+
+use super::nonzero;
 
 use crate::http_problem::{problem_response, problem_response_with_headers, status_code};
 use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
@@ -98,53 +101,79 @@ where
         .map(|config| GovernorLayer::new(config).error_handler(governor_problem))
 }
 
+/// Build a fail-closed keyed layer from proven-nonzero quotas.
+/// (crate-visible so the local-file routers pin the same consts.)
+///
+/// `per_minute`/`burst` are `NonZeroU32` constants (each constructor builds
+/// them with [`nonzero`](super::nonzero) from a documented literal, so a
+/// zero literal fails compilation): `GovernorConfigBuilder::finish` returns
+/// `None` only for a zero burst or period, and dividing 60s by any `N >= 1`
+/// leaves a nonzero period, so the `None` arm is dead by construction. It
+/// fails the server startup loudly (matching the documented fail-closed
+/// rule) instead of panicking.
+pub(crate) fn keyed_limit_nonzero<K>(
+    per_minute: NonZeroU32,
+    burst: NonZeroU32,
+    extractor: K,
+) -> KeyedRateLimitLayer<K>
+where
+    K: KeyExtractor,
+{
+    let period = Duration::from_secs(60) / per_minute.get();
+    let mut config = GovernorConfigBuilder::default().key_extractor(extractor);
+    config.period(period);
+    config.burst_size(burst.get());
+    match config.finish() {
+        Some(config) => GovernorLayer::new(config).error_handler(governor_problem),
+        None => {
+            tracing::error!(
+                "rate-limit layer failed for nonzero quotas; refusing to run unlimited"
+            );
+            std::process::exit(1);
+        }
+    }
+}
+
 /// Proxy per-IP limit: 2400/min (10x PLAN §2.7 240/min) (PLAN §2.7).
 pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
-    keyed_limit(
-        PROXY_IP_PER_MINUTE,
-        PROXY_IP_BURST,
-        ClientIpExtractor::new(),
-    )
-    .expect("proxy IP constants are nonzero")
+    const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
+    const BURST: NonZeroU32 = nonzero(PROXY_IP_BURST);
+    keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
 }
 
 /// Proxy per-token limit: 1200/min (10x) (PLAN §2.7).
 pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
-    keyed_limit(
-        PROXY_TOKEN_PER_MINUTE,
-        PROXY_TOKEN_BURST,
-        ProxyTokenExtractor,
-    )
-    .expect("proxy token constants are nonzero")
+    const PER_MINUTE: NonZeroU32 = nonzero(PROXY_TOKEN_PER_MINUTE);
+    const BURST: NonZeroU32 = nonzero(PROXY_TOKEN_BURST);
+    keyed_limit_nonzero(PER_MINUTE, BURST, ProxyTokenExtractor)
 }
 
 /// Media-check limit: 10/min per IP (PLAN §2.7).
 pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
-    keyed_limit(
-        MEDIA_CHECK_PER_MINUTE,
-        MEDIA_CHECK_BURST,
-        ClientIpExtractor::new(),
-    )
-    .expect("media-check constants are nonzero")
+    const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
+    const BURST: NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
+    keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
 }
 
 /// OTLP browser proxy limit: 120/min per IP (browsers flush every few
 /// seconds per tab; same order as the media-proxy token limit).
 pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
-    keyed_limit(OTLP_IP_PER_MINUTE, OTLP_IP_BURST, ClientIpExtractor::new())
-        .expect("otlp IP constants are nonzero")
+    const PER_MINUTE: NonZeroU32 = nonzero(OTLP_IP_PER_MINUTE);
+    const BURST: NonZeroU32 = nonzero(OTLP_IP_BURST);
+    keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
 }
 
 /// Playlist-preview limit: 30/min per user (PLAN §2.7; number chosen here).
 pub fn playlist_preview_limit(
     session_cookie_name: &str,
 ) -> KeyedRateLimitLayer<SessionUserExtractor> {
-    keyed_limit(
-        PLAYLIST_PREVIEW_PER_MINUTE,
-        PLAYLIST_PREVIEW_BURST,
+    const PER_MINUTE: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_PER_MINUTE);
+    const BURST: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_BURST);
+    keyed_limit_nonzero(
+        PER_MINUTE,
+        BURST,
         SessionUserExtractor::new(session_cookie_name),
     )
-    .expect("playlist-preview constants are nonzero")
 }
 
 #[cfg(test)]

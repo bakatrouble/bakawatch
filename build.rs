@@ -17,15 +17,18 @@ use oas_forge::{Generator, OutputKind};
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
-    Generator::new()
+    if let Err(error) = Generator::new()
         .input(root.join("src"))
         .scope("http")
         .output_as(OutputKind::Full, root.join("docs/openapi/openapi.yaml"))
         .emit_cargo_directives(true)
         .generate()
-        .expect("OpenAPI generation failed");
+    {
+        eprintln!("OpenAPI generation failed: {error:?}");
+        std::process::exit(1);
+    }
 
-    Generator::new()
+    if let Err(error) = Generator::new()
         .input(root.join("src"))
         .output_as(
             OutputKind::AsyncApi,
@@ -33,5 +36,8 @@ fn main() {
         )
         .emit_cargo_directives(true)
         .generate()
-        .expect("AsyncAPI generation failed");
+    {
+        eprintln!("AsyncAPI generation failed: {error:?}");
+        std::process::exit(1);
+    }
 }
