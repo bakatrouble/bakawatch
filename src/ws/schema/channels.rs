@@ -5,16 +5,12 @@
 
 /// @asyncapi
 /// asyncapi: 3.1.0
-/// info: { title: bakasync WebSocket API, version: 0.1.0 }
+/// info: { title: bakasync WebSocket API, version: 0.1.0, description: "The room WebSocket: one socket per room page, all messages in both directions." }
 /// servers:
 ///   homelab: { host: 127.0.0.1:3000, protocol: ws, description: "Single-node homelab deploy. Use wss behind TLS." }
 fn asyncapi_root() {}
 
-/// @channel /api/ws
-/// description: "The room WebSocket: one socket per room page, all messages in both directions."
-fn room_socket() {}
-
-/// @channel /api/ws
+/// @channel presence /api/ws
 /// Broadcast your presence state to the room.
 /// Heartbeat carry: time, paused, loading — staleness dims the viewer entry.
 /// @tag presence
@@ -23,7 +19,7 @@ fn room_socket() {}
 /// name: participant:update
 fn send_participant_update() {}
 
-/// @channel /api/ws
+/// @channel presence /api/ws
 /// Broadcast a seek-bar probe while scrubbing.
 /// Live position preview; cleared on release, never moves playback.
 /// @tag presence
@@ -32,7 +28,7 @@ fn send_participant_update() {}
 /// name: seek:preview
 fn send_seek_preview() {}
 
-/// @channel /api/ws
+/// @channel presence /api/ws
 /// Advertise viewer media preferences.
 /// Quality and source choices the provider adapts to.
 /// @tag presence
@@ -41,7 +37,7 @@ fn send_seek_preview() {}
 /// name: viewer:media:preferences
 fn send_viewer_media_preferences() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Upload a local file chunk.
 /// Binary chunk for a provider-held file, addressed by local media id.
 /// @tag local-media
@@ -50,7 +46,7 @@ fn send_viewer_media_preferences() {}
 /// name: local-media:chunk
 fn send_local_media_chunk() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Announce a local file is ready.
 /// Carries name, size, and content type so others can queue it.
 /// @tag local-media
@@ -59,7 +55,7 @@ fn send_local_media_chunk() {}
 /// name: local-media:ready
 fn send_local_media_ready() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Publish local ABR renditions.
 /// One entry per variant with size and optional display name.
 /// @tag local-media
@@ -68,7 +64,7 @@ fn send_local_media_ready() {}
 /// name: local-media:abr:publish
 fn send_local_media_abr_publish() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Ask the provider to re-mint a viewer token.
 /// Refreshes an expired capability without rejoining.
 /// @tag local-media
@@ -77,7 +73,7 @@ fn send_local_media_abr_publish() {}
 /// name: viewer:remint
 fn send_viewer_remint() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Exchange a WebRTC signal with a peer.
 /// Offer, answer, or ICE candidate routed by target user.
 /// @tag local-media
@@ -86,7 +82,7 @@ fn send_viewer_remint() {}
 /// name: local-media:webrtc:signal
 fn send_local_media_webrtc_signal() {}
 
-/// @channel /api/ws
+/// @channel playback /api/ws
 /// Resume playback.
 /// Reanchors from the projected playhead; bumps generation.
 /// @tag playback
@@ -95,7 +91,7 @@ fn send_local_media_webrtc_signal() {}
 /// name: playback:play
 fn send_playback_play() {}
 
-/// @channel /api/ws
+/// @channel playback /api/ws
 /// Pause playback.
 /// Reanchors from the projected playhead; bumps generation.
 /// @tag playback
@@ -104,7 +100,7 @@ fn send_playback_play() {}
 /// name: playback:pause
 fn send_playback_pause() {}
 
-/// @channel /api/ws
+/// @channel playback /api/ws
 /// Seek to a timestamp.
 /// Clamped to the item duration; serverNowMs never moves backwards.
 /// @tag playback
@@ -113,7 +109,7 @@ fn send_playback_pause() {}
 /// name: playback:seek
 fn send_playback_seek() {}
 
-/// @channel /api/ws
+/// @channel playback /api/ws
 /// Set the playback rate.
 /// Applies to the anchor; the projected playhead follows.
 /// @tag playback
@@ -122,7 +118,7 @@ fn send_playback_seek() {}
 /// name: playback:rate
 fn send_playback_rate() {}
 
-/// @channel /api/ws
+/// @channel playback /api/ws
 /// Set the video loop mode.
 /// One of off, once, always.
 /// @tag playback
@@ -131,7 +127,7 @@ fn send_playback_rate() {}
 /// name: playback:loop:video
 fn send_playback_loop_video() {}
 
-/// @channel /api/ws
+/// @channel playback /api/ws
 /// Set the playlist loop mode.
 /// One of off, once, always.
 /// @tag playback
@@ -140,7 +136,7 @@ fn send_playback_loop_video() {}
 /// name: playback:loop:playlist
 fn send_playback_loop_playlist() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Queue a URL.
 /// Resolves and probes the target, then appends it to the playlist.
 /// @tag playlist
@@ -149,7 +145,7 @@ fn send_playback_loop_playlist() {}
 /// name: playlist:add:url
 fn send_playlist_add_url() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Queue a provider-held local file.
 /// The file must have been announced with local-media:ready.
 /// @tag playlist
@@ -158,7 +154,7 @@ fn send_playlist_add_url() {}
 /// name: playlist:add:local
 fn send_playlist_add_local() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Jump the playlist to an item.
 /// Reanchors playback at the item start.
 /// @tag playlist
@@ -167,7 +163,7 @@ fn send_playlist_add_local() {}
 /// name: playlist:select
 fn send_playlist_select() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Advance to the next item.
 /// Honors the playlist loop mode when the end is reached.
 /// @tag playlist
@@ -176,7 +172,7 @@ fn send_playlist_select() {}
 /// name: playlist:advance
 fn send_playlist_advance() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Move an item within the playlist.
 /// The current index tracks the move.
 /// @tag playlist
@@ -185,7 +181,7 @@ fn send_playlist_advance() {}
 /// name: playlist:reorder
 fn send_playlist_reorder() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Rename a playlist item.
 /// Display names from the room win over probed titles.
 /// @tag playlist
@@ -194,7 +190,7 @@ fn send_playlist_reorder() {}
 /// name: playlist:rename
 fn send_playlist_rename() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Remove an item from the playlist.
 /// Playing-item removal advances; the index re-bases.
 /// @tag playlist
@@ -203,7 +199,7 @@ fn send_playlist_rename() {}
 /// name: playlist:remove
 fn send_playlist_remove() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Retry a failed item.
 /// Re-runs resolve and probe for an item stuck in error.
 /// @tag playlist
@@ -212,7 +208,7 @@ fn send_playlist_remove() {}
 /// name: playlist:retry
 fn send_playlist_retry() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Report an item error.
 /// Marks the item failed so it can be retried or skipped.
 /// @tag playlist
@@ -221,7 +217,7 @@ fn send_playlist_retry() {}
 /// name: playlist:item:error
 fn send_playlist_item_error() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Stamp an item's duration.
 /// Known durations keep seeks and the progress bar exact.
 /// @tag playlist
@@ -230,7 +226,7 @@ fn send_playlist_item_error() {}
 /// name: playlist:item:duration
 fn send_playlist_item_duration() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Stamp an item's title.
 /// Display names from the player override the probed fallback.
 /// @tag playlist
@@ -239,7 +235,7 @@ fn send_playlist_item_duration() {}
 /// name: playlist:item:title
 fn send_playlist_item_title() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Preview a URL without queueing it.
 /// Runs resolve and probe, answers with playlist:preview:result.
 /// @tag playlist
@@ -248,7 +244,7 @@ fn send_playlist_item_title() {}
 /// name: playlist:preview
 fn send_playlist_preview() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Import a playlist URL.
 /// Expands it into items, answers with playlist:import:result.
 /// @tag playlist
@@ -257,7 +253,7 @@ fn send_playlist_preview() {}
 /// name: playlist:import
 fn send_playlist_import() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Join a room.
 /// Authenticates as owner, member, or guest; answers with room:snapshot
 /// or room:join:rejected.
@@ -267,7 +263,7 @@ fn send_playlist_import() {}
 /// name: room:join
 fn send_room_join() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Delete a room over the socket.
 /// Owner or admin only; fans out room:deleted before the room goes away.
 /// @tag room
@@ -276,7 +272,7 @@ fn send_room_join() {}
 /// name: room:delete
 fn send_room_delete() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Set the room join password.
 /// New joins must present it; joined viewers stay.
 /// @tag room
@@ -285,7 +281,7 @@ fn send_room_delete() {}
 /// name: room:password:set
 fn send_room_password_set() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Clear the room join password.
 /// The room becomes open; joined viewers stay.
 /// @tag room
@@ -294,7 +290,7 @@ fn send_room_password_set() {}
 /// name: room:password:clear
 fn send_room_password_clear() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Set the role newcomers join with.
 /// Either guest or moderator.
 /// @tag room
@@ -303,7 +299,7 @@ fn send_room_password_clear() {}
 /// name: room:default-role:set
 fn send_room_default_role_set() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Toggle YouTube-iframe playback for the room.
 /// Switches the player between native and iframe embedding.
 /// @tag room
@@ -312,7 +308,7 @@ fn send_room_default_role_set() {}
 /// name: room:youtube-iframe:set
 fn send_room_youtube_iframe_set() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Set the room display name.
 /// Shown in the room header and the owned-rooms list.
 /// @tag room
@@ -321,7 +317,7 @@ fn send_room_youtube_iframe_set() {}
 /// name: room:display-name:set
 fn send_room_display_name_set() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Rename the room slug.
 /// Viewers on the old slug stop resolving once it moves.
 /// @tag room
@@ -330,7 +326,7 @@ fn send_room_display_name_set() {}
 /// name: room:slug:set
 fn send_room_slug_set() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Change a participant's role.
 /// Owner to moderator/guest; fans out the new role.
 /// @tag room
@@ -339,7 +335,7 @@ fn send_room_slug_set() {}
 /// name: participant:role:update
 fn send_participant_role_update() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Receive the full room snapshot.
 /// Sent on join and after every mutation; the client replaces its state.
 /// @tag room
@@ -348,7 +344,7 @@ fn send_participant_role_update() {}
 /// name: room:snapshot
 fn receive_room_snapshot() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Receive a room structure-change notice.
 /// Emitted whenever the structural revision moves.
 /// @tag room
@@ -357,7 +353,7 @@ fn receive_room_snapshot() {}
 /// name: room:control
 fn receive_room_control() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Receive the room-gone notice.
 /// The room was deleted; the client leaves the socket.
 /// @tag room
@@ -366,7 +362,7 @@ fn receive_room_control() {}
 /// name: room:deleted
 fn receive_room_deleted() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Receive a join rejection.
 /// Wrong password, unknown room, or a failed admission check.
 /// @tag room
@@ -375,7 +371,7 @@ fn receive_room_deleted() {}
 /// name: room:join:rejected
 fn receive_room_join_rejected() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Receive an admission change.
 /// Password or default-role updates the join gate.
 /// @tag room
@@ -384,7 +380,7 @@ fn receive_room_join_rejected() {}
 /// name: room:admission:changed
 fn receive_room_admission_changed() {}
 
-/// @channel /api/ws
+/// @channel session /api/ws
 /// Receive session capabilities.
 /// Tells the client what this session may do (viewer token included).
 /// @tag session
@@ -393,7 +389,7 @@ fn receive_room_admission_changed() {}
 /// name: session:capabilities
 fn receive_session_capabilities() {}
 
-/// @channel /api/ws
+/// @channel session /api/ws
 /// Receive the session clock.
 /// Server wall-clock anchor for presence staleness and heartbeat timing.
 /// @tag session
@@ -402,7 +398,7 @@ fn receive_session_capabilities() {}
 /// name: session:clock
 fn receive_session_clock() {}
 
-/// @channel /api/ws
+/// @channel presence /api/ws
 /// Receive the room presence batch.
 /// One entry per participant; stale entries dim, missing ones drop.
 /// @tag presence
@@ -411,7 +407,7 @@ fn receive_session_clock() {}
 /// name: presence:batch
 fn receive_presence_batch() {}
 
-/// @channel /api/ws
+/// @channel room /api/ws
 /// Receive a room error.
 /// A mutation the server refused; the client keeps its state.
 /// @tag room
@@ -420,7 +416,7 @@ fn receive_presence_batch() {}
 /// name: room:error
 fn receive_room_error() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Receive a URL probe result.
 /// The verdict for an earlier playlist:preview, with item previews.
 /// @tag playlist
@@ -429,7 +425,7 @@ fn receive_room_error() {}
 /// name: playlist:preview:result
 fn receive_playlist_preview_result() {}
 
-/// @channel /api/ws
+/// @channel playlist /api/ws
 /// Receive a playlist import result.
 /// The items an earlier playlist:import expanded to, with per-entry issues.
 /// @tag playlist
@@ -438,7 +434,7 @@ fn receive_playlist_preview_result() {}
 /// name: playlist:import:result
 fn receive_playlist_import_result() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Read a byte range of a provider-held file.
 /// Answered with the requested chunk or an error.
 /// @tag local-media
@@ -447,7 +443,7 @@ fn receive_playlist_import_result() {}
 /// name: local-media:read
 fn receive_local_media_read() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Receive a local-file readiness reply.
 /// Confirms the provider registered the announced file.
 /// @tag local-media
@@ -456,7 +452,7 @@ fn receive_local_media_read() {}
 /// name: local-media:ready
 fn receive_local_media_ready() {}
 
-/// @channel /api/ws
+/// @channel local-media /api/ws
 /// Receive a WebRTC signal.
 /// Offer, answer, or ICE candidate from the peer.
 /// @tag local-media

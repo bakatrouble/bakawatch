@@ -2,15 +2,15 @@ asyncapi: "3.1.0"
 info:
   title: bakasync WebSocket API
   version: "0.1.0"
+  description: "The room WebSocket: one socket per room page, all messages in both directions."
 servers:
   homelab:
     host: 127.0.0.1:3000
     protocol: ws
     description: Single-node homelab deploy. Use wss behind TLS.
 channels:
-  api_ws:
+  presence:
     address: /api/ws
-    description: "The room WebSocket: one socket per room page, all messages in both directions."
     messages:
       ParticipantUpdate:
         $ref: "#/components/messages/ParticipantUpdate"
@@ -18,6 +18,11 @@ channels:
         $ref: "#/components/messages/SeekPreview"
       ViewerMediaPreferences:
         $ref: "#/components/messages/ViewerMediaPreferences"
+      PresenceBatch:
+        $ref: "#/components/messages/PresenceBatch"
+  local-media:
+    address: /api/ws
+    messages:
       LocalMediaChunk:
         $ref: "#/components/messages/LocalMediaChunk"
       LocalMediaReady:
@@ -28,6 +33,15 @@ channels:
         $ref: "#/components/messages/ViewerRemint"
       LocalMediaSignal:
         $ref: "#/components/messages/LocalMediaSignal"
+      LocalMediaRead:
+        $ref: "#/components/messages/LocalMediaRead"
+      LocalMediaReadyReply:
+        $ref: "#/components/messages/LocalMediaReadyReply"
+      LocalMediaSignalReceive:
+        $ref: "#/components/messages/LocalMediaSignalReceive"
+  playback:
+    address: /api/ws
+    messages:
       PlaybackPlay:
         $ref: "#/components/messages/PlaybackPlay"
       PlaybackPause:
@@ -40,6 +54,9 @@ channels:
         $ref: "#/components/messages/PlaybackLoopVideo"
       PlaybackLoopPlaylist:
         $ref: "#/components/messages/PlaybackLoopPlaylist"
+  playlist:
+    address: /api/ws
+    messages:
       PlaylistAddUrl:
         $ref: "#/components/messages/PlaylistAddUrl"
       PlaylistAddLocal:
@@ -66,6 +83,13 @@ channels:
         $ref: "#/components/messages/PlaylistPreview"
       PlaylistImport:
         $ref: "#/components/messages/PlaylistImport"
+      PreviewResult:
+        $ref: "#/components/messages/PreviewResult"
+      ImportResult:
+        $ref: "#/components/messages/ImportResult"
+  room:
+    address: /api/ws
+    messages:
       RoomJoin:
         $ref: "#/components/messages/RoomJoin"
       RoomDelete:
@@ -94,31 +118,22 @@ channels:
         $ref: "#/components/messages/RoomJoinRejected"
       AdmissionChanged:
         $ref: "#/components/messages/AdmissionChanged"
+      RoomError:
+        $ref: "#/components/messages/RoomError"
+  session:
+    address: /api/ws
+    messages:
       SessionCapabilities:
         $ref: "#/components/messages/SessionCapabilities"
       SessionClock:
         $ref: "#/components/messages/SessionClock"
-      PresenceBatch:
-        $ref: "#/components/messages/PresenceBatch"
-      RoomError:
-        $ref: "#/components/messages/RoomError"
-      PreviewResult:
-        $ref: "#/components/messages/PreviewResult"
-      ImportResult:
-        $ref: "#/components/messages/ImportResult"
-      LocalMediaRead:
-        $ref: "#/components/messages/LocalMediaRead"
-      LocalMediaReadyReply:
-        $ref: "#/components/messages/LocalMediaReadyReply"
-      LocalMediaSignalReceive:
-        $ref: "#/components/messages/LocalMediaSignalReceive"
 operations:
   send_participant_update:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/presence"
     messages:
-    - $ref: "#/channels/api_ws/messages/ParticipantUpdate"
+    - $ref: "#/channels/presence/messages/ParticipantUpdate"
     summary: Broadcast your presence state to the room.
     description: "Heartbeat carry: time, paused, loading — staleness dims the viewer entry."
     tags:
@@ -126,9 +141,9 @@ operations:
   send_seek_preview:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/presence"
     messages:
-    - $ref: "#/channels/api_ws/messages/SeekPreview"
+    - $ref: "#/channels/presence/messages/SeekPreview"
     summary: Broadcast a seek-bar probe while scrubbing.
     description: Live position preview; cleared on release, never moves playback.
     tags:
@@ -136,9 +151,9 @@ operations:
   send_viewer_media_preferences:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/presence"
     messages:
-    - $ref: "#/channels/api_ws/messages/ViewerMediaPreferences"
+    - $ref: "#/channels/presence/messages/ViewerMediaPreferences"
     summary: Advertise viewer media preferences.
     description: Quality and source choices the provider adapts to.
     tags:
@@ -146,9 +161,9 @@ operations:
   send_local_media_chunk:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaChunk"
+    - $ref: "#/channels/local-media/messages/LocalMediaChunk"
     summary: Upload a local file chunk.
     description: Binary chunk for a provider-held file, addressed by local media id.
     tags:
@@ -156,9 +171,9 @@ operations:
   send_local_media_ready:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaReady"
+    - $ref: "#/channels/local-media/messages/LocalMediaReady"
     summary: Announce a local file is ready.
     description: Carries name, size, and content type so others can queue it.
     tags:
@@ -166,9 +181,9 @@ operations:
   send_local_media_abr_publish:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/AbrPublish"
+    - $ref: "#/channels/local-media/messages/AbrPublish"
     summary: Publish local ABR renditions.
     description: One entry per variant with size and optional display name.
     tags:
@@ -176,9 +191,9 @@ operations:
   send_viewer_remint:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/ViewerRemint"
+    - $ref: "#/channels/local-media/messages/ViewerRemint"
     summary: Ask the provider to re-mint a viewer token.
     description: Refreshes an expired capability without rejoining.
     tags:
@@ -186,9 +201,9 @@ operations:
   send_local_media_webrtc_signal:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaSignal"
+    - $ref: "#/channels/local-media/messages/LocalMediaSignal"
     summary: Exchange a WebRTC signal with a peer.
     description: Offer, answer, or ICE candidate routed by target user.
     tags:
@@ -196,9 +211,9 @@ operations:
   send_playback_play:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playback"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackPlay"
+    - $ref: "#/channels/playback/messages/PlaybackPlay"
     summary: Resume playback.
     description: Reanchors from the projected playhead; bumps generation.
     tags:
@@ -206,9 +221,9 @@ operations:
   send_playback_pause:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playback"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackPause"
+    - $ref: "#/channels/playback/messages/PlaybackPause"
     summary: Pause playback.
     description: Reanchors from the projected playhead; bumps generation.
     tags:
@@ -216,9 +231,9 @@ operations:
   send_playback_seek:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playback"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackSeek"
+    - $ref: "#/channels/playback/messages/PlaybackSeek"
     summary: Seek to a timestamp.
     description: Clamped to the item duration; serverNowMs never moves backwards.
     tags:
@@ -226,9 +241,9 @@ operations:
   send_playback_rate:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playback"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackRate"
+    - $ref: "#/channels/playback/messages/PlaybackRate"
     summary: Set the playback rate.
     description: Applies to the anchor; the projected playhead follows.
     tags:
@@ -236,9 +251,9 @@ operations:
   send_playback_loop_video:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playback"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
+    - $ref: "#/channels/playback/messages/PlaybackLoopVideo"
     summary: Set the video loop mode.
     description: One of off, once, always.
     tags:
@@ -246,9 +261,9 @@ operations:
   send_playback_loop_playlist:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playback"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackLoopPlaylist"
+    - $ref: "#/channels/playback/messages/PlaybackLoopPlaylist"
     summary: Set the playlist loop mode.
     description: One of off, once, always.
     tags:
@@ -256,9 +271,9 @@ operations:
   send_playlist_add_url:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistAddUrl"
+    - $ref: "#/channels/playlist/messages/PlaylistAddUrl"
     summary: Queue a URL.
     description: Resolves and probes the target, then appends it to the playlist.
     tags:
@@ -266,9 +281,9 @@ operations:
   send_playlist_add_local:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistAddLocal"
+    - $ref: "#/channels/playlist/messages/PlaylistAddLocal"
     summary: Queue a provider-held local file.
     description: The file must have been announced with local-media:ready.
     tags:
@@ -276,9 +291,9 @@ operations:
   send_playlist_select:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistSelect"
+    - $ref: "#/channels/playlist/messages/PlaylistSelect"
     summary: Jump the playlist to an item.
     description: Reanchors playback at the item start.
     tags:
@@ -286,9 +301,9 @@ operations:
   send_playlist_advance:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistAdvance"
+    - $ref: "#/channels/playlist/messages/PlaylistAdvance"
     summary: Advance to the next item.
     description: Honors the playlist loop mode when the end is reached.
     tags:
@@ -296,9 +311,9 @@ operations:
   send_playlist_reorder:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistReorder"
+    - $ref: "#/channels/playlist/messages/PlaylistReorder"
     summary: Move an item within the playlist.
     description: The current index tracks the move.
     tags:
@@ -306,9 +321,9 @@ operations:
   send_playlist_rename:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistRename"
+    - $ref: "#/channels/playlist/messages/PlaylistRename"
     summary: Rename a playlist item.
     description: Display names from the room win over probed titles.
     tags:
@@ -316,9 +331,9 @@ operations:
   send_playlist_remove:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistRemove"
+    - $ref: "#/channels/playlist/messages/PlaylistRemove"
     summary: Remove an item from the playlist.
     description: Playing-item removal advances; the index re-bases.
     tags:
@@ -326,9 +341,9 @@ operations:
   send_playlist_retry:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistRetry"
+    - $ref: "#/channels/playlist/messages/PlaylistRetry"
     summary: Retry a failed item.
     description: Re-runs resolve and probe for an item stuck in error.
     tags:
@@ -336,9 +351,9 @@ operations:
   send_playlist_item_error:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistItemError"
+    - $ref: "#/channels/playlist/messages/PlaylistItemError"
     summary: Report an item error.
     description: Marks the item failed so it can be retried or skipped.
     tags:
@@ -346,9 +361,9 @@ operations:
   send_playlist_item_duration:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistItemDuration"
+    - $ref: "#/channels/playlist/messages/PlaylistItemDuration"
     summary: Stamp an item's duration.
     description: Known durations keep seeks and the progress bar exact.
     tags:
@@ -356,9 +371,9 @@ operations:
   send_playlist_item_title:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistItemTitle"
+    - $ref: "#/channels/playlist/messages/PlaylistItemTitle"
     summary: Stamp an item's title.
     description: Display names from the player override the probed fallback.
     tags:
@@ -366,9 +381,9 @@ operations:
   send_playlist_preview:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistPreview"
+    - $ref: "#/channels/playlist/messages/PlaylistPreview"
     summary: Preview a URL without queueing it.
     description: Runs resolve and probe, answers with playlist:preview:result.
     tags:
@@ -376,9 +391,9 @@ operations:
   send_playlist_import:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistImport"
+    - $ref: "#/channels/playlist/messages/PlaylistImport"
     summary: Import a playlist URL.
     description: Expands it into items, answers with playlist:import:result.
     tags:
@@ -386,9 +401,9 @@ operations:
   send_room_join:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomJoin"
+    - $ref: "#/channels/room/messages/RoomJoin"
     summary: Join a room.
     description: |-
       Authenticates as owner, member, or guest; answers with room:snapshot
@@ -398,9 +413,9 @@ operations:
   send_room_delete:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomDelete"
+    - $ref: "#/channels/room/messages/RoomDelete"
     summary: Delete a room over the socket.
     description: Owner or admin only; fans out room:deleted before the room goes away.
     tags:
@@ -408,9 +423,9 @@ operations:
   send_room_password_set:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomPasswordSet"
+    - $ref: "#/channels/room/messages/RoomPasswordSet"
     summary: Set the room join password.
     description: New joins must present it; joined viewers stay.
     tags:
@@ -418,9 +433,9 @@ operations:
   send_room_password_clear:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomPasswordClear"
+    - $ref: "#/channels/room/messages/RoomPasswordClear"
     summary: Clear the room join password.
     description: The room becomes open; joined viewers stay.
     tags:
@@ -428,9 +443,9 @@ operations:
   send_room_default_role_set:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomDefaultRoleSet"
+    - $ref: "#/channels/room/messages/RoomDefaultRoleSet"
     summary: Set the role newcomers join with.
     description: Either guest or moderator.
     tags:
@@ -438,9 +453,9 @@ operations:
   send_room_youtube_iframe_set:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomYoutubeIframeSet"
+    - $ref: "#/channels/room/messages/RoomYoutubeIframeSet"
     summary: Toggle YouTube-iframe playback for the room.
     description: Switches the player between native and iframe embedding.
     tags:
@@ -448,9 +463,9 @@ operations:
   send_room_display_name_set:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomDisplayNameSet"
+    - $ref: "#/channels/room/messages/RoomDisplayNameSet"
     summary: Set the room display name.
     description: Shown in the room header and the owned-rooms list.
     tags:
@@ -458,9 +473,9 @@ operations:
   send_room_slug_set:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomSlugSet"
+    - $ref: "#/channels/room/messages/RoomSlugSet"
     summary: Rename the room slug.
     description: Viewers on the old slug stop resolving once it moves.
     tags:
@@ -468,9 +483,9 @@ operations:
   send_participant_role_update:
     action: send
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/ParticipantRoleUpdate"
+    - $ref: "#/channels/room/messages/ParticipantRoleUpdate"
     summary: Change a participant's role.
     description: Owner to moderator/guest; fans out the new role.
     tags:
@@ -478,9 +493,9 @@ operations:
   receive_room_snapshot:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomSnapshot"
+    - $ref: "#/channels/room/messages/RoomSnapshot"
     summary: Receive the full room snapshot.
     description: Sent on join and after every mutation; the client replaces its state.
     tags:
@@ -488,9 +503,9 @@ operations:
   receive_room_control:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomControl"
+    - $ref: "#/channels/room/messages/RoomControl"
     summary: Receive a room structure-change notice.
     description: Emitted whenever the structural revision moves.
     tags:
@@ -498,9 +513,9 @@ operations:
   receive_room_deleted:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomDeleted"
+    - $ref: "#/channels/room/messages/RoomDeleted"
     summary: Receive the room-gone notice.
     description: The room was deleted; the client leaves the socket.
     tags:
@@ -508,9 +523,9 @@ operations:
   receive_room_join_rejected:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomJoinRejected"
+    - $ref: "#/channels/room/messages/RoomJoinRejected"
     summary: Receive a join rejection.
     description: Wrong password, unknown room, or a failed admission check.
     tags:
@@ -518,9 +533,9 @@ operations:
   receive_room_admission_changed:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/AdmissionChanged"
+    - $ref: "#/channels/room/messages/AdmissionChanged"
     summary: Receive an admission change.
     description: Password or default-role updates the join gate.
     tags:
@@ -528,9 +543,9 @@ operations:
   receive_session_capabilities:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/session"
     messages:
-    - $ref: "#/channels/api_ws/messages/SessionCapabilities"
+    - $ref: "#/channels/session/messages/SessionCapabilities"
     summary: Receive session capabilities.
     description: Tells the client what this session may do (viewer token included).
     tags:
@@ -538,9 +553,9 @@ operations:
   receive_session_clock:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/session"
     messages:
-    - $ref: "#/channels/api_ws/messages/SessionClock"
+    - $ref: "#/channels/session/messages/SessionClock"
     summary: Receive the session clock.
     description: Server wall-clock anchor for presence staleness and heartbeat timing.
     tags:
@@ -548,9 +563,9 @@ operations:
   receive_presence_batch:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/presence"
     messages:
-    - $ref: "#/channels/api_ws/messages/PresenceBatch"
+    - $ref: "#/channels/presence/messages/PresenceBatch"
     summary: Receive the room presence batch.
     description: One entry per participant; stale entries dim, missing ones drop.
     tags:
@@ -558,9 +573,9 @@ operations:
   receive_room_error:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/room"
     messages:
-    - $ref: "#/channels/api_ws/messages/RoomError"
+    - $ref: "#/channels/room/messages/RoomError"
     summary: Receive a room error.
     description: A mutation the server refused; the client keeps its state.
     tags:
@@ -568,9 +583,9 @@ operations:
   receive_playlist_preview_result:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/PreviewResult"
+    - $ref: "#/channels/playlist/messages/PreviewResult"
     summary: Receive a URL probe result.
     description: The verdict for an earlier playlist:preview, with item previews.
     tags:
@@ -578,9 +593,9 @@ operations:
   receive_playlist_import_result:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/playlist"
     messages:
-    - $ref: "#/channels/api_ws/messages/ImportResult"
+    - $ref: "#/channels/playlist/messages/ImportResult"
     summary: Receive a playlist import result.
     description: The items an earlier playlist:import expanded to, with per-entry issues.
     tags:
@@ -588,9 +603,9 @@ operations:
   receive_local_media_read:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaRead"
+    - $ref: "#/channels/local-media/messages/LocalMediaRead"
     summary: Read a byte range of a provider-held file.
     description: Answered with the requested chunk or an error.
     tags:
@@ -598,9 +613,9 @@ operations:
   receive_local_media_ready:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaReadyReply"
+    - $ref: "#/channels/local-media/messages/LocalMediaReadyReply"
     summary: Receive a local-file readiness reply.
     description: Confirms the provider registered the announced file.
     tags:
@@ -608,9 +623,9 @@ operations:
   receive_local_media_webrtc_signal:
     action: receive
     channel:
-      $ref: "#/channels/api_ws"
+      $ref: "#/channels/local-media"
     messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaSignalReceive"
+    - $ref: "#/channels/local-media/messages/LocalMediaSignalReceive"
     summary: Receive a WebRTC signal.
     description: Offer, answer, or ICE candidate from the peer.
     tags:
