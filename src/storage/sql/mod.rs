@@ -18,10 +18,10 @@
 //! [`IdentityRepo`]: super::IdentityRepo
 //! [`RoomRegistry`]: super::RoomRegistry
 //! [`AuditLog`]: super::AuditLog
-//! [`AccountStore`]: crate::auth::accounts::AccountStore
-//! [`OidcStore`]: crate::auth::oidc_identity::OidcStore
-//! [`OidcLinkStore`]: crate::auth::oidc_link::OidcLinkStore
-//! [`PasswordStore`]: crate::auth::accounts::PasswordStore
+//! [`AccountStore`]: bakasync_domain::accounts::AccountStore
+//! [`OidcStore`]: bakasync_domain::identities::OidcStore
+//! [`OidcLinkStore`]: bakasync_domain::identities::OidcLinkStore
+//! [`PasswordStore`]: bakasync_domain::accounts::PasswordStore
 //! [`AdminBackend`]: crate::api::rest::admin_store::AdminBackend
 //! [`AdminStore`]: crate::cli::admin::AdminStore
 

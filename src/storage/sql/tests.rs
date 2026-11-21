@@ -35,10 +35,11 @@ async fn storage_contract_holds_for_sql_backend() {
 /// the identity link, a second login finds it, and the link unlinks.
 #[tokio::test]
 async fn oidc_login_flow_creates_finds_and_links_through_sql() {
-    use crate::auth::oidc_flow::{FindOrCreateOutcome, find_or_create_account};
-    use crate::auth::oidc_identity::OidcStore;
-    use crate::auth::oidc_link::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
     use crate::storage::IdentityRepo;
+    use bakasync_domain::identities::{
+        FindOrCreateOutcome, LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome,
+        find_or_create_account,
+    };
 
     let dir = tempfile::tempdir().expect("tempdir");
     let url = format!(

@@ -90,13 +90,10 @@ impl SlugError {
 }
 
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
-/// and the reserved list (PLAN §2.8).
+/// and the reserved list (PLAN §2.8). Pure check lives in
+/// [`bakasync_domain::slugs`]; this maps the failure to [`SlugError::Invalid`].
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
-    let slug = raw.trim().to_lowercase();
-    if !is_valid_slug(&slug) || RESERVED_SLUGS.contains(&slug.as_str()) {
-        return Err(SlugError::Invalid);
-    }
-    Ok(slug)
+    bakasync_domain::slugs::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
 }
 
 /// Run [`CLAIM_SCRIPT`]: `true` when this caller won the slug.

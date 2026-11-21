@@ -4,10 +4,10 @@
 //! Implemented for [`SqlStore`](crate::storage::sql::SqlStore); the
 //! in-process `KevyStore` test backend implements the same trait over
 //! the OIDC helpers
-//! ([`OidcStore`](crate::auth::oidc_identity::OidcStore) and
-//! [`OidcLinkStore`](crate::auth::oidc_link::OidcLinkStore)).
+//! ([`OidcStore`](bakasync_domain::identities::OidcStore) and
+//! [`OidcLinkStore`](bakasync_domain::identities::OidcLinkStore)).
 
-use crate::auth::oidc_link::{LinkOutcome, UnlinkOutcome};
+use bakasync_domain::identities::{LinkOutcome, UnlinkOutcome};
 
 /// Durable OIDC identity links: find and link/unlink an identity by
 /// `(provider, subject)`, and list the identities linked to a uid. Valkey

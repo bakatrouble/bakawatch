@@ -6,9 +6,9 @@
 //! tests assert on `Ok`.
 
 use super::{AccountRepo, AuditLog, IdentityRepo, RoomRegistration, RoomRegistry};
-use crate::auth::accounts::RegisterOutcome;
-use crate::auth::oidc_link::{LinkOutcome, UnlinkOutcome};
-use crate::realtime::state::OwnerKind;
+use bakasync_domain::accounts::RegisterOutcome;
+use bakasync_domain::identities::{LinkOutcome, UnlinkOutcome};
+use bakasync_domain::state::OwnerKind;
 
 pub(super) fn fail(check: &str, detail: impl std::fmt::Display) -> String {
     format!("contract {check}: {detail}")

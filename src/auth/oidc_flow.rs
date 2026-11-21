@@ -1,17 +1,21 @@
 //! OIDC login flow helpers: config, one-time pending-login session state,
 //! username derivation, and identity find-or-create (`PLAN.md` §2.2, §2.8).
 //!
-//! The network half (discovery, token exchange, ID token verification)
-//! lives in [`oidc_routes`](super::oidc_routes); this module holds the parts
-//! that need no IdP: [`OidcConfig`], the pending `state`/`nonce`/PKCE
-//! verifier round-trip through the session, [`derive_username`], and
-//! [`find_or_create_account`]. No email claim is read anywhere: a login with
+//! Moved to [`bakasync_domain::identities`] (SYNC-203 step 2); this module
+//! re-exports [`derive_username`], [`find_or_create_account`], and the
+//! outcome/error types so existing paths keep working. The network half
+//! (discovery, token exchange, ID token verification) lives in
+//! [`oidc_routes`](super::oidc_routes); the session round-trip and
+//! [`OidcConfig`] stay here. No email claim is read anywhere: a login with
 //! no linked `(provider, sub)` row creates a new account, never merges.
 use tower_sessions::Session;
 
-use super::accounts::{StoredAccount, account_keys, new_uid, utc_now_secs};
-use super::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OIDC_PROVIDER, OidcStore};
 use crate::config::ServeConfig;
+
+pub use bakasync_domain::identities::{
+    FindOrCreateError, FindOrCreateOutcome, USERNAME_MAX_LEN, USERNAME_MIN_LEN, derive_username,
+    find_or_create_account, suffixed,
+};
 
 /// Session key for the pending login's `state` secret.
 const SESSION_STATE_KEY: &str = "oidc_state";
@@ -94,152 +98,6 @@ pub async fn take_pending(session: &Session) -> Option<PendingLogin> {
         }),
         _ => None,
     }
-}
-
-/// Keep only §2.8 username characters, capped at 32 chars (char-boundary
-/// safe). Lower-casing is left to the caller: claims and lookups already
-/// compare case-insensitively via [`crate::storage::valkey::keys::user_name`].
-fn sanitize_candidate(raw: &str) -> String {
-    raw.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.' || *c == '-')
-        .take(super::local::USERNAME_MAX_LEN)
-        .collect()
-}
-
-/// Derive the first-choice username for a new OIDC account: the sanitized
-/// `preferred_username` when it fits §2.8, else `oidc-{sub}` (sanitized and
-/// capped), else the constant `oidc-user`. The caller appends `-2`, `-3`, …
-/// on collision.
-#[must_use]
-pub fn derive_username(preferred_username: Option<&str>, sub: &str) -> String {
-    let candidate = sanitize_candidate(preferred_username.unwrap_or(""));
-    if candidate.chars().count() >= super::local::USERNAME_MIN_LEN {
-        return candidate;
-    }
-    let sub_part: String = sanitize_candidate(sub)
-        .chars()
-        .take(super::local::USERNAME_MAX_LEN - "oidc-".len())
-        .collect();
-    if sub_part.chars().count() >= super::local::USERNAME_MIN_LEN {
-        return format!("oidc-{sub_part}");
-    }
-    "oidc-user".to_owned()
-}
-
-/// Suffix a taken username: `alice` → `alice-2`, capped at 32 chars by
-/// truncating the base first.
-fn suffixed(base: &str, n: u32) -> String {
-    let suffix = format!("-{n}");
-    let keep = super::local::USERNAME_MAX_LEN.saturating_sub(suffix.len());
-    let truncated: String = base.chars().take(keep).collect();
-    format!("{truncated}{suffix}")
-}
-
-/// Outcome of [`find_or_create_account`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FindOrCreateOutcome {
-    /// The `(provider, sub)` link already pointed at a live row.
-    Found {
-        /// The linked account row.
-        account: StoredAccount,
-    },
-    /// A new OIDC-only account (empty password hash) was created and linked.
-    Created {
-        /// The new account row.
-        account: StoredAccount,
-    },
-}
-
-/// Why [`find_or_create_account`] failed without a backend error.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FindOrCreateError<E> {
-    /// The backend failed (fail-closed).
-    Store(E),
-    /// Names stayed taken after retries (practically unreachable).
-    UsernameExhausted,
-    /// The store acknowledged a write but the row did not read back
-    /// (failover or eviction between claim and read). Fail-closed like a
-    /// store error; distinct so operators can tell it apart.
-    RowMissing,
-}
-
-/// Find the account linked to `(provider, sub)` or create it: derive the
-/// username from `preferred_username`/`sub`, claim it atomically, and append
-/// `-2`, `-3`, … on collisions. A raced identity link re-reads the winner.
-/// Never merges by email: the email claim is not even an input.
-pub async fn find_or_create_account<S>(
-    store: &S,
-    preferred_username: Option<&str>,
-    sub: &str,
-) -> Result<FindOrCreateOutcome, FindOrCreateError<S::Error>>
-where
-    S: OidcStore,
-{
-    let linked: Option<StoredAccount> = match store
-        .lookup_identity(OIDC_PROVIDER, sub)
-        .await
-        .map_err(FindOrCreateError::Store)?
-    {
-        Some(uid) => store
-            .load_account(&uid)
-            .await
-            .map_err(FindOrCreateError::Store)?,
-        // No link, or a dangling link (row gone, link left): fall through
-        // and create a new account, overwriting the link below.
-        None => None,
-    };
-    if let Some(account) = linked {
-        return Ok(FindOrCreateOutcome::Found { account });
-    }
-    let created_at = utc_now_secs();
-    let base = derive_username(preferred_username, sub);
-    for attempt in 0..64u32 {
-        let username = if attempt == 0 {
-            base.clone()
-        } else {
-            suffixed(&base, attempt + 1)
-        };
-        let uid = new_uid();
-        let (name_key, user_key, identities_key) = account_keys(&username, &uid);
-        match store
-            .claim_oidc_account(NewOidcAccount {
-                name_key: &name_key,
-                user_key: &user_key,
-                identities_key: &identities_key,
-                provider: OIDC_PROVIDER,
-                subject: sub,
-                uid: &uid,
-                username: &username,
-                created_at: &created_at,
-            })
-            .await
-            .map_err(FindOrCreateError::Store)?
-        {
-            ClaimOidcOutcome::Created => {
-                let account = store
-                    .load_account(&uid)
-                    .await
-                    .map_err(FindOrCreateError::Store)?
-                    .ok_or(FindOrCreateError::RowMissing)?;
-                return Ok(FindOrCreateOutcome::Created { account });
-            }
-            ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => continue,
-            ClaimOidcOutcome::IdentityTaken => {
-                let uid = store
-                    .lookup_identity(OIDC_PROVIDER, sub)
-                    .await
-                    .map_err(FindOrCreateError::Store)?
-                    .ok_or(FindOrCreateError::RowMissing)?;
-                let account = store
-                    .load_account(&uid)
-                    .await
-                    .map_err(FindOrCreateError::Store)?
-                    .ok_or(FindOrCreateError::RowMissing)?;
-                return Ok(FindOrCreateOutcome::Found { account });
-            }
-        }
-    }
-    Err(FindOrCreateError::UsernameExhausted)
 }
 
 #[cfg(test)]

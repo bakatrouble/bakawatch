@@ -7,7 +7,7 @@
 //! the inner [`Store`]. Room deletion and the throttle hot paths keep
 //! their Valkey behavior exactly; only the durable metadata moves.
 //!
-//! [`PasswordStore`]: crate::auth::accounts::PasswordStore
+//! [`PasswordStore`]: bakasync_domain::accounts::PasswordStore
 //! [`ThrottleStore`]: crate::ratelimit::throttle::ThrottleStore
 //! [`AdminBackend`]: crate::api::rest::admin_store::AdminBackend
 
@@ -16,12 +16,11 @@ use sea_orm::entity::prelude::*;
 use super::entities::account;
 use super::{SqlStore, SqlStoreError};
 use crate::api::rest::admin_store::AdminBackend;
-use crate::auth::accounts::PasswordStore;
-use crate::auth::accounts::StoredAccount;
 use crate::cli::admin::AdminStore as CliAdminStore;
 use crate::ratelimit::throttle::{ThrottleSnapshot, ThrottleStore};
-use crate::realtime::state::RoomState;
 use crate::storage::{AccountRepo, RoomRegistry};
+use bakasync_domain::accounts::{PasswordStore, StoredAccount};
+use bakasync_domain::state::RoomState;
 
 impl PasswordStore for SqlStore {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {

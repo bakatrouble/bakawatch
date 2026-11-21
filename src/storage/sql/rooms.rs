@@ -12,9 +12,10 @@ use sea_orm::{Condition, Set, TransactionTrait};
 
 use super::entities::room;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::realtime::slugs::normalize_custom_slug;
-use crate::realtime::state::{OwnerKind, RoomState, create_room_state};
+use crate::storage::valkey::keys;
 use crate::storage::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
+use bakasync_domain::slugs::normalize_custom_slug;
+use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 
 fn owner_kind_str(kind: OwnerKind) -> &'static str {
     match kind {
@@ -197,10 +198,16 @@ impl LiveRoomState for SqlStore {
         let Some(valkey) = self.valkey.as_ref() else {
             return Ok(None);
         };
-        match valkey.get_room_state(slug).await {
-            Ok(state) => Ok(state),
-            Err(crate::realtime::store::RoomStoreError::Store(err)) => Err(err.into()),
-            Err(crate::realtime::store::RoomStoreError::Json(err)) => Err(SqlStoreError::Json(err)),
-        }
+        let raw: Option<String> = valkey.get(&keys::room_state(slug)).await?;
+        Ok(match raw {
+            None => None,
+            Some(json) => match serde_json::from_str::<RoomState>(&json) {
+                Ok(state) => Some(state),
+                Err(err) => {
+                    tracing::warn!(room_id = %slug, error = %err, "sql rooms: corrupt state, skipping");
+                    return Err(SqlStoreError::Json(err));
+                }
+            },
+        })
     }
 }

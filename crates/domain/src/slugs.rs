@@ -65,6 +65,24 @@ pub fn looks_like_random_slug(slug: &str) -> bool {
         && lists.nouns.contains(&noun)
 }
 
+/// Why [`normalize_custom_slug`] refused a candidate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlugNormalizeError {
+    /// Bad format or reserved name.
+    Invalid,
+}
+
+/// Trim + lowercase a custom slug candidate, then enforce length, charset,
+/// and the reserved list (`PLAN.md` §2.8). Pure: the monolith maps this to
+/// its store-flavored `SlugError::Invalid`.
+pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugNormalizeError> {
+    let slug = raw.trim().to_lowercase();
+    if !is_valid_slug(&slug) || RESERVED_SLUGS.contains(&slug.as_str()) {
+        return Err(SlugNormalizeError::Invalid);
+    }
+    Ok(slug)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

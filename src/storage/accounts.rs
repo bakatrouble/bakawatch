@@ -6,13 +6,14 @@
 //! ([`WsState::account_profile`](crate::api::ws::WsState::account_profile));
 //! the in-process `KevyStore` test backend implements the same trait over
 //! the account helpers
-//! ([`register_account`](crate::auth::accounts::register_account),
-//! [`find_account_by_name`](crate::auth::accounts::find_account_by_name)).
+//! ([`register_account`](bakasync_domain::accounts::register_account),
+//! [`find_account_by_name`](bakasync_domain::accounts::find_account_by_name)).
 
-use crate::auth::accounts::{
+use crate::storage::valkey::{Store, keys};
+use bakasync_domain::accounts::{
     AccountStore, RegisterOutcome, StoredAccount, find_account_by_name, register_account,
 };
-use crate::storage::valkey::{Store, keys};
+use bakasync_domain::sessions::user_sessions_key;
 
 /// Durable account rows: create (case-insensitive unique), find by username
 /// and by uid, disable, and read/write the password hash. Valkey-free: the
@@ -148,7 +149,7 @@ return 1"#;
         let name_key = keys::user_name(&row.username);
         let ids_key = keys::user_identities(uid);
         let oidc_key = keys::user_oidc_index(uid);
-        let sessions_key = crate::auth::sessions::user_sessions_key(uid);
+        let sessions_key = user_sessions_key(uid);
         let rooms_key = keys::user_rooms(uid);
         let _: i64 = self
             .eval(

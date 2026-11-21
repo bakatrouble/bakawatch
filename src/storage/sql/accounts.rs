@@ -12,12 +12,13 @@ use sea_orm::{IntoActiveModel, TransactionTrait};
 
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::auth::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount,
-};
-use crate::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use crate::cli::admin::{AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN};
 use crate::storage::AccountRepo;
+use bakasync_domain::accounts::{
+    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,
+    find_account_by_name, register_account,
+};
+use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 
 fn row_to_account(row: account::Model) -> StoredAccount {
     StoredAccount {
@@ -69,7 +70,7 @@ impl AccountStore for SqlStore {
             username_lower: Set(lower.clone()),
             display_name: Set(None),
             password_hash: Set(new.password_hash.to_owned()),
-            site_role: Set(crate::auth::accounts::SITE_ROLE_USER.to_owned()),
+            site_role: Set(SITE_ROLE_USER.to_owned()),
             disabled: Set(false),
             created_at: Set(new.created_at.to_owned()),
         };
@@ -143,7 +144,7 @@ impl OidcStore for SqlStore {
             display_name: Set(None),
             // OIDC-only rows carry no password (same as Valkey).
             password_hash: Set(String::new()),
-            site_role: Set(crate::auth::accounts::SITE_ROLE_USER.to_owned()),
+            site_role: Set(SITE_ROLE_USER.to_owned()),
             disabled: Set(false),
             created_at: Set(new.created_at.to_owned()),
         };
@@ -207,11 +208,11 @@ impl AccountRepo for SqlStore {
         username: &str,
         password_hash: &str,
     ) -> Result<RegisterOutcome, Self::Error> {
-        crate::auth::accounts::register_account(self, username, password_hash).await
+        register_account(self, username, password_hash).await
     }
 
     async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        crate::auth::accounts::find_account_by_name(self, username).await
+        find_account_by_name(self, username).await
     }
 
     async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
@@ -299,7 +300,7 @@ impl CliAdminStore for SqlStore {
     type Error = SqlStoreError;
 
     async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        crate::auth::accounts::find_account_by_name(self, username).await
+        find_account_by_name(self, username).await
     }
 
     async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
@@ -322,7 +323,7 @@ impl CliAdminStore for SqlStore {
     ) -> Result<CreateResult, Self::Error> {
         // Same shape as the Valkey impl: the A01 atomic claim (which always
         // writes role `user`), then the role overwrite on the fresh row.
-        match crate::auth::accounts::register_account(self, username, password_hash).await? {
+        match register_account(self, username, password_hash).await? {
             RegisterOutcome::Created { uid } => {
                 self.set_site_role(&uid, SITE_ROLE_ADMIN).await?;
                 Ok(CreateResult::Created { uid })

@@ -9,8 +9,9 @@ use sea_orm::{Condition, Set};
 
 use super::entities::identity;
 use super::{SqlStore, SqlStoreError};
-use crate::auth::oidc_link::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
 use crate::storage::IdentityRepo;
+use bakasync_domain::accounts::utc_now_secs;
+use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome};
 
 impl OidcLinkStore for SqlStore {
     async fn link_identity(
@@ -28,7 +29,7 @@ impl OidcLinkStore for SqlStore {
                     provider: Set(provider.to_owned()),
                     subject: Set(sub.to_owned()),
                     uid: Set(uid.to_owned()),
-                    created_at: Set(crate::auth::accounts::utc_now_secs()),
+                    created_at: Set(utc_now_secs()),
                 };
                 match identity::Entity::insert(row).exec(&self.db).await {
                     Ok(_) => Ok(LinkOutcome::Linked),
@@ -80,7 +81,7 @@ impl IdentityRepo for SqlStore {
         provider: &str,
         sub: &str,
     ) -> Result<Option<String>, Self::Error> {
-        crate::auth::oidc_identity::OidcStore::lookup_identity(self, provider, sub).await
+        OidcStore::lookup_identity(self, provider, sub).await
     }
 
     async fn link_identity(
@@ -101,6 +102,6 @@ impl IdentityRepo for SqlStore {
     }
 
     async fn list_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        crate::auth::oidc_identity::OidcStore::load_identities(self, uid).await
+        OidcStore::load_identities(self, uid).await
     }
 }

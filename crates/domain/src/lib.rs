@@ -24,10 +24,13 @@
     )
 )]
 
+pub mod accounts;
 pub mod actionlog;
+pub mod identities;
 pub mod ownership;
 pub mod presence;
 pub mod room_display_name;
 pub mod room_security;
+pub mod sessions;
 pub mod slugs;
 pub mod state;

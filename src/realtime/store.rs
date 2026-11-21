@@ -24,22 +24,10 @@ use crate::storage::valkey::{Store, StoreError, keys};
 /// no new public error code is introduced for conflicts.
 pub const ROOM_STATE_CAS_MAX_ATTEMPTS: usize = 8;
 
-/// Full state rides the pub/sub message only up to this JSON size (SYNC-112);
-/// bigger rooms publish the revision alone and subscribers fetch with one GET.
-pub const STATE_PUBLISH_MAX_BYTES: usize = 64 * 1024;
-
 /// Encode a room-state pub/sub payload for `room:{id}:state` (SYNC-112):
 /// `{"revision": N, "state": {...} | null}`. The state is inline when its
 /// JSON fits [`STATE_PUBLISH_MAX_BYTES`], otherwise `null` (revision only).
-#[must_use]
-pub fn state_publish_payload(state: &RoomState) -> String {
-    let json = serde_json::to_string(state).unwrap_or_default();
-    if json.len() <= STATE_PUBLISH_MAX_BYTES && !json.is_empty() {
-        format!(r#"{{"revision":{},"state":{json}}}"#, state.revision)
-    } else {
-        format!(r#"{{"revision":{},"state":null}}"#, state.revision)
-    }
-}
+pub use bakasync_domain::state::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
 
 /// Typed `room:{id}:state` pub/sub envelope (SYNC-112):
 /// `{"revision": N, "state": {...} | null}`. The `state` field is lenient:

@@ -1,20 +1,115 @@
 //! Durable room registry: the `room:{id}:state` records and the
 //! `room:index` / `user:{uid}:rooms` index sets behind [`RoomRegistry`].
 //!
-//! The Valkey implementation wraps the existing room helpers: the slug
-//! claim in [`slugs`](crate::realtime::slugs), the room-state reads in
-//! [`store`](crate::realtime::store), and the index listings in
+//! The Valkey implementation owns its room helpers here (SYNC-203 step 2):
+//! the slug claim ([`slugs`](bakasync_domain::slugs) normalization plus the
+//! claim script below), the room-state reads (inline `GET` + parse over
+//! [`keys`]), and the index listings in
 //! [`AdminBackend`](crate::api::rest::admin_store::AdminBackend). The sweep
 //! lookup is backed by the existing room index and state for now (a SQL
-//! backend will serve it from a query later). No Lua script is moved or
-//! rewritten here.
+//! backend will serve it from a query later). No behaviour change from the
+//! previous `realtime::*` helpers: same scripts, same mappings.
 
 use crate::api::rest::admin_store::AdminBackend;
-use crate::realtime::delete_store::DeleteStore;
-use crate::realtime::slugs::{self, SlugError};
-use crate::realtime::state::{OwnerKind, RoomState, create_room_state};
-use crate::realtime::store::RoomStoreError;
 use crate::storage::valkey::{Store, keys};
+use bakasync_domain::slugs::normalize_custom_slug;
+use bakasync_domain::state::{OwnerKind, RoomState, create_room_state, state_publish_payload};
+
+/// Atomically claims `room:{id}:state` (`SET NX`), adds the id to
+/// `room:index`, and — when the state JSON is user-owned (`ownerKind ==
+/// "user") — adds the id to `user:{ownerId}:rooms` (anonymous-owned rooms
+/// are never indexed). Returns `1` on claim, `0` when the slug is taken.
+/// Same script as the room-creation path.
+const CLAIM_SCRIPT: &str = r#"
+if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then
+  return 0
+end
+redis.call('SADD', KEYS[2], ARGV[2])
+local ok, st = pcall(cjson.decode, ARGV[1])
+if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
+  redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
+end
+return 1
+"#;
+
+/// Remove the id from `room:index` (frees the slug) and, when the owner is a
+/// user, from that owner's `user:{uid}:rooms` set. Same script as the delete
+/// flow.
+const REMOVE_FROM_INDEX_SCRIPT: &str = r#"redis.call('SREM', KEYS[1], ARGV[1])
+if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
+return 1"#;
+
+fn corrupt_store_error() -> crate::storage::valkey::StoreError {
+    crate::storage::valkey::StoreError::from(redis::RedisError::from((
+        redis::ErrorKind::Client,
+        "corrupt room state",
+    )))
+}
+
+/// Read `room:{id}:state`; `None` when unknown. Present-but-corrupt records
+/// surface the same `corrupt room state` store error as before.
+async fn read_room_state(
+    store: &Store,
+    room_id: &str,
+) -> Result<Option<RoomState>, crate::storage::valkey::StoreError> {
+    let raw: Option<String> = store.get(&keys::room_state(room_id)).await?;
+    match raw {
+        None => Ok(None),
+        Some(json) => match serde_json::from_str::<RoomState>(&json) {
+            Ok(state) => Ok(Some(state)),
+            Err(_) => Err(corrupt_store_error()),
+        },
+    }
+}
+
+/// Normalize `raw` and atomically claim it, storing `state_json`.
+/// The first claim wins; losers get `false`.
+async fn claim_custom_slug(
+    store: &Store,
+    raw: &str,
+    state_json: &str,
+) -> Result<String, ClaimFailed> {
+    let slug = normalize_custom_slug(raw).map_err(|_| ClaimFailed::Invalid)?;
+    let state_key = keys::room_state(&slug);
+    let claimed: i32 = store
+        .eval(
+            CLAIM_SCRIPT,
+            &[state_key.as_str(), keys::room_index()],
+            &[state_json, slug.as_str()],
+        )
+        .await
+        .map_err(ClaimFailed::Store)?;
+    if claimed == 1 {
+        Ok(slug)
+    } else {
+        Err(ClaimFailed::Taken)
+    }
+}
+
+enum ClaimFailed {
+    Invalid,
+    Taken,
+    Store(crate::storage::valkey::StoreError),
+}
+
+/// Remove the id from `room:index` and, when `owner` is a user, from that
+/// owner's `user:{uid}:rooms` set.
+async fn remove_from_index(
+    store: &Store,
+    room_id: &str,
+    owner: Option<&str>,
+) -> Result<(), crate::storage::valkey::StoreError> {
+    let index = keys::room_index();
+    let owner_key = owner.map(keys::user_rooms);
+    let key_refs: Vec<&str> = match &owner_key {
+        Some(key) => vec![index, key.as_str()],
+        None => vec![index],
+    };
+    store
+        .eval::<i64>(REMOVE_FROM_INDEX_SCRIPT, &key_refs, &[room_id])
+        .await
+        .map(|_| ())
+}
 
 /// Inputs for one [`RoomRegistry::register_room`] call: the room's slug,
 /// owner, permanence, and display name. `now_ms` stamps the fresh record
@@ -223,7 +318,7 @@ impl RoomRegistry for Store {
     ) -> Result<Option<RoomState>, Self::Error> {
         // Normalize exactly like the room-creation path: the stored record,
         // the state key, and the index all use the normalized slug.
-        let slug = match slugs::normalize_custom_slug(reg.slug) {
+        let slug = match normalize_custom_slug(reg.slug) {
             Ok(slug) => slug,
             Err(_) => return Ok(None),
         };
@@ -237,33 +332,18 @@ impl RoomRegistry for Store {
                 err.to_string(),
             )))
         })?;
-        match slugs::claim_custom_slug(self, &slug, &json).await {
-            Ok(slug) => match self.get_room_state(&slug).await {
+        match claim_custom_slug(self, &slug, &json).await {
+            Ok(slug) => match read_room_state(self, &slug).await {
                 Ok(state) => Ok(state.or(Some(fresh))),
-                Err(RoomStoreError::Store(err)) => Err(err),
-                Err(RoomStoreError::Json(_)) => Err(crate::storage::valkey::StoreError::from(
-                    redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
-                )),
+                Err(err) => Err(err),
             },
-            Err(SlugError::Taken | SlugError::Invalid | SlugError::RetriesExhausted) => Ok(None),
-            Err(SlugError::Store(err)) => Err(err),
-            Err(SlugError::Room(RoomStoreError::Store(err))) => Err(err),
-            Err(SlugError::Room(RoomStoreError::Json(_))) => {
-                Err(crate::storage::valkey::StoreError::from(
-                    redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
-                ))
-            }
+            Err(ClaimFailed::Taken | ClaimFailed::Invalid) => Ok(None),
+            Err(ClaimFailed::Store(err)) => Err(err),
         }
     }
 
     async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        match self.get_room_state(slug).await {
-            Ok(state) => Ok(state),
-            Err(RoomStoreError::Store(err)) => Err(err),
-            Err(RoomStoreError::Json(_)) => Err(crate::storage::valkey::StoreError::from(
-                redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
-            )),
-        }
+        read_room_state(self, slug).await
     }
 
     async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
@@ -273,11 +353,11 @@ impl RoomRegistry for Store {
     async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
         // Same index sets the delete flow frees, plus the state record.
         // Full deletion (presence, previews, media) stays in `delete`.
-        let owner = match DeleteStore::load_state(self, room_id).await? {
+        let owner = match read_room_state(self, room_id).await? {
             Some(state) if state.owner_kind == OwnerKind::User => Some(state.owner_id),
             _ => None,
         };
-        DeleteStore::remove_from_index(self, room_id, owner.as_deref()).await?;
+        remove_from_index(self, room_id, owner.as_deref()).await?;
         self.del(&keys::room_state(room_id)).await
     }
 
@@ -290,24 +370,18 @@ impl RoomRegistry for Store {
         // Normalize exactly like the room-creation path; the handler already
         // validated, so an invalid new slug reads back as taken (taken and
         // invalid both refuse the move) and an invalid old slug misses.
-        let old_slug = match slugs::normalize_custom_slug(old_slug) {
+        let old_slug = match normalize_custom_slug(old_slug) {
             Ok(slug) => slug,
             Err(_) => return Ok(RenameOutcome::NotFound),
         };
-        let new_slug = match slugs::normalize_custom_slug(new_slug) {
+        let new_slug = match normalize_custom_slug(new_slug) {
             Ok(slug) => slug,
             Err(_) => return Ok(RenameOutcome::Taken),
         };
         // Same-slug sets are a no-op (the settings form is pre-filled).
-        let old_state = match self.get_room_state(&old_slug).await {
-            Ok(Some(state)) => state,
-            Ok(None) => return Ok(RenameOutcome::NotFound),
-            Err(RoomStoreError::Store(err)) => return Err(err),
-            Err(RoomStoreError::Json(_)) => {
-                return Err(crate::storage::valkey::StoreError::from(
-                    redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
-                ));
-            }
+        let old_state = match read_room_state(self, &old_slug).await? {
+            Some(state) => state,
+            None => return Ok(RenameOutcome::NotFound),
         };
         if old_slug == new_slug {
             return Ok(RenameOutcome::Renamed(old_state.into()));
@@ -357,10 +431,7 @@ impl RoomRegistry for Store {
                 // Publish on the new channel so the ticker/cache pick the
                 // moved record up; best-effort, like `put_room_state`.
                 let _ = self
-                    .publish(
-                        &keys::room_state(&new_slug),
-                        &crate::realtime::store::state_publish_payload(&fresh),
-                    )
+                    .publish(&keys::room_state(&new_slug), &state_publish_payload(&fresh))
                     .await;
                 Ok(RenameOutcome::Renamed(fresh.into()))
             }
@@ -389,12 +460,6 @@ impl LiveRoomState for Store {
     type Error = crate::storage::valkey::StoreError;
 
     async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        match self.get_room_state(slug).await {
-            Ok(state) => Ok(state),
-            Err(RoomStoreError::Store(err)) => Err(err),
-            Err(RoomStoreError::Json(_)) => Err(crate::storage::valkey::StoreError::from(
-                redis::RedisError::from((redis::ErrorKind::Client, "corrupt room state")),
-            )),
-        }
+        read_room_state(self, slug).await
     }
 }

@@ -23,6 +23,8 @@ use tower_sessions::{
 
 use crate::storage::valkey::Store;
 
+pub use bakasync_domain::sessions::user_sessions_key;
+
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
 /// Session key in the login payload: the logged-in account uid.
@@ -60,25 +62,6 @@ fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
 /// exact format, only the sliding ~30-day expiry.)
 fn session_key(id: &Id) -> String {
     format!("session:{id}")
-}
-
-/// `user:{uid}:sessions` — SET of live session ids for one account
-/// (`PLAN.md` §4 sessions index; §2.10 revokes the user's other sessions
-/// on password change).
-///
-/// Written at login: [`ValkeySessionStore::create`] and
-/// [`ValkeySessionStore::save`] add the record's id whenever the record
-/// carries a uid (see [`SESSION_USER_KEY`]), and refresh the index TTL to
-/// [`USER_SESSIONS_TTL_SECS`] on the same Lua step. Pruned on
-/// [`ValkeySessionStore::delete`] (the record is loaded, its uid parsed,
-/// and its membership dropped in the same step) and by revocation, which
-/// `DEL`s every member except the current session and `SREM`s it from the
-/// set. Stale members (a record that expired via TTL without an explicit
-/// delete) are harmless: revocation `DEL`s a no-op key and still `SREM`s
-/// the member, so the set is self-cleaning.
-#[must_use]
-pub fn user_sessions_key(uid: &str) -> String {
-    format!("user:{uid}:sessions")
 }
 
 /// Typed view of the session-record data for the owner index: only a
