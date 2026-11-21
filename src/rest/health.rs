@@ -29,7 +29,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 
 use crate::media::ytdlp::{YtDlp, YtDlpMetrics};
 use crate::ratelimit::RateLimitMetrics;
@@ -166,15 +167,79 @@ impl std::fmt::Debug for HealthState {
 /// `YtDlpMetrics` with camelCase keys for the health body. (The metrics
 /// struct itself keeps snake_case; the rename lives here so the T16-owned
 /// module is untouched.)
-fn metrics_body(metrics: YtDlpMetrics) -> Value {
-    json!({
-        "videoFetched": metrics.video_fetched,
-        "videoFetchFailed": metrics.video_fetch_failed,
-        "formatsSelected": metrics.formats_selected,
-        "postprocessStarted": metrics.postprocess_started,
-        "postprocessCompleted": metrics.postprocess_completed,
-        "postprocessFailed": metrics.postprocess_failed,
-    })
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtDlpMetricsBody {
+    /// `VideoFetched` events seen since process start.
+    pub video_fetched: u64,
+    /// `VideoFetchFailed` events seen since process start.
+    pub video_fetch_failed: u64,
+    /// `FormatSelected` events seen since process start.
+    pub formats_selected: u64,
+    /// `PostProcessStarted` events seen since process start.
+    pub postprocess_started: u64,
+    /// `PostProcessCompleted` events seen since process start.
+    pub postprocess_completed: u64,
+    /// `PostProcessFailed` events seen since process start.
+    pub postprocess_failed: u64,
+}
+
+/// The `ytDlp` block of the health body: hook counters plus the crate
+/// statistics snapshot (`null` when no yt-dlp handle is attached).
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HealthYtDlp {
+    /// Hook-counter snapshot with camelCase keys.
+    pub metrics: YtDlpMetricsBody,
+    /// Crate statistics snapshot, or `null` with no handle attached.
+    pub statistics: Value,
+}
+
+/// `GET /api/health` response body.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HealthResponse {
+    /// `true` when the process is up and Valkey answers `PING`.
+    pub ok: bool,
+    /// `"up"` or `"down"`.
+    pub valkey: String,
+    /// Whether the server is draining.
+    pub draining: bool,
+    /// yt-dlp hook counters and statistics snapshot.
+    #[serde(rename = "ytDlp")]
+    pub ytdlp: HealthYtDlp,
+    /// Per-limit 429 rejection counters.
+    #[serde(rename = "rateLimit")]
+    pub rate_limit: Value,
+}
+
+/// `GET /api/ready` response body.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ReadyResponse {
+    /// `true` when ready to serve traffic.
+    pub ok: bool,
+    /// `true` when ready to serve traffic (same as `ok`).
+    pub ready: bool,
+    /// Whether the server is draining.
+    pub draining: bool,
+    /// `"up"` or `"down"`.
+    pub valkey: String,
+}
+
+/// `YtDlpMetrics` with camelCase keys for the health body. (The metrics
+/// struct itself keeps snake_case; the rename lives here so the T16-owned
+/// module is untouched.)
+fn metrics_body(metrics: YtDlpMetrics) -> YtDlpMetricsBody {
+    YtDlpMetricsBody {
+        video_fetched: metrics.video_fetched,
+        video_fetch_failed: metrics.video_fetch_failed,
+        formats_selected: metrics.formats_selected,
+        postprocess_started: metrics.postprocess_started,
+        postprocess_completed: metrics.postprocess_completed,
+        postprocess_failed: metrics.postprocess_failed,
+    }
 }
 
 /// Liveness probe.
@@ -184,20 +249,24 @@ fn metrics_body(metrics: YtDlpMetrics) -> Value {
 /// @tag Health
 /// @scope http
 /// @security none
-/// @return 200: { type: object } "Process is up and Valkey answers PING"
-/// @return 503: { type: object } "Valkey is down; body still carries the metrics"
-pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Value>) {
+/// @return 200: $HealthResponse "Process is up and Valkey answers PING"
+/// @return 503: $HealthResponse "Valkey is down; body still carries the metrics"
+pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<HealthResponse>) {
     let up = state.valkey_up().await;
-    let body = json!({
-        "ok": up,
-        "valkey": if up { "up" } else { "down" },
-        "draining": state.draining(),
-        "ytDlp": {
-            "metrics": metrics_body(state.metrics()),
-            "statistics": state.statistics().await,
+    let body = HealthResponse {
+        ok: up,
+        valkey: if up {
+            "up".to_owned()
+        } else {
+            "down".to_owned()
         },
-        "rateLimit": state.rate_limit(),
-    });
+        draining: state.draining(),
+        ytdlp: HealthYtDlp {
+            metrics: metrics_body(state.metrics()),
+            statistics: state.statistics().await,
+        },
+        rate_limit: state.rate_limit(),
+    };
     let status = if up {
         StatusCode::OK
     } else {
@@ -213,18 +282,22 @@ pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Value
 /// @tag Health
 /// @scope http
 /// @security none
-/// @return 200: { type: object } "Ready to serve traffic"
-/// @return 503: { type: object } "Draining or Valkey is down"
-pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<Value>) {
+/// @return 200: $ReadyResponse "Ready to serve traffic"
+/// @return 503: $ReadyResponse "Draining or Valkey is down"
+pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<ReadyResponse>) {
     let draining = state.draining();
     let up = state.valkey_up().await;
     let ready = !draining && up;
-    let body = json!({
-        "ok": ready,
-        "ready": ready,
-        "draining": draining,
-        "valkey": if up { "up" } else { "down" },
-    });
+    let body = ReadyResponse {
+        ok: ready,
+        ready,
+        draining,
+        valkey: if up {
+            "up".to_owned()
+        } else {
+            "down".to_owned()
+        },
+    };
     let status = if ready {
         StatusCode::OK
     } else {

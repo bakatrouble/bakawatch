@@ -22,7 +22,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, patch},
 };
-use serde_json::json;
 use tower_sessions::{Session, SessionStore};
 
 use super::admin_store::{AdminBackend, audit_entry, revoke_all_sessions};
@@ -143,7 +142,7 @@ where
             Err(response) => return *response,
         }
     }
-    (StatusCode::OK, Json(json!(out))).into_response()
+    (StatusCode::OK, Json(out)).into_response()
 }
 
 /// Set a user's site role and/or disabled flag.
@@ -267,7 +266,7 @@ where
         Ok(row) => row,
         Err(response) => return *response,
     };
-    (StatusCode::OK, Json(json!(row))).into_response()
+    (StatusCode::OK, Json(row)).into_response()
 }
 
 /// Routes for the two admin endpoints. The caller wraps the merged app in

@@ -20,7 +20,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::config::ServeConfig;
 use crate::http_problem::problem_response;
@@ -228,7 +228,7 @@ where
                 stream_count: media.streams.len(),
                 message: success_message(media.playback_mode, native, media.is_live),
             };
-            (StatusCode::OK, Json(json!(body))).into_response()
+            (StatusCode::OK, Json(body)).into_response()
         }
         Err(failure) => {
             let body = CheckFailure {
@@ -238,7 +238,7 @@ where
                 failure_reason: failure_code(&failure),
                 message: failure_message(&failure),
             };
-            (StatusCode::OK, Json(json!(body))).into_response()
+            (StatusCode::OK, Json(body)).into_response()
         }
     }
 }

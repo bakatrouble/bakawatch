@@ -18,7 +18,8 @@ use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::Value;
 
 /// Per-IP proxy limit (`GET/HEAD /api/media/proxy/[token]`, 240/min).
 pub const PROXY_IP: &str = "proxy_ip";
@@ -43,6 +44,38 @@ struct Counters {
 #[derive(Debug, Clone, Default)]
 pub struct RateLimitMetrics {
     counters: Arc<Counters>,
+}
+
+/// Rejection count for one limit name: `{rejected: n}`.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LimitRejections {
+    /// 429s counted for the limit.
+    pub rejected: u64,
+}
+
+/// Per-limit rejection counts under `rateLimit.limits`, keyed by limit
+/// name. All four names are always present so the shape is stable.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RateLimitLimits {
+    /// `GET/HEAD /api/media/proxy/[token]` per-IP rejections.
+    pub proxy_ip: LimitRejections,
+    /// `GET/HEAD /api/media/proxy/[token]` per-token rejections.
+    pub proxy_token: LimitRejections,
+    /// `POST /api/media/check` rejections.
+    pub media_check: LimitRejections,
+    /// Playlist-preview rejections (no route wires it yet).
+    pub playlist_preview: LimitRejections,
+}
+
+/// `rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All four
+/// names are always present so the shape is stable.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RateLimitSnapshot {
+    /// Per-limit rejection counts.
+    pub limits: RateLimitLimits,
 }
 
 impl RateLimitMetrics {
@@ -79,15 +112,23 @@ impl RateLimitMetrics {
     /// `rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All
     /// four names are always present so the shape is stable.
     pub fn snapshot(&self) -> Value {
-        let rejected = |name| self.rejected(name);
-        json!({
-            "limits": {
-                PROXY_IP: { "rejected": rejected(PROXY_IP) },
-                PROXY_TOKEN: { "rejected": rejected(PROXY_TOKEN) },
-                MEDIA_CHECK: { "rejected": rejected(MEDIA_CHECK) },
-                PLAYLIST_PREVIEW: { "rejected": rejected(PLAYLIST_PREVIEW) },
+        let snapshot = RateLimitSnapshot {
+            limits: RateLimitLimits {
+                proxy_ip: LimitRejections {
+                    rejected: self.rejected(PROXY_IP),
+                },
+                proxy_token: LimitRejections {
+                    rejected: self.rejected(PROXY_TOKEN),
+                },
+                media_check: LimitRejections {
+                    rejected: self.rejected(MEDIA_CHECK),
+                },
+                playlist_preview: LimitRejections {
+                    rejected: self.rejected(PLAYLIST_PREVIEW),
+                },
             },
-        })
+        };
+        serde_json::to_value(snapshot).expect("rate-limit snapshot serializes")
     }
 }
 
@@ -136,6 +177,7 @@ mod tests {
     use axum::body::Body;
     use axum::extract::ConnectInfo;
     use http::Request as HttpRequest;
+    use serde_json::json;
     use tower::ServiceExt as _;
 
     use super::*;
