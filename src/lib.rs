@@ -1,7 +1,13 @@
 //! bakasync library root.
 //!
-//! Modules are declared here so integration tests can exercise the real
-//! router; the binary (`main.rs`) builds on top of this crate.
+//! Kept for the integration tests in `tests/`: they exercise the real code
+//! through these `bakasync::*` paths. The binary (`main.rs`) imports the
+//! split-out crates (`bakasync-api`, `bakasync-store`, `bakasync-ws`,
+//! `bakasync-media`) directly for config, telemetry, API, auth, storage,
+//! realtime, media, and rate limits; the binary-owned `cli`, `error`, and
+//! `web` modules live here so both the binary (`bakasync::cli`,
+//! `bakasync::web`) and the tests (`bakasync::cli::admin`, ...) keep
+//! working paths.
 
 // See `Cargo.toml [lints]`: test code may unwrap/expect freely (unit tests
 // run under `cfg(test)`), while production builds deny panicking helpers.
@@ -25,7 +31,6 @@ pub mod media;
 pub mod ratelimit;
 pub mod realtime;
 pub mod storage;
-pub mod telemetry;
 pub mod web;
 
 #[cfg(test)]

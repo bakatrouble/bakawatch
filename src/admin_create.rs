@@ -5,9 +5,9 @@
 //! success, 1 config or store error, 2 usage error. Prints one result line;
 //! the password never appears in output.
 
-use bakasync::auth::local::validate_username;
 use bakasync::cli::admin::{AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin};
-use bakasync::config::ServeConfig;
+use bakasync_api::auth::local::validate_username;
+use bakasync_api::config::ServeConfig;
 
 /// `admin create`: promote an existing account to site admin, or create
 /// one. Exit 0 on success, 1 on config/store errors, 2 on usage errors.
@@ -30,7 +30,7 @@ pub async fn run_admin_create(username: String, serve: ServeConfig) {
             std::process::exit(1);
         });
     // `Store::connect` re-checks the scheme; a bad URL is a config error.
-    let store = match bakasync::storage::valkey::Store::connect_with_timeout(
+    let store = match bakasync_store::valkey::Store::connect_with_timeout(
         url,
         std::time::Duration::from_millis(serve.valkey_op_timeout_ms),
     )
@@ -45,7 +45,7 @@ pub async fn run_admin_create(username: String, serve: ServeConfig) {
     // Accounts live in the SQL metadata backend (SYNC-163 SQLite,
     // SYNC-165 Postgres); the CLI writes the same metadata backend the
     // server reads.
-    let meta = bakasync::storage::sql::SqlStore::connect(&serve.database_url_resolved(), store)
+    let meta = bakasync_store::sql::SqlStore::connect(&serve.database_url_resolved(), store)
         .await
         .unwrap_or_else(|err| {
             eprintln!("admin create: metadata database unavailable: {err}");
