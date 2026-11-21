@@ -12,8 +12,8 @@
 use serde_json::Value;
 
 use super::super::state::{Role, RoomState};
-use crate::ws_schema::s2c::{PresenceEntry, RoomStateMessage, snapshot_payload};
-use crate::ws_schema::s2c_notices::{
+use crate::ws::schema::s2c::{PresenceEntry, RoomStateMessage, snapshot_payload};
+use crate::ws::schema::s2c_notices::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
     SessionCapabilitiesMessage, SessionCapabilitiesPayload,
 };

@@ -30,7 +30,7 @@ use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::storage::valkey::Store;
-use crate::ws_schema::c2s_playlist::PlaylistCommand;
+use crate::ws::schema::c2s_playlist::PlaylistCommand;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]

@@ -20,7 +20,7 @@ use bakasync::media::local::{
     relay::{PendingChunks, ProviderTable},
     viewer::{ViewerStore as _, issue_viewer_capability},
 };
-use bakasync::routes::local_range::{self, LocalRangeState, LocalViewerExtractor};
+use bakasync::rest::local_range::{self, LocalRangeState, LocalViewerExtractor};
 use bakasync::ws::Fanout;
 
 const ROOM: &str = "room-1";

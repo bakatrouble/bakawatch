@@ -34,8 +34,8 @@ use super::playlist_preview::{PreviewRecord, canonical_video_url};
 use super::state::RoomState;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::DnsLookup;
-use crate::ws_schema::c2s_playlist_ingest::PlaylistImportMessage;
-use crate::ws_schema::s2c_media::{AddedItemView, EntryIssueView, ImportResultMessage};
+use crate::ws::schema::c2s_playlist_ingest::PlaylistImportMessage;
+use crate::ws::schema::s2c_media::{AddedItemView, EntryIssueView, ImportResultMessage};
 
 /// C2S message type handled here (§2.3).
 pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";

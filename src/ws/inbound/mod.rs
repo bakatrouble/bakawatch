@@ -129,7 +129,7 @@ impl InboundEnvelope {
     }
 
     /// The flat wire object: the message type, the envelope meta, and the
-    /// inline fields side by side. Handlers decode their `ws_schema` struct
+    /// inline fields side by side. Handlers decode their `ws::schema` struct
     /// from this value so a shape violation nacks `invalid_payload` exactly
     /// where the old field reads did.
     #[must_use]
@@ -153,7 +153,7 @@ impl InboundEnvelope {
 }
 
 /// Decode the flat envelope ([`InboundEnvelope::wire_value`]) through the
-/// message's `ws_schema` struct. `Err` is the wire-shaped decode failure;
+/// message's `ws::schema` struct. `Err` is the wire-shaped decode failure;
 /// every handler maps it to the existing `invalid_payload` path.
 pub(crate) fn decode_envelope<T>(envelope: &InboundEnvelope) -> Result<T, serde_json::Error>
 where

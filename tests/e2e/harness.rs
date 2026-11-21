@@ -17,10 +17,10 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
-use bakasync::auth::routes::{AuthState, router as auth_router};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
 use bakasync::config::Cli;
-use bakasync::routes::rooms::{RoomsState, router as rooms_router};
+use bakasync::rest::auth::{AuthState, router as auth_router};
+use bakasync::rest::rooms::{RoomsState, router as rooms_router};
 use bakasync::storage::valkey::{Store, keys};
 use bakasync::ws::{RoomBackend, WsState};
 

@@ -11,10 +11,10 @@ use serde::{Deserialize, Serialize};
 
 use super::playback::MAX_POSITION_MS;
 use super::state::{Role, RoomState};
-use crate::ws_schema::c2s_media::{
+use crate::ws::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
-use crate::ws_schema::s2c::PresenceEntry;
+use crate::ws::schema::s2c::PresenceEntry;
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
 pub const MAX_VIEWER_PREFERENCES: usize = 50;

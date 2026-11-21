@@ -14,8 +14,9 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 mod support;
 
 use bakasync::auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
-use bakasync::auth::oidc_routes::{CallbackQuery, OidcState, callback, login, router};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, test_session};
+use bakasync::rest::oidc_routes::{OidcState, callback, login, router};
+use bakasync::rest::schema::oidc_routes::CallbackQuery;
 use support::kevy_store::KevyStore;
 
 use axum::http::header;

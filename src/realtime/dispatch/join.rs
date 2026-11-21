@@ -14,8 +14,8 @@ use serde_json::Value;
 
 use super::super::admission::{Caller, RejectReason};
 use super::super::state::{Role, RoomState};
-use crate::ws_schema::s2c::{RoomControlMessage, RoomControlPayload, RoomStructurePayload};
-use crate::ws_schema::s2c_notices::{
+use crate::ws::schema::s2c::{RoomControlMessage, RoomControlPayload, RoomStructurePayload};
+use crate::ws::schema::s2c_notices::{
     RoomJoinRejectedMessage, RoomJoinRejectedPayload, SessionCapabilitiesMessage,
     SessionCapabilitiesPayload,
 };
@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn typed_join_decoding_rejects_bad_envelopes() {
-        use crate::ws_schema::c2s_room::RoomJoinMessage;
+        use crate::ws::schema::c2s_room::RoomJoinMessage;
         // A full valid envelope decodes through the struct.
         let valid: RoomJoinMessage = serde_json::from_value(json!({
             "type": "room:join",

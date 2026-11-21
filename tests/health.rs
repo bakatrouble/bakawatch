@@ -4,8 +4,8 @@ use tower::ServiceExt;
 
 use bakasync::media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
 use bakasync::ratelimit::RateLimitMetrics;
-use bakasync::routes::HealthState;
-use bakasync::routes::health::router;
+use bakasync::rest::HealthState;
+use bakasync::rest::health::router;
 
 fn fake_metrics() -> YtDlpMetrics {
     YtDlpMetrics {

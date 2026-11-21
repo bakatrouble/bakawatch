@@ -36,7 +36,7 @@ fn op_message_types_round_trip() {
 
 const NOW: i64 = 1_700_000_000_000;
 
-/// Decode the flat envelope through the playlist `ws_schema` structs, then
+/// Decode the flat envelope through the playlist `ws::schema` structs, then
 /// run the pure op — the same path the transport handler takes.
 #[allow(clippy::too_many_arguments)]
 fn run_cmd(
@@ -50,7 +50,7 @@ fn run_cmd(
         "type".to_owned(),
         serde_json::Value::String(msg_type.to_owned()),
     );
-    let cmd = crate::ws_schema::decode_playlist_command(msg_type, &envelope)
+    let cmd = crate::ws::schema::decode_playlist_command(msg_type, &envelope)
         .map_err(|_| PlaylistCmdError::BadPayload)?;
     super::playlist_live::apply_sync_op(
         state,

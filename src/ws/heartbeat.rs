@@ -11,7 +11,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::ws_schema::s2c_notices::{SessionClockMessage, SessionClockPayload};
+use crate::ws::schema::s2c_notices::{SessionClockMessage, SessionClockPayload};
 
 /// Default interval between server pings.
 pub const PING_INTERVAL: Duration = Duration::from_secs(20);

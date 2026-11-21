@@ -34,7 +34,7 @@ use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpError};
 use crate::storage::valkey::Store;
 use crate::storage::valkey::keys;
-use crate::ws_schema::s2c_media::{PreviewEntryView, PreviewResultMessage};
+use crate::ws::schema::s2c_media::{PreviewEntryView, PreviewResultMessage};
 
 /// C2S message type handled here (§2.3).
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";

@@ -2,7 +2,7 @@
 //! (`PLAN.md` §2.2, §2.8, §2.10).
 //!
 //! Single home for the session → account-`Caller` mapping. `GET /api/me`
-//! (`routes::me`), the HTTP room-creation path (T07), and the WS `room:join`
+//! (`rest::me`), the HTTP room-creation path (T07), and the WS `room:join`
 //! path (T09 follow-up) all resolve the logged-in side through
 //! [`session_caller`]; nothing here changes their behavior. The anonymous
 //! [`Caller::Anonymous`](crate::realtime::admission::Caller::Anonymous) half
@@ -98,7 +98,7 @@ mod tests {
 
     use super::*;
     use crate::auth::accounts::{AccountStore, RegisterOutcome, register_account};
-    use crate::routes::admin_store::AdminBackend;
+    use crate::rest::admin_store::AdminBackend;
 
     use crate::auth::sessions::{login_session, test_session};
 

@@ -95,7 +95,7 @@ fn publish_rejects_bad_bounds() {
     // A missing parent never reaches the bound checks: the struct decode
     // rejects the shape, and the transport nacks `invalid_payload` either
     // way (the old `bad_parent` code was also mapped to `invalid_payload`).
-    let missing: Result<bakasync::ws_schema::AbrPublishMessage, _> =
+    let missing: Result<bakasync::ws::schema::AbrPublishMessage, _> =
         serde_json::from_value(no_parent);
     assert!(missing.is_err(), "missing parent is a shape violation");
 }

@@ -27,9 +27,9 @@ use crate::config::{ServeConfig, serve::otlp_signal_url};
 
 pub use redact::redact;
 
-/// Same-origin browser proxy paths (see `routes::otlp`).
+/// Same-origin browser proxy paths (see `crate::rest::otlp`).
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
-/// Same-origin browser proxy paths (see `routes::otlp`).
+/// Same-origin browser proxy paths (see `crate::rest::otlp`).
 pub const OTLP_LOGS_PATH: &str = "/api/otlp/v1/logs";
 /// Browser OTLP POST bodies above this are rejected with 413.
 pub const OTLP_BODY_LIMIT_BYTES: usize = 256 * 1024;

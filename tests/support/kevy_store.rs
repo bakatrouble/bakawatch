@@ -6,7 +6,7 @@
 //! Shared via `#[path]` (unit tests add `extern crate self as bakasync`);
 //! `kevy` is dev-only so the release library never contains this file.
 use async_trait::async_trait;
-use bakasync::auth::account_routes::{PasswordStore, TRACK_SESSION_SCRIPT};
+use bakasync::auth::accounts::PasswordStore;
 use bakasync::auth::accounts::{
     AccountStore, CLAIM_ACCOUNT_SCRIPT, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER,
     StoredAccount, find_account_by_name, register_account,
@@ -29,7 +29,8 @@ use bakasync::realtime::delete_store::{DeleteStore, SWEEP_MEDIA_SCRIPT, SWEEP_PR
 use bakasync::realtime::identity::verify_secret;
 use bakasync::realtime::playlist_preview::{PreviewStore, SAVE_PREVIEW_SCRIPT};
 use bakasync::realtime::state::{OwnerKind, RoomState};
-use bakasync::routes::admin_store::AdminBackend;
+use bakasync::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync::rest::admin_store::AdminBackend;
 use bakasync::storage::valkey::{INCR_WITH_TTL_SCRIPT, YTDLP_NEG_TTL_SECS, keys};
 use kevy::{Argv, KevyCommands, KeyspaceStore as KevyKeyspace};
 use redis::{FromRedisValue, Value};

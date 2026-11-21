@@ -21,8 +21,8 @@
 //! [`AccountStore`]: crate::auth::accounts::AccountStore
 //! [`OidcStore`]: crate::auth::oidc_identity::OidcStore
 //! [`OidcLinkStore`]: crate::auth::oidc_link::OidcLinkStore
-//! [`PasswordStore`]: crate::auth::account_routes::PasswordStore
-//! [`AdminBackend`]: crate::routes::admin_store::AdminBackend
+//! [`PasswordStore`]: crate::auth::accounts::PasswordStore
+//! [`AdminBackend`]: crate::rest::admin_store::AdminBackend
 //! [`AdminStore`]: crate::cli::admin::AdminStore
 
 mod accounts;

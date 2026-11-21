@@ -22,7 +22,7 @@ use crate::realtime::presence::{
 };
 use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
-use crate::ws_schema::c2s_media::{
+use crate::ws::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 
@@ -62,7 +62,7 @@ pub(super) async fn handle_participant_update(
     };
     let actor = actor(sock);
     let now = now_ms();
-    // Decode through the `ws_schema` struct after the room lookup so
+    // Decode through the `ws::schema` struct after the room lookup so
     // `room_not_found` keeps its old precedence over `invalid_payload`.
     let broadcast = |room_state: &crate::realtime::state::RoomState| {
         state.fanout().publish(FanoutEvent::room(

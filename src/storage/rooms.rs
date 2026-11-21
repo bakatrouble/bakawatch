@@ -4,7 +4,7 @@
 //! The Valkey implementation wraps the existing room helpers: the slug
 //! claim in [`slugs`](crate::realtime::slugs), the room-state reads in
 //! [`store`](crate::realtime::store), and the index listings in
-//! [`AdminBackend`](crate::routes::admin_store::AdminBackend). The sweep
+//! [`AdminBackend`](crate::rest::admin_store::AdminBackend). The sweep
 //! lookup is backed by the existing room index and state for now (a SQL
 //! backend will serve it from a query later). No Lua script is moved or
 //! rewritten here.
@@ -13,7 +13,7 @@ use crate::realtime::delete_store::DeleteStore;
 use crate::realtime::slugs::{self, SlugError};
 use crate::realtime::state::{OwnerKind, RoomState, create_room_state};
 use crate::realtime::store::RoomStoreError;
-use crate::routes::admin_store::AdminBackend;
+use crate::rest::admin_store::AdminBackend;
 use crate::storage::valkey::{Store, keys};
 
 /// Inputs for one [`RoomRegistry::register_room`] call: the room's slug,

@@ -10,7 +10,7 @@ use crate::media::url_safety::AllowList;
 use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
 use crate::realtime::playlist_cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::realtime::{OwnerKind, create_room_state};
-use crate::ws_schema::{PlaylistCommand, decode_playlist_command};
+use crate::ws::schema::{PlaylistCommand, decode_playlist_command};
 
 struct PublicDns;
 
@@ -129,7 +129,7 @@ fn failed_resolve_sets_error_and_keeps_row() {
 /// transport maps the failure to `invalid_payload`, like the old reads).
 #[test]
 fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
-    use crate::ws_schema::decode_playlist_command;
+    use crate::ws::schema::decode_playlist_command;
     fn envelope(msg_type: &str, fields: serde_json::Value) -> serde_json::Value {
         let mut envelope = fields;
         envelope.as_object_mut().expect("fields object").insert(

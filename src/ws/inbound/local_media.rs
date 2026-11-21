@@ -53,7 +53,8 @@ pub(super) async fn handle_local_chunk(
     }
     // Decode through the C2S struct: a shape violation nacks
     // `invalid_payload`, like the old field reads did.
-    let msg: crate::ws_schema::c2s_media::LocalMediaChunkMessage = match decode_envelope(envelope) {
+    let msg: crate::ws::schema::c2s_media::LocalMediaChunkMessage = match decode_envelope(envelope)
+    {
         Ok(msg) => msg,
         Err(_) => {
             return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -101,7 +102,8 @@ pub(super) async fn handle_local_ready(
     }
     // Decode through the C2S struct: a shape violation nacks
     // `invalid_payload`, like the old field reads did.
-    let msg: crate::ws_schema::c2s_media::LocalMediaReadyMessage = match decode_envelope(envelope) {
+    let msg: crate::ws::schema::c2s_media::LocalMediaReadyMessage = match decode_envelope(envelope)
+    {
         Ok(msg) => msg,
         Err(_) => {
             return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -221,7 +223,7 @@ pub(super) async fn handle_abr_publish(
     }
     // Decode through the C2S struct, then validate the rendition bounds.
     // A shape or bound violation nacks `invalid_payload` like before.
-    let msg: crate::ws_schema::c2s_media::AbrPublishMessage = match decode_envelope(envelope) {
+    let msg: crate::ws::schema::c2s_media::AbrPublishMessage = match decode_envelope(envelope) {
         Ok(msg) => msg,
         Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
     };
@@ -338,7 +340,7 @@ pub(super) async fn handle_viewer_remint(
     sock: &mut SocketState,
     envelope: &InboundEnvelope,
 ) -> bool {
-    let _: crate::ws_schema::c2s_media::ViewerRemintMessage = match decode_envelope(envelope) {
+    let _: crate::ws::schema::c2s_media::ViewerRemintMessage = match decode_envelope(envelope) {
         Ok(msg) => msg,
         Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
     };

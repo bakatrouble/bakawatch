@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::actionlog::append_with_limit;
 use super::playback_decode::PlaybackCommand;
 use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
-use crate::ws_schema::s2c::{RoomControlMessage, RoomControlPayload, RoomPlaybackPayload};
+use crate::ws::schema::s2c::{RoomControlMessage, RoomControlPayload, RoomPlaybackPayload};
 
 /// Position cap (ms): one day, as in the old zod bounds. Larger is rejected.
 pub const MAX_POSITION_MS: f64 = 86_400_000.0;

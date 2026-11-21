@@ -38,7 +38,7 @@ pub use snapshot::build_snapshot_value;
 
 use serde_json::Value;
 
-use crate::ws_schema::s2c::{PresenceBatchBody, PresenceBatchMessage, PresenceEntry};
+use crate::ws::schema::s2c::{PresenceBatchBody, PresenceBatchMessage, PresenceEntry};
 
 /// `presence:batch` cadence in millis (§2.3: ~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
-        use crate::ws_schema::s2c::PresenceEntry;
+        use crate::ws::schema::s2c::PresenceEntry;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),
             role: "guest".to_owned(),

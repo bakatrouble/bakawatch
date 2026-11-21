@@ -1,6 +1,6 @@
 //! Typed C2S playback command decode (`PLAN.md` §2.3, T11).
 //!
-//! [`decode_command`] validates the flat envelope through the `ws_schema`
+//! [`decode_command`] validates the flat envelope through the `ws::schema`
 //! structs (shape via serde, ranges below); [`apply_command`] in
 //! [`super::playback`] mutates. `Err` means nack `invalid_payload`.
 
@@ -9,12 +9,12 @@ use serde_json::Value;
 use super::playback::{
     MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
 };
-use crate::ws_schema::c2s_playback::{
+use crate::ws::schema::c2s_playback::{
     PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage, PlaybackPauseMessage,
     PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
 };
 
-/// One decoded C2S playback command: the `ws_schema` struct for the wire
+/// One decoded C2S playback command: the `ws::schema` struct for the wire
 /// message, validated for shape by serde and for ranges below.
 #[derive(Clone, Debug)]
 pub enum PlaybackCommand {

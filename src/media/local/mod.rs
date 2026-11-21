@@ -2,7 +2,7 @@
 //!
 //! The provider browser holds the `File`; the server never sees uploads
 //! (`POST /api/media/local` stays 410). Viewers fetch byte ranges through
-//! `GET/HEAD /api/media/local/{id}?vt=&uid=` ([`crate::routes::local_range`]),
+//! `GET/HEAD /api/media/local/{id}?vt=&uid=` ([`crate::rest::local_range`]),
 //! which validates a viewer capability ([`viewer`]), parses the `Range`
 //! header ([`range`]), serves 256 KiB blocks from the block cache
 //! ([`blocks`]), and reads missing blocks from the provider over the WS

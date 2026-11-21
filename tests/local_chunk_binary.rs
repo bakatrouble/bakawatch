@@ -10,7 +10,7 @@ use bakasync::media::local::relay::{
     ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame, parse_chunk_payload,
 };
 use bakasync::ws::Fanout;
-use bakasync::ws_schema::LocalMediaChunkMessage;
+use bakasync::ws::schema::LocalMediaChunkMessage;
 use base64::Engine as _;
 
 /// Decode the flat JSON envelope through the C2S struct, then parse — the

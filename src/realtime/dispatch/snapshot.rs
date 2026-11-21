@@ -10,7 +10,7 @@
 use serde_json::Value;
 
 use super::super::state::RoomState;
-use crate::ws_schema::s2c::{RoomSnapshotMessage, snapshot_payload};
+use crate::ws::schema::s2c::{RoomSnapshotMessage, snapshot_payload};
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///

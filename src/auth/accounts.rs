@@ -116,6 +116,35 @@ pub trait AccountStore: Sync {
     ) -> impl std::future::Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
 }
 
+/// Account password writes plus the per-user session index. Implemented for
+/// [`Store`] (Valkey); tests use the in-process test backend. Lives here
+/// (not in [`crate::rest`]) because the storage layer implements it.
+pub trait PasswordStore: AccountStore {
+    /// Overwrite the `password_hash` field of `user:{uid}`.
+    fn set_password_hash(
+        &self,
+        uid: &str,
+        hash: &str,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+    /// Record `sid` as live for `uid` (`user:{uid}:sessions` SET).
+    fn track_session(
+        &self,
+        uid: &str,
+        sid: &str,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+    /// Live session ids tracked for `uid`.
+    fn live_session_ids(
+        &self,
+        uid: &str,
+    ) -> impl std::future::Future<Output = Result<Vec<String>, Self::Error>> + Send;
+    /// Drop `sid` from `uid`'s index; no-op when absent.
+    fn forget_session(
+        &self,
+        uid: &str,
+        sid: &str,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+}
+
 impl AccountStore for Store {
     type Error = crate::storage::valkey::StoreError;
 

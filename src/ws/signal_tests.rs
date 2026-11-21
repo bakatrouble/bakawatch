@@ -4,7 +4,7 @@ use super::*;
 use crate::realtime::dispatch::join::SessionKind;
 use crate::realtime::gate;
 use crate::realtime::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
-use crate::ws_schema::c2s_signal::LocalMediaSignalMessage;
+use crate::ws::schema::c2s_signal::LocalMediaSignalMessage;
 
 fn offer_envelope() -> Value {
     json!({
@@ -105,7 +105,7 @@ fn event_echoes_sender_and_strips_unknown_fields() {
 
 #[test]
 fn legacy_name_decodes_the_same_fields() {
-    use crate::ws_schema::c2s_signal::WebrtcSignalLegacyMessage;
+    use crate::ws::schema::c2s_signal::WebrtcSignalLegacyMessage;
     let mut envelope = offer_envelope();
     envelope.as_object_mut().expect("object").insert(
         "type".to_owned(),

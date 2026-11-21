@@ -362,7 +362,7 @@ mod tests {
     #[ignore = "needs live Valkey"]
     #[tokio::test]
     async fn live_valkey_revoke_sessions_fast() {
-        use crate::routes::admin_store::AdminBackend;
+        use crate::rest::admin_store::AdminBackend;
 
         let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
         let store = Store::connect(&url).await.expect("connect to Valkey");

@@ -10,8 +10,8 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakasync::auth::accounts::{RegisterOutcome, register_account};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::routes::admin_store::AdminBackend;
-use bakasync::routes::me::{MeConfig, MeState, router};
+use bakasync::rest::admin_store::AdminBackend;
+use bakasync::rest::me::{MeConfig, MeState, router};
 use bakasync::storage::AccountRepo;
 
 mod support;

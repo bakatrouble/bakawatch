@@ -11,7 +11,7 @@ use crate::realtime::dispatch::s2c::room_deleted_event;
 use crate::realtime::dispatch::{parse_join_payload, resolve_caller};
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::state::{Role, now_ms};
-use crate::ws_schema::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
+use crate::ws::schema::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 
 /// Run `room:delete` from the owner only (T25): confirm check, store
 /// deletion, `room:deleted` fan-out to every socket in the room (the

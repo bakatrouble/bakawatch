@@ -27,8 +27,8 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use crate::ws::SocketId;
-use crate::ws_schema::c2s_media::LocalMediaChunkMessage;
-use crate::ws_schema::s2c_media::LocalMediaReadMessage;
+use crate::ws::schema::c2s_media::LocalMediaChunkMessage;
+use crate::ws::schema::s2c_media::LocalMediaReadMessage;
 
 /// Result delivered to one parked provider read.
 pub type ChunkResult = Result<Vec<u8>, ChunkError>;

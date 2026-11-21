@@ -33,7 +33,7 @@ use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::slugs::normalize_custom_slug;
 use crate::realtime::state::{OwnerKind, Role, RoomState};
 use crate::storage::{RenameOutcome, RoomRegistry};
-use crate::ws_schema::c2s_room::RoomSlugSetMessage;
+use crate::ws::schema::c2s_room::RoomSlugSetMessage;
 
 /// `room:error` code when the new slug is already claimed.
 const SLUG_TAKEN_CODE: &str = "slug_taken";

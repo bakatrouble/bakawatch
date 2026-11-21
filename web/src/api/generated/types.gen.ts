@@ -398,10 +398,110 @@ export type RegisterRequest = {
      */
     username: string;
     /**
-     * At least [`effective_password_min`](local::effective_password_min).
+     * At least [`effective_password_min`](crate::auth::local::effective_password_min).
      */
     password: string;
 };
+
+export type ProxyHandlerGetApiMediaProxyTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Proxy token minted at join time
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/media/proxy/{token}';
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenErrors = {
+    /**
+     * Unknown token or deleted room
+     */
+    404: ProblemBody;
+    /**
+     * Signed upstream URL expired; refresh runs async
+     */
+    409: ProblemBody;
+    /**
+     * Over the IP or per-token rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store or upstream failure
+     */
+    500: ProblemBody;
+    /**
+     * Upstream fetch failed
+     */
+    502: ProblemBody;
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenError = ProxyHandlerGetApiMediaProxyTokenErrors[keyof ProxyHandlerGetApiMediaProxyTokenErrors];
+
+export type ProxyHandlerGetApiMediaProxyTokenResponses = {
+    /**
+     * Upstream bytes (full body or HLS playlist)
+     */
+    200: Blob | File;
+    /**
+     * Upstream byte range
+     */
+    206: Blob | File;
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenResponse = ProxyHandlerGetApiMediaProxyTokenResponses[keyof ProxyHandlerGetApiMediaProxyTokenResponses];
+
+export type ProxyHandlerHeadApiMediaProxyTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Proxy token minted at join time
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/media/proxy/{token}';
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenErrors = {
+    /**
+     * Unknown token or deleted room
+     */
+    404: ProblemBody;
+    /**
+     * Signed upstream URL expired; refresh runs async
+     */
+    409: ProblemBody;
+    /**
+     * Over the IP or per-token rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store or upstream failure
+     */
+    500: ProblemBody;
+    /**
+     * Upstream fetch failed
+     */
+    502: ProblemBody;
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenError = ProxyHandlerHeadApiMediaProxyTokenErrors[keyof ProxyHandlerHeadApiMediaProxyTokenErrors];
+
+export type ProxyHandlerHeadApiMediaProxyTokenResponses = {
+    /**
+     * Upstream bytes (full body or HLS playlist)
+     */
+    200: Blob | File;
+    /**
+     * Upstream byte range
+     */
+    206: Blob | File;
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenResponse = ProxyHandlerHeadApiMediaProxyTokenResponses[keyof ProxyHandlerHeadApiMediaProxyTokenResponses];
 
 export type DeleteAccountData = {
     /**
@@ -520,378 +620,6 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
-
-export type OidcUnlinkData = {
-    /**
-     * Provider selector as a JSON body
-     */
-    body?: ProviderSelect;
-    path?: never;
-    query?: {
-        /**
-         * Identity provider; defaults to oidc
-         */
-        provider?: string;
-    };
-    url: '/api/auth/oidc/link';
-};
-
-export type OidcUnlinkErrors = {
-    /**
-     * Last login method, or unknown provider
-     */
-    400: ProblemBody;
-    /**
-     * No session
-     */
-    401: ProblemBody;
-    /**
-     * Nothing linked, or OIDC disabled
-     */
-    404: ProblemBody;
-    /**
-     * Authentication backend unavailable
-     */
-    500: ProblemBody;
-};
-
-export type OidcUnlinkError = OidcUnlinkErrors[keyof OidcUnlinkErrors];
-
-export type OidcUnlinkResponses = {
-    /**
-     * Identity unlinked
-     */
-    200: {
-        ok: boolean;
-    };
-};
-
-export type OidcUnlinkResponse = OidcUnlinkResponses[keyof OidcUnlinkResponses];
-
-export type OidcLinkData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/oidc/link';
-};
-
-export type OidcLinkErrors = {
-    /**
-     * No session
-     */
-    401: ProblemBody;
-    /**
-     * OIDC login is not configured
-     */
-    404: ProblemBody;
-    /**
-     * Session unwritable
-     */
-    500: ProblemBody;
-    /**
-     * Identity provider unreachable
-     */
-    502: ProblemBody;
-};
-
-export type OidcLinkError = OidcLinkErrors[keyof OidcLinkErrors];
-
-export type OidcLoginData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/oidc/login';
-};
-
-export type OidcLoginErrors = {
-    /**
-     * OIDC login is not configured
-     */
-    404: ProblemBody;
-    /**
-     * Session unwritable
-     */
-    500: ProblemBody;
-    /**
-     * Identity provider unreachable
-     */
-    502: ProblemBody;
-};
-
-export type OidcLoginError = OidcLoginErrors[keyof OidcLoginErrors];
-
-export type OidcCallbackData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Authorization code on success.
-         */
-        code?: string;
-        /**
-         * Must equal the pending login's `state`.
-         */
-        state?: string;
-        /**
-         * IdP-side failure (e.g. `access_denied`).
-         */
-        error?: string;
-    };
-    url: '/api/auth/oidc/callback';
-};
-
-export type OidcCallbackErrors = {
-    /**
-     * Missing code/state or state mismatch
-     */
-    400: ProblemBody;
-    /**
-     * Provider refused, or session changed mid-link
-     */
-    401: ProblemBody;
-    /**
-     * Account disabled, or identity linked elsewhere
-     */
-    403: ProblemBody;
-    /**
-     * OIDC login is not configured
-     */
-    404: ProblemBody;
-    /**
-     * Identity already linked to another account
-     */
-    409: ProblemBody;
-    /**
-     * Backend or session failure
-     */
-    500: ProblemBody;
-    /**
-     * Code exchange failed
-     */
-    502: ProblemBody;
-};
-
-export type OidcCallbackError = OidcCallbackErrors[keyof OidcCallbackErrors];
-
-export type OidcCallbackResponses = {
-    /**
-     * Logged in, linked, or found account
-     */
-    200: AuthUser;
-};
-
-export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
-
-export type RegisterData = {
-    /**
-     * Username and password
-     */
-    body: RegisterRequest;
-    path?: never;
-    query?: never;
-    url: '/api/auth/register';
-};
-
-export type RegisterErrors = {
-    /**
-     * Invalid username or short password
-     */
-    400: ProblemBody;
-    /**
-     * Local accounts are disabled
-     */
-    403: ProblemBody;
-    /**
-     * Username is already taken
-     */
-    409: ProblemBody;
-    /**
-     * Authentication backend unavailable
-     */
-    500: ProblemBody;
-};
-
-export type RegisterError = RegisterErrors[keyof RegisterErrors];
-
-export type RegisterResponses = {
-    /**
-     * Account created; session set
-     */
-    201: AuthUser;
-};
-
-export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
-
-export type LoginData = {
-    /**
-     * Username and password
-     */
-    body: LoginRequest;
-    path?: never;
-    query?: never;
-    url: '/api/auth/login';
-};
-
-export type LoginErrors = {
-    /**
-     * Invalid username or password
-     */
-    401: ProblemBody;
-    /**
-     * Local accounts disabled, or account disabled
-     */
-    403: ProblemBody;
-    /**
-     * Too many login attempts
-     */
-    429: ProblemBody;
-    /**
-     * Authentication backend unavailable
-     */
-    500: ProblemBody;
-};
-
-export type LoginError = LoginErrors[keyof LoginErrors];
-
-export type LoginResponses = {
-    /**
-     * Logged in; session set
-     */
-    200: AuthUser;
-};
-
-export type LoginResponse = LoginResponses[keyof LoginResponses];
-
-export type LogoutData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/logout';
-};
-
-export type LogoutErrors = {
-    /**
-     * Local accounts are disabled
-     */
-    403: ProblemBody;
-    /**
-     * Authentication backend unavailable
-     */
-    500: ProblemBody;
-};
-
-export type LogoutError = LogoutErrors[keyof LogoutErrors];
-
-export type LogoutResponses = {
-    /**
-     * Logged out
-     */
-    200: {
-        ok: boolean;
-    };
-};
-
-export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
-
-export type ProxyHandlerGetApiMediaProxyTokenData = {
-    body?: never;
-    path: {
-        /**
-         * Proxy token minted at join time
-         */
-        token: string;
-    };
-    query?: never;
-    url: '/api/media/proxy/{token}';
-};
-
-export type ProxyHandlerGetApiMediaProxyTokenErrors = {
-    /**
-     * Unknown token or deleted room
-     */
-    404: ProblemBody;
-    /**
-     * Signed upstream URL expired; refresh runs async
-     */
-    409: ProblemBody;
-    /**
-     * Over the IP or per-token rate limit
-     */
-    429: ProblemBody;
-    /**
-     * Store or upstream failure
-     */
-    500: ProblemBody;
-    /**
-     * Upstream fetch failed
-     */
-    502: ProblemBody;
-};
-
-export type ProxyHandlerGetApiMediaProxyTokenError = ProxyHandlerGetApiMediaProxyTokenErrors[keyof ProxyHandlerGetApiMediaProxyTokenErrors];
-
-export type ProxyHandlerGetApiMediaProxyTokenResponses = {
-    /**
-     * Upstream bytes (full body or HLS playlist)
-     */
-    200: Blob | File;
-    /**
-     * Upstream byte range
-     */
-    206: Blob | File;
-};
-
-export type ProxyHandlerGetApiMediaProxyTokenResponse = ProxyHandlerGetApiMediaProxyTokenResponses[keyof ProxyHandlerGetApiMediaProxyTokenResponses];
-
-export type ProxyHandlerHeadApiMediaProxyTokenData = {
-    body?: never;
-    path: {
-        /**
-         * Proxy token minted at join time
-         */
-        token: string;
-    };
-    query?: never;
-    url: '/api/media/proxy/{token}';
-};
-
-export type ProxyHandlerHeadApiMediaProxyTokenErrors = {
-    /**
-     * Unknown token or deleted room
-     */
-    404: ProblemBody;
-    /**
-     * Signed upstream URL expired; refresh runs async
-     */
-    409: ProblemBody;
-    /**
-     * Over the IP or per-token rate limit
-     */
-    429: ProblemBody;
-    /**
-     * Store or upstream failure
-     */
-    500: ProblemBody;
-    /**
-     * Upstream fetch failed
-     */
-    502: ProblemBody;
-};
-
-export type ProxyHandlerHeadApiMediaProxyTokenError = ProxyHandlerHeadApiMediaProxyTokenErrors[keyof ProxyHandlerHeadApiMediaProxyTokenErrors];
-
-export type ProxyHandlerHeadApiMediaProxyTokenResponses = {
-    /**
-     * Upstream bytes (full body or HLS playlist)
-     */
-    200: Blob | File;
-    /**
-     * Upstream byte range
-     */
-    206: Blob | File;
-};
-
-export type ProxyHandlerHeadApiMediaProxyTokenResponse = ProxyHandlerHeadApiMediaProxyTokenResponses[keyof ProxyHandlerHeadApiMediaProxyTokenResponses];
 
 export type ListUsersData = {
     body?: never;
@@ -1025,6 +753,117 @@ export type ListRoomsResponses = {
 };
 
 export type ListRoomsResponse = ListRoomsResponses[keyof ListRoomsResponses];
+
+export type RegisterData = {
+    /**
+     * Username and password
+     */
+    body: RegisterRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/register';
+};
+
+export type RegisterErrors = {
+    /**
+     * Invalid username or short password
+     */
+    400: ProblemBody;
+    /**
+     * Local accounts are disabled
+     */
+    403: ProblemBody;
+    /**
+     * Username is already taken
+     */
+    409: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type RegisterError = RegisterErrors[keyof RegisterErrors];
+
+export type RegisterResponses = {
+    /**
+     * Account created; session set
+     */
+    201: AuthUser;
+};
+
+export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
+
+export type LoginData = {
+    /**
+     * Username and password
+     */
+    body: LoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/login';
+};
+
+export type LoginErrors = {
+    /**
+     * Invalid username or password
+     */
+    401: ProblemBody;
+    /**
+     * Local accounts disabled, or account disabled
+     */
+    403: ProblemBody;
+    /**
+     * Too many login attempts
+     */
+    429: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type LoginError = LoginErrors[keyof LoginErrors];
+
+export type LoginResponses = {
+    /**
+     * Logged in; session set
+     */
+    200: AuthUser;
+};
+
+export type LoginResponse = LoginResponses[keyof LoginResponses];
+
+export type LogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/logout';
+};
+
+export type LogoutErrors = {
+    /**
+     * Local accounts are disabled
+     */
+    403: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type LogoutError = LogoutErrors[keyof LogoutErrors];
+
+export type LogoutResponses = {
+    /**
+     * Logged out
+     */
+    200: {
+        ok: boolean;
+    };
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
 
 export type HealthData = {
     body?: never;
@@ -1449,6 +1288,167 @@ export type ListMyRoomsResponses = {
 };
 
 export type ListMyRoomsResponse = ListMyRoomsResponses[keyof ListMyRoomsResponses];
+
+export type OidcUnlinkData = {
+    /**
+     * Provider selector as a JSON body
+     */
+    body?: ProviderSelect;
+    path?: never;
+    query?: {
+        /**
+         * Identity provider; defaults to oidc
+         */
+        provider?: string;
+    };
+    url: '/api/auth/oidc/link';
+};
+
+export type OidcUnlinkErrors = {
+    /**
+     * Last login method, or unknown provider
+     */
+    400: ProblemBody;
+    /**
+     * No session
+     */
+    401: ProblemBody;
+    /**
+     * Nothing linked, or OIDC disabled
+     */
+    404: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type OidcUnlinkError = OidcUnlinkErrors[keyof OidcUnlinkErrors];
+
+export type OidcUnlinkResponses = {
+    /**
+     * Identity unlinked
+     */
+    200: {
+        ok: boolean;
+    };
+};
+
+export type OidcUnlinkResponse = OidcUnlinkResponses[keyof OidcUnlinkResponses];
+
+export type OidcLinkData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/oidc/link';
+};
+
+export type OidcLinkErrors = {
+    /**
+     * No session
+     */
+    401: ProblemBody;
+    /**
+     * OIDC login is not configured
+     */
+    404: ProblemBody;
+    /**
+     * Session unwritable
+     */
+    500: ProblemBody;
+    /**
+     * Identity provider unreachable
+     */
+    502: ProblemBody;
+};
+
+export type OidcLinkError = OidcLinkErrors[keyof OidcLinkErrors];
+
+export type OidcLoginData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/oidc/login';
+};
+
+export type OidcLoginErrors = {
+    /**
+     * OIDC login is not configured
+     */
+    404: ProblemBody;
+    /**
+     * Session unwritable
+     */
+    500: ProblemBody;
+    /**
+     * Identity provider unreachable
+     */
+    502: ProblemBody;
+};
+
+export type OidcLoginError = OidcLoginErrors[keyof OidcLoginErrors];
+
+export type OidcCallbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Authorization code on success.
+         */
+        code?: string;
+        /**
+         * Must equal the pending login's `state`.
+         */
+        state?: string;
+        /**
+         * IdP-side failure (e.g. `access_denied`).
+         */
+        error?: string;
+    };
+    url: '/api/auth/oidc/callback';
+};
+
+export type OidcCallbackErrors = {
+    /**
+     * Missing code/state or state mismatch
+     */
+    400: ProblemBody;
+    /**
+     * Provider refused, or session changed mid-link
+     */
+    401: ProblemBody;
+    /**
+     * Account disabled, or identity linked elsewhere
+     */
+    403: ProblemBody;
+    /**
+     * OIDC login is not configured
+     */
+    404: ProblemBody;
+    /**
+     * Identity already linked to another account
+     */
+    409: ProblemBody;
+    /**
+     * Backend or session failure
+     */
+    500: ProblemBody;
+    /**
+     * Code exchange failed
+     */
+    502: ProblemBody;
+};
+
+export type OidcCallbackError = OidcCallbackErrors[keyof OidcCallbackErrors];
+
+export type OidcCallbackResponses = {
+    /**
+     * Logged in, linked, or found account
+     */
+    200: AuthUser;
+};
+
+export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
 
 export type DeleteRoomHandlerData = {
     /**

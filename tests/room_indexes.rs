@@ -13,7 +13,7 @@ use bakasync::realtime::admission::{Caller, SiteRole};
 use bakasync::realtime::delete::{DeleteOutcome, delete_room};
 use bakasync::realtime::delete_store::DeleteStore;
 use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
-use bakasync::routes::admin_store::AdminBackend;
+use bakasync::rest::admin_store::AdminBackend;
 use bakasync::storage::valkey::keys;
 use support::kevy_store::KevyStore;
 

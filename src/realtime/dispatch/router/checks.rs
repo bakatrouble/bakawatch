@@ -7,7 +7,7 @@
 use serde_json::Value;
 
 use crate::ratelimit::ws::WsMessageKind;
-use crate::ws_schema::s2c_notices::{RoomErrorMessage, RoomErrorPayload};
+use crate::ws::schema::s2c_notices::{RoomErrorMessage, RoomErrorPayload};
 
 /// `room:error` code for messages with no handler (or a bad envelope).
 pub const INVALID_PAYLOAD_CODE: &str = "invalid_payload";

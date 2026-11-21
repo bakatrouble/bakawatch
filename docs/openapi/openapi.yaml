@@ -3,6 +3,121 @@ info:
   title: bakasync
   version: "0.1.0"
 paths:
+  "/api/media/proxy/{token}":
+    get:
+      summary: Axum handler behind [`super::routes::router`]; crate-visible so the
+      description: route constructors can live in their own module.
+      operationId: proxy_handler_get_api_media_proxy_token
+      parameters:
+      - name: token
+        in: path
+        required: true
+        description: Proxy token minted at join time
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Upstream bytes (full body or HLS playlist)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Upstream byte range
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown token or deleted room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Signed upstream URL expired; refresh runs async
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the IP or per-token rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store or upstream failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Upstream fetch failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    head:
+      summary: Axum handler behind [`super::routes::router`]; crate-visible so the
+      description: route constructors can live in their own module.
+      operationId: proxy_handler_head_api_media_proxy_token
+      parameters:
+      - name: token
+        in: path
+        required: true
+        description: Proxy token minted at join time
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Upstream bytes (full body or HLS playlist)
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Upstream byte range
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Unknown token or deleted room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Signed upstream URL expired; refresh runs async
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the IP or per-token rate limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store or upstream failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Upstream fetch failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   /api/account:
     delete:
       summary: Delete the account. `200 {ok:true}` on success.
@@ -129,458 +244,6 @@ paths:
                 $ref: "#/components/schemas/ProblemBody"
         "500":
           description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/oidc/link:
-    get:
-      summary: "`GET /api/auth/oidc/link`: requires a session. Records the session"
-      description: user as the link target, then starts the same PKCE redirect as login.
-      operationId: oidc_link
-      security:
-      - sessionCookie: []
-      responses:
-        "302":
-          description: Redirect to the identity provider
-          headers:
-            Location:
-              schema:
-                type: string
-              required: true
-              description: IdP authorize URL
-        "401":
-          description: No session
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: OIDC login is not configured
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Session unwritable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Identity provider unreachable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-    delete:
-      summary: "`DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink"
-      description: would leave no login method, `404` when nothing is linked.
-      operationId: oidc_unlink
-      parameters:
-      - name: provider
-        in: query
-        required: false
-        description: Identity provider; defaults to oidc
-        schema:
-          type: string
-      security:
-      - sessionCookie: []
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProviderSelect"
-        required: false
-        description: Provider selector as a JSON body
-      responses:
-        "200":
-          description: Identity unlinked
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required:
-                - ok
-        "400":
-          description: Last login method, or unknown provider
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "401":
-          description: No session
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: Nothing linked, or OIDC disabled
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/oidc/login:
-    get:
-      summary: "`GET /api/auth/oidc/login`: discover, stash the pending login in the"
-      description: |-
-        session, and redirect (302) to the IdP. `404` when OIDC is disabled,
-        `502` when the IdP is unreachable, `500` when the session is unwritable.
-      operationId: oidc_login
-      security: []
-      responses:
-        "302":
-          description: Redirect to the identity provider
-          headers:
-            Location:
-              schema:
-                type: string
-              required: true
-              description: IdP authorize URL
-        "404":
-          description: OIDC login is not configured
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Session unwritable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Identity provider unreachable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/oidc/callback:
-    get:
-      summary: "`GET /api/auth/oidc/callback`: validate `state`, exchange the code,"
-      description: |-
-        verify the ID token (signature + `nonce`), then either attach the
-        identity to the link target (when the session carries `link_for_uid`
-        from `GET /api/auth/oidc/link`) or find-or-create the account, and
-        create the session. `404` when OIDC is disabled.
-      operationId: oidc_callback
-      parameters:
-      - name: code
-        in: query
-        required: false
-        description: Authorization code on success.
-        schema:
-          type: string
-      - name: state
-        in: query
-        required: false
-        description: Must equal the pending login's `state`.
-        schema:
-          type: string
-      - name: error
-        in: query
-        required: false
-        description: IdP-side failure (e.g. `access_denied`).
-        schema:
-          type: string
-      security: []
-      responses:
-        "200":
-          description: Logged in, linked, or found account
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUser"
-        "400":
-          description: Missing code/state or state mismatch
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "401":
-          description: Provider refused, or session changed mid-link
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Account disabled, or identity linked elsewhere
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: OIDC login is not configured
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: Identity already linked to another account
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Backend or session failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Code exchange failed
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/register:
-    post:
-      summary: "`POST /api/auth/register`: validate, claim the name atomically, hash"
-      description: |-
-        the password, create the session. `201` + user, `409` on a taken name
-        (any case), `400` on bad input, `403` when local auth is off.
-      operationId: register
-      security: []
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RegisterRequest"
-        required: true
-        description: Username and password
-      responses:
-        "201":
-          description: Account created; session set
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUser"
-        "400":
-          description: Invalid username or short password
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Local accounts are disabled
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: Username is already taken
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/login:
-    post:
-      summary: "`POST /api/auth/login`: throttle check first, then lookup + verify with"
-      description: |-
-        a uniform `401` for unknown users and wrong passwords. Disabled
-        accounts get `403`. Success creates the session.
-      operationId: login
-      security: []
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LoginRequest"
-        required: true
-        description: Username and password
-      responses:
-        "200":
-          description: Logged in; session set
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUser"
-        "401":
-          description: Invalid username or password
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Local accounts disabled, or account disabled
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "429":
-          description: Too many login attempts
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-          headers:
-            Retry-After:
-              schema:
-                type: string
-              required: true
-              description: Seconds until the client may retry
-        "500":
-          description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/logout:
-    post:
-      summary: "`POST /api/auth/logout`: destroy the session (record removed from"
-      description: Valkey, cookie cleared). Always `200` while local auth is on.
-      operationId: logout
-      security: []
-      responses:
-        "200":
-          description: Logged out
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required:
-                - ok
-        "403":
-          description: Local accounts are disabled
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  "/api/media/proxy/{token}":
-    get:
-      summary: Axum handler behind [`super::routes::router`]; crate-visible so the
-      description: route constructors can live in their own module.
-      operationId: proxy_handler_get_api_media_proxy_token
-      parameters:
-      - name: token
-        in: path
-        required: true
-        description: Proxy token minted at join time
-        schema:
-          type: string
-      security: []
-      responses:
-        "200":
-          description: Upstream bytes (full body or HLS playlist)
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "206":
-          description: Upstream byte range
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "404":
-          description: Unknown token or deleted room
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: Signed upstream URL expired; refresh runs async
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "429":
-          description: Over the IP or per-token rate limit
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Store or upstream failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Upstream fetch failed
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-    head:
-      summary: Axum handler behind [`super::routes::router`]; crate-visible so the
-      description: route constructors can live in their own module.
-      operationId: proxy_handler_head_api_media_proxy_token
-      parameters:
-      - name: token
-        in: path
-        required: true
-        description: Proxy token minted at join time
-        schema:
-          type: string
-      security: []
-      responses:
-        "200":
-          description: Upstream bytes (full body or HLS playlist)
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "206":
-          description: Upstream byte range
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "404":
-          description: Unknown token or deleted room
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: Signed upstream URL expired; refresh runs async
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "429":
-          description: Over the IP or per-token rate limit
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Store or upstream failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Upstream fetch failed
           content:
             application/problem+json:
               schema:
@@ -735,6 +398,134 @@ paths:
                 $ref: "#/components/schemas/ProblemBody"
         "403":
           description: Admin role required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/register:
+    post:
+      summary: "`POST /api/auth/register`: validate, claim the name atomically, hash"
+      description: |-
+        the password, create the session. `201` + user, `409` on a taken name
+        (any case), `400` on bad input, `403` when local auth is off.
+      operationId: register
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+        description: Username and password
+      responses:
+        "201":
+          description: Account created; session set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Invalid username or short password
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Local accounts are disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Username is already taken
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/login:
+    post:
+      summary: "`POST /api/auth/login`: throttle check first, then lookup + verify with"
+      description: |-
+        a uniform `401` for unknown users and wrong passwords. Disabled
+        accounts get `403`. Success creates the session.
+      operationId: login
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+        description: Username and password
+      responses:
+        "200":
+          description: Logged in; session set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid username or password
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Local accounts disabled, or account disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Too many login attempts
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+          headers:
+            Retry-After:
+              schema:
+                type: string
+              required: true
+              description: Seconds until the client may retry
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/logout:
+    post:
+      summary: "`POST /api/auth/logout`: destroy the session (record removed from"
+      description: Valkey, cookie cleared). Always `200` while local auth is on.
+      operationId: logout
+      security: []
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                - ok
+        "403":
+          description: Local accounts are disabled
           content:
             application/problem+json:
               schema:
@@ -1192,6 +983,215 @@ paths:
                 $ref: "#/components/schemas/ProblemBody"
         "500":
           description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/link:
+    get:
+      summary: "`GET /api/auth/oidc/link`: requires a session. Records the session"
+      description: user as the link target, then starts the same PKCE redirect as login.
+      operationId: oidc_link
+      security:
+      - sessionCookie: []
+      responses:
+        "302":
+          description: Redirect to the identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+              required: true
+              description: IdP authorize URL
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Session unwritable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Identity provider unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    delete:
+      summary: "`DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink"
+      description: would leave no login method, `404` when nothing is linked.
+      operationId: oidc_unlink
+      parameters:
+      - name: provider
+        in: query
+        required: false
+        description: Identity provider; defaults to oidc
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderSelect"
+        required: false
+        description: Provider selector as a JSON body
+      responses:
+        "200":
+          description: Identity unlinked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                - ok
+        "400":
+          description: Last login method, or unknown provider
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Nothing linked, or OIDC disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/login:
+    get:
+      summary: "`GET /api/auth/oidc/login`: discover, stash the pending login in the"
+      description: |-
+        session, and redirect (302) to the IdP. `404` when OIDC is disabled,
+        `502` when the IdP is unreachable, `500` when the session is unwritable.
+      operationId: oidc_login
+      security: []
+      responses:
+        "302":
+          description: Redirect to the identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+              required: true
+              description: IdP authorize URL
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Session unwritable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Identity provider unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/callback:
+    get:
+      summary: "`GET /api/auth/oidc/callback`: validate `state`, exchange the code,"
+      description: |-
+        verify the ID token (signature + `nonce`), then either attach the
+        identity to the link target (when the session carries `link_for_uid`
+        from `GET /api/auth/oidc/link`) or find-or-create the account, and
+        create the session. `404` when OIDC is disabled.
+      operationId: oidc_callback
+      parameters:
+      - name: code
+        in: query
+        required: false
+        description: Authorization code on success.
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        description: Must equal the pending login's `state`.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: IdP-side failure (e.g. `access_denied`).
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Logged in, linked, or found account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Missing code/state or state mismatch
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: Provider refused, or session changed mid-link
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Account disabled, or identity linked elsewhere
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Identity already linked to another account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Backend or session failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Code exchange failed
           content:
             application/problem+json:
               schema:
@@ -1719,7 +1719,7 @@ components:
           description: 3–32 chars, `[a-zA-Z0-9_.-]`; unique case-insensitively.
         password:
           type: string
-          description: At least [`effective_password_min`](local::effective_password_min).
+          description: At least [`effective_password_min`](crate::auth::local::effective_password_min).
       required:
       - username
       - password

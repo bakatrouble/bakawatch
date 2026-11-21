@@ -18,6 +18,7 @@ mod inbound;
 mod queue;
 mod room_cache;
 mod rooms;
+pub mod schema;
 pub(crate) mod security;
 pub(crate) mod signal;
 pub(crate) mod slug_rename;

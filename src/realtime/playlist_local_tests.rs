@@ -27,7 +27,7 @@ fn payload() -> Value {
 /// Decode the flat envelope through the C2S struct, then validate —
 /// the same path the transport handler takes.
 fn decode(payload: &Value) -> Result<ParsedAddLocal, PlaylistCmdError> {
-    let msg: crate::ws_schema::c2s_playlist_ingest::PlaylistAddLocalMessage =
+    let msg: crate::ws::schema::c2s_playlist_ingest::PlaylistAddLocalMessage =
         serde_json::from_value(payload.clone()).map_err(|_| PlaylistCmdError::BadPayload)?;
     parse_add_local(&msg)
 }

@@ -40,7 +40,7 @@ fn ended(
     run_advance(state, item_id, "ended", can_mutate)
 }
 
-/// Decode the flat advance envelope through the `ws_schema` struct, then run
+/// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
 fn run_advance(
     state: &mut super::state::RoomState,
@@ -53,7 +53,7 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = crate::ws_schema::decode_playlist_command("playlist:advance", &envelope)
+    let cmd = crate::ws::schema::decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| PlaylistCmdError::BadPayload)?;
     super::playlist_live::apply_sync_op(
         state,

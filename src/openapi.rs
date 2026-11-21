@@ -7,7 +7,7 @@
 //!
 //! Scoping: every HTTP route block carries `/// @scope http` and the
 //! generator runs with `.scope("http")`, so the AsyncAPI channel blocks in
-//! `ws_schema` (and any future scoped document) stay out of this document.
+//! `ws::schema` (and any future scoped document) stay out of this document.
 //! Schema types carry bare `/// @openapi` (oas-forge has no per-item scope;
 //! a `@scope` line on a type would leak into its description) and are
 //! shared snippets: the scoped document keeps only the ones the HTTP
@@ -16,7 +16,7 @@
 //! Auth: the API authenticates by session cookie (`bakasync_session`, see
 //! [`crate::auth::sessions::SESSION_COOKIE_NAME`]), documented as the
 //! `sessionCookie` apiKey-in-cookie scheme; protected operations require it.
-//! Errors are the real [`crate::problem_schema`] bodies (oas-forge
+//! Errors are the real [`crate::rest::schema::problem`] bodies (oas-forge
 //! `@problem` cannot express the `error`/`rooms` members), referenced as
 //! `application/problem+json`.
 

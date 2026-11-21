@@ -197,8 +197,8 @@ async fn concurrent_play_and_playlist_add_both_survive() {
     let ctx = playlist_ctx();
     let payload =
         json!({"type": "playlist:add:url", "url": "https://example.com/video.mp4", "name": "clip"});
-    let cmd: bakasync::ws_schema::PlaylistCommand =
-        bakasync::ws_schema::decode_playlist_command("playlist:add:url", &payload)
+    let cmd: bakasync::ws::schema::PlaylistCommand =
+        bakasync::ws::schema::decode_playlist_command("playlist:add:url", &payload)
             .expect("envelope decodes");
     // Winner: playlist:add commits first (revision 0 -> 1).
     let (after_add, _) = room_state_update_with(

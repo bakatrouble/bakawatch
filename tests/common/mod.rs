@@ -32,9 +32,9 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 mod kevy_store;
 
 use bakasync::auth::oidc_flow::OidcConfig;
-use bakasync::auth::oidc_routes::{OidcState, router as oidc_router};
-use bakasync::auth::routes::{AuthConfig, AuthState, router as local_router};
 use bakasync::auth::sessions::SESSION_COOKIE_NAME;
+use bakasync::rest::auth::{AuthConfig, AuthState, router as local_router};
+use bakasync::rest::oidc_routes::{OidcState, router as oidc_router};
 pub use kevy_store::KevyStore;
 
 pub const CLIENT_ID: &str = "test-client";

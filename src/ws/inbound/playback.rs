@@ -44,7 +44,7 @@ pub(super) async fn handle_playback(
     let serve = state.serve_config();
     let limit = serve.room_action_log_limit;
     let youtube_iframe_default = serve.youtube_iframe_default;
-    // Decode through the `ws_schema` struct: a shape violation nacks
+    // Decode through the `ws::schema` struct: a shape violation nacks
     // `invalid_payload`, like the old field reads did. The room lookup
     // still runs first in each branch below so `room_not_found` keeps its
     // old precedence over `invalid_payload`.

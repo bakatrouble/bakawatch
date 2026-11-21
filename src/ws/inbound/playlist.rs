@@ -13,7 +13,7 @@ use crate::realtime::playlist_import;
 use crate::realtime::playlist_live;
 use crate::realtime::playlist_preview;
 use crate::realtime::state::now_ms;
-use crate::ws_schema::c2s_playlist::{PlaylistCommand, decode_playlist_command};
+use crate::ws::schema::c2s_playlist::{PlaylistCommand, decode_playlist_command};
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
@@ -43,7 +43,7 @@ pub(super) async fn handle_playlist(
     let actor_opt = (!actor.is_empty()).then_some(actor.as_str());
     let now = now_ms();
     let serve = state.serve_config();
-    // Decode through the `ws_schema` structs: a shape violation nacks
+    // Decode through the `ws::schema` structs: a shape violation nacks
     // `invalid_payload` through the op error, like the old reads did.
     let wire = envelope.wire_value();
     let cmd = match decode_playlist_command(&envelope.msg_type, &wire) {
@@ -216,7 +216,7 @@ pub(super) async fn handle_playlist_preview(
     // Decode through the C2S struct: a shape violation nacks
     // `invalid_payload`, like the old `url` read did (missing or
     // non-string urls fell through to the same code).
-    let msg: crate::ws_schema::c2s_playlist_ingest::PlaylistPreviewMessage =
+    let msg: crate::ws::schema::c2s_playlist_ingest::PlaylistPreviewMessage =
         match super::decode_envelope(envelope) {
             Ok(msg) => msg,
             Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,

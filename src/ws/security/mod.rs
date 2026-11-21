@@ -33,12 +33,12 @@ use crate::realtime::{
     ParticipantRoleError, clear_join_password, set_default_role, set_display_name,
     set_participant_role, set_youtube_iframe,
 };
-use crate::ws_schema::c2s_room::{
+use crate::ws::schema::c2s_room::{
     ParticipantRoleUpdateMessage, RoomDefaultRoleSetMessage, RoomDisplayNameSetMessage,
     RoomPasswordClearMessage, RoomPasswordSetMessage, RoomYoutubeIframeSetMessage,
 };
 
-/// One decoded room-security command: the `ws_schema` struct for the wire
+/// One decoded room-security command: the `ws::schema` struct for the wire
 /// message. The transport decodes the flat envelope through this enum, so a
 /// shape violation nacks `invalid_payload` exactly where the old field reads
 /// did.
@@ -198,7 +198,7 @@ pub async fn handle_room_security(
     if !allowed && !admin_setting {
         return nack(out_tx, crate::realtime::gate::UNAUTHORIZED_CODE).await;
     }
-    // Decode through the `ws_schema` structs: a shape violation nacks
+    // Decode through the `ws::schema` structs: a shape violation nacks
     // `invalid_payload`, like the old field reads did. The room lookup and
     // the role check above still run first, so their codes keep precedence.
     let cmd = match decode_security_command(&envelope.msg_type, &envelope.wire_value()) {

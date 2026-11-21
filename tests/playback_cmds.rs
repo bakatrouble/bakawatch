@@ -7,7 +7,7 @@
 //! any of this code).
 //!
 //! Commands run through the typed path: [`decode_command`] validates the
-//! flat envelope through the `ws_schema` struct, [`apply_command`] mutates.
+//! flat envelope through the `ws::schema` struct, [`apply_command`] mutates.
 
 use serde_json::{Value, json};
 

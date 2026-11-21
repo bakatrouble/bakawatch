@@ -18,13 +18,14 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie
 
 mod support;
 
-use bakasync::auth::account_routes::PasswordStore;
+use bakasync::auth::accounts::PasswordStore;
 use bakasync::auth::accounts::{AccountStore, RegisterOutcome, StoredAccount, register_account};
 use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync::auth::routes::{AuthConfig, AuthState, ClientIp, LoginRequest, login};
 use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::routes::admin::{AdminState, router};
-use bakasync::routes::admin_store::AdminBackend;
+use bakasync::rest::admin::{AdminState, router};
+use bakasync::rest::admin_store::AdminBackend;
+use bakasync::rest::auth::{AuthConfig, AuthState, ClientIp, login};
+use bakasync::rest::schema::auth::LoginRequest;
 use bakasync::storage::{AccountRepo, AuditLog};
 use support::kevy_store::KevyStore;
 

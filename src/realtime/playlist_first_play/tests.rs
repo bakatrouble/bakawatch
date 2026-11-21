@@ -16,7 +16,7 @@ mod kevy_store;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 use kevy_store::KevyStore;
 
-/// Decode the flat advance envelope through the `ws_schema` struct, then run
+/// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
 fn run_advance(
     state: &mut RoomState,
@@ -29,7 +29,7 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = crate::ws_schema::decode_playlist_command("playlist:advance", &envelope)
+    let cmd = crate::ws::schema::decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload)?;
     crate::realtime::playlist_live::apply_sync_op(
         state,

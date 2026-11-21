@@ -3,7 +3,7 @@
 //! The document parses as JSON, carries the crate title and version, lists
 //! every path in PLAN §2.2, registers the components for the request and
 //! response types, documents errors as `application/problem+json` bodies
-//! with the real [`bakasync::problem_schema`] shape, and names the
+//! with the real [`bakasync::rest::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.
 //!
 //! `committed_document_matches_annotations` regenerates the document from
@@ -16,7 +16,7 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
 use bakasync::media::ytdlp::YtDlpMetrics;
-use bakasync::routes::HealthState;
+use bakasync::rest::HealthState;
 
 fn app() -> axum::Router {
     let state = HealthState::fake(
@@ -25,7 +25,7 @@ fn app() -> axum::Router {
         YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    bakasync::routes::health::router(state).merge(bakasync::openapi::router())
+    bakasync::rest::health::router(state).merge(bakasync::openapi::router())
 }
 
 async fn spec() -> serde_json::Value {

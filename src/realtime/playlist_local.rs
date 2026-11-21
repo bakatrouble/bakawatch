@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::state::RoomState;
-use crate::ws_schema::c2s_playlist_ingest::PlaylistAddLocalMessage;
+use crate::ws::schema::c2s_playlist_ingest::PlaylistAddLocalMessage;
 
 /// C2S message type handled here (§2.3).
 pub const ADD_LOCAL_MESSAGE_TYPE: &str = "playlist:add:local";

@@ -14,13 +14,13 @@ use bakasync::ws::{RoomBackend, WsState};
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn(state: WsState) -> SocketAddr {
-    let health = bakasync::routes::HealthState::fake(
+    let health = bakasync::rest::HealthState::fake(
         true,
         false,
         bakasync::media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    let app = bakasync::routes::health::router(health).merge(bakasync::ws::router(state));
+    let app = bakasync::rest::health::router(health).merge(bakasync::ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

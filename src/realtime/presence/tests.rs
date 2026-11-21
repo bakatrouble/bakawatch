@@ -1,4 +1,4 @@
-//! Presence tests: typed decode through the `ws_schema` structs, then apply.
+//! Presence tests: typed decode through the `ws::schema` structs, then apply.
 //!
 //! Each case decodes the flat envelope (`type` plus inline fields) into its
 //! message struct — a shape violation is `invalid_payload` — and applies it.
@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::realtime::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
-use crate::ws_schema::c2s_media::{
+use crate::ws::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 

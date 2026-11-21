@@ -17,7 +17,7 @@ use bakasync::media::local::{
     relay::{PendingChunks, ProviderTable},
     viewer::issue_viewer_capability,
 };
-use bakasync::routes::local_range::{self, LocalRangeState};
+use bakasync::rest::local_range::{self, LocalRangeState};
 use bakasync::ws::Fanout;
 
 const SIZE: usize = 600_000;

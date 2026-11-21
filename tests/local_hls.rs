@@ -15,8 +15,8 @@ use bakasync::media::local::{
     parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
 };
 use bakasync::realtime::{OwnerKind, Role, create_room_state};
-use bakasync::routes::local_hls;
-use bakasync::routes::local_range::LocalRangeState;
+use bakasync::rest::local_hls;
+use bakasync::rest::local_range::LocalRangeState;
 use bakasync::ws::{Fanout, InboundEnvelope, RoomBackend, SocketState, WsState};
 
 const ROOM: &str = "room-1";
@@ -52,7 +52,7 @@ fn publish_payload(parent: &str, duration: f64, variants: Vec<Value>) -> Value {
 fn decode_publish(
     payload: &Value,
 ) -> Result<bakasync::media::local::AbrPublish, bakasync::media::local::AbrPublishError> {
-    let msg: bakasync::ws_schema::AbrPublishMessage =
+    let msg: bakasync::ws::schema::AbrPublishMessage =
         serde_json::from_value(payload.clone()).expect("envelope shape");
     parse_abr_publish(&msg)
 }

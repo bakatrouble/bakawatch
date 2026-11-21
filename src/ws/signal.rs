@@ -20,8 +20,8 @@ use tokio::sync::mpsc;
 
 use super::{FanoutEvent, RoomBackend, WsState, inbound::SocketState};
 use crate::realtime::dispatch::router::error_event;
-use crate::ws_schema::c2s_signal::SignalBody;
-use crate::ws_schema::s2c_media::LocalMediaSignalReceiveMessage;
+use crate::ws::schema::c2s_signal::SignalBody;
+use crate::ws::schema::s2c_media::LocalMediaSignalReceiveMessage;
 
 /// Canonical C2S/S2C message name.
 pub const SIGNAL_MESSAGE_TYPE: &str = "local-media:webrtc:signal";
@@ -93,7 +93,7 @@ fn bounded_str(raw: &str, max: usize) -> Option<String> {
 /// fields were already ignored by the struct decode; the S2C echo is rebuilt
 /// from the known fields only.
 pub fn parse_signal_message(
-    msg: &crate::ws_schema::c2s_signal::LocalMediaSignalMessage,
+    msg: &crate::ws::schema::c2s_signal::LocalMediaSignalMessage,
 ) -> Result<ParsedSignal, SignalError> {
     parse_signal_fields(&msg.local_media_id, &msg.target_user_id, &msg.signal)
 }
@@ -102,7 +102,7 @@ pub fn parse_signal_message(
 /// Same shape as the canonical name; the S2C echo always uses the canonical
 /// `local-media:webrtc:signal` name.
 pub fn parse_legacy_signal_message(
-    msg: &crate::ws_schema::c2s_signal::WebrtcSignalLegacyMessage,
+    msg: &crate::ws::schema::c2s_signal::WebrtcSignalLegacyMessage,
 ) -> Result<ParsedSignal, SignalError> {
     parse_signal_fields(&msg.local_media_id, &msg.target_user_id, &msg.signal)
 }
@@ -110,7 +110,7 @@ pub fn parse_legacy_signal_message(
 fn parse_signal_fields(
     local_media_id: &str,
     target_user_id: &str,
-    signal: &crate::ws_schema::c2s_signal::SignalBody,
+    signal: &crate::ws::schema::c2s_signal::SignalBody,
 ) -> Result<ParsedSignal, SignalError> {
     let local_media_id =
         bounded_str(local_media_id, LOCAL_MEDIA_ID_MAX_LEN).ok_or(SignalError::InvalidPayload)?;
@@ -205,7 +205,7 @@ pub async fn handle_webrtc_signal(
     sock: &mut SocketState,
     envelope: &super::InboundEnvelope,
 ) -> bool {
-    use crate::ws_schema::c2s_signal::{LocalMediaSignalMessage, WebrtcSignalLegacyMessage};
+    use crate::ws::schema::c2s_signal::{LocalMediaSignalMessage, WebrtcSignalLegacyMessage};
     let wire = envelope.wire_value();
     // The bare legacy name carries the same fields; the S2C echo always
     // uses the canonical name.

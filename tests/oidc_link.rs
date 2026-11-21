@@ -14,7 +14,7 @@ use bakasync::auth::oidc_link::{
     LinkOutcome, OidcLinkStore, UnlinkOutcome, save_link_for, take_link_for,
 };
 use bakasync::auth::sessions::test_session;
-use bakasync::routes::admin_store::AdminBackend;
+use bakasync::rest::admin_store::AdminBackend;
 
 use common::{
     FakeIdp, KevyStore, http_get, http_json, link_flow, oidc_config, oidc_login, register,

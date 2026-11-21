@@ -19,6 +19,20 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
+ * Axum handler behind [`super::routes::router`]; crate-visible so the
+ *
+ * route constructors can live in their own module.
+ */
+export const proxyHandlerGetApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerGetApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
+
+/**
+ * Axum handler behind [`super::routes::router`]; crate-visible so the
+ *
+ * route constructors can live in their own module.
+ */
+export const proxyHandlerHeadApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerHeadApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).head<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
+
+/**
  * Delete the account. `200 {ok:true}` on success.
  */
 export const deleteAccount = <ThrowOnError extends boolean = false>(options?: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({
@@ -73,109 +87,6 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * `DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink
- *
- * would leave no login method, `404` when nothing is linked.
- */
-export const oidcUnlink = <ThrowOnError extends boolean = false>(options?: Options<OidcUnlinkData, ThrowOnError>): RequestResult<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError> => (options?.client ?? client).delete<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'bakasync_session',
-            type: 'apiKey'
-        }],
-    url: '/api/auth/oidc/link',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options?.headers
-    }
-});
-
-/**
- * `GET /api/auth/oidc/link`: requires a session. Records the session
- *
- * user as the link target, then starts the same PKCE redirect as login.
- */
-export const oidcLink = <ThrowOnError extends boolean = false>(options?: Options<OidcLinkData, ThrowOnError>): RequestResult<unknown, OidcLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLinkErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'bakasync_session',
-            type: 'apiKey'
-        }],
-    url: '/api/auth/oidc/link',
-    ...options
-});
-
-/**
- * `GET /api/auth/oidc/login`: discover, stash the pending login in the
- *
- * session, and redirect (302) to the IdP. `404` when OIDC is disabled,
- * `502` when the IdP is unreachable, `500` when the session is unwritable.
- */
-export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Options<OidcLoginData, ThrowOnError>): RequestResult<unknown, OidcLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLoginErrors, ThrowOnError>({ url: '/api/auth/oidc/login', ...options });
-
-/**
- * `GET /api/auth/oidc/callback`: validate `state`, exchange the code,
- *
- * verify the ID token (signature + `nonce`), then either attach the
- * identity to the link target (when the session carries `link_for_uid`
- * from `GET /api/auth/oidc/link`) or find-or-create the account, and
- * create the session. `404` when OIDC is disabled.
- */
-export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
-
-/**
- * `POST /api/auth/register`: validate, claim the name atomically, hash
- *
- * the password, create the session. `201` + user, `409` on a taken name
- * (any case), `400` on bad input, `403` when local auth is off.
- */
-export const register = <ThrowOnError extends boolean = false>(options: Options<RegisterData, ThrowOnError>): RequestResult<RegisterResponses, RegisterErrors, ThrowOnError> => (options.client ?? client).post<RegisterResponses, RegisterErrors, ThrowOnError>({
-    url: '/api/auth/register',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * `POST /api/auth/login`: throttle check first, then lookup + verify with
- *
- * a uniform `401` for unknown users and wrong passwords. Disabled
- * accounts get `403`. Success creates the session.
- */
-export const login = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, LoginErrors, ThrowOnError> => (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
-    url: '/api/auth/login',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * `POST /api/auth/logout`: destroy the session (record removed from
- *
- * Valkey, cookie cleared). Always `200` while local auth is on.
- */
-export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({ url: '/api/auth/logout', ...options });
-
-/**
- * Axum handler behind [`super::routes::router`]; crate-visible so the
- *
- * route constructors can live in their own module.
- */
-export const proxyHandlerGetApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerGetApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
-
-/**
- * Axum handler behind [`super::routes::router`]; crate-visible so the
- *
- * route constructors can live in their own module.
- */
-export const proxyHandlerHeadApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerHeadApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).head<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
-
-/**
  * `GET /api/admin/users`: paginated admin-only user list.
  */
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
@@ -219,6 +130,43 @@ export const listRooms = <ThrowOnError extends boolean = false>(options?: Option
     url: '/api/admin/rooms',
     ...options
 });
+
+/**
+ * `POST /api/auth/register`: validate, claim the name atomically, hash
+ *
+ * the password, create the session. `201` + user, `409` on a taken name
+ * (any case), `400` on bad input, `403` when local auth is off.
+ */
+export const register = <ThrowOnError extends boolean = false>(options: Options<RegisterData, ThrowOnError>): RequestResult<RegisterResponses, RegisterErrors, ThrowOnError> => (options.client ?? client).post<RegisterResponses, RegisterErrors, ThrowOnError>({
+    url: '/api/auth/register',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * `POST /api/auth/login`: throttle check first, then lookup + verify with
+ *
+ * a uniform `401` for unknown users and wrong passwords. Disabled
+ * accounts get `403`. Success creates the session.
+ */
+export const login = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, LoginErrors, ThrowOnError> => (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
+    url: '/api/auth/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * `POST /api/auth/logout`: destroy the session (record removed from
+ *
+ * Valkey, cookie cleared). Always `200` while local auth is on.
+ */
+export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({ url: '/api/auth/logout', ...options });
 
 /**
  * Liveness handler: 200 when Valkey answers `PING`, else 503. The metrics
@@ -301,6 +249,58 @@ export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Opti
     url: '/api/me/rooms',
     ...options
 });
+
+/**
+ * `DELETE /api/auth/oidc/link`: requires a session. `400` when the unlink
+ *
+ * would leave no login method, `404` when nothing is linked.
+ */
+export const oidcUnlink = <ThrowOnError extends boolean = false>(options?: Options<OidcUnlinkData, ThrowOnError>): RequestResult<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError> => (options?.client ?? client).delete<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/oidc/link',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * `GET /api/auth/oidc/link`: requires a session. Records the session
+ *
+ * user as the link target, then starts the same PKCE redirect as login.
+ */
+export const oidcLink = <ThrowOnError extends boolean = false>(options?: Options<OidcLinkData, ThrowOnError>): RequestResult<unknown, OidcLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLinkErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/oidc/link',
+    ...options
+});
+
+/**
+ * `GET /api/auth/oidc/login`: discover, stash the pending login in the
+ *
+ * session, and redirect (302) to the IdP. `404` when OIDC is disabled,
+ * `502` when the IdP is unreachable, `500` when the session is unwritable.
+ */
+export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Options<OidcLoginData, ThrowOnError>): RequestResult<unknown, OidcLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLoginErrors, ThrowOnError>({ url: '/api/auth/oidc/login', ...options });
+
+/**
+ * `GET /api/auth/oidc/callback`: validate `state`, exchange the code,
+ *
+ * verify the ID token (signature + `nonce`), then either attach the
+ * identity to the link target (when the session carries `link_for_uid`
+ * from `GET /api/auth/oidc/link`) or find-or-create the account, and
+ * create the session. `404` when OIDC is disabled.
+ */
+export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
 
 /**
  * `DELETE /api/rooms/{id}`. Auth (403) is checked before confirm (400):
