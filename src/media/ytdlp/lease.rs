@@ -5,12 +5,6 @@
 //! extract [`lock`](super::lock)) and registers `room\titem` in the
 //! `media:ytdlp:pending-resolves` SET so the [`reclaim`](super::reclaim)
 //! pass can find leases abandoned by a crash (no heartbeat past the TTL).
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use std::future::Future;
 use std::time::Duration;
 
@@ -223,7 +217,7 @@ where
 mod tests {
     use super::*;
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[test]
     fn pending_member_round_trip() {
         assert_eq!(encode_pending_member("r1", "i9"), "r1\ti9");

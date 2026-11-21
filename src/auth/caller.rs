@@ -12,12 +12,6 @@
 //! `None` means anonymous: no session uid, an unknown uid, a disabled
 //! account, or a missing row. A disabled account is treated as anonymous
 //! (same as A01 login, which refuses it outright).
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use tower_sessions::Session;
 
 use super::accounts::StoredAccount;
@@ -111,7 +105,7 @@ mod tests {
         store.load_account(&uid).await.unwrap().unwrap()
     }
 
-    use super::kevy_store::KevyStore;
+    use crate::test_support::KevyStore;
     #[tokio::test]
     async fn no_session_uid_means_anonymous() {
         let store = KevyStore::default();

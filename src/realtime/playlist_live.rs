@@ -236,47 +236,5 @@ pub async fn finish_playlist_resolve(
     }
 }
 
-/// Run one playlist C2S message against the Live store. Returns the S2C
-/// events (snapshots fan out to the room; `room:error` goes back to the
-/// sender) plus background jobs when a resolve just finished and the item
-/// wants a duration probe (SYNC-152) or a server frame (SYNC-147): the
-/// caller spawns them and fans out each stamped snapshot when it lands.
-/// The sync mutation commits through [`room_state_update`]: concurrent
-/// writers retry on the winner's record instead of last-writer-wins. A
-/// resolve follow-up still loads and saves through
-/// [`super::playlist_first_play::resolve_item_once`] (single-flight guarded
-/// by the N02 lease), unchanged. `can_mutate` is the sender's mutation
-/// permission, enforced by the advance op (SYNC-151).
-#[allow(clippy::too_many_arguments)]
-pub async fn handle_playlist_live(
-    store: &Store,
-    serve: &ServeConfig,
-    cmd: &PlaylistCommand,
-    room_id: &str,
-    actor_id: Option<&str>,
-    now_ms: i64,
-    can_mutate: bool,
-) -> (Vec<Value>, Option<DurationJob>, Option<ThumbnailJob>) {
-    let (state, outcome) =
-        match begin_playlist_live(store, serve, cmd, room_id, actor_id, now_ms, can_mutate).await {
-            Ok(ok) => ok,
-            Err(event) => return (vec![event], None, None),
-        };
-    match outcome {
-        SyncOutcome::Done => (
-            vec![build_snapshot_value(&state, serve.youtube_iframe_default)],
-            None,
-            None,
-        ),
-        SyncOutcome::Resolve { item_id, .. } => {
-            let (final_events, duration_job, thumbnail_job) =
-                finish_playlist_resolve(store, serve, room_id, actor_id, &item_id).await;
-            let mut events = vec![build_snapshot_value(&state, serve.youtube_iframe_default)];
-            events.extend(final_events);
-            (events, duration_job, thumbnail_job)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests;

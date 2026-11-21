@@ -5,7 +5,7 @@ use super::*;
 use crate::realtime::slugs::generate_random_slug;
 use crate::storage::valkey::keys;
 
-use super::kevy_store::KevyStore;
+use crate::test_support::KevyStore;
 
 const T0: i64 = 1_700_000_000_000;
 const HOUR_MS: i64 = 60 * 60 * 1000;

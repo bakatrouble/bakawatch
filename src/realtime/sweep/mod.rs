@@ -181,10 +181,4 @@ where
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
-
-#[cfg(test)]
 mod tests;

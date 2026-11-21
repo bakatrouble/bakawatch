@@ -152,7 +152,7 @@ type CheckResponse = Response;
 /// @tag Media
 /// @scope http
 /// @security none
-/// @body $MediaCheckRequest "URL to check for playability"
+/// @body { type: object, properties: { url: { type: string, description: 'URL (or bare host, upgraded to https://) to check for playability.' } }, required: [url] } "URL to check for playability"
 /// @return 200: { oneOf: [{ $ref: '#/components/schemas/CheckSuccess' }, { $ref: '#/components/schemas/CheckFailure' }] } "Playability verdict: CheckSuccess, or CheckFailure with playable false"
 /// @return 400: $ProblemBody application/problem+json "Missing or malformed URL"
 /// @return 429: $ProblemBody application/problem+json "Over the 10/min per-IP limit"

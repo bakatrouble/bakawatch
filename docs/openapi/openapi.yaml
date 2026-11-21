@@ -1000,7 +1000,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/MediaCheckRequest"
+              type: object
+              properties:
+                url:
+                  type: string
+                  description: URL (or bare host, upgraded to https://) to check for playability.
+              required:
+              - url
         required: true
         description: URL to check for playability
       responses:
@@ -2397,15 +2403,6 @@ components:
       - displayName
       - siteRole
       description: The logged-in user block of the response.
-    MediaCheckRequest:
-      type: object
-      properties:
-        url:
-          type: string
-          description: URL (or bare host, upgraded to `https://`) to check for playability.
-      required:
-      - url
-      description: "`POST /api/media/check` request body: the URL to probe. (Schema-only: the handler parses the raw body itself.)"
     MoveRequest:
       type: object
       properties:

@@ -139,7 +139,6 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "AdminUserRow",
     "AdminRoomsResponse",
     "AdminRoomRow",
-    "MediaCheckRequest",
     "CheckSuccess",
     "CheckFailure",
     "ProviderSelect",

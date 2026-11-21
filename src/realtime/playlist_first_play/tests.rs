@@ -8,13 +8,8 @@ use crate::media::proxy::store::MemoryTokenStore;
 use crate::media::resolve::{PlaybackMode, SourceKind, TextTrack};
 use crate::media::url_safety::dns::DnsLookupError;
 use crate::realtime::playlist_live::SyncOutcome;
-
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
-use kevy_store::KevyStore;
+use crate::test_support::KevyStore;
 
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.

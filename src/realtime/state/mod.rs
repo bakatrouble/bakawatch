@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::presence::{PresenceFields, SeekPreview};
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OwnerKind {
     /// Logged-in owner (local account or OIDC-linked user id).

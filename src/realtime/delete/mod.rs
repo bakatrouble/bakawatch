@@ -17,12 +17,6 @@
 //! pair, T06) or a site admin; an admin deleting someone else's room writes
 //! one entry through the [`AuditLog`](crate::storage::AuditLog) trait (SQL
 //! in production). The Valkey seam lives in [`super::delete_store`].
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../../tests/support/kevy_store.rs"]
-mod kevy_store;
 use std::fmt::Debug;
 
 use serde_json::json;

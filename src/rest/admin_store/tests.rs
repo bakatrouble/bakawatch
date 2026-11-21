@@ -10,7 +10,7 @@ fn owned_record(uid: &str) -> tower_sessions::session::Record {
     }
 }
 
-use super::kevy_store::KevyStore;
+use crate::test_support::KevyStore;
 #[tokio::test]
 async fn revoke_all_sessions_drops_records_and_index() {
     use crate::auth::accounts::PasswordStore;
