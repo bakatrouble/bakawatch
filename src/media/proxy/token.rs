@@ -1,114 +1,20 @@
 //! Media proxy endpoint: token mint + token store (T20, PLAN §2.2 + §4).
 //!
-//! Tokens are minted by the resolve pipeline (T19) and by the HLS rewrite
-//! (T21) for child playlists. Two Valkey keys back each mint, both with the
-//! 7 d sliding TTL from [`crate::storage::valkey::conn::MEDIA_PROXY_TTL_SECS`]:
-//! `media:proxy:{token}` (the JSON [`ProxyPayload`]) and
-//! `media:proxy:by-url:{sha256(url)}` (the token, for URL dedupe). Every
-//! successful proxy hit refreshes both expiries, so active streams stay alive.
-//!
-//! [`MemoryTokenStore`] is the fake-clock in-memory backend used by tests;
-//! production implements [`TokenStore`] for [`crate::storage::valkey::Store`].
+//! Thin re-export of [`bakasync_domain::tokens`] (SYNC-204 step 3): payload,
+//! meta, errors, helpers, and mint functions live in the domain crate. The
+//! `From<StoreError>` conversion stays here — the domain crate must not
+//! depend on storage. Behaviour is unchanged; `realtime` imports from the
+//! domain crate directly.
 
-use base64::Engine as _;
-use rand::RngExt as _;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use thiserror::Error;
-
-/// Random bytes per proxy token (PLAN §3: `rand 0.10.4` + `base64 0.23.1`).
-pub const PROXY_TOKEN_BYTES: usize = 32;
-
-/// Payload stored at `media:proxy:{token}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProxyPayload {
-    /// Upstream URL. For a synthetic playlist token this is an anchor URL
-    /// used for the SSRF check only; the body is served instead of fetching.
-    pub url: String,
-    /// Generated playlist served directly (paired-HLS master from T19).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub playlist_body: Option<String>,
-    /// Upstream `Referer` (hotlink-protected CDNs).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub referer: Option<String>,
-    /// Upstream `User-Agent`; defaults to [`crate::media::proxy::DEFAULT_FETCH_UA`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user_agent: Option<String>,
-    /// Room that owns this token. `None` means room-independent (no room
-    /// check applies).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub room_id: Option<String>,
-    /// Playlist item this token was minted for, when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub media_id: Option<String>,
-    /// Mint time, unix millis.
-    pub created_at_ms: u64,
-}
-
-/// Mint metadata: everything in [`ProxyPayload`] except `url`/`created_at_ms`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct MintMeta {
-    /// Generated playlist served directly (synthetic mints only).
-    pub playlist_body: Option<String>,
-    /// Upstream `Referer`.
-    pub referer: Option<String>,
-    /// Upstream `User-Agent`.
-    pub user_agent: Option<String>,
-    /// Owning room.
-    pub room_id: Option<String>,
-    /// Playlist item id.
-    pub media_id: Option<String>,
-}
-
-/// Backend errors for [`TokenStore`].
-#[derive(Debug, Error)]
-pub enum TokenStoreError {
-    /// The store is unreachable or misbehaving.
-    #[error("proxy token store unavailable: {0}")]
-    Unavailable(String),
-}
+pub use bakasync_domain::tokens::{
+    MintError, MintMeta, PROXY_TOKEN_BYTES, ProxyPayload, TokenStoreError, generate_token,
+    url_sha256_hex,
+};
 
 impl From<crate::storage::valkey::StoreError> for TokenStoreError {
     fn from(err: crate::storage::valkey::StoreError) -> Self {
         Self::Unavailable(err.to_string())
     }
-}
-
-/// Generate a fresh proxy token: 32 random bytes, url-safe base64, no pad
-/// (43 chars). Uses `rand::rng().fill` on a byte slice plus
-/// `URL_SAFE_NO_PAD` — the crates' documented APIs, no handrolled encoding.
-#[must_use]
-pub fn generate_token() -> String {
-    let mut bytes = [0u8; PROXY_TOKEN_BYTES];
-    rand::rng().fill(&mut bytes[..]);
-    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
-}
-
-/// Lowercase hex SHA-256 of a URL, for the `media:proxy:by-url:{hash}` key.
-#[must_use]
-pub fn url_sha256_hex(url: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(url.as_bytes());
-    let digest = hasher.finalize();
-    let mut hex = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(hex, "{byte:02x}");
-    }
-    hex
-}
-
-/// Mint failures (see [`crate::media::proxy::mint`]).
-///
-/// Kept here so token-generator callers name one error type.
-#[derive(Debug, Error)]
-pub enum MintError {
-    /// The URL (or playlist anchor) failed the SSRF gate.
-    #[error("refusing to proxy unsafe URL: {0}")]
-    SsrfBlocked(#[from] crate::media::url_safety::UrlSafetyError),
-    /// The token store failed.
-    #[error(transparent)]
-    Store(#[from] TokenStoreError),
 }
 
 #[cfg(test)]
@@ -120,7 +26,6 @@ mod tests {
         let a = generate_token();
         let b = generate_token();
         assert_ne!(a, b);
-        // 32 bytes -> 43 chars unpadded base64url.
         assert_eq!(a.len(), 43);
         assert!(
             a.chars()
@@ -151,7 +56,6 @@ mod tests {
         let json = serde_json::to_string(&payload).expect("serializes");
         let back: ProxyPayload = serde_json::from_str(&json).expect("parses");
         assert_eq!(back, payload);
-        // Corrupt payloads parse as absent (404, not 500).
         assert!(serde_json::from_str::<ProxyPayload>("{oops").is_err());
     }
 }

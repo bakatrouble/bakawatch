@@ -30,9 +30,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use crate::media::proxy::token::url_sha256_hex;
 use crate::media::url_safety::AllowList;
 use crate::media::url_safety::{assert_public_http_url_resolved_with_allowlist, dns::DnsLookup};
+
+pub use bakasync_domain::thumbnail::{is_valid_key, offset_secs, thumbnail_key, thumbnail_url};
 
 mod ffprobe;
 
@@ -48,36 +49,6 @@ pub const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const FFMPEG_IO_TIMEOUT_USEC: &str = "10000000";
 /// Cache-Control for served thumbnails: keys are content-addressed.
 pub const THUMBNAIL_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
-
-/// Cache key for an item: lowercase hex `SHA-256(source_url)`. The key
-/// never contains the source URL itself.
-#[must_use]
-pub fn thumbnail_key(source_url: &str) -> String {
-    url_sha256_hex(source_url)
-}
-
-/// Same-origin URL served for a cache `key`.
-#[must_use]
-pub fn thumbnail_url(key: &str) -> String {
-    format!("/api/thumbnails/{key}")
-}
-
-/// True for the 64 lowercase hex chars [`thumbnail_key`] produces. The
-/// route rejects anything else, so keys can never escape the cache dir.
-#[must_use]
-pub fn is_valid_key(key: &str) -> bool {
-    key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-/// Frame offset in seconds: 10% of a known duration (clamped to 1–10 s),
-/// else 1 s into the file.
-#[must_use]
-pub fn offset_secs(duration_secs: Option<f64>) -> f64 {
-    match duration_secs {
-        Some(d) if d.is_finite() && d * 0.1 > 1.0 => (d * 0.1).min(10.0),
-        _ => 1.0,
-    }
-}
 
 /// Disk cache directory: `THUMBNAIL_CACHE_DIR` when set, else a
 /// `bakasync-thumbnails` directory in the OS temp dir.

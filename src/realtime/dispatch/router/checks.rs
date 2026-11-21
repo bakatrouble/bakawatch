@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use crate::api::ws::schema::ServerMessage;
+use bakasync_domain::notices::RoomErrorMessage;
 
 /// `room:error` code for messages with no handler (or a bad envelope).
 pub const INVALID_PAYLOAD_CODE: &str = "invalid_payload";
@@ -18,12 +18,12 @@ pub const RATE_LIMITED_CODE: &str = "rate_limited";
 /// so the client backs off; otherwise it is omitted.
 #[must_use]
 pub fn error_event(code: &str, retry_after_ms: Option<u64>) -> Value {
-    ServerMessage::room_error(code, retry_after_ms).into_value()
+    serde_json::to_value(RoomErrorMessage::new(code, retry_after_ms)).unwrap_or(Value::Null)
 }
 
 /// `room:error` S2C envelope with a failure reason (resolver/preview
 /// failures). Built through the same [`RoomErrorMessage`] struct.
 #[must_use]
 pub fn error_event_with_reason(code: &str, reason: &str) -> Value {
-    ServerMessage::room_error_with_reason(code, reason).into_value()
+    serde_json::to_value(RoomErrorMessage::with_reason(code, reason)).unwrap_or(Value::Null)
 }

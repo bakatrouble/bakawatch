@@ -4,13 +4,12 @@
 use std::net::IpAddr;
 use std::str::FromStr as _;
 
-use crate::media::resolve::{PlaybackMode, ResolvedMedia, SourceKind, TextTrack};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
 use crate::realtime::playlist_cmd::{
     PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
 };
 use crate::realtime::{OwnerKind, create_room_state};
+use bakasync_domain::media::{PlaybackMode, ResolvedMedia, SourceKind, TextTrack};
+use bakasync_domain::safety::{AllowList, DnsLookup, DnsLookupError};
 use serde_json::json;
 
 struct PublicDns;
@@ -120,7 +119,7 @@ fn failed_resolve_sets_error_and_keeps_row() {
 /// transport maps the failure to `invalid_payload`).
 #[test]
 fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
-    use crate::api::ws::schema::decode_playlist_command;
+    use bakasync_domain::playlist_msg::decode_playlist_command;
     fn envelope(msg_type: &str, fields: serde_json::Value) -> serde_json::Value {
         let mut envelope = fields;
         envelope.as_object_mut().expect("fields object").insert(

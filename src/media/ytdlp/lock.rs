@@ -7,104 +7,17 @@
 //! cache fills or the lock clears. The holder renews the TTL with a
 //! [`HeartbeatGuard`](super::heartbeat::HeartbeatGuard) that stops on drop,
 //! so a crash lets the TTL expire and a waiter take over.
-use std::fmt::{Debug, Display};
+use std::fmt::Debug;
 use std::future::Future;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
 use crate::storage::valkey::{Store, StoreError, keys};
 
-/// Poll interval while a waiter watches for the lock or cache to clear.
-pub const LOCK_WAIT_POLL: Duration = Duration::from_millis(150);
-
-/// Lua: renew the TTL only when `token` still owns the lock. Shared by
-/// [`Store`] and the
-/// in-process `KevyStore` test backend.
-#[doc(hidden)]
-pub const RENEW_SCRIPT: &str = r#"
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("EXPIRE", KEYS[1], ARGV[2])
-end
-return 0
-"#;
-
-/// Lua: delete the lock only when `token` still owns it. Shared by
-/// [`Store`] and the
-/// in-process `KevyStore` test backend.
-#[doc(hidden)]
-pub const RELEASE_SCRIPT: &str = r#"
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("DEL", KEYS[1])
-end
-return 0
-"#;
-
-/// Heartbeat TTL: `ceil(timeout_ms / 2000) + 5`, clamped to 10–30 s.
-#[must_use]
-pub fn lock_heartbeat_ttl_secs(timeout_ms: u64) -> u64 {
-    timeout_ms.div_ceil(2000).saturating_add(5).clamp(10, 30)
-}
-
-/// Port of `derivedExtractFailoverWaitMs`: `timeout_ms * 2 + 15 s`.
-#[must_use]
-pub fn extract_failover_wait_ms(timeout_ms: u64) -> u64 {
-    timeout_ms.saturating_mul(2).saturating_add(15_000)
-}
-
-/// Heartbeat tick: a third of the TTL, at least every second.
-#[must_use]
-pub fn heartbeat_interval(ttl_secs: u64) -> Duration {
-    Duration::from_millis((ttl_secs.saturating_mul(1000) / 3).max(1_000))
-}
-
-/// Failures from [`with_extract_lock`].
-#[derive(Debug)]
-pub enum LockError<BE, WE> {
-    /// No cache hit and no lock within the failover budget.
-    Timeout,
-    /// A lock-backend command failed.
-    Backend(BE),
-    /// The winner's own `work` failed (the lock was still released).
-    Work(WE),
-}
-
-impl<BE: Display, WE: Display> Display for LockError<BE, WE> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Timeout => write!(f, "timed out waiting for clustered yt-dlp extract"),
-            Self::Backend(err) => write!(f, "yt-dlp lock backend failed: {err}"),
-            Self::Work(err) => write!(f, "yt-dlp extract failed: {err}"),
-        }
-    }
-}
-
-/// Storage seam behind the extract lock. Implemented for [`Store`];
-/// tests use the in-process test backend. No Valkey is needed to test the logic.
-pub trait LockBackend: Sync {
-    /// Backend error; any error fails the caller (never silent).
-    type Error: Debug + Send;
-    /// `SET NX EX`: `true` when this caller won the key.
-    fn try_acquire(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
-    /// Compare-and-expire: `true` when the caller still owns the key.
-    fn renew(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
-    /// Compare-and-delete: no-op when the caller no longer owns the key.
-    fn release(
-        &self,
-        key: &str,
-        token: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
+pub use bakasync_domain::leases::{
+    LOCK_WAIT_POLL, LockBackend, LockError, RELEASE_SCRIPT, RENEW_SCRIPT, extract_failover_wait_ms,
+    fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs,
+};
 
 impl LockBackend for Store {
     type Error = StoreError;
@@ -125,24 +38,6 @@ impl LockBackend for Store {
         let _: i64 = self.eval(RELEASE_SCRIPT, &[key], &[token]).await?;
         Ok(())
     }
-}
-
-static LOCK_TOKEN_COUNTER: AtomicU64 = AtomicU64::new(0);
-static LOCK_START_NS: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
-
-/// Unique-per-process lock token (owner check for renew/release).
-pub(crate) fn fresh_lock_token() -> String {
-    let start = *LOCK_START_NS.get_or_init(|| {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    });
-    format!(
-        "{start:x}-{}-{:x}",
-        std::process::id(),
-        LOCK_TOKEN_COUNTER.fetch_add(1, Ordering::Relaxed)
-    )
 }
 
 /// Cluster-wide single-flight for a URL hash: only the lock holder runs
@@ -246,6 +141,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
 
     use crate::test_support::KevyStore;

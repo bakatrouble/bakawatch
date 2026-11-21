@@ -3,10 +3,10 @@ use tokio::sync::mpsc;
 use super::super::{FanoutEvent, RoomBackend, WsState};
 use super::{SocketState, send_values};
 use crate::api::ws::schema::ClientMessage;
+use crate::api::ws::schema::c2s_playback::command_from_message;
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::playback::{self, PlaybackOp};
-use crate::realtime::playback_decode::command_from_message;
 use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 

@@ -10,12 +10,13 @@
 //! item becomes current from 0, and the room unpauses so it plays. The last
 //! item is never removed by advance (skip is disabled there in the UI).
 
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::playback::{item_duration_ms, projected_ms};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
 use super::state::RoomState;
+
+pub use bakasync_domain::playlist_msg::AdvanceReason;
 
 pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
 
@@ -23,28 +24,6 @@ pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
 /// `ended` report to count (SYNC-151): 1.5 s covers end-of-media detection
 /// drift between the reporter's player and the server clock.
 pub const ENDED_TOLERANCE_MS: i64 = 1_500;
-
-/// Why the queue advances: the skip button (`skip`, mutators only) or a
-/// viewer's end-of-media report (`ended`, any joined member).
-/// Wire strings are lowercase; serde enforces them on decode.
-/// @openapi
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AdvanceReason {
-    Skip,
-    Ended,
-}
-
-impl AdvanceReason {
-    /// Wire spelling, for the action log and the advance gate.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Skip => "skip",
-            Self::Ended => "ended",
-        }
-    }
-}
 
 /// What [`advance`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

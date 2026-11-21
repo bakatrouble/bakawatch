@@ -1,130 +1,33 @@
 //! Flat C2S playback commands (T11, PLAN §2.3).
 //!
+//! Thin re-export of [`bakasync_domain::playback_msg`] (SYNC-204 step 3)
+//! plus the typed-message conversion (needs the [`ClientMessage`] union).
 //! Owner or moderator only (§2.4); guests are nacked before the handler runs.
 //! Success answers nothing directly — the sender learns the new state through
 //! the fanned-out `room:control`, like every other member.
 
-use serde::{Deserialize, Serialize};
+use super::c2s::ClientMessage;
 
-use super::{Envelope, opt_bool_lenient};
-use crate::realtime::state::LoopMode;
+pub use bakasync_domain::playback_msg::{
+    PlaybackCommand, PlaybackError, PlaybackOp, decode_command,
+};
+pub use bakasync_domain::playback_msg::{
+    PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage, PlaybackPauseMessage,
+    PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage, check_command,
+};
 
-/// Unpause / start playback (T11). `currentTimeMs` is advisory only.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:play"
-pub struct PlaybackPlayMessage {
-    /// Message name, fixed to `playback:play`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Advisory client playhead in ms, `0..=86400000`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub current_time_ms: Option<f64>,
-}
-
-/// Pause playback (T11). `currentTimeMs` is advisory only.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:pause"
-pub struct PlaybackPauseMessage {
-    /// Message name, fixed to `playback:pause`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Advisory client playhead in ms, `0..=86400000`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub current_time_ms: Option<f64>,
-}
-
-/// Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:seek"
-pub struct PlaybackSeekMessage {
-    /// Message name, fixed to `playback:seek`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Seek target in ms, `0..=86400000`; clamped to the item duration.
-    pub target_ms: f64,
-    /// `true` for a scrub report made while the seek is still in progress. The
-    /// room position moves, but no action-log entry is written; the final seek
-    /// (without this flag) is logged once. Only `true` counts; any other
-    /// shape reads as absent, like the old handler.
-    #[serde(
-        default,
-        deserialize_with = "opt_bool_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub in_progress: Option<bool>,
-}
-
-/// Change the playback rate (T11). Out-of-range rates are rejected.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:rate"
-pub struct PlaybackRateMessage {
-    /// Message name, fixed to `playback:rate`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// New rate, `0.25..=3.0`.
-    pub playback_rate: f64,
-}
-
-/// Set the video (single-item) loop mode (T11).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:loop:video"
-pub struct PlaybackLoopVideoMessage {
-    /// Message name, fixed to `playback:loop:video`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Loop mode: `off` / `once` / `always`.
-    pub mode: LoopMode,
-}
-
-/// Set the playlist loop mode (T11).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:loop:playlist"
-pub struct PlaybackLoopPlaylistMessage {
-    /// Message name, fixed to `playback:loop:playlist`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Loop mode: `off` / `once` / `always`.
-    pub mode: LoopMode,
+/// Build one playback command from its already-parsed typed message: no
+/// re-decode, just the range checks. `Err` means nack `invalid_payload`.
+pub fn command_from_message(msg: &ClientMessage) -> Result<PlaybackCommand, PlaybackError> {
+    let cmd = match msg {
+        ClientMessage::PlaybackPlay(inner) => PlaybackCommand::Play(inner.clone()),
+        ClientMessage::PlaybackPause(inner) => PlaybackCommand::Pause(inner.clone()),
+        ClientMessage::PlaybackSeek(inner) => PlaybackCommand::Seek(inner.clone()),
+        ClientMessage::PlaybackRate(inner) => PlaybackCommand::Rate(inner.clone()),
+        ClientMessage::PlaybackLoopVideo(inner) => PlaybackCommand::LoopVideo(inner.clone()),
+        ClientMessage::PlaybackLoopPlaylist(inner) => PlaybackCommand::LoopPlaylist(inner.clone()),
+        _ => return Err(PlaybackError::InvalidPayload),
+    };
+    check_command(&cmd)?;
+    Ok(cmd)
 }

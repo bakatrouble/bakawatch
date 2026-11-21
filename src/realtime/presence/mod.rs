@@ -7,10 +7,10 @@
 
 use super::playback::MAX_POSITION_MS;
 use super::state::RoomState;
-use crate::api::ws::schema::c2s_media::{
+use bakasync_domain::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
-use crate::api::ws::schema::s2c::PresenceEntry;
+use bakasync_domain::snapshot::PresenceEntry;
 
 pub use bakasync_domain::presence::{PresenceFields, SeekPreview, ViewerMediaPreference};
 

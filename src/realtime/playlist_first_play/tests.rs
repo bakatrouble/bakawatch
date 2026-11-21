@@ -4,12 +4,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
-use crate::media::proxy::store::MemoryTokenStore;
-use crate::media::resolve::{PlaybackMode, SourceKind, TextTrack};
-use crate::media::url_safety::dns::DnsLookupError;
 use crate::realtime::playlist_live::SyncOutcome;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 use crate::test_support::KevyStore;
+use bakasync_domain::media::{PlaybackMode, SourceKind, TextTrack};
+use bakasync_domain::playlist_msg::decode_playlist_command;
+use bakasync_domain::safety::DnsLookupError;
+use bakasync_domain::tokens::MemoryTokenStore;
 
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
@@ -24,7 +25,7 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = crate::api::ws::schema::decode_playlist_command("playlist:advance", &envelope)
+    let cmd = decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload)?;
     crate::realtime::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }

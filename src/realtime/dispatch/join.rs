@@ -9,24 +9,15 @@
 //! `controlToken` is dropped: it is not a field here, so serde ignores it on
 //! the wire (forward-compatible unknown-field rule, same as the transport).
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::admission::{Caller, RejectReason};
 use super::super::state::{Role, RoomState};
-use crate::api::ws::schema::ServerMessage;
+use bakasync_domain::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakasync_domain::snapshot::RoomControlMessage;
 
-/// Session kind from `room:join` (§2.3). Defaults to `room`.
-/// @openapi
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SessionKind {
-    #[default]
-    Room,
-    Player,
-    Control,
-    Embed,
-}
+pub use bakasync_domain::join_msg::SessionKind;
 
 /// Validated `room:join` payload (§2.3). All wire names are camelCase.
 /// Unknown fields (including the dropped `controlToken`) are ignored.
@@ -157,20 +148,24 @@ pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(
 /// `room:join:rejected` S2C envelope.
 #[must_use]
 pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value {
-    ServerMessage::join_rejected(reason.reason(), room_id).into_value()
+    serde_json::to_value(RoomJoinRejectedMessage::new(reason.reason(), room_id))
+        .unwrap_or(Value::Null)
 }
 
 /// `session:capabilities` S2C envelope for the joined user.
 #[must_use]
 pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
-    ServerMessage::capabilities(room_id, user_id, role, None).into_value()
+    serde_json::to_value(SessionCapabilitiesMessage::new(
+        room_id, user_id, role, None,
+    ))
+    .unwrap_or(Value::Null)
 }
 
 /// `room:control` S2C envelope: emitted whenever the structure changes
 /// (join included). Instant, per §2.3.
 #[must_use]
 pub fn control_event(state: &RoomState) -> Value {
-    ServerMessage::room_control_structure(state).into_value()
+    serde_json::to_value(RoomControlMessage::structure(state)).unwrap_or(Value::Null)
 }
 
 #[cfg(test)]
@@ -200,7 +195,7 @@ mod tests {
 
     #[test]
     fn typed_join_decoding_rejects_bad_envelopes() {
-        use crate::api::ws::schema::c2s_room::RoomJoinMessage;
+        use bakasync_domain::join_msg::RoomJoinMessage;
         // A full valid envelope decodes through the struct.
         let valid: RoomJoinMessage = serde_json::from_value(json!({
             "type": "room:join",

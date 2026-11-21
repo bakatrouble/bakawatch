@@ -2,12 +2,12 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use super::*;
-use crate::media::proxy::store::MemoryTokenStore;
-use crate::media::proxy::token::url_sha256_hex;
-use crate::media::resolve::paired_hls::{PairedAudio, PairedHls, PairedVideo, build_paired_master};
-use crate::media::resolve::{SourceKind, TextTrack};
-use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::media::{
+    PairedAudio, PairedHls, PairedVideo, SourceKind, TextTrack, build_paired_master,
+};
+use bakasync_domain::safety::{DnsLookup, DnsLookupError};
+use bakasync_domain::tokens::{MemoryTokenStore, url_sha256_hex};
 
 mod caption_tracks;
 

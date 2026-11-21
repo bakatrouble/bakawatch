@@ -12,30 +12,14 @@
 //! Order follows the shared user rule ([`crate::media::resolve::track_order`]):
 //! default first, other embedded tracks next, `dubbed-auto` tracks last.
 
-use serde::Serialize;
-
 use super::audio_lang::is_original_audio;
 use super::track_order::order_tracks;
 use crate::media::ytdlp::FormatInfo;
 
+pub use bakasync_domain::media::AudioTrack;
+
 /// Label cap, matching the caption track sanitizer's 64-char slice.
 const MAX_LABEL_CHARS: usize = 64;
-
-/// One playlist audio track. `serde` is camelCase for later wire use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AudioTrack {
-    /// yt-dlp `format_id` of the chosen rendition for this language.
-    pub id: String,
-    /// Display label (note prefix or language, ≤64 chars).
-    pub label: String,
-    /// BCP-47 language tag, when reported.
-    pub language: Option<String>,
-    /// True for the default (original-language, else first) track.
-    pub is_default: bool,
-    /// True when the note marks an auto-dubbed rendition.
-    pub auto_dubbed: bool,
-}
 
 /// True when the note marks an auto-dubbed rendition (`"… - dubbed-auto"`).
 #[must_use]

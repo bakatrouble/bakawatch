@@ -21,15 +21,14 @@ use super::playlist_duration::{DurationJob, duration_job_for};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::state::RoomState;
 use super::store::{RoomStateUpdateError, room_state_update};
-use crate::api::ws::schema::c2s_playlist::PlaylistCommand;
 use crate::config::ServeConfig;
-use crate::media::proxy::SystemDns;
-use crate::media::resolve::ResolveFailure;
 use crate::media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
-use crate::media::resolve::{ResolveInput, ResolvedMedia, resolve_media_source};
-use crate::media::url_safety::AllowList;
+use crate::media::resolve::{ResolveInput, resolve_media_source};
 use crate::media::ytdlp::{YtDlp, YtDlpConfig};
 use crate::storage::valkey::Store;
+use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
+use bakasync_domain::playlist_msg::PlaylistCommand;
+use bakasync_domain::safety::{AllowList, SystemDns};
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]

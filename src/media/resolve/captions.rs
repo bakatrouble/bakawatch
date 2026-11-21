@@ -23,71 +23,15 @@
 //!   same-origin (see [`is_youtube_timedtext_url`]).
 
 use super::track_order::order_tracks;
-use serde::Serialize;
 use yt_dlp::model::caption::{Extension, Subtitle};
+
+pub use bakasync_domain::media::{TextTrack, TrackKind, is_youtube_timedtext_url};
 
 /// Label length cap: 64 chars.
 const MAX_LABEL_CHARS: usize = 64;
 
-/// Track kind: manual upload vs machine-generated caption.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TrackKind {
-    /// Automatically generated caption.
-    Captions,
-    /// Human-uploaded subtitle.
-    Subtitles,
-}
-
-/// One playlist text track. `serde` is camelCase for later wire use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TextTrack {
-    /// Track id (`{language}-{position}`, 1-based).
-    pub id: String,
-    /// Source URL: raw upstream URL until T20 mints the proxy token.
-    pub src: String,
-    /// Display label (track name or language, ≤64 chars).
-    pub label: String,
-    /// BCP-47 language tag, when known.
-    pub language: Option<String>,
-    /// Manual subtitle vs automatic caption.
-    pub kind: TrackKind,
-    /// Container format (`vtt`, `srt`, …). Wire name `type`.
-    #[serde(rename = "type")]
-    pub track_type: String,
-    /// True for the original-language track (else the first track).
-    pub is_default: bool,
-    /// True while `src` is unminted. Skipped on the wire (server-internal
-    /// mint flag, never sent to clients).
-    #[serde(skip_serializing)]
-    pub needs_mint: bool,
-}
-
 fn is_fetchable_http(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
-}
-
-/// True when `src` is a YouTube timedtext caption URL.
-///
-/// Timedtext serves no `Access-Control-Allow-Origin`, so browsers refuse
-/// the raw upstream URL (CORS). The mint layer routes these through the
-/// same-origin media proxy instead of leaving them raw on the wire. The
-/// host match is exact (`youtube.com` or `*.youtube.com`) so lookalikes
-/// like `notyoutube.com` or `youtube.com.evil.com` never match.
-#[must_use]
-pub fn is_youtube_timedtext_url(src: &str) -> bool {
-    let Ok(url) = url::Url::parse(src) else {
-        return false;
-    };
-    if !matches!(url.scheme(), "http" | "https") {
-        return false;
-    }
-    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    if host != "youtube.com" && !host.ends_with(".youtube.com") {
-        return false;
-    }
-    url.path().starts_with("/api/timedtext")
 }
 
 fn short_label(raw: &str, fallback: &str) -> String {

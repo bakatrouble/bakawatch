@@ -33,13 +33,12 @@ use super::playlist_live::{allowlist, run_resolver};
 use super::playlist_mint::{MintTarget, mint_playable_url};
 use super::playlist_reclaim::ReclaimRoomStore;
 use super::state::{RoomState, now_ms};
-use crate::api::ws::{Fanout, FanoutEvent};
 use crate::config::ServeConfig;
-use crate::media::proxy::{ProxyPayload, StaleRefreshHook, TokenStore};
-use crate::media::resolve::{ResolveFailure, ResolvedMedia};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::DnsLookup;
 use crate::storage::valkey::Store;
+use bakasync_domain::fanout::{Fanout, FanoutEvent};
+use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
+use bakasync_domain::safety::{AllowList, DnsLookup};
+use bakasync_domain::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
 /// response inside this window starts no new refresh.
@@ -145,7 +144,13 @@ impl<R, T, D, V, C> StaleRefresh<R, T, D, V, C> {
 }
 
 impl
-    StaleRefresh<Store, Store, crate::media::proxy::SystemDns, LiveStaleResolve, SystemStaleClock>
+    StaleRefresh<
+        Store,
+        Store,
+        bakasync_domain::safety::SystemDns,
+        LiveStaleResolve,
+        SystemStaleClock,
+    >
 {
     /// Production hook: Valkey rooms + tokens, system DNS, the T19 resolver,
     /// and the room clock, fanning refreshed snapshots out on `fanout`.
@@ -154,7 +159,7 @@ impl
         Self::new(StaleRefreshTarget {
             rooms: store.clone(),
             tokens: store.clone(),
-            dns: crate::media::proxy::SystemDns,
+            dns: bakasync_domain::safety::SystemDns,
             fanout: fanout.clone(),
             allow: allowlist(serve),
             youtube_iframe_default: serve.youtube_iframe_default,

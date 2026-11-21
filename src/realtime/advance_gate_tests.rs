@@ -17,6 +17,7 @@ use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::playlist_live::SyncOutcome;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::playlist_msg::decode_playlist_command;
 
 const NOW: i64 = 1_700_000_000_000;
 
@@ -42,7 +43,7 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = crate::api::ws::schema::decode_playlist_command("playlist:advance", &envelope)
+    let cmd = decode_playlist_command("playlist:advance", &envelope)
         .map_err(|_| PlaylistCmdError::BadPayload)?;
     super::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }

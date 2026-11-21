@@ -22,10 +22,10 @@ use super::playlist_live::{allowlist, run_resolver};
 use super::state::{RoomState, now_ms};
 use super::store::RoomStoreError;
 use crate::config::ServeConfig;
-use crate::media::proxy::SystemDns;
-use crate::media::resolve::{ResolveFailure, ResolvedMedia};
-use crate::media::ytdlp::reclaim::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 use crate::storage::valkey::Store;
+use bakasync_domain::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
+use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
+use bakasync_domain::safety::SystemDns;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.
@@ -159,8 +159,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::media::resolve::{PlaybackMode, SourceKind};
     use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
+    use bakasync_domain::media::{PlaybackMode, SourceKind};
 
     #[derive(Default)]
     struct FakeRooms {

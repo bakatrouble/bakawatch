@@ -12,48 +12,11 @@ use std::future::Future;
 use std::time::Duration;
 
 use super::lease::LeaseBackend;
-use super::lock::lock_heartbeat_ttl_secs;
 use crate::storage::valkey::keys;
 
-/// Item error reason recorded when a resolve is abandoned.
-pub const RESOLVE_ABANDONED: &str = "resolve_abandoned";
-
-/// Reclaim interval: `max(5 s, lock_ttl * 500 ms)`.
-#[must_use]
-pub fn reclaim_interval_ms(timeout_ms: u64) -> u64 {
-    lock_heartbeat_ttl_secs(timeout_ms)
-        .saturating_mul(500)
-        .max(5_000)
-}
-
-/// What the caller did with an abandoned `(room, item)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReclaimDecision {
-    /// The resolve was queued again; the new holder takes a fresh lease.
-    Requeued,
-    /// The item was marked error with reason [`RESOLVE_ABANDONED`].
-    MarkedError,
-    /// The item no longer needs a resolve (room/item gone, or not
-    /// `resolving`): no re-run, no write, the member just leaves the SET.
-    Dropped,
-}
-
-/// Counts from one [`reclaim_abandoned_resolves`] pass.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct ReclaimOutcome {
-    /// SET members scanned.
-    pub scanned: usize,
-    /// Members whose lease key is gone.
-    pub abandoned: usize,
-    /// Abandoned members the handler re-queued.
-    pub requeued: usize,
-    /// Abandoned members the handler marked error.
-    pub marked_error: usize,
-    /// Abandoned members the handler dropped (no longer resolving).
-    pub dropped: usize,
-    /// Malformed members dropped from the SET.
-    pub dropped_malformed: usize,
-}
+pub use bakasync_domain::leases::{
+    RESOLVE_ABANDONED, ReclaimDecision, ReclaimOutcome, reclaim_interval_ms,
+};
 
 /// Scan the reclaim SET: drop malformed members, skip live leases, and
 /// resolve each abandoned `(room, item)` through `on_abandoned`.

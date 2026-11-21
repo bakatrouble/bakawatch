@@ -11,6 +11,7 @@ use super::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
 use super::playlist_live::SyncOutcome;
 use super::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::playlist_msg::decode_playlist_command;
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
 /// cap: the six C2S playback commands round-trip through their wire names.
@@ -39,8 +40,8 @@ fn run_cmd(
         "type".to_owned(),
         serde_json::Value::String(msg_type.to_owned()),
     );
-    let cmd = crate::api::ws::schema::decode_playlist_command(msg_type, &envelope)
-        .map_err(|_| PlaylistCmdError::BadPayload)?;
+    let cmd =
+        decode_playlist_command(msg_type, &envelope).map_err(|_| PlaylistCmdError::BadPayload)?;
     super::playlist_live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 

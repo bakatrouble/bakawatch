@@ -9,10 +9,10 @@ use std::time::Duration;
 use tokio::time::timeout;
 
 use super::*;
-use crate::media::proxy::store::MemoryTokenStore;
-use crate::media::resolve::{PlaybackMode, SourceKind, TextTrack};
-use crate::media::url_safety::dns::DnsLookupError;
 use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::media::{PlaybackMode, SourceKind, TextTrack};
+use bakasync_domain::safety::DnsLookupError;
+use bakasync_domain::tokens::MemoryTokenStore;
 
 #[derive(Debug, Default, Clone)]
 struct FakeRooms {

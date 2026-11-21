@@ -194,10 +194,13 @@ pub async fn dispatch_inbound_envelope(
         tracing::Span::current().record("room", room);
     }
     let msg_type = msg.message_type();
-    let (ok, outcome) = match state
-        .router()
-        .route(&msg, key.as_ref(), sock.session_kind, sock.role)
-    {
+    let (ok, outcome) = match state.router().route(
+        msg_type,
+        msg.rate_limit_kind(),
+        key.as_ref(),
+        sock.session_kind,
+        sock.role,
+    ) {
         RouteOutcome::Reply(events) => {
             let code = reply_code(&events);
             (send_values(out_tx, &events).await, code)

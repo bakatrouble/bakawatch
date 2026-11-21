@@ -5,11 +5,9 @@
 //! resolves over the system resolver; [`ReqwestUpstream`] is the
 //! production transport on a redirect-disabled client.
 
-use std::net::IpAddr;
-
 use thiserror::Error;
 
-use crate::media::url_safety::dns::{DnsLookup, DnsLookupError};
+pub use bakasync_domain::safety::SystemDns;
 
 /// One upstream fetch: method, URL, and the forwarded headers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,29 +53,6 @@ pub trait UpstreamTransport: Clone + Send + Sync {
         &self,
         request: UpstreamRequest,
     ) -> impl Future<Output = Result<UpstreamResponse, UpstreamError>> + Send;
-}
-
-/// Production [`DnsLookup`] over the system resolver (`ToSocketAddrs`, port
-/// 443 is only a dial placeholder — no connection is made). Literal IPs
-/// never reach this: the SSRF gate checks them synchronously first.
-#[derive(Clone, Debug, Default)]
-pub struct SystemDns;
-
-impl DnsLookup for SystemDns {
-    fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError> {
-        use std::net::ToSocketAddrs as _;
-        let mut addrs: Vec<IpAddr> = format!("{hostname}:443")
-            .to_socket_addrs()
-            .map_err(|_| DnsLookupError::Failed(hostname.to_owned()))?
-            .map(|sock| sock.ip())
-            .collect();
-        addrs.sort();
-        addrs.dedup();
-        if addrs.is_empty() {
-            return Err(DnsLookupError::NoAddresses(hostname.to_owned()));
-        }
-        Ok(addrs)
-    }
 }
 
 /// Production [`UpstreamTransport`] on a redirect-disabled client.

@@ -26,13 +26,13 @@ use super::playlist_mint::{MintTarget, finalize_resolve};
 use super::playlist_reclaim::ReclaimRoomStore;
 use super::state::{RoomState, now_ms};
 use crate::config::ServeConfig;
-use crate::media::proxy::store::TokenStore;
-use crate::media::resolve::{ResolveFailure, ResolvedMedia};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::DnsLookup;
-use crate::media::ytdlp::lease::{LeaseBackend, encode_pending_member};
-use crate::media::ytdlp::lock::{fresh_lock_token, lock_heartbeat_ttl_secs};
 use crate::storage::valkey::keys;
+use bakasync_domain::leases::{
+    LeaseBackend, encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs,
+};
+use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
+use bakasync_domain::safety::{AllowList, DnsLookup};
+use bakasync_domain::tokens::TokenStore;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was
 /// nothing to do, or a store step failed.

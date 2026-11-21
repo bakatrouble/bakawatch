@@ -15,10 +15,10 @@ use serde_json::{Value, json};
 use super::state::{PlaylistItem, RoomState, now_ms};
 use super::store::room_state_update;
 use crate::config::ServeConfig;
-use crate::media::proxy::SystemDns;
-use crate::media::thumbnail::{ThumbnailCache, generate_thumbnail, thumbnail_key, thumbnail_url};
-use crate::media::url_safety::AllowList;
+use crate::media::thumbnail::{ThumbnailCache, generate_thumbnail};
 use crate::storage::valkey::Store;
+use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::thumbnail::{thumbnail_key, thumbnail_url};
 
 /// Extra key carrying the served thumbnail on a playlist item. The snapshot
 /// serializes `extra` flattened, so this surfaces as `thumbnailUrl` with no

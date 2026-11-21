@@ -652,12 +652,15 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",
+ "ipnet",
  "petname",
  "rand 0.10.4",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "thiserror 2.0.21",
  "tokio",
+ "url",
 ]
 
 [[package]]

@@ -12,54 +12,10 @@
 
 use super::audio_tracks::{is_pairable_audio, ordered_pairable_audio};
 use super::ladder::Selectable;
-use crate::media::resolve::MediaStream;
 use crate::media::ytdlp::FormatInfo;
 
-/// One H.264 video-only HLS rung.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairedVideo {
-    /// yt-dlp `format_id`.
-    pub id: String,
-    /// Source playlist URL (unminted; T20 proxies it).
-    pub src: String,
-    /// Frame height in px.
-    pub height: u32,
-    /// Frame width in px, when known.
-    pub width: Option<u32>,
-    /// Bitrate used to pick the best rung per height.
-    pub bandwidth: u64,
-    /// Video codec string (always `avc1.*` here).
-    pub codec: String,
-}
-
-/// One shared AAC audio-only HLS rendition (one per language).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairedAudio {
-    /// yt-dlp `format_id`.
-    pub id: String,
-    /// Source playlist URL (unminted; T20 proxies it).
-    pub src: String,
-    /// Audio codec string.
-    pub codec: String,
-    /// BCP-47 language tag, when reported (becomes `LANGUAGE`).
-    pub language: Option<String>,
-    /// Display name (becomes `NAME`).
-    pub label: String,
-}
-
-/// A video ladder plus its audio renditions, with the generated master.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairedHls {
-    /// One rung per height, tallest first.
-    pub videos: Vec<PairedVideo>,
-    /// Audio renditions, default (original-language, else first) first.
-    pub audios: Vec<PairedAudio>,
-    /// Generated master playlist (T20 serves/mints this).
-    pub master_playlist: String,
-}
+use bakasync_domain::media::MediaStream;
+pub use bakasync_domain::media::{PairedAudio, PairedHls, PairedVideo, build_paired_master};
 
 /// Default audio codec when yt-dlp reports no audio codec.
 const DEFAULT_AUDIO_CODEC: &str = "mp4a.40.2";
@@ -184,49 +140,6 @@ pub fn pick_paired_hls(
         audios,
         master_playlist,
     })
-}
-
-/// Generate the paired master playlist text from source URLs (the mint layer
-/// rewrites the children to proxy URLs before serving, S09). One
-/// `EXT-X-MEDIA` alternate per audio rendition, default first.
-#[must_use]
-pub fn build_paired_master(videos: &[PairedVideo], audios: &[PairedAudio]) -> String {
-    let mut out = String::from("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n");
-    let default_codec = audios.first().map(|a| a.codec.clone()).unwrap_or_else(|| {
-        // Unreachable: callers only build masters with at least one audio.
-        DEFAULT_AUDIO_CODEC.to_owned()
-    });
-    for (index, audio) in audios.iter().enumerate() {
-        let name = audio.label.replace('"', "'");
-        let name = if name.trim().is_empty() {
-            "Audio".to_owned()
-        } else {
-            name
-        };
-        let language = audio
-            .language
-            .as_deref()
-            .map(|l| format!(",LANGUAGE=\"{l}\""))
-            .unwrap_or_default();
-        let default = if index == 0 { "YES" } else { "NO" };
-        out.push_str(&format!(
-            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"{name}\"{language},DEFAULT={default},AUTOSELECT=YES,URI=\"{}\"\n",
-            audio.src
-        ));
-    }
-    let mut ordered: Vec<&PairedVideo> = videos.iter().collect();
-    ordered.sort_by_key(|v| std::cmp::Reverse(v.height));
-    for video in ordered {
-        let resolution = match video.width {
-            Some(width) if width > 0 => format!(",RESOLUTION={width}x{}", video.height),
-            _ => String::new(),
-        };
-        out.push_str(&format!(
-            "#EXT-X-STREAM-INF:BANDWIDTH={}{resolution},CODECS=\"{},{}\",AUDIO=\"audio\"\n{}\n",
-            video.bandwidth, video.codec, default_codec, video.src
-        ));
-    }
-    out
 }
 
 /// Pre-mint playable for a paired master: the anchor child URL (first video

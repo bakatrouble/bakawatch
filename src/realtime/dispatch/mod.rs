@@ -37,8 +37,7 @@ pub use snapshot::build_snapshot_value;
 
 use serde_json::Value;
 
-use crate::api::ws::schema::ServerMessage;
-use crate::api::ws::schema::s2c::PresenceEntry;
+use bakasync_domain::snapshot::{PresenceBatchMessage, PresenceEntry};
 
 /// `presence:batch` cadence in millis (§2.3: ~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -58,7 +57,7 @@ pub fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> boo
 /// `localPlayback` state; callers build them from presence data.
 #[must_use]
 pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value {
-    ServerMessage::presence_batch(room_id, entries).into_value()
+    serde_json::to_value(PresenceBatchMessage::new(room_id, entries)).unwrap_or(Value::Null)
 }
 
 /// `room:control` is emitted on change: callers compare the room's
@@ -89,9 +88,9 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
-        use crate::api::ws::schema::s2c::PresenceEntry;
         use crate::realtime::presence::PresenceFields;
         use crate::realtime::state::Role;
+        use bakasync_domain::snapshot::PresenceEntry;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),
             role: Role::Guest,

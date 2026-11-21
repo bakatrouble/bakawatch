@@ -27,15 +27,13 @@ use url::Url;
 
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use super::playlist_cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
-use crate::api::ws::schema::ServerMessage;
-use crate::api::ws::schema::s2c_media::PreviewEntryView;
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::UrlSafetyError;
-use crate::media::url_safety::assert_public_http_url_resolved_with_allowlist;
-use crate::media::url_safety::dns::DnsLookup;
 use crate::media::ytdlp::{YtDlp, YtDlpError};
 use crate::storage::valkey::Store;
 use crate::storage::valkey::keys;
+use bakasync_domain::import_views::{PreviewEntryView, PreviewResultMessage};
+use bakasync_domain::safety::{
+    AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
+};
 
 /// C2S message type handled here (§2.3).
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
@@ -273,12 +271,12 @@ pub fn fetch_error_event(err: &YtDlpError) -> Value {
 /// `playlist:preview:result` event for a stored record.
 #[must_use]
 pub fn preview_result_event(record: &PreviewRecord) -> Value {
-    ServerMessage::preview_result(
+    serde_json::to_value(PreviewResultMessage::new(
         record.preview_id.clone(),
         record.truncated,
         record.entries.iter().map(PreviewEntry::view).collect(),
-    )
-    .into_value()
+    ))
+    .unwrap_or(Value::Null)
 }
 
 /// Key-value surface a preview needs: indexed put plus read. Implemented

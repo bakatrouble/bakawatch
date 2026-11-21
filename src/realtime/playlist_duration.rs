@@ -25,9 +25,8 @@ use super::state::{RoomState, now_ms};
 use super::store::room_state_update;
 use crate::config::ServeConfig;
 use crate::media::duration::probe_duration;
-use crate::media::proxy::SystemDns;
-use crate::media::url_safety::AllowList;
 use crate::storage::valkey::Store;
+use bakasync_domain::safety::{AllowList, SystemDns};
 
 /// Extra key carrying the probed duration, shared with the client
 /// write-back and the resolver stamp.

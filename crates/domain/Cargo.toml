@@ -11,6 +11,10 @@ argon2 = "=0.6.0"
 petname = { version = "=3.2.0", default-features = false, features = ["default-words", "default-rng"] }
 base64 = "=0.23.1"
 rand = "=0.10.4"
+url = "=2.5.8"
+ipnet = "=2.12.2"
+sha2 = "=0.11.1"
+tokio = { version = "1.54.1", features = ["sync"] }
 
 [dev-dependencies]
 tokio = { version = "=1.54.1", features = ["macros", "rt"] }

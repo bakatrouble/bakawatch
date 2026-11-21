@@ -1,4 +1,6 @@
 use super::*;
+use std::net::IpAddr;
+use std::str::FromStr;
 
 struct FakeDns {
     addresses: Vec<IpAddr>,
@@ -212,12 +214,12 @@ fn metadata_ip_never_allowlisted() {
             "{entries:?}"
         );
     }
-    // Defense in depth: even a hand-built allowlist cannot pass the metadata IP.
-    let mut allow = allow(&["169.254.0.0/30"]);
-    allow
-        .nets
-        .push(IpNet::from_str("169.254.169.254/32").unwrap());
-    allow.ips.insert(IpAddr::V4(METADATA_IPV4));
+    // Defense in depth (domain-tested with direct field access): even a
+    // hand-built allowlist containing the metadata IP/net cannot pass the
+    // gate — `check_literal_ip` rejects metadata before consulting the
+    // allowlist. Via the public API the metadata address is never
+    // allowlistable in the first place.
+    let allow = allow(&["169.254.0.0/30"]);
     assert!(assert_public_http_url_with_allowlist("http://169.254.169.254/", &allow).is_err());
 }
 

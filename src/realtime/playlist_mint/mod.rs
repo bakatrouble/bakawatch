@@ -26,25 +26,16 @@ use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, ap
 use super::playlist_reclaim::{ReclaimRoomStore, handle_abandoned_resolve};
 use super::state::RoomState;
 use crate::config::ServeConfig;
-use crate::media::proxy::mint::{
-    mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
+use bakasync_domain::leases::ReclaimDecision;
+use bakasync_domain::media::{
+    PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url,
 };
-use crate::media::proxy::store::TokenStore;
-use crate::media::proxy::token::MintMeta;
-use crate::media::resolve::captions::is_youtube_timedtext_url;
-use crate::media::resolve::{PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::dns::DnsLookup;
-use crate::media::ytdlp::reclaim::ReclaimDecision;
+use bakasync_domain::safety::{AllowList, DnsLookup};
+use bakasync_domain::tokens::{
+    MintMeta, TokenStore, mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
+};
 
-/// Same-origin proxy path prefix (mirrors the axum route).
-pub const PROXY_PATH_PREFIX: &str = "/api/media/proxy/";
-
-/// Same-origin proxy URL for a minted token.
-#[must_use]
-pub fn proxy_url(token: &str) -> String {
-    format!("{PROXY_PATH_PREFIX}{token}")
-}
+pub use bakasync_domain::tokens::{PROXY_PATH_PREFIX, proxy_url};
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the
 /// mint call sites so no function grows past the argument-count lint.

@@ -7,21 +7,7 @@
 
 use super::token::ProxyPayload;
 
-/// Hook fired when upstream answers 401/403 (signed URL likely expired).
-/// The real refresh — re-resolving the media and re-minting the token — is
-/// T21/T25; this default just records the signal without blocking the 409.
-pub trait StaleRefreshHook: Clone + Send + Sync {
-    /// Handle a stale upstream response for `payload`.
-    fn on_stale_upstream(&self, payload: &ProxyPayload) -> impl Future<Output = ()> + Send;
-}
-
-/// No-op [`StaleRefreshHook`] (default until T21/T25).
-#[derive(Clone, Debug, Default)]
-pub struct NoopStaleRefresh;
-
-impl StaleRefreshHook for NoopStaleRefresh {
-    async fn on_stale_upstream(&self, _payload: &ProxyPayload) {}
-}
+pub use bakasync_domain::tokens::{NoopStaleRefresh, StaleRefreshHook};
 
 /// Outcome of the T21 HLS rewrite hook.
 #[derive(Debug, Clone, PartialEq, Eq)]

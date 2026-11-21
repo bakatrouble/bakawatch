@@ -14,9 +14,9 @@ use super::actionlog::append_with_limit;
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use super::gate::UNAUTHORIZED_CODE;
 use super::state::{ActionLogEntry, PlaylistItem, RoomState};
-use crate::media::url_safety::AllowList;
-use crate::media::url_safety::assert_public_http_url_resolved_with_allowlist;
-use crate::media::url_safety::dns::DnsLookup;
+use bakasync_domain::safety::{
+    AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
+};
 
 /// `room:error` codes for playlist ops.
 pub const PLAYLIST_LIMIT_CODE: &str = "playlist_limit";
@@ -152,14 +152,14 @@ pub fn add_resolving(
 pub fn apply_resolved(
     state: &mut RoomState,
     item_id: &str,
-    resolved: &crate::media::resolve::ResolvedMedia,
+    resolved: &bakasync_domain::media::ResolvedMedia,
     ctx: &PlaylistCtx<'_>,
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
     item.name.clone_from(&resolved.title);
     item.playback_mode = match resolved.playback_mode {
-        crate::media::resolve::PlaybackMode::Direct => "direct",
-        crate::media::resolve::PlaybackMode::Relay => "relay",
+        bakasync_domain::media::PlaybackMode::Direct => "direct",
+        bakasync_domain::media::PlaybackMode::Relay => "relay",
     }
     .to_owned();
     item.source_kind = "remote_url".to_owned();

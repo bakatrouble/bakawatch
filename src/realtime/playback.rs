@@ -12,68 +12,13 @@
 use serde_json::{Value, json};
 
 use super::actionlog::append_with_limit;
-use super::playback_decode::PlaybackCommand;
 use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
-use crate::api::ws::schema::ServerMessage;
+use bakasync_domain::playback_msg::PlaybackCommand;
+use bakasync_domain::snapshot::RoomControlMessage;
 
-/// Position cap (ms): one day. Larger is rejected.
-pub const MAX_POSITION_MS: f64 = 86_400_000.0;
-/// `playback:rate` bounds (0.25–3.0). Out-of-range is
-/// rejected, never clamped.
-pub const MIN_PLAYBACK_RATE: f64 = 0.25;
-/// `playback:rate` upper bound.
-pub const MAX_PLAYBACK_RATE: f64 = 3.0;
-
-/// The six C2S playback commands (`PLAN.md` §2.3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum PlaybackOp {
-    Play,
-    Pause,
-    Seek,
-    Rate,
-    LoopVideo,
-    LoopPlaylist,
-}
-
-impl PlaybackOp {
-    /// All six commands, for router registration.
-    pub const ALL: [Self; 6] = [
-        Self::Play,
-        Self::Pause,
-        Self::Seek,
-        Self::Rate,
-        Self::LoopVideo,
-        Self::LoopPlaylist,
-    ];
-
-    /// Wire message type.
-    #[must_use]
-    pub fn message_type(self) -> &'static str {
-        match self {
-            Self::Play => "playback:play",
-            Self::Pause => "playback:pause",
-            Self::Seek => "playback:seek",
-            Self::Rate => "playback:rate",
-            Self::LoopVideo => "playback:loop:video",
-            Self::LoopPlaylist => "playback:loop:playlist",
-        }
-    }
-
-    /// Parse a wire message type.
-    #[must_use]
-    pub fn from_message_type(msg_type: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .find(|op| op.message_type() == msg_type)
-            .copied()
-    }
-}
-
-/// Handler failure: only `invalid_payload` (guests never get this far).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlaybackError {
-    InvalidPayload,
-}
+pub use bakasync_domain::playback_msg::{
+    MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
+};
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
 /// elapsed wall-clock × rate, capped at the
@@ -332,5 +277,6 @@ pub fn apply_command(
 /// time — never the playback timeline stamp.
 #[must_use]
 pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
-    ServerMessage::room_control_playback(state, server_wall_now_ms).into_value()
+    serde_json::to_value(RoomControlMessage::playback(state, server_wall_now_ms))
+        .unwrap_or(Value::Null)
 }

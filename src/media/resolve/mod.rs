@@ -17,115 +17,24 @@ pub mod paired_hls;
 pub mod stream_plan;
 pub mod track_order;
 
-use serde::Serialize;
+use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
+use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
+use self::paired_hls::pick_paired_hls;
+use self::stream_plan::plan;
+use crate::media::url_safety::dns::DnsLookup;
+use crate::media::url_safety::{AllowList, assert_public_http_url_resolved_with_allowlist};
+use crate::media::ytdlp::{VideoInfo, YtDlp};
 
-pub use self::audio_tracks::AudioTrack;
-pub use self::captions::{TextTrack, TrackKind};
+pub use bakasync_domain::media::{
+    AudioTrack, MediaStream, PairedAudio, PairedHls, PairedVideo, PlaybackMode, ResolveFailure,
+    ResolvedMedia, SourceKind, TextTrack, TrackKind,
+};
 
 /// Re-exported so [`enrich`](self::enrich) and tests keep their paths.
 pub(crate) use self::classify::{
     can_play_natively, has_direct_extension, is_native_provider, is_unsupported_mpeg_ts,
     shape_jellyfin_emby,
 };
-use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
-use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
-use self::paired_hls::{PairedHls, pick_paired_hls};
-use self::stream_plan::plan;
-use crate::media::url_safety::dns::DnsLookup;
-use crate::media::url_safety::{AllowList, assert_public_http_url_resolved_with_allowlist};
-use crate::media::ytdlp::{VideoInfo, YtDlp};
-
-/// How the source is expected to play.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PlaybackMode {
-    /// Browser fetches the source URLs itself.
-    Direct,
-    /// Browser must go through our relay; T20 mints the proxy tokens.
-    Relay,
-}
-
-/// What kind of source produced this resolution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SourceKind {
-    /// YouTube/Vimeo iframe path: no yt-dlp ran.
-    Native,
-    /// Direct file or shaped HLS URL resolved without yt-dlp metadata.
-    Direct,
-    /// yt-dlp extract (T16) produced the ladder.
-    Extracted,
-}
-
-/// One selectable stream. `serde` is camelCase for later wire use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MediaStream {
-    /// Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise).
-    pub id: String,
-    /// Source URL (unminted when relay is planned; T20 mints tokens).
-    pub src: String,
-    /// Frame height in px; `None` for adaptive manifests.
-    pub height: Option<u32>,
-    /// Display label (`Auto`, `720p`, …).
-    pub label: String,
-    /// Combined `vcodec,acodec` string, when known.
-    pub codecs: Option<String>,
-    /// True for HLS/DASH manifests (ABR lives in the player menu).
-    pub adaptive: bool,
-}
-
-/// Resolved media. `serde` is camelCase for later wire use.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ResolvedMedia {
-    /// Original input URL.
-    pub source_url: String,
-    /// Default stream src (unminted when relay is planned).
-    pub playable_url: String,
-    /// Title (yt-dlp, else the seed name, else the URL).
-    pub title: String,
-    /// Channel/uploader name from the extractor (playlist item `author` extra).
-    pub author: Option<String>,
-    /// Duration in seconds, when known.
-    pub duration_secs: Option<u64>,
-    /// Playback plan for these URLs.
-    pub playback_mode: PlaybackMode,
-    /// Which pipeline branch resolved this.
-    pub source_kind: SourceKind,
-    /// Bounded selectable streams (≤ ladder rungs + one adaptive).
-    pub streams: Vec<MediaStream>,
-    /// Id of the default stream, when any stream exists.
-    pub default_stream_id: Option<String>,
-    /// Caption tracks from the extract (no count cap); empty on
-    /// the native fast path until N03 enrichment fills them.
-    pub text_tracks: Vec<TextTrack>,
-    /// Audio renditions (one per language, default first); empty without
-    /// paired HLS audio. The choice stays per-viewer, never room state.
-    pub audio_tracks: Vec<AudioTrack>,
-    /// True for currently-live broadcasts.
-    pub is_live: bool,
-    /// Split-AV pairing for T20 (YouTube-style separate video/audio HLS).
-    pub paired_hls: Option<PairedHls>,
-}
-
-/// Why resolution failed (maps to `resolveUserMessage` call sites later).
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum ResolveFailure {
-    /// SSRF gate rejected the input URL.
-    #[error("URL blocked for security reasons: {0}")]
-    SsrfBlocked(String),
-    /// Progressive MPEG-TS / m2ts is not browser-playable.
-    #[error("progressive MPEG-TS streams are not browser-playable; use HLS or mp4")]
-    UnsupportedFormat,
-    /// yt-dlp extract failed or yielded no playable streams.
-    #[error("no playable streams found: {0}")]
-    MetadataFailed(String),
-    /// Upstream refused or could not serve the URL.
-    #[error("media source unreachable: {0}")]
-    SourceUnreachable(String),
-}
 
 /// Metadata fetch for one URL. `YtDlp` implements this; tests use a fake so
 /// they never touch the network. The per-extract `format_args` come from

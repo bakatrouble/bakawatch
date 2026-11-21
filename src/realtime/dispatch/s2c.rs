@@ -12,15 +12,17 @@
 use serde_json::Value;
 
 use super::super::state::{Role, RoomState};
-use crate::api::ws::schema::ServerMessage;
-use crate::api::ws::schema::s2c::PresenceEntry;
+use bakasync_domain::notices::{
+    AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
+};
+use bakasync_domain::snapshot::PresenceEntry;
 
 /// `room:admission:changed`: emitted when the join password or the default
 /// role changes. Carries the public admission view only — never the
 /// password hash or salt.
 #[must_use]
 pub fn admission_changed_event(state: &RoomState) -> Value {
-    ServerMessage::admission_changed(state).into_value()
+    serde_json::to_value(AdmissionChangedMessage::of(state)).unwrap_or(Value::Null)
 }
 
 /// `session:capabilities` with an optional `viewerToken`. The token is
@@ -33,7 +35,13 @@ pub fn capabilities_event_full(
     role: Role,
     viewer_token: Option<&str>,
 ) -> Value {
-    ServerMessage::capabilities(room_id, user_id, role, viewer_token).into_value()
+    serde_json::to_value(SessionCapabilitiesMessage::new(
+        room_id,
+        user_id,
+        role,
+        viewer_token,
+    ))
+    .unwrap_or(Value::Null)
 }
 
 /// `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
@@ -41,7 +49,7 @@ pub fn capabilities_event_full(
 /// treats this event as a close signal for member sockets.
 #[must_use]
 pub fn room_deleted_event(room_id: &str) -> Value {
-    ServerMessage::room_deleted(room_id).into_value()
+    serde_json::to_value(RoomDeletedMessage::new(room_id)).unwrap_or(Value::Null)
 }
 
 /// Presence entries for `presence:batch`: one per participant with the

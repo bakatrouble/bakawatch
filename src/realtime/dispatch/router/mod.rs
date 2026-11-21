@@ -1,8 +1,8 @@
-//! Message router: typed dispatch over [`ClientMessage`] (`PLAN.md` §2.3, T09).
+//! Message router: string dispatch over wire `type` (`PLAN.md` §2.3, T09).
 //!
 //! `room:join` and the six playback commands (T11) are matched here;
 //! playlist handlers land in T12 through the same match. Messages that fail
-//! the [`ClientMessage`] parse (unknown or retired `type` values) never reach
+//! the transport parse (unknown or retired `type` values) never reach
 //! this router: the transport answers them with `room:error` /
 //! `invalid_payload` directly. Every mutating §2.3 type is role-gated here
 //! first (T10): unauthorized senders get `room:error` / `unauthorized`.
@@ -21,15 +21,13 @@ mod tests;
 
 use serde_json::Value;
 
-use crate::api::ws::schema::ClientMessage;
 use crate::ratelimit::keys::RoomUser;
-use crate::ratelimit::ws::WsRateLimits;
+use crate::ratelimit::ws::{WsMessageKind, WsRateLimits};
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
-use crate::realtime::playback::PlaybackOp;
 use crate::realtime::state::Role;
+use bakasync_domain::join_msg::SessionKind;
+use bakasync_domain::playback_msg::PlaybackOp;
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
-
-use super::join::SessionKind;
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;
 /// `Playback` carries the playback command (T11). Playlist variants are the
@@ -61,31 +59,29 @@ pub enum HandlerId {
 }
 
 impl HandlerId {
-    /// Which dispatch handler a [`ClientMessage`] owns, if any.
+    /// Which dispatch handler a wire `type` owns, if any.
     /// `room:delete` and the local-media provider messages have none: the
     /// transport intercepts them before routing.
     #[must_use]
-    pub fn for_message(msg: &ClientMessage) -> Option<Self> {
-        match msg {
-            ClientMessage::RoomJoin(_) => Some(Self::Join),
-            ClientMessage::PlaybackPlay(_) => Some(Self::Playback(PlaybackOp::Play)),
-            ClientMessage::PlaybackPause(_) => Some(Self::Playback(PlaybackOp::Pause)),
-            ClientMessage::PlaybackSeek(_) => Some(Self::Playback(PlaybackOp::Seek)),
-            ClientMessage::PlaybackRate(_) => Some(Self::Playback(PlaybackOp::Rate)),
-            ClientMessage::PlaybackLoopVideo(_) => Some(Self::Playback(PlaybackOp::LoopVideo)),
-            ClientMessage::PlaybackLoopPlaylist(_) => {
-                Some(Self::Playback(PlaybackOp::LoopPlaylist))
-            }
-            ClientMessage::PlaylistSelect(_)
-            | ClientMessage::PlaylistAdvance(_)
-            | ClientMessage::PlaylistItemError(_)
-            | ClientMessage::PlaylistItemDuration(_)
-            | ClientMessage::PlaylistItemTitle(_) => Some(Self::Playlist),
-            ClientMessage::PlaylistPreview(_) => Some(Self::PlaylistPreview),
-            ClientMessage::LocalMediaSignal(_) => Some(Self::Signal),
-            ClientMessage::ParticipantUpdate(_) => Some(Self::ParticipantUpdate),
-            ClientMessage::SeekPreview(_) => Some(Self::SeekPreview),
-            ClientMessage::ViewerMediaPreferences(_) => Some(Self::ViewerPreferences),
+    pub fn for_message_type(msg_type: &str) -> Option<Self> {
+        match msg_type {
+            "room:join" => Some(Self::Join),
+            "playback:play" => Some(Self::Playback(PlaybackOp::Play)),
+            "playback:pause" => Some(Self::Playback(PlaybackOp::Pause)),
+            "playback:seek" => Some(Self::Playback(PlaybackOp::Seek)),
+            "playback:rate" => Some(Self::Playback(PlaybackOp::Rate)),
+            "playback:loop:video" => Some(Self::Playback(PlaybackOp::LoopVideo)),
+            "playback:loop:playlist" => Some(Self::Playback(PlaybackOp::LoopPlaylist)),
+            "playlist:select"
+            | "playlist:advance"
+            | "playlist:item:error"
+            | "playlist:item:duration"
+            | "playlist:item:title" => Some(Self::Playlist),
+            "playlist:preview" => Some(Self::PlaylistPreview),
+            "local-media:webrtc:signal" => Some(Self::Signal),
+            "participant:update" => Some(Self::ParticipantUpdate),
+            "seek:preview" => Some(Self::SeekPreview),
+            "viewer:media:preferences" => Some(Self::ViewerPreferences),
             _ => None,
         }
     }
@@ -150,12 +146,13 @@ impl Router {
     /// table's fallthrough. `room:join` is never gated.
     pub fn route(
         &self,
-        msg: &ClientMessage,
+        msg_type: &str,
+        rate_limit_kind: Option<WsMessageKind>,
         key: Option<&RoomUser>,
         session_kind: SessionKind,
         role: Role,
     ) -> RouteOutcome {
-        if let (Some(kind), Some(key)) = (msg.rate_limit_kind(), key) {
+        if let (Some(kind), Some(key)) = (rate_limit_kind, key) {
             let check = self.limits.check(kind, key);
             if !check.allowed {
                 let retry_ms = check.retry_after.as_millis().min(u128::from(u64::MAX)) as u64;
@@ -164,11 +161,10 @@ impl Router {
                 return RouteOutcome::Reply(vec![error_event(RATE_LIMITED_CODE, Some(retry_ms))]);
             }
         }
-        let msg_type = msg.message_type();
         if !gate::authorize(session_kind, role, msg_type) {
             return RouteOutcome::Reply(vec![error_event(UNAUTHORIZED_CODE, None)]);
         }
-        match HandlerId::for_message(msg) {
+        match HandlerId::for_message_type(msg_type) {
             Some(HandlerId::Join) => RouteOutcome::Join,
             Some(HandlerId::Playback(op)) => RouteOutcome::Playback(op),
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,

@@ -5,88 +5,16 @@
 //! extract [`lock`](super::lock)) and registers `room\titem` in the
 //! `media:ytdlp:pending-resolves` SET so the [`reclaim`](super::reclaim)
 //! pass can find leases abandoned by a crash (no heartbeat past the TTL).
-use std::future::Future;
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use super::lock::{LockBackend, fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs};
+use super::lock::LockBackend;
 use crate::storage::valkey::{Store, StoreError, keys};
 
-/// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
-/// index; the lease key itself is the liveness signal). Shared by
-/// [`Store`] and the in-process `KevyStore` test backend.
-#[doc(hidden)]
-pub const TRACK_SCRIPT: &str = r#"
-redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("EXPIRE", KEYS[1], ARGV[2])
-return 1
-"#;
-
-/// Lua: `SREM` the member. Shared by [`Store`] and the in-process
-/// `KevyStore` test backend.
-#[doc(hidden)]
-pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
-
-/// Encode a reclaim-SET member: `roomId\titemId`.
-#[must_use]
-pub fn encode_pending_member(room_id: &str, item_id: &str) -> String {
-    format!("{room_id}\t{item_id}")
-}
-
-/// Decode a reclaim-SET member: `None` for malformed members, which the
-/// reclaim pass drops.
-#[must_use]
-pub fn parse_pending_member(member: &str) -> Option<(String, String)> {
-    let idx = member.find('\t')?;
-    if idx == 0 || idx + 1 >= member.len() {
-        return None;
-    }
-    Some((member[..idx].to_owned(), member[idx + 1..].to_owned()))
-}
-
-/// Storage seam behind resolve leases. Extends [`LockBackend`] because
-/// lease renew/release are the same compare-and-expire/delete steps on the
-/// lease key; only the unconditional take-over write, the owner read, and
-/// the pending-SET index are new. Implemented for [`Store`];
-/// [`reclaim`](super::reclaim) and tests share the in-process test backend.
-pub trait LeaseBackend: LockBackend {
-    /// Unconditional `SET EX` of the lease key (a new resolve takes over).
-    fn write_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// The lease owner, or `None` when the lease is gone (abandoned).
-    fn lease_owner(
-        &self,
-        key: &str,
-    ) -> impl Future<Output = Result<Option<String>, Self::Error>> + Send;
-    /// Compare-and-expire: `true` when the caller still owns the lease.
-    fn renew_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
-    /// Compare-and-delete the lease key.
-    fn release_lease(
-        &self,
-        key: &str,
-        token: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// `SADD` the member and refresh the SET TTL (twice the lease TTL).
-    fn track_pending(
-        &self,
-        member: &str,
-        set_ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// `SREM` the member.
-    fn untrack_pending(&self, member: &str)
-    -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// All tracked members; empty when the SET is absent.
-    fn pending_members(&self) -> impl Future<Output = Result<Vec<String>, Self::Error>> + Send;
-}
+pub use bakasync_domain::leases::{
+    LeaseBackend, TRACK_SCRIPT, UNTRACK_SCRIPT, encode_pending_member, parse_pending_member,
+};
+use bakasync_domain::leases::{fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs};
 
 impl LeaseBackend for Store {
     async fn write_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<(), StoreError> {
