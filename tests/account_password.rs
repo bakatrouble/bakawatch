@@ -310,30 +310,41 @@ async fn success_revokes_other_sessions_and_keeps_current() {
     ));
 }
 
-/// Revocation against live Valkey, including the `user:{uid}:sessions`
+/// Revocation against live Valkey + SQL, including the `user:{uid}:sessions`
 /// index writes in `ValkeySessionStore::save`. Ignored by default; run with
 /// `VALKEY_TEST_URL=redis://127.0.0.1:<free port> cargo test -- --ignored`.
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
     use bakasync::auth::sessions::{ValkeySessionStore, session_layer};
+    use bakasync::storage::AccountRepo as _;
 
     let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
     let store = bakasync::storage::valkey::Store::connect(&url)
         .await
         .expect("connect to Valkey");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db_url = format!(
+        "sqlite://{}?mode=rwc",
+        dir.path().join("account-password.db").display()
+    );
+    // Accounts live in SQL like production (fresh temp database per run);
+    // sessions and the session index stay on live Valkey.
+    let meta = bakasync::storage::sql::SqlStore::connect(&db_url, store.clone())
+        .await
+        .expect("connect to SQL metadata");
     let sessions = ValkeySessionStore::new(store.clone());
-    let app = router(PasswordState::new(store.clone(), sessions, config()))
+    let app = router(PasswordState::new(meta.clone(), sessions, config()))
         .layer(session_layer(&store, Some("sync.example.com")));
 
     // OIDC-only row: empty hash, no local login possible.
-    let uid = bakasync::auth::accounts::new_uid();
-    let (name_key, user_key, identities_key) =
-        bakasync::auth::accounts::account_keys("a05live", &uid);
-    store.hset(&user_key, "username", "a05live").await.unwrap();
-    store.hset(&user_key, "password_hash", "").await.unwrap();
-    store.hset(&user_key, "site_role", "user").await.unwrap();
-    store.hset(&user_key, "disabled", "false").await.unwrap();
+    let uid = match meta.create_account("a05live", "x").await.expect("create") {
+        RegisterOutcome::Created { uid } => uid,
+        RegisterOutcome::NameTaken => panic!("fresh name taken"),
+    };
+    PasswordStore::set_password_hash(&meta, &uid, "")
+        .await
+        .expect("clear hash");
     let index_key = bakasync::auth::sessions::user_sessions_key(&uid);
 
     // Two sessions through the real store: save() also writes the index.
@@ -376,14 +387,18 @@ async fn live_valkey_revoke_keeps_current_session() {
         .await
         .unwrap();
     assert_eq!(members, [sids[0].clone()]);
-    let hash: Option<String> = store.hget(&user_key, "password_hash").await.unwrap();
-    assert!(local::verify_password(NEW_PASSWORD, &hash.unwrap()));
+    let hash = meta
+        .password_hash(&uid)
+        .await
+        .expect("read hash")
+        .expect("row exists");
+    assert!(local::verify_password(NEW_PASSWORD, &hash));
 
-    // Cleanup: account keys, index, and both session records.
-    for key in [&name_key, &user_key, &identities_key, &index_key] {
-        store.del(key).await.unwrap();
-    }
+    // Cleanup: both session records, the index, and the SQL account (the
+    // temp database goes with the dir).
     for sid in &sids {
         store.del(&format!("session:{sid}")).await.unwrap();
     }
+    store.del(&index_key).await.unwrap();
+    meta.delete_account(&uid).await.expect("cleanup account");
 }

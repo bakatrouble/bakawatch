@@ -1,9 +1,9 @@
-//! Shared repository contract: one behaviour suite every backend runs.
+//! Shared repository contract: one behaviour suite every SQL backend runs.
 //!
 //! [`run_storage_contract`] exercises accounts, identities, rooms, and the
-//! audit log through the repository traits only, so the Valkey backend and
-//! the future SQL backend (SYNC-163) prove the same behaviour. Failures
-//! return a `String` naming the check; tests assert on `Ok`.
+//! audit log through the repository traits only, so SQLite and Postgres
+//! prove the same behaviour. Failures return a `String` naming the check;
+//! tests assert on `Ok`.
 
 use super::{AccountRepo, AuditLog, IdentityRepo, RoomRegistration, RoomRegistry};
 use crate::auth::accounts::RegisterOutcome;
@@ -370,26 +370,4 @@ where
         return Err(fail("audit_past_end", "past-the-end page must be empty"));
     }
     Ok(())
-}
-
-#[cfg(test)]
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../../tests/support/kevy_store.rs"]
-mod kevy_store;
-
-#[cfg(test)]
-mod tests {
-    use super::kevy_store::KevyStore;
-    use super::run_storage_contract;
-
-    /// The shared contract against the in-memory backend (the same store
-    /// the other unit tests use; the SQL backend in SYNC-163 runs the same
-    /// [`run_storage_contract`] suite).
-    #[tokio::test]
-    async fn storage_contract_holds_for_kevy_backend() {
-        run_storage_contract(&KevyStore::default())
-            .await
-            .expect("storage contract");
-    }
 }

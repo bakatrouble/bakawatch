@@ -255,6 +255,7 @@ fn admin_create_without_valkey_url_is_exit_1() {
 #[tokio::test]
 async fn live_valkey_admin_create_binary() {
     use bakasync::cli::admin::AdminStore as _;
+    use bakasync::storage::AuditLog as _;
 
     let url = std::env::var("VALKEY_TEST_URL").expect("VALKEY_TEST_URL must be set");
     let stamp = std::time::SystemTime::now()
@@ -264,36 +265,22 @@ async fn live_valkey_admin_create_binary() {
         % 10_000_000_000;
     let username = format!("a06u{stamp:010}");
     let password = "live-admin-pw-123";
-    let store = bakasync::storage::valkey::Store::connect(&url)
-        .await
-        .expect("connect to Valkey");
+    // The binary writes accounts and audit entries to SQL (like
+    // production); Valkey is only the session/throttle backend. The temp
+    // database is dropped with the dir, so no cleanup is needed.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db_url = format!(
+        "sqlite://{}?mode=rwc",
+        dir.path().join("admin-cli.db").display()
+    );
 
-    async fn audit_len(store: &bakasync::storage::valkey::Store) -> i64 {
-        store
-            .eval(
-                "return redis.call(\"LLEN\", KEYS[1])",
-                &[bakasync::storage::valkey::keys::audit_admin()],
-                &[],
-            )
-            .await
-            .unwrap()
-    }
-    async fn audit_tail(store: &bakasync::storage::valkey::Store, from: i64) -> Vec<String> {
-        let from_str = from.to_string();
-        store
-            .eval(
-                "return redis.call(\"LRANGE\", KEYS[1], ARGV[1], -1)",
-                &[bakasync::storage::valkey::keys::audit_admin()],
-                &[from_str.as_str()],
-            )
-            .await
-            .unwrap()
-    }
-
-    fn run_create(url: &str, username: &str, password: &str) -> std::process::Output {
+    fn run_create(url: &str, db_url: &str, username: &str, password: &str) -> std::process::Output {
         let mut child = bin();
         child
             .env("VALKEY_URL", url)
+            .env("DATABASE_URL", db_url)
+            // The result line is asserted on stdout; keep INFO logs out of it.
+            .env("BAKASYNC_LOG", "error")
             .arg("admin")
             .arg("create")
             .arg(username)
@@ -308,10 +295,8 @@ async fn live_valkey_admin_create_binary() {
         child.wait_with_output().expect("wait for bakasync")
     }
 
-    let before = audit_len(&store).await;
-
     // Fresh account: created as admin, one stdout line, no password leak.
-    let out = run_create(&url, &username, password);
+    let out = run_create(&url, &db_url, &username, password);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert_eq!(
@@ -321,19 +306,22 @@ async fn live_valkey_admin_create_binary() {
     );
     assert!(!text(&out).contains(password), "password never printed");
 
-    let row = store.find_by_name(&username).await.unwrap().unwrap();
+    let meta = bakasync::storage::sql::SqlStore::connect_sql_only(&db_url)
+        .await
+        .expect("connect to SQL metadata");
+    let row = meta.find_by_name(&username).await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
     assert!(verify_password(password, &row.password_hash));
-    let tail = audit_tail(&store, before).await;
-    assert_eq!(tail.len(), 1);
-    let (actor, action, target, _) = audit_fields(&tail[0]);
+    let entries = meta.list_audit(0, 10).await.expect("list audit");
+    assert_eq!(entries.len(), 1);
+    let (actor, action, target, _) = audit_fields(&entries[0]);
     assert_eq!(
         (actor.as_str(), action.as_str(), target.as_str()),
         (AUDIT_ACTOR_CLI, "admin.create", username.as_str())
     );
 
     // Existing account: promoted, password kept.
-    let out = run_create(&url, &username, "some-other-password-1");
+    let out = run_create(&url, &db_url, &username, "some-other-password-1");
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
     assert!(
         String::from_utf8_lossy(&out.stdout)
@@ -342,25 +330,10 @@ async fn live_valkey_admin_create_binary() {
         "{}",
         text(&out)
     );
-    let row = store.find_by_name(&username).await.unwrap().unwrap();
+    let row = meta.find_by_name(&username).await.unwrap().unwrap();
     assert!(verify_password(password, &row.password_hash));
-    let tail = audit_tail(&store, before).await;
-    assert_eq!(tail.len(), 2);
-    let (_, action, _, _) = audit_fields(&tail[1]);
+    let entries = meta.list_audit(0, 10).await.expect("list audit");
+    assert_eq!(entries.len(), 2);
+    let (_, action, _, _) = audit_fields(&entries[1]);
     assert_eq!(action, "admin.promote");
-
-    // Cleanup: account keys only (`audit:admin` is an append-only log).
-    let uid = row.uid.clone();
-    store
-        .del(&bakasync::storage::valkey::keys::user_name(&username))
-        .await
-        .unwrap();
-    store
-        .del(&bakasync::storage::valkey::keys::user(&uid))
-        .await
-        .unwrap();
-    store
-        .del(&bakasync::storage::valkey::keys::user_identities(&uid))
-        .await
-        .unwrap();
 }

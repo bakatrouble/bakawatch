@@ -1,14 +1,13 @@
-//! OIDC identity repository: the `user:identity:{provider}:{sub}` links
-//! behind [`IdentityRepo`].
+//! OIDC identity repository: the `(provider, subject)` links behind
+//! [`IdentityRepo`].
 //!
-//! The Valkey implementation wraps the existing OIDC helpers
+//! Implemented for [`SqlStore`](crate::storage::sql::SqlStore); the
+//! in-process `KevyStore` test backend implements the same trait over
+//! the OIDC helpers
 //! ([`OidcStore`](crate::auth::oidc_identity::OidcStore) and
-//! [`OidcLinkStore`](crate::auth::oidc_link::OidcLinkStore)). No Lua script
-//! is moved or rewritten here.
+//! [`OidcLinkStore`](crate::auth::oidc_link::OidcLinkStore)).
 
-use crate::auth::oidc_identity::OidcStore;
-use crate::auth::oidc_link::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
-use crate::storage::valkey::Store;
+use crate::auth::oidc_link::{LinkOutcome, UnlinkOutcome};
 
 /// Durable OIDC identity links: find and link/unlink an identity by
 /// `(provider, subject)`, and list the identities linked to a uid. Valkey
@@ -50,37 +49,4 @@ pub trait IdentityRepo: Sync {
         &self,
         uid: &str,
     ) -> impl std::future::Future<Output = Result<Vec<String>, Self::Error>> + Send;
-}
-
-impl IdentityRepo for Store {
-    type Error = crate::storage::valkey::StoreError;
-
-    async fn find_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        OidcStore::lookup_identity(self, provider, sub).await
-    }
-
-    async fn link_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-        uid: &str,
-    ) -> Result<LinkOutcome, Self::Error> {
-        OidcLinkStore::link_identity(self, provider, sub, uid).await
-    }
-
-    async fn unlink_identity(
-        &self,
-        provider: &str,
-        uid: &str,
-    ) -> Result<UnlinkOutcome, Self::Error> {
-        OidcLinkStore::unlink_identity(self, provider, uid).await
-    }
-
-    async fn list_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        OidcStore::load_identities(self, uid).await
-    }
 }

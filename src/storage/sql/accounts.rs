@@ -40,14 +40,6 @@ fn lower_from_name_key(name_key: &str) -> String {
     }
 }
 
-/// `(provider, sub)` from a `user:identity:{provider}:{sub}` key; the
-/// subject keeps everything after the first colon.
-fn provider_sub_from_identity_key(identity_key: &str) -> Option<(String, String)> {
-    let rest = identity_key.strip_prefix("user:identity:")?;
-    let (provider, sub) = rest.split_once(':')?;
-    Some((provider.to_owned(), sub.to_owned()))
-}
-
 async fn name_taken(db: &DatabaseConnection, lower: &str) -> Result<bool, SqlStoreError> {
     Ok(account::Entity::find()
         .filter(account::Column::UsernameLower.eq(lower))
@@ -136,10 +128,8 @@ impl OidcStore for SqlStore {
         if uid_taken(&self.db, new.uid).await? {
             return Ok(ClaimOidcOutcome::UidCollision);
         }
-        let Some((provider, subject)) = provider_sub_from_identity_key(new.identity_key) else {
-            return Ok(ClaimOidcOutcome::IdentityTaken);
-        };
-        if identity::Entity::find_by_id((provider.clone(), subject.clone()))
+        let (provider, subject) = (new.provider, new.subject);
+        if identity::Entity::find_by_id((provider.to_owned(), subject.to_owned()))
             .one(&self.db)
             .await?
             .is_some()
@@ -158,8 +148,8 @@ impl OidcStore for SqlStore {
             created_at: Set(new.created_at.to_owned()),
         };
         let identity_row = identity::ActiveModel {
-            provider: Set(provider),
-            subject: Set(subject),
+            provider: Set(provider.to_owned()),
+            subject: Set(subject.to_owned()),
             uid: Set(new.uid.to_owned()),
             created_at: Set(new.created_at.to_owned()),
         };

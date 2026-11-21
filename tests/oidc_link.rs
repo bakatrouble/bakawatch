@@ -301,11 +301,7 @@ async fn unlink_removes_only_the_caller_identity() {
 
     // u1's identity row and reverse-index member are gone.
     assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
-    assert!(
-        store
-            .set_members(&bakasync::storage::valkey::keys::user_oidc_index("u1"))
-            .is_empty()
-    );
+    assert!(store.set_members("user:u1:oidc").is_empty());
     assert!(
         !store
             .load_identities("u1")
@@ -320,7 +316,7 @@ async fn unlink_removes_only_the_caller_identity() {
         Some("u2".to_owned())
     );
     assert_eq!(
-        store.set_members(&bakasync::storage::valkey::keys::user_oidc_index("u2")),
+        store.set_members("user:u2:oidc"),
         vec!["user:identity:oidc:sub-2".to_owned()]
     );
     assert!(
@@ -331,5 +327,3 @@ async fn unlink_removes_only_the_caller_identity() {
             .contains(&"oidc".to_owned())
     );
 }
-
-include!("oidc_link/live_tests.rs");

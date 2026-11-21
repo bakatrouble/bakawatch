@@ -1,11 +1,13 @@
-//! Account repository: the `user:{uid}` rows behind [`AccountRepo`].
+//! Account repository: the durable account rows behind [`AccountRepo`].
 //!
-//! The Valkey implementation wraps the existing account helpers
+//! Implemented for [`SqlStore`](crate::storage::sql::SqlStore), which is
+//! what production wires. A Valkey [`Store`](crate::storage::valkey::Store)
+//! impl remains for the WS no-metadata fallback
+//! ([`WsState::account_profile`](crate::ws::WsState::account_profile));
+//! the in-process `KevyStore` test backend implements the same trait over
+//! the account helpers
 //! ([`register_account`](crate::auth::accounts::register_account),
-//! [`find_account_by_name`](crate::auth::accounts::find_account_by_name),
-//! [`AccountStore::load_account`](crate::auth::accounts::AccountStore))
-//! and the same single-field `HSET`s the admin and password endpoints use
-//! today. No Lua script is moved or rewritten here.
+//! [`find_account_by_name`](crate::auth::accounts::find_account_by_name)).
 
 use crate::auth::accounts::{
     AccountStore, RegisterOutcome, StoredAccount, find_account_by_name, register_account,

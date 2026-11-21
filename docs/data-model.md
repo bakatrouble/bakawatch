@@ -144,9 +144,7 @@ erDiagram
 
     USER_INDEX ||--o{ USER : "user:index lists uids"
     USER ||--o| USER_NAME : "user:name:{lower} -> uid"
-    USER ||--o{ USER_IDENTITY : "user:identity:{provider}:{sub} -> uid"
     USER ||--o| USER_IDENTITIES : "user:{uid}:identities"
-    USER ||--o| USER_OIDC : "user:{uid}:oidc"
     USER ||--o{ MY_ROOMS : "user:{uid}:rooms"
     USER ||--o{ SESSION : "session:{id}"
 
@@ -195,14 +193,8 @@ erDiagram
     USER_NAME {
         string name "user:name:{lowercase name}"
     }
-    USER_IDENTITY {
-        string name "user:identity:{provider}:{sub}"
-    }
     USER_IDENTITIES {
         string name "user:{uid}:identities"
-    }
-    USER_OIDC {
-        string name "user:{uid}:oidc"
     }
     SESSION {
         string name "session:{id}"

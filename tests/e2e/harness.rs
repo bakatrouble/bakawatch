@@ -1,10 +1,11 @@
 //! Shared harness: boot the production-like router on `127.0.0.1:0` and
 //! drive it over HTTP (`reqwest`) plus real WebSocket (`tokio-tungstenite`).
 //!
-//! The composition mirrors `main.rs::run_serve` for a Valkey-backed server:
-//! the WS router with the live room backend, the local-auth routes, and the
-//! room-deletion route, all behind the real Valkey session layer. Media
-//! proxy/check routes are out of scope for these scenarios and stay unmounted.
+//! The composition mirrors `main.rs::run_serve`: SQL metadata (fresh temp
+//! database per server) plus the live Valkey room backend, the local-auth
+//! routes, and the room-deletion route, all behind the real Valkey session
+//! layer. Media proxy/check routes are out of scope for these scenarios
+//! and stay unmounted.
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -40,6 +41,10 @@ pub struct E2e {
     pub client: reqwest::Client,
     /// Live Valkey store (slug claims, cleanup).
     pub store: Store,
+    /// Temp SQL metadata database (accounts, room registry); dropped with
+    /// the test. Kept here so the file outlives the requests.
+    #[allow(dead_code)]
+    db_dir: tempfile::TempDir,
 }
 
 /// Monotonic suffix so parallel tests never share rooms or users.
@@ -69,6 +74,16 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     let url = std::env::var("VALKEY_TEST_URL")
         .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)");
     let store = Store::connect(&url).await.expect("connect to Valkey");
+    // Metadata lives in SQL like production (fresh temp database per
+    // server); room state, sessions, and throttles stay on live Valkey.
+    let db_dir = tempfile::tempdir().expect("temp database dir");
+    let db_url = format!(
+        "sqlite://{}?mode=rwc",
+        db_dir.path().join("e2e.db").display()
+    );
+    let meta = bakasync::storage::sql::SqlStore::connect(&db_url, store.clone())
+        .await
+        .expect("connect to SQL metadata");
     let flag = format!("--allow-anonymous={allow_anonymous}");
     let serve = Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str(), flag.as_str()])
         .expect("test config args")
@@ -76,10 +91,14 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     let ws_state = WsState::new()
         .with_serve_config(serve.clone())
         .with_backend(RoomBackend::live(store.clone()));
+    // Same as production (`run_serve`): the registry/deletion metadata
+    // comes from SQL; without this, sockets resolve callers against the
+    // (empty) Valkey fallback.
+    ws_state.set_meta(meta.clone());
     let app = bakasync::ws::router(ws_state.clone())
-        .merge(auth_router(AuthState::new(store.clone(), (&serve).into())))
+        .merge(auth_router(AuthState::new(meta.clone(), (&serve).into())))
         .merge(rooms_router(
-            RoomsState::new(store.clone(), store.clone()).with_ws(ws_state),
+            RoomsState::new(store.clone(), meta.clone()).with_ws(ws_state),
         ))
         .layer(session_layer(&store, None));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -92,6 +111,7 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
         addr,
         client: reqwest::Client::new(),
         store,
+        db_dir,
     }
 }
 
@@ -234,8 +254,10 @@ pub async fn cleanup_room(store: &Store, room: &str) {
     }
 }
 
-/// Remove an account's Valkey keys (row, name index, identities). Sessions
-/// expire on their own; the unique usernames make leftovers harmless.
+/// Remove an account's Valkey keys (best-effort: accounts live in the
+/// temp SQL database, which is dropped with the server; these keys only
+/// exist for rows created before the SQL migration). Sessions expire on
+/// their own; the unique usernames make leftovers harmless.
 pub async fn cleanup_user(store: &Store, uid: &str, username_lower: &str) {
     for key in [
         keys::user(uid),

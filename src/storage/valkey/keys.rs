@@ -57,11 +57,6 @@ pub fn user_name(name: &str) -> String {
     format!("user:name:{}", name.to_lowercase())
 }
 
-/// `user:identity:{provider}:{sub}` — OIDC `(provider, sub)` → uid.
-pub fn user_identity(provider: &str, sub: &str) -> String {
-    format!("user:identity:{provider}:{sub}")
-}
-
 /// `user:{uid}:identities` — SET of linked login methods, no TTL.
 pub fn user_identities(uid: &str) -> String {
     format!("user:{uid}:identities")
@@ -69,7 +64,8 @@ pub fn user_identities(uid: &str) -> String {
 
 /// `user:{uid}:oidc` — reverse index: SET of `user:identity:{provider}:{sub}`
 /// keys linked to this uid, maintained atomically by the link/unlink Lua
-/// scripts so unlink needs no keyspace SCAN. No TTL.
+/// scripts (and the account-delete cleanup) so unlink needs no keyspace
+/// SCAN. No TTL.
 pub fn user_oidc_index(uid: &str) -> String {
     format!("user:{uid}:oidc")
 }
@@ -200,10 +196,6 @@ mod tests {
         assert_eq!(user_rooms("u1"), "user:u1:rooms");
         assert_eq!(user_name("Alice"), "user:name:alice");
         assert_eq!(user_name("ALICE"), "user:name:alice");
-        assert_eq!(
-            user_identity("keycloak", "sub-1"),
-            "user:identity:keycloak:sub-1"
-        );
         assert_eq!(user_identities("u1"), "user:u1:identities");
         assert_eq!(user_oidc_index("u1"), "user:u1:oidc");
         assert_eq!(audit_admin(), "audit:admin");

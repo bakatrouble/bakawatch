@@ -203,13 +203,13 @@ where
         };
         let uid = new_uid();
         let (name_key, user_key, identities_key) = account_keys(&username, &uid);
-        let identity_key = crate::storage::valkey::keys::user_identity(OIDC_PROVIDER, sub);
         match store
             .claim_oidc_account(NewOidcAccount {
                 name_key: &name_key,
                 user_key: &user_key,
                 identities_key: &identities_key,
-                identity_key: &identity_key,
+                provider: OIDC_PROVIDER,
+                subject: sub,
                 uid: &uid,
                 username: &username,
                 created_at: &created_at,

@@ -8,7 +8,7 @@
 //! the run and dropped after, so runs never see each other's data. No
 //! Valkey is needed: the suite only exercises the SQL-backed halves.
 //! [`run_storage_contract`](crate::storage::contract::run_storage_contract)
-//! then proves the same behaviour as the Valkey backend.
+//! then proves the same behaviour on every SQL backend.
 //!
 //! Without `BAKASYNC_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
@@ -29,6 +29,92 @@ async fn storage_contract_holds_for_sql_backend() {
     run_storage_contract(&store)
         .await
         .expect("storage contract");
+}
+
+/// The OIDC login flow through SQL: find-or-create creates the account and
+/// the identity link, a second login finds it, and the link unlinks.
+#[tokio::test]
+async fn oidc_login_flow_creates_finds_and_links_through_sql() {
+    use crate::auth::oidc_flow::{FindOrCreateOutcome, find_or_create_account};
+    use crate::auth::oidc_identity::OidcStore;
+    use crate::auth::oidc_link::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
+    use crate::storage::IdentityRepo;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let url = format!(
+        "sqlite://{}?mode=rwc",
+        dir.path().join("oidc-flow.db").display()
+    );
+    let store = SqlStore::connect_sql_only(&url)
+        .await
+        .expect("sqlite connect plus migrations");
+
+    // First login with no linked identity creates an OIDC-only account.
+    let uid = match find_or_create_account(&store, Some("Olivia"), "oidc-sub-1")
+        .await
+        .expect("create")
+    {
+        FindOrCreateOutcome::Created { account } => {
+            assert_eq!(account.username, "Olivia");
+            assert!(account.password_hash.is_empty());
+            account.uid
+        }
+        FindOrCreateOutcome::Found { .. } => panic!("first login must create"),
+    };
+
+    // Same sub with a different username hint finds the linked account:
+    // no new account, no email merge involved.
+    match find_or_create_account(&store, Some("SomeoneElse"), "oidc-sub-1")
+        .await
+        .expect("find")
+    {
+        FindOrCreateOutcome::Found { account } => assert_eq!(account.uid, uid),
+        FindOrCreateOutcome::Created { .. } => panic!("linked login must find"),
+    }
+
+    // The link reads back through the identity repo and the OIDC store.
+    assert_eq!(
+        store
+            .find_identity("oidc", "oidc-sub-1")
+            .await
+            .expect("lookup"),
+        Some(uid.clone())
+    );
+    assert!(
+        store
+            .load_identities(&uid)
+            .await
+            .expect("identities")
+            .contains(&"oidc".to_owned())
+    );
+
+    // Unlink drops the link; the account row survives and relinks cleanly.
+    assert_eq!(
+        OidcLinkStore::unlink_identity(&store, "oidc", &uid)
+            .await
+            .expect("unlink"),
+        UnlinkOutcome::Removed
+    );
+    assert_eq!(
+        store
+            .find_identity("oidc", "oidc-sub-1")
+            .await
+            .expect("lookup after unlink"),
+        None
+    );
+    assert_eq!(
+        OidcLinkStore::link_identity(&store, "oidc", "oidc-sub-1", &uid)
+            .await
+            .expect("relink"),
+        LinkOutcome::Linked
+    );
+    assert_eq!(
+        store
+            .find_identity("oidc", "oidc-sub-1")
+            .await
+            .expect("lookup after relink"),
+        Some(uid)
+    );
 }
 
 /// Postgres flavour of the shared suite (SYNC-165): a scratch database

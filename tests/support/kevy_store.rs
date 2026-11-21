@@ -196,16 +196,17 @@ impl AccountStore for KevyStore {
 }
 impl OidcStore for KevyStore {
     async fn lookup_identity(&self, provider: &str, sub: &str) -> Result<Option<String>, String> {
-        Ok(self.get(&keys::user_identity(provider, sub)))
+        Ok(self.get(&format!("user:identity:{provider}:{sub}")))
     }
     async fn claim_oidc_account(&self, n: NewOidcAccount<'_>) -> Result<ClaimOidcOutcome, String> {
+        let identity_key = format!("user:identity:{}:{}", n.provider, n.subject);
         let count = self.eval_int(
             CLAIM_OIDC_SCRIPT,
             &[
                 n.name_key,
                 n.user_key,
                 n.identities_key,
-                n.identity_key,
+                identity_key.as_str(),
                 keys::user_index(),
             ],
             &[n.uid, n.username, n.created_at, OIDC_IDENTITY_MEMBER],
@@ -229,8 +230,8 @@ impl OidcLinkStore for KevyStore {
         uid: &str,
     ) -> Result<LinkOutcome, String> {
         let ids_key = keys::user_identities(uid);
-        let id_key = keys::user_identity(provider, sub);
-        let index_key = keys::user_oidc_index(uid);
+        let id_key = format!("user:identity:{provider}:{sub}");
+        let index_key = format!("user:{uid}:oidc");
         let count = self.eval_int(
             LINK_IDENTITY_SCRIPT,
             &[ids_key.as_str(), id_key.as_str(), index_key.as_str()],
@@ -243,7 +244,7 @@ impl OidcLinkStore for KevyStore {
         })
     }
     async fn unlink_identity(&self, provider: &str, uid: &str) -> Result<UnlinkOutcome, String> {
-        let index_key = keys::user_oidc_index(uid);
+        let index_key = format!("user:{uid}:oidc");
         let ids_key = keys::user_identities(uid);
         let prefix = format!("user:identity:{provider}:");
         let count = self.eval_int(

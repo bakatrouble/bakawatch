@@ -231,12 +231,12 @@ impl bakasync::storage::AccountRepo for KevyStore {
         let Some(row) = self.account_row(uid)? else {
             return Ok(false);
         };
-        for m in self.set_members(&keys::user_oidc_index(uid)) {
+        for m in self.set_members(&format!("user:{uid}:oidc")) {
             self.del(&m);
         }
         self.del(&keys::user_name(&row.username));
         self.del(&keys::user_identities(uid));
-        self.del(&keys::user_oidc_index(uid));
+        self.del(&format!("user:{uid}:oidc"));
         self.del(&user_sessions_key(uid));
         self.del(&keys::user_rooms(uid));
         self.srem(keys::user_index(), uid);

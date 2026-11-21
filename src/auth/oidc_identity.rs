@@ -35,8 +35,10 @@ pub struct NewOidcAccount<'a> {
     pub user_key: &'a str,
     /// `user:{uid}:identities` key.
     pub identities_key: &'a str,
-    /// `user:identity:{provider}:{sub}` key.
-    pub identity_key: &'a str,
+    /// OIDC provider label ([`OIDC_PROVIDER`]).
+    pub provider: &'a str,
+    /// OIDC subject (`sub` claim).
+    pub subject: &'a str,
     /// Fresh random uid.
     pub uid: &'a str,
     /// Username derived from the ID token claims.
@@ -108,14 +110,14 @@ impl OidcStore for Store {
         provider: &str,
         sub: &str,
     ) -> Result<Option<String>, Self::Error> {
-        self.get(&crate::storage::valkey::keys::user_identity(provider, sub))
-            .await
+        self.get(&format!("user:identity:{provider}:{sub}")).await
     }
 
     async fn claim_oidc_account(
         &self,
         new: NewOidcAccount<'_>,
     ) -> Result<ClaimOidcOutcome, Self::Error> {
+        let identity_key = format!("user:identity:{}:{}", new.provider, new.subject);
         let n: i64 = self
             .eval(
                 CLAIM_OIDC_SCRIPT,
@@ -123,7 +125,7 @@ impl OidcStore for Store {
                     new.name_key,
                     new.user_key,
                     new.identities_key,
-                    new.identity_key,
+                    identity_key.as_str(),
                     keys::user_index(),
                 ],
                 &[new.uid, new.username, new.created_at, OIDC_IDENTITY_MEMBER],
@@ -158,7 +160,8 @@ mod tests {
                 name_key: "user:name:alice",
                 user_key: "user:u1",
                 identities_key: "user:u1:identities",
-                identity_key: "user:identity:oidc:sub-1",
+                provider: "oidc",
+                subject: "sub-1",
                 uid: "u1",
                 username: "Alice",
                 created_at: "0",
@@ -184,14 +187,15 @@ mod tests {
             name_key: &'a str,
             user_key: &'a str,
             identities_key: &'a str,
-            identity_key: &'a str,
+            subject: &'a str,
             uid: &'a str,
         ) -> NewOidcAccount<'a> {
             NewOidcAccount {
                 name_key,
                 user_key,
                 identities_key,
-                identity_key,
+                provider: "oidc",
+                subject,
                 uid,
                 username: "Bob",
                 created_at: "0",
@@ -203,7 +207,7 @@ mod tests {
                     "user:name:bob",
                     "user:u1",
                     "user:u1:identities",
-                    "user:identity:oidc:s1",
+                    "s1",
                     "u1"
                 ))
                 .await
@@ -217,7 +221,7 @@ mod tests {
                     "user:name:bob",
                     "user:u2",
                     "user:u2:identities",
-                    "user:identity:oidc:s2",
+                    "s2",
                     "u2"
                 ))
                 .await
@@ -231,7 +235,7 @@ mod tests {
                     "user:name:bob2",
                     "user:u3",
                     "user:u3:identities",
-                    "user:identity:oidc:s1",
+                    "s1",
                     "u3"
                 ))
                 .await
@@ -245,7 +249,7 @@ mod tests {
                     "user:name:bob3",
                     "user:u1",
                     "user:u1:identities",
-                    "user:identity:oidc:s3",
+                    "s3",
                     "u1"
                 ))
                 .await
