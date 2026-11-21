@@ -49,6 +49,13 @@ export const routes: RouteRecordRaw[] = [
     { path: '/docs', redirect: '/docs/rest' },
     { path: '/docs/rest', name: 'docs-rest', component: () => import('../pages/DocsRest.vue') },
     { path: '/docs/ws', name: 'docs-ws', component: () => import('../pages/DocsWs.vue') },
+    { path: '/docs2', redirect: '/docs2/rest' },
+    {
+        path: '/docs2/rest',
+        name: 'docs2-rest',
+        component: () => import('../pages/Docs2Rest.vue'),
+    },
+    { path: '/docs2/ws', name: 'docs2-ws', component: () => import('../pages/Docs2Ws.vue') },
     { path: '/terms', name: 'terms', component: () => import('../pages/Terms.vue') },
     { path: '/imprint', name: 'imprint', component: () => import('../pages/Imprint.vue') },
 ];
