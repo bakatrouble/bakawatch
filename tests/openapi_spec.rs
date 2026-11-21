@@ -8,7 +8,7 @@
 //!
 //! `committed_document_matches_annotations` regenerates the document from
 //! the current annotations into a temp dir and compares it with
-//! `docs/openapi/openapi.yaml`: `cargo build` rewrites the committed file
+//! `src/api/docs/openapi.yaml`: `cargo build` rewrites the committed file
 //! (and `pnpm gen:api` in `web/`) whenever this fails.
 
 #![allow(
@@ -60,11 +60,59 @@ async fn spec() -> serde_json::Value {
     parse_yaml(std::str::from_utf8(&bytes).expect("/api/openapi.yaml is UTF-8"))
 }
 
+/// Maximal scan subtrees of `src`, excluding `excluded` (mirrors build.rs:
+/// oas-forge scans directory inputs recursively with no own exclude knob,
+/// so the tree is expanded around the generated-docs dir).
+fn scan_inputs(src: &std::path::Path, excluded: &std::path::Path) -> Vec<std::path::PathBuf> {
+    fn expand(
+        dir: &std::path::Path,
+        excluded: &std::path::Path,
+        out: &mut Vec<std::path::PathBuf>,
+    ) {
+        if dir == excluded {
+            return;
+        }
+        if excluded.starts_with(dir) {
+            let mut children: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+                .expect("src tree must be readable")
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .collect();
+            children.sort();
+            for child in children {
+                if child.is_dir() {
+                    expand(&child, excluded, out);
+                } else {
+                    out.push(child);
+                }
+            }
+        } else {
+            out.push(dir.to_path_buf());
+        }
+    }
+
+    let mut inputs = Vec::new();
+    expand(src, excluded, &mut inputs);
+    inputs
+}
+
 fn generated() -> serde_json::Value {
     let dir = tempfile::tempdir().expect("tempdir for regenerated spec");
     let out = dir.path().join("openapi.yaml");
-    oas_forge::Generator::new()
-        .input(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src"))
+    // Mirrors build.rs: scan `src` except the generated-docs dir (oas-forge
+    // only excludes each run's own output, so the sibling document would
+    // otherwise count as an extra spec root), plus `crates/domain/src`
+    // where the SYNC-202 step-1 split moved annotated domain types.
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut generator = oas_forge::Generator::new();
+    for input in scan_inputs(&root.join("src"), &root.join("src/api/docs")) {
+        generator = generator.input(input);
+    }
+    let domain_src = root.join("crates/domain/src");
+    if domain_src.is_dir() {
+        generator = generator.input(domain_src);
+    }
+    generator
         .scope("http")
         .output_as(oas_forge::OutputKind::Full, &out)
         .generate()
@@ -74,7 +122,7 @@ fn generated() -> serde_json::Value {
 
 fn committed() -> serde_json::Value {
     let path =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/openapi.yaml");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/api/docs/openapi.yaml");
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 
@@ -365,6 +413,6 @@ fn committed_document_matches_annotations() {
     assert_eq!(
         committed(),
         generated(),
-        "docs/openapi/openapi.yaml is stale: run `cargo build` to regenerate"
+        "src/api/docs/openapi.yaml is stale: run `cargo build` to regenerate"
     );
 }

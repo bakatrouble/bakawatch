@@ -8,6 +8,7 @@ pub mod admin_rooms;
 pub mod admin_store;
 pub mod auth;
 pub mod health;
+pub mod http_problem;
 pub mod local;
 pub mod local_gate;
 pub mod local_hls;
@@ -26,6 +27,5 @@ pub mod proxy;
 pub mod rooms;
 pub mod schema;
 pub mod thumbnails;
-pub mod http_problem;
 
 pub use health::HealthState;

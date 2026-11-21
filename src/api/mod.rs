@@ -1,3 +1,3 @@
-pub mod ws;
-pub mod rest;
 pub mod openapi;
+pub mod rest;
+pub mod ws;

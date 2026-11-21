@@ -150,7 +150,7 @@ fn old_records_without_permanence_still_parse() {
     // Migration rule: a custom slug counts as permanent despite the flag.
     assert!(is_permanent(&state));
     let mut random = state.clone();
-    random.room_id = crate::realtime::slugs::generate_random_slug();
+    random.room_id = crate::slugs::generate_random_slug();
     assert!(
         !is_permanent(&random),
         "random-shaped slugs rely on the flag"
