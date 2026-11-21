@@ -19,24 +19,23 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-/// Seed one room like the admission path does: state JSON by id,
-/// `room:index` by id, plus the slug side-index (SYNC-186, no owner index).
+/// Seed one room like the admission path does: state JSON, `room:index`,
+/// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
 fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
-    use bakasync::realtime::state::public_slug;
-    let slug = public_slug(state).to_owned();
     store.set(
-        &keys::room_state(&state.id),
+        &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
     );
-    store.sadd(keys::room_index(), &state.id);
-    store.set(&format!("room:slug:{slug}"), &state.id);
-    store.set(&format!("room:id:{}", state.id), &slug);
+    store.sadd(keys::room_index(), &state.room_id);
+    if state.owner_kind == OwnerKind::User {
+        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+    }
 }
 
-fn read_room(store: &KevyStore, id: &str) -> bakasync::realtime::state::RoomState {
+fn read_room(store: &KevyStore, room_id: &str) -> bakasync::realtime::state::RoomState {
     let json = store
-        .get(&keys::room_state(id))
-        .unwrap_or_else(|| panic!("room {id} stored"));
+        .get(&keys::room_state(room_id))
+        .unwrap_or_else(|| panic!("room {room_id} stored"));
     serde_json::from_str(&json).expect("state parses")
 }
 
@@ -119,20 +118,12 @@ async fn slug_rename_moves_the_room_with_the_other_settings() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["roomId"], "new-slug");
-    assert_eq!(body["id"], "room-1");
     assert_eq!(body["displayName"], "Lounge");
-    // SYNC-186: the Valkey record stays under its immutable id (no key move);
-    // only the slug index moves.
-    assert!(rooms.has_key(&keys::room_state("room-1")));
-    assert!(!rooms.has_key(&keys::room_state("new-slug")));
-    let moved = read_room(&rooms, "room-1");
-    use bakasync::realtime::state::public_slug;
-    // In-memory slug is not persisted; the live record keeps the id.
-    assert_eq!(moved.id, "room-1");
+    assert!(!rooms.has_key(&keys::room_state("room-1")));
+    let moved = read_room(&rooms, "new-slug");
+    assert_eq!(moved.room_id, "new-slug");
     assert!(moved.permanent);
     assert_eq!(moved.display_name.as_deref(), Some("Lounge"));
-    // The response snapshot carries the new public slug.
-    assert_eq!(public_slug(&moved), "room-1");
 
     // A taken slug refuses with 409 and restores the record.
     let rooms2 = KevyStore::default();

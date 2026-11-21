@@ -69,10 +69,7 @@ where
     // Owned rooms block deletion; list them so the dialog can name them.
     let owned: Vec<String> = match state.backend.list_owned_rooms(&account.uid).await {
         Err(_) => return internal_error_response(),
-        Ok(rooms) => rooms
-            .into_iter()
-            .map(|r| crate::realtime::state::public_slug(&r).to_owned())
-            .collect(),
+        Ok(rooms) => rooms.into_iter().map(|r| r.room_id).collect(),
     };
     if !owned.is_empty() {
         let mut sorted = owned;

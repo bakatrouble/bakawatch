@@ -23,7 +23,6 @@ async fn owner_sees_own_rooms_only() {
     let mut own = create_room_state("own-room", &uid, OwnerKind::User, 2000);
     own.room_security.join_password_hash = Some("phc-hash".to_owned());
     own.room_security.default_join_role = Role::Moderator;
-    own.permanent = true;
     backend.put_room(&own);
     backend.put_room(&create_room_state(
         "other-room",
@@ -51,7 +50,6 @@ async fn owner_sees_own_rooms_only() {
         body["rooms"],
         json!([{
             "roomId": "own-room",
-            "id": "own-room",
             "createdAt": 2000,
             "hasPassword": true,
             "defaultJoinRole": "moderator",
@@ -68,11 +66,13 @@ async fn rows_carry_display_name_when_set() {
     let (session, uid) = account_in(&backend, "Alice").await;
     let mut named = create_room_state("named-room", &uid, OwnerKind::User, 2000);
     named.display_name = Some("Cozy Lounge".to_owned());
-    named.permanent = true;
     backend.put_room(&named);
-    let mut plain = create_room_state("plain-room", &uid, OwnerKind::User, 1000);
-    plain.permanent = true;
-    backend.put_room(&plain);
+    backend.put_room(&create_room_state(
+        "plain-room",
+        &uid,
+        OwnerKind::User,
+        1000,
+    ));
 
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);
@@ -81,7 +81,6 @@ async fn rows_carry_display_name_when_set() {
         json!([
             {
                 "roomId": "named-room",
-                "id": "named-room",
                 "displayName": "Cozy Lounge",
                 "createdAt": 2000,
                 "hasPassword": false,
@@ -92,7 +91,6 @@ async fn rows_carry_display_name_when_set() {
             },
             {
                 "roomId": "plain-room",
-                "id": "plain-room",
                 "createdAt": 1000,
                 "hasPassword": false,
                 "defaultJoinRole": "guest",
@@ -109,15 +107,14 @@ async fn rows_carry_permanent() {
     use crate::realtime::slugs::generate_random_slug;
     let backend = FakeMyRoomsBackend::default();
     let (session, uid) = account_in(&backend, "Alice").await;
-    // SYNC-186: permanence is the stored flag only (no slug migration rule).
-    let mut custom = create_room_state("my-room", &uid, OwnerKind::User, 2000);
-    custom.permanent = true;
+    // Custom slug: permanent even without the flag (migration rule).
+    let custom = create_room_state("my-room", &uid, OwnerKind::User, 2000);
     // Random shape: the flag decides.
     let mut temp = create_room_state(&generate_random_slug(), &uid, OwnerKind::User, 1000);
     temp.permanent = false;
     backend.put_room(&custom);
     backend.put_room(&temp);
-    let temp_slug = crate::realtime::state::public_slug(&temp).to_owned();
+    let temp_id = temp.room_id.clone();
 
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);
@@ -131,7 +128,7 @@ async fn rows_carry_permanent() {
             .expect("row present")
     };
     assert_eq!(by_id("my-room")["permanent"], json!(true));
-    assert_eq!(by_id(&temp_slug)["permanent"], json!(false));
+    assert_eq!(by_id(&temp_id)["permanent"], json!(false));
 }
 
 #[tokio::test]

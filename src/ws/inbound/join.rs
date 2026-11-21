@@ -11,7 +11,6 @@ use crate::realtime::dispatch::s2c::room_deleted_event;
 use crate::realtime::dispatch::{parse_join_payload, resolve_caller};
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::state::{Role, now_ms};
-use crate::storage::RoomRegistry;
 use crate::ws::schema::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 
 /// Run `room:delete` from the owner only (T25): confirm check, store
@@ -47,22 +46,14 @@ pub(super) async fn handle_room_delete(
     let Some(store) = state.store() else {
         return send_values(out_tx, &[error_event("internal", None)]).await;
     };
-    if !crate::realtime::delete::confirm_matches(&room, confirm) {
+    let saved = match store.get_room_state(&room).await {
+        Ok(Some(saved)) => saved,
+        Ok(None) => return send_values(out_tx, &[error_event("room_not_found", None)]).await,
+        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+    };
+    if !crate::realtime::delete::confirm_matches(&saved, confirm) {
         return send_values(out_tx, &[error_event("confirm_mismatch", None)]).await;
     }
-    let saved = match state.meta() {
-        Some(meta) => match meta.find_room(&room).await {
-            Ok(Some(saved)) => saved,
-            Ok(None) => return send_values(out_tx, &[error_event("room_not_found", None)]).await,
-            Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-        },
-        None => match store.get_room_state(&room).await {
-            Ok(Some(saved)) => saved,
-            Ok(None) => return send_values(out_tx, &[error_event("room_not_found", None)]).await,
-            Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-        },
-    };
-    let _ = saved;
     let Some(actor) = sock.caller.clone() else {
         return send_values(out_tx, &[error_event("internal", None)]).await;
     };

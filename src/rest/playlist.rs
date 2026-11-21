@@ -214,7 +214,7 @@ where
         .map_err(|_| RestError::Internal)?;
     if let Some(ws) = ws {
         ws.fanout().publish(FanoutEvent::room(
-            crate::realtime::state::public_slug(state),
+            &state.room_id,
             build_snapshot_value(state, youtube_iframe_default),
         ));
     }
@@ -224,7 +224,7 @@ where
 /// Project the playlist slice of a saved state for success bodies.
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
-        room_id: crate::realtime::state::public_slug(state).to_owned(),
+        room_id: state.room_id.clone(),
         playlist: state.playlist.clone(),
         current_index: state.current_index,
         structural_revision: state.structural_revision,

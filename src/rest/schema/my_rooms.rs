@@ -23,11 +23,9 @@ pub struct CurrentItem {
 /// @openapi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MyRoomRow {
-    /// Room slug (public `roomId`, SYNC-186).
+    /// Room slug.
     #[serde(rename = "roomId")]
     pub room_id: String,
-    /// Immutable internal id alongside the public slug (SYNC-186).
-    pub id: String,
     /// Optional display name (SYNC-150); null when unset.
     #[serde(
         rename = "displayName",

@@ -240,15 +240,37 @@ impl AdminBackend for Store {
     }
 
     async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        // SYNC-186: no owner index; scan `room:index` and filter by owner
-        // (still no keyspace SCAN, just the index set).
-        Ok(Self::list_room_states(self)
-            .await?
-            .into_iter()
-            .filter(|state| {
-                state.owner_kind == crate::realtime::state::OwnerKind::User && state.owner_id == uid
-            })
-            .collect())
+        // `SMEMBERS user:{uid}:rooms`, then one batched read of those
+        // states. Stale members (entry without a matching user-owned state:
+        // deleted rooms, ownership transfers) are filtered out.
+        let mut ids: Vec<String> = self.smembers(&keys::user_rooms(uid)).await?;
+        ids.sort();
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let state_keys: Vec<String> = ids.iter().map(|id| keys::room_state(id)).collect();
+        let raws = self.mget_many(&state_keys).await?;
+        let mut rooms = Vec::with_capacity(ids.len());
+        for (id, raw) in ids.iter().zip(raws) {
+            match raw {
+                None => {
+                    tracing::warn!(room_id = %id, "my rooms: owner index entry without state, skipping");
+                }
+                Some(json) => match serde_json::from_str::<RoomState>(&json) {
+                    Ok(state)
+                        if state.owner_kind == crate::realtime::state::OwnerKind::User
+                            && state.owner_id == uid =>
+                    {
+                        rooms.push(state);
+                    }
+                    Ok(_) => {}
+                    Err(err) => {
+                        tracing::warn!(room_id = %id, error = %err, "my rooms: corrupt state, skipping");
+                    }
+                },
+            }
+        }
+        Ok(rooms)
     }
 }
 

@@ -14,8 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::realtime::actionlog::{ActionLogSnapshotEntry, action_log_newest_first};
 use crate::realtime::room_security::{RoomSecurityPublic, public_projection};
 use crate::realtime::state::{
-    Participant, Playback, PlaylistItem, RoomState, is_permanent, public_slug,
-    youtube_iframe_effective,
+    Participant, Playback, PlaylistItem, RoomState, is_permanent, youtube_iframe_effective,
 };
 
 /// `room:snapshot` payload: the full public room projection. `displayName`
@@ -27,10 +26,8 @@ use crate::realtime::state::{
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct RoomSnapshotPayload {
-    /// Room the snapshot belongs to (public slug, SYNC-186).
+    /// Room the snapshot belongs to.
     pub room_id: String,
-    /// Immutable internal id alongside the public slug (SYNC-186).
-    pub id: String,
     /// Persisted owner id.
     pub owner_id: String,
     /// Display name, null when unset (falls back to the slug).
@@ -65,8 +62,7 @@ pub struct RoomSnapshotPayload {
 #[must_use]
 pub fn snapshot_payload(state: &RoomState, youtube_iframe_default: bool) -> RoomSnapshotPayload {
     RoomSnapshotPayload {
-        room_id: public_slug(state).to_owned(),
-        id: state.id.clone(),
+        room_id: state.room_id.clone(),
         owner_id: state.owner_id.clone(),
         display_name: state.display_name.clone(),
         playlist: state.playlist.clone(),

@@ -16,7 +16,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::ownership::OWNERSHIP_TRANSFERRED_ACTION;
-use super::state::{ActionLogEntry, RoomState, append_action_log, public_slug};
+use super::state::{ActionLogEntry, RoomState, append_action_log};
 
 /// Why ownership transferred. Serialized kebab-case (`join-missing`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,7 +177,7 @@ pub fn snapshot_entry(state: &RoomState, entry: &ActionLogEntry) -> ActionLogSna
     };
     ActionLogSnapshotEntry {
         at: entry.at,
-        room_id: public_slug(state).to_owned(),
+        room_id: state.room_id.clone(),
         actor_user_id: entry.actor_id.clone(),
         actor_username,
         action: entry.action.clone(),

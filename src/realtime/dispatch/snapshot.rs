@@ -9,7 +9,7 @@
 
 use serde_json::Value;
 
-use super::super::state::{RoomState, public_slug};
+use super::super::state::RoomState;
 use crate::ws::schema::s2c::{RoomSnapshotMessage, snapshot_payload};
 
 /// Build the `room:snapshot` S2C envelope for `state`.
@@ -25,7 +25,7 @@ use crate::ws::schema::s2c::{RoomSnapshotMessage, snapshot_payload};
 pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
     let message = RoomSnapshotMessage {
         msg_type: "room:snapshot".to_owned(),
-        room_id: public_slug(state).to_owned(),
+        room_id: state.room_id.clone(),
         payload: snapshot_payload(state, youtube_iframe_default),
     };
     serde_json::to_value(message).unwrap_or(Value::Null)
@@ -52,11 +52,11 @@ mod tests {
     #[test]
     fn snapshot_carries_permanent() {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        // SYNC-186: permanence is the flag only.
-        s.permanent = true;
+        // Custom slug: effectively permanent even without the flag.
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], true);
-        s.permanent = false;
+        // Random shape: the flag decides.
+        s.room_id = crate::realtime::slugs::generate_random_slug();
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], false);
         s.permanent = true;

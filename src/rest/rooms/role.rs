@@ -110,15 +110,9 @@ where
         Ok(request) => request,
         Err(_) => return RoleError::InvalidPayload.response(),
     };
-    // SYNC-186: the registry (SQL) is canonical for slug lookups; fall back
-    // to the room store for test backends that seed only it.
-    let saved = match state.accounts.find_room(&room_id).await {
+    let saved = match state.rooms.find_room(&room_id).await {
         Ok(Some(saved)) => saved,
-        Ok(None) => match state.rooms.find_room(&room_id).await {
-            Ok(Some(saved)) => saved,
-            Ok(None) => return RoleError::RoomNotFound.response(),
-            Err(_) => return RoleError::Internal.response(),
-        },
+        Ok(None) => return RoleError::RoomNotFound.response(),
         Err(_) => return RoleError::Internal.response(),
     };
     // Same identity source as `DELETE /api/rooms/{id}`: the session
@@ -151,7 +145,7 @@ where
     {
         let verified = match state
             .rooms
-            .identity_matches(&saved.id, user_id, user_secret)
+            .identity_matches(&saved.room_id, user_id, user_secret)
             .await
         {
             Ok(verified) => verified,

@@ -46,7 +46,7 @@ impl Fake {
             .lock()
             .expect("lock")
             .rooms
-            .insert(state.id.clone(), state);
+            .insert(state.room_id.clone(), state);
     }
 
     fn inject(&self, external: impl FnOnce(&mut RoomState) + Send + 'static) {
@@ -64,17 +64,17 @@ impl Fake {
     async fn cas(&self, expected: u64, next: RoomState) -> Result<CasOutcome, RoomStoreError> {
         let mut inner = self.inner.lock().expect("lock");
         if let Some(external) = inner.inject.pop()
-            && let Some(current) = inner.rooms.get_mut(&next.id)
+            && let Some(current) = inner.rooms.get_mut(&next.room_id)
         {
             external(current);
         }
-        let Some(current) = inner.rooms.get(&next.id).cloned() else {
+        let Some(current) = inner.rooms.get(&next.room_id).cloned() else {
             return Ok(CasOutcome::Missing);
         };
         if inner.clash_forever || current.revision != expected {
             return Ok(CasOutcome::Conflict(Some(current)));
         }
-        let key = next.id.clone();
+        let key = next.room_id.clone();
         inner.rooms.insert(key.clone(), next);
         let saved = inner.rooms.get(&key).cloned().expect("just stored");
         Ok(CasOutcome::Applied(saved))

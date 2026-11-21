@@ -10,18 +10,17 @@ use super::kevy_store::KevyStore;
 const T0: i64 = 1_700_000_000_000;
 const HOUR_MS: i64 = 60 * 60 * 1000;
 
-/// Persist a room like the claim path does: state JSON by id,
-/// `room:index` by id, plus the slug side-index (SYNC-186).
+/// Persist a room like the claim path does: state JSON, `room:index`, and
+/// the owner's `user:{uid}:rooms` entry for user-owned rooms.
 fn put_room(store: &KevyStore, state: &RoomState) {
-    use crate::realtime::state::public_slug;
-    let slug = public_slug(state).to_owned();
     store.set(
-        &keys::room_state(&state.id),
+        &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
     );
-    store.sadd(keys::room_index(), &state.id);
-    store.set(&format!("room:slug:{slug}"), &state.id);
-    store.set(&format!("room:id:{}", state.id), &slug);
+    store.sadd(keys::room_index(), &state.room_id);
+    if state.owner_kind == OwnerKind::User {
+        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+    }
 }
 
 fn nobody_live(_: &str) -> bool {
@@ -38,8 +37,7 @@ fn ttl_is_24h() {
 fn sweepable_table() {
     // Temporary + empty for exactly 24 h: sweepable (boundary inclusive).
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    temp.permanent = false;
-    assert!(!is_permanent(&temp), "flag decides permanence");
+    assert!(!is_permanent(&temp), "random slug rooms are temporary");
     temp.empty_since_ms = Some(T0);
     assert!(!sweepable(&temp, T0 + TEMP_ROOM_EMPTY_TTL_MS - 1));
     assert!(sweepable(&temp, T0 + TEMP_ROOM_EMPTY_TTL_MS));
@@ -54,13 +52,11 @@ fn sweepable_table() {
     assert!(!sweepable(&perm, T0 + TEMP_ROOM_EMPTY_TTL_MS - 1));
     assert!(!sweepable(&perm, T0 + 25 * HOUR_MS));
 
-    // SYNC-186: no slug migration rule; a custom slug without the flag is
-    // temporary and sweepable.
-    let mut old = create_room_state("my-room", "u1", OwnerKind::User, T0);
+    // Migration: a custom slug without the flag is still permanent.
+    let old = create_room_state("my-room", "u1", OwnerKind::User, T0);
     assert!(!old.permanent, "flag defaults off");
-    assert!(!is_permanent(&old), "no migration rule");
-    old.empty_since_ms = Some(T0);
-    assert!(sweepable(&old, T0 + 25 * HOUR_MS));
+    assert!(is_permanent(&old), "custom slug migrates to permanent");
+    assert!(!sweepable(&old, T0 + 25 * HOUR_MS));
 
     // Unknown empty age: keep.
     let mut unknown = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
@@ -74,7 +70,7 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     temp.empty_since_ms = Some(T0);
     put_room(&store, &temp);
-    let room = temp.id.clone();
+    let room = temp.room_id.clone();
 
     // Before the cutoff the SQL index returns no candidate.
     let kept = sweep_once(
@@ -109,6 +105,10 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
         store.set_members(keys::room_index()).is_empty(),
         "index freed"
     );
+    assert!(
+        store.set_members(&keys::user_rooms("u1")).is_empty(),
+        "owner index cleaned"
+    );
 }
 
 #[tokio::test]
@@ -129,21 +129,20 @@ async fn temporary_room_with_users_is_kept() {
             deleted: 0
         }
     );
-    assert!(store.has_key(&keys::room_state(&temp.id)));
+    assert!(store.has_key(&keys::room_state(&temp.room_id)));
 }
 
 #[tokio::test]
 async fn permanent_room_never_swept_even_empty_25h() {
     let store = KevyStore::default();
-    // Flagged permanent rooms survive; temporary ones are swept.
+    // Flagged permanent (custom slug) and migrated permanent (custom slug,
+    // flag off, as parsed from an old record).
     let mut flagged = create_room_state("my-room", "u1", OwnerKind::User, T0);
     flagged.permanent = true;
-    flagged.empty_since_ms = Some(T0);
-    let mut other = create_room_state("other-room", "u1", OwnerKind::User, T0);
-    other.permanent = true;
-    other.empty_since_ms = Some(T0);
+    let migrated = create_room_state("other-room", "u1", OwnerKind::User, T0);
+    assert!(is_permanent(&migrated));
     put_room(&store, &flagged);
-    put_room(&store, &other);
+    put_room(&store, &migrated);
 
     let outcome = sweep_once(&store, &store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
@@ -155,8 +154,8 @@ async fn permanent_room_never_swept_even_empty_25h() {
             deleted: 0
         }
     );
-    assert!(store.has_key(&keys::room_state(&flagged.id)));
-    assert!(store.has_key(&keys::room_state(&other.id)));
+    assert!(store.has_key(&keys::room_state("my-room")));
+    assert!(store.has_key(&keys::room_state("other-room")));
 }
 
 #[tokio::test]
@@ -168,10 +167,10 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
     b.empty_since_ms = Some(T0);
     put_room(&store, &a);
     put_room(&store, &b);
-    let b_id = b.id.clone();
+    let b_id = b.room_id.clone();
 
     // `a` still has a connected socket: kept despite an old empty age.
-    let is_live = |room: &str| room == a.id;
+    let is_live = |room: &str| room == a.room_id;
     let first = sweep_once(&store, &store, T0 + 25 * HOUR_MS, &is_live)
         .await
         .expect("sweep");
@@ -182,7 +181,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
             deleted: 1
         }
     );
-    assert!(store.has_key(&keys::room_state(&a.id)));
+    assert!(store.has_key(&keys::room_state(&a.room_id)));
     assert!(!store.has_key(&keys::room_state(&b_id)));
 
     // Second run with no live rooms sweeps `a` too; a third run over the
@@ -284,22 +283,21 @@ async fn upgraded_room_is_not_swept_but_control_is() {
     // An empty temporary room, old enough to sweep...
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     temp.empty_since_ms = Some(T0);
-    let old = temp.id.clone();
+    let old = temp.room_id.clone();
     put_room(&store, &temp);
     // ... plus one that stays temporary as the control.
     let mut control = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     control.empty_since_ms = Some(T0);
-    let control_id = control.id.clone();
+    let control_id = control.room_id.clone();
     put_room(&store, &control);
 
-    // The SYNC-186 upgrade moves the slug index and marks it permanent;
-    // the Valkey record stays under its id (no key move).
+    // The SYNC-161 upgrade moves the record and marks it permanent.
     let outcome = store
         .rename_room(&old, "upgraded-room", T0 + 1)
         .await
         .expect("rename");
     assert!(
-        matches!(outcome, RenameOutcome::Renamed),
+        matches!(outcome, RenameOutcome::Renamed(_)),
         "rename must succeed"
     );
     let moved = store
@@ -308,7 +306,6 @@ async fn upgraded_room_is_not_swept_but_control_is() {
         .expect("find")
         .expect("renamed room reads back");
     assert!(is_permanent(&moved), "upgraded room is permanent");
-    assert_eq!(moved.id, old, "rename keeps the internal id");
     assert!(
         store.find_room(&old).await.expect("find").is_none(),
         "old slug stops resolving"
@@ -332,7 +329,7 @@ async fn upgraded_room_is_not_swept_but_control_is() {
         }
     );
     assert!(
-        store.has_key(&keys::room_state(&moved.id)),
+        store.has_key(&keys::room_state("upgraded-room")),
         "upgraded room survives the sweep"
     );
     assert!(

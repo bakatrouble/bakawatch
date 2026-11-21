@@ -11,7 +11,7 @@
 
 use serde_json::Value;
 
-use super::super::state::{Role, RoomState, public_slug};
+use super::super::state::{Role, RoomState};
 use crate::ws::schema::s2c::PresenceEntry;
 use crate::ws::schema::s2c_notices::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
@@ -24,12 +24,11 @@ use crate::ws::schema::s2c_notices::{
 #[must_use]
 pub fn admission_changed_event(state: &RoomState) -> Value {
     let security = &state.room_security;
-    let slug = public_slug(state).to_owned();
     let message = AdmissionChangedMessage {
         msg_type: "room:admission:changed".to_owned(),
-        room_id: slug.clone(),
+        room_id: state.room_id.clone(),
         payload: AdmissionChangedPayload {
-            room_id: slug,
+            room_id: state.room_id.clone(),
             admission_version: security.admission_version,
             join_password_enabled: security.join_password_enabled,
             join_password_updated_at: security.join_password_updated_at,

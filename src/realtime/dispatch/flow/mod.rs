@@ -160,8 +160,8 @@ pub fn handle_join_fake(
     }
 }
 
-/// Claim a free random slug in the fake store (SYNC-186: the fake uses
-/// id == slug, so a free slug is a free id).
+/// Claim a free random slug in the fake store, mirroring
+/// [`slugs::claim_random_slug`](crate::realtime::slugs::claim_random_slug).
 fn claim_random_fake(store: &FakeStore) -> Option<String> {
     for _ in 0..slugs::CLAIM_MAX_ATTEMPTS {
         let candidate = slugs::generate_random_slug();

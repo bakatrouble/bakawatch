@@ -25,7 +25,7 @@ use tower_sessions::Session;
 use super::admin::{err, internal_error};
 use crate::auth::caller;
 use crate::realtime::playlist_thumbnail::item_thumbnail_url;
-use crate::realtime::state::{OwnerKind, RoomState, public_slug};
+use crate::realtime::state::{OwnerKind, RoomState};
 use crate::rest::schema::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
 use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, LiveRoomState, RoomRegistry};
@@ -99,14 +99,12 @@ where
         .into_iter()
         .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == account.uid)
     {
-        let slug = public_slug(&saved).to_owned();
-        let live = match state.backend.live_room_state(&slug).await {
+        let live = match state.backend.live_room_state(&saved.room_id).await {
             Ok(Some(live)) => live,
             _ => saved.clone(),
         };
         rows.push(MyRoomRow {
-            room_id: slug,
-            id: saved.id.clone(),
+            room_id: saved.room_id.clone(),
             display_name: saved.display_name.clone(),
             created_at: saved.owner_updated_at,
             has_password: saved.room_security.join_password_hash.is_some(),

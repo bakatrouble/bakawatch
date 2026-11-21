@@ -1813,8 +1813,7 @@ paths:
         Every body field is optional; absent means unchanged. `{}` changes
         nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
         `displayName`. `defaultRole` rejects explicit null (`invalid_payload`).
-        `slug` renames the room (signed-in owner only, one SQL transaction;
-        Valkey keys stay under the immutable id).
+        `slug` renames the room (signed-in owner only).
       operationId: patch_room_settings
       tags:
       - Rooms
@@ -2433,10 +2432,7 @@ components:
       properties:
         roomId:
           type: string
-          description: Room slug (public `roomId`, SYNC-186).
-        id:
-          type: string
-          description: Immutable internal id alongside the public slug (SYNC-186).
+          description: Room slug.
         displayName:
           type: string
           description: Optional display name (SYNC-150); null when unset.
@@ -2465,7 +2461,6 @@ components:
           description: "Joined viewers (SYNC-167): the live participant count."
       required:
       - roomId
-      - id
       - createdAt
       - hasPassword
       - permanent
@@ -2878,10 +2873,7 @@ components:
       properties:
         roomId:
           type: string
-          description: Room the snapshot belongs to (public slug, SYNC-186).
-        id:
-          type: string
-          description: Immutable internal id alongside the public slug (SYNC-186).
+          description: Room the snapshot belongs to.
         ownerId:
           type: string
           description: Persisted owner id.
@@ -2943,7 +2935,6 @@ components:
           description: Structure revision that moved.
       required:
       - roomId
-      - id
       - ownerId
       - playlist
       - currentIndex

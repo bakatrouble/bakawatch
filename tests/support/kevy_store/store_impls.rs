@@ -45,9 +45,8 @@ impl AdminBackend for KevyStore {
             .collect())
     }
     async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, String> {
-        // SYNC-186: no owner index; scan room:index and filter by owner.
-        Ok(self
-            .set_members(keys::room_index())
+        let ids = self.set_members(&keys::user_rooms(uid));
+        Ok(ids
             .iter()
             .filter_map(|id| self.read_state("my rooms", id))
             .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
@@ -150,8 +149,11 @@ impl DeleteStore for KevyStore {
         }
         Ok(())
     }
-    async fn remove_from_index(&self, id: &str) -> Result<(), String> {
-        self.srem(keys::room_index(), id);
+    async fn remove_from_index(&self, room_id: &str, owner: Option<&str>) -> Result<(), String> {
+        self.srem(keys::room_index(), room_id);
+        if let Some(uid) = owner {
+            self.srem(&keys::user_rooms(uid), room_id);
+        }
         Ok(())
     }
     async fn remove_from_pending(&self, room_id: &str) -> Result<(), String> {
@@ -236,8 +238,7 @@ impl bakasync::storage::AccountRepo for KevyStore {
         self.del(&keys::user_identities(uid));
         self.del(&format!("user:{uid}:oidc"));
         self.del(&user_sessions_key(uid));
-        // SYNC-186: owner index removed; best-effort cleanup of any legacy key.
-        self.del(&format!("user:{uid}:rooms"));
+        self.del(&keys::user_rooms(uid));
         self.srem(keys::user_index(), uid);
         self.del(&keys::user(uid));
         Ok(true)
@@ -279,121 +280,114 @@ impl bakasync::storage::RoomRegistry for KevyStore {
         &self,
         reg: bakasync::storage::RoomRegistration<'_>,
     ) -> Result<Option<RoomState>, String> {
-        // SYNC-186: slug unique Wells (first claim wins), internal id fresh,
-        // Valkey record under the id, no owner index.
+        // Same shape as the Valkey claim: normalized slug, state JSON,
+        // `room:index`, and the owner's `user:{uid}:rooms` member.
         let slug = reg.slug.trim().to_lowercase();
         if slug.is_empty() || slug.len() > 128 {
             return Ok(None);
         }
-        if bakasync::realtime::slugs::normalize_custom_slug(&slug).is_err() {
+        if self.has_key(&keys::room_state(&slug)) {
             return Ok(None);
         }
-        if self.slug_id(&slug).is_some() {
-            return Ok(None);
-        }
-        let id = bakasync::auth::accounts::new_uid();
-        let mut state = bakasync::realtime::state::create_room_state(
-            &id,
-            reg.owner_id,
-            reg.owner_kind,
-            reg.now_ms,
-        );
-        state.slug = slug.clone();
+        let mut state =
+            bakasync::realtime::state::create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
         state.permanent = reg.permanent;
         state.display_name = reg.display_name.map(str::to_owned);
         self.set(
-            &keys::room_state(&id),
+            &keys::room_state(&slug),
             &serde_json::to_string(&state).map_err(|err| err.to_string())?,
         );
-        self.set_slug_id(&slug, &id);
-        self.sadd(keys::room_index(), &id);
+        self.sadd(keys::room_index(), &slug);
+        if reg.owner_kind == OwnerKind::User {
+            self.sadd(&keys::user_rooms(reg.owner_id), &slug);
+        }
         Ok(Some(state))
     }
     async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, String> {
-        let slug_norm = match bakasync::realtime::slugs::normalize_custom_slug(slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(None),
-        };
-        let Some(id) = self.slug_id(&slug_norm) else {
-            return Ok(None);
-        };
-        Ok(match self.get(&keys::room_state(&id)) {
+        Ok(match self.get(&keys::room_state(slug)) {
             None => None,
-            Some(json) => {
-                let mut state: RoomState =
-                    serde_json::from_str(&json).map_err(|_| "corrupt room state")?;
-                state.slug = slug_norm;
-                Some(state)
-            }
+            Some(json) => Some(serde_json::from_str(&json).map_err(|_| "corrupt room state")?),
         })
     }
     async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, String> {
-        Ok(self
-            .set_members(keys::room_index())
+        let ids = self.set_members(&keys::user_rooms(uid));
+        Ok(ids
             .iter()
             .filter_map(|id| self.read_state("my rooms", id))
             .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
             .collect())
     }
-    async fn remove_room(&self, id: &str) -> Result<(), String> {
-        // Valkey keys by id, then the slug index rows (SYNC-186).
-        let slug = self.get(&format!("room:id:{id}"));
-        self.srem(keys::room_index(), id);
-        self.del(&keys::room_state(id));
-        self.del(&keys::room_identity(id));
-        self.del(&keys::room_presence(id));
-        if let Some(slug) = slug {
-            self.del_slug_id(&slug, id);
+    async fn remove_room(&self, room_id: &str) -> Result<(), String> {
+        let owner = self
+            .get(&keys::room_state(room_id))
+            .and_then(|json| serde_json::from_str::<RoomState>(&json).ok())
+            .filter(|state| state.owner_kind == OwnerKind::User)
+            .map(|state| state.owner_id);
+        self.srem(keys::room_index(), room_id);
+        if let Some(uid) = owner {
+            self.srem(&keys::user_rooms(&uid), room_id);
         }
-        // Best-effort preview/media sweep by id (no owner index).
-        let _ = self.take_room_previews(id).await;
-        let _ = self.take_room_media(id).await;
+        self.del(&keys::room_state(room_id));
         Ok(())
     }
     async fn rename_room(
         &self,
         old_slug: &str,
         new_slug: &str,
-        _now_ms: i64,
+        now_ms: i64,
     ) -> Result<bakasync::storage::RenameOutcome, String> {
-        // SYNC-186: one index transaction; Valkey keys stay under the id.
-        // No Lua, no key moves, no reconciliation.
+        // Same move as the Valkey backend, through the production script
+        // (taken/not-found covered here without a live server).
+        use bakasync::storage::RENAME_ROOM_SCRIPT;
         let old_slug = old_slug.trim().to_lowercase();
         let new_slug = new_slug.trim().to_lowercase();
         if old_slug.is_empty() || old_slug.len() > 128 {
             return Ok(bakasync::storage::RenameOutcome::NotFound);
         }
-        if new_slug.is_empty()
-            || new_slug.len() > 128
-            || bakasync::realtime::slugs::normalize_custom_slug(&new_slug).is_err()
-        {
+        if new_slug.is_empty() || new_slug.len() > 128 {
             return Ok(bakasync::storage::RenameOutcome::Taken);
         }
-        if old_slug == new_slug {
-            if self.slug_id(&old_slug).is_none() {
-                return Ok(bakasync::storage::RenameOutcome::NotFound);
-            }
-            return Ok(bakasync::storage::RenameOutcome::Renamed);
-        }
-        let Some(id) = self.slug_id(&old_slug) else {
+        let Some(raw) = self.get(&keys::room_state(&old_slug)) else {
             return Ok(bakasync::storage::RenameOutcome::NotFound);
         };
-        if self.slug_id(&new_slug).is_some() {
-            return Ok(bakasync::storage::RenameOutcome::Taken);
+        let mut fresh: RoomState = serde_json::from_str(&raw).map_err(|_| "corrupt room state")?;
+        if old_slug == new_slug {
+            return Ok(bakasync::storage::RenameOutcome::Renamed(fresh.into()));
         }
-        // Move the slug index; mark the live record permanent (upgrade).
-        self.del(&format!("room:slug:{old_slug}"));
-        self.set_slug_id(&new_slug, &id);
-        if let Some(raw) = self.get(&keys::room_state(&id))
-            && let Ok(mut state) = serde_json::from_str::<RoomState>(&raw)
-        {
-            state.permanent = true;
-            state.slug = new_slug.clone();
-            if let Ok(json) = serde_json::to_string(&state) {
-                self.set(&keys::room_state(&id), &json);
-            }
-        }
-        Ok(bakasync::storage::RenameOutcome::Renamed)
+        fresh.room_id = new_slug.to_owned();
+        fresh.permanent = true;
+        fresh.updated_at = now_ms;
+        fresh.revision = fresh.revision.saturating_add(1);
+        let json = serde_json::to_string(&fresh).map_err(|err| err.to_string())?;
+        let owner_key =
+            (fresh.owner_kind == OwnerKind::User).then(|| keys::user_rooms(&fresh.owner_id));
+        let owner_set = owner_key.as_deref().unwrap_or("");
+        let moved: i64 = cv(self.eval(
+            RENAME_ROOM_SCRIPT,
+            &[
+                keys::room_state(&old_slug).as_str(),
+                keys::room_state(&new_slug).as_str(),
+                keys::room_index(),
+                owner_set,
+                keys::room_identity(&old_slug).as_str(),
+                keys::room_identity(&new_slug).as_str(),
+                keys::room_presence(&old_slug).as_str(),
+                keys::room_presence(&new_slug).as_str(),
+                keys::room_pending_prunes(),
+                keys::playlist_room_previews(&old_slug).as_str(),
+                keys::playlist_room_previews(&new_slug).as_str(),
+                keys::local_media_room_ids(&old_slug).as_str(),
+                keys::local_media_room_ids(&new_slug).as_str(),
+                keys::viewer_room_members(&old_slug).as_str(),
+                keys::viewer_room_members(&new_slug).as_str(),
+            ],
+            &[old_slug.as_str(), new_slug.as_str(), json.as_str()],
+        ))?;
+        Ok(match moved {
+            1 => bakasync::storage::RenameOutcome::Renamed(fresh.into()),
+            0 => bakasync::storage::RenameOutcome::Taken,
+            _ => bakasync::storage::RenameOutcome::NotFound,
+        })
     }
     async fn sweep_candidates(&self, empty_older_than_ms: i64) -> Result<Vec<RoomState>, String> {
         let ids = self.set_members(keys::room_index());
@@ -428,7 +422,7 @@ impl bakasync::realtime::store::SaveRoomState for KevyStore {
     type Error = String;
     async fn save_room_state(&self, state: &RoomState) -> Result<(), String> {
         self.set(
-            &keys::room_state(&state.id),
+            &keys::room_state(&state.room_id),
             &serde_json::to_string(state).map_err(|err| err.to_string())?,
         );
         Ok(())
@@ -441,7 +435,6 @@ impl bakasync::rest::playlist_access::PlaylistAuthStore for KevyStore {
         &self,
         room_id: &str,
     ) -> Result<Option<bakasync::realtime::state::RoomState>, String> {
-        // `room_id` here is the internal id (callers resolve the slug first).
         Ok(self.read_state("playlist rest", room_id))
     }
     async fn identity_matches(
@@ -462,7 +455,7 @@ impl bakasync::rest::playlist_store::PlaylistStore for KevyStore {
     ) -> Result<(), String> {
         let json =
             serde_json::to_string(state).map_err(|_| "room state serializes".to_owned())?;
-        self.set(&keys::room_state(&state.id), &json);
+        self.set(&keys::room_state(&state.room_id), &json);
         Ok(())
     }
     async fn load_preview(

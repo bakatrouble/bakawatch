@@ -31,4 +31,4 @@ pub mod valkey;
 pub use accounts::AccountRepo;
 pub use audit::AuditLog;
 pub use identities::IdentityRepo;
-pub use rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
+pub use rooms::{LiveRoomState, RENAME_ROOM_SCRIPT, RenameOutcome, RoomRegistration, RoomRegistry};

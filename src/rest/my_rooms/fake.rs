@@ -1,6 +1,6 @@
-//! In-memory `MyRoomsState` backend for handler tests: accounts
-//! delegate to [`KevyStore`]; rooms live in maps keyed by internal id with a
-//! slug side-index (SYNC-186), doubling as the live state (no stale half).
+//! In-memory `MyRoomsState` backend for handler tests (SYNC-167): accounts
+//! delegate to [`KevyStore`]; rooms live in maps that double as the live
+//! state (no stale half here), with an owner index mirroring production.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -17,35 +17,29 @@ use crate::auth::sessions::{login_session, test_session};
 use crate::rest::admin_store::AdminBackend;
 use serde_json::Value;
 
-/// In-memory backend: accounts delegate to [`KevyStore`]; rooms live in the
-/// in-process maps (id -> state, slug -> id).
+/// In-memory [`AdminBackend`]: accounts delegate to
+/// [`KevyStore`]; rooms live in the in-process test backend.
 #[derive(Debug, Clone, Default)]
 pub(super) struct FakeMyRoomsBackend {
     pub(super) accounts: KevyStore,
     rooms: Arc<Mutex<HashMap<String, crate::realtime::state::RoomState>>>,
-    slugs: Arc<Mutex<HashMap<String, String>>>,
+    owner_rooms: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
 }
 
 impl FakeMyRoomsBackend {
     pub(super) fn put_room(&self, state: &crate::realtime::state::RoomState) {
-        use crate::realtime::state::public_slug;
-        let slug = public_slug(state).to_owned();
         self.rooms
             .lock()
             .expect("fake rooms lock")
-            .insert(state.id.clone(), state.clone());
-        self.slugs
-            .lock()
-            .expect("fake slug lock")
-            .insert(slug, state.id.clone());
-    }
-
-    fn id_for_slug(&self, slug: &str) -> Option<String> {
-        self.slugs
-            .lock()
-            .expect("fake slug lock")
-            .get(slug)
-            .cloned()
+            .insert(state.room_id.clone(), state.clone());
+        if state.owner_kind == crate::realtime::state::OwnerKind::User {
+            self.owner_rooms
+                .lock()
+                .expect("fake owner index lock")
+                .entry(state.owner_id.clone())
+                .or_default()
+                .insert(state.room_id.clone());
+        }
     }
 }
 
@@ -127,14 +121,23 @@ impl AdminBackend for FakeMyRoomsBackend {
         &self,
         uid: &str,
     ) -> Result<Vec<crate::realtime::state::RoomState>, Self::Error> {
-        Ok(self
-            .rooms
+        // Mirrors the production path: the owner index set, then only
+        // those states in one pass.
+        let ids: Vec<String> = self
+            .owner_rooms
             .lock()
-            .expect("fake rooms lock")
-            .values()
-            .filter(|saved| {
-                saved.owner_kind == crate::realtime::state::OwnerKind::User && saved.owner_id == uid
-            })
+            .expect("fake owner index lock")
+            .get(uid)
+            .map(|set| set.iter().cloned().collect())
+            .unwrap_or_default();
+        let rooms = self.rooms.lock().expect("fake rooms lock");
+        let is_owned = |saved: &&crate::realtime::state::RoomState| {
+            saved.owner_kind == crate::realtime::state::OwnerKind::User && saved.owner_id == uid
+        };
+        Ok(ids
+            .iter()
+            .filter_map(|id| rooms.get(id))
+            .filter(is_owned)
             .cloned()
             .collect())
     }
@@ -207,27 +210,28 @@ impl crate::storage::RoomRegistry for FakeMyRoomsBackend {
         if slug.is_empty() || slug.len() > 128 {
             return Ok(None);
         }
-        if crate::realtime::slugs::normalize_custom_slug(&slug).is_err() {
+        let mut rooms = self.rooms.lock().expect("fake rooms lock");
+        if rooms.contains_key(&slug) {
             return Ok(None);
         }
-        if self.id_for_slug(&slug).is_some() {
-            return Ok(None);
-        }
-        let id = crate::auth::accounts::new_uid();
         let mut state = crate::realtime::state::create_room_state(
-            &id,
+            &slug,
             reg.owner_id,
             reg.owner_kind,
             reg.now_ms,
         );
-        state.slug = slug.clone();
         state.permanent = reg.permanent;
         state.display_name = reg.display_name.map(str::to_owned);
-        self.rooms
-            .lock()
-            .expect("fake rooms lock")
-            .insert(id.clone(), state.clone());
-        self.slugs.lock().expect("fake slug lock").insert(slug, id);
+        rooms.insert(slug.clone(), state.clone());
+        drop(rooms);
+        if reg.owner_kind == crate::realtime::state::OwnerKind::User {
+            self.owner_rooms
+                .lock()
+                .expect("fake owner index lock")
+                .entry(reg.owner_id.to_owned())
+                .or_default()
+                .insert(slug);
+        }
         Ok(Some(state))
     }
 
@@ -235,18 +239,11 @@ impl crate::storage::RoomRegistry for FakeMyRoomsBackend {
         &self,
         slug: &str,
     ) -> Result<Option<crate::realtime::state::RoomState>, Self::Error> {
-        let slug_norm = match crate::realtime::slugs::normalize_custom_slug(slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(None),
-        };
-        let Some(id) = self.id_for_slug(&slug_norm) else {
-            return Ok(None);
-        };
         Ok(self
             .rooms
             .lock()
             .expect("fake rooms lock")
-            .get(&id)
+            .get(slug)
             .cloned())
     }
 
@@ -257,16 +254,23 @@ impl crate::storage::RoomRegistry for FakeMyRoomsBackend {
         AdminBackend::list_owned_room_states(self, uid).await
     }
 
-    async fn remove_room(&self, id: &str) -> Result<(), Self::Error> {
-        let mut rooms = self.rooms.lock().expect("fake rooms lock");
-        let slug = rooms.get(id).map(|s| {
-            use crate::realtime::state::public_slug;
-            public_slug(s).to_owned()
-        });
-        rooms.remove(id);
-        drop(rooms);
-        if let Some(slug) = slug {
-            self.slugs.lock().expect("fake slug lock").remove(&slug);
+    async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
+        let owner = self
+            .rooms
+            .lock()
+            .expect("fake rooms lock")
+            .get(room_id)
+            .filter(|state| state.owner_kind == crate::realtime::state::OwnerKind::User)
+            .map(|state| state.owner_id.clone());
+        self.rooms.lock().expect("fake rooms lock").remove(room_id);
+        if let Some(uid) = owner
+            && let Some(set) = self
+                .owner_rooms
+                .lock()
+                .expect("fake owner index lock")
+                .get_mut(&uid)
+        {
+            set.remove(room_id);
         }
         Ok(())
     }
@@ -275,50 +279,46 @@ impl crate::storage::RoomRegistry for FakeMyRoomsBackend {
         &self,
         old_slug: &str,
         new_slug: &str,
-        _now_ms: i64,
+        now_ms: i64,
     ) -> Result<crate::storage::RenameOutcome, Self::Error> {
         let old_slug = old_slug.trim().to_lowercase();
         let new_slug = new_slug.trim().to_lowercase();
-        if old_slug.is_empty() || crate::realtime::slugs::normalize_custom_slug(&old_slug).is_err()
-        {
+        if old_slug.is_empty() {
             return Ok(crate::storage::RenameOutcome::NotFound);
         }
-        if new_slug.is_empty() || crate::realtime::slugs::normalize_custom_slug(&new_slug).is_err()
-        {
+        if new_slug.is_empty() {
             return Ok(crate::storage::RenameOutcome::Taken);
         }
+        let mut rooms = self.rooms.lock().expect("fake rooms lock");
         if old_slug == new_slug {
-            if self.id_for_slug(&old_slug).is_none() {
-                return Ok(crate::storage::RenameOutcome::NotFound);
-            }
-            return Ok(crate::storage::RenameOutcome::Renamed);
+            let state = rooms.get(&old_slug).cloned();
+            return Ok(match state {
+                Some(state) => crate::storage::RenameOutcome::Renamed(state.into()),
+                None => crate::storage::RenameOutcome::NotFound,
+            });
         }
-        let Some(id) = self.id_for_slug(&old_slug) else {
+        if !rooms.contains_key(&old_slug) {
             return Ok(crate::storage::RenameOutcome::NotFound);
-        };
-        if self.id_for_slug(&new_slug).is_some() {
+        }
+        if rooms.contains_key(&new_slug) {
             return Ok(crate::storage::RenameOutcome::Taken);
         }
-        self.slugs.lock().expect("fake slug lock").remove(&old_slug);
-        self.slugs
-            .lock()
-            .expect("fake slug lock")
-            .insert(new_slug.clone(), id.clone());
-        if let Some(mut state) = self
-            .rooms
-            .lock()
-            .expect("fake rooms lock")
-            .get(&id)
-            .cloned()
-        {
-            state.slug = new_slug;
-            state.permanent = true;
-            self.rooms
-                .lock()
-                .expect("fake rooms lock")
-                .insert(id, state);
+        let mut state = rooms.remove(&old_slug).expect("room exists");
+        let owner_uid = (state.owner_kind == crate::realtime::state::OwnerKind::User)
+            .then(|| state.owner_id.clone());
+        state.room_id = new_slug.clone();
+        state.permanent = true;
+        state.updated_at = now_ms;
+        rooms.insert(new_slug.clone(), state.clone());
+        drop(rooms);
+        if let Some(uid) = owner_uid {
+            let mut index = self.owner_rooms.lock().expect("fake owner index lock");
+            if let Some(set) = index.get_mut(&uid) {
+                set.remove(&old_slug);
+                set.insert(new_slug);
+            }
         }
-        Ok(crate::storage::RenameOutcome::Renamed)
+        Ok(crate::storage::RenameOutcome::Renamed(state.into()))
     }
 
     async fn sweep_candidates(
@@ -348,18 +348,11 @@ impl crate::storage::LiveRoomState for FakeMyRoomsBackend {
         slug: &str,
     ) -> Result<Option<crate::realtime::state::RoomState>, Self::Error> {
         // The fake has no stale half: the stored states are the live ones.
-        let slug_norm = match crate::realtime::slugs::normalize_custom_slug(slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(None),
-        };
-        let Some(id) = self.id_for_slug(&slug_norm) else {
-            return Ok(None);
-        };
         Ok(self
             .rooms
             .lock()
             .expect("fake rooms lock")
-            .get(&id)
+            .get(slug)
             .cloned())
     }
 }

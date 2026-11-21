@@ -58,7 +58,7 @@ impl ReclaimRoomStore for FakeRooms {
         self.rooms
             .lock()
             .expect("rooms")
-            .insert(state.id.clone(), state.clone());
+            .insert(state.room_id.clone(), state.clone());
         Ok(())
     }
 }

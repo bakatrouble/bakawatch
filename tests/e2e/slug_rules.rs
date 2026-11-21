@@ -64,24 +64,11 @@ async fn slug_rules_random_custom_and_second_claim() {
     assert_eq!(snapshot["roomId"], slug.as_str());
     assert_eq!(snapshot["payload"]["ownerId"], uid_a.as_str());
 
-    // 4. A second registration for the same slug loses (first claim wins).
-    {
-        use bakasync::realtime::state::OwnerKind;
-        use bakasync::storage::{RoomRegistration, RoomRegistry};
-        let second = e2e
-            .store
-            .register_room(RoomRegistration {
-                slug: &slug,
-                owner_id: &uid_a,
-                owner_kind: OwnerKind::User,
-                permanent: true,
-                display_name: None,
-                now_ms: 1,
-            })
-            .await
-            .expect("second register");
-        assert!(second.is_none(), "second claim must lose");
-    }
+    // 4. The atomic claim for the same slug loses: `slug_taken`.
+    let err = bakasync::realtime::slugs::claim_custom_slug(&e2e.store, &slug, "{}")
+        .await
+        .expect_err("second claim must lose");
+    assert_eq!(err.reason(), "slug_taken");
 
     // 5. A second WS claim joins the existing room as guest (no reject).
     let username_b = format!("e2eclaimb{tag}");

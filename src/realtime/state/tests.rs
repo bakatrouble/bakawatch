@@ -74,7 +74,7 @@ fn add_remove_participant_leaves_owner_alone() {
 fn old_records_without_display_name_still_parse() {
     // Pre-SYNC-150 Valkey JSON has no displayName field.
     let json = serde_json::json!({
-        "id": "room-1",
+        "roomId": "room-1",
         "ownerId": "owner-1",
         "ownerKind": "user",
         "ownerUpdatedAt": 1,
@@ -100,7 +100,7 @@ fn old_records_without_display_name_still_parse() {
 fn old_records_without_youtube_iframe_still_parse() {
     // Pre-SYNC-115 Valkey JSON has no youtubeIframe field.
     let json = serde_json::json!({
-        "id": "room-1",
+        "roomId": "room-1",
         "ownerId": "owner-1",
         "ownerKind": "user",
         "ownerUpdatedAt": 1,
@@ -126,7 +126,7 @@ fn old_records_without_youtube_iframe_still_parse() {
 fn old_records_without_permanence_still_parse() {
     // Pre-SYNC-160 Valkey JSON has no permanent / emptySinceMs fields.
     let json = serde_json::json!({
-        "id": "my-room",
+        "roomId": "my-room",
         "ownerId": "owner-1",
         "ownerKind": "user",
         "ownerUpdatedAt": 1,
@@ -147,11 +147,14 @@ fn old_records_without_permanence_still_parse() {
     let state: RoomState = serde_json::from_value(json).expect("old record parses");
     assert!(!state.permanent, "serde default backfills false");
     assert_eq!(state.empty_since_ms, None, "serde default backfills None");
-    // SYNC-186: permanence is the flag only; no slug migration rule.
-    assert!(!is_permanent(&state));
-    let mut flagged = state.clone();
-    flagged.permanent = true;
-    assert!(is_permanent(&flagged));
+    // Migration rule: a custom slug counts as permanent despite the flag.
+    assert!(is_permanent(&state));
+    let mut random = state.clone();
+    random.room_id = crate::realtime::slugs::generate_random_slug();
+    assert!(
+        !is_permanent(&random),
+        "random-shaped slugs rely on the flag"
+    );
 }
 
 #[test]
@@ -188,7 +191,7 @@ fn json_round_trip_uses_camel_case_names() {
 
     let json = serde_json::to_string(&s).expect("serialize room state");
     for name in [
-        "id",
+        "roomId",
         "ownerId",
         "ownerKind",
         "ownerUpdatedAt",
@@ -225,14 +228,7 @@ fn json_round_trip_uses_camel_case_names() {
         assert!(json.contains(&format!("\"{name}\"")), "missing {name}");
     }
     assert!(!json.contains("owner_id"), "snake_case leaked");
-    // SYNC-186: the persisted record holds the internal id only, no slug.
-    assert!(!json.contains("\"roomId\""), "slug leaked as roomId");
-    assert!(!json.contains("\"slug\""), "slug leaked");
 
     let back: RoomState = serde_json::from_str(&json).expect("deserialize room state");
-    // `slug` is `skip` (in-memory only), so it does not round-trip.
-    assert!(back.slug.is_empty(), "slug must not persist");
-    let mut s_noslug = s.clone();
-    s_noslug.slug = String::new();
-    assert_eq!(back, s_noslug);
+    assert_eq!(back, s);
 }

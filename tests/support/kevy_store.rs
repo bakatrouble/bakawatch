@@ -158,33 +158,13 @@ impl KevyStore {
                 None
             }
             Some(json) => match serde_json::from_str::<RoomState>(&json) {
-                Ok(mut state) => {
-                    // Fill the in-memory slug from the id->slug side index
-                    // (SYNC-186 fakes); fall back to the id itself.
-                    if state.slug.is_empty() {
-                        state.slug = self
-                            .get(&format!("room:id:{id}"))
-                            .unwrap_or_else(|| id.to_owned());
-                    }
-                    Some(state)
-                }
+                Ok(state) => Some(state),
                 Err(err) => {
                     tracing::warn!(room_id = %id, error = %err, "{ctx}: corrupt state, skipping");
                     None
                 }
             },
         }
-    }
-    fn slug_id(&self, slug: &str) -> Option<String> {
-        self.get(&format!("room:slug:{slug}"))
-    }
-    fn set_slug_id(&self, slug: &str, id: &str) {
-        self.set(&format!("room:slug:{slug}"), id);
-        self.set(&format!("room:id:{id}"), slug);
-    }
-    fn del_slug_id(&self, slug: &str, id: &str) {
-        self.del(&format!("room:slug:{slug}"));
-        self.del(&format!("room:id:{id}"));
     }
 }
 impl AccountStore for KevyStore {

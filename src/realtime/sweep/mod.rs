@@ -92,18 +92,13 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
         deleted: 0,
     };
     for candidate in &candidates {
-        let room_id = candidate.id.as_str();
-        let slug = if candidate.slug.is_empty() {
-            room_id
-        } else {
-            candidate.slug.as_str()
-        };
+        let room_id = candidate.room_id.as_str();
         // Registry-side permanence short-circuits the Valkey read; the live
-        // recheck below judges permanence again.
+        // recheck below judges permanence again (migration rule included).
         if is_permanent(candidate) {
             continue;
         }
-        if is_live(slug) {
+        if is_live(room_id) {
             continue;
         }
         let Some(live) = store.load_state(room_id).await.map_err(SweepError::Store)? else {
@@ -127,7 +122,7 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
             .map_err(SweepError::Registry)?;
         outcome.deleted += 1;
         tracing::debug!(
-            room = %crate::telemetry::redact("roomId", slug),
+            room = %crate::telemetry::redact("roomId", room_id),
             "temporary room swept"
         );
     }

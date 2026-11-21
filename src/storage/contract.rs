@@ -245,10 +245,6 @@ where
     if room.owner_id != uid || room.display_name.as_deref() != Some("Lounge") || !room.permanent {
         return Err(fail("room_register", "record mismatch"));
     }
-    if crate::realtime::state::public_slug(&room) != "contract-room" || room.id.is_empty() {
-        return Err(fail("room_register", "slug/id mismatch"));
-    }
-    let contract_room_id = room.id.clone();
     if repo
         .register_room(reg("Contract-Room", &other, 1_700_000_000_001))
         .await
@@ -281,7 +277,7 @@ where
         .await
         .map_err(|e| fail("room_owned", format!("{e:?}")))?
         .into_iter()
-        .map(|s| crate::realtime::state::public_slug(&s).to_owned())
+        .map(|s| s.room_id)
         .collect();
     owned.sort();
     if owned != ["contract-room"] {
@@ -307,7 +303,7 @@ where
         .await
         .map_err(|e| fail("room_sweep", format!("{e:?}")))?
         .into_iter()
-        .map(|s| crate::realtime::state::public_slug(&s).to_owned())
+        .map(|s| s.room_id)
         .collect();
     candidates.sort();
     if !candidates.contains(&"contract-temp-old".to_owned()) {
@@ -323,8 +319,8 @@ where
     // --- Rename (SYNC-161): move to a new slug, mark permanent. ---
     super::contract_rename::check_room_rename(repo, &uid, &other).await?;
 
-    // --- Remove: the room and its owner entry go away (by internal id). ---
-    repo.remove_room(&contract_room_id)
+    // --- Remove: the room and its owner entry go away. ---
+    repo.remove_room("contract-room")
         .await
         .map_err(|e| fail("room_remove", format!("{e:?}")))?;
     if repo
@@ -340,7 +336,7 @@ where
         .await
         .map_err(|e| fail("room_remove", format!("{e:?}")))?
         .into_iter()
-        .map(|s| crate::realtime::state::public_slug(&s).to_owned())
+        .map(|s| s.room_id)
         .collect();
     if owned.contains(&"contract-room".to_owned()) {
         return Err(fail("room_remove", "removed room still listed"));
