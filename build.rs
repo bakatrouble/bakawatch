@@ -60,16 +60,19 @@ fn scan_inputs(src: &Path, excluded: &Path) -> Vec<PathBuf> {
     inputs
 }
 
-fn generate(root: &Path, domain_src: Option<&Path>) {
+fn generate(root: &Path, extra_srcs: &[&Path]) {
     let docs = root.join("src/api/docs");
     let mut inputs = scan_inputs(&root.join("src"), &docs);
-    // Domain annotations moved out of `src` (SYNC-202 step 1) stay in the
-    // documents via this second scan root. Guarded by existence so the
-    // script also runs on trees without the domain crate.
-    if let Some(domain_src) = domain_src
-        && domain_src.is_dir()
-    {
-        inputs.push(domain_src.to_path_buf());
+    // Domain and media annotations moved out of `src` (SYNC-202 step 1,
+    // SYNC-206 step 5) stay in the documents through these extra scan roots.
+    // Media comes before domain to preserve the original relative order
+    // (`src/media/*` sorted before the domain root in the old input list),
+    // keeping regeneration byte-identical. Guarded by existence so the
+    // script also runs on trees without those crates.
+    for extra in extra_srcs {
+        if extra.is_dir() {
+            inputs.push((*extra).to_path_buf());
+        }
     }
 
     let mut http = Generator::new().scope("http");
@@ -101,5 +104,7 @@ fn generate(root: &Path, domain_src: Option<&Path>) {
 
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    generate(&root, Some(&root.join("crates/domain/src")));
+    let media_src = root.join("crates/media/src");
+    let domain_src = root.join("crates/domain/src");
+    generate(&root, &[&media_src, &domain_src]);
 }

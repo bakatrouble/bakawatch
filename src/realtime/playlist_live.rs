@@ -24,7 +24,7 @@ use super::store::{RoomStateUpdateError, room_state_update};
 use crate::config::ServeConfig;
 use crate::media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use crate::media::resolve::{ResolveInput, resolve_media_source};
-use crate::media::ytdlp::{YtDlp, YtDlpConfig};
+use crate::media::ytdlp::YtDlp;
 use crate::storage::valkey::Store;
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::playlist_msg::PlaylistCommand;
@@ -130,10 +130,10 @@ pub(crate) async fn run_resolver(
 ) -> Result<ResolvedMedia, ResolveFailure> {
     let dns = SystemDns;
     let cors = CorsProbe::new(
-        ReqwestTransport::with_upstream(serve)
+        ReqwestTransport::with_upstream()
             .map_err(|e| ResolveFailure::MetadataFailed(format!("resolver unavailable: {e}")))?,
     );
-    match YtDlp::build(&YtDlpConfig::from_serve(serve)).await {
+    match YtDlp::build(&crate::media::ytdlp_config_from_serve(serve)).await {
         Ok(extractor) => {
             resolve_media_source(ResolveInput {
                 url,

@@ -1,0 +1,147 @@
+//! Pipeline tests with fakes: no network, no yt-dlp binary.
+
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport, Verdict};
+use std::sync::Mutex;
+
+use super::ladder::{PLAYBACK_MAX_HEIGHT, ytdlp_format_args, ytdlp_selection_args};
+use super::{ExtractFailure, Extractor, PlaybackMode, ResolveFailure, ResolveInput, SourceKind};
+use super::{resolve_media_source, shape_jellyfin_emby};
+use crate::url_safety::AllowList;
+use crate::url_safety::dns::{DnsLookup, DnsLookupError};
+use crate::ytdlp::{FormatInfo, VideoInfo};
+use yt_dlp::model::caption::{Extension, Subtitle};
+
+struct FakeDns;
+
+impl DnsLookup for FakeDns {
+    fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError> {
+        if hostname == "resolved-private.test" {
+            return Ok(vec!["10.1.2.3".parse().unwrap()]);
+        }
+        Ok(vec!["93.184.216.34".parse().unwrap()])
+    }
+}
+
+struct FakeExtractor {
+    called: Arc<AtomicBool>,
+    formats: Vec<FormatInfo>,
+    fail: bool,
+    seen_args: Arc<Mutex<Vec<String>>>,
+    subtitles: Vec<Subtitle>,
+    language: Option<String>,
+    author: Option<String>,
+}
+
+impl FakeExtractor {
+    fn ok(formats: Vec<FormatInfo>) -> (Self, Arc<AtomicBool>) {
+        let (ext, called, _) = Self::ok_with_args(formats);
+        (ext, called)
+    }
+
+    fn ok_with_args(formats: Vec<FormatInfo>) -> (Self, Arc<AtomicBool>, Arc<Mutex<Vec<String>>>) {
+        let called = Arc::new(AtomicBool::new(false));
+        let seen_args = Arc::new(Mutex::new(Vec::new()));
+        (
+            Self {
+                called: called.clone(),
+                formats,
+                fail: false,
+                seen_args: seen_args.clone(),
+                subtitles: Vec::new(),
+                language: None,
+                author: None,
+            },
+            called,
+            seen_args,
+        )
+    }
+
+    fn failing() -> (Self, Arc<AtomicBool>) {
+        let (ext, called) = Self::ok(Vec::new());
+        (Self { fail: true, ..ext }, called)
+    }
+}
+
+impl Extractor for FakeExtractor {
+    async fn extract(
+        &self,
+        _url: &str,
+        format_args: &[String],
+    ) -> Result<VideoInfo, ExtractFailure> {
+        self.called.store(true, Ordering::SeqCst);
+        *self.seen_args.lock().unwrap() = format_args.to_vec();
+        if self.fail {
+            return Err(ExtractFailure("boom".to_owned()));
+        }
+        Ok(VideoInfo {
+            title: "Fake Video".to_owned(),
+            duration_secs: Some(120),
+            author: self.author.clone(),
+            is_live: false,
+            formats: self.formats.clone(),
+            subtitles: self.subtitles.clone(),
+            language: self.language.clone(),
+        })
+    }
+}
+
+struct FakeProbe {
+    verdict: Verdict,
+}
+
+impl ProbeTransport for FakeProbe {
+    async fn fetch(&self, _method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
+        let (status, acao) = match self.verdict {
+            Verdict::Allowed => (200, Some("*".to_owned())),
+            Verdict::Blocked => (200, None),
+            Verdict::Unreachable => return None,
+        };
+        Some(ProbeResponse {
+            status,
+            allow_origin: acao,
+        })
+    }
+}
+
+fn progressive(height: u32) -> FormatInfo {
+    FormatInfo {
+        format_id: format!("f{height}"),
+        url: Some(format!("https://cdn.example/{height}.mp4")),
+        ext: "mp4".to_owned(),
+        height: Some(height),
+        width: None,
+        video_codec: Some("avc1.640028".to_owned()),
+        audio_codec: Some("mp4a.40.2".to_owned()),
+        filesize: None,
+        language: None,
+        format_note: None,
+        audio_is_default: false,
+    }
+}
+
+fn input<'a, E: Extractor, T: ProbeTransport>(
+    url: &'a str,
+    allow: &'a AllowList,
+    dns: &'a FakeDns,
+    extractor: &'a E,
+    cors: &'a CorsProbe<T>,
+) -> ResolveInput<'a, E, T> {
+    ResolveInput {
+        url,
+        name: None,
+        allow,
+        dns,
+        extractor,
+        cors,
+    }
+}
+
+include!("tests/pipeline_tests.rs");
+include!("tests/args_tests.rs");
+include!("tests/ladder_tests.rs");
+include!("tests/paired_tests.rs");
+include!("tests/audio_lang_tests.rs");

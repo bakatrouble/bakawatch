@@ -317,7 +317,7 @@ pub fn production_router_with_metrics(
         ProductionDeps {
             extractor: ytdlp,
             cors: Arc::new(CorsProbe::new(
-                ReqwestTransport::with_upstream(config)
+                ReqwestTransport::with_upstream()
                     .map_err(|e| format!("media egress client failed: {e}"))?,
             )),
             dns: SystemDns,

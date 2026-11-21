@@ -163,7 +163,10 @@ where
     K: StaleRefreshHook + Clone + Send + Sync + 'static,
     H: HlsRewrite + Clone + Send + Sync + 'static,
 {
-    let app = bakasync::media::proxy::routes::router(state);
+    let app = bakasync::media::proxy::routes::router(
+        state,
+        bakasync::api::rest::proxy::proxy_error_response,
+    );
     let mut req = Request::builder()
         .method(if head { "HEAD" } else { "GET" })
         .uri(format!("/api/media/proxy/{token}"))

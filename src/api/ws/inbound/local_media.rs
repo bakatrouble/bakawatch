@@ -2,11 +2,13 @@ use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, RoomBackend, WsState};
 use super::{SocketState, send_values};
-use crate::media::local::relay::{ChunkOutcome, parse_chunk_frame, parse_chunk_payload};
+use crate::media::local::relay::{
+    ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
+};
 use crate::media::local::viewer::issue_viewer_capability;
 use crate::media::local::{
-    LocalMediaMeta, MediaMetaStore, abr_ready_event, apply_abr_to_meta, invalidate_room_viewers,
-    parse_abr_publish,
+    AbrPublishFields, LocalMediaMeta, MediaMetaStore, abr_ready_event, apply_abr_to_meta,
+    invalidate_room_viewers, parse_abr_publish,
 };
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
@@ -52,7 +54,12 @@ pub(crate) async fn handle_local_chunk(
     }
     // The message already parsed once at the transport; a shape violation
     // nacks `invalid_payload` there, like the old field reads did.
-    match parse_chunk_payload(msg) {
+    match parse_chunk_payload(ChunkMessage {
+        request_id: &msg.request_id,
+        local_media_id: msg.local_media_id.as_deref(),
+        data: msg.data.as_deref(),
+        error: msg.error.as_deref(),
+    }) {
         Ok(outcome) => deliver_chunk_outcome(state, outcome),
         Err(_) => {
             return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -211,7 +218,11 @@ pub(crate) async fn handle_abr_publish(
     }
     // The message already parsed once at the transport; a shape or bound
     // violation nacks `invalid_payload` there and below, like before.
-    let publish = match parse_abr_publish(msg) {
+    let publish = match parse_abr_publish(AbrPublishFields {
+        parent_local_media_id: &msg.parent_local_media_id,
+        duration_sec: msg.duration_sec,
+        variants: &msg.variants,
+    }) {
         Ok(publish) => publish,
         Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
     };

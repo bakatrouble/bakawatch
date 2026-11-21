@@ -57,14 +57,18 @@ fn publish_payload(parent: &str, duration: f64, variants: Vec<Value>) -> Value {
     })
 }
 
-/// Decode the flat envelope through the C2S struct, then validate — the
-/// same path the transport handler takes.
+/// Decode the flat envelope into the media-owned view, then validate —
+/// the same adaptation the WS transport performs.
 fn decode_publish(
     payload: &Value,
 ) -> Result<bakasync::media::local::AbrPublish, bakasync::media::local::AbrPublishError> {
     let msg: bakasync::api::ws::schema::AbrPublishMessage =
         serde_json::from_value(payload.clone()).expect("envelope shape");
-    parse_abr_publish(&msg)
+    parse_abr_publish(bakasync::media::local::AbrPublishFields {
+        parent_local_media_id: &msg.parent_local_media_id,
+        duration_sec: msg.duration_sec,
+        variants: &msg.variants,
+    })
 }
 
 fn abr_info() -> AbrInfo {

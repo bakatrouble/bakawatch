@@ -8,7 +8,7 @@ use crate::api::ws::schema::c2s_playlist_cmd::command_from_message;
 use crate::api::ws::schema::c2s_playlist_ingest::PlaylistPreviewMessage;
 use crate::api::ws::schema::s2c_notices::RoomErrorMessage;
 use crate::media::proxy::SystemDns;
-use crate::media::ytdlp::{YtDlp, YtDlpConfig};
+use crate::media::ytdlp::YtDlp;
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
@@ -243,7 +243,7 @@ pub(crate) async fn handle_playlist_preview(
             return send_values(out_tx, &[error_event("internal", None)]).await;
         }
     };
-    let ytdlp = match YtDlp::build(&YtDlpConfig::from_serve(serve)).await {
+    let ytdlp = match YtDlp::build(&crate::media::ytdlp_config_from_serve(serve)).await {
         Ok(ytdlp) => ytdlp,
         Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     };

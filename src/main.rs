@@ -86,7 +86,7 @@ async fn run_serve(mut config: ServeConfig) {
     // share this handle, so the health statistics block is live. Without it
     // the media-check route stays unmounted and health reports null.
     let ytdlp = match bakasync::media::ytdlp::YtDlp::build(
-        &bakasync::media::ytdlp::YtDlpConfig::from_serve(&config),
+        &bakasync::media::ytdlp_config_from_serve(&config),
     )
     .await
     {

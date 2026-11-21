@@ -1,0 +1,361 @@
+//! The yt-dlp wrapper: config, construction, and extraction.
+//!
+//! [`YtDlp`] owns one crate [`yt_dlp::Downloader`]. Every extract goes
+//! through [`gate::with_slot`]: one [`Semaphore`] permit sized by
+//! `YTDLP_MAX_CONCURRENT`, then [`tokio::time::timeout`] at
+//! `YTDLP_TIMEOUT_MS`. The crate takes extra args at builder time only, so
+//! each extract clones the downloader and applies its `format_args` via
+//! `set_args` on the clone: race-free under concurrency, and the 1080 cap
+//! from `resolve::ladder` is enforced at extraction time, not just in the
+//! ladder filter.
+//!
+//! Follow-ups live in the sibling modules (PLAN §4): single-flight locks
+//! `media:ytdlp:lock:{sha256(url)}` ([`super::lock`]),
+//! `media:ytdlp:resolve-lease:{room}:{item}` + reclaim set
+//! `media:ytdlp:pending-resolves` ([`super::lease`], [`super::reclaim`]),
+//! and the 60 s negative failure cache (the crate does not provide it,
+//! [`super::neg_cache`]).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::Semaphore;
+use yt_dlp::client::deps::Libraries;
+use yt_dlp::client::proxy::{ProxyConfig, ProxyType};
+use yt_dlp::model::caption::Subtitle;
+
+use super::error::YtDlpError;
+use super::gate::with_slot;
+use super::metrics::{MetricsHook, YtDlpMetrics};
+
+/// Settings for [`YtDlp`]: the small config struct the monolith fills from
+/// its already-parsed serve config (uppercase `HTTP_PROXY`/`HTTPS_PROXY`/
+/// `NO_PROXY` via clap; no second env lookup happens here).
+#[derive(Debug, Clone)]
+pub struct YtDlpConfig {
+    /// `YTDLP_BIN`: path to the pinned yt-dlp binary. Never auto-installed.
+    pub ytdlp_bin: PathBuf,
+    /// ffmpeg binary for the crate [`Libraries`]. No `FFMPEG_BIN` env exists,
+    /// so this is the `ffmpeg` sibling of `YTDLP_BIN` when that has a
+    /// directory, else plain `ffmpeg` (PATH lookup). The metadata-only paths
+    /// used here never invoke ffmpeg.
+    pub ffmpeg_bin: PathBuf,
+    /// `YTDLP_MAX_CONCURRENT`: semaphore size.
+    pub max_concurrent: usize,
+    /// `YTDLP_TIMEOUT_MS`: per-extract wall-clock budget.
+    pub timeout: Duration,
+    /// `timeout` in ms, kept for the [`YtDlpError::Timeout`] payload.
+    pub timeout_ms: u64,
+    /// Proxy URL: `HTTPS_PROXY` first, else `HTTP_PROXY`. `None` = direct.
+    pub proxy_url: Option<String>,
+    /// `NO_PROXY`, comma-separated entries.
+    pub no_proxy: Vec<String>,
+    /// `VALKEY_URL`: the crate `cache-redis` backend points here. `None`
+    /// disables the persistent cache (transient/metadata tests).
+    pub valkey_url: Option<String>,
+}
+
+impl YtDlpConfig {
+    /// Build the crate proxy config from the filled proxy settings.
+    /// Returns `None` when neither proxy variable is set.
+    pub fn proxy_config(&self) -> Option<ProxyConfig> {
+        let url = self.proxy_url.clone()?;
+        let lower = url.to_ascii_lowercase();
+        let proxy_type = if lower.starts_with("socks5") {
+            ProxyType::Socks5
+        } else if lower.starts_with("https") {
+            ProxyType::Https
+        } else {
+            ProxyType::Http
+        };
+        let mut proxy = ProxyConfig::new(proxy_type, url);
+        if !self.no_proxy.is_empty() {
+            proxy = proxy.with_no_proxy(self.no_proxy.clone());
+        }
+        Some(proxy)
+    }
+}
+
+pub use super::format_info::FormatInfo;
+
+/// Normalize a yt-dlp channel/uploader pair into an author name: channel
+/// wins, uploader is the fallback, and blank strings count as absent.
+fn video_author(channel: Option<&str>, uploader: Option<&str>) -> Option<String> {
+    for candidate in [channel, uploader] {
+        if let Some(name) = candidate.map(str::trim)
+            && !name.is_empty()
+        {
+            return Some(name.to_owned());
+        }
+    }
+    None
+}
+
+/// The metadata T19's ladder and N03's caption list need. Ladder selection
+/// itself is out of scope.
+#[derive(Debug, Clone)]
+pub struct VideoInfo {
+    /// Video title.
+    pub title: String,
+    /// Channel display name, else the uploader name; `None` when both are
+    /// absent or blank.
+    pub author: Option<String>,
+    /// Duration in seconds, when the extractor reported one.
+    pub duration_secs: Option<i64>,
+    /// True for currently-live broadcasts.
+    pub is_live: bool,
+    /// All formats the extractor listed (ladder input for T19).
+    pub formats: Vec<FormatInfo>,
+    /// Flattened caption candidates: manual subtitles first, then automatic
+    /// captions converted via [`Subtitle::from_automatic_caption`].
+    /// N03's caption list consumes these.
+    pub subtitles: Vec<Subtitle>,
+    /// Original video language (`Video::language`), drives `isDefault`.
+    pub language: Option<String>,
+}
+
+impl From<yt_dlp::model::Video> for VideoInfo {
+    fn from(v: yt_dlp::model::Video) -> Self {
+        let mut subtitles = Vec::new();
+        let mut manual: Vec<&String> = v.subtitles.keys().collect();
+        manual.sort();
+        for lang in manual {
+            for track in &v.subtitles[lang] {
+                let mut track = track.clone();
+                if track.language_code.is_none() {
+                    track.language_code = Some(lang.clone());
+                }
+                subtitles.push(track);
+            }
+        }
+        let mut auto: Vec<&String> = v.automatic_captions.keys().collect();
+        auto.sort();
+        for lang in auto {
+            for caption in &v.automatic_captions[lang] {
+                subtitles.push(Subtitle::from_automatic_caption(caption, lang.clone()));
+            }
+        }
+        Self {
+            title: v.title.clone(),
+            author: video_author(v.channel.as_deref(), v.uploader.as_deref()),
+            duration_secs: v.duration,
+            is_live: v.is_live.unwrap_or(false),
+            formats: v.formats.iter().map(FormatInfo::from).collect(),
+            subtitles,
+            language: v.language.clone(),
+        }
+    }
+}
+
+/// Shared yt-dlp handle: one crate downloader, bounded concurrency.
+#[derive(Debug, Clone)]
+pub struct YtDlp {
+    downloader: yt_dlp::Downloader,
+    semaphore: Arc<Semaphore>,
+    timeout: Duration,
+    timeout_ms: u64,
+    hook: MetricsHook,
+}
+
+impl YtDlp {
+    /// Build the crate downloader with NO auto-install and NO
+    /// `update_downloader`: pinned `YTDLP_BIN` only (PLAN §9).
+    pub async fn build(cfg: &YtDlpConfig) -> Result<Self, YtDlpError> {
+        let libraries = Libraries::new(cfg.ytdlp_bin.clone(), cfg.ffmpeg_bin.clone());
+        // The crate requires an output dir for downloads; the metadata-only
+        // paths used here never write there. Buffered under the system temp
+        // dir so no repo or CWD state is created.
+        let scratch = std::env::temp_dir().join("bakasync-ytdlp");
+        let mut builder = yt_dlp::Downloader::builder(libraries, scratch.clone())
+            .with_timeout(cfg.timeout)
+            // Stay playlist-safe: one URL resolves to one video (PLAN §2.9).
+            .with_args(vec!["--no-playlist".to_owned()]);
+        if let Some(proxy) = cfg.proxy_config() {
+            builder = builder.with_proxy(proxy);
+        }
+        if let Some(valkey_url) = cfg.valkey_url.clone() {
+            let cache = yt_dlp::cache::CacheConfig::builder()
+                .cache_dir(scratch.join("cache"))
+                .redis_url(Some(valkey_url))
+                .build();
+            builder = builder.with_cache_config(cache);
+        }
+        let mut downloader = builder
+            .build()
+            .await
+            .map_err(|e| YtDlpError::Build(format!("{e}")))?;
+
+        let hook = MetricsHook::new();
+        downloader.register_hook(hook.clone()).await;
+
+        Ok(Self {
+            downloader,
+            semaphore: Arc::new(Semaphore::new(cfg.max_concurrent)),
+            timeout: cfg.timeout,
+            timeout_ms: cfg.timeout_ms,
+            hook,
+        })
+    }
+
+    /// Extract metadata for one URL with the given yt-dlp selection args
+    /// (from `resolve::ladder::ytdlp_selection_args`, capped by
+    /// `PLAYBACK_MAX_HEIGHT`): one semaphore permit, then the fetch under
+    /// [`tokio::time::timeout`]. The crate accepts extra args at builder
+    /// time only, so the args are applied via `set_args` on a per-extract
+    /// downloader clone; the shared handle is never mutated.
+    pub async fn fetch_video_info(
+        &self,
+        url: &str,
+        format_args: &[String],
+    ) -> Result<VideoInfo, YtDlpError> {
+        let mut downloader = self.downloader.clone();
+        downloader.set_args(format_args.to_vec());
+        let url = url.to_owned();
+        with_slot(&self.semaphore, self.timeout, self.timeout_ms, async move {
+            downloader
+                .fetch_video_infos(url)
+                .await
+                .map(VideoInfo::from)
+                .map_err(|e| YtDlpError::Extract(format!("{e}")))
+        })
+        .await
+    }
+
+    /// Flat playlist enumeration through the crate's playlist API
+    /// (`Downloader::fetch_playlist_infos`; the crate runs yt-dlp with
+    /// `--flat-playlist` itself, PLAN §2.9 step 3). The shared downloader
+    /// carries `--no-playlist` for single-video extracts, so this runs on a
+    /// clone with the custom args cleared. Same semaphore + timeout budget
+    /// as [`fetch_video_info`](Self::fetch_video_info).
+    pub async fn fetch_playlist(
+        &self,
+        url: &str,
+    ) -> Result<yt_dlp::model::playlist::Playlist, YtDlpError> {
+        let mut downloader = self.downloader.clone();
+        downloader.set_args(Vec::new());
+        let url = url.to_owned();
+        with_slot(&self.semaphore, self.timeout, self.timeout_ms, async move {
+            downloader
+                .fetch_playlist_infos(url)
+                .await
+                .map_err(|e| YtDlpError::Extract(format!("{e}")))
+        })
+        .await
+    }
+
+    /// Hook counters for `/api/health`.
+    pub fn metrics(&self) -> YtDlpMetrics {
+        self.hook.metrics()
+    }
+
+    /// The crate `statistics` tracker (totals, rates, bounded history).
+    pub fn statistics(&self) -> &yt_dlp::stats::StatisticsTracker {
+        self.downloader.statistics()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config() -> YtDlpConfig {
+        YtDlpConfig {
+            ytdlp_bin: PathBuf::from("yt-dlp"),
+            ffmpeg_bin: PathBuf::from("ffmpeg"),
+            max_concurrent: 2,
+            timeout: Duration::from_secs(30),
+            timeout_ms: 30_000,
+            proxy_url: None,
+            no_proxy: Vec::new(),
+            valkey_url: None,
+        }
+    }
+
+    #[test]
+    fn proxy_prefers_https_over_http() {
+        let mut cfg = test_config();
+        cfg.proxy_url = Some("http://proxy:8080".to_owned());
+        let proxy = cfg.proxy_config().expect("http proxy is configured");
+        assert_eq!(proxy.url(), "http://proxy:8080");
+    }
+
+    #[test]
+    fn proxy_none_when_unset() {
+        assert!(test_config().proxy_config().is_none());
+    }
+
+    #[test]
+    fn video_author_prefers_channel_falls_back_to_uploader() {
+        assert_eq!(
+            video_author(Some("Some Channel"), Some("uploader-legacy")),
+            Some("Some Channel".to_owned())
+        );
+        assert_eq!(
+            video_author(None, Some("uploader-legacy")),
+            Some("uploader-legacy".to_owned())
+        );
+        assert_eq!(
+            video_author(Some("  "), Some("uploader-legacy")),
+            Some("uploader-legacy".to_owned())
+        );
+        assert_eq!(video_author(Some(""), None), None);
+        assert_eq!(video_author(None, None), None);
+        assert_eq!(video_author(Some("  "), Some(" ")), None);
+    }
+
+    #[test]
+    fn ffmpeg_defaults_to_sibling_of_ytdlp_bin() {
+        let mut cfg = test_config();
+        cfg.ytdlp_bin = PathBuf::from("/opt/bin/yt-dlp");
+        let rebuilt = YtDlpConfig {
+            ytdlp_bin: cfg.ytdlp_bin.clone(),
+            ffmpeg_bin: cfg.ytdlp_bin.parent().map(|p| p.join("ffmpeg")).unwrap(),
+            ..cfg
+        };
+        assert_eq!(rebuilt.ffmpeg_bin, PathBuf::from("/opt/bin/ffmpeg"));
+    }
+
+    /// Real-binary integration test. Ignored by default; runs only when
+    /// `YTDLP_BIN` points at a reachable executable. Needs network for the
+    /// actual extract. Never runs under plain `cargo test`.
+    #[tokio::test]
+    #[ignore = "needs YTDLP_BIN and network; run with --ignored"]
+    async fn real_binary_extracts_metadata() {
+        let bin = std::env::var("YTDLP_BIN").unwrap_or_else(|_| "yt-dlp".to_owned());
+        let probe = tokio::process::Command::new(&bin)
+            .arg("--version")
+            .output()
+            .await;
+        let Ok(out) = probe else {
+            eprintln!("SKIP: yt-dlp binary {bin:?} not reachable; set YTDLP_BIN");
+            return;
+        };
+        assert!(out.status.success(), "yt-dlp --version failed");
+        eprintln!(
+            "yt-dlp version: {}",
+            String::from_utf8_lossy(&out.stdout).trim()
+        );
+
+        let mut cfg = test_config();
+        cfg.ytdlp_bin = PathBuf::from(&bin);
+        // Valkey is optional here: without it the wrapper runs cacheless.
+        cfg.valkey_url = std::env::var("VALKEY_URL").ok();
+        if cfg.valkey_url.is_none() {
+            eprintln!("NOTE: VALKEY_URL unset; running without the redis cache");
+        }
+        let ytdlp = YtDlp::build(&cfg).await.expect("wrapper builds");
+        let info = ytdlp
+            .fetch_video_info(
+                "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+                &crate::resolve::ladder::ytdlp_selection_args(
+                    crate::resolve::ladder::PLAYBACK_MAX_HEIGHT,
+                ),
+            )
+            .await
+            .expect("real extract succeeds");
+        assert!(!info.title.is_empty(), "title must be present");
+        assert!(!info.formats.is_empty(), "formats must be listed");
+        eprintln!("title={:?} formats={}", info.title, info.formats.len());
+    }
+}

@@ -93,6 +93,10 @@ impl KevyStore {
     fn set_role(&self, uid: &str, role: &str) {
         self.hset(&keys::user(uid), "site_role", role);
     }
+    /// Heartbeat renewals (used by the yt-dlp backend tests in
+    /// `tests/ytdlp_backend.rs`, which compile this file through their own
+    /// `support` module — not through the lib unit-test include).
+    #[allow(dead_code)]
     pub fn renew_count(&self) -> u64 {
         self.renews.load(Ordering::SeqCst)
     }

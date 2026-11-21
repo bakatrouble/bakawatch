@@ -4,16 +4,34 @@
 //! the Valkey [`Store`](crate::storage::valkey::Store): token backend, room check,
 //! no-op stale hook, HLS rewrite, system DNS, and a
 //! manual-redirect transport. Rate layers (IP 240/min, token 120/min) are
-//! installed by [`crate::media::proxy::router`].
+//! installed by the injected closure passed to
+//! [`router_with`](bakasync_media::proxy::router_with); failures render
+//! through [`proxy_error_response`].
 
 use axum::Router;
+use axum::response::Response;
 
+use crate::api::rest::http_problem::problem_response;
 use crate::api::ws::Fanout;
 use crate::config::ServeConfig;
-use crate::media::proxy::{ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
+use crate::media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use crate::media::url_safety::AllowList;
+use crate::ratelimit::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use crate::realtime::playlist_stale_refresh::StaleRefresh;
 use crate::storage::valkey::Store;
+
+/// Map a media proxy failure to its HTTP error: bare status for `HEAD`,
+/// RFC 9457 problem response for `GET`. This is the media crate's error
+/// rendering seam (the crate reports [`ProxyError`] and never imports the
+/// API layer); integration tests reuse it so they assert the real shape.
+pub fn proxy_error_response(err: ProxyError) -> Response {
+    if err.head_only {
+        let mut response = Response::new(axum::body::Body::empty());
+        *response.status_mut() = err.status;
+        return response;
+    }
+    problem_response(err.status, err.message, None)
+}
 
 /// Build the proxy route for a connected store. Fails startup on a
 /// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud). The
@@ -38,7 +56,7 @@ pub fn router_with_metrics(
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
-    Ok(crate::media::proxy::router_with_metrics(
+    Ok(crate::media::proxy::router_with(
         ProxyState {
             tokens: store.clone(),
             dns: SystemDns,
@@ -49,6 +67,19 @@ pub fn router_with_metrics(
             hls: ProxyHls::new(store, SystemDns, allow.clone()),
             allow,
         },
-        metrics,
+        |router| {
+            router
+                .layer(crate::ratelimit::http::proxy_token_limit())
+                .layer(axum::middleware::from_fn_with_state(
+                    RejectionCounter::new(metrics.clone(), PROXY_TOKEN),
+                    count_rejections,
+                ))
+                .layer(crate::ratelimit::http::proxy_ip_limit())
+                .layer(axum::middleware::from_fn_with_state(
+                    RejectionCounter::new(metrics, PROXY_IP),
+                    count_rejections,
+                ))
+        },
+        proxy_error_response,
     ))
 }

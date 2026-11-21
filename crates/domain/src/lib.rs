@@ -41,6 +41,7 @@ pub mod playback_msg;
 pub mod playlist_msg;
 pub mod presence;
 pub mod presence_msg;
+pub mod redact;
 pub mod room_display_name;
 pub mod room_security;
 pub mod safety;

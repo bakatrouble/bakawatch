@@ -19,16 +19,23 @@ use std::time::Duration;
 use bakasync::api::ws::Fanout;
 use bakasync::api::ws::schema::LocalMediaChunkMessage;
 use bakasync::media::local::relay::{
-    ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame, parse_chunk_payload,
+    ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
+    parse_chunk_payload,
 };
 use base64::Engine as _;
 
-/// Decode the flat JSON envelope through the C2S struct, then parse — the
-/// same path the transport handler takes.
+/// Decode the flat JSON envelope into the media-owned view, then parse —
+/// the same adaptation the WS transport performs.
 fn decode_chunk(payload: &serde_json::Value) -> Result<ChunkOutcome, String> {
     let msg: LocalMediaChunkMessage =
         serde_json::from_value(payload.clone()).map_err(|err| err.to_string())?;
-    parse_chunk_payload(&msg).map_err(|_| "BadPayload".to_owned())
+    parse_chunk_payload(ChunkMessage {
+        request_id: &msg.request_id,
+        local_media_id: msg.local_media_id.as_deref(),
+        data: msg.data.as_deref(),
+        error: msg.error.as_deref(),
+    })
+    .map_err(|_| "BadPayload".to_owned())
 }
 
 #[test]
