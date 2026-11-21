@@ -1,14 +1,14 @@
-//! `GET /api.json`: the oas-forge HTTP OpenAPI document (S04, PLAN §3).
+//! `GET /api/openapi.yaml`: the oas-forge HTTP OpenAPI document (S04, PLAN §3).
 //!
-//! The document parses as JSON, carries the crate title and version, lists
-//! every path in PLAN §2.2, registers the components for the request and
-//! response types, documents errors as `application/problem+json` bodies
+//! The served document parses as YAML, carries the crate title and version,
+//! lists every path in PLAN §2.2, registers the components for the request
+//! and response types, documents errors as `application/problem+json` bodies
 //! with the real [`bakasync::rest::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.
 //!
 //! `committed_document_matches_annotations` regenerates the document from
-//! the current annotations into a temp dir and diffs it against
-//! `docs/openapi/openapi.json`: `cargo build` rewrites the committed files
+//! the current annotations into a temp dir and compares it with
+//! `docs/openapi/openapi.yaml`: `cargo build` rewrites the committed file
 //! (and `pnpm gen:api` in `web/`) whenever this fails.
 
 use axum::body::Body;
@@ -28,11 +28,16 @@ fn app() -> axum::Router {
     bakasync::rest::health::router(state).merge(bakasync::openapi::router())
 }
 
+/// Parses a YAML document into a JSON-shaped value for structural checks.
+fn parse_yaml(text: &str) -> serde_json::Value {
+    serde_saphyr::from_str(text).expect("document must parse as YAML")
+}
+
 async fn spec() -> serde_json::Value {
     let response = app()
         .oneshot(
             Request::builder()
-                .uri("/api.json")
+                .uri("/api/openapi.yaml")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -42,33 +47,25 @@ async fn spec() -> serde_json::Value {
     let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
         .await
         .unwrap();
-    serde_json::from_slice(&bytes).expect("/api.json must parse as JSON")
+    parse_yaml(std::str::from_utf8(&bytes).expect("/api/openapi.yaml is UTF-8"))
 }
 
 fn generated() -> serde_json::Value {
     let dir = tempfile::tempdir().expect("tempdir for regenerated spec");
-    let out = dir.path().join("openapi.json");
+    let out = dir.path().join("openapi.yaml");
     oas_forge::Generator::new()
         .input(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src"))
         .scope("http")
         .output_as(oas_forge::OutputKind::Full, &out)
         .generate()
         .expect("regeneration from annotations succeeds");
-    let mut doc: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&out).expect("read regenerated spec"))
-            .expect("regenerated spec parses");
-    doc["info"]["version"] = serde_json::Value::String(env!("CARGO_PKG_VERSION").to_owned());
-    doc
+    parse_yaml(&std::fs::read_to_string(&out).expect("read regenerated spec"))
 }
 
 fn committed() -> serde_json::Value {
     let path =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/openapi/openapi.json");
-    let mut doc: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&path).expect("read committed spec"))
-            .expect("committed spec parses");
-    doc["info"]["version"] = serde_json::Value::String(env!("CARGO_PKG_VERSION").to_owned());
-    doc
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/openapi/openapi.yaml");
+    parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 
 /// Every path in PLAN §2.2 served by the HTTP router.
@@ -146,7 +143,7 @@ const WS_ONLY_SCHEMAS: &[&str] = &[
 ];
 
 #[tokio::test]
-async fn api_json_serves_title_and_crate_version() {
+async fn openapi_yaml_serves_title_and_crate_version() {
     let doc = spec().await;
     assert_eq!(doc["info"]["title"], serde_json::json!("bakasync"));
     assert_eq!(
@@ -157,7 +154,7 @@ async fn api_json_serves_title_and_crate_version() {
 }
 
 #[tokio::test]
-async fn api_json_lists_every_route_table_path() {
+async fn openapi_yaml_lists_every_route_table_path() {
     let doc = spec().await;
     let paths = doc["paths"].as_object().expect("paths must be an object");
     assert_eq!(paths.len(), EXPECTED_PATHS.len(), "unexpected path count");
@@ -167,7 +164,7 @@ async fn api_json_lists_every_route_table_path() {
 }
 
 #[tokio::test]
-async fn api_json_registers_request_and_response_components() {
+async fn openapi_yaml_registers_request_and_response_components() {
     let doc = spec().await;
     let schemas = doc["components"]["schemas"]
         .as_object()
@@ -190,7 +187,7 @@ async fn api_json_registers_request_and_response_components() {
 }
 
 #[tokio::test]
-async fn api_json_documents_problem_errors_with_the_real_content_type() {
+async fn openapi_yaml_documents_problem_errors_with_the_real_content_type() {
     let doc = spec().await;
     let mut checked = 0;
     for (path, ops) in doc["paths"].as_object().expect("paths is an object") {
@@ -241,7 +238,7 @@ async fn api_json_documents_problem_errors_with_the_real_content_type() {
 }
 
 #[tokio::test]
-async fn api_json_names_the_session_cookie_scheme_and_its_use() {
+async fn openapi_yaml_names_the_session_cookie_scheme_and_its_use() {
     let doc = spec().await;
     assert_eq!(
         doc["components"]["securitySchemes"]["sessionCookie"],
@@ -273,7 +270,7 @@ async fn api_json_names_the_session_cookie_scheme_and_its_use() {
 }
 
 #[tokio::test]
-async fn api_json_has_no_dangling_refs() {
+async fn openapi_yaml_has_no_dangling_refs() {
     let doc = spec().await;
     let mut refs = Vec::new();
     fn walk(value: &serde_json::Value, refs: &mut Vec<String>) {
@@ -312,6 +309,6 @@ fn committed_document_matches_annotations() {
     assert_eq!(
         committed(),
         generated(),
-        "docs/openapi/openapi.json is stale: run `cargo build` to regenerate"
+        "docs/openapi/openapi.yaml is stale: run `cargo build` to regenerate"
     );
 }

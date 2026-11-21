@@ -1,9 +1,9 @@
-//! HTTP OpenAPI document (PLAN §3): served at `GET /api.json`.
+//! HTTP OpenAPI document (PLAN §3): served at `GET /api/openapi.yaml`.
 //!
 //! The document is generated at build time by oas-forge from the doc
 //! annotations next to the handlers (`build.rs` writes
-//! `docs/openapi/openapi.json`); this module only serves that
-//! committed file with the version set to the crate version.
+//! `docs/openapi/openapi.yaml`). The YAML is embedded with `include_str!`,
+//! so the binary carries the exact committed document.
 //!
 //! Scoping: every HTTP route block carries `/// @scope http` and the
 //! generator runs with `.scope("http")`, so the AsyncAPI channel blocks in
@@ -20,24 +20,19 @@
 //! `@problem` cannot express the `error`/`rooms` members), referenced as
 //! `application/problem+json`.
 
-use std::sync::OnceLock;
-
 use axum::{
-    Json, Router,
+    Router,
     http::{HeaderValue, header},
     response::{IntoResponse, Response},
     routing::get,
 };
-use serde_json::Value;
 
 /// Root of the HTTP document for the oas-forge generator.
 ///
 /// The generator reads the `@openapi` YAML below (with this block's
 /// `@scope http`) as the document root: OpenAPI 3.1, title `bakasync`, the
-/// `sessionCookie` scheme for the session cookie. The crate version is
-/// baked in by `examples/export_openapi.rs` (the generator placeholder
-/// would fall back to `0.0.0` when the env var is absent at generation
-/// time) and re-asserted at serve time in [`api_json`].
+/// `sessionCookie` scheme for the session cookie. The crate version comes
+/// from the `{{CARGO_PKG_VERSION}}` placeholder, filled in by `build.rs`.
 /// @openapi
 /// @scope http
 /// openapi: 3.1.0
@@ -53,28 +48,9 @@ use serde_json::Value;
 #[allow(dead_code)]
 fn http_api_root() {}
 
-/// The committed document, parsed once, with the version set to the crate
-/// version (the file on disk carries the version from the last export).
-fn spec() -> Value {
-    static SPEC: OnceLock<Value> = OnceLock::new();
-    SPEC.get_or_init(|| {
-        let mut doc: Value = serde_json::from_str(include_str!("../docs/openapi/openapi.json"))
-            .expect("docs/openapi/openapi.json parses");
-        doc["info"]["version"] = Value::String(env!("CARGO_PKG_VERSION").to_owned());
-        doc
-    })
-    .clone()
-}
-
-/// Serve the spec with the version set to the crate version.
-async fn api_json() -> Json<Value> {
-    Json(spec())
-}
-
-/// Committed YAML exports, served for the `/docs` reference page (Scalar).
-/// The OpenAPI YAML is written next to `openapi.json` by `build.rs`; the
-/// AsyncAPI YAML likewise. Both carry the crate version from
-/// their last export; `api_json` above re-asserts it at serve time for JSON.
+/// Committed YAML exports, embedded at compile time and served for the
+/// `/docs` reference pages (Scalar and Redoc). Both carry the crate version
+/// from the `{{CARGO_PKG_VERSION}}` placeholder at generation time.
 const OPENAPI_YAML: &str = include_str!("../docs/openapi/openapi.yaml");
 const ASYNCAPI_YAML: &str = include_str!("../docs/asyncapi/asyncapi.yaml");
 
@@ -100,11 +76,10 @@ async fn asyncapi_yaml() -> Response {
         .into_response()
 }
 
-/// Router serving `GET /api.json`, `GET /api/openapi.yaml` and
-/// `GET /api/asyncapi.yaml`. Merge with the other routers.
+/// Router serving `GET /api/openapi.yaml` and `GET /api/asyncapi.yaml`.
+/// Merge with the other routers.
 pub fn router() -> Router {
     Router::new()
-        .route("/api.json", get(api_json))
         .route("/api/openapi.yaml", get(openapi_yaml))
         .route("/api/asyncapi.yaml", get(asyncapi_yaml))
 }
