@@ -11,6 +11,8 @@
 
 use std::future::Future;
 
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 use thiserror::Error;
 
 use super::ownership::OwnerKindResolver;
@@ -39,18 +41,42 @@ pub fn state_publish_payload(state: &RoomState) -> String {
     }
 }
 
+/// Typed `room:{id}:state` pub/sub envelope (SYNC-112):
+/// `{"revision": N, "state": {...} | null}`. The `state` field is lenient:
+/// a present-but-corrupt object decodes to `None` so the caller degrades
+/// to one `GET`, exactly like the previous field-by-field read.
+#[derive(Debug, Deserialize)]
+struct StatePublishEnvelope {
+    revision: u64,
+    #[serde(default, deserialize_with = "deserialize_lenient_room_state")]
+    state: Option<RoomState>,
+}
+
+/// `state` that tolerates corrupt payloads: `null`/missing is `None`, a
+/// valid [`RoomState`] is `Some`, and anything else (wrong type, corrupt
+/// object) is `None` instead of failing the whole envelope.
+fn deserialize_lenient_room_state<'de, D>(deserializer: D) -> Result<Option<RoomState>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = Option::<Value>::deserialize(deserializer)?;
+    Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
+}
+
 /// Decode a room-state pub/sub payload: the envelope revision plus the inline
 /// state when present. A present-but-corrupt state decodes to `None` (the
 /// caller then does one GET), so a bad publish degrades to a fetch.
 #[must_use]
 pub fn decode_state_message(payload: &str) -> Option<(u64, Option<RoomState>)> {
-    let value: serde_json::Value = serde_json::from_str(payload).ok()?;
-    let revision = value.get("revision")?.as_u64()?;
-    let state = match value.get("state") {
-        None | Some(serde_json::Value::Null) => None,
-        Some(raw) => serde_json::from_value(raw.clone()).ok(),
-    };
-    Some((revision, state))
+    let value: Value = serde_json::from_str(payload).ok()?;
+    // The envelope is an object; serde structs also accept sequences, so
+    // reject non-objects up front to keep the previous fallback (a bare
+    // array or scalar carries no envelope at all).
+    if !value.is_object() {
+        return None;
+    }
+    let envelope: StatePublishEnvelope = serde_json::from_value(value).ok()?;
+    Some((envelope.revision, envelope.state))
 }
 
 /// Atomically stores `room:{id}:state` only when its `revision` still
@@ -296,6 +322,70 @@ mod tests {
         let json = serde_json::to_string(&state).expect("serialize");
         let back: RoomState = serde_json::from_str(&json).expect("parse");
         assert_eq!(back, state);
+    }
+
+    #[test]
+    fn decode_state_message_round_trip() {
+        let state = create_room_state("abc", "u1", OwnerKind::User, 1);
+        let payload = state_publish_payload(&state);
+        let (revision, back) = decode_state_message(&payload).expect("decodes");
+        assert_eq!(revision, state.revision);
+        assert_eq!(back.expect("inline state"), state);
+    }
+
+    #[test]
+    fn decode_state_message_null_state_is_revision_only() {
+        assert_eq!(
+            decode_state_message(r#"{"revision":7,"state":null}"#),
+            Some((7, None))
+        );
+        assert_eq!(decode_state_message(r#"{"revision":7}"#), Some((7, None)));
+    }
+
+    #[test]
+    fn decode_state_message_malformed_falls_back() {
+        // Present-but-corrupt state degrades to a revision-only envelope so
+        // the caller does one GET instead of dropping the update. "Corrupt"
+        // means valid JSON that is not a RoomState (an object missing its
+        // required fields, or a wrong JSON type).
+        assert_eq!(
+            decode_state_message(r#"{"revision":9,"state":{"bogus":true}}"#),
+            Some((9, None))
+        );
+        // A state of the wrong JSON type is corrupt too, not a hard error.
+        assert_eq!(
+            decode_state_message(r#"{"revision":9,"state":"oops"}"#),
+            Some((9, None))
+        );
+        assert_eq!(
+            decode_state_message(r#"{"revision":9,"state":42}"#),
+            Some((9, None))
+        );
+        // A missing or non-u64 revision carries no envelope at all.
+        assert_eq!(decode_state_message(r#"{"state":null}"#), None);
+        assert_eq!(
+            decode_state_message(r#"{"revision":"9","state":null}"#),
+            None
+        );
+        assert_eq!(
+            decode_state_message(r#"{"revision":null,"state":null}"#),
+            None
+        );
+        assert_eq!(
+            decode_state_message(r#"{"revision":-1,"state":null}"#),
+            None
+        );
+        assert_eq!(decode_state_message("not json"), None);
+        assert_eq!(decode_state_message("null"), None);
+        assert_eq!(decode_state_message("[1,2]"), None);
+        // Serde structs also accept sequences; a bare array is not an
+        // envelope even when its positions look field-shaped.
+        assert_eq!(decode_state_message("[7,null]"), None);
+        // An envelope that is not valid JSON at all carries nothing.
+        assert_eq!(
+            decode_state_message(r#"{"revision":9,"state":{not json}}"#),
+            None
+        );
     }
 
     /// Live-Valkey round-trip for the room record. Ignored by default;

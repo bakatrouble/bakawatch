@@ -36,14 +36,10 @@ pub struct FormatInfo {
 
 impl From<&yt_dlp::model::format::Format> for FormatInfo {
     fn from(f: &yt_dlp::model::format::Format) -> Self {
-        let ext = serde_json::to_value(f.download_info.ext)
-            .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
-            .unwrap_or_else(|| format!("{:?}", f.download_info.ext));
         Self {
             format_id: f.format_id.clone(),
             url: f.download_info.url.clone(),
-            ext,
+            ext: extension_label(f.download_info.ext),
             height: f.video_resolution.height,
             width: f.video_resolution.width,
             video_codec: f.codec_info.video_codec.clone(),
@@ -53,5 +49,82 @@ impl From<&yt_dlp::model::format::Format> for FormatInfo {
             format_note: f.format_note.clone(),
             audio_is_default: false,
         }
+    }
+}
+
+/// yt-dlp `ext` as the ladder sees it, matched on the already-typed
+/// [`yt_dlp::model::format::Extension`] from the yt-dlp struct — no
+/// `serde_json::Value` round-trip. Spellings are the yt-dlp serde strings
+/// (`"mp4"`, `"m4a"`, `"none"`, `"unknown"`), so the persisted format is
+/// unchanged.
+fn extension_label(ext: yt_dlp::model::format::Extension) -> String {
+    use yt_dlp::model::format::Extension as E;
+    match ext {
+        E::M4A => "m4a",
+        E::Mp3 => "mp3",
+        E::Mp4 => "mp4",
+        E::Webm => "webm",
+        E::Flac => "flac",
+        E::Ogg => "ogg",
+        E::Wav => "wav",
+        E::Aac => "aac",
+        E::Aiff => "aiff",
+        E::Avi => "avi",
+        E::Ts => "ts",
+        E::Flv => "flv",
+        E::Mhtml => "mhtml",
+        E::None => "none",
+        E::Unknown => "unknown",
+    }
+    .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn format_with_ext(ext: yt_dlp::model::format::Extension) -> yt_dlp::model::format::Format {
+        serde_json::from_value(serde_json::json!({
+            "format": "test",
+            "format_id": "x",
+            "ext": match ext {
+                yt_dlp::model::format::Extension::Unknown => "some-future-ext".to_owned(),
+                _ => extension_label(ext),
+            },
+            "url": "https://cdn.example/x.mp4",
+            "http_headers": {},
+        }))
+        .expect("fixture format parses")
+    }
+
+    #[test]
+    fn ext_uses_typed_yt_dlp_spelling() {
+        // Known extensions keep their yt-dlp serde spelling.
+        for (ext, want) in [
+            (yt_dlp::model::format::Extension::M4A, "m4a"),
+            (yt_dlp::model::format::Extension::Mp3, "mp3"),
+            (yt_dlp::model::format::Extension::Mp4, "mp4"),
+            (yt_dlp::model::format::Extension::Webm, "webm"),
+            (yt_dlp::model::format::Extension::Ogg, "ogg"),
+            (yt_dlp::model::format::Extension::Ts, "ts"),
+        ] {
+            assert_eq!(FormatInfo::from(&format_with_ext(ext)).ext, want);
+        }
+    }
+
+    #[test]
+    fn ext_malformed_spellings_fall_back_without_changing_shape() {
+        // `None` keeps the `"none"` spelling (not a placeholder); an
+        // unrecognized yt-dlp `ext` deserializes to `Unknown` and keeps the
+        // `"unknown"` spelling, so the persisted `FormatInfo.ext` shape is
+        // unchanged by the typed read.
+        assert_eq!(
+            FormatInfo::from(&format_with_ext(yt_dlp::model::format::Extension::None)).ext,
+            "none"
+        );
+        assert_eq!(
+            FormatInfo::from(&format_with_ext(yt_dlp::model::format::Extension::Unknown)).ext,
+            "unknown"
+        );
     }
 }
