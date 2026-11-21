@@ -46,7 +46,9 @@ export const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, requiresAdmin: true },
     },
     { path: '/privacy', name: 'privacy', component: () => import('../pages/Privacy.vue') },
-    { path: '/docs', name: 'docs', component: () => import('../pages/Docs.vue') },
+    { path: '/docs', redirect: '/docs/rest' },
+    { path: '/docs/rest', name: 'docs-rest', component: () => import('../pages/DocsRest.vue') },
+    { path: '/docs/ws', name: 'docs-ws', component: () => import('../pages/DocsWs.vue') },
     { path: '/terms', name: 'terms', component: () => import('../pages/Terms.vue') },
     { path: '/imprint', name: 'imprint', component: () => import('../pages/Imprint.vue') },
 ];

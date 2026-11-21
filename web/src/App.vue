@@ -17,14 +17,16 @@
     const accountDialog = useAccountDialogStore();
     const sessionStore = useSessionStore();
     const myRooms = useMyRoomsStore();
-    const isRoom = computed(() => route.name === 'room');
+    // Reference pages render their own minimal bar (toggle + back link),
+    // so the global shell chrome hides there just like in rooms.
+    const isBare = computed(() => route.name === 'room' || route.path.startsWith('/docs'));
     const isLoggedIn = computed(() => sessionStore.session.status === 'logged-in');
 </script>
 
 <template>
     <u-app :toaster="{ position: 'bottom-center' }">
         <div class="app-root app-shell">
-            <header v-if="!isRoom" class="border-b border-border">
+            <header v-if="!isBare" class="border-b border-border">
                 <div class="app-header-inner">
                     <router-link to="/" class="text-sm font-semibold tracking-tight">
                         bakasync
@@ -60,7 +62,7 @@
             <div class="flex-1">
                 <router-view />
             </div>
-            <footer v-if="!isRoom" class="border-t border-border">
+            <footer v-if="!isBare" class="border-t border-border">
                 <div class="app-footer-inner">
                     <p>&copy; 2026 bakasync</p>
                     <nav class="row-3" aria-label="legal">
@@ -71,7 +73,9 @@
                             >Privacy</router-link
                         >
                         <router-link to="/terms" class="hover:text-foreground">Terms</router-link>
-                        <router-link to="/docs" class="hover:text-foreground">API docs</router-link>
+                        <router-link to="/docs/rest" class="hover:text-foreground"
+                            >API docs</router-link
+                        >
                     </nav>
                 </div>
             </footer>
