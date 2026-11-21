@@ -190,13 +190,13 @@ impl PreviewStore for KevyStore {
 
 /// SYNC-162 repositories over the same commands and scripts: the shared
 /// contract suite runs against this backend.
-impl bakasync::storage::AccountRepo for KevyStore {
+impl bakasync_store::AccountRepo for KevyStore {
     type Error = String;
     async fn create_account(
         &self,
         username: &str,
         password_hash: &str,
-    ) -> Result<bakasync::auth::accounts::RegisterOutcome, String> {
+    ) -> Result<bakasync_api::auth::accounts::RegisterOutcome, String> {
         register_account(self, username, password_hash).await
     }
     async fn find_by_username(
@@ -245,7 +245,7 @@ impl bakasync::storage::AccountRepo for KevyStore {
     }
 }
 
-impl bakasync::storage::IdentityRepo for KevyStore {
+impl bakasync_store::IdentityRepo for KevyStore {
     type Error = String;
     async fn find_identity(
         &self,
@@ -259,14 +259,14 @@ impl bakasync::storage::IdentityRepo for KevyStore {
         provider: &str,
         sub: &str,
         uid: &str,
-    ) -> Result<bakasync::auth::oidc_link::LinkOutcome, String> {
+    ) -> Result<bakasync_api::auth::oidc_link::LinkOutcome, String> {
         OidcLinkStore::link_identity(self, provider, sub, uid).await
     }
     async fn unlink_identity(
         &self,
         provider: &str,
         uid: &str,
-    ) -> Result<bakasync::auth::oidc_link::UnlinkOutcome, String> {
+    ) -> Result<bakasync_api::auth::oidc_link::UnlinkOutcome, String> {
         OidcLinkStore::unlink_identity(self, provider, uid).await
     }
     async fn list_identities(&self, uid: &str) -> Result<Vec<String>, String> {
@@ -274,11 +274,11 @@ impl bakasync::storage::IdentityRepo for KevyStore {
     }
 }
 
-impl bakasync::storage::RoomRegistry for KevyStore {
+impl bakasync_store::RoomRegistry for KevyStore {
     type Error = String;
     async fn register_room(
         &self,
-        reg: bakasync::storage::RoomRegistration<'_>,
+        reg: bakasync_store::RoomRegistration<'_>,
     ) -> Result<Option<RoomState>, String> {
         // Same shape as the Valkey claim: normalized slug, state JSON,
         // `room:index`, and the owner's `user:{uid}:rooms` member.
@@ -290,7 +290,7 @@ impl bakasync::storage::RoomRegistry for KevyStore {
             return Ok(None);
         }
         let mut state =
-            bakasync::realtime::state::create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
+            bakasync_ws::realtime::state::create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
         state.permanent = reg.permanent;
         state.display_name = reg.display_name.map(str::to_owned);
         self.set(
@@ -335,24 +335,24 @@ impl bakasync::storage::RoomRegistry for KevyStore {
         old_slug: &str,
         new_slug: &str,
         now_ms: i64,
-    ) -> Result<bakasync::storage::RenameOutcome, String> {
+    ) -> Result<bakasync_store::RenameOutcome, String> {
         // Same move as the Valkey backend, through the production script
         // (taken/not-found covered here without a live server).
-        use bakasync::storage::RENAME_ROOM_SCRIPT;
+        use bakasync_store::RENAME_ROOM_SCRIPT;
         let old_slug = old_slug.trim().to_lowercase();
         let new_slug = new_slug.trim().to_lowercase();
         if old_slug.is_empty() || old_slug.len() > 128 {
-            return Ok(bakasync::storage::RenameOutcome::NotFound);
+            return Ok(bakasync_store::RenameOutcome::NotFound);
         }
         if new_slug.is_empty() || new_slug.len() > 128 {
-            return Ok(bakasync::storage::RenameOutcome::Taken);
+            return Ok(bakasync_store::RenameOutcome::Taken);
         }
         let Some(raw) = self.get(&keys::room_state(&old_slug)) else {
-            return Ok(bakasync::storage::RenameOutcome::NotFound);
+            return Ok(bakasync_store::RenameOutcome::NotFound);
         };
         let mut fresh: RoomState = serde_json::from_str(&raw).map_err(|_| "corrupt room state")?;
         if old_slug == new_slug {
-            return Ok(bakasync::storage::RenameOutcome::Renamed(fresh.into()));
+            return Ok(bakasync_store::RenameOutcome::Renamed(fresh.into()));
         }
         fresh.room_id = new_slug.to_owned();
         fresh.permanent = true;
@@ -384,9 +384,9 @@ impl bakasync::storage::RoomRegistry for KevyStore {
             &[old_slug.as_str(), new_slug.as_str(), json.as_str()],
         ))?;
         Ok(match moved {
-            1 => bakasync::storage::RenameOutcome::Renamed(fresh.into()),
-            0 => bakasync::storage::RenameOutcome::Taken,
-            _ => bakasync::storage::RenameOutcome::NotFound,
+            1 => bakasync_store::RenameOutcome::Renamed(fresh.into()),
+            0 => bakasync_store::RenameOutcome::Taken,
+            _ => bakasync_store::RenameOutcome::NotFound,
         })
     }
     async fn sweep_candidates(&self, empty_older_than_ms: i64) -> Result<Vec<RoomState>, String> {
@@ -403,7 +403,7 @@ impl bakasync::storage::RoomRegistry for KevyStore {
     }
 }
 
-impl bakasync::storage::AuditLog for KevyStore {
+impl bakasync_store::AuditLog for KevyStore {
     type Error = String;
     async fn append_audit(&self, entry_json: &str) -> Result<(), String> {
         AdminBackend::append_audit(self, entry_json).await
@@ -418,7 +418,7 @@ impl bakasync::storage::AuditLog for KevyStore {
     }
 }
 
-impl bakasync::realtime::store::SaveRoomState for KevyStore {
+impl bakasync_ws::realtime::store::SaveRoomState for KevyStore {
     type Error = String;
     async fn save_room_state(&self, state: &RoomState) -> Result<(), String> {
         self.set(
@@ -429,12 +429,12 @@ impl bakasync::realtime::store::SaveRoomState for KevyStore {
     }
 }
 
-impl bakasync::api::rest::playlist_access::PlaylistAuthStore for KevyStore {
+impl bakasync_api::api::rest::playlist_access::PlaylistAuthStore for KevyStore {
     type Error = String;
     async fn load_state(
         &self,
         room_id: &str,
-    ) -> Result<Option<bakasync::realtime::state::RoomState>, String> {
+    ) -> Result<Option<bakasync_ws::realtime::state::RoomState>, String> {
         Ok(self.read_state("playlist rest", room_id))
     }
     async fn identity_matches(
@@ -448,10 +448,10 @@ impl bakasync::api::rest::playlist_access::PlaylistAuthStore for KevyStore {
     }
 }
 
-impl bakasync::api::rest::playlist_store::PlaylistStore for KevyStore {
+impl bakasync_api::api::rest::playlist_store::PlaylistStore for KevyStore {
     async fn save_state(
         &self,
-        state: &bakasync::realtime::state::RoomState,
+        state: &bakasync_ws::realtime::state::RoomState,
     ) -> Result<(), String> {
         let json =
             serde_json::to_string(state).map_err(|_| "room state serializes".to_owned())?;
@@ -462,7 +462,7 @@ impl bakasync::api::rest::playlist_store::PlaylistStore for KevyStore {
         &self,
         preview_id: &str,
     ) -> Result<
-        Option<bakasync::realtime::playlist_preview::PreviewRecord>,
+        Option<bakasync_ws::realtime::playlist_preview::PreviewRecord>,
         String,
     > {
         self.get(&keys::playlist_preview(preview_id))
@@ -473,10 +473,10 @@ impl bakasync::api::rest::playlist_store::PlaylistStore for KevyStore {
     }
     async fn resolve_media(
         &self,
-        _serve: &bakasync::config::ServeConfig,
+        _serve: &bakasync_api::config::ServeConfig,
         _url: &str,
         _name: Option<&str>,
-    ) -> Option<Result<bakasync::media::resolve::ResolvedMedia, String>> {
+    ) -> Option<Result<bakasync_media::resolve::ResolvedMedia, String>> {
         // The in-process fake never resolves: items stay `resolving`, exactly
         // like the WS Fake backend.
         None

@@ -10,8 +10,8 @@
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_register_login_logout() {
-    use bakasync::auth::sessions::session_layer;
-    use bakasync::storage::AccountRepo as _;
+    use bakasync_api::auth::sessions::session_layer;
+    use bakasync_store::AccountRepo as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await

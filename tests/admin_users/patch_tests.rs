@@ -141,7 +141,7 @@ async fn no_op_patch_writes_no_audit() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
-    use bakasync::api::rest::admin_store::AdminBackend as _;
+    use bakasync_api::api::rest::admin_store::AdminBackend as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await
@@ -151,7 +151,7 @@ async fn live_valkey_admin_list_and_disable() {
         .expect("clock")
         .as_nanos();
     let name = format!("a07-admin-{stamp}");
-    let uid = match bakasync::auth::accounts::register_account(&store, &name, "argon2id-hash")
+    let uid = match bakasync_api::auth::accounts::register_account(&store, &name, "argon2id-hash")
         .await
         .expect("register")
     {
@@ -169,8 +169,8 @@ async fn live_valkey_admin_list_and_disable() {
         .await
         .expect("enable");
     // Cleanup: remove the name claim and the row.
-    let name_key = bakasync::storage::valkey::keys::user_name(&name);
-    let user_key = bakasync::storage::valkey::keys::user(&uid);
+    let name_key = bakasync_store::valkey::keys::user_name(&name);
+    let user_key = bakasync_store::valkey::keys::user(&uid);
     store.del(&name_key).await.expect("cleanup name");
     store.del(&user_key).await.expect("cleanup row");
 }

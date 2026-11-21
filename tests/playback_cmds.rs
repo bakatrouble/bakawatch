@@ -21,7 +21,7 @@
 
 use serde_json::{Value, json};
 
-use bakasync::realtime::{
+use bakasync_ws::realtime::{
     LoopMode, OwnerKind, PlaybackCommand, PlaybackError, RoomState, apply_command,
     create_room_state, decode_command, playback_control_event as control_event,
 };
@@ -102,7 +102,7 @@ fn play_unpauses_without_trusting_client_time() {
 #[test]
 fn seek_clamps_to_item_duration_and_advances_clock() {
     let mut s = rig();
-    s.playlist.push(bakasync::realtime::PlaylistItem {
+    s.playlist.push(bakasync_ws::realtime::PlaylistItem {
         id: "item-1".to_owned(),
         extra: [("durationSeconds".to_owned(), json!(60.0))]
             .into_iter()

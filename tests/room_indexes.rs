@@ -16,15 +16,15 @@ use std::sync::{Arc, Mutex};
 
 mod support;
 
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::auth::accounts::{AccountStore, ClaimOutcome, NewAccount, RegisterOutcome};
-use bakasync::auth::accounts::{StoredAccount, new_uid, register_account};
-use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync::realtime::admission::{Caller, SiteRole};
-use bakasync::realtime::delete::{DeleteOutcome, delete_room};
-use bakasync::realtime::delete_store::DeleteStore;
-use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
-use bakasync::storage::valkey::keys;
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::auth::accounts::{AccountStore, ClaimOutcome, NewAccount, RegisterOutcome};
+use bakasync_api::auth::accounts::{StoredAccount, new_uid, register_account};
+use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use bakasync_store::valkey::keys;
+use bakasync_ws::realtime::admission::{Caller, SiteRole};
+use bakasync_ws::realtime::delete::{DeleteOutcome, delete_room};
+use bakasync_ws::realtime::delete_store::DeleteStore;
+use bakasync_ws::realtime::state::{OwnerKind, RoomState, create_room_state};
 use support::kevy_store::KevyStore;
 
 /// In-memory [`AdminBackend`] over the index sets; `scans` counts SCAN-loop calls.
@@ -108,7 +108,7 @@ impl AdminBackend for FakeIndexedBackend {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
         let mut uids = self
             .accounts
-            .set_members(bakasync::storage::valkey::keys::user_index());
+            .set_members(bakasync_store::valkey::keys::user_index());
         uids.sort();
         let mut rows = Vec::new();
         for uid in uids {
@@ -199,7 +199,7 @@ async fn account_list_comes_from_the_index_without_scan() {
     assert_eq!(
         backend
             .accounts
-            .set_members(bakasync::storage::valkey::keys::user_index())
+            .set_members(bakasync_store::valkey::keys::user_index())
             .len(),
         3
     );
@@ -379,12 +379,12 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         }
     }
 
-    impl bakasync::storage::RoomRegistry for FakeOwnerDelete {
+    impl bakasync_store::RoomRegistry for FakeOwnerDelete {
         type Error = std::convert::Infallible;
 
         async fn register_room(
             &self,
-            reg: bakasync::storage::RoomRegistration<'_>,
+            reg: bakasync_store::RoomRegistration<'_>,
         ) -> Result<Option<RoomState>, Self::Error> {
             let state = create_room_state(reg.slug, reg.owner_id, reg.owner_kind, reg.now_ms);
             self.put_room(&state);
@@ -410,8 +410,8 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
             old_slug: &str,
             new_slug: &str,
             now_ms: i64,
-        ) -> Result<bakasync::storage::RenameOutcome, Self::Error> {
-            use bakasync::storage::RenameOutcome;
+        ) -> Result<bakasync_store::RenameOutcome, Self::Error> {
+            use bakasync_store::RenameOutcome;
             let old_slug = old_slug.trim().to_lowercase();
             let new_slug = new_slug.trim().to_lowercase();
             if old_slug.is_empty() {
@@ -467,7 +467,7 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         }
     }
 
-    impl bakasync::storage::AuditLog for FakeOwnerDelete {
+    impl bakasync_store::AuditLog for FakeOwnerDelete {
         type Error = std::convert::Infallible;
 
         async fn append_audit(&self, _: &str) -> Result<(), Self::Error> {

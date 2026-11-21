@@ -21,21 +21,21 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync::api::rest::playlist::{PlaylistState, router};
-use bakasync::api::ws::WsState;
-use bakasync::auth::accounts::{RegisterOutcome, register_account};
-use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::config::Cli;
-use bakasync::realtime::identity::hash_secret;
-use bakasync::realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
-use bakasync::realtime::state::{OwnerKind, Participant, PlaylistItem, Role, create_room_state};
-use bakasync::storage::valkey::keys;
+use bakasync_api::api::rest::playlist::{PlaylistState, router};
+use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
+use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync_api::config::Cli;
+use bakasync_store::valkey::keys;
+use bakasync_ws::realtime::identity::hash_secret;
+use bakasync_ws::realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
+use bakasync_ws::realtime::state::{OwnerKind, Participant, PlaylistItem, Role, create_room_state};
+use bakasync_ws::ws::WsState;
 
 mod support;
 
 use support::kevy_store::KevyStore;
 
-fn serve_config() -> bakasync::config::ServeConfig {
+fn serve_config() -> bakasync_api::config::ServeConfig {
     Cli::try_parse_from(["bakasync", "--valkey-url", "redis://127.0.0.1:6379"])
         .expect("serve config parses")
         .serve
@@ -68,7 +68,7 @@ async fn register(
     )
 }
 
-fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
+fn put_room(store: &KevyStore, state: &bakasync_ws::realtime::state::RoomState) {
     store.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
@@ -101,7 +101,7 @@ fn room_with_items(
     room: &str,
     owner: &str,
     items: Vec<PlaylistItem>,
-) -> bakasync::realtime::state::RoomState {
+) -> bakasync_ws::realtime::state::RoomState {
     let mut state = create_room_state(room, owner, OwnerKind::User, 1);
     state.playlist = items;
     state
@@ -137,7 +137,7 @@ async fn call(
     (status, body)
 }
 
-fn snapshot_of(rx: &mut tokio::sync::broadcast::Receiver<bakasync::api::ws::FanoutEvent>) -> Value {
+fn snapshot_of(rx: &mut tokio::sync::broadcast::Receiver<bakasync_ws::ws::FanoutEvent>) -> Value {
     let event = rx.try_recv().expect("snapshot fanned out");
     assert_eq!(event.room_id.as_deref(), Some("room-1"));
     assert_eq!(event.value["type"], "room:snapshot");

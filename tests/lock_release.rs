@@ -15,7 +15,7 @@ use std::time::Duration;
 
 mod support;
 
-use bakasync::media::ytdlp::lock::{LockBackend, with_extract_lock_impl};
+use bakasync_media::ytdlp::lock::{LockBackend, with_extract_lock_impl};
 use support::kevy_store::KevyStore;
 
 /// A backend whose `release` always fails.

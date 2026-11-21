@@ -19,19 +19,19 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::Mutex;
 
-use bakasync::media::url_safety::AllowList;
-use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
-use bakasync::realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync::realtime::playlist_cmd::PlaylistCtx;
-use bakasync::realtime::playlist_import::{
+use bakasync_media::url_safety::AllowList;
+use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_ws::realtime::dispatch::snapshot::build_snapshot_value;
+use bakasync_ws::realtime::playlist_cmd::PlaylistCtx;
+use bakasync_ws::realtime::playlist_import::{
     DUPLICATE_REASON, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
     authorize_import, import_entries, import_result_event, invalid_payload_event,
     parse_import_payload_value, preview_not_found_event,
 };
-use bakasync::realtime::playlist_preview::{
+use bakasync_ws::realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, PreviewStore, load_preview, save_preview,
 };
-use bakasync::realtime::state::{OwnerKind, RoomState, create_room_state};
+use bakasync_ws::realtime::state::{OwnerKind, RoomState, create_room_state};
 
 struct FakeDns;
 

@@ -1,7 +1,7 @@
 //! Fake-store tests for the room-state compare-and-set loop.
 //!
 //! [`room_state_update_with`] is exercised against an in-memory map with the
-//! same semantics as [`Store::cas_room_state`](bakasync::storage::valkey::Store):
+//! same semantics as [`Store::cas_room_state`](bakasync_store::valkey::Store):
 //! writes commit only on a revision match, so a concurrent winner forces the
 //! loser to re-read and replay its mutation instead of last-writer-wins.
 
@@ -23,9 +23,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use bakasync::realtime::CasOutcome;
-use bakasync::realtime::playlist_cmd::PlaylistCtx;
-use bakasync::realtime::{
+use bakasync_ws::realtime::CasOutcome;
+use bakasync_ws::realtime::playlist_cmd::PlaylistCtx;
+use bakasync_ws::realtime::{
     OwnerKind, PlaybackError, PlaylistItem, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomState,
     RoomStateUpdateError, RoomStoreError, apply_play, create_room_state, room_state_update_with,
 };
@@ -188,8 +188,8 @@ async fn revision_increments_on_every_successful_write() {
 
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
-    use bakasync::api::ws::schema::decode_playlist_command;
-    use bakasync::realtime::playlist_cmd::rename;
+    use bakasync_ws::realtime::playlist_cmd::rename;
+    use bakasync_ws::ws::schema::decode_playlist_command;
 
     let fake = std::sync::Arc::new(Fake::default());
     let mut seeded = create_room_state("r1", "u1", OwnerKind::User, 1000);

@@ -19,11 +19,13 @@ mod support;
 use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
-use bakasync::auth::accounts::{
+use bakasync_api::auth::accounts::{
     AccountStore as _, RegisterOutcome, StoredAccount, register_account,
 };
-use bakasync::auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
-use bakasync::auth::sessions::{login_session, test_session};
+use bakasync_api::auth::caller::{
+    login_methods, session_account, session_caller, site_role_from_str,
+};
+use bakasync_api::auth::sessions::{login_session, test_session};
 use bakasync_store::admin::AdminBackend;
 use bakasync_ws::realtime::admission::{Caller, SiteRole};
 

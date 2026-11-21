@@ -20,7 +20,7 @@ mod support;
 
 use std::time::Duration;
 
-use bakasync::storage::valkey::{StoreError, with_timeout};
+use bakasync_store::valkey::{StoreError, with_timeout};
 
 /// The bound fires against a connection that never answers: the TCP
 /// handshake completes, but no RESP byte ever arrives, so the outer bound is

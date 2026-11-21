@@ -21,14 +21,14 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync::media::proxy::{
+use bakasync_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, MemoryTokenStore, MintMeta, ProxyPayload, ProxyState,
     RoomCheckError, RoomExists, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
     UpstreamTransport, mint_or_reuse,
 };
-use bakasync::media::url_safety::AllowList;
-use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
-use bakasync::storage::valkey::conn::MEDIA_PROXY_TTL_SECS;
+use bakasync_media::url_safety::AllowList;
+use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -66,14 +66,14 @@ impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
         request: UpstreamRequest,
-    ) -> Result<UpstreamResponse, bakasync::media::proxy::UpstreamError> {
+    ) -> Result<UpstreamResponse, bakasync_media::proxy::UpstreamError> {
         self.seen.lock().expect("seen lock").push(request);
         self.script
             .lock()
             .expect("script lock")
             .pop_front()
             .expect("scripted upstream response")
-            .map_err(bakasync::media::proxy::UpstreamError::Fetch)
+            .map_err(bakasync_media::proxy::UpstreamError::Fetch)
     }
 }
 
@@ -190,9 +190,9 @@ async fn fetch(
     head: bool,
     range: Option<&str>,
 ) -> (StatusCode, HeaderMap, Vec<u8>) {
-    let app = bakasync::media::proxy::routes::router(
+    let app = bakasync_media::proxy::routes::router(
         state,
-        bakasync::api::rest::proxy::proxy_error_response,
+        bakasync_api::api::rest::proxy::proxy_error_response,
     );
     let mut builder = Request::builder()
         .method(if head { "HEAD" } else { "GET" })

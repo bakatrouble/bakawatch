@@ -18,11 +18,11 @@
 
 use std::net::IpAddr;
 
-use bakasync::media::proxy::{
+use bakasync_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, MemoryTokenStore, ProxyHls, ProxyPayload,
 };
-use bakasync::media::url_safety::AllowList;
-use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::AllowList;
+use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 
 #[derive(Clone, Default)]
 struct FixtureDns;

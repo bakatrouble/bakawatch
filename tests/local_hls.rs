@@ -20,14 +20,14 @@ use http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
-use bakasync::api::rest::local_hls;
-use bakasync::api::rest::local_range::LocalRangeState;
-use bakasync::api::ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
-use bakasync::media::local::{
+use bakasync_api::api::rest::local_hls;
+use bakasync_api::api::rest::local_range::LocalRangeState;
+use bakasync_media::local::{
     AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, apply_abr_to_meta,
     parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
 };
-use bakasync::realtime::{OwnerKind, Role, create_room_state};
+use bakasync_ws::realtime::{OwnerKind, Role, create_room_state};
+use bakasync_ws::ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";
@@ -61,10 +61,10 @@ fn publish_payload(parent: &str, duration: f64, variants: Vec<Value>) -> Value {
 /// the same adaptation the WS transport performs.
 fn decode_publish(
     payload: &Value,
-) -> Result<bakasync::media::local::AbrPublish, bakasync::media::local::AbrPublishError> {
-    let msg: bakasync::api::ws::schema::AbrPublishMessage =
+) -> Result<bakasync_media::local::AbrPublish, bakasync_media::local::AbrPublishError> {
+    let msg: bakasync_ws::ws::schema::AbrPublishMessage =
         serde_json::from_value(payload.clone()).expect("envelope shape");
-    parse_abr_publish(bakasync::media::local::AbrPublishFields {
+    parse_abr_publish(bakasync_media::local::AbrPublishFields {
         parent_local_media_id: &msg.parent_local_media_id,
         duration_sec: msg.duration_sec,
         variants: &msg.variants,

@@ -18,11 +18,11 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::api::rest::me::{MeConfig, MeState, router};
-use bakasync::auth::accounts::{RegisterOutcome, register_account};
-use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::storage::AccountRepo;
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::api::rest::me::{MeConfig, MeState, router};
+use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
+use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync_store::AccountRepo;
 
 mod support;
 
@@ -148,13 +148,13 @@ enum FailMode {
 #[derive(Clone, Copy)]
 struct FailStore(FailMode);
 
-impl bakasync::auth::accounts::AccountStore for FailStore {
+impl bakasync_api::auth::accounts::AccountStore for FailStore {
     type Error = String;
 
     async fn claim_account(
         &self,
-        _new: bakasync::auth::accounts::NewAccount<'_>,
-    ) -> Result<bakasync::auth::accounts::ClaimOutcome, String> {
+        _new: bakasync_api::auth::accounts::NewAccount<'_>,
+    ) -> Result<bakasync_api::auth::accounts::ClaimOutcome, String> {
         Err("down".to_owned())
     }
 
@@ -165,10 +165,10 @@ impl bakasync::auth::accounts::AccountStore for FailStore {
     async fn load_account(
         &self,
         uid: &str,
-    ) -> Result<Option<bakasync::auth::accounts::StoredAccount>, String> {
+    ) -> Result<Option<bakasync_api::auth::accounts::StoredAccount>, String> {
         match self.0 {
             FailMode::SessionLookup => Err("down".to_owned()),
-            FailMode::Identities => Ok(Some(bakasync::auth::accounts::StoredAccount {
+            FailMode::Identities => Ok(Some(bakasync_api::auth::accounts::StoredAccount {
                 uid: uid.to_owned(),
                 username: "Zed".to_owned(),
                 display_name: None,
@@ -181,15 +181,15 @@ impl bakasync::auth::accounts::AccountStore for FailStore {
     }
 }
 
-impl bakasync::auth::oidc_identity::OidcStore for FailStore {
+impl bakasync_api::auth::oidc_identity::OidcStore for FailStore {
     async fn lookup_identity(&self, _provider: &str, _sub: &str) -> Result<Option<String>, String> {
         Err("down".to_owned())
     }
 
     async fn claim_oidc_account(
         &self,
-        _new: bakasync::auth::oidc_identity::NewOidcAccount<'_>,
-    ) -> Result<bakasync::auth::oidc_identity::ClaimOidcOutcome, String> {
+        _new: bakasync_api::auth::oidc_identity::NewOidcAccount<'_>,
+    ) -> Result<bakasync_api::auth::oidc_identity::ClaimOidcOutcome, String> {
         Err("down".to_owned())
     }
 
@@ -207,24 +207,24 @@ impl AccountRepo for FailStore {
         &self,
         _username: &str,
         _password_hash: &str,
-    ) -> Result<bakasync::auth::accounts::RegisterOutcome, String> {
+    ) -> Result<bakasync_api::auth::accounts::RegisterOutcome, String> {
         Err("down".to_owned())
     }
 
     async fn find_by_username(
         &self,
         _username: &str,
-    ) -> Result<Option<bakasync::auth::accounts::StoredAccount>, String> {
+    ) -> Result<Option<bakasync_api::auth::accounts::StoredAccount>, String> {
         Err("down".to_owned())
     }
 
     async fn find_by_uid(
         &self,
         uid: &str,
-    ) -> Result<Option<bakasync::auth::accounts::StoredAccount>, String> {
+    ) -> Result<Option<bakasync_api::auth::accounts::StoredAccount>, String> {
         match self.0 {
             FailMode::SessionLookup => Err("down".to_owned()),
-            FailMode::Identities => Ok(Some(bakasync::auth::accounts::StoredAccount {
+            FailMode::Identities => Ok(Some(bakasync_api::auth::accounts::StoredAccount {
                 uid: uid.to_owned(),
                 username: "Zed".to_owned(),
                 display_name: None,

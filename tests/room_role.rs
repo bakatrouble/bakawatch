@@ -19,13 +19,15 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync::api::rest::rooms::{RoomsState, router};
-use bakasync::api::ws::WsState;
-use bakasync::auth::accounts::{RegisterOutcome, register_account};
-use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::realtime::identity::hash_secret;
-use bakasync::realtime::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
-use bakasync::storage::valkey::keys;
+use bakasync_api::api::rest::rooms::{RoomsState, router};
+use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
+use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync_store::valkey::keys;
+use bakasync_ws::realtime::identity::hash_secret;
+use bakasync_ws::realtime::state::{
+    OwnerKind, Participant, Role, add_participant, create_room_state,
+};
+use bakasync_ws::ws::WsState;
 
 mod support;
 
@@ -33,7 +35,7 @@ use support::kevy_store::KevyStore;
 
 /// Seed one room like the admission path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
+fn put_room(store: &KevyStore, state: &bakasync_ws::realtime::state::RoomState) {
     store.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
@@ -44,7 +46,7 @@ fn put_room(store: &KevyStore, state: &bakasync::realtime::state::RoomState) {
     }
 }
 
-fn read_room(store: &KevyStore, room_id: &str) -> bakasync::realtime::state::RoomState {
+fn read_room(store: &KevyStore, room_id: &str) -> bakasync_ws::realtime::state::RoomState {
     let json = store
         .get(&keys::room_state(room_id))
         .unwrap_or_else(|| panic!("room {room_id} stored"));
@@ -122,7 +124,10 @@ async fn put_role(
     (status, body)
 }
 
-fn owner_room_with_guest(owner_uid: &str, guest_uid: &str) -> bakasync::realtime::state::RoomState {
+fn owner_room_with_guest(
+    owner_uid: &str,
+    guest_uid: &str,
+) -> bakasync_ws::realtime::state::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
     add_participant(&mut state, owner_uid, Participant::new(Role::Owner, 1), 1);
     add_participant(&mut state, guest_uid, Participant::new(Role::Guest, 1), 1);

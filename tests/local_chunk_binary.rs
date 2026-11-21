@@ -16,12 +16,12 @@
 
 use std::time::Duration;
 
-use bakasync::api::ws::Fanout;
-use bakasync::api::ws::schema::LocalMediaChunkMessage;
-use bakasync::media::local::relay::{
+use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
     parse_chunk_payload,
 };
+use bakasync_ws::ws::Fanout;
+use bakasync_ws::ws::schema::LocalMediaChunkMessage;
 use base64::Engine as _;
 
 /// Decode the flat JSON envelope into the media-owned view, then parse —
@@ -105,8 +105,8 @@ async fn binary_chunk_completes_pending_read() {
     ready_rx.await.unwrap();
 
     let (request_id, parked) = pending.begin();
-    fanout.publish(bakasync::api::ws::FanoutEvent::broadcast(
-        bakasync::media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
+    fanout.publish(bakasync_ws::ws::FanoutEvent::broadcast(
+        bakasync_media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
     ));
     let got = tokio::time::timeout(Duration::from_secs(5), parked)
         .await
@@ -152,7 +152,7 @@ async fn json_path_still_completes_pending_reads() {
             assert_eq!(request_id, err_id);
             pending.complete(
                 &request_id,
-                Err(bakasync::media::local::ChunkError::Provider(message)),
+                Err(bakasync_media::local::ChunkError::Provider(message)),
             );
         }
         ChunkOutcome::Data(_) => panic!("expected provider error"),
@@ -163,6 +163,6 @@ async fn json_path_still_completes_pending_reads() {
         .expect("sender alive");
     assert!(matches!(
         err,
-        Err(bakasync::media::local::ChunkError::Provider(_))
+        Err(bakasync_media::local::ChunkError::Provider(_))
     ));
 }

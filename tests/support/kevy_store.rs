@@ -9,35 +9,35 @@
 //! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
 use async_trait::async_trait;
-use bakasync::api::rest::account_routes::TRACK_SESSION_SCRIPT;
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::auth::accounts::PasswordStore;
-use bakasync::auth::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,
-    find_account_by_name, register_account,
-};
-use bakasync::auth::oidc_identity::{
-    ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
-};
-use bakasync::auth::oidc_link::{
-    LINK_IDENTITY_SCRIPT, LinkOutcome, OidcLinkStore, UNLINK_IDENTITY_SCRIPT, UnlinkOutcome,
-};
-use bakasync::auth::sessions::USER_SESSIONS_TTL_SECS;
 use bakasync::cli::admin::{
     AUDIT_APPEND_SCRIPT, AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN,
 };
-use bakasync::media::ytdlp::lease::{LeaseBackend, TRACK_SCRIPT, UNTRACK_SCRIPT};
-use bakasync::media::ytdlp::lock::{LockBackend, RELEASE_SCRIPT, RENEW_SCRIPT};
-use bakasync::media::ytdlp::neg_cache::NegCacheBackend;
-use bakasync::ratelimit::throttle::ThrottleStore;
-use bakasync::realtime::delete_store::DeleteStore;
-use bakasync::realtime::identity::verify_secret;
-use bakasync::realtime::playlist_preview::PreviewStore;
-use bakasync::realtime::state::{OwnerKind, RoomState};
-use bakasync::storage::valkey::{INCR_WITH_TTL_SCRIPT, YTDLP_NEG_TTL_SECS, keys};
+use bakasync_api::api::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::auth::accounts::PasswordStore;
+use bakasync_api::auth::accounts::{
+    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount,
+    find_account_by_name, register_account,
+};
+use bakasync_api::auth::oidc_identity::{
+    ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
+};
+use bakasync_api::auth::oidc_link::{
+    LINK_IDENTITY_SCRIPT, LinkOutcome, OidcLinkStore, UNLINK_IDENTITY_SCRIPT, UnlinkOutcome,
+};
+use bakasync_api::auth::sessions::USER_SESSIONS_TTL_SECS;
+use bakasync_api::ratelimit::throttle::ThrottleStore;
+use bakasync_media::ytdlp::lease::{LeaseBackend, TRACK_SCRIPT, UNTRACK_SCRIPT};
+use bakasync_media::ytdlp::lock::{LockBackend, RELEASE_SCRIPT, RENEW_SCRIPT};
+use bakasync_media::ytdlp::neg_cache::NegCacheBackend;
 use bakasync_store::accounts::CLAIM_ACCOUNT_SCRIPT;
 use bakasync_store::identities::CLAIM_OIDC_SCRIPT;
 use bakasync_store::valkey::ops::{SAVE_PREVIEW_SCRIPT, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT};
+use bakasync_store::valkey::{INCR_WITH_TTL_SCRIPT, YTDLP_NEG_TTL_SECS, keys};
+use bakasync_ws::realtime::delete_store::DeleteStore;
+use bakasync_ws::realtime::identity::verify_secret;
+use bakasync_ws::realtime::playlist_preview::PreviewStore;
+use bakasync_ws::realtime::state::{OwnerKind, RoomState};
 use kevy::{Argv, KevyCommands, KeyspaceStore as KevyKeyspace};
 use std::sync::{
     Arc, Mutex,

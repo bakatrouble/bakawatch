@@ -11,7 +11,7 @@
 //! of the session backend (the test owns the [`MemoryStore`]), so the fake
 //! IdP can mint a token the real verifier accepts. Injection works because
 //! discovery and token calls run through the no-proxy
-//! [`oidc_client`](bakasync::auth::oidc::oidc_client) against the
+//! [`oidc_client`](bakasync_api::auth::oidc::oidc_client) against the
 //! `http://127.0.0.1:0`-bound server.
 
 #![allow(
@@ -45,13 +45,13 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::api::rest::me::{MeConfig, MeState, router as me_router};
-use bakasync::api::rest::oidc_routes::{OidcState, router as oidc_router};
-use bakasync::auth::accounts::AccountStore;
-use bakasync::auth::oidc_flow::OidcConfig;
-use bakasync::auth::oidc_identity::OidcStore;
-use bakasync::auth::sessions::SESSION_COOKIE_NAME;
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::api::rest::me::{MeConfig, MeState, router as me_router};
+use bakasync_api::api::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_api::auth::accounts::AccountStore;
+use bakasync_api::auth::oidc_flow::OidcConfig;
+use bakasync_api::auth::oidc_identity::OidcStore;
+use bakasync_api::auth::sessions::SESSION_COOKIE_NAME;
 
 const CLIENT_ID: &str = "test-client";
 const CLIENT_SECRET: &str = "test-secret";
@@ -336,7 +336,7 @@ async fn taken_username_gets_collision_suffix() {
 
     let store = KevyStore::default();
     // A local "Bob" already owns the name (created directly on the store).
-    bakasync::auth::accounts::register_account(&store, "Bob", "hash")
+    bakasync_api::auth::accounts::register_account(&store, "Bob", "hash")
         .await
         .unwrap();
     let sessions = MemoryStore::default();

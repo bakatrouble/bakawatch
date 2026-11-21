@@ -21,13 +21,13 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync::media::proxy::{
+use bakasync_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, MemoryTokenStore, MintMeta, ProxyHls, ProxyPayload, ProxyState,
     RoomCheckError, RoomExists, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
     UpstreamTransport, mint_or_reuse, mint_synthetic_playlist,
 };
-use bakasync::media::url_safety::AllowList;
-use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::AllowList;
+use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -64,14 +64,14 @@ impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
         request: UpstreamRequest,
-    ) -> Result<UpstreamResponse, bakasync::media::proxy::UpstreamError> {
+    ) -> Result<UpstreamResponse, bakasync_media::proxy::UpstreamError> {
         self.seen.lock().expect("seen lock").push(request);
         self.script
             .lock()
             .expect("script lock")
             .pop_front()
             .expect("scripted upstream response")
-            .map_err(bakasync::media::proxy::UpstreamError::Fetch)
+            .map_err(bakasync_media::proxy::UpstreamError::Fetch)
     }
 }
 
@@ -156,16 +156,16 @@ async fn fetch<S, D, T, R, K, H>(
     head: bool,
 ) -> (StatusCode, HeaderMap, Vec<u8>)
 where
-    S: bakasync::media::proxy::TokenStore + Clone + Send + Sync + 'static,
+    S: bakasync_media::proxy::TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     T: UpstreamTransport + Clone + Send + Sync + 'static,
     R: RoomExists + Clone + Send + Sync + 'static,
     K: StaleRefreshHook + Clone + Send + Sync + 'static,
     H: HlsRewrite + Clone + Send + Sync + 'static,
 {
-    let app = bakasync::media::proxy::routes::router(
+    let app = bakasync_media::proxy::routes::router(
         state,
-        bakasync::api::rest::proxy::proxy_error_response,
+        bakasync_api::api::rest::proxy::proxy_error_response,
     );
     let mut req = Request::builder()
         .method(if head { "HEAD" } else { "GET" })

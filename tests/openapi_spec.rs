@@ -3,7 +3,7 @@
 //! The served document parses as YAML, carries the crate title and version,
 //! lists every path in PLAN §2.2, registers the components for the request
 //! and response types, documents errors as `application/problem+json` bodies
-//! with the real [`bakasync::api::rest::schema::problem`] shape, and names the
+//! with the real [`bakasync_api::api::rest::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.
 //!
 //! `committed_document_matches_annotations` regenerates the document from
@@ -25,8 +25,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync::api::rest::HealthState;
-use bakasync::media::ytdlp::YtDlpMetrics;
+use bakasync_api::api::rest::HealthState;
+use bakasync_media::ytdlp::YtDlpMetrics;
 
 fn app() -> axum::Router {
     let state = HealthState::fake(
@@ -35,7 +35,7 @@ fn app() -> axum::Router {
         YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    bakasync::api::rest::health::router(state).merge(bakasync::api::openapi::router())
+    bakasync_api::api::rest::health::router(state).merge(bakasync_api::api::openapi::router())
 }
 
 /// Parses a YAML document into a JSON-shaped value for structural checks.
@@ -103,9 +103,9 @@ fn generated() -> serde_json::Value {
     // only excludes each run's own output, so the sibling document would
     // otherwise count as an extra spec root), plus `crates/api/src` (also
     // expanded around the docs dir, which now lives there), `crates/media/src`,
-    // `crates/ws/src`, and `crates/domain/src` where the SYNC-205/206/207/208
-    // splits moved annotated types (api, then media, then ws, then domain,
-    // preserving the old relative order).
+    // `crates/ws/src`, `crates/store/src`, and `crates/domain/src` where the SYNC-205/206/207/208
+    // splits moved annotated types (api, then media, then ws, then store,
+    // then domain, preserving the old relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let docs = root.join("crates/api/src/api/docs");
     let mut generator = oas_forge::Generator::new();
@@ -118,6 +118,7 @@ fn generated() -> serde_json::Value {
     for extra in [
         root.join("crates/media/src"),
         root.join("crates/ws/src"),
+        root.join("crates/store/src"),
         root.join("crates/domain/src"),
     ] {
         if extra.is_dir() {

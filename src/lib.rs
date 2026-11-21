@@ -1,13 +1,21 @@
 //! bakasync library root.
 //!
-//! Kept for the integration tests in `tests/`: they exercise the real code
-//! through these `bakasync::*` paths. The binary (`main.rs`) imports the
-//! split-out crates (`bakasync-api`, `bakasync-store`, `bakasync-ws`,
-//! `bakasync-media`) directly for config, telemetry, API, auth, storage,
-//! realtime, media, and rate limits; the binary-owned `cli`, `error`, and
-//! `web` modules live here so both the binary (`bakasync::cli`,
-//! `bakasync::web`) and the tests (`bakasync::cli::admin`, ...) keep
-//! working paths.
+//! SYNC-212: the compatibility shims are gone. Integration tests use the
+//! split-out crates directly (`bakasync-api`, `bakasync-store`,
+//! `bakasync-ws`, `bakasync-media`, `bakasync-domain`); the binary (`main.rs`)
+//! does the same. What remains here are the binary-owned modules with no
+//! crate home yet:
+//!
+//! * [`cli`]: `admin create` decision logic (`PasswordReader`, `AdminError`,
+//!   `ensure_admin`, ...). The storage-facing seam (`AdminStore`) lives in
+//!   `bakasync-store`; the decision logic stays binary-owned, and the
+//!   `admin_cli` integration tests exercise it through `bakasync::cli::admin`.
+//! * [`web`]: the SPA router the binary merges last (`main.rs`).
+//! * [`error`]: the crate-wide error type.
+//!
+//! Dropping the lib target entirely is not possible: integration tests can
+//! only link the library crate, never the binary (`main.rs`), so the
+//! `admin_cli` tests need `bakasync::cli::admin` from here.
 
 // See `Cargo.toml [lints]`: test code may unwrap/expect freely (unit tests
 // run under `cfg(test)`), while production builds deny panicking helpers.
@@ -22,15 +30,8 @@
     )
 )]
 
-pub mod api;
-pub mod auth;
 pub mod cli;
-pub mod config;
 pub mod error;
-pub mod media;
-pub mod ratelimit;
-pub mod realtime;
-pub mod storage;
 pub mod web;
 
 #[cfg(test)]

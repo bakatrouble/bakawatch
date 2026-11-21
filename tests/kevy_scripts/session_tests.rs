@@ -2,11 +2,11 @@
 /// round-trip) and the room sweep script.
 #[tokio::test]
 async fn kevy_viewer_bind_and_room_sweep() {
-    use bakasync::media::local::viewer::{
+    use bakasync_media::local::viewer::{
         ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
         validate_viewer_capability,
     };
-    use bakasync::storage::valkey::keys;
+    use bakasync_store::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -66,7 +66,7 @@ async fn kevy_viewer_bind_and_room_sweep() {
 /// kevy runs both throttle scripts (read + increment-with-TTL).
 #[tokio::test]
 async fn kevy_login_throttle() {
-    use bakasync::ratelimit::throttle::{
+    use bakasync_api::ratelimit::throttle::{
         LOGIN_MAX_FAILS_PER_USER, check_login_throttle, login_throttle_keys, record_login_failure,
     };
 
@@ -107,8 +107,8 @@ async fn kevy_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
-    use bakasync::api::rest::admin_store::AdminBackend as _;
-    use bakasync::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore, user_sessions_key};
+    use bakasync_api::api::rest::admin_store::AdminBackend as _;
+    use bakasync_api::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore, user_sessions_key};
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -151,10 +151,10 @@ async fn kevy_session_delete_and_revoke() {
 /// kevy validation of the `remove_from_index` script.
 #[tokio::test]
 async fn kevy_take_room_previews_and_media() {
-    use bakasync::media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
-    use bakasync::realtime::delete_store::DeleteStore as _;
-    use bakasync::realtime::playlist_preview::{PreviewRecord, save_preview};
-    use bakasync::storage::valkey::keys;
+    use bakasync_media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
+    use bakasync_ws::realtime::delete_store::DeleteStore as _;
+    use bakasync_ws::realtime::playlist_preview::{PreviewRecord, save_preview};
+    use bakasync_store::valkey::keys;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;

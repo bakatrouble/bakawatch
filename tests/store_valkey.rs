@@ -13,7 +13,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync::storage::valkey::keys;
+use bakasync_store::valkey::keys;
 
 /// Exercises connect, ping, plain set/get/del, TTL set, and TTL refresh
 /// against a live Valkey.

@@ -25,15 +25,15 @@ use serde_json::Value;
 use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
-use bakasync::api::rest::admin::AdminState;
-use bakasync::api::rest::admin_rooms::list_rooms;
-use bakasync::api::rest::schema::admin::ListQuery;
-use bakasync::auth::accounts::PasswordStore;
-use bakasync::auth::accounts::{
+use bakasync_api::api::rest::admin::AdminState;
+use bakasync_api::api::rest::admin_rooms::list_rooms;
+use bakasync_api::api::rest::schema::admin::ListQuery;
+use bakasync_api::auth::accounts::PasswordStore;
+use bakasync_api::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
 };
-use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync::auth::sessions::{login_session, test_session};
+use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use bakasync_api::auth::sessions::{login_session, test_session};
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::{AccountRepo, AuditLog};
 use bakasync_ws::realtime::state::{OwnerKind, Participant, Role, create_room_state};
@@ -170,7 +170,7 @@ impl AccountRepo for FakeAdminBackend {
     }
 
     async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync::auth::accounts::find_account_by_name(&self.accounts, username).await
+        bakasync_api::auth::accounts::find_account_by_name(&self.accounts, username).await
     }
 
     async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {

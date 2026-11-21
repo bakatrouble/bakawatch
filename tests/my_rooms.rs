@@ -24,12 +24,12 @@ use serde_json::Value;
 use support::kevy_store::KevyStore;
 use tower_sessions::{MemoryStore, Session};
 
-use bakasync::api::rest::my_rooms::{MyRoomsState, list_my_rooms};
-use bakasync::auth::accounts::{
+use bakasync_api::api::rest::my_rooms::{MyRoomsState, list_my_rooms};
+use bakasync_api::auth::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
 };
-use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync::auth::sessions::{login_session, test_session};
+use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use bakasync_api::auth::sessions::{login_session, test_session};
 use bakasync_store::admin::AdminBackend;
 use bakasync_ws::realtime::state::{OwnerKind, Participant, PlaylistItem, Role, create_room_state};
 use serde_json::json;
@@ -175,7 +175,7 @@ impl bakasync_store::AccountRepo for FakeMyRoomsBackend {
     }
 
     async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync::auth::accounts::find_account_by_name(self, username).await
+        bakasync_api::auth::accounts::find_account_by_name(self, username).await
     }
 
     async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {

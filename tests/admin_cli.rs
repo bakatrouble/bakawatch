@@ -22,11 +22,11 @@ use std::process::{Command, Stdio};
 
 mod support;
 
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::auth::local::{hash_password, verify_password};
 use bakasync::cli::admin::{
     AUDIT_ACTOR_CLI, AdminError, AdminOutcome, AdminStore as _, audit_entry, ensure_admin,
 };
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::auth::local::{hash_password, verify_password};
 use support::kevy_store::KevyStore;
 
 /// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.
@@ -53,7 +53,7 @@ impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
 async fn seed(store: &KevyStore, username: &str, password_hash: &str, role: &str) -> String {
-    use bakasync::auth::accounts::{RegisterOutcome, register_account};
+    use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
     let uid = match register_account(store, username, password_hash)
         .await
         .unwrap()
@@ -265,7 +265,7 @@ fn admin_create_without_valkey_url_is_exit_1() {
 #[tokio::test]
 async fn live_valkey_admin_create_binary() {
     use bakasync::cli::admin::AdminStore as _;
-    use bakasync::storage::AuditLog as _;
+    use bakasync_store::AuditLog as _;
 
     let url = bakasync_store::test_helpers::valkey_test_url();
     let stamp = std::time::SystemTime::now()

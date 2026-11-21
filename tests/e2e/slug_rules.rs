@@ -36,7 +36,7 @@ async fn slug_rules_random_custom_and_second_claim() {
         .expect("anonymous random create must succeed");
     let random_room = created["roomId"].as_str().expect("room id").to_owned();
     assert!(
-        bakasync::realtime::slugs::is_valid_slug(&random_room),
+        bakasync_ws::realtime::slugs::is_valid_slug(&random_room),
         "random slug {random_room} must match the charset"
     );
 
@@ -65,7 +65,7 @@ async fn slug_rules_random_custom_and_second_claim() {
     assert_eq!(snapshot["payload"]["ownerId"], uid_a.as_str());
 
     // 4. The atomic claim for the same slug loses: `slug_taken`.
-    let err = bakasync::realtime::slugs::claim_custom_slug(&e2e.store, &slug, "{}")
+    let err = bakasync_ws::realtime::slugs::claim_custom_slug(&e2e.store, &slug, "{}")
         .await
         .expect_err("second claim must lose");
     assert_eq!(err.reason(), "slug_taken");

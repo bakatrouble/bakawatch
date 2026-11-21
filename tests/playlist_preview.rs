@@ -19,11 +19,11 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::Mutex;
 
-use bakasync::media::url_safety::AllowList;
-use bakasync::media::url_safety::dns::{DnsLookup, DnsLookupError};
-use bakasync::media::ytdlp::YtDlpError;
-use bakasync::realtime::playlist_preview::PreviewStore;
-use bakasync::realtime::playlist_preview::{
+use bakasync_media::url_safety::AllowList;
+use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::ytdlp::YtDlpError;
+use bakasync_ws::realtime::playlist_preview::PreviewStore;
+use bakasync_ws::realtime::playlist_preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,
@@ -151,7 +151,7 @@ async fn preview_round_trips_and_binds_caller_and_room() {
     save_preview(&store, &record).await.unwrap();
 
     // TTL is the §4 900 s, and the room index carries the preview id.
-    let key = bakasync::storage::valkey::keys::playlist_preview(&record.preview_id);
+    let key = bakasync_store::valkey::keys::playlist_preview(&record.preview_id);
     assert_eq!(store.ttls.lock().unwrap().get(&key), Some(&900));
     assert_eq!(
         store.rooms.lock().unwrap().get("room-1"),

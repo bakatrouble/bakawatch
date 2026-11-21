@@ -18,18 +18,18 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
-use bakasync::api::ws::{FanoutEvent, WsState};
+use bakasync_ws::ws::{FanoutEvent, WsState};
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn(state: WsState) -> SocketAddr {
-    let health = bakasync::api::rest::HealthState::fake(
+    let health = bakasync_api::api::rest::HealthState::fake(
         true,
         false,
-        bakasync::media::ytdlp::YtDlpMetrics::default(),
+        bakasync_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    let app = bakasync::api::rest::health::router(health).merge(bakasync::api::ws::router(state));
+    let app = bakasync_api::api::rest::health::router(health).merge(bakasync_ws::ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -250,7 +250,7 @@ async fn room_deleted_sends_message_and_closes() {
     // transport must deliver it, then close the member socket.
     state.fanout().publish(FanoutEvent::room(
         &room,
-        bakasync::realtime::dispatch::s2c::room_deleted_event(&room),
+        bakasync_ws::realtime::dispatch::s2c::room_deleted_event(&room),
     ));
 
     let mut saw_deleted = false;
@@ -280,19 +280,20 @@ async fn room_deleted_sends_message_and_closes() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_join_then_snapshot() {
-    use bakasync::api::ws::RoomBackend;
+    use bakasync_ws::ws::RoomBackend;
     use clap::Parser as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
     let url = bakasync_store::test_helpers::valkey_test_url();
-    let serve = bakasync::config::Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str()])
-        .expect("test config args")
-        .serve;
+    let serve =
+        bakasync_api::config::Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str()])
+            .expect("test config args")
+            .serve;
     let state = WsState::new()
         .with_backend(RoomBackend::live(store.clone()))
-        .with_serve_config(bakasync::api::ws::ws_config_from_serve(&serve));
+        .with_serve_config(bakasync_api::ws_config::ws_config_from_serve(&serve));
     let addr = spawn(state).await;
 
     let mut ws = connect(addr).await;
@@ -307,11 +308,11 @@ async fn live_valkey_join_then_snapshot() {
     let room_id = snapshot["roomId"].as_str().expect("room id").to_owned();
 
     store
-        .del(&bakasync::storage::valkey::keys::room_state(&room_id))
+        .del(&bakasync_store::valkey::keys::room_state(&room_id))
         .await
         .expect("cleanup state");
     store
-        .del(&bakasync::storage::valkey::keys::room_identity(&room_id))
+        .del(&bakasync_store::valkey::keys::room_identity(&room_id))
         .await
         .expect("cleanup identity");
 }

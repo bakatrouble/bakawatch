@@ -28,15 +28,17 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie
 
 mod support;
 
-use bakasync::api::rest::admin::{AdminState, router};
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::api::rest::auth::{AuthConfig, AuthState, ClientIp, login};
-use bakasync::api::rest::schema::auth::LoginRequest;
-use bakasync::auth::accounts::PasswordStore;
-use bakasync::auth::accounts::{AccountStore, RegisterOutcome, StoredAccount, register_account};
-use bakasync::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync::storage::{AccountRepo, AuditLog};
+use bakasync_api::api::rest::admin::{AdminState, router};
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::api::rest::auth::{AuthConfig, AuthState, ClientIp, login};
+use bakasync_api::api::rest::schema::auth::LoginRequest;
+use bakasync_api::auth::accounts::PasswordStore;
+use bakasync_api::auth::accounts::{
+    AccountStore, RegisterOutcome, StoredAccount, register_account,
+};
+use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync_store::{AccountRepo, AuditLog};
 use support::kevy_store::KevyStore;
 
 /// Fake admin backend: [`KevyStore`] rows, a recorded `audit:admin`
@@ -75,8 +77,8 @@ impl AccountStore for Backend {
 
     async fn claim_account(
         &self,
-        new: bakasync::auth::accounts::NewAccount<'_>,
-    ) -> Result<bakasync::auth::accounts::ClaimOutcome, Self::Error> {
+        new: bakasync_api::auth::accounts::NewAccount<'_>,
+    ) -> Result<bakasync_api::auth::accounts::ClaimOutcome, Self::Error> {
         self.accounts.claim_account(new).await
     }
 
@@ -148,7 +150,7 @@ impl AdminBackend for Backend {
         PasswordStore::forget_session(&self.accounts, uid, sid).await
     }
 
-    async fn list_room_states(&self) -> Result<Vec<bakasync::realtime::RoomState>, Self::Error> {
+    async fn list_room_states(&self) -> Result<Vec<bakasync_ws::realtime::RoomState>, Self::Error> {
         Ok(Vec::new())
     }
 

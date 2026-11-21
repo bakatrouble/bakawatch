@@ -27,13 +27,13 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 mod support;
 
-use bakasync::api::rest::account_routes::{PasswordState, router};
-use bakasync::api::rest::admin_store::AdminBackend;
-use bakasync::api::rest::auth::AuthConfig;
-use bakasync::auth::accounts::PasswordStore;
-use bakasync::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
-use bakasync::auth::local;
-use bakasync::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
+use bakasync_api::api::rest::account_routes::{PasswordState, router};
+use bakasync_api::api::rest::admin_store::AdminBackend;
+use bakasync_api::api::rest::auth::AuthConfig;
+use bakasync_api::auth::accounts::PasswordStore;
+use bakasync_api::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
+use bakasync_api::auth::local;
+use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use support::kevy_store::KevyStore;
 
 const OLD_PASSWORD: &str = "old-password-xyz";
@@ -326,8 +326,8 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
-    use bakasync::auth::sessions::{ValkeySessionStore, session_layer};
-    use bakasync::storage::AccountRepo as _;
+    use bakasync_api::auth::sessions::{ValkeySessionStore, session_layer};
+    use bakasync_store::AccountRepo as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await
@@ -352,7 +352,7 @@ async fn live_valkey_revoke_keeps_current_session() {
     PasswordStore::set_password_hash(&meta, &uid, "")
         .await
         .expect("clear hash");
-    let index_key = bakasync::auth::sessions::user_sessions_key(&uid);
+    let index_key = bakasync_api::auth::sessions::user_sessions_key(&uid);
 
     // Two sessions through the real store: save() also writes the index.
     let sessions_handle = ValkeySessionStore::new(store.clone());

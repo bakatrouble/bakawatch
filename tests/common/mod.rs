@@ -6,7 +6,7 @@
 //! carrying the pending `nonce`. `state` comes from the login redirect URL;
 //! the `nonce` is read out of the session backend (the test owns the
 //! [`MemoryStore`]). Discovery and token calls run through the no-proxy
-//! [`oidc_client`](bakasync::auth::oidc::oidc_client) against the
+//! [`oidc_client`](bakasync_api::auth::oidc::oidc_client) against the
 //! `http://127.0.0.1:0`-bound server.
 
 use std::collections::HashMap;
@@ -31,10 +31,10 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 #[path = "../support/kevy_store.rs"]
 mod kevy_store;
 
-use bakasync::api::rest::auth::{AuthConfig, AuthState, router as local_router};
-use bakasync::api::rest::oidc_routes::{OidcState, router as oidc_router};
-use bakasync::auth::oidc_flow::OidcConfig;
-use bakasync::auth::sessions::SESSION_COOKIE_NAME;
+use bakasync_api::api::rest::auth::{AuthConfig, AuthState, router as local_router};
+use bakasync_api::api::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_api::auth::oidc_flow::OidcConfig;
+use bakasync_api::auth::sessions::SESSION_COOKIE_NAME;
 pub use kevy_store::KevyStore;
 
 pub const CLIENT_ID: &str = "test-client";

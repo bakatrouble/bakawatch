@@ -18,12 +18,12 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
-use bakasync::api::rest::auth::{AuthState, router as auth_router};
-use bakasync::api::rest::rooms::{RoomsState, router as rooms_router};
-use bakasync::api::ws::{RoomBackend, WsState};
-use bakasync::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
-use bakasync::config::Cli;
-use bakasync::storage::valkey::{Store, keys};
+use bakasync_api::api::rest::auth::{AuthState, router as auth_router};
+use bakasync_api::api::rest::rooms::{RoomsState, router as rooms_router};
+use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
+use bakasync_api::config::Cli;
+use bakasync_store::valkey::{Store, keys};
+use bakasync_ws::ws::{RoomBackend, WsState};
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -87,13 +87,13 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
         .expect("test config args")
         .serve;
     let ws_state = WsState::new()
-        .with_serve_config(bakasync::api::ws::ws_config_from_serve(&serve))
+        .with_serve_config(bakasync_api::ws_config::ws_config_from_serve(&serve))
         .with_backend(RoomBackend::live(store.clone()));
     // Same as production (`run_serve`): the registry/deletion metadata
     // comes from SQL; without this, sockets resolve callers against the
     // (empty) Valkey fallback.
     ws_state.set_meta(meta.clone());
-    let app = bakasync::api::ws::router(ws_state.clone())
+    let app = bakasync_ws::ws::router(ws_state.clone())
         .merge(auth_router(AuthState::new(meta.clone(), (&serve).into())))
         .merge(rooms_router(
             RoomsState::new(store.clone(), meta.clone()).with_ws(ws_state),

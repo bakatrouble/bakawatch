@@ -22,17 +22,17 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use bakasync::media::ytdlp::heartbeat::HeartbeatGuard;
-use bakasync::media::ytdlp::lease::ResolveLease;
-use bakasync::media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
-use bakasync::media::ytdlp::neg_cache::{
+use bakasync_media::ytdlp::heartbeat::HeartbeatGuard;
+use bakasync_media::ytdlp::lease::ResolveLease;
+use bakasync_media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
+use bakasync_media::ytdlp::neg_cache::{
     GuardedExtractError, NegCacheBackend, fetch_with_neg_cache,
 };
-use bakasync::media::ytdlp::reclaim::{
+use bakasync_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
 };
-use bakasync::storage::valkey::keys;
+use bakasync_store::valkey::keys;
 use support::kevy_store::KevyStore;
 
 #[tokio::test]

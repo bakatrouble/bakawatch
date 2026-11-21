@@ -17,8 +17,8 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
-use bakasync::api::rest::HealthState;
-use bakasync::api::ws::{FanoutEvent, HeartbeatConfig, SocketConfig, WsState};
+use bakasync_api::api::rest::HealthState;
+use bakasync_ws::ws::{FanoutEvent, HeartbeatConfig, SocketConfig, WsState};
 
 fn fast_heartbeat() -> SocketConfig {
     SocketConfig {
@@ -34,10 +34,10 @@ async fn spawn(state: WsState) -> SocketAddr {
     let health = HealthState::fake(
         true,
         false,
-        bakasync::media::ytdlp::YtDlpMetrics::default(),
+        bakasync_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    let app = bakasync::api::rest::health::router(health).merge(bakasync::api::ws::router(state));
+    let app = bakasync_api::api::rest::health::router(health).merge(bakasync_ws::ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
