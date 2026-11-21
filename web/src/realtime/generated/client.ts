@@ -474,82 +474,6 @@ export type RoomDeleteMessage = { readonly type: "room:delete" } & {
   confirm?: (string | null);
 };
 
-export type RoomPasswordSetMessage = { readonly type: "room:password:set" } & {
-  /** Message name, fixed to `room:password:set`. */
-  type: "room:password:set";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** New join password; empty is rejected with `invalid_payload`. */
-  password: string;
-};
-
-export type RoomPasswordClearMessage = { readonly type: "room:password:clear" } & {
-  /** Message name, fixed to `room:password:clear`. */
-  type: "room:password:clear";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-};
-
-export type RoomDefaultRoleSetMessage = { readonly type: "room:default-role:set" } & {
-  /** Message name, fixed to `room:default-role:set`. */
-  type: "room:default-role:set";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
-  role: ("owner" | "moderator" | "guest");
-};
-
-export type RoomYoutubeIframeSetMessage = { readonly type: "room:youtube-iframe:set" } & {
-  /** Message name, fixed to `room:youtube-iframe:set`. */
-  type: "room:youtube-iframe:set";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** Pin the room on/off, or clear back to the server default when null. */
-  enabled?: (boolean | null);
-};
-
-export type RoomDisplayNameSetMessage = { readonly type: "room:display-name:set" } & {
-  /** Message name, fixed to `room:display-name:set`. */
-  type: "room:display-name:set";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** New display name; absent, null, or blank clears back to the slug. */
-  displayName?: (string | null);
-};
-
-export type RoomSlugSetMessage = { readonly type: "room:slug:set" } & {
-  /** Message name, fixed to `room:slug:set`. */
-  type: "room:slug:set";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** New custom slug for the room. */
-  slug: string;
-};
-
 export type ParticipantRoleUpdateMessage = { readonly type: "participant:role:update" } & {
   /** Message name, fixed to `participant:role:update`. */
   type: "participant:role:update";
@@ -946,7 +870,7 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | PlaylistImportMessage | RoomJoinMessage | RoomDeleteMessage | RoomPasswordSetMessage | RoomPasswordClearMessage | RoomDefaultRoleSetMessage | RoomYoutubeIframeSetMessage | RoomDisplayNameSetMessage | RoomSlugSetMessage | ParticipantRoleUpdateMessage;
+export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistAddUrlMessage | PlaylistAddLocalMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistReorderMessage | PlaylistRenameMessage | PlaylistRemoveMessage | PlaylistRetryMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | PlaylistImportMessage | RoomJoinMessage | RoomDeleteMessage | ParticipantRoleUpdateMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = RoomSnapshotMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];

@@ -70,18 +70,6 @@ channels:
         $ref: "#/components/messages/RoomJoin"
       RoomDelete:
         $ref: "#/components/messages/RoomDelete"
-      RoomPasswordSet:
-        $ref: "#/components/messages/RoomPasswordSet"
-      RoomPasswordClear:
-        $ref: "#/components/messages/RoomPasswordClear"
-      RoomDefaultRoleSet:
-        $ref: "#/components/messages/RoomDefaultRoleSet"
-      RoomYoutubeIframeSet:
-        $ref: "#/components/messages/RoomYoutubeIframeSet"
-      RoomDisplayNameSet:
-        $ref: "#/components/messages/RoomDisplayNameSet"
-      RoomSlugSet:
-        $ref: "#/components/messages/RoomSlugSet"
       ParticipantRoleUpdate:
         $ref: "#/components/messages/ParticipantRoleUpdate"
       RoomSnapshot:
@@ -405,66 +393,6 @@ operations:
     description: Owner or admin only; fans out room:deleted before the room goes away.
     tags:
     - name: room
-  send_room_password_set:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomPasswordSet"
-    summary: Set the room join password.
-    description: New joins must present it; joined viewers stay.
-    tags:
-    - name: room
-  send_room_password_clear:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomPasswordClear"
-    summary: Clear the room join password.
-    description: The room becomes open; joined viewers stay.
-    tags:
-    - name: room
-  send_room_default_role_set:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomDefaultRoleSet"
-    summary: Set the role newcomers join with.
-    description: Either guest or moderator.
-    tags:
-    - name: room
-  send_room_youtube_iframe_set:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomYoutubeIframeSet"
-    summary: Toggle YouTube-iframe playback for the room.
-    description: Switches the player between native and iframe embedding.
-    tags:
-    - name: room
-  send_room_display_name_set:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomDisplayNameSet"
-    summary: Set the room display name.
-    description: Shown in the room header and the owned-rooms list.
-    tags:
-    - name: room
-  send_room_slug_set:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomSlugSet"
-    summary: Rename the room slug.
-    description: Viewers on the old slug stop resolving once it moves.
-    tags:
-    - name: room
   send_participant_role_update:
     action: send
     channel:
@@ -749,10 +677,6 @@ components:
       name: room:control
       payload:
         $ref: "#/components/schemas/RoomControlMessage"
-    RoomDefaultRoleSet:
-      name: room:default-role:set
-      payload:
-        $ref: "#/components/schemas/RoomDefaultRoleSetMessage"
     RoomDelete:
       name: room:delete
       payload:
@@ -761,10 +685,6 @@ components:
       name: room:deleted
       payload:
         $ref: "#/components/schemas/RoomDeletedMessage"
-    RoomDisplayNameSet:
-      name: room:display-name:set
-      payload:
-        $ref: "#/components/schemas/RoomDisplayNameSetMessage"
     RoomError:
       name: room:error
       payload:
@@ -777,26 +697,10 @@ components:
       name: room:join:rejected
       payload:
         $ref: "#/components/schemas/RoomJoinRejectedMessage"
-    RoomPasswordClear:
-      name: room:password:clear
-      payload:
-        $ref: "#/components/schemas/RoomPasswordClearMessage"
-    RoomPasswordSet:
-      name: room:password:set
-      payload:
-        $ref: "#/components/schemas/RoomPasswordSetMessage"
-    RoomSlugSet:
-      name: room:slug:set
-      payload:
-        $ref: "#/components/schemas/RoomSlugSetMessage"
     RoomSnapshot:
       name: room:snapshot
       payload:
         $ref: "#/components/schemas/RoomSnapshotMessage"
-    RoomYoutubeIframeSet:
-      name: room:youtube-iframe:set
-      payload:
-        $ref: "#/components/schemas/RoomYoutubeIframeSetMessage"
     SeekPreview:
       name: seek:preview
       payload:
@@ -2352,40 +2256,6 @@ components:
       - $ref: "#/components/schemas/RoomPlaybackPayload"
         description: Playback-mutation shape.
       description: The two `room:control` payload shapes, told apart by their keys.
-    RoomDefaultRoleSetMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:default-role:set`.
-          const: room:default-role:set
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        role:
-          $ref: "#/components/schemas/Role"
-          description: Default role for newly joined users (`moderator` or `guest`).
-      required:
-      - type
-      - role
-      description: |-
-        Owner-only default-role set (§2.4).
-
-        `owner` is rejected as a default; success fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
     RoomDeleteMessage:
       type: object
       properties:
@@ -2454,41 +2324,6 @@ components:
       required:
       - roomId
       description: "`room:deleted` payload: the deleted room id."
-    RoomDisplayNameSetMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:display-name:set`.
-          const: room:display-name:set
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        displayName:
-          type:
-          - string
-          - "null"
-          description: New display name; absent, null, or blank clears back to the slug.
-      required:
-      - type
-      description: |-
-        Room display-name set (SYNC-150). Owner or moderator.
-
-        The trimmed `displayName` becomes the room's display name (header and My rooms); an absent, null, or blank value clears back to the slug. Names longer than 64 characters or containing control characters are rejected with `room:error` / `invalid_payload`. Success persists and fans out `room:snapshot` (which carries `displayName`, null when unset) plus `room:admission:changed`. The slug stays the room id, the URL, and the telemetry key; the name never reaches telemetry or logs.
     RoomErrorMessage:
       type: object
       properties:
@@ -2623,70 +2458,6 @@ components:
       required:
       - reason
       description: "`room:join:rejected` payload: the reject reason plus the room id (null when no room was resolved)."
-    RoomPasswordClearMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:password:clear`.
-          const: room:password:clear
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-      required:
-      - type
-      description: |-
-        Owner-only join-password clear (§2.4).
-
-        Success persists and fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
-    RoomPasswordSetMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:password:set`.
-          const: room:password:set
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        password:
-          type: string
-          description: New join password; empty is rejected with `invalid_payload`.
-      required:
-      - type
-      - password
-      description: |-
-        Owner-only join-password set (§2.4).
-
-        Success persists the hash and fans out `room:snapshot` plus `room:admission:changed` with the new `admissionVersion`.
     RoomPlaybackPayload:
       type: object
       properties:
@@ -2739,40 +2510,6 @@ components:
       - admissionVersion
       - defaultJoinRole
       description: "The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included."
-    RoomSlugSetMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:slug:set`.
-          const: room:slug:set
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        slug:
-          type: string
-          description: New custom slug for the room.
-      required:
-      - type
-      - slug
-      description: |-
-        Room slug upgrade (SYNC-161). Only the signed-in room owner.
-
-        The trimmed `slug` is validated with the custom-slug rules and must be free (case-insensitive); a taken slug nacks `room:error` / `slug_taken` with nothing changed, an invalid one `slug_invalid`. Anonymous owners and non-owners nack `unauthorized`. Success moves the room to the new slug, marks it permanent (the old slug stops resolving), and fans out `room:snapshot` (carrying the new `roomId`) plus `room:admission:changed`.
     RoomSnapshotMessage:
       type: object
       properties:
@@ -2902,41 +2639,6 @@ components:
       - playback
       - structuralRevision
       description: "`room:control` payload from the join and ticker emitters."
-    RoomYoutubeIframeSetMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:youtube-iframe:set`.
-          const: room:youtube-iframe:set
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
-        enabled:
-          type:
-          - boolean
-          - "null"
-          description: Pin the room on/off, or clear back to the server default when null.
-      required:
-      - type
-      description: |-
-        YouTube IFrame override set (SYNC-115). Owner, or a site admin in any room.
-
-        `true`/`false` pins the room to the IFrame player or the proxy/HLS path; `null` (or an absent field) clears back to the `YOUTUBE_IFRAME_DEFAULT` server setting. Success persists and fans out `room:snapshot` (which carries the effective value) plus `room:admission:changed`.
     SeekPreview:
       type: object
       properties:

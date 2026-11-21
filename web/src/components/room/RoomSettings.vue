@@ -79,35 +79,35 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
         { label: 'Server default', value: 'default' },
     ];
 
-    function onSetPassword(): void {
-        if (props.controller.setPassword(password.value)) {
+    async function onSetPassword(): Promise<void> {
+        if (await props.controller.setPassword(password.value)) {
             password.value = '';
         }
     }
 
-    function onSaveName(): void {
-        props.controller.setDisplayName(nameDraft.value);
+    async function onSaveName(): Promise<void> {
+        await props.controller.setDisplayName(nameDraft.value);
     }
 
-    function onSaveSlug(): void {
-        props.controller.setSlug(slugDraft.value);
+    async function onSaveSlug(): Promise<void> {
+        await props.controller.setSlug(slugDraft.value);
     }
 
-    function onClearPassword(): void {
-        props.controller.clearPassword();
+    async function onClearPassword(): Promise<void> {
+        await props.controller.clearPassword();
     }
 
-    function onRoleSelect(value: unknown): void {
+    async function onRoleSelect(value: unknown): Promise<void> {
         if (value === 'guest' || value === 'moderator') {
             roleDraft.value = value;
-            props.controller.setDefaultRole(value);
+            await props.controller.setDefaultRole(value);
         }
     }
 
-    function onYoutubeSelect(value: unknown): void {
+    async function onYoutubeSelect(value: unknown): Promise<void> {
         if (value === 'on' || value === 'off' || value === 'default') {
             youtubeDraft.value = value;
-            props.controller.setYoutubeIframe(
+            await props.controller.setYoutubeIframe(
                 value === 'on' ? true : value === 'off' ? false : null,
             );
         }

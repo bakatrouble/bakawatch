@@ -273,60 +273,6 @@ fn send_room_join() {}
 fn send_room_delete() {}
 
 /// @channel /api/ws
-/// Set the room join password.
-/// New joins must present it; joined viewers stay.
-/// @tag room
-/// @send RoomPasswordSet: $RoomPasswordSetMessage
-/// @openapi message RoomPasswordSet
-/// name: room:password:set
-fn send_room_password_set() {}
-
-/// @channel /api/ws
-/// Clear the room join password.
-/// The room becomes open; joined viewers stay.
-/// @tag room
-/// @send RoomPasswordClear: $RoomPasswordClearMessage
-/// @openapi message RoomPasswordClear
-/// name: room:password:clear
-fn send_room_password_clear() {}
-
-/// @channel /api/ws
-/// Set the role newcomers join with.
-/// Either guest or moderator.
-/// @tag room
-/// @send RoomDefaultRoleSet: $RoomDefaultRoleSetMessage
-/// @openapi message RoomDefaultRoleSet
-/// name: room:default-role:set
-fn send_room_default_role_set() {}
-
-/// @channel /api/ws
-/// Toggle YouTube-iframe playback for the room.
-/// Switches the player between native and iframe embedding.
-/// @tag room
-/// @send RoomYoutubeIframeSet: $RoomYoutubeIframeSetMessage
-/// @openapi message RoomYoutubeIframeSet
-/// name: room:youtube-iframe:set
-fn send_room_youtube_iframe_set() {}
-
-/// @channel /api/ws
-/// Set the room display name.
-/// Shown in the room header and the owned-rooms list.
-/// @tag room
-/// @send RoomDisplayNameSet: $RoomDisplayNameSetMessage
-/// @openapi message RoomDisplayNameSet
-/// name: room:display-name:set
-fn send_room_display_name_set() {}
-
-/// @channel /api/ws
-/// Rename the room slug.
-/// Viewers on the old slug stop resolving once it moves.
-/// @tag room
-/// @send RoomSlugSet: $RoomSlugSetMessage
-/// @openapi message RoomSlugSet
-/// name: room:slug:set
-fn send_room_slug_set() {}
-
-/// @channel /api/ws
 /// Change a participant's role.
 /// Owner to moderator/guest; fans out the new role.
 /// @tag room

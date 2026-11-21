@@ -47,20 +47,14 @@ pub enum HandlerId {
     Playback(PlaybackOp),
     /// A T12 playlist command (see [`crate::realtime::playlist_cmd`]).
     Playlist,
-    /// A room slug upgrade: `room:slug:set` (see [`crate::ws::slug_rename`]).
-    /// Owner-only like the security ops, but handled separately: the move
-    /// touches the registry and the socket membership, not just the state.
-    RoomSlugSet,
     /// A T24 playlist import (see [`crate::realtime::playlist_import`]).
     PlaylistImport,
-    /// A room-security op: `room:password:set`, `room:password:clear`,
-    /// `room:default-role:set`, `room:youtube-iframe:set`,
-    /// `room:display-name:set`, `participant:role:update` (see
-    /// [`crate::realtime::room_security`]). Passwords, the default role,
-    /// and participant roles stay owner-only (see
-    /// [`crate::realtime::gate`]); the display name admits moderators too
-    /// (SYNC-150). The transport applies the mutation,
-    /// persists, and fans out `room:snapshot` plus
+    /// A room-security op: `participant:role:update` (see
+    /// [`crate::realtime::room_security`]). Owner-only (see
+    /// [`crate::realtime::gate`]). Room settings (passwords, default role,
+    /// YouTube IFrame, display name, slug) moved to
+    /// `PATCH /api/rooms/{id}/settings`. The transport applies the
+    /// mutation, persists, and fans out `room:snapshot` plus
     /// `room:admission:changed`.
     RoomSecurity,
     /// `participant:update` presence heartbeat (see
@@ -105,21 +99,13 @@ pub enum RouteOutcome {
     /// socket only. Signaling is never gated (see [`crate::realtime::gate`]);
     /// the WS bucket above still applies.
     Signal,
-    /// Run a room-security op (`room:password:set`, `room:password:clear`,
-    /// `room:default-role:set`, `room:youtube-iframe:set`,
-    /// `room:display-name:set`, `participant:role:update`): the transport
-    /// loads the room, applies the mutation (nacking `invalid_payload` on bad
-    /// input, `target_not_in_room` for a non-participant role target, and
+    /// Run a `participant:role:update` op: the transport loads the room,
+    /// applies the role change (nacking `invalid_payload` on bad input,
+    /// `target_not_in_room` for a non-participant role target, and
     /// `cannot_change_owner` for the owner's own entry), persists, and fans
     /// out `room:snapshot` plus `room:admission:changed`. The payload is
     /// re-read from the inbound envelope.
     RoomSecurity,
-    /// Run a room slug upgrade (`room:slug:set`, SYNC-161): the transport
-    /// checks the signed-in owner, moves the room to the new slug, marks it
-    /// permanent, and fans out `room:snapshot` (with the new `roomId`) plus
-    /// `room:admission:changed`. Refusals nack `unauthorized`,
-    /// `slug_invalid`, `slug_taken`, or `room_not_found`.
-    RoomSlugSet,
     /// Run `participant:update`: patch the sender's presence fields,
     /// persist, and fan out `presence:batch` to the room.
     ParticipantUpdate,
@@ -165,17 +151,10 @@ impl Router {
             crate::ws::signal::SIGNAL_MESSAGE_TYPE.to_owned(),
             HandlerId::Signal,
         );
-        for msg_type in [
-            "room:password:set",
-            "room:password:clear",
-            "room:default-role:set",
-            "room:youtube-iframe:set",
-            "room:display-name:set",
-            "participant:role:update",
-        ] {
-            handlers.insert(msg_type.to_owned(), HandlerId::RoomSecurity);
-        }
-        handlers.insert("room:slug:set".to_owned(), HandlerId::RoomSlugSet);
+        handlers.insert(
+            "participant:role:update".to_owned(),
+            HandlerId::RoomSecurity,
+        );
         handlers.insert(
             "participant:update".to_owned(),
             HandlerId::ParticipantUpdate,
@@ -218,20 +197,6 @@ impl Router {
         session_kind: SessionKind,
         role: Role,
     ) -> RouteOutcome {
-        self.route_as(msg_type, key, session_kind, role, false)
-    }
-
-    /// [`Router::route`] with the account's site-admin status. A site admin
-    /// may send `room:youtube-iframe:set` in any room (room settings, not
-    /// membership rights); every other type still follows the room role.
-    pub fn route_as(
-        &self,
-        msg_type: &str,
-        key: Option<&RoomUser>,
-        session_kind: SessionKind,
-        role: Role,
-        site_admin: bool,
-    ) -> RouteOutcome {
         if let (Some(kind), Some(key)) = (rate_limit_kind_for(msg_type), key) {
             let check = self.limits.check(kind, key);
             if !check.allowed {
@@ -241,13 +206,11 @@ impl Router {
                 return RouteOutcome::Reply(vec![error_event(RATE_LIMITED_CODE, Some(retry_ms))]);
             }
         }
-        let admin_setting = site_admin && msg_type == "room:youtube-iframe:set";
-        if !admin_setting && !gate::authorize(session_kind, role, msg_type) {
+        if !gate::authorize(session_kind, role, msg_type) {
             return RouteOutcome::Reply(vec![error_event(UNAUTHORIZED_CODE, None)]);
         }
         match self.handler_for(msg_type) {
             Some(HandlerId::Join) => RouteOutcome::Join,
-            Some(HandlerId::RoomSlugSet) => RouteOutcome::RoomSlugSet,
             Some(HandlerId::Playback(op)) => RouteOutcome::Playback(op),
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,
             Some(HandlerId::PlaylistImport) => RouteOutcome::PlaylistImport,

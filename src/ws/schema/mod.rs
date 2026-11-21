@@ -97,11 +97,7 @@ pub use c2s_playlist_cmd::{PlaylistCommand, decode_playlist_command};
 pub use c2s_playlist_ingest::{
     PlaylistAddLocalMessage, PlaylistAddUrlMessage, PlaylistImportMessage, PlaylistPreviewMessage,
 };
-pub use c2s_room::{
-    ParticipantRoleUpdateMessage, RoomDefaultRoleSetMessage, RoomDeleteMessage,
-    RoomDisplayNameSetMessage, RoomJoinMessage, RoomPasswordClearMessage, RoomPasswordSetMessage,
-    RoomSlugSetMessage, RoomYoutubeIframeSetMessage,
-};
+pub use c2s_room::{ParticipantRoleUpdateMessage, RoomDeleteMessage, RoomJoinMessage};
 pub use c2s_signal::{LocalMediaSignalMessage, SignalBody};
 pub use s2c::{
     PresenceBatchBody, PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomControlPayload,

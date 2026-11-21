@@ -7,13 +7,16 @@
 //! nor admin is `403 forbidden`, unknown room is `404 room_not_found`, and
 //! success is `204` with no body. Admin deletions of someone else's room
 //! write to `audit:admin` (see [`crate::realtime::delete`]).
+//!
+//! Room settings live next door at `PATCH /api/rooms/{id}/settings` (see
+//! [`settings`]).
 
 use axum::{
     Json, Router,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::delete,
+    routing::{delete, patch},
 };
 use tower_sessions::Session;
 
@@ -27,6 +30,9 @@ use crate::rest::schema::rooms::DeleteRequest;
 use crate::storage::valkey::Store;
 use crate::storage::{AccountRepo, AuditLog, RoomRegistry};
 use crate::ws::{FanoutEvent, WsState};
+
+pub mod settings;
+pub(crate) mod settings_patch;
 
 /// Shared handler state: the room backend plus the account backend.
 #[derive(Debug, Clone)]
@@ -137,13 +143,24 @@ where
     }
 }
 
-/// Route for `DELETE /api/rooms/{id}`. Mounted under the session layer.
+/// Route for `DELETE /api/rooms/{id}` and `PATCH /api/rooms/{id}/settings`.
+/// Mounted under the session layer.
 pub fn router<S, A>(state: RoomsState<S, A>) -> Router
 where
-    S: DeleteStore + Clone + Send + Sync + 'static,
+    S: DeleteStore
+        + RoomRegistry
+        + crate::realtime::store::SaveRoomState
+        + Clone
+        + Send
+        + Sync
+        + 'static,
     A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
 {
     Router::new()
         .route("/api/rooms/{id}", delete(delete_room_handler::<S, A>))
+        .route(
+            "/api/rooms/{id}/settings",
+            patch(settings::patch_room_settings::<S, A>),
+        )
         .with_state(state)
 }

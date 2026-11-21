@@ -417,3 +417,14 @@ impl bakasync::storage::AuditLog for KevyStore {
             .collect())
     }
 }
+
+impl bakasync::realtime::store::SaveRoomState for KevyStore {
+    type Error = String;
+    async fn save_room_state(&self, state: &RoomState) -> Result<(), String> {
+        self.set(
+            &keys::room_state(&state.room_id),
+            &serde_json::to_string(state).map_err(|err| err.to_string())?,
+        );
+        Ok(())
+    }
+}

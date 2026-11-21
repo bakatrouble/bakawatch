@@ -107,7 +107,7 @@ fn guest_mutation_nacks_unauthorized() {
 fn owner_only_op_rejects_moderator_but_not_owner() {
     let router = Router::new();
     let RouteOutcome::Reply(denied) = router.route(
-        "room:password:set",
+        "participant:role:update",
         None,
         SessionKind::Room,
         Role::Moderator,
@@ -117,25 +117,8 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
     assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
     // Owner passes the gate and routes to the security handler.
     assert_eq!(
-        router.route("room:password:set", None, SessionKind::Room, Role::Owner),
-        RouteOutcome::RoomSecurity
-    );
-    assert_eq!(
-        router.route("room:password:clear", None, SessionKind::Room, Role::Owner),
-        RouteOutcome::RoomSecurity
-    );
-    assert_eq!(
         router.route(
-            "room:default-role:set",
-            None,
-            SessionKind::Room,
-            Role::Owner
-        ),
-        RouteOutcome::RoomSecurity
-    );
-    assert_eq!(
-        router.route(
-            "room:youtube-iframe:set",
+            "participant:role:update",
             None,
             SessionKind::Room,
             Role::Owner
@@ -145,92 +128,27 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
 }
 
 #[test]
-fn youtube_iframe_set_is_owner_only_security() {
+fn removed_room_setting_messages_route_to_invalid_payload() {
     let router = Router::new();
-    assert_eq!(
-        router.handler_for("room:youtube-iframe:set"),
-        Some(HandlerId::RoomSecurity)
-    );
-    // Guests and moderators never reach the handler.
-    for role in [Role::Guest, Role::Moderator] {
-        let RouteOutcome::Reply(denied) =
-            router.route("room:youtube-iframe:set", None, SessionKind::Room, role)
-        else {
-            panic!("{role:?} must not pass the security gate");
-        };
-        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    }
-    // Owners route to the security handler.
-    assert_eq!(
-        router.route(
-            "room:youtube-iframe:set",
-            None,
-            SessionKind::Room,
-            Role::Owner
-        ),
-        RouteOutcome::RoomSecurity
-    );
-}
-
-#[test]
-fn display_name_routes_to_security_for_owner_and_moderator() {
-    let router = Router::new();
-    assert_eq!(
-        router.handler_for("room:display-name:set"),
-        Some(HandlerId::RoomSecurity)
-    );
-    // Owners and moderators reach the handler on every session kind.
-    for session in [
-        SessionKind::Room,
-        SessionKind::Player,
-        SessionKind::Control,
-        SessionKind::Embed,
+    // The five WS room-setting messages (plus the slug upgrade) moved to
+    // `PATCH /api/rooms/{id}/settings`: the router has no handler for them,
+    // so even owners get `invalid_payload`.
+    for msg_type in [
+        "room:password:set",
+        "room:password:clear",
+        "room:default-role:set",
+        "room:youtube-iframe:set",
+        "room:display-name:set",
+        "room:slug:set",
     ] {
-        for role in [Role::Owner, Role::Moderator] {
-            assert_eq!(
-                router.route("room:display-name:set", None, session, role),
-                RouteOutcome::RoomSecurity,
-                "{session:?} {role:?}"
-            );
-        }
-        // Guests never reach the handler.
-        let RouteOutcome::Reply(denied) =
-            router.route("room:display-name:set", None, session, Role::Guest)
+        assert_eq!(router.handler_for(msg_type), None, "{msg_type}");
+        let RouteOutcome::Reply(events) =
+            router.route(msg_type, None, SessionKind::Room, Role::Owner)
         else {
-            panic!("{session:?} guest must nack, not dispatch");
+            panic!("{msg_type} must nack, not dispatch");
         };
-        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    }
-}
-
-#[test]
-fn slug_set_routes_to_slug_handler_for_owner_only() {
-    let router = Router::new();
-    assert_eq!(
-        router.handler_for("room:slug:set"),
-        Some(HandlerId::RoomSlugSet)
-    );
-    // Guests and moderators never reach the handler (the handler itself
-    // additionally requires a session-account caller).
-    for role in [Role::Guest, Role::Moderator] {
-        let RouteOutcome::Reply(denied) =
-            router.route("room:slug:set", None, SessionKind::Room, role)
-        else {
-            panic!("{role:?} must not pass the security gate");
-        };
-        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    }
-    // Owners route to the slug handler on every session kind.
-    for session in [
-        SessionKind::Room,
-        SessionKind::Player,
-        SessionKind::Control,
-        SessionKind::Embed,
-    ] {
-        assert_eq!(
-            router.route("room:slug:set", None, session, Role::Owner),
-            RouteOutcome::RoomSlugSet
-        );
+        assert_eq!(events[0]["type"], "room:error");
+        assert_eq!(events[0]["payload"]["code"], "invalid_payload");
     }
 }
 

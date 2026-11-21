@@ -5,6 +5,21 @@ export type ClientOptions = {
 };
 
 /**
+ * `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+ *
+ * Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+ */
+export type ActionLogSnapshotEntry = {
+    at: number;
+    roomId: string;
+    actorUserId?: string | null;
+    actorUsername?: string | null;
+    action: string;
+    payload?: unknown;
+    error?: string | null;
+};
+
+/**
  * One row of `GET /api/admin/rooms`: the room record projected to the list shape.
  */
 export type AdminRoomRow = {
@@ -188,6 +203,11 @@ export type LoginRequest = {
 };
 
 /**
+ * Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`.
+ */
+export type LoopMode = 'off' | 'once' | 'always';
+
+/**
  * `GET /api/me` response body.
  */
 export type MeResponse = {
@@ -320,6 +340,19 @@ export type OwnedRoomsProblem = {
 };
 
 /**
+ * One entry in the room's `participants` map (keyed by user id).
+ */
+export type Participant = PresenceFields & {
+    role: Role;
+    username?: string | null;
+    avatarStyle?: string | null;
+    /**
+     * Join time in unix millis; decides prune succession order (§2.4).
+     */
+    connectedAt: number;
+};
+
+/**
  * `POST /api/account/password` request body (camelCase, §2.10).
  */
 export type PasswordRequest = {
@@ -348,9 +381,53 @@ export type PatchUser = {
 };
 
 /**
+ * Playback anchor block of the room state.
+ */
+export type Playback = {
+    paused: boolean;
+    playbackRate: number;
+    timelineAnchorMs: number;
+    serverNowMs: number;
+    videoLoop: LoopMode;
+    playlistLoop: LoopMode;
+    /**
+     * Live seek-bar probe; `None` while nobody previews (SYNC-95).
+     */
+    seekPreview?: SeekPreview | null;
+};
+
+/**
  * How the source is expected to play.
  */
 export type PlaybackMode = 'direct' | 'relay';
+
+/**
+ * One playlist entry. Core fields from §2.4; anything future milestones add rides along in `extra`.
+ */
+export type PlaylistItem = {
+    id: string;
+    name?: string;
+    sourceKind?: string;
+    playbackMode?: string;
+    sourceUrl?: string;
+    playableUrl?: string;
+    ingestStatus?: string;
+    [key: string]: unknown;
+};
+
+/**
+ * Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged.
+ */
+export type PresenceFields = {
+    paused?: boolean;
+    loading?: boolean;
+    error?: string | null;
+    currentTimeMs?: number;
+    updatedAt?: number;
+    preferences?: {
+        [key: string]: ViewerMediaPreference;
+    };
+};
 
 /**
  * Every error response body, except the owned-rooms `400` (see [`OwnedRoomsProblem`]). `detail` and `rooms` are omitted when absent.
@@ -401,6 +478,144 @@ export type RegisterRequest = {
      * At least [`effective_password_min`](crate::auth::local::effective_password_min).
      */
     password: string;
+};
+
+/**
+ * Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only.
+ */
+export type Role = 'owner' | 'moderator' | 'guest';
+
+/**
+ * The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included.
+ */
+export type RoomSecurityPublic = {
+    joinPasswordEnabled: boolean;
+    joinPasswordUpdatedAt?: number | null;
+    admissionVersion: number;
+    defaultJoinRole: Role;
+};
+
+/**
+ * `PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept pair; logged-in callers only send the fields they change.
+ */
+export type RoomSettingsPatch = {
+    /**
+     * Join password: string sets it (empty is rejected), null clears it.
+     */
+    joinPassword?: string | null;
+    /**
+     * Default role for newly joined users (`moderator` or `guest`).
+     */
+    defaultRole?: Role | null;
+    /**
+     * YouTube IFrame override: boolean pins the room, null clears back to the server default.
+     */
+    youtubeIframe?: boolean | null;
+    /**
+     * Display name: string sets it (blank clears to the slug), null clears to the slug.
+     */
+    displayName?: string | null;
+    /**
+     * New custom slug for the room (signed-in owner only).
+     */
+    slug?: string | null;
+    /**
+     * Anonymous owner id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous owner secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
+ * `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
+ *
+ * Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+ */
+export type RoomSnapshotPayload = {
+    /**
+     * Room the snapshot belongs to.
+     */
+    roomId: string;
+    /**
+     * Persisted owner id.
+     */
+    ownerId: string;
+    /**
+     * Display name, null when unset (falls back to the slug).
+     */
+    displayName?: string | null;
+    /**
+     * Playlist items in order.
+     */
+    playlist: Array<PlaylistItem>;
+    /**
+     * Index of the current playlist item.
+     */
+    currentIndex: number;
+    /**
+     * Playback anchor block of the room state.
+     */
+    playback: Playback;
+    /**
+     * Participants keyed by user id.
+     */
+    participants: {
+        [key: string]: Participant;
+    };
+    /**
+     * Action log, newest first.
+     */
+    actionLog: Array<ActionLogSnapshotEntry>;
+    /**
+     * Public security view (never hash/salt).
+     */
+    roomSecurity: RoomSecurityPublic;
+    /**
+     * Effective YouTube IFrame value (room override over server default).
+     */
+    youtubeIframe: boolean;
+    /**
+     * Per-room override, null when unset.
+     */
+    youtubeIframeOverride?: boolean | null;
+    /**
+     * Custom-slug rooms are permanent; random-slug rooms are swept.
+     */
+    permanent: boolean;
+    /**
+     * Server clock (ms) of the room's last update.
+     */
+    updatedAt: number;
+    /**
+     * Room generation.
+     */
+    generation: number;
+    /**
+     * Structure revision that moved.
+     */
+    structuralRevision: number;
+};
+
+/**
+ * Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release.
+ */
+export type SeekPreview = {
+    userId: string;
+    targetMs: number;
+    active: boolean;
+    updatedAt: number;
+};
+
+/**
+ * One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly).
+ */
+export type ViewerMediaPreference = {
+    streamId?: string | null;
+    textTrackId?: string | null;
+    updatedAt?: number;
 };
 
 export type ProxyHandlerGetApiMediaProxyTokenData = {
@@ -1494,3 +1709,52 @@ export type DeleteRoomHandlerResponses = {
 };
 
 export type DeleteRoomHandlerResponse = DeleteRoomHandlerResponses[keyof DeleteRoomHandlerResponses];
+
+export type PatchRoomSettingsData = {
+    /**
+     * Settings to change; absent fields stay unchanged
+     */
+    body: RoomSettingsPatch;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/settings';
+};
+
+export type PatchRoomSettingsErrors = {
+    /**
+     * Bad JSON shape or field value
+     */
+    400: ProblemBody;
+    /**
+     * Missing identity, or a field needs a role the caller lacks
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room
+     */
+    404: ProblemBody;
+    /**
+     * Slug already taken
+     */
+    409: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type PatchRoomSettingsError = PatchRoomSettingsErrors[keyof PatchRoomSettingsErrors];
+
+export type PatchRoomSettingsResponses = {
+    /**
+     * Updated room state; the new roomId after a rename
+     */
+    200: RoomSnapshotPayload;
+};
+
+export type PatchRoomSettingsResponse = PatchRoomSettingsResponses[keyof PatchRoomSettingsResponses];

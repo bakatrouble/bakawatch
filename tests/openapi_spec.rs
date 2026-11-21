@@ -81,6 +81,7 @@ const EXPECTED_PATHS: &[&str] = &[
     "/api/me",
     "/api/me/rooms",
     "/api/rooms/{id}",
+    "/api/rooms/{id}/settings",
     "/api/admin/users",
     "/api/admin/users/{uid}",
     "/api/admin/rooms",
@@ -129,12 +130,26 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "ProblemBody",
     "OwnedRoomsProblem",
     "CurrentItem",
+    "RoomSettingsPatch",
+    "RoomSnapshotPayload",
+    "ActionLogSnapshotEntry",
+    "LoopMode",
+    "Participant",
+    "Playback",
+    "PlaylistItem",
+    "PresenceFields",
+    "Role",
+    "RoomSecurityPublic",
+    "SeekPreview",
+    "ViewerMediaPreference",
 ];
 
 /// WS message types that must never leak into the HTTP document (the
 /// AsyncAPI annotations live in the same crate; scoping keeps them out).
+/// `Playback` is the one exception: it is a shared domain type embedded in
+/// the `room:snapshot` payload, which `PATCH /api/rooms/{id}/settings`
+/// returns as its 200 body — so the HTTP document references it too.
 const WS_ONLY_SCHEMAS: &[&str] = &[
-    "Playback",
     "RoomControlMessage",
     "RoomControlPayload",
     "PresenceEntry",

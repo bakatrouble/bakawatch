@@ -77,6 +77,6 @@ pub use state::{
     now_ms, remove_participant,
 };
 pub use store::{
-    CasOutcome, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, RoomStoreError,
+    CasOutcome, ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, RoomStoreError, SaveRoomState,
     StoreOwnerKindResolver, room_state_update, room_state_update_with,
 };

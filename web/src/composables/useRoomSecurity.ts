@@ -1,9 +1,17 @@
 // Owner room security (PLAN §2.4): join password set/clear, default join
 // role, and the public roomSecurity state. The room page owns one instance
 // (subscriptions register on the W03 client there, like usePlaylist) and
-// passes it to RoomSettings. Admission changes merge into the local state;
-// server rejections surface inline and through the page's room:error line.
+// passes it to RoomSettings. Settings go through
+// PATCH /api/rooms/{id}/settings; admission changes merge into the local
+// state; server rejections surface inline and through the page's
+// room:error line.
 import { onUnmounted, ref } from 'vue';
+import {
+    type AnonymousRoomPair,
+    patchRoomSettings,
+    type RoomSnapshotPayload,
+} from '../api/http/rooms';
+import { ApiError } from '../api/types';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import { parseRoomErrorText, unwrapPayload } from './usePlaylist';
 
@@ -55,22 +63,33 @@ export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity>
     return partial;
 }
 
-export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
+export interface RoomSecurityOptions {
+    getRoomId: () => string;
+    // Anonymous browser-kept pair, sent only when there is no session.
+    getAnonymousPair?: () => AnonymousRoomPair | null;
+    // Called with the new room id after a slug rename succeeds.
+    onRoomRenamed?: (nextId: string) => void;
+}
+
+export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions | (() => string)) {
+    const resolved: RoomSecurityOptions =
+        typeof options === 'function' ? { getRoomId: options } : options;
     const security = ref<RoomSecurity>({ ...defaultRoomSecurity });
     const settingsError = ref('');
     const settingsPending = ref(false);
     // SYNC-115: effective IFrame value + raw override from room:snapshot.
     const youtubeIframe = ref(false);
     const youtubeIframeOverride = ref<YoutubeIframeOverride>(null);
-    // SYNC-150: room display name from room:snapshot (null means the slug
-    // shows). The slug stays the room id; the name never leaves this tab.
+    // SYNC-150: room display name from room:snapshot (null when unset). The
+    // slug stays the room id; the name never leaves this tab.
     const displayName = ref<string | null>(null);
     // SYNC-161: current room slug from room:snapshot (the rename target moves
     // here, so the page can navigate after an upgrade).
     const slug = ref<string | null>(null);
 
-    function send(type: string, fields: Record<string, unknown>): boolean {
-        return socket.send({ type, roomId: getRoomId(), ...fields });
+    function markPending(): void {
+        settingsError.value = '';
+        settingsPending.value = true;
     }
 
     function mergeSecurity(message: WireMessage): void {
@@ -111,8 +130,8 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
         settingsError.value = '';
     }
 
-    // Attribute a room:error to the in-flight password/role send, if any.
-    // Unrelated errors still reach the room page's own subscription.
+    // Attribute a room:error to the in-flight PATCH, if any. Unrelated
+    // errors still reach the room page's own subscription.
     function onRoomError(message: WireMessage): void {
         if (!settingsPending.value) {
             return;
@@ -133,97 +152,105 @@ export function useRoomSecurity(socket: RoomSocket, getRoomId: () => string) {
 
     onUnmounted(dispose);
 
-    function markPending(): void {
-        settingsError.value = '';
-        settingsPending.value = true;
+    // Merge the PATCH answer the same way snapshot fan-out merges: the
+    // server fans out the same payload right after persisting, so this is
+    // idempotent with the socket update that follows.
+    function mergePatchResponse(response: RoomSnapshotPayload): void {
+        mergeSecurity({
+            type: 'room:snapshot',
+            roomId: response.roomId,
+            payload: response,
+        } as unknown as WireMessage);
     }
 
-    function markOffline(): void {
+    // PATCH /api/rooms/{id}/settings (PLAN §2.4): absent fields stay, null
+    // clears the tri-state ones. Returns false without sending when the
+    // call is offline-busy; rejections land in settingsError.
+    async function sendPatch(fields: {
+        joinPassword?: string | null;
+        defaultRole?: DefaultJoinRole | null;
+        youtubeIframe?: YoutubeIframeOverride;
+        displayName?: string | null;
+        slug?: string;
+    }): Promise<boolean> {
+        if (settingsPending.value) {
+            return false;
+        }
+        const roomId = resolved.getRoomId();
+        if (roomId === '') {
+            return false;
+        }
+        markPending();
+        let response: RoomSnapshotPayload;
+        try {
+            response = await patchRoomSettings(
+                roomId,
+                fields,
+                resolved.getAnonymousPair?.() ?? null,
+            );
+        } catch (error) {
+            settingsPending.value = false;
+            settingsError.value =
+                error instanceof ApiError ? error.message : 'Could not reach the server.';
+            return false;
+        }
+        mergePatchResponse(response);
         settingsPending.value = false;
-        settingsError.value = 'Not connected.';
+        settingsError.value = '';
+        if (typeof fields.slug === 'string' && response.roomId !== roomId) {
+            resolved.onRoomRenamed?.(response.roomId);
+        }
+        return true;
     }
 
-    // room:password:set {password} (PLAN §2.3).
-    function setPassword(password: string): boolean {
+    // joinPassword set (PLAN §2.3): null clears, a string sets.
+    async function setPassword(password: string): Promise<boolean> {
         if (password === '') {
             return false;
         }
-        markPending();
-        if (!send('room:password:set', { password })) {
-            markOffline();
-            return false;
-        }
-        return true;
+        return sendPatch({ joinPassword: password });
     }
 
-    // room:password:clear {} (PLAN §2.3).
-    function clearPassword(): boolean {
-        markPending();
-        if (!send('room:password:clear', {})) {
-            markOffline();
-            return false;
-        }
-        return true;
+    // joinPassword clear: null clears the gate.
+    async function clearPassword(): Promise<boolean> {
+        return sendPatch({ joinPassword: null });
     }
 
-    // room:default-role:set {role} (PLAN §2.3): guest or moderator only.
-    function setDefaultRole(role: DefaultJoinRole): boolean {
+    // defaultRole set (PLAN §2.3): guest or moderator only.
+    async function setDefaultRole(role: DefaultJoinRole): Promise<boolean> {
         if (role === security.value.defaultJoinRole) {
             return false;
         }
-        markPending();
-        if (!send('room:default-role:set', { role })) {
-            markOffline();
-            return false;
-        }
-        return true;
+        return sendPatch({ defaultRole: role });
     }
 
-    // room:youtube-iframe:set {enabled} (SYNC-115): true/false pins the
-    // room, null clears back to the server default. Null must ride as an
-    // explicit field (not an omitted one) so the server clears the override.
-    function setYoutubeIframe(enabled: YoutubeIframeOverride): boolean {
+    // youtubeIframe set (SYNC-115): true/false pins the room, null clears
+    // back to the server default.
+    async function setYoutubeIframe(enabled: YoutubeIframeOverride): Promise<boolean> {
         if (enabled === youtubeIframeOverride.value) {
             return false;
         }
-        markPending();
-        if (!send('room:youtube-iframe:set', { enabled })) {
-            markOffline();
-            return false;
-        }
-        return true;
+        return sendPatch({ youtubeIframe: enabled });
     }
 
-    // room:display-name:set {displayName} (SYNC-150): owner or moderator.
-    // The trimmed value goes on the wire; a blank name clears back to the
-    // slug. Null must ride as an explicit field (not an omitted one) so the
-    // server clears the name — like the YouTube override above.
-    function setDisplayName(name: string): boolean {
+    // displayName set (SYNC-150): owner or moderator. The trimmed value goes
+    // on the wire; a blank name clears back to the slug.
+    async function setDisplayName(name: string): Promise<boolean> {
         const trimmed = name.trim();
         if (trimmed === displayName.value) {
             return false;
         }
-        markPending();
-        if (!send('room:display-name:set', { displayName: trimmed === '' ? null : trimmed })) {
-            markOffline();
-            return false;
-        }
-        return true;
+        return sendPatch({ displayName: trimmed === '' ? null : trimmed });
     }
 
-    // room:slug:set {slug} (SYNC-161): signed-in owner only. Moves the room
-    // to the new slug and makes it permanent; the old slug stops resolving.
-    function setSlug(next: string): boolean {
+    // slug set (SYNC-161): signed-in owner only. Moves the room to the new
+    // slug and makes it permanent; the page navigates to the new id.
+    async function setSlug(next: string): Promise<boolean> {
         const trimmed = next.trim();
         if (trimmed === '' || trimmed === slug.value) {
             return false;
         }
-        markPending();
-        if (!send('room:slug:set', { slug: trimmed })) {
-            markOffline();
-            return false;
-        }
-        return true;
+        return sendPatch({ slug: trimmed });
     }
 
     return {

@@ -2,10 +2,16 @@
 // generated SDK.
 
 import { logApiFailure } from '../../telemetry/events';
-import { deleteRoomHandler as deleteRoomHandlerSdk } from '../generated';
+import type { RoomSettingsPatch, RoomSnapshotPayload } from '../generated';
+import {
+    deleteRoomHandler as deleteRoomHandlerSdk,
+    patchRoomSettings as patchRoomSettingsSdk,
+} from '../generated';
 import { ApiError } from '../types';
 import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { API_BASE, networkError } from './shared';
+
+export type { RoomSettingsPatch, RoomSnapshotPayload };
 
 // GET /api/me/rooms row: every room the logged-in account owns, newest
 // first, at most 200.
@@ -142,4 +148,62 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
         throw new ApiError('not-found', 'Room not found.');
     }
     throw new ApiError('delete-failed', problemText(problem, `Delete failed (HTTP ${status}).`));
+}
+
+// PATCH /api/rooms/{id}/settings: every field is optional; absent means
+// unchanged. Tri-state fields clear on explicit null (joinPassword,
+// youtubeIframe, displayName). Logged-in callers authenticate with the
+// session cookie; anonymous owners pass their browser-kept userId +
+// userSecret pair, which the server ignores when a session is present.
+// Success resolves with the updated snapshot payload (the new roomId after
+// a rename); failures throw ApiError with a stable code.
+export interface AnonymousRoomPair {
+    userId: string;
+    userSecret: string;
+}
+
+export async function patchRoomSettings(
+    id: string,
+    patch: RoomSettingsPatch,
+    anonymous?: AnonymousRoomPair | null,
+): Promise<RoomSnapshotPayload> {
+    const startedAt = Date.now();
+    const body: RoomSettingsPatch = { ...patch };
+    if (anonymous) {
+        body.userId = anonymous.userId;
+        body.userSecret = anonymous.userSecret;
+    }
+    const result = await patchRoomSettingsSdk({ path: { id }, body });
+    if (result.error === undefined && result.data !== undefined) {
+        return result.data;
+    }
+    if (result.response === undefined) {
+        logApiFailure('PATCH', '/api/rooms/{id}/settings', 0, Date.now() - startedAt);
+        throw networkError();
+    }
+    const status = result.response.status;
+    logApiFailure('PATCH', '/api/rooms/{id}/settings', status, Date.now() - startedAt);
+    const problem = problemFrom(result.response, result.error);
+    if (problem.type === PROBLEM_TYPE.slugTaken) {
+        throw new ApiError('slug-taken', 'That slug is already taken.');
+    }
+    if (problem.type === PROBLEM_TYPE.slugInvalid) {
+        throw new ApiError(
+            'slug-invalid',
+            'That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.',
+        );
+    }
+    if (status === 404) {
+        throw new ApiError('not-found', 'Room not found.');
+    }
+    if (status === 403) {
+        throw new ApiError('not-allowed', 'You are not allowed to change these settings.');
+    }
+    if (status === 400) {
+        throw new ApiError('invalid-payload', problemText(problem, 'Invalid settings value.'));
+    }
+    throw new ApiError(
+        'settings-failed',
+        problemText(problem, `Settings failed (HTTP ${status}).`),
+    );
 }

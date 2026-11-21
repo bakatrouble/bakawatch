@@ -22,11 +22,8 @@ pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 pub enum OpClass {
     /// Playback, playlist, presence, local-media, import/preview.
     Mutate,
-    /// Passwords, default role, participant roles, WS-path room deletion.
+    /// Participant roles and WS-path room deletion.
     ManageSecurity,
-    /// Room settings owners share with moderators: the display name
-    /// (`room:display-name:set`, SYNC-150). Guests may never send these.
-    RoomSettings,
 }
 
 /// Classify a C2S message type (§2.3). Returns `None` for `room:join` and for
@@ -40,20 +37,11 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
     match msg_type {
         // Owner-only security ops (§2.4). `room:delete` over WS is
         // owner-only too: the admin path is `DELETE /api/rooms/{id}` (§2.10),
-        // so a moderator must never delete through the socket. SYNC-115 adds
-        // `room:youtube-iframe:set` to the same owner-only class; SYNC-161
-        // adds `room:slug:set` (the handler additionally requires a
-        // signed-in account owner — anonymous owners nack `unauthorized`).
-        "room:password:set"
-        | "room:password:clear"
-        | "room:default-role:set"
-        | "room:youtube-iframe:set"
-        | "room:slug:set"
-        | "participant:role:update"
-        | "room:delete" => Some(OpClass::ManageSecurity),
-        // SYNC-150: the display name is a room setting, but moderators
-        // share it (it never touches admission or secrets).
-        "room:display-name:set" => Some(OpClass::RoomSettings),
+        // so a moderator must never delete through the socket. Room settings
+        // (passwords, default role, YouTube IFrame, display name, slug) moved
+        // to `PATCH /api/rooms/{id}/settings` (§2.4); the old WS message
+        // types are unknown here and nack with `invalid_payload`.
+        "participant:role:update" | "room:delete" => Some(OpClass::ManageSecurity),
         // Playback state.
         "playback:play"
         | "playback:pause"
@@ -143,7 +131,7 @@ pub fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool {
 pub fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool {
     match op_class_for(msg_type) {
         None => true,
-        Some(OpClass::Mutate | OpClass::RoomSettings) => can_mutate(session_kind, role),
+        Some(OpClass::Mutate) => can_mutate(session_kind, role),
         Some(OpClass::ManageSecurity) => can_manage_security(session_kind, role),
     }
 }
@@ -195,30 +183,26 @@ mod tests {
 
     #[test]
     fn owner_only_ops_reject_moderator() {
+        let op = "participant:role:update";
+        assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
+        assert!(!authorize(SessionKind::Room, Role::Moderator, op));
+        assert!(authorize(SessionKind::Room, Role::Owner, op));
+    }
+
+    #[test]
+    fn removed_room_setting_messages_are_unknown() {
+        // The five WS room-setting messages (plus the slug upgrade) moved to
+        // `PATCH /api/rooms/{id}/settings`; the gate no longer knows them,
+        // so they are never authorized here and nack downstream.
         for op in [
             "room:password:set",
             "room:password:clear",
             "room:default-role:set",
             "room:youtube-iframe:set",
+            "room:display-name:set",
             "room:slug:set",
-            "participant:role:update",
         ] {
-            assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
-            assert!(!authorize(SessionKind::Room, Role::Moderator, op));
-            assert!(authorize(SessionKind::Room, Role::Owner, op));
-        }
-    }
-
-    #[test]
-    fn display_name_setting_allows_owner_and_moderator_but_not_guest() {
-        assert_eq!(
-            op_class_for("room:display-name:set"),
-            Some(OpClass::RoomSettings)
-        );
-        for session in SESSIONS {
-            assert!(authorize(session, Role::Owner, "room:display-name:set"));
-            assert!(authorize(session, Role::Moderator, "room:display-name:set"));
-            assert!(!authorize(session, Role::Guest, "room:display-name:set"));
+            assert_eq!(op_class_for(op), None, "{op}");
         }
     }
 
@@ -341,22 +325,21 @@ mod tests {
         for msg in mutate {
             assert_eq!(op_class_for(msg), Some(OpClass::Mutate), "{msg}");
         }
-        let security = [
+        let security = ["participant:role:update", "room:delete"];
+        for msg in security {
+            assert_eq!(op_class_for(msg), Some(OpClass::ManageSecurity), "{msg}");
+        }
+        // The room settings moved to `PATCH /api/rooms/{id}/settings`: the
+        // old WS types classify as nothing here.
+        for msg in [
             "room:password:set",
             "room:password:clear",
             "room:default-role:set",
             "room:youtube-iframe:set",
+            "room:display-name:set",
             "room:slug:set",
-            "participant:role:update",
-            "room:delete",
-        ];
-        for msg in security {
-            assert_eq!(op_class_for(msg), Some(OpClass::ManageSecurity), "{msg}");
+        ] {
+            assert_eq!(op_class_for(msg), None, "{msg}");
         }
-        // SYNC-150: the display name is the one room setting moderators share.
-        assert_eq!(
-            op_class_for("room:display-name:set"),
-            Some(OpClass::RoomSettings)
-        );
     }
 }

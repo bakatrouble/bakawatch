@@ -80,6 +80,27 @@ pub enum RoomStoreError {
     Json(#[from] serde_json::Error),
 }
 
+/// Store seam for `PATCH /api/rooms/{id}/settings`: persist one mutated
+/// room record. Implemented for [`Store`]; tests use the in-process test
+/// backend.
+pub trait SaveRoomState: Sync {
+    /// Backend error; any error fails the request (never silent).
+    type Error: std::fmt::Debug + Send;
+    /// Persist the whole room state JSON with one `SET` (atomic, no TTL).
+    fn save_room_state(
+        &self,
+        state: &RoomState,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+}
+
+impl SaveRoomState for Store {
+    type Error = RoomStoreError;
+
+    async fn save_room_state(&self, state: &RoomState) -> Result<(), Self::Error> {
+        self.put_room_state(state).await
+    }
+}
+
 impl Store {
     /// Load the persisted room state, or `None` when the room is unknown.
     /// A present-but-corrupt record surfaces [`RoomStoreError::Json`].

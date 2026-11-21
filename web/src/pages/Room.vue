@@ -45,7 +45,28 @@
     const socket = new RoomSocket();
     const playlist = usePlaylist(socket, () => roomId.value);
     const localShare = useLocalShare(socket, () => roomId.value);
-    const security = useRoomSecurity(socket, () => roomId.value);
+    const security = useRoomSecurity(socket, {
+        getRoomId: () => roomId.value,
+        // Anonymous owners prove ownership with the browser-kept pair, the
+        // same identity the socket join uses; logged-in users send nothing.
+        getAnonymousPair: () => {
+            if (session.value.status !== 'anonymous' || selfUid.value === null) {
+                return null;
+            }
+            const identity = ensureAnonymousIdentity();
+            if (identity.uid !== selfUid.value) {
+                return null;
+            }
+            return { userId: identity.uid, userSecret: identity.secret };
+        },
+        // SYNC-161: the rename answer carries the new room id; move the URL
+        // with it the way the snapshot fan-out did for the WS path.
+        onRoomRenamed: (nextId) => {
+            room.value =
+                room.value === null ? room.value : { ...room.value, id: nextId, slug: nextId };
+            void router.replace({ name: 'room', params: { id: nextId } });
+        },
+    });
     // Bottom-centre toast for every room:error (inline lines stay as-is).
     useRoomErrorToast(socket);
 

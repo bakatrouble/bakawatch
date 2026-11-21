@@ -1339,6 +1339,69 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/settings":
+    patch:
+      summary: Update room settings.
+      description: |-
+        Every body field is optional; absent means unchanged. `{}` changes
+        nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
+        `displayName`. `slug` renames the room (signed-in owner only).
+      operationId: patch_room_settings
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSettingsPatch"
+        required: true
+        description: Settings to change; absent fields stay unchanged
+      responses:
+        "200":
+          description: Updated room state; the new roomId after a rename
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSnapshotPayload"
+        "400":
+          description: Bad JSON shape or field value
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing identity, or a field needs a role the caller lacks
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Slug already taken
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
 components:
   securitySchemes:
     sessionCookie:
@@ -1347,6 +1410,37 @@ components:
       name: bakasync_session
       description: Session cookie set by login and read by every protected operation.
   schemas:
+    ActionLogSnapshotEntry:
+      type: object
+      properties:
+        at:
+          type: integer
+          format: int64
+        roomId:
+          type: string
+        actorUserId:
+          type:
+          - string
+          - "null"
+        actorUsername:
+          type:
+          - string
+          - "null"
+        action:
+          type: string
+        payload: {}
+        error:
+          type:
+          - string
+          - "null"
+      required:
+      - at
+      - roomId
+      - action
+      description: |-
+        `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+
+        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
     AdminRoomRow:
       type: object
       properties:
@@ -1584,6 +1678,14 @@ components:
       - username
       - password
       description: Login request body.
+    LoopMode:
+      type: string
+      enum:
+      - "off"
+      - once
+      - always
+      default: "off"
+      description: "Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`."
     MeResponse:
       type: object
       properties:
@@ -1728,6 +1830,29 @@ components:
       - error
       - rooms
       description: "The owned-rooms `400` of `DELETE /api/account`: the problem plus the room ids the dialog names. `rooms` is always present here."
+    Participant:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        username:
+          type:
+          - string
+          - "null"
+        avatarStyle:
+          type:
+          - string
+          - "null"
+        connectedAt:
+          type: integer
+          format: int64
+          description: Join time in unix millis; decides prune succession order (§2.4).
+      required:
+      - role
+      - connectedAt
+      allOf:
+      - $ref: "#/components/schemas/PresenceFields"
+      description: One entry in the room's `participants` map (keyed by user id).
     PasswordRequest:
       type: object
       properties:
@@ -1756,12 +1881,88 @@ components:
           - "null"
           description: "`true` disables (revoking every session), `false` re-enables."
       description: "`PATCH /api/admin/users/{uid}` body: each present field is applied when it differs; `{}` is a no-op returning the current row."
+    Playback:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        playbackRate:
+          type: number
+          format: double
+        timelineAnchorMs:
+          type: integer
+          format: int64
+        serverNowMs:
+          type: integer
+          format: int64
+        videoLoop:
+          $ref: "#/components/schemas/LoopMode"
+        playlistLoop:
+          $ref: "#/components/schemas/LoopMode"
+        seekPreview:
+          anyOf:
+          - $ref: "#/components/schemas/SeekPreview"
+          - type: "null"
+          description: Live seek-bar probe; `None` while nobody previews (SYNC-95).
+      required:
+      - paused
+      - playbackRate
+      - timelineAnchorMs
+      - serverNowMs
+      - videoLoop
+      - playlistLoop
+      description: Playback anchor block of the room state.
     PlaybackMode:
       type: string
       enum:
       - direct
       - relay
       description: How the source is expected to play.
+    PlaylistItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sourceKind:
+          type: string
+        playbackMode:
+          type: string
+        sourceUrl:
+          type: string
+        playableUrl:
+          type: string
+        ingestStatus:
+          type: string
+      required:
+      - id
+      additionalProperties: {}
+      description: >-
+        One playlist entry. Core fields from §2.4; anything future milestones add rides
+        along in `extra`.
+    PresenceFields:
+      type: object
+      properties:
+        paused:
+          type: boolean
+        loading:
+          type: boolean
+        error:
+          type:
+          - string
+          - "null"
+        currentTimeMs:
+          type: number
+          format: double
+        updatedAt:
+          type: integer
+          format: int64
+        preferences:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ViewerMediaPreference"
+      description: "Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged."
     ProblemBody:
       type: object
       properties:
@@ -1817,3 +2018,188 @@ components:
       - username
       - password
       description: Register request body.
+    Role:
+      type: string
+      enum:
+      - owner
+      - moderator
+      - guest
+      default: guest
+      description: "Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only."
+    RoomSecurityPublic:
+      type: object
+      properties:
+        joinPasswordEnabled:
+          type: boolean
+        joinPasswordUpdatedAt:
+          type:
+          - integer
+          - "null"
+          format: int64
+        admissionVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        defaultJoinRole:
+          $ref: "#/components/schemas/Role"
+      required:
+      - joinPasswordEnabled
+      - admissionVersion
+      - defaultJoinRole
+      description: "The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included."
+    RoomSettingsPatch:
+      type: object
+      properties:
+        joinPassword:
+          type:
+          - string
+          - "null"
+          description: "Join password: string sets it (empty is rejected), null clears it."
+        defaultRole:
+          anyOf:
+          - $ref: "#/components/schemas/Role"
+          - type: "null"
+          description: Default role for newly joined users (`moderator` or `guest`).
+        youtubeIframe:
+          type:
+          - boolean
+          - "null"
+          description: "YouTube IFrame override: boolean pins the room, null clears back to the server default."
+        displayName:
+          type:
+          - string
+          - "null"
+          description: "Display name: string sets it (blank clears to the slug), null clears to the slug."
+        slug:
+          type:
+          - string
+          - "null"
+          description: New custom slug for the room (signed-in owner only).
+        userId:
+          type:
+          - string
+          - "null"
+          description: Anonymous owner id (ignored when a session is present).
+        userSecret:
+          type:
+          - string
+          - "null"
+          description: Anonymous owner secret (ignored when a session is present).
+      description: "`PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged. `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null clears, a value sets. Anonymous owners pass their browser-kept pair; logged-in callers only send the fields they change."
+    RoomSnapshotPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the snapshot belongs to.
+        ownerId:
+          type: string
+          description: Persisted owner id.
+        displayName:
+          type:
+          - string
+          - "null"
+          description: Display name, null when unset (falls back to the slug).
+        playlist:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+          description: Playlist items in order.
+        currentIndex:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Index of the current playlist item.
+        playback:
+          $ref: "#/components/schemas/Playback"
+          description: Playback anchor block of the room state.
+        participants:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Participant"
+          description: Participants keyed by user id.
+        actionLog:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionLogSnapshotEntry"
+          description: Action log, newest first.
+        roomSecurity:
+          $ref: "#/components/schemas/RoomSecurityPublic"
+          description: Public security view (never hash/salt).
+        youtubeIframe:
+          type: boolean
+          description: Effective YouTube IFrame value (room override over server default).
+        youtubeIframeOverride:
+          type:
+          - boolean
+          - "null"
+          description: Per-room override, null when unset.
+        permanent:
+          type: boolean
+          description: Custom-slug rooms are permanent; random-slug rooms are swept.
+        updatedAt:
+          type: integer
+          format: int64
+          description: Server clock (ms) of the room's last update.
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Room generation.
+        structuralRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Structure revision that moved.
+      required:
+      - roomId
+      - ownerId
+      - playlist
+      - currentIndex
+      - playback
+      - participants
+      - actionLog
+      - roomSecurity
+      - youtubeIframe
+      - permanent
+      - updatedAt
+      - generation
+      - structuralRevision
+      description: |-
+        `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
+
+        Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+    SeekPreview:
+      type: object
+      properties:
+        userId:
+          type: string
+        targetMs:
+          type: number
+          format: double
+        active:
+          type: boolean
+        updatedAt:
+          type: integer
+          format: int64
+      required:
+      - userId
+      - targetMs
+      - active
+      - updatedAt
+      description: "Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release."
+    ViewerMediaPreference:
+      type: object
+      properties:
+        streamId:
+          type:
+          - string
+          - "null"
+        textTrackId:
+          type:
+          - string
+          - "null"
+        updatedAt:
+          type: integer
+          format: int64
+      description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
