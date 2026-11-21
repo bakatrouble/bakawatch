@@ -18,13 +18,13 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 
 use bakasync::realtime::{OwnerKind, PlaylistItem, Role, create_room_state};
-use bakasync::ws::{InboundEnvelope, RoomBackend, SocketState, WsState};
+use bakasync::ws::{ClientMessage, RoomBackend, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";
 const OWNER: &str = "owner-1";
 
-fn envelope(value: Value) -> InboundEnvelope {
+fn envelope(value: Value) -> ClientMessage {
     serde_json::from_value(value).unwrap()
 }
 

@@ -242,10 +242,11 @@ mod tests {
             "sessionKind": "player",
         }))
         .expect("valid join decodes");
-        assert_eq!(valid.room_id.as_deref(), Some("room-1"));
+        assert_eq!(valid.envelope.room_id.as_deref(), Some("room-1"));
         assert_eq!(valid.session_kind, SessionKind::Player);
         // Each invalid shape fails the struct decode; the transport maps
-        // the failure to the `room:join:rejected` / `slug_invalid` path.
+        // the failure to `room:error` / `invalid_payload` (the message
+        // parses once into the typed union).
         for bad in [
             json!({"type": "room:join", "userId": 42}),
             json!({"type": "room:join", "sessionKind": "bogus"}),
@@ -266,7 +267,7 @@ mod tests {
             "userSecret": "s1",
         }))
         .expect("wrongly typed room id reads as absent");
-        assert_eq!(lenient.room_id, None);
+        assert_eq!(lenient.envelope.room_id, None);
     }
 
     #[test]

@@ -20,7 +20,7 @@ use tokio::sync::mpsc;
 
 use super::{FanoutEvent, RoomBackend, WsState, inbound::SocketState};
 use crate::realtime::dispatch::router::error_event;
-use crate::ws::schema::c2s_signal::SignalBody;
+use crate::ws::schema::c2s_signal::{LocalMediaSignalMessage, SignalBody};
 use crate::ws::schema::s2c_media::LocalMediaSignalReceiveMessage;
 
 /// Canonical C2S/S2C message name.
@@ -192,23 +192,17 @@ pub async fn handle_webrtc_signal(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    envelope: &super::InboundEnvelope,
+    msg: &LocalMediaSignalMessage,
 ) -> bool {
-    use crate::ws::schema::c2s_signal::LocalMediaSignalMessage;
-    let wire = envelope.wire_value();
-    let parsed = serde_json::from_value::<LocalMediaSignalMessage>(wire)
-        .map_err(|_| SignalError::InvalidPayload)
-        .and_then(|msg| parse_signal_message(&msg));
-    let Ok(parsed) = parsed else {
-        return reply(out_tx, error_event("invalid_payload", None)).await;
+    // The message already parsed once at the transport; only the bound
+    // checks can still fail, nacking `invalid_payload` like the old reads.
+    let parsed = match parse_signal_message(msg) {
+        Ok(parsed) => parsed,
+        Err(_) => return reply(out_tx, error_event("invalid_payload", None)).await,
     };
-    let room = envelope
-        .fields
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let room = msg
+        .envelope
+        .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let (Some(room), Some(sender)) = (room, sock.user_id.clone()) else {
         return reply(out_tx, error_event("invalid_payload", None)).await;

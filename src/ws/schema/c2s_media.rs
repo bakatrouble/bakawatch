@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{opt_finite_lenient, opt_opt_string, opt_string_lenient};
+use super::{Envelope, opt_finite_lenient, opt_opt_string};
 use crate::media::local::hls::AbrVariant;
 
 /// Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
@@ -26,23 +26,11 @@ use crate::media::local::hls::AbrVariant;
 ///     const: "participant:update"
 pub struct ParticipantUpdateMessage {
     /// Message name, fixed to `participant:update`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Whether the sender's player is paused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<bool>,
@@ -77,23 +65,11 @@ pub struct ParticipantUpdateMessage {
 ///     const: "seek:preview"
 pub struct SeekPreviewMessage {
     /// Message name, fixed to `seek:preview`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Probe target in ms. Required when `active` is true; ignored when
     /// `active` is false (any shape reads as absent there, like the earlier
     /// handler which never validated the clearing path).
@@ -123,23 +99,11 @@ pub struct SeekPreviewMessage {
 ///     const: "viewer:media:preferences"
 pub struct ViewerMediaPreferencesMessage {
     /// Message name, fixed to `viewer:media:preferences`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Playlist item the choice applies to; must exist in the playlist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
@@ -175,7 +139,7 @@ pub struct ViewerMediaPreferencesMessage {
 ///     const: "local-media:chunk"
 pub struct LocalMediaChunkMessage {
     /// Message name, fixed to `local-media:chunk`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
     /// Parked read this answers; doubles as the `requestId` dedupe id.
     pub request_id: String,
@@ -206,23 +170,11 @@ pub struct LocalMediaChunkMessage {
 ///     const: "local-media:ready"
 pub struct LocalMediaReadyMessage {
     /// Message name, fixed to `local-media:ready`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Provider's local media id.
     pub local_media_id: String,
     /// Display name of the file.
@@ -251,23 +203,11 @@ pub struct LocalMediaReadyMessage {
 ///     const: "local-media:abr:publish"
 pub struct AbrPublishMessage {
     /// Message name, fixed to `local-media:abr:publish`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Parent local media id the renditions belong to.
     pub parent_local_media_id: String,
     /// Parent duration in seconds.
@@ -287,21 +227,9 @@ pub struct AbrPublishMessage {
 ///     const: "viewer:remint"
 pub struct ViewerRemintMessage {
     /// Message name, fixed to `viewer:remint`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
 }

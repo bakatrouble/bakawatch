@@ -62,6 +62,59 @@ pub struct PlaylistItem {
     pub extra: HashMap<String, serde_json::Value>,
 }
 
+impl PlaylistItem {
+    /// Provider's local media id for `local_file` items, if stamped.
+    #[must_use]
+    pub fn local_media_id(&self) -> Option<&str> {
+        self.extra
+            .get("localMediaId")
+            .and_then(serde_json::Value::as_str)
+    }
+
+    /// Whether the resolver stamped this item as a live broadcast.
+    #[must_use]
+    pub fn is_live(&self) -> bool {
+        self.extra
+            .get("isLive")
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
+    }
+
+    /// Known item length in ms, if any: `durationSeconds` (preferred) or
+    /// `durationMs`. Non-positive/non-finite reads as unknown — the same
+    /// source the playback seek clamp, the `ended` rule, and the duration
+    /// probe agree on.
+    #[must_use]
+    pub fn duration_ms(&self) -> Option<i64> {
+        let seconds = self
+            .extra
+            .get("durationSeconds")
+            .and_then(serde_json::Value::as_f64);
+        let millis = self
+            .extra
+            .get("durationMs")
+            .and_then(serde_json::Value::as_f64);
+        let ms = match (seconds, millis) {
+            (Some(s), _) if s.is_finite() && s > 0.0 => s * 1000.0,
+            (_, Some(m)) if m.is_finite() && m > 0.0 => m,
+            _ => return None,
+        };
+        if ms.is_finite() && ms > 0.0 && ms <= i64::MAX as f64 {
+            Some(ms.floor() as i64)
+        } else {
+            None
+        }
+    }
+
+    /// Resolver/player error stamped on the item, if any.
+    #[must_use]
+    pub fn ingest_error(&self) -> Option<&str> {
+        self.extra
+            .get("ingestError")
+            .and_then(serde_json::Value::as_str)
+    }
+}
+
 /// Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

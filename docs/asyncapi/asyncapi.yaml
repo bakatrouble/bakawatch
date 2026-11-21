@@ -601,24 +601,6 @@ components:
           type: string
           description: Message name, fixed to `local-media:abr:publish`.
           const: local-media:abr:publish
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the earlier field reads
-            did.
         parentLocalMediaId:
           type: string
           description: Parent local media id the renditions belong to.
@@ -632,10 +614,11 @@ components:
             $ref: "#/components/schemas/AbrVariant"
           description: Rendition objects (`localMediaId`, `height`, …), 1–8 entries.
       required:
-      - type
       - parentLocalMediaId
       - durationSec
       - variants
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         ABR rendition-set publish for a parent file (L03).
 
@@ -798,6 +781,28 @@ components:
       - entryId
       - reason
       description: "One entry that was not added: preview id plus the reason."
+    Envelope:
+      type: object
+      properties:
+        requestId:
+          type:
+          - string
+          - "null"
+          description: Client-supplied id used for `requestId` dedupe.
+        roomId:
+          type:
+          - string
+          - "null"
+          description: "Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent."
+        sourceUserId:
+          type:
+          - string
+          - "null"
+          description: Sender identity, when present.
+      description: |-
+        Shared inbound envelope for every client message (PLAN §2.3, flat).
+
+        The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient like the old field reads: a wrongly typed value reads as absent and the socket's joined room applies.
     ImportResultMessage:
       type: object
       properties:
@@ -860,7 +865,6 @@ components:
           - "null"
           description: Provider failure message for this request (JSON form only).
       required:
-      - type
       - requestId
       description: |-
         Provider answer to a parked `local-media:read` (L01).
@@ -914,24 +918,6 @@ components:
           type: string
           description: Message name, fixed to `local-media:ready`.
           const: local-media:ready
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the earlier field reads
-            did.
         localMediaId:
           type: string
           description: Provider's local media id.
@@ -958,8 +944,9 @@ components:
           - "null"
           description: "`false` unmarks the provider; defaults to `true`."
       required:
-      - type
       - localMediaId
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Provider presence + relay meta publish (L01).
 
@@ -996,23 +983,6 @@ components:
           type: string
           description: Message name, fixed to `local-media:webrtc:signal`.
           const: local-media:webrtc:signal
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), as the earlier field reads did.
         localMediaId:
           type: string
           description: Media the P2P session bootstraps.
@@ -1023,10 +993,11 @@ components:
           $ref: "#/components/schemas/SignalBody"
           description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
       required:
-      - type
       - localMediaId
       - targetUserId
       - signal
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         P2P WebRTC signal, canonical name (L02, C2S side).
 
@@ -1098,24 +1069,6 @@ components:
           type: string
           description: Message name, fixed to `participant:update`.
           const: participant:update
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the earlier field reads
-            did.
         paused:
           type:
           - boolean
@@ -1139,8 +1092,8 @@ components:
           - "null"
           format: double
           description: Sender's playhead in ms; finite and `>= 0`.
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Presence heartbeat: per-viewer playback write-back (`paused`, `loading`, `error`, `currentTimeMs`; all optional, provided fields patch).
 
@@ -1183,29 +1136,13 @@ components:
           type: string
           description: Message name, fixed to `playback:loop:playlist`.
           const: playback:loop:playlist
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         mode:
           $ref: "#/components/schemas/LoopMode"
           description: "Loop mode: `off` / `once` / `always`."
       required:
-      - type
       - mode
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: Set the playlist loop mode (T11).
     PlaybackLoopVideoMessage:
       type: object
@@ -1214,29 +1151,13 @@ components:
           type: string
           description: Message name, fixed to `playback:loop:video`.
           const: playback:loop:video
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         mode:
           $ref: "#/components/schemas/LoopMode"
           description: "Loop mode: `off` / `once` / `always`."
       required:
-      - type
       - mode
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: Set the video (single-item) loop mode (T11).
     PlaybackPauseMessage:
       type: object
@@ -1245,31 +1166,14 @@ components:
           type: string
           description: Message name, fixed to `playback:pause`.
           const: playback:pause
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         currentTimeMs:
           type:
           - number
           - "null"
           format: double
           description: Advisory client playhead in ms, `0..=86400000`.
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: Pause playback (T11). `currentTimeMs` is advisory only.
     PlaybackPlayMessage:
       type: object
@@ -1278,31 +1182,14 @@ components:
           type: string
           description: Message name, fixed to `playback:play`.
           const: playback:play
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         currentTimeMs:
           type:
           - number
           - "null"
           format: double
           description: Advisory client playhead in ms, `0..=86400000`.
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: Unpause / start playback (T11). `currentTimeMs` is advisory only.
     PlaybackRateMessage:
       type: object
@@ -1311,30 +1198,14 @@ components:
           type: string
           description: Message name, fixed to `playback:rate`.
           const: playback:rate
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         playbackRate:
           type: number
           format: double
           description: New rate, `0.25..=3.0`.
       required:
-      - type
       - playbackRate
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: Change the playback rate (T11). Out-of-range rates are rejected.
     PlaybackSeekMessage:
       type: object
@@ -1343,23 +1214,6 @@ components:
           type: string
           description: Message name, fixed to `playback:seek`.
           const: playback:seek
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         targetMs:
           type: number
           format: double
@@ -1370,8 +1224,9 @@ components:
           - "null"
           description: "`true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent, like the old handler."
       required:
-      - type
       - targetMs
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
     PlaylistAdvanceMessage:
       type: object
@@ -1380,23 +1235,6 @@ components:
           type: string
           description: Message name, fixed to `playlist:advance`.
           const: playlist:advance
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Id of the item expected to be current.
@@ -1404,9 +1242,10 @@ components:
           $ref: "#/components/schemas/AdvanceReason"
           description: "`skip` or `ended`. Serde enforces the spelling; anything else nacks `invalid_payload` like the old `reason` read did."
       required:
-      - type
       - itemId
       - reason
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Advance the queue past its current item (SYNC-144/145/146).
 
@@ -1441,23 +1280,6 @@ components:
           type: string
           description: Message name, fixed to `playlist:item:duration`.
           const: playlist:item:duration
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id the duration belongs to.
@@ -1480,8 +1302,9 @@ components:
           format: double
           description: Duration in seconds (accepted alias).
       required:
-      - type
       - itemId
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: "Player write-back: record the duration for an item."
     PlaylistItemErrorMessage:
       type: object
@@ -1490,23 +1313,6 @@ components:
           type: string
           description: Message name, fixed to `playlist:item:error`.
           const: playlist:item:error
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id the error belongs to.
@@ -1514,9 +1320,10 @@ components:
           type: string
           description: Playback error message.
       required:
-      - type
       - itemId
       - error
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: "Player write-back: record a playback error message for an item."
     PlaylistItemTitleMessage:
       type: object
@@ -1525,23 +1332,6 @@ components:
           type: string
           description: Message name, fixed to `playlist:item:title`.
           const: playlist:item:title
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         itemId:
           type: string
           description: Item id to retitle.
@@ -1549,9 +1339,10 @@ components:
           type: string
           description: New display title.
       required:
-      - type
       - itemId
       - title
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: "Player write-back: set an item's title."
     PlaylistPreviewMessage:
       type: object
@@ -1560,29 +1351,13 @@ components:
           type: string
           description: Message name, fixed to `playlist:preview`.
           const: playlist:preview
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         url:
           type: string
           description: Playlist URL to enumerate.
       required:
-      - type
       - url
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
 
@@ -1594,23 +1369,6 @@ components:
           type: string
           description: Message name, fixed to `playlist:select`.
           const: playlist:select
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         index:
           type: integer
           format: int64
@@ -1619,8 +1377,8 @@ components:
             0-based playlist position. The select op is rejected with `selection_locked`
             without reading the position, so an absent index defaults (the old handler never
             touched the payload either).
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Point `currentIndex` at `index` (bounds-checked).
 
@@ -1829,23 +1587,6 @@ components:
           type: string
           description: Message name, fixed to `room:delete`.
           const: room:delete
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the old field reads did.
         confirm:
           type:
           - string
@@ -1854,8 +1595,8 @@ components:
             Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A
             wrongly typed value reads as absent (then mismatches), like the old `confirm` read
             did.
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Owner-only room deletion over WS (T25, §2.10).
 
@@ -1935,24 +1676,6 @@ components:
           type: string
           description: Message name, fixed to `room:join`.
           const: room:join
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room slug being joined (or claimed); blank means create with a slug. A wrongly
-            typed value reads as absent (the flow rejects it with the same code the old
-            strict parse did).
         userId:
           type:
           - string
@@ -1987,8 +1710,8 @@ components:
           - string
           - "null"
           description: Seed media URL for new rooms (stripped after join).
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Client-to-server room join / room creation request (PLAN §2.3).
 
@@ -2231,24 +1954,6 @@ components:
           type: string
           description: Message name, fixed to `seek:preview`.
           const: seek:preview
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the earlier field reads
-            did.
         targetMs:
           type:
           - number
@@ -2262,8 +1967,9 @@ components:
           type: boolean
           description: "`true` sets the preview, `false` clears it. Required: a missing or wrongly typed flag nacks `invalid_payload`."
       required:
-      - type
       - active
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Live seek indicator while the seek bar is dragged (`targetMs` plus `active`; `active: false` clears the preview).
 
@@ -2420,24 +2126,6 @@ components:
           type: string
           description: Message name, fixed to `viewer:media:preferences`.
           const: viewer:media:preferences
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the earlier field reads
-            did.
         itemId:
           type:
           - string
@@ -2457,8 +2145,8 @@ components:
           description: >-
             Caption-track choice (`null` disables captions explicitly). Absent means no
             change; explicit `null` clears.
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Per-viewer per-item media choice (`itemId` plus `streamId` and/or `textTrackId`; `null` clears that key).
 
@@ -2470,26 +2158,8 @@ components:
           type: string
           description: Message name, fixed to `viewer:remint`.
           const: viewer:remint
-        requestId:
-          type:
-          - string
-          - "null"
-          description: Client-supplied id used for `requestId` dedupe.
-        sourceUserId:
-          type:
-          - string
-          - "null"
-          description: Sender identity, when present.
-        roomId:
-          type:
-          - string
-          - "null"
-          description: >-
-            Room id; falls back to the socket's joined room when absent. A wrongly typed
-            value reads as absent (the room lookup ignores it), like the earlier field reads
-            did.
-      required:
-      - type
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
       description: |-
         Range-route capability rotation (L01).
 

@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::opt_string_lenient;
+use super::Envelope;
 use crate::ws::signal::SignalType;
 
 /// P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the
@@ -53,23 +53,11 @@ pub struct SignalBody {
 ///     const: "local-media:webrtc:signal"
 pub struct LocalMediaSignalMessage {
     /// Message name, fixed to `local-media:webrtc:signal`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// as the earlier field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Media the P2P session bootstraps.
     pub local_media_id: String,
     /// Receiving participant (must be in the same room).

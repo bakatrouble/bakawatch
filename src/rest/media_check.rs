@@ -144,6 +144,12 @@ where
 /// that is not a usable URL.
 type CheckResponse = Response;
 
+/// Typed `POST /api/media/check` body: one usable URL in.
+#[derive(serde::Deserialize)]
+struct MediaCheckBody {
+    url: Option<String>,
+}
+
 /// Probe a media URL for playability.
 /// `{url}` in, verdict shape out. Malformed bodies are 400 with
 /// `invalid_url`/`invalid_json` problems; resolver failures are 200 with
@@ -182,7 +188,15 @@ where
             );
         }
     };
-    let Some(raw) = value.get("url").and_then(Value::as_str) else {
+    // The url is read through the typed body: a missing or non-string url
+    // is `invalid_url`, exactly like the old field read.
+    let body: MediaCheckBody = match serde_json::from_value(value) {
+        Ok(body) => body,
+        Err(_) => {
+            return invalid();
+        }
+    };
+    let Some(raw) = body.url.as_deref() else {
         return invalid();
     };
     if raw.len() > MEDIA_CHECK_URL_MAX_BYTES {

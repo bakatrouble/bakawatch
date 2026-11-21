@@ -1,14 +1,14 @@
-use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, RoomBackend, WsState};
-use super::{InboundEnvelope, SocketState, send_values};
+use super::{SocketState, send_values};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::playback::{self, PlaybackOp};
-use crate::realtime::playback_decode::decode_command;
+use crate::realtime::playback_decode::command_from_message;
 use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
+use crate::ws::schema::ClientMessage;
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room
@@ -23,16 +23,11 @@ pub(super) async fn handle_playback(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    envelope: &InboundEnvelope,
+    msg: &ClientMessage,
     op: PlaybackOp,
 ) -> bool {
-    let room = envelope
-        .fields
-        .get("roomId")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let room = msg
+        .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let Some(room) = room else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -44,19 +39,17 @@ pub(super) async fn handle_playback(
     let serve = state.serve_config();
     let limit = serve.room_action_log_limit;
     let youtube_iframe_default = serve.youtube_iframe_default;
-    // Decode through the `ws::schema` struct: a shape violation nacks
-    // `invalid_payload`, like the earlier field reads did. The room lookup
-    // still runs first in each branch below so `room_not_found` keeps its
-    // precedence over `invalid_payload`.
-    let wire = envelope.wire_value();
-    let msg_type = envelope.msg_type.clone();
+    // The message already parsed once at the transport; only the range
+    // checks can still fail, nacking `invalid_payload` like the old field
+    // reads did. The room lookup still runs first in each branch below so
+    // `room_not_found` keeps its precedence over `invalid_payload`.
     match state.backend() {
         RoomBackend::Fake(fake) => {
             let mut guard = fake.lock().await;
             let Some(room_state) = guard.rooms.get_mut(&room) else {
                 return send_values(out_tx, &[error_event("room_not_found", None)]).await;
             };
-            let cmd = match decode_command(&msg_type, &wire) {
+            let cmd = match command_from_message(msg) {
                 Ok(cmd) => {
                     debug_assert_eq!(cmd.op(), op);
                     cmd
@@ -81,7 +74,7 @@ pub(super) async fn handle_playback(
             // first: a missing room nacks `room_not_found` before the
             // payload shape is judged, like the earlier field reads did.
             let updated = room_state_update(store, &room, |room_state| {
-                let cmd = decode_command(&msg_type, &wire).map_err(|_| "invalid_payload")?;
+                let cmd = command_from_message(msg).map_err(|_| "invalid_payload")?;
                 playback::apply_command(room_state, &cmd, &actor, now, limit);
                 Ok::<(), &'static str>(())
             })

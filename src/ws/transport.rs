@@ -16,15 +16,18 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::{SinkExt, StreamExt};
+use serde_json::Value;
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot};
 use tower_sessions::Session;
 use tracing::Instrument as _;
 
+use crate::realtime::dispatch::router::error_event;
+
 use super::{
-    MaybeSession, RequestIdDedupe, WsState, clock_message,
+    ClientMessage, MaybeSession, RequestIdDedupe, WsState, clock_message,
     heartbeat::HeartbeatConfig,
-    inbound::{SocketState, dispatch_inbound_envelope, room_for_envelope},
+    inbound::{SocketState, dispatch_inbound_envelope, room_for_message},
     now_ms,
     queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
 };
@@ -83,6 +86,44 @@ pub async fn ws_handler(
     ws.on_upgrade(move |socket| handle_socket(socket, state, session))
 }
 
+/// Reply `invalid_payload` for a text frame whose `type` is present but
+/// whose body does not parse (unknown or retired type, or a bad shape).
+/// Returns `false` when the outbound queue overflowed and the socket must
+/// close with 1013. Duplicate `requestId`s are silently ignored: no ack, no
+/// dispatch — the same dedupe the typed path runs.
+async fn nack_unparsable(
+    out_tx: &mpsc::Sender<Message>,
+    sock: &SocketState,
+    dedupe: &mut RequestIdDedupe,
+    value: &Value,
+    msg_type: &str,
+) -> bool {
+    let fresh = match value.get("requestId").and_then(Value::as_str) {
+        Some(id) => dedupe.insert(id.to_owned()),
+        None => true,
+    };
+    if !fresh {
+        return true;
+    }
+    // The span carries the message type and the room slug only, never the
+    // payload.
+    let room = value
+        .get("roomId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| sock.rooms.iter().next().cloned());
+    let ws_span = crate::telemetry::ws_message_span(msg_type, room.as_deref());
+    let _entered = ws_span.enter();
+    tracing::Span::current().record("ws_outcome", "invalid_payload");
+    out_tx
+        .try_send(Message::Text(
+            error_event("invalid_payload", None).to_string().into(),
+        ))
+        .is_ok()
+}
+
 /// Run one socket until it closes, times out, overflows, drains, or its
 /// room is deleted.
 ///
@@ -132,35 +173,63 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                 };
                 match message {
                     Ok(Message::Text(text)) => {
-                        if let Ok(envelope) =
-                            serde_json::from_str::<super::InboundEnvelope>(&text)
-                        {
-                            let fresh = match envelope.request_id.clone() {
-                                Some(id) => dedupe.insert(id),
-                                None => true,
-                            };
-                            // Duplicate requestIds are silently ignored: no
-                            // ack, no dispatch. Kept simple per T08; no cached
-                            // ack is stored. The span carries the message type
-                            // and the room slug only, never the payload.
-                            let room = room_for_envelope(&sock, &envelope);
-                            let ws_span = crate::telemetry::ws_message_span(
-                                &envelope.msg_type,
-                                room.as_deref(),
-                            );
-                            if fresh && !dispatch_inbound_envelope(
-                                &state, &out_tx, &mut sock, &session, envelope,
-                            )
-                            .instrument(ws_span)
-                            .await
-                            {
-                                break (
-                                    close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                    true,
-                                );
+                        let value: Value = match serde_json::from_str(&text) {
+                            Ok(value) => value,
+                            // Unparsable frames are ignored; nothing is echoed.
+                            Err(_) => continue,
+                        };
+                        // Inbound frames parse once into the typed union. A
+                        // failed parse answers `invalid_payload` when a
+                        // `type` is present (unknown or retired types land
+                        // here too) and is ignored otherwise, like the old
+                        // envelope parse which required `type`.
+                        let msg: ClientMessage = match serde_json::from_value(value.clone()) {
+                            Ok(msg) => msg,
+                            Err(_) => {
+                                // Unknown or retired types, or a bad shape:
+                                // today's `invalid_payload` reply. Frames
+                                // without a `type` stay ignored, like the old
+                                // envelope parse which required it.
+                                let Some(msg_type) =
+                                    value.get("type").and_then(Value::as_str)
+                                else {
+                                    continue;
+                                };
+                                if !nack_unparsable(&out_tx, &sock, &mut dedupe, &value, msg_type)
+                                    .await
+                                {
+                                    break (
+                                        close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                        true,
+                                    );
+                                }
+                                continue;
                             }
+                        };
+                        let fresh = match msg.request_id() {
+                            Some(id) => dedupe.insert(id.to_owned()),
+                            None => true,
+                        };
+                        // Duplicate requestIds are silently ignored: no
+                        // ack, no dispatch. Kept simple per T08; no cached
+                        // ack is stored. The span carries the message type
+                        // and the room slug only, never the payload.
+                        let room = room_for_message(&sock, &msg);
+                        let ws_span = crate::telemetry::ws_message_span(
+                            msg.message_type(),
+                            room.as_deref(),
+                        );
+                        if fresh && !dispatch_inbound_envelope(
+                            &state, &out_tx, &mut sock, &session, msg,
+                        )
+                        .instrument(ws_span)
+                        .await
+                        {
+                            break (
+                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                true,
+                            );
                         }
-                        // Unparsable frames are ignored; nothing is echoed.
                     }
                     Ok(Message::Binary(data)) => {
                         // G03 fast path: binary chunk frame for the parked
@@ -235,9 +304,15 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         if !event.delivers_to(&sock.rooms, sock.user_id.as_deref()) {
                             continue;
                         }
-                        if event.value["type"] == "room:deleted" {
-                            // The room is gone (T25 owns the deletion); the
-                            // message above is the last frame this socket sends.
+                        // The room is gone (T25 owns the deletion); the
+                        // message above is the last frame this socket sends.
+                        // The type is read through the typed S2C struct.
+                        let room_deleted = serde_json::from_value::<
+                            crate::ws::schema::s2c_notices::RoomDeletedMessage,
+                        >(event.value.clone())
+                        .map(|msg| msg.msg_type == "room:deleted")
+                        .unwrap_or(false);
+                        if room_deleted {
                             if out_tx
                                 .try_send(Message::Text(event.value.to_string().into()))
                                 .is_err()
@@ -300,100 +375,5 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::{Arc, Mutex};
-
-    use tracing_subscriber::layer::{Context, SubscriberExt as _};
-
-    /// Captures span fields and recorded values for span-shape assertions.
-    #[derive(Clone, Default)]
-    struct FieldProbe {
-        seen: Arc<Mutex<Vec<(String, String)>>>,
-    }
-
-    struct ProbeVisitor {
-        seen: Arc<Mutex<Vec<(String, String)>>>,
-    }
-
-    impl tracing::field::Visit for ProbeVisitor {
-        fn record_debug(&mut self, f: &tracing::field::Field, v: &dyn std::fmt::Debug) {
-            self.seen
-                .lock()
-                .expect("probe")
-                .push((f.name().to_owned(), format!("{v:?}")));
-        }
-        fn record_str(&mut self, f: &tracing::field::Field, v: &str) {
-            self.seen
-                .lock()
-                .expect("probe")
-                .push((f.name().to_owned(), v.to_owned()));
-        }
-    }
-
-    impl<S> tracing_subscriber::Layer<S> for FieldProbe
-    where
-        S: tracing::Subscriber,
-    {
-        fn on_new_span(
-            &self,
-            attrs: &tracing::span::Attributes<'_>,
-            _id: &tracing::span::Id,
-            _ctx: Context<'_, S>,
-        ) {
-            attrs.record(&mut ProbeVisitor {
-                seen: self.seen.clone(),
-            });
-        }
-
-        fn on_record(
-            &self,
-            _id: &tracing::span::Id,
-            values: &tracing::span::Record<'_>,
-            _ctx: Context<'_, S>,
-        ) {
-            values.record(&mut ProbeVisitor {
-                seen: self.seen.clone(),
-            });
-        }
-    }
-
-    /// Run `f` under the probe subscriber and return the captured fields.
-    fn span_fields(f: impl FnOnce()) -> Vec<(String, String)> {
-        let probe = FieldProbe::default();
-        let seen = probe.seen.clone();
-        let subscriber = tracing_subscriber::registry().with(probe);
-        tracing::subscriber::with_default(subscriber, f);
-        seen.lock().expect("probe").clone()
-    }
-
-    #[test]
-    fn ws_message_span_carries_type_room_and_outcome() {
-        let slug = "breathlessly-affable-adjutant";
-        let seen = span_fields(|| {
-            let span = crate::telemetry::ws_message_span("room:join", Some(slug));
-            span.record("ws_outcome", "ok");
-        });
-        assert!(
-            seen.iter()
-                .any(|(k, v)| k == "ws_message_type" && v == "room:join"),
-            "{seen:?}"
-        );
-        assert!(
-            seen.iter().any(|(k, v)| k == "room" && v == slug),
-            "{seen:?}"
-        );
-        assert!(
-            seen.iter().any(|(k, v)| k == "ws_outcome" && v == "ok"),
-            "{seen:?}"
-        );
-        // Unknown room leaves the field empty instead of hashing anything.
-        let seen = span_fields(|| {
-            let span = crate::telemetry::ws_message_span("room:join", None);
-            span.record("ws_outcome", "ok");
-        });
-        assert!(
-            seen.iter().all(|(k, _)| k != "room"),
-            "room must stay empty when unknown: {seen:?}"
-        );
-    }
-}
+#[path = "transport_tests.rs"]
+mod tests;

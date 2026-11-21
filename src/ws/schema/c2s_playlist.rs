@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::realtime::playlist_advance::AdvanceReason;
 
-use super::opt_string_lenient;
+use super::Envelope;
 
 pub use super::c2s_playlist_cmd::{PlaylistCommand, decode_playlist_command};
 
@@ -27,23 +27,11 @@ pub use super::c2s_playlist_cmd::{PlaylistCommand, decode_playlist_command};
 ///     const: "playlist:select"
 pub struct PlaylistSelectMessage {
     /// Message name, fixed to `playlist:select`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// 0-based playlist position. The select op is rejected with
     /// `selection_locked` without reading the position, so an absent index
     /// defaults (the old handler never touched the payload either).
@@ -65,23 +53,11 @@ pub struct PlaylistSelectMessage {
 ///     const: "playlist:advance"
 pub struct PlaylistAdvanceMessage {
     /// Message name, fixed to `playlist:advance`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Id of the item expected to be current.
     pub item_id: String,
     /// `skip` or `ended`. Serde enforces the spelling; anything else nacks
@@ -98,23 +74,11 @@ pub struct PlaylistAdvanceMessage {
 ///     const: "playlist:item:error"
 pub struct PlaylistItemErrorMessage {
     /// Message name, fixed to `playlist:item:error`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Item id the error belongs to.
     pub item_id: String,
     /// Playback error message.
@@ -130,23 +94,11 @@ pub struct PlaylistItemErrorMessage {
 ///     const: "playlist:item:duration"
 pub struct PlaylistItemDurationMessage {
     /// Message name, fixed to `playlist:item:duration`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Item id the duration belongs to.
     pub item_id: String,
     /// Duration in seconds (preferred wire name).
@@ -169,23 +121,11 @@ pub struct PlaylistItemDurationMessage {
 ///     const: "playlist:item:title"
 pub struct PlaylistItemTitleMessage {
     /// Message name, fixed to `playlist:item:title`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Item id to retitle.
     pub item_id: String,
     /// New display title.

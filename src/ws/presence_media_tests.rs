@@ -7,12 +7,11 @@
 //! `seek:preview` fans out `room:control` without moving the anchor, and
 //! `viewer:media:preferences` answers nothing directly.
 
-use std::collections::HashMap;
-
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
-use super::inbound::{InboundEnvelope, SocketState};
+use super::ClientMessage;
+use super::inbound::SocketState;
 use super::{FanoutEvent, RoomBackend, WsState, dispatch_inbound_envelope};
 use crate::realtime::dispatch::join::SessionKind;
 use crate::realtime::state::{
@@ -73,18 +72,13 @@ async fn seed_room(state: &WsState) {
     }
 }
 
-fn envelope(msg_type: &str, fields: Value) -> InboundEnvelope {
-    InboundEnvelope {
-        msg_type: msg_type.to_owned(),
-        request_id: None,
-        source_user_id: None,
-        fields: fields
-            .as_object()
-            .expect("object fields")
-            .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect::<HashMap<String, Value>>(),
-    }
+fn envelope(msg_type: &str, fields: Value) -> ClientMessage {
+    let mut value = fields;
+    value
+        .as_object_mut()
+        .expect("object fields")
+        .insert("type".to_owned(), Value::String(msg_type.to_owned()));
+    serde_json::from_value(value).expect("valid test message")
 }
 
 fn drain(rx: &mut broadcast::Receiver<FanoutEvent>) -> Vec<FanoutEvent> {

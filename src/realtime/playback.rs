@@ -104,18 +104,7 @@ fn next_server_now_ms(previous: i64, now_ms: i64) -> i64 {
 /// or `durationMs` in the item extras. Non-positive/non-finite is unknown.
 /// `pub(crate)` so the advance op reuses the same duration source.
 pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
-    let seconds = item.extra.get("durationSeconds").and_then(Value::as_f64);
-    let millis = item.extra.get("durationMs").and_then(Value::as_f64);
-    let ms = match (seconds, millis) {
-        (Some(s), _) if s.is_finite() && s > 0.0 => s * 1000.0,
-        (_, Some(m)) if m.is_finite() && m > 0.0 => m,
-        _ => return None,
-    };
-    if ms.is_finite() && ms > 0.0 && ms <= i64::MAX as f64 {
-        Some(ms.floor() as i64)
-    } else {
-        None
-    }
+    item.duration_ms()
 }
 
 /// Every success bumps `generation` + `structural_revision`

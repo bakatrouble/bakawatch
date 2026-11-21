@@ -13,6 +13,7 @@
 //! Doc comments become schema descriptions, and each message's `type` is
 //! pinned to its wire name with a `const`.
 
+pub mod c2s;
 pub mod c2s_media;
 pub mod c2s_playback;
 pub mod c2s_playlist;
@@ -79,6 +80,58 @@ where
 {
     Ok(<Option<bool> as serde::Deserialize>::deserialize(deserializer).unwrap_or(None))
 }
+
+/// Shared inbound envelope for every client message (PLAN §2.3, flat).
+///
+/// The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields
+/// inline}`. Each C2S struct flattens this so the three meta fields are
+/// declared once; [`ClientMessage`](c2s::ClientMessage) exposes them
+/// per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id`
+/// stays lenient like the old field reads: a wrongly typed value reads as
+/// absent and the socket's joined room applies.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct Envelope {
+    /// Client-supplied id used for `requestId` dedupe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    /// Room slug the message targets (SYNC-186: the wire keeps the slug);
+    /// falls back to the socket's joined room when absent.
+    #[serde(
+        default,
+        deserialize_with = "opt_string_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub room_id: Option<String>,
+    /// Sender identity, when present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_user_id: Option<String>,
+}
+
+impl Envelope {
+    /// Trimmed non-empty room slug, if any.
+    #[must_use]
+    pub fn room_slug(&self) -> Option<String> {
+        self.room_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    }
+
+    /// Trimmed non-empty sender identity, if any.
+    #[must_use]
+    pub fn source_user(&self) -> Option<String> {
+        self.source_user_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    }
+}
+
+pub use c2s::ClientMessage;
 
 pub use c2s_media::{
     AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, ParticipantUpdateMessage,

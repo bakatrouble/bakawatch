@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::opt_string_lenient;
+use super::Envelope;
 
 /// SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
 ///
@@ -22,23 +22,11 @@ use super::opt_string_lenient;
 ///     const: "playlist:preview"
 pub struct PlaylistPreviewMessage {
     /// Message name, fixed to `playlist:preview`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Playlist URL to enumerate.
     pub url: String,
 }

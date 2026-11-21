@@ -27,7 +27,7 @@ use bakasync::media::local::{
 use bakasync::realtime::{OwnerKind, Role, create_room_state};
 use bakasync::rest::local_hls;
 use bakasync::rest::local_range::LocalRangeState;
-use bakasync::ws::{Fanout, InboundEnvelope, RoomBackend, SocketState, WsState};
+use bakasync::ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";

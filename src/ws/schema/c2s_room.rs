@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::opt_string_lenient;
+use super::{Envelope, opt_string_lenient};
 use crate::realtime::dispatch::join::SessionKind;
 
 /// Client-to-server room join / room creation request (PLAN §2.3).
@@ -19,23 +19,11 @@ use crate::realtime::dispatch::join::SessionKind;
 ///     const: "room:join"
 pub struct RoomJoinMessage {
     /// Message name, fixed to `room:join`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room slug being joined (or claimed); blank means create with a slug.
-    /// A wrongly typed value reads as absent (the flow rejects it with the
-    /// same code the old strict parse did).
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Anonymous identity handle; absent for session-cookie users.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_id: Option<String>,
@@ -71,23 +59,11 @@ pub struct RoomJoinMessage {
 ///     const: "room:delete"
 pub struct RoomDeleteMessage {
     /// Message name, fixed to `room:delete`.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default)]
     pub msg_type: String,
-    /// Client-supplied id used for `requestId` dedupe.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request_id: Option<String>,
-    /// Sender identity, when present.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_user_id: Option<String>,
-    /// Room id; falls back to the socket's joined room when absent. A
-    /// wrongly typed value reads as absent (the room lookup ignores it),
-    /// like the old field reads did.
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub room_id: Option<String>,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
     /// Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.
     /// A wrongly typed value reads as absent (then mismatches), like the old
     /// `confirm` read did.

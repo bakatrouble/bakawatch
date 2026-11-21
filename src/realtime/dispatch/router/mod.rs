@@ -1,25 +1,23 @@
-//! Message router: a table from message type to handler (`PLAN.md` §2.3, T09).
+//! Message router: typed dispatch over [`ClientMessage`] (`PLAN.md` §2.3, T09).
 //!
-//! `room:join` and the six playback commands (T11) are registered here;
-//! playlist handlers land in T12 via [`Router::register`]. Anything without
-//! a handler gets a `room:error` nack with code `invalid_payload`. Every
-//! mutating §2.3 type is role-gated here first (T10,
-//! [`crate::realtime::gate`]): unauthorized senders get `room:error` /
-//! `unauthorized` before the handler table is consulted.
+//! `room:join` and the six playback commands (T11) are matched here;
+//! playlist handlers land in T12 through the same match. Messages that fail
+//! the [`ClientMessage`] parse (unknown or retired `type` values) never reach
+//! this router: the transport answers them with `room:error` /
+//! `invalid_payload` directly. Every mutating §2.3 type is role-gated here
+//! first (T10): unauthorized senders get `room:error` / `unauthorized`.
 //!
 //! Rate limits: the WS buckets from [`crate::ratelimit::ws`] (§2.7) are
 //! checked in [`Router::route`] for the hot types below. A hot message that
 //! passes its bucket routes to its handler; one that exhausts its bucket
 //! ends in `rate_limited` — the mechanism runs before the handlers do.
-//! [`HandlerId`] and [`RouteOutcome`] are the handler table every transport
-//! dispatches on; [`Router`] owns the table plus the WS buckets. Rate and
-//! gate checks live in [`checks`]; unit tests live in `tests`.
+//! [`RouteOutcome`] is the dispatch decision every transport acts on;
+//! [`Router`] owns the WS buckets. Rate and gate checks live in [`checks`];
+//! unit tests live in `tests`.
 
 mod checks;
 #[cfg(test)]
 mod tests;
-
-use std::collections::HashMap;
 
 use serde_json::Value;
 
@@ -27,18 +25,15 @@ use crate::ratelimit::keys::RoomUser;
 use crate::ratelimit::ws::WsRateLimits;
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::playback::PlaybackOp;
-use crate::realtime::playlist_cmd::PLAYLIST_MESSAGE_TYPES;
 use crate::realtime::state::Role;
-pub use checks::{
-    INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason,
-    rate_limit_kind_for,
-};
+use crate::ws::schema::ClientMessage;
+pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 
 use super::join::SessionKind;
 
-/// Which dispatch handler owns a message type. `Join` is `room:join`;
-/// `Playback` carries the playback command (T11). Playlist variants land in
-/// T12 and register through [`Router::register`].
+/// Which dispatch handler owns a message. `Join` is `room:join`;
+/// `Playback` carries the playback command (T11). Playlist variants are the
+/// T12 commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HandlerId {
     /// `room:join` (see [`super::join`]).
@@ -65,6 +60,37 @@ pub enum HandlerId {
     Signal,
 }
 
+impl HandlerId {
+    /// Which dispatch handler a [`ClientMessage`] owns, if any.
+    /// `room:delete` and the local-media provider messages have none: the
+    /// transport intercepts them before routing.
+    #[must_use]
+    pub fn for_message(msg: &ClientMessage) -> Option<Self> {
+        match msg {
+            ClientMessage::RoomJoin(_) => Some(Self::Join),
+            ClientMessage::PlaybackPlay(_) => Some(Self::Playback(PlaybackOp::Play)),
+            ClientMessage::PlaybackPause(_) => Some(Self::Playback(PlaybackOp::Pause)),
+            ClientMessage::PlaybackSeek(_) => Some(Self::Playback(PlaybackOp::Seek)),
+            ClientMessage::PlaybackRate(_) => Some(Self::Playback(PlaybackOp::Rate)),
+            ClientMessage::PlaybackLoopVideo(_) => Some(Self::Playback(PlaybackOp::LoopVideo)),
+            ClientMessage::PlaybackLoopPlaylist(_) => {
+                Some(Self::Playback(PlaybackOp::LoopPlaylist))
+            }
+            ClientMessage::PlaylistSelect(_)
+            | ClientMessage::PlaylistAdvance(_)
+            | ClientMessage::PlaylistItemError(_)
+            | ClientMessage::PlaylistItemDuration(_)
+            | ClientMessage::PlaylistItemTitle(_) => Some(Self::Playlist),
+            ClientMessage::PlaylistPreview(_) => Some(Self::PlaylistPreview),
+            ClientMessage::LocalMediaSignal(_) => Some(Self::Signal),
+            ClientMessage::ParticipantUpdate(_) => Some(Self::ParticipantUpdate),
+            ClientMessage::SeekPreview(_) => Some(Self::SeekPreview),
+            ClientMessage::ViewerMediaPreferences(_) => Some(Self::ViewerPreferences),
+            _ => None,
+        }
+    }
+}
+
 /// What [`Router::route`] decided for one inbound message.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RouteOutcome {
@@ -76,8 +102,8 @@ pub enum RouteOutcome {
     Playback(PlaybackOp),
     /// Run a T12 playlist command: the transport loads the room, applies the
     /// op (resolving via T19 for first-play of imported items), persists,
-    /// and fans out `room:snapshot`. The payload is re-read from the inbound
-    /// envelope.
+    /// and fans out `room:snapshot`. The command is built from the typed
+    /// message.
     Playlist,
     /// Run a T23 playlist preview: validate, enumerate flat, store, and
     /// reply `playlist:preview:result` on the sender's socket.
@@ -99,77 +125,37 @@ pub enum RouteOutcome {
     Reply(Vec<Value>),
 }
 
-/// Generic type-string → handler table plus the WS bucket check.
+/// Typed message → handler dispatch plus the WS bucket check.
 #[derive(Debug)]
 pub struct Router {
-    handlers: HashMap<String, HandlerId>,
     limits: WsRateLimits,
 }
 
 impl Router {
-    /// Router with the `room:join` path and the six playback commands (T11)
-    /// registered. Playlist commands (T12) use [`Router::register`].
+    /// Router with empty WS buckets (per-`(room, user)` spend starts at zero).
     #[must_use]
     pub fn new() -> Self {
-        let mut handlers = HashMap::new();
-        handlers.insert("room:join".to_owned(), HandlerId::Join);
-        for op in PlaybackOp::ALL {
-            handlers.insert(op.message_type().to_owned(), HandlerId::Playback(op));
-        }
-        for msg_type in PLAYLIST_MESSAGE_TYPES {
-            handlers.insert(msg_type.to_owned(), HandlerId::Playlist);
-        }
-        handlers.insert(
-            crate::realtime::playlist_preview::PREVIEW_MESSAGE_TYPE.to_owned(),
-            HandlerId::PlaylistPreview,
-        );
-        handlers.insert(
-            crate::ws::signal::SIGNAL_MESSAGE_TYPE.to_owned(),
-            HandlerId::Signal,
-        );
-        handlers.insert(
-            "participant:update".to_owned(),
-            HandlerId::ParticipantUpdate,
-        );
-        handlers.insert("seek:preview".to_owned(), HandlerId::SeekPreview);
-        handlers.insert(
-            "viewer:media:preferences".to_owned(),
-            HandlerId::ViewerPreferences,
-        );
         Self {
-            handlers,
             limits: WsRateLimits::new(),
         }
-    }
-
-    /// Register a handler for a message type (T10–T12 use this for
-    /// playback/playlist commands).
-    pub fn register(&mut self, msg_type: &str, handler: HandlerId) {
-        self.handlers.insert(msg_type.to_owned(), handler);
-    }
-
-    /// Look up the handler for a message type, if any.
-    #[must_use]
-    pub fn handler_for(&self, msg_type: &str) -> Option<HandlerId> {
-        self.handlers.get(msg_type).copied()
     }
 
     /// Route one inbound message. Hot types are bucket-checked first (needs
     /// the sender's `(room, user)` key; without a key no check is possible
     /// and the message flows on). Every mutating type in the §2.3 table is
-    /// then role-gated in this one place (T10; playlist handlers land in
-    /// T12): unauthorized senders get `room:error` / `unauthorized`,
-    /// authorized ones fall through to the handler table — which still nacks
-    /// `invalid_payload` until the handlers exist. Unknown types get
-    /// `room:error` / `invalid_payload`. `room:join` is never gated.
+    /// then role-gated in this one place (T10): unauthorized senders get
+    /// `room:error` / `unauthorized`. Messages without a dispatch handler
+    /// (`room:delete`, the local-media provider messages — all intercepted by
+    /// the transport before routing) nack `invalid_payload`, like the old
+    /// table's fallthrough. `room:join` is never gated.
     pub fn route(
         &self,
-        msg_type: &str,
+        msg: &ClientMessage,
         key: Option<&RoomUser>,
         session_kind: SessionKind,
         role: Role,
     ) -> RouteOutcome {
-        if let (Some(kind), Some(key)) = (rate_limit_kind_for(msg_type), key) {
+        if let (Some(kind), Some(key)) = (msg.rate_limit_kind(), key) {
             let check = self.limits.check(kind, key);
             if !check.allowed {
                 let retry_ms = check.retry_after.as_millis().min(u128::from(u64::MAX)) as u64;
@@ -178,10 +164,11 @@ impl Router {
                 return RouteOutcome::Reply(vec![error_event(RATE_LIMITED_CODE, Some(retry_ms))]);
             }
         }
+        let msg_type = msg.message_type();
         if !gate::authorize(session_kind, role, msg_type) {
             return RouteOutcome::Reply(vec![error_event(UNAUTHORIZED_CODE, None)]);
         }
-        match self.handler_for(msg_type) {
+        match HandlerId::for_message(msg) {
             Some(HandlerId::Join) => RouteOutcome::Join,
             Some(HandlerId::Playback(op)) => RouteOutcome::Playback(op),
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,
