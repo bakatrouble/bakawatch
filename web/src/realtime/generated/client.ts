@@ -2,15 +2,16 @@
 // Do not edit by hand: regenerate from the AsyncAPI document.
 // Browser client: native WebSocket, no runtime dependencies.
 
-export type ParticipantUpdateMessage = { readonly type: "participant:update" } & {
-  /** Message name, fixed to `participant:update`. */
-  type: "participant:update";
+export type ParticipantUpdateMessage = { readonly type: "participant:update" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `participant:update`. */
+  type?: "participant:update";
   /** Whether the sender's player is paused. */
   paused?: (boolean | null);
   /** Whether the sender's player is buffering. */
@@ -19,43 +20,45 @@ export type ParticipantUpdateMessage = { readonly type: "participant:update" } &
   error?: (string | null);
   /** Sender's playhead in ms; finite and `>= 0`. */
   currentTimeMs?: (number | null);
-};
+});
 
-export type SeekPreviewMessage = { readonly type: "seek:preview" } & {
-  /** Message name, fixed to `seek:preview`. */
-  type: "seek:preview";
+export type SeekPreviewMessage = { readonly type: "seek:preview" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `seek:preview`. */
+  type?: "seek:preview";
   /** Probe target in ms. Required when `active` is true; ignored when `active` is false (any shape reads as absent there, like the earlier handler which never validated the clearing path). */
   targetMs?: (number | null);
   /** `true` sets the preview, `false` clears it. Required: a missing or wrongly typed flag nacks `invalid_payload`. */
   active: boolean;
-};
+});
 
-export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:preferences" } & {
-  /** Message name, fixed to `viewer:media:preferences`. */
-  type: "viewer:media:preferences";
+export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:preferences" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `viewer:media:preferences`. */
+  type?: "viewer:media:preferences";
   /** Playlist item the choice applies to; must exist in the playlist. */
   itemId?: (string | null);
   /** Rendition choice; `null` clears it. Absent means no change; explicit `null` clears — the nesting tells them apart, like the earlier patch did. */
   streamId?: (string | null);
   /** Caption-track choice (`null` disables captions explicitly). Absent means no change; explicit `null` clears. */
   textTrackId?: (string | null);
-};
+});
 
 export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {
   /** Message name, fixed to `local-media:chunk`. */
-  type: "local-media:chunk";
+  type?: "local-media:chunk";
   /** Parked read this answers; doubles as the `requestId` dedupe id. */
   requestId: string;
   /** Sender identity, when present. */
@@ -68,15 +71,16 @@ export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {
   error?: (string | null);
 };
 
-export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" } & {
-  /** Message name, fixed to `local-media:ready`. */
-  type: "local-media:ready";
+export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `local-media:ready`. */
+  type?: "local-media:ready";
   /** Provider's local media id. */
   localMediaId: string;
   /** Display name of the file. */
@@ -87,17 +91,18 @@ export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" 
   contentType?: (string | null);
   /** `false` unmarks the provider; defaults to `true`. */
   ready?: (boolean | null);
-};
+});
 
-export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publish" } & {
-  /** Message name, fixed to `local-media:abr:publish`. */
-  type: "local-media:abr:publish";
+export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publish" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `local-media:abr:publish`. */
+  type?: "local-media:abr:publish";
   /** Parent local media id the renditions belong to. */
   parentLocalMediaId: string;
   /** Parent duration in seconds. */
@@ -118,28 +123,30 @@ export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publ
     /** Display name. */
     name?: string;
   })[];
-};
+});
 
-export type ViewerRemintMessage = { readonly type: "viewer:remint" } & {
+export type ViewerRemintMessage = { readonly type: "viewer:remint" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
   /** Message name, fixed to `viewer:remint`. */
-  type: "viewer:remint";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the earlier field reads did. */
-  roomId?: (string | null);
-};
+  type?: "viewer:remint";
+});
 
-export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & {
-  /** Message name, fixed to `local-media:webrtc:signal`. */
-  type: "local-media:webrtc:signal";
+export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), as the earlier field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `local-media:webrtc:signal`. */
+  type?: "local-media:webrtc:signal";
   /** Media the P2P session bootstraps. */
   localMediaId: string;
   /** Receiving participant (must be in the same room). */
@@ -157,140 +164,150 @@ export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
     /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
     sdpMLineIndex?: (number | null);
   };
-};
+});
 
-export type PlaybackPlayMessage = { readonly type: "playback:play" } & {
+export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
   /** Message name, fixed to `playback:play`. */
-  type: "playback:play";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+  type?: "playback:play";
   /** Advisory client playhead in ms, `0..=86400000`. */
   currentTimeMs?: (number | null);
-};
+});
 
-export type PlaybackPauseMessage = { readonly type: "playback:pause" } & {
+export type PlaybackPauseMessage = { readonly type: "playback:pause" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
   /** Message name, fixed to `playback:pause`. */
-  type: "playback:pause";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+  type?: "playback:pause";
   /** Advisory client playhead in ms, `0..=86400000`. */
   currentTimeMs?: (number | null);
-};
+});
 
-export type PlaybackSeekMessage = { readonly type: "playback:seek" } & {
-  /** Message name, fixed to `playback:seek`. */
-  type: "playback:seek";
+export type PlaybackSeekMessage = { readonly type: "playback:seek" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:seek`. */
+  type?: "playback:seek";
   /** Seek target in ms, `0..=86400000`; clamped to the item duration. */
   targetMs: number;
   /** `true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent, like the old handler. */
   inProgress?: (boolean | null);
-};
+});
 
-export type PlaybackRateMessage = { readonly type: "playback:rate" } & {
-  /** Message name, fixed to `playback:rate`. */
-  type: "playback:rate";
+export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:rate`. */
+  type?: "playback:rate";
   /** New rate, `0.25..=3.0`. */
   playbackRate: number;
-};
+});
 
-export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & {
+export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
   /** Message name, fixed to `playback:loop:video`. */
-  type: "playback:loop:video";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+  type?: "playback:loop:video";
   /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
   mode: ("off" | "once" | "always");
-};
+});
 
-export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playlist" } & {
+export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playlist" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
   /** Message name, fixed to `playback:loop:playlist`. */
-  type: "playback:loop:playlist";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+  type?: "playback:loop:playlist";
   /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
   mode: ("off" | "once" | "always");
-};
+});
 
-export type PlaylistSelectMessage = { readonly type: "playlist:select" } & {
-  /** Message name, fixed to `playlist:select`. */
-  type: "playlist:select";
+export type PlaylistSelectMessage = { readonly type: "playlist:select" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:select`. */
+  type?: "playlist:select";
   /** 0-based playlist position. The select op is rejected with `selection_locked` without reading the position, so an absent index defaults (the old handler never touched the payload either). */
   index?: number;
-};
+});
 
-export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & {
-  /** Message name, fixed to `playlist:advance`. */
-  type: "playlist:advance";
+export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:advance`. */
+  type?: "playlist:advance";
   /** Id of the item expected to be current. */
   itemId: string;
   /** Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode. */
   reason: ("skip" | "ended");
-};
+});
 
-export type PlaylistItemErrorMessage = { readonly type: "playlist:item:error" } & {
-  /** Message name, fixed to `playlist:item:error`. */
-  type: "playlist:item:error";
+export type PlaylistItemErrorMessage = { readonly type: "playlist:item:error" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:item:error`. */
+  type?: "playlist:item:error";
   /** Item id the error belongs to. */
   itemId: string;
   /** Playback error message. */
   error: string;
-};
+});
 
-export type PlaylistItemDurationMessage = { readonly type: "playlist:item:duration" } & {
-  /** Message name, fixed to `playlist:item:duration`. */
-  type: "playlist:item:duration";
+export type PlaylistItemDurationMessage = { readonly type: "playlist:item:duration" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:item:duration`. */
+  type?: "playlist:item:duration";
   /** Item id the duration belongs to. */
   itemId: string;
   /** Duration in seconds (preferred wire name). */
@@ -299,45 +316,48 @@ export type PlaylistItemDurationMessage = { readonly type: "playlist:item:durati
   durationMs?: (number | null);
   /** Duration in seconds (accepted alias). */
   duration?: (number | null);
-};
+});
 
-export type PlaylistItemTitleMessage = { readonly type: "playlist:item:title" } & {
-  /** Message name, fixed to `playlist:item:title`. */
-  type: "playlist:item:title";
+export type PlaylistItemTitleMessage = { readonly type: "playlist:item:title" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:item:title`. */
+  type?: "playlist:item:title";
   /** Item id to retitle. */
   itemId: string;
   /** New display title. */
   title: string;
-};
+});
 
-export type PlaylistPreviewMessage = { readonly type: "playlist:preview" } & {
-  /** Message name, fixed to `playlist:preview`. */
-  type: "playlist:preview";
+export type PlaylistPreviewMessage = { readonly type: "playlist:preview" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:preview`. */
+  type?: "playlist:preview";
   /** Playlist URL to enumerate. */
   url: string;
-};
+});
 
-export type RoomJoinMessage = { readonly type: "room:join" } & {
-  /** Message name, fixed to `room:join`. */
-  type: "room:join";
+export type RoomJoinMessage = { readonly type: "room:join" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room slug being joined (or claimed); blank means create with a slug. A wrongly typed value reads as absent (the flow rejects it with the same code the old strict parse did). */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `room:join`. */
+  type?: "room:join";
   /** Anonymous identity handle; absent for session-cookie users. */
   userId?: (string | null);
   /** Anonymous identity secret (server stores only a hash). */
@@ -352,20 +372,21 @@ export type RoomJoinMessage = { readonly type: "room:join" } & {
   sessionKind?: ("room" | "player" | "control" | "embed");
   /** Seed media URL for new rooms (stripped after join). */
   initialMediaUrl?: (string | null);
-};
+});
 
-export type RoomDeleteMessage = { readonly type: "room:delete" } & {
-  /** Message name, fixed to `room:delete`. */
-  type: "room:delete";
+export type RoomDeleteMessage = { readonly type: "room:delete" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
+  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
+} & {
+  /** Message name, fixed to `room:delete`. */
+  type?: "room:delete";
   /** Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A wrongly typed value reads as absent (then mismatches), like the old `confirm` read did. */
   confirm?: (string | null);
-};
+});
 
 export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   /** Message name, fixed to `room:snapshot`. */
@@ -430,6 +451,13 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
             updatedAt?: number;
           };
         };
+      } & {
+        /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+        role: ("owner" | "moderator" | "guest");
+        username?: (string | null);
+        avatarStyle?: (string | null);
+        /** Join time in unix millis; decides prune succession order (§2.4). */
+        connectedAt: number;
       });
     };
     /** Action log, newest first. */
