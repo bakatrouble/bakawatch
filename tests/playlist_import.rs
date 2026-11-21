@@ -170,18 +170,25 @@ fn full_import_adds_everything_resolving_with_preview_id() {
 
     let event = import_result_event(&outcome);
     assert_eq!(event["type"], IMPORT_RESULT_TYPE);
-    assert_eq!(event["added"].as_array().unwrap().len(), 3);
-    assert_eq!(event["added"][0]["entryId"], "entry-0");
-    assert!(event["added"][0]["itemId"].is_string());
+    assert_eq!(event["outcome"].as_object().unwrap().len(), 3);
+    assert_eq!(event["outcome"]["added"].as_array().unwrap().len(), 3);
+    assert_eq!(event["outcome"]["added"][0]["entryId"], "entry-0");
+    assert!(event["outcome"]["added"][0]["itemId"].is_string());
     assert!(
-        event["added"][0].get("url").is_none(),
+        event["outcome"]["added"][0].get("url").is_none(),
         "no stored URL leaks"
     );
-    assert_eq!(event["skipped"].as_array().unwrap().len(), 0);
-    assert_eq!(event["failed"].as_array().unwrap().len(), 0);
+    assert_eq!(event["outcome"]["skipped"].as_array().unwrap().len(), 0);
+    assert_eq!(event["outcome"]["failed"].as_array().unwrap().len(), 0);
 
     let snapshot = build_snapshot_value(&s, false);
-    assert_eq!(snapshot["payload"]["playlist"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        snapshot["payload"]["state"]["playlist"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
 }
 
 #[test]

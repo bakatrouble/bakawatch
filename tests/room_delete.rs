@@ -274,7 +274,7 @@ async fn anonymous_owner_deletes_with_pair_and_frees_slug() {
     let (status, _) = delete(
         app(rooms.clone(), KevyStore::default(), &sessions),
         "my-room",
-        json!({ "confirm": "my-room", "userId": "anon-1", "userSecret": "s3cret" }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "s3cret"}, "confirm": "my-room" }),
         None,
     )
     .await;

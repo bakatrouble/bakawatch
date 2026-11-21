@@ -132,7 +132,7 @@ fn probe_result_is_stored_as_duration_seconds() {
     // The stamp fans out with the next snapshot like other playlist writes.
     let snap = build_snapshot_value(&state, false);
     assert_eq!(
-        snap["payload"]["playlist"][0]["durationSeconds"],
+        snap["payload"]["state"]["playlist"][0]["durationSeconds"],
         json!(10.0)
     );
     // Once known, the item is never probed or stamped again: one probe max.

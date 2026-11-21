@@ -152,12 +152,12 @@ pub use c2s_playlist_ingest::PlaylistPreviewMessage;
 pub use c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 pub use c2s_signal::{LocalMediaSignalMessage, SignalBody};
 pub use s2c::{
-    PresenceBatchBody, PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomControlPayload,
-    RoomPlaybackPayload, RoomSnapshotMessage, RoomSnapshotPayload, RoomStructurePayload,
-    snapshot_payload,
+    PlaybackPosition, PresenceBatchBody, PresenceBatchMessage, PresenceEntry, RoomControlMessage,
+    RoomControlPayload, RoomPlaybackPayload, RoomSnapshotMessage, RoomSnapshotPayload,
+    RoomStateView, RoomStructurePayload, snapshot_payload,
 };
 pub use s2c_media::{
-    AddedItemView, EntryIssueView, ImportResultMessage, LocalMediaReadMessage,
+    AddedItemView, EntryIssueView, ImportOutcome, ImportResultMessage, LocalMediaReadMessage,
     LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage, PreviewEntryView,
     PreviewResultMessage,
 };

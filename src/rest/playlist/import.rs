@@ -72,8 +72,8 @@ where
         &state.accounts,
         &session,
         &room_id,
-        req.user_id.as_deref(),
-        req.user_secret.as_deref(),
+        req.identity.user_id.as_deref(),
+        req.identity.user_secret.as_deref(),
     )
     .await
     {
@@ -110,30 +110,32 @@ where
         return error_response(error);
     }
     let body = ImportResponse {
-        added: outcome
-            .added
-            .iter()
-            .map(|item| crate::ws::schema::s2c_media::AddedItemView {
-                entry_id: item.entry_id.clone(),
-                item_id: item.item_id.clone(),
-            })
-            .collect(),
-        skipped: outcome
-            .skipped
-            .iter()
-            .map(|issue| crate::ws::schema::s2c_media::EntryIssueView {
-                entry_id: issue.entry_id.clone(),
-                reason: issue.reason.clone(),
-            })
-            .collect(),
-        failed: outcome
-            .failed
-            .iter()
-            .map(|issue| crate::ws::schema::s2c_media::EntryIssueView {
-                entry_id: issue.entry_id.clone(),
-                reason: issue.reason.clone(),
-            })
-            .collect(),
+        outcome: crate::ws::schema::s2c_media::ImportOutcome::new(
+            outcome
+                .added
+                .iter()
+                .map(|item| crate::ws::schema::s2c_media::AddedItemView {
+                    entry_id: item.entry_id.clone(),
+                    item_id: item.item_id.clone(),
+                })
+                .collect(),
+            outcome
+                .skipped
+                .iter()
+                .map(|issue| crate::ws::schema::s2c_media::EntryIssueView {
+                    entry_id: issue.entry_id.clone(),
+                    reason: issue.reason.clone(),
+                })
+                .collect(),
+            outcome
+                .failed
+                .iter()
+                .map(|issue| crate::ws::schema::s2c_media::EntryIssueView {
+                    entry_id: issue.entry_id.clone(),
+                    reason: issue.reason.clone(),
+                })
+                .collect(),
+        ),
     };
     (StatusCode::OK, Json(body)).into_response()
 }

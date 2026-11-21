@@ -120,7 +120,7 @@ fn snapshot_carries_thumbnail_after_a_generation_result() {
         &mut state, "item-1", &key, true, 200
     ));
     let snap = build_snapshot_value(&state, false);
-    let row = &snap["payload"]["playlist"][0];
+    let row = &snap["payload"]["state"]["playlist"][0];
     assert_eq!(
         row["thumbnailUrl"],
         json!(format!("/api/thumbnails/{key}")),

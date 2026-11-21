@@ -139,7 +139,14 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         importError.value = '';
         importPending.value = true;
         try {
-            const outcome = await importPlaylist(getRoomId(), previewId, entryIds);
+            const response = await importPlaylist(getRoomId(), previewId, entryIds);
+            const outcome =
+                response.outcome ??
+                (response as unknown as {
+                    added: { entryId: string; itemId: string }[];
+                    skipped: { entryId: string; reason: string }[];
+                    failed: { entryId: string; reason: string }[];
+                });
             importResult.value = {
                 added: outcome.added.map((item) => item.itemId),
                 skipped: outcome.skipped,

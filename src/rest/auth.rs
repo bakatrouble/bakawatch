@@ -25,7 +25,7 @@ use crate::config::ServeConfig;
 use crate::http_problem::{problem_response, problem_response_with_headers};
 use crate::ratelimit::throttle::{self, ThrottleStore};
 use crate::realtime::argon::{hash_account_password_async, verify_account_password_async};
-use crate::rest::schema::auth::{AuthUser, LoginRequest, RegisterRequest};
+use crate::rest::schema::auth::{AuthUser, Credentials};
 use crate::storage::AccountRepo;
 use crate::storage::valkey::Store;
 
@@ -130,7 +130,7 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 /// @tag Auth
 /// @scope http
 /// @security none
-/// @body $RegisterRequest "Username and password"
+/// @body $Credentials "Username and password"
 /// @return 201: $AuthUser "Account created; session set"
 /// @return 400: $ProblemBody application/problem+json "Invalid username or short password"
 /// @return 403: $ProblemBody application/problem+json "Local accounts are disabled"
@@ -139,7 +139,7 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 pub async fn register<S>(
     State(state): State<AuthState<S>>,
     session: Session,
-    Json(body): Json<RegisterRequest>,
+    Json(body): Json<Credentials>,
 ) -> AuthResponse
 where
     S: AccountRepo + Clone + Send + Sync + 'static,
@@ -204,7 +204,7 @@ where
 /// @tag Auth
 /// @scope http
 /// @security none
-/// @body $LoginRequest "Username and password"
+/// @body $Credentials "Username and password"
 /// @return 200: $AuthUser "Logged in; session set"
 /// @return 401: $ProblemBody application/problem+json "Invalid username or password"
 /// @return 403: $ProblemBody application/problem+json "Local accounts disabled, or account disabled"
@@ -215,7 +215,7 @@ pub async fn login<S>(
     State(state): State<AuthState<S>>,
     session: Session,
     client: ClientIp,
-    Json(body): Json<LoginRequest>,
+    Json(body): Json<Credentials>,
 ) -> AuthResponse
 where
     S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,

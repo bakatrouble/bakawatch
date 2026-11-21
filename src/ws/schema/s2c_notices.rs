@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::realtime::room_security::{RoomSecurityPublic, public_projection};
 use crate::realtime::state::Role;
 
 /// `room:deleted` payload: the deleted room id.
@@ -102,29 +103,24 @@ impl RoomJoinRejectedMessage {
     }
 }
 
-/// `room:admission:changed` payload: the public admission view after the
-/// change (never the password hash/salt).
+/// `room:admission:changed` payload: the public admission view nested as a
+/// typed field, plus the room id and the structure revision that moved
+/// (never the password hash/salt).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct AdmissionChangedPayload {
     /// Room the event belongs to.
     pub room_id: String,
-    /// Post-change admission version.
-    pub admission_version: u64,
-    /// Whether a join password is set.
-    pub join_password_enabled: bool,
-    /// When the password was last changed, null when never.
-    pub join_password_updated_at: Option<i64>,
-    /// Default role for newly joined users.
-    pub default_join_role: Role,
+    /// Public admission view (enabled flag, timestamps, version, role).
+    pub security: RoomSecurityPublic,
     /// Structure revision that moved.
     pub structural_revision: u64,
 }
 
 /// Admission public view changed (password or default role).
 ///
-/// Carries the post-change `admissionVersion`; never the password hash/salt.
+/// Carries the nested public `security` view; never the password hash/salt.
 /// Fanned out alongside `room:snapshot` after security mutations.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -149,16 +145,12 @@ impl AdmissionChangedMessage {
     /// Build the admission notice from `state` (public view only).
     #[must_use]
     pub fn of(state: &crate::realtime::state::RoomState) -> Self {
-        let security = &state.room_security;
         Self {
             msg_type: Self::TYPE.to_owned(),
             room_id: state.room_id.clone(),
             payload: AdmissionChangedPayload {
                 room_id: state.room_id.clone(),
-                admission_version: security.admission_version,
-                join_password_enabled: security.join_password_enabled,
-                join_password_updated_at: security.join_password_updated_at,
-                default_join_role: security.default_join_role,
+                security: public_projection(state),
                 structural_revision: state.structural_revision,
             },
         }

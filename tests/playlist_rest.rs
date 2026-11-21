@@ -166,10 +166,13 @@ async fn signed_in_owner_rename_ok_and_fans_out() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["playlist"][0]["name"], "new");
-    assert_eq!(body["structuralRevision"], 2, "one bump from the created 1");
+    assert_eq!(body["state"]["playlist"][0]["name"], "new");
+    assert_eq!(
+        body["state"]["structuralRevision"], 2,
+        "one bump from the created 1"
+    );
     let snapshot = snapshot_of(&mut rx);
-    assert_eq!(snapshot["payload"]["playlist"][0]["name"], "new");
+    assert_eq!(snapshot["payload"]["state"]["playlist"][0]["name"], "new");
 }
 
 #[tokio::test]
@@ -199,11 +202,11 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
         "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
-        json!({"userId": "mod-1", "userSecret": "s-mod"}),
+        json!({"identity": {"userId": "mod-1", "userSecret": "s-mod"}}),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["playlist"].as_array().unwrap().len(), 1);
+    assert_eq!(body["state"]["playlist"].as_array().unwrap().len(), 1);
 
     // Guest with a verified identity is still denied: same rule the WS gate
     // applies, decided through the shared gate function.
@@ -212,7 +215,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
         "DELETE",
         "/api/rooms/room-1/playlist/items/item-1",
         None,
-        json!({"userId": "guest-1", "userSecret": "s-guest"}),
+        json!({"identity": {"userId": "guest-1", "userSecret": "s-guest"}}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
@@ -239,7 +242,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
-        json!({"name": "x", "userId": "stranger", "userSecret": "s-stranger"}),
+        json!({"name": "x", "identity": {"userId": "stranger", "userSecret": "s-stranger"}}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
@@ -251,7 +254,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
-        json!({"name": "x", "userId": "mod-1", "userSecret": "wrong"}),
+        json!({"name": "x", "identity": {"userId": "mod-1", "userSecret": "wrong"}}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
@@ -273,7 +276,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
         "PATCH",
         "/api/rooms/nope/playlist/items/item-0",
         None,
-        json!({"name": "x", "userId": "mod-1", "userSecret": "s-mod"}),
+        json!({"name": "x", "identity": {"userId": "mod-1", "userSecret": "s-mod"}}),
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
@@ -307,7 +310,13 @@ async fn add_local_returns_created_item_and_fans_out() {
     assert_eq!(body["sourceKind"], "local_file");
     assert_eq!(body["ingestStatus"], "resolving");
     let snapshot = snapshot_of(&mut rx);
-    assert_eq!(snapshot["payload"]["playlist"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        snapshot["payload"]["state"]["playlist"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 
     // A bad uuid is a 400 invalid_payload, like the socket decode was.
     let (status, body) = call(
@@ -406,8 +415,8 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["playlist"][0]["id"], "item-1");
-    assert_eq!(body["playlist"][1]["id"], "item-0");
+    assert_eq!(body["state"]["playlist"][0]["id"], "item-1");
+    assert_eq!(body["state"]["playlist"][1]["id"], "item-0");
 
     // Unknown item is 404 on every item route.
     for (method, uri) in [
@@ -509,12 +518,18 @@ async fn import_adds_entries_and_enforces_binding() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["added"].as_array().unwrap().len(), 1);
-    assert_eq!(body["added"][0]["entryId"], "entry-0");
-    assert_eq!(body["failed"][0]["entryId"], "entry-1");
-    assert_eq!(body["skipped"][0]["reason"], "unknown_entry");
+    assert_eq!(body["outcome"]["added"].as_array().unwrap().len(), 1);
+    assert_eq!(body["outcome"]["added"][0]["entryId"], "entry-0");
+    assert_eq!(body["outcome"]["failed"][0]["entryId"], "entry-1");
+    assert_eq!(body["outcome"]["skipped"][0]["reason"], "unknown_entry");
     let snapshot = snapshot_of(&mut rx);
-    assert_eq!(snapshot["payload"]["playlist"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        snapshot["payload"]["state"]["playlist"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 
     // Unknown preview is 404.
     let (status, body) = call(

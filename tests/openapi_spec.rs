@@ -120,11 +120,15 @@ const EXPECTED_PATHS: &[&str] = &[
 /// operations (no separate components), and `OwnerKind` lives in WS-owned
 /// `realtime::state` without an HTTP annotation, so its values are written
 /// out on `AdminRoomRow.ownerKind` instead of a component. New: the real
-/// problem bodies (`ProblemBody`, `OwnedRoomsProblem`), the typed
-/// admin-rooms page (`AdminRoomsResponse`), the typed health and readiness
-/// reports (`HealthResponse`, `HealthYtDlp`, `YtDlpMetricsBody`,
-/// `ReadyResponse`), and the named `{ok: true}` bodies (`LogoutResponse`,
-/// `UnlinkResponse`, `DeleteAccountResponse`).
+/// problem body (`ProblemBody`), the typed admin-rooms page
+/// (`AdminRoomsResponse`), the typed health and readiness reports
+/// (`HealthResponse`, `HealthYtDlp`, `YtDlpMetricsBody`, `ReadyResponse`),
+/// and the named `{ok: true}` bodies (`LogoutResponse`, `UnlinkResponse`,
+/// `DeleteAccountResponse`). SYNC-194 shares structs across WS and REST:
+/// `Credentials` covers register/login, `DisplayNameBody` covers the
+/// display-name request/response, `AnonymousIdentity` nests the anonymous
+/// pair, `ImportOutcome` nests the import result, and `RoomStateView` plus
+/// `PlaybackPosition` nest the playlist/position slice.
 const EXPECTED_SCHEMAS: &[&str] = &[
     "MeUser",
     "MeResponse",
@@ -134,13 +138,11 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "ReadyResponse",
     "MyRoomRow",
     "MyRoomsResponse",
-    "RegisterRequest",
-    "LoginRequest",
+    "Credentials",
     "AuthUser",
     "LogoutResponse",
     "PasswordRequest",
-    "DisplayNameRequest",
-    "DisplayNameResponse",
+    "DisplayNameBody",
     "DeleteAccountRequest",
     "DeleteAccountResponse",
     "DeleteRequest",
@@ -154,6 +156,7 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "ProviderSelect",
     "UnlinkResponse",
     "PlaybackMode",
+    "AnonymousIdentity",
     "AddUrlRequest",
     "AddLocalRequest",
     "RenameRequest",
@@ -162,11 +165,13 @@ const EXPECTED_SCHEMAS: &[&str] = &[
     "PlaylistAuthBody",
     "PlaylistItem",
     "PlaylistStateResponse",
+    "RoomStateView",
+    "PlaybackPosition",
     "AddedItemView",
     "EntryIssueView",
+    "ImportOutcome",
     "ImportResponse",
     "ProblemBody",
-    "OwnedRoomsProblem",
     "CurrentItem",
     "RoomSettingsPatch",
     "RoomSnapshotPayload",
@@ -275,8 +280,7 @@ async fn openapi_yaml_documents_problem_errors_with_the_real_content_type() {
                     .as_str()
                     .unwrap_or_else(|| panic!("{method} {path} {code} has no schema $ref"));
                 assert!(
-                    reference == "#/components/schemas/ProblemBody"
-                        || reference == "#/components/schemas/OwnedRoomsProblem",
+                    reference == "#/components/schemas/ProblemBody",
                     "{method} {path} {code} references the real problem shape: {reference}"
                 );
                 checked += 1;

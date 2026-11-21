@@ -20,7 +20,7 @@ use crate::auth::accounts::PasswordStore;
 use crate::auth::caller;
 use crate::realtime::argon::verify_account_password_async;
 use crate::rest::schema::account_delete::DeleteAccountRequest;
-use crate::rest::schema::problem::OwnedRoomsProblem;
+use crate::rest::schema::problem::ProblemBody;
 use crate::storage::{AccountRepo, RoomRegistry};
 
 /// Success body for `DELETE /api/account`.
@@ -44,7 +44,7 @@ fn err(status: StatusCode, code: &str, message: &str) -> Response {
 /// @security sessionCookie
 /// @body optional $DeleteAccountRequest "Password or typed-name confirmation"
 /// @return 200: $DeleteAccountResponse "Account deleted"
-/// @return 400: $OwnedRoomsProblem application/problem+json "Owned rooms block deletion, or bad confirmation"
+/// @return 400: $ProblemBody application/problem+json "Owned rooms block deletion, or bad confirmation"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Wrong password or wrong typed name"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
@@ -74,7 +74,7 @@ where
     if !owned.is_empty() {
         let mut sorted = owned;
         sorted.sort();
-        let body = OwnedRoomsProblem {
+        let body = ProblemBody {
             ty: problem_type("owned_rooms"),
             title: StatusCode::BAD_REQUEST
                 .canonical_reason()
@@ -83,7 +83,7 @@ where
             status: StatusCode::BAD_REQUEST.as_u16(),
             detail: Some("delete or transfer owned rooms first".to_owned()),
             error: "owned_rooms".to_owned(),
-            rooms: sorted,
+            rooms: Some(sorted),
         };
         return problem_response_typed(StatusCode::BAD_REQUEST, &body, HeaderMap::new());
     }

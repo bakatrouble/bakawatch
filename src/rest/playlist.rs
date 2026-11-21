@@ -216,9 +216,7 @@ where
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
         room_id: state.room_id.clone(),
-        playlist: state.playlist.clone(),
-        current_index: state.current_index,
-        structural_revision: state.structural_revision,
+        state: crate::ws::schema::s2c::RoomStateView::of(state),
     }
 }
 

@@ -195,7 +195,7 @@ mod tests {
         }
         let control = next_of(&mut rx, "room:control", 500, 10).await;
         assert_eq!(
-            control.expect("control event")["payload"]["structuralRevision"],
+            control.expect("control event")["payload"]["state"]["structuralRevision"],
             4
         );
         state.drain();

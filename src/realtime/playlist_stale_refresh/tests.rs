@@ -197,7 +197,10 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
         "same-origin proxy playable: {playable}"
     );
     assert_eq!(event["type"], "room:snapshot");
-    assert_eq!(event["payload"]["playlist"][0]["playableUrl"], playable);
+    assert_eq!(
+        event["payload"]["state"]["playlist"][0]["playableUrl"],
+        playable
+    );
 }
 
 #[tokio::test]

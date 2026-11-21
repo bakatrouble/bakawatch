@@ -168,8 +168,7 @@ export async function updateParticipantRole(
     const startedAt = Date.now();
     const body: ParticipantRoleRequest = { role };
     if (anonymous) {
-        body.userId = anonymous.userId;
-        body.userSecret = anonymous.userSecret;
+        body.identity = { userId: anonymous.userId, userSecret: anonymous.userSecret };
     }
     const result = await updateParticipantRoleSdk({ path: { id, userId: targetUserId }, body });
     if (result.error === undefined && result.data !== undefined) {
@@ -226,8 +225,7 @@ export async function patchRoomSettings(
     const startedAt = Date.now();
     const body: RoomSettingsPatch = { ...patch };
     if (anonymous) {
-        body.userId = anonymous.userId;
-        body.userSecret = anonymous.userSecret;
+        body.identity = { userId: anonymous.userId, userSecret: anonymous.userSecret };
     }
     const result = await patchRoomSettingsSdk({ path: { id }, body });
     if (result.error === undefined && result.data !== undefined) {

@@ -124,7 +124,7 @@ where
     };
     let actor: Caller = match account {
         Some(row) => caller::account_caller(&row),
-        None => match (&request.user_id, &request.user_secret) {
+        None => match (&request.identity.user_id, &request.identity.user_secret) {
             (Some(id), Some(secret)) if !id.trim().is_empty() && !secret.is_empty() => {
                 Caller::Anonymous {
                     user_id: id.clone(),

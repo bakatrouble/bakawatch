@@ -235,7 +235,7 @@ async fn owner_publish_bumps_revision_fans_snapshot_and_replies_ready() {
     let snapshot = fanout.recv().await.unwrap();
     assert_eq!(snapshot.value["type"], "room:snapshot");
     assert_eq!(
-        snapshot.value["payload"]["structuralRevision"], 2,
+        snapshot.value["payload"]["state"]["structuralRevision"], 2,
         "publish bumps the structural revision"
     );
 }

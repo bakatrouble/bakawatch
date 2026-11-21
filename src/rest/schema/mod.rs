@@ -19,3 +19,4 @@ pub mod playlist;
 pub mod problem;
 pub mod room_settings;
 pub mod rooms;
+pub mod shared;

@@ -72,17 +72,45 @@ export function readParticipants(frame: WireMessage): ParticipantInfo {
     return info;
 }
 
-// presence:batch entries also carry the heartbeat error text (server
-// presence_entry); the local contract predates it, so read it defensively.
-type BatchEntry = PresenceEntry & { error?: unknown };
+// presence:batch entries nest the heartbeat under `presence` (SYNC-194);
+// the local contract predates it, so read it defensively with a flat
+// fallback for mixed deploys.
+type BatchEntry = PresenceEntry & {
+    error?: unknown;
+    paused?: unknown;
+    loading?: unknown;
+    currentTimeMs?: unknown;
+    updatedAt?: unknown;
+    presence?: unknown;
+};
+
+function presenceRecord(entry: PresenceEntry): Record<string, unknown> {
+    const record = asStringRecord((entry as BatchEntry).presence) ?? {};
+    return { ...(entry as unknown as Record<string, unknown>), ...record };
+}
 
 function entryError(entry: PresenceEntry): string | null {
-    const error = (entry as BatchEntry).error;
+    const record = presenceRecord(entry);
+    const error = record.error;
     return typeof error === 'string' && error !== '' ? error : null;
 }
 
 function entryPositionMs(entry: PresenceEntry): number {
-    return typeof entry.currentTimeMs === 'number' ? entry.currentTimeMs : NaN;
+    const record = presenceRecord(entry);
+    return typeof record.currentTimeMs === 'number' ? (record.currentTimeMs as number) : NaN;
+}
+
+function entryPaused(entry: PresenceEntry): boolean {
+    return presenceRecord(entry).paused === true;
+}
+
+function entryLoading(entry: PresenceEntry): boolean {
+    return presenceRecord(entry).loading === true;
+}
+
+function entryUpdatedAt(entry: PresenceEntry): number | null {
+    const updatedAt = presenceRecord(entry).updatedAt;
+    return typeof updatedAt === 'number' ? updatedAt : null;
 }
 // Cards for the Users strip: presence entries joined with the snapshot
 // participant info (name/role), falling back to the raw user id. The error
@@ -99,12 +127,12 @@ export function buildPresenceUsers(
             userId: entry.userId,
             name: detail?.name ?? entry.userId,
             positionMs: entryPositionMs(entry),
-            paused: entry.paused,
-            loading: entry.loading ?? false,
+            paused: entryPaused(entry),
+            loading: entryLoading(entry) ?? false,
             error: entryError(entry),
             role: detail?.role ?? null,
             isSelf: selfUid !== null && entry.userId === selfUid,
-            updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : null,
+            updatedAt: entryUpdatedAt(entry),
         };
     });
 }
@@ -113,6 +141,8 @@ export function buildPresenceUsers(
 export function presenceLine(entry: PresenceEntry, names: Map<string, string>): string {
     const name = names.get(entry.userId) ?? entry.userId;
     const error = entryError(entry);
-    const state = error ? 'error' : entry.loading ? 'loading' : entry.paused ? 'paused' : 'playing';
+    const paused = entryPaused(entry);
+    const loading = entryLoading(entry);
+    const state = error ? 'error' : loading ? 'loading' : paused ? 'paused' : 'playing';
     return `${name} • ${state} ${formatMs(entryPositionMs(entry))}`;
 }

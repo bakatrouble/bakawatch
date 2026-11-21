@@ -114,7 +114,7 @@ pub fn problem_response_with_members(
 }
 
 /// Build a problem response from an already-typed body (for example the
-/// owned-rooms [`OwnedRoomsProblem`](crate::rest::schema::problem::OwnedRoomsProblem)).
+/// owned-rooms [`ProblemBody`](crate::rest::schema::problem::ProblemBody) with `rooms`).
 /// The body serializes as-is with the problem `Content-Type`; `headers` are
 /// added the same way as [`problem_response_with_headers`].
 #[must_use]
@@ -123,7 +123,7 @@ pub fn problem_response_typed<T: Serialize>(
     body: &T,
     headers: HeaderMap,
 ) -> Response {
-    // All typed bodies used here are plain structs (see `OwnedRoomsProblem`):
+    // All typed bodies used here are plain structs (see `ProblemBody`):
     // serialization cannot fail in practice; the empty-body fallback keeps
     // this infallible instead of panicking.
     let bytes = serde_json::to_vec(body).unwrap_or_default();

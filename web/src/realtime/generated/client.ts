@@ -405,36 +405,44 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     ownerId: string;
     /** Display name, null when unset (falls back to the slug). */
     displayName?: (string | null);
-    /** Playlist items in order. */
-    playlist: ({
-      id: string;
-      name?: string;
-      sourceKind?: string;
-      playbackMode?: string;
-      sourceUrl?: string;
-      playableUrl?: string;
-      ingestStatus?: string;
-      [key: string]: unknown;
-    })[];
-    /** Index of the current playlist item. */
-    currentIndex: number;
-    /** Playback anchor block of the room state. */
-    playback: {
-      paused: boolean;
-      playbackRate: number;
-      timelineAnchorMs: number;
-      serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-      videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-      playlistLoop: ("off" | "once" | "always");
-      /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
-      seekPreview?: ({
-        userId: string;
-        targetMs: number;
-        active: boolean;
-        updatedAt: number;
-      } | null);
+    /** Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire. */
+    state: {
+      /** Playlist items in order. */
+      playlist: ({
+        id: string;
+        name?: string;
+        sourceKind?: string;
+        playbackMode?: string;
+        sourceUrl?: string;
+        playableUrl?: string;
+        ingestStatus?: string;
+        [key: string]: unknown;
+      })[];
+      /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
+      position: {
+        /** Playback anchor block of the room state. */
+        playback: {
+          paused: boolean;
+          playbackRate: number;
+          timelineAnchorMs: number;
+          serverNowMs: number;
+          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+          videoLoop: ("off" | "once" | "always");
+          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+          playlistLoop: ("off" | "once" | "always");
+          /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+          seekPreview?: ({
+            userId: string;
+            targetMs: number;
+            active: boolean;
+            updatedAt: number;
+          } | null);
+        };
+        /** Index of the current playlist item. */
+        currentIndex: number;
+      };
+      /** Structure revision that moved. */
+      structuralRevision: number;
     };
     /** Participants keyed by user id. */
     participants: {
@@ -488,8 +496,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     updatedAt: number;
     /** Room generation. */
     generation: number;
-    /** Structure revision that moved. */
-    structuralRevision: number;
   };
 };
 
@@ -502,51 +508,71 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
   payload: ({
     /** Room the state belongs to. */
     roomId: string;
-    /** Index of the current playlist item. */
-    currentIndex: number;
-    /** Playback anchor block of the room state. */
-    playback: {
-      paused: boolean;
-      playbackRate: number;
-      timelineAnchorMs: number;
-      serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-      videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-      playlistLoop: ("off" | "once" | "always");
-      /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
-      seekPreview?: ({
-        userId: string;
-        targetMs: number;
-        active: boolean;
-        updatedAt: number;
-      } | null);
+    /** Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire. */
+    state: {
+      /** Playlist items in order. */
+      playlist: ({
+        id: string;
+        name?: string;
+        sourceKind?: string;
+        playbackMode?: string;
+        sourceUrl?: string;
+        playableUrl?: string;
+        ingestStatus?: string;
+        [key: string]: unknown;
+      })[];
+      /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
+      position: {
+        /** Playback anchor block of the room state. */
+        playback: {
+          paused: boolean;
+          playbackRate: number;
+          timelineAnchorMs: number;
+          serverNowMs: number;
+          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+          videoLoop: ("off" | "once" | "always");
+          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+          playlistLoop: ("off" | "once" | "always");
+          /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+          seekPreview?: ({
+            userId: string;
+            targetMs: number;
+            active: boolean;
+            updatedAt: number;
+          } | null);
+        };
+        /** Index of the current playlist item. */
+        currentIndex: number;
+      };
+      /** Structure revision that moved. */
+      structuralRevision: number;
     };
-    /** Structure revision that moved. */
-    structuralRevision: number;
   } | {
     /** Room generation. */
     generation: number;
-    /** Playback anchor block of the room state. */
-    playback: {
-      paused: boolean;
-      playbackRate: number;
-      timelineAnchorMs: number;
-      serverNowMs: number;
-      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-      videoLoop: ("off" | "once" | "always");
-      /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-      playlistLoop: ("off" | "once" | "always");
-      /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
-      seekPreview?: ({
-        userId: string;
-        targetMs: number;
-        active: boolean;
-        updatedAt: number;
-      } | null);
+    /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
+    position: {
+      /** Playback anchor block of the room state. */
+      playback: {
+        paused: boolean;
+        playbackRate: number;
+        timelineAnchorMs: number;
+        serverNowMs: number;
+        /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+        videoLoop: ("off" | "once" | "always");
+        /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+        playlistLoop: ("off" | "once" | "always");
+        /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+        seekPreview?: ({
+          userId: string;
+          targetMs: number;
+          active: boolean;
+          updatedAt: number;
+        } | null);
+      };
+      /** Index of the current playlist item. */
+      currentIndex: number;
     };
-    /** Index of the current playlist item. */
-    currentIndex: number;
     /** Server clock (ms) of the room's last update. */
     updatedAt: number;
     /** Server wall clock (ms) when the event was published. */
@@ -583,18 +609,18 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
   type: "room:admission:changed";
   /** Room the event belongs to. */
   roomId: string;
-  /** `room:admission:changed` payload: the public admission view after the change (never the password hash/salt). */
+  /** `room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the structure revision that moved (never the password hash/salt). */
   payload: {
     /** Room the event belongs to. */
     roomId: string;
-    /** Post-change admission version. */
-    admissionVersion: number;
-    /** Whether a join password is set. */
-    joinPasswordEnabled: boolean;
-    /** When the password was last changed, null when never. */
-    joinPasswordUpdatedAt?: (number | null);
-    /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
-    defaultJoinRole: ("owner" | "moderator" | "guest");
+    /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
+    security: {
+      joinPasswordEnabled: boolean;
+      joinPasswordUpdatedAt?: (number | null);
+      admissionVersion: number;
+      /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+      defaultJoinRole: ("owner" | "moderator" | "guest");
+    };
     /** Structure revision that moved. */
     structuralRevision: number;
   };
@@ -642,17 +668,26 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
     roomId: string;
     entries: ({
       userId: string;
-      /** `owner`, `moderator` or `guest`. */
-      role: string;
+      /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+      role: ("owner" | "moderator" | "guest");
       username?: (string | null);
+      avatarStyle?: (string | null);
       connectedAt: number;
-      paused: boolean;
-      loading: boolean;
-      /** Client error text, or null when the viewer has none. */
-      error?: (string | null);
-      currentTimeMs: number;
-      /** Server clock (ms) of the viewer's last presence update. */
-      updatedAt: number;
+      /** Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged. */
+      presence: {
+        paused?: boolean;
+        loading?: boolean;
+        error?: (string | null);
+        currentTimeMs?: number;
+        updatedAt?: number;
+        preferences?: {
+          [key: string]: {
+            streamId?: (string | null);
+            textTrackId?: (string | null);
+            updatedAt?: number;
+          };
+        };
+      };
     })[];
   };
 };
@@ -700,27 +735,30 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
 export type PlaylistImportResultMessage = { readonly type: "playlist:import:result" } & {
   /** Message name, fixed to `playlist:import:result`. */
   type: "playlist:import:result";
-  /** Entries that became playlist items, in request order. */
-  added: ({
-    /** Preview entry id (`entry-{index}`). */
-    entryId: string;
-    /** New playlist item id. */
-    itemId: string;
-  })[];
-  /** Entries not added without an error. */
-  skipped: ({
-    /** Preview entry id (or the unknown id the client sent). */
-    entryId: string;
-    /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
-    reason: string;
-  })[];
-  /** Entries not added because of an error. */
-  failed: ({
-    /** Preview entry id (or the unknown id the client sent). */
-    entryId: string;
-    /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
-    reason: string;
-  })[];
+  /** Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition. */
+  outcome: {
+    /** Entries that became playlist items, in request order. */
+    added: ({
+      /** Preview entry id (`entry-{index}`). */
+      entryId: string;
+      /** New playlist item id. */
+      itemId: string;
+    })[];
+    /** Entries not added without an error. */
+    skipped: ({
+      /** Preview entry id (or the unknown id the client sent). */
+      entryId: string;
+      /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
+      reason: string;
+    })[];
+    /** Entries not added because of an error. */
+    failed: ({
+      /** Preview entry id (or the unknown id the client sent). */
+      entryId: string;
+      /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
+      reason: string;
+    })[];
+  };
 };
 
 export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {

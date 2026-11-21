@@ -55,8 +55,8 @@ where
         &state.accounts,
         &session,
         &room_id,
-        req.user_id.as_deref(),
-        req.user_secret.as_deref(),
+        req.identity.user_id.as_deref(),
+        req.identity.user_secret.as_deref(),
     )
     .await
     {
@@ -117,8 +117,8 @@ where
         &state.accounts,
         &session,
         &room_id,
-        req.user_id.as_deref(),
-        req.user_secret.as_deref(),
+        req.identity.user_id.as_deref(),
+        req.identity.user_secret.as_deref(),
     )
     .await
     {
@@ -174,8 +174,8 @@ where
         &state.accounts,
         &session,
         &room_id,
-        req.user_id.as_deref(),
-        req.user_secret.as_deref(),
+        req.identity.user_id.as_deref(),
+        req.identity.user_secret.as_deref(),
     )
     .await
     {
@@ -251,8 +251,8 @@ where
         &state.accounts,
         &session,
         &room_id,
-        req.user_id.as_deref(),
-        req.user_secret.as_deref(),
+        req.identity.user_id.as_deref(),
+        req.identity.user_secret.as_deref(),
     )
     .await
     {

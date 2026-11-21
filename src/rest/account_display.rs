@@ -14,7 +14,7 @@ use super::account_routes::{PasswordState, internal_error_response, unauthentica
 use crate::auth::accounts::{AccountDisplayNameError, validate_account_display_name};
 use crate::auth::caller;
 use crate::http_problem::problem_response;
-use crate::rest::schema::account_display::{DisplayNameRequest, DisplayNameResponse};
+use crate::rest::schema::account_display::DisplayNameBody;
 use crate::storage::AccountRepo;
 
 fn invalid(code: &str, message: &str) -> Response {
@@ -28,15 +28,15 @@ fn invalid(code: &str, message: &str) -> Response {
 /// @tag Account
 /// @scope http
 /// @security sessionCookie
-/// @body $DisplayNameRequest "Display name to store"
-/// @return 200: $DisplayNameResponse "Display name stored"
+/// @body $DisplayNameBody "Display name to store"
+/// @return 200: $DisplayNameBody "Display name stored"
 /// @return 400: $ProblemBody application/problem+json "Invalid display name"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn set_display_name<A, T>(
     State(state): State<PasswordState<A, T>>,
     session: Session,
-    Json(body): Json<DisplayNameRequest>,
+    Json(body): Json<DisplayNameBody>,
 ) -> Response
 where
     A: AccountRepo + Clone + Send + Sync + 'static,
@@ -73,7 +73,7 @@ where
     tracing::info!(outcome = "changed", user = %crate::telemetry::redact("userId", &account.uid), "display name change");
     (
         StatusCode::OK,
-        Json(DisplayNameResponse {
+        Json(DisplayNameBody {
             display_name: stored,
         }),
     )
