@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
+import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, UpdateParticipantRoleData, UpdateParticipantRoleErrors, UpdateParticipantRoleResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -491,11 +491,32 @@ export const deleteRoomHandler = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Change one participant's role.
+ *
+ * Owner only; the owner's own entry cannot change. Anonymous callers pass
+ * their browser-kept pair in the body, verified before any role decision.
+ */
+export const updateParticipantRole = <ThrowOnError extends boolean = false>(options: Options<UpdateParticipantRoleData, ThrowOnError>): RequestResult<UpdateParticipantRoleResponses, UpdateParticipantRoleErrors, ThrowOnError> => (options.client ?? client).put<UpdateParticipantRoleResponses, UpdateParticipantRoleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakasync_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/participants/{userId}/role',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Update room settings.
  *
  * Every body field is optional; absent means unchanged. `{}` changes
  * nothing. Tri-state fields clear on null: `joinPassword`, `youtubeIframe`,
- * `displayName`. `slug` renames the room (signed-in owner only).
+ * `displayName`. `defaultRole` rejects explicit null (`invalid_payload`).
+ * `slug` renames the room (signed-in owner only).
  */
 export const patchRoomSettings = <ThrowOnError extends boolean = false>(options: Options<PatchRoomSettingsData, ThrowOnError>): RequestResult<PatchRoomSettingsResponses, PatchRoomSettingsErrors, ThrowOnError> => (options.client ?? client).patch<PatchRoomSettingsResponses, PatchRoomSettingsErrors, ThrowOnError>({
     security: [{

@@ -105,14 +105,16 @@ pub fn set_default_role(
     Ok(())
 }
 
-/// Set the role of one participant (`participant:role:update`, §2.4).
+/// Set the role of one participant (`PUT
+/// /api/rooms/{id}/participants/{userId}/role`, §2.4).
 ///
-/// The caller must already be authorized (owner-only, enforced by the
-/// dispatch gate and re-checked by the transport handler). The target must
+/// The caller must already be authorized (owner-only, enforced by the REST
+/// handler before calling here). The target must
 /// be a participant of the room, and it must not be the persisted owner:
 /// the owner's role is ownership itself, so demotion (or any edit) is
 /// rejected with [`ParticipantRoleError::CannotChangeOwner`]. Any valid
-/// [`Role`] may be assigned to a non-owner target. Touches `updated_at`
+/// [`Role`] may be assigned to a non-owner target; the REST handler rejects
+/// `owner` as `invalid_payload` before calling here. Touches `updated_at`
 /// only; admission and structural revisions are untouched. See the module
 /// docs for the authorization boundary.
 pub fn set_participant_role(

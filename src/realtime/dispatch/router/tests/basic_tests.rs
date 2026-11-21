@@ -105,9 +105,12 @@ fn guest_mutation_nacks_unauthorized() {
 
 #[test]
 fn owner_only_op_rejects_moderator_but_not_owner() {
+    // `room:delete` over WS stays owner-only at the gate; the router itself
+    // has no handler for it (the transport handles it before routing), so
+    // every role nacks downstream with `invalid_payload`.
     let router = Router::new();
     let RouteOutcome::Reply(denied) = router.route(
-        "participant:role:update",
+        "room:delete",
         None,
         SessionKind::Room,
         Role::Moderator,
@@ -115,24 +118,26 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
         panic!("moderator must not pass the security gate");
     };
     assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    // Owner passes the gate and routes to the security handler.
-    assert_eq!(
-        router.route(
-            "participant:role:update",
-            None,
-            SessionKind::Room,
-            Role::Owner
-        ),
-        RouteOutcome::RoomSecurity
-    );
+    // Owner passes the gate; without a router handler the outcome is the
+    // downstream `invalid_payload` nack.
+    let RouteOutcome::Reply(events) = router.route(
+        "room:delete",
+        None,
+        SessionKind::Room,
+        Role::Owner,
+    ) else {
+        panic!("owner passes the gate to the downstream nack");
+    };
+    assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
 }
 
 #[test]
 fn removed_room_setting_messages_route_to_invalid_payload() {
     let router = Router::new();
     // The five WS room-setting messages (plus the slug upgrade) moved to
-    // `PATCH /api/rooms/{id}/settings`: the router has no handler for them,
-    // so even owners get `invalid_payload`.
+    // `PATCH /api/rooms/{id}/settings`, and participant roles moved to
+    // `PUT /api/rooms/{id}/participants/{userId}/role`: the router has no
+    // handler for them, so even owners get `invalid_payload`.
     for msg_type in [
         "room:password:set",
         "room:password:clear",
@@ -140,6 +145,7 @@ fn removed_room_setting_messages_route_to_invalid_payload() {
         "room:youtube-iframe:set",
         "room:display-name:set",
         "room:slug:set",
+        "participant:role:update",
     ] {
         assert_eq!(router.handler_for(msg_type), None, "{msg_type}");
         let RouteOutcome::Reply(events) =
@@ -153,32 +159,21 @@ fn removed_room_setting_messages_route_to_invalid_payload() {
 }
 
 #[test]
-fn participant_role_update_is_owner_only_security() {
+fn retired_participant_role_update_routes_to_invalid_payload() {
     let router = Router::new();
-    assert_eq!(
-        router.handler_for("participant:role:update"),
-        Some(HandlerId::RoomSecurity)
-    );
-    // Guests and moderators never reach the handler.
-    for role in [Role::Guest, Role::Moderator] {
-        let RouteOutcome::Reply(denied) =
+    // `participant:role:update` moved to
+    // `PUT /api/rooms/{id}/participants/{userId}/role`: the router has no
+    // handler for it, so every role gets `invalid_payload` instead of a
+    // dispatch.
+    assert_eq!(router.handler_for("participant:role:update"), None);
+    for role in [Role::Owner, Role::Moderator, Role::Guest] {
+        let RouteOutcome::Reply(events) =
             router.route("participant:role:update", None, SessionKind::Room, role)
         else {
-            panic!("{role:?} must not pass the security gate");
+            panic!("{role:?} participant:role:update must nack, not dispatch");
         };
-        assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    }
-    // Owners route to the security handler on every session kind.
-    for session in [
-        SessionKind::Room,
-        SessionKind::Player,
-        SessionKind::Control,
-        SessionKind::Embed,
-    ] {
-        assert_eq!(
-            router.route("participant:role:update", None, session, Role::Owner),
-            RouteOutcome::RoomSecurity
-        );
+        assert_eq!(events[0]["type"], "room:error");
+        assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
     }
 }
 

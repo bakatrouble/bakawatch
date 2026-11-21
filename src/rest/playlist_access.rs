@@ -12,8 +12,8 @@
 //! as the neutral kind).
 //!
 //! Divergence from the WS gate, by construction: the WS path gates on the
-//! socket's joined role (set at `room:join` and updated by
-//! `participant:role:update`), while REST has no socket and reads the stored
+//! socket's joined role (set at `room:join`, refreshed on the next join
+//! after a role change), while REST has no socket and reads the stored
 //! participant row instead — owner by id match, else the stored participant
 //! role, else the room's `default_join_role`. A role change lands in both
 //! because joins and role updates persist the participant row.

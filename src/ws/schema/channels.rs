@@ -210,15 +210,6 @@ fn send_room_join() {}
 fn send_room_delete() {}
 
 /// @channel /api/ws
-/// Change a participant's role.
-/// Owner to moderator/guest; fans out the new role.
-/// @tag room
-/// @send ParticipantRoleUpdate: $ParticipantRoleUpdateMessage
-/// @openapi message ParticipantRoleUpdate
-/// name: participant:role:update
-fn send_participant_role_update() {}
-
-/// @channel /api/ws
 /// Receive the full room snapshot.
 /// Sent on join and after every mutation; the client replaces its state.
 /// @tag room

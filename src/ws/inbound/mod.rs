@@ -298,10 +298,6 @@ pub async fn dispatch_inbound_envelope(
             handle_viewer_preferences(state, out_tx, sock, &envelope).await,
             "viewer_preferences".to_owned(),
         ),
-        RouteOutcome::RoomSecurity => (
-            super::security::handle_room_security(state, out_tx, sock, &envelope).await,
-            "room_security".to_owned(),
-        ),
     };
     tracing::Span::current().record("ws_outcome", &outcome);
     tracing::debug!(

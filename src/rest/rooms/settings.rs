@@ -77,8 +77,9 @@ where
 }
 
 /// Fan out the post-change snapshot plus the admission notice, exactly like
-/// the old WS paths did. A no-op without attached sockets.
-fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomState) {
+/// the old WS paths did. A no-op without attached sockets. Shared with the
+/// participant-role endpoint next door.
+pub(super) fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomState) {
     let Some(ws) = ws else { return };
     let youtube_default = ws.serve_config().youtube_iframe_default;
     ws.fanout().publish(FanoutEvent::room(

@@ -495,6 +495,24 @@ export type Participant = PresenceFields & {
 };
 
 /**
+ * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept pair; logged-in callers only send the role.
+ */
+export type ParticipantRoleRequest = {
+    /**
+     * New role for the target participant.
+     */
+    role: Role;
+    /**
+     * Anonymous owner id (ignored when a session is present).
+     */
+    userId?: string | null;
+    /**
+     * Anonymous owner secret (ignored when a session is present).
+     */
+    userSecret?: string | null;
+};
+
+/**
  * `POST /api/account/password` request body (camelCase, §2.10).
  */
 export type PasswordRequest = {
@@ -700,7 +718,7 @@ export type RoomSettingsPatch = {
      */
     joinPassword?: string | null;
     /**
-     * Default role for newly joined users (`moderator` or `guest`).
+     * Default role for newly joined users (`moderator` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no "clear" for the default role.
      */
     defaultRole?: Role | null;
     /**
@@ -2245,9 +2263,58 @@ export type DeleteRoomHandlerResponses = {
 
 export type DeleteRoomHandlerResponse = DeleteRoomHandlerResponses[keyof DeleteRoomHandlerResponses];
 
+export type UpdateParticipantRoleData = {
+    /**
+     * New role plus the anonymous pair when there is no session
+     */
+    body: ParticipantRoleRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Participant whose role changes
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/participants/{userId}/role';
+};
+
+export type UpdateParticipantRoleErrors = {
+    /**
+     * Bad JSON shape, blank target, owner as the new role, or the owner's own entry
+     */
+    400: ProblemBody;
+    /**
+     * Missing identity, or a caller that is not the owner
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or unknown participant
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type UpdateParticipantRoleError = UpdateParticipantRoleErrors[keyof UpdateParticipantRoleErrors];
+
+export type UpdateParticipantRoleResponses = {
+    /**
+     * Updated room state
+     */
+    200: RoomSnapshotPayload;
+};
+
+export type UpdateParticipantRoleResponse = UpdateParticipantRoleResponses[keyof UpdateParticipantRoleResponses];
+
 export type PatchRoomSettingsData = {
     /**
-     * Settings to change; absent fields stay unchanged
+     * Settings to change; absent fields stay unchanged (defaultRole rejects explicit null)
      */
     body: RoomSettingsPatch;
     path: {

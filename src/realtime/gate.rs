@@ -22,7 +22,7 @@ pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 pub enum OpClass {
     /// Playback, playlist, presence, local-media, import/preview.
     Mutate,
-    /// Participant roles and WS-path room deletion.
+    /// WS-path room deletion (participant roles moved to REST).
     ManageSecurity,
 }
 
@@ -35,13 +35,14 @@ pub enum OpClass {
 #[must_use]
 pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
     match msg_type {
-        // Owner-only security ops (§2.4). `room:delete` over WS is
+        // Owner-only security op (§2.4). `room:delete` over WS is
         // owner-only too: the admin path is `DELETE /api/rooms/{id}` (§2.10),
         // so a moderator must never delete through the socket. Room settings
         // (passwords, default role, YouTube IFrame, display name, slug) moved
-        // to `PATCH /api/rooms/{id}/settings` (§2.4); the old WS message
-        // types are unknown here and nack with `invalid_payload`.
-        "participant:role:update" | "room:delete" => Some(OpClass::ManageSecurity),
+        // to `PATCH /api/rooms/{id}/settings` (§2.4), and participant roles
+        // moved to `PUT /api/rooms/{id}/participants/{userId}/role`; the old
+        // WS message types are unknown here and nack with `invalid_payload`.
+        "room:delete" => Some(OpClass::ManageSecurity),
         // Playback state.
         "playback:play"
         | "playback:pause"
@@ -112,9 +113,8 @@ pub fn authorize_advance(role: Role, reason: &str) -> bool {
     }
 }
 
-/// Whether `role` may run owner-only security ops (passwords, default role,
-/// participant roles) on a `session_kind` session. Owner only, on every
-/// session kind.
+/// Whether `role` may run the owner-only WS-path room deletion on a
+/// `session_kind` session. Owner only, on every session kind.
 #[must_use]
 pub fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool {
     matches!(role, Role::Owner)
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn owner_only_ops_reject_moderator() {
-        let op = "participant:role:update";
+        let op = "room:delete";
         assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
         assert!(!authorize(SessionKind::Room, Role::Moderator, op));
         assert!(authorize(SessionKind::Room, Role::Owner, op));
@@ -188,8 +188,10 @@ mod tests {
     #[test]
     fn removed_room_setting_messages_are_unknown() {
         // The five WS room-setting messages (plus the slug upgrade) moved to
-        // `PATCH /api/rooms/{id}/settings`; the gate no longer knows them,
-        // so they are never authorized here and nack downstream.
+        // `PATCH /api/rooms/{id}/settings`, and participant roles moved to
+        // `PUT /api/rooms/{id}/participants/{userId}/role`; the gate no
+        // longer knows them, so they are never authorized here and nack
+        // downstream.
         for op in [
             "room:password:set",
             "room:password:clear",
@@ -197,6 +199,7 @@ mod tests {
             "room:youtube-iframe:set",
             "room:display-name:set",
             "room:slug:set",
+            "participant:role:update",
         ] {
             assert_eq!(op_class_for(op), None, "{op}");
         }
@@ -314,12 +317,14 @@ mod tests {
         for msg in mutate {
             assert_eq!(op_class_for(msg), Some(OpClass::Mutate), "{msg}");
         }
-        let security = ["participant:role:update", "room:delete"];
+        let security = ["room:delete"];
         for msg in security {
             assert_eq!(op_class_for(msg), Some(OpClass::ManageSecurity), "{msg}");
         }
-        // The room settings moved to `PATCH /api/rooms/{id}/settings`: the
-        // old WS types classify as nothing here.
+        // The room settings moved to `PATCH /api/rooms/{id}/settings` and
+        // participant roles moved to
+        // `PUT /api/rooms/{id}/participants/{userId}/role`: the old WS types
+        // classify as nothing here.
         for msg in [
             "room:password:set",
             "room:password:clear",
@@ -327,6 +332,7 @@ mod tests {
             "room:youtube-iframe:set",
             "room:display-name:set",
             "room:slug:set",
+            "participant:role:update",
         ] {
             assert_eq!(op_class_for(msg), None, "{msg}");
         }

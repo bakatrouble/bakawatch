@@ -367,21 +367,6 @@ export type RoomDeleteMessage = { readonly type: "room:delete" } & {
   confirm?: (string | null);
 };
 
-export type ParticipantRoleUpdateMessage = { readonly type: "participant:role:update" } & {
-  /** Message name, fixed to `participant:role:update`. */
-  type: "participant:role:update";
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-  /** Room id; falls back to the socket's joined room when absent. A wrongly typed value reads as absent (the room lookup ignores it), like the old field reads did. */
-  roomId?: (string | null);
-  /** User whose role changes. */
-  userId?: (string | null);
-  /** New role for the user. */
-  role?: (("owner" | "moderator" | "guest") | null);
-};
-
 export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   /** Message name, fixed to `room:snapshot`. */
   type: "room:snapshot";
@@ -763,7 +748,7 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | RoomJoinMessage | RoomDeleteMessage | ParticipantRoleUpdateMessage;
+export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | RoomJoinMessage | RoomDeleteMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = RoomSnapshotMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];

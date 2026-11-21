@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../types';
+import { updateParticipantRole } from './rooms';
+
+const { sdkMock } = vi.hoisted(() => ({ sdkMock: vi.fn() }));
+
+vi.mock('../generated', () => ({
+    deleteRoomHandler: vi.fn(),
+    patchRoomSettings: vi.fn(),
+    updateParticipantRole: sdkMock,
+}));
+
+function snapshot(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return { roomId: 'room-1', participants: {}, ...overrides };
+}
+
+function ok(body: Record<string, unknown>): void {
+    sdkMock.mockResolvedValueOnce({
+        data: body,
+        error: undefined,
+        response: new Response(JSON.stringify(body), { status: 200 }),
+    });
+}
+
+function fail(status: number, type: string): void {
+    sdkMock.mockResolvedValueOnce({
+        data: undefined,
+        error: { type, title: 'Failed', status, error: type.split(':').pop() },
+        response: new Response(JSON.stringify({ type }), { status }),
+    });
+}
+
+async function codeOf(promise: Promise<unknown>): Promise<string> {
+    try {
+        await promise;
+    } catch (error) {
+        expect(error).toBeInstanceOf(ApiError);
+        return (error as ApiError).code;
+    }
+    throw new Error('expected the call to reject');
+}
+
+describe('updateParticipantRole', () => {
+    it('sends role plus the anonymous pair and resolves the snapshot', async () => {
+        ok(snapshot());
+        const pair = { userId: 'anon-1', userSecret: 's3cret' };
+        const data = await updateParticipantRole('room-1', 'guest-1', 'moderator', pair);
+        expect(data.roomId).toBe('room-1');
+        expect(sdkMock).toHaveBeenCalledWith({
+            path: { id: 'room-1', userId: 'guest-1' },
+            body: { role: 'moderator', userId: 'anon-1', userSecret: 's3cret' },
+        });
+    });
+
+    it('omits the pair for logged-in callers', async () => {
+        ok(snapshot());
+        await updateParticipantRole('room-1', 'guest-1', 'guest', null);
+        expect(sdkMock).toHaveBeenCalledWith({
+            path: { id: 'room-1', userId: 'guest-1' },
+            body: { role: 'guest' },
+        });
+    });
+
+    it('maps problem codes to stable ApiError codes', async () => {
+        fail(400, 'bakasync:problem:cannot_change_owner');
+        await expect(codeOf(updateParticipantRole('room-1', 'owner-1', 'guest'))).resolves.toBe(
+            'cannot-change-owner',
+        );
+        fail(400, 'bakasync:problem:invalid_payload');
+        await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
+            'invalid-payload',
+        );
+        fail(403, 'bakasync:problem:unauthorized');
+        await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
+            'not-allowed',
+        );
+        fail(404, 'bakasync:problem:target_not_in_room');
+        await expect(codeOf(updateParticipantRole('room-1', 'nobody', 'guest'))).resolves.toBe(
+            'not-found',
+        );
+    });
+});

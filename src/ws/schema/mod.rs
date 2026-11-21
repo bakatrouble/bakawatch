@@ -94,7 +94,7 @@ pub use c2s_playlist::{
 };
 pub use c2s_playlist_cmd::{PlaylistCommand, decode_playlist_command};
 pub use c2s_playlist_ingest::PlaylistPreviewMessage;
-pub use c2s_room::{ParticipantRoleUpdateMessage, RoomDeleteMessage, RoomJoinMessage};
+pub use c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 pub use c2s_signal::{LocalMediaSignalMessage, SignalBody};
 pub use s2c::{
     PresenceBatchBody, PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomControlPayload,

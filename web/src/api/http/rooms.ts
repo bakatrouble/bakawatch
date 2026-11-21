@@ -2,16 +2,17 @@
 // generated SDK.
 
 import { logApiFailure } from '../../telemetry/events';
-import type { RoomSettingsPatch, RoomSnapshotPayload } from '../generated';
+import type { ParticipantRoleRequest, RoomSettingsPatch, RoomSnapshotPayload } from '../generated';
 import {
     deleteRoomHandler as deleteRoomHandlerSdk,
     patchRoomSettings as patchRoomSettingsSdk,
+    updateParticipantRole as updateParticipantRoleSdk,
 } from '../generated';
 import { ApiError } from '../types';
 import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { API_BASE, networkError } from './shared';
 
-export type { RoomSettingsPatch, RoomSnapshotPayload };
+export type { ParticipantRoleRequest, RoomSettingsPatch, RoomSnapshotPayload };
 
 // GET /api/me/rooms row: every room the logged-in account owns, newest
 // first, at most 200.
@@ -150,6 +151,66 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
     throw new ApiError('delete-failed', problemText(problem, `Delete failed (HTTP ${status}).`));
 }
 
+// PUT /api/rooms/{id}/participants/{userId}/role: owner-only participant
+// role change (PLAN §2.4). Replaces the old `participant:role:update`
+// socket message. Logged-in callers authenticate with the session cookie;
+// anonymous owners pass their browser-kept userId + userSecret pair, which
+// the server ignores when a session is present. Success resolves with the
+// updated snapshot payload; failures throw ApiError with a stable code.
+export type ParticipantRole = 'moderator' | 'guest';
+
+export async function updateParticipantRole(
+    id: string,
+    targetUserId: string,
+    role: ParticipantRole,
+    anonymous?: AnonymousRoomPair | null,
+): Promise<RoomSnapshotPayload> {
+    const startedAt = Date.now();
+    const body: ParticipantRoleRequest = { role };
+    if (anonymous) {
+        body.userId = anonymous.userId;
+        body.userSecret = anonymous.userSecret;
+    }
+    const result = await updateParticipantRoleSdk({ path: { id, userId: targetUserId }, body });
+    if (result.error === undefined && result.data !== undefined) {
+        return result.data;
+    }
+    if (result.response === undefined) {
+        logApiFailure(
+            'PUT',
+            '/api/rooms/{id}/participants/{userId}/role',
+            0,
+            Date.now() - startedAt,
+        );
+        throw networkError();
+    }
+    const status = result.response.status;
+    logApiFailure(
+        'PUT',
+        '/api/rooms/{id}/participants/{userId}/role',
+        status,
+        Date.now() - startedAt,
+    );
+    const problem = problemFrom(result.response, result.error);
+    if (problem.type === PROBLEM_TYPE.cannotChangeOwner) {
+        throw new ApiError('cannot-change-owner', 'The owner role cannot be changed.');
+    }
+    if (status === 404) {
+        throw new ApiError('not-found', 'Room or participant not found.');
+    }
+    if (status === 403) {
+        throw new ApiError('not-allowed', 'You are not allowed to change this role.');
+    }
+    if (status === 400) {
+        throw new ApiError('invalid-payload', problemText(problem, 'Invalid role value.'));
+    }
+    throw new ApiError('role-failed', problemText(problem, `Role change failed (HTTP ${status}).`));
+}
+export interface AnonymousRoomPair {
+    userId: string;
+    userSecret: string;
+}
+
 // PATCH /api/rooms/{id}/settings: every field is optional; absent means
 // unchanged. Tri-state fields clear on explicit null (joinPassword,
 // youtubeIframe, displayName). Logged-in callers authenticate with the
@@ -157,11 +218,6 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
 // userSecret pair, which the server ignores when a session is present.
 // Success resolves with the updated snapshot payload (the new roomId after
 // a rename); failures throw ApiError with a stable code.
-export interface AnonymousRoomPair {
-    userId: string;
-    userSecret: string;
-}
-
 export async function patchRoomSettings(
     id: string,
     patch: RoomSettingsPatch,
