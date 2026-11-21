@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use serde::Deserialize;
 use time::OffsetDateTime;
 use tower_sessions::{
     Expiry, Session, SessionManagerLayer, SessionStore,
@@ -80,9 +81,41 @@ pub fn user_sessions_key(uid: &str) -> String {
     format!("user:{uid}:sessions")
 }
 
+/// Typed view of the session-record data for the owner index: only a
+/// string `uid` counts. Any other JSON type degrades to `None`, matching
+/// the previous `as_str` read.
+#[derive(Debug, Deserialize, Default)]
+struct SessionUid {
+    #[serde(default, deserialize_with = "deserialize_optional_uid_lenient")]
+    uid: Option<String>,
+}
+
+/// `Some(string)` for JSON strings, `None` for everything else — never an
+/// error, so a non-string `uid` degrades to anonymous instead of failing.
+fn deserialize_optional_uid_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw.and_then(|v| v.as_str().map(str::to_owned)))
+}
+
 /// The logged-in uid carried inside a session record, if any.
 fn record_uid(record: &Record) -> Option<&str> {
-    record.data.get(SESSION_USER_KEY).and_then(|v| v.as_str())
+    let raw = record.data.get(SESSION_USER_KEY)?;
+    // Typed read through the session-data struct; a non-string uid
+    // validates to `None` and the record counts as anonymous.
+    let single = serde_json::Value::Object(
+        [(SESSION_USER_KEY.to_owned(), raw.clone())]
+            .into_iter()
+            .collect(),
+    );
+    let typed: SessionUid = serde_json::from_value(single).ok()?;
+    if typed.uid.is_some() {
+        raw.as_str()
+    } else {
+        None
+    }
 }
 
 /// Remaining lifetime of a record in seconds, clamped to `[1,
@@ -304,6 +337,39 @@ mod tests {
             user_sessions_key("u1"),
             crate::storage::valkey::keys::user_identities("u1")
         );
+    }
+
+    #[test]
+    fn record_uid_reads_only_string_uids() {
+        fn record_with(data: serde_json::Value) -> Record {
+            let map: std::collections::HashMap<String, serde_json::Value> =
+                serde_json::from_value(data).expect("test data is an object");
+            Record {
+                id: Id::default(),
+                data: map,
+                expiry_date: OffsetDateTime::now_utc() + time::Duration::days(SESSION_TTL_DAYS),
+            }
+        }
+        // String uids (including empty) read through.
+        assert_eq!(
+            record_uid(&record_with(serde_json::json!({"uid": "u1"}))),
+            Some("u1")
+        );
+        assert_eq!(
+            record_uid(&record_with(serde_json::json!({"uid": ""}))),
+            Some("")
+        );
+        // Missing or non-string uids degrade to anonymous.
+        assert_eq!(record_uid(&record_with(serde_json::json!({}))), None);
+        for bad in [
+            serde_json::json!({"uid": 42}),
+            serde_json::json!({"uid": true}),
+            serde_json::json!({"uid": null}),
+            serde_json::json!({"uid": ["u1"]}),
+            serde_json::json!({"uid": {"id": "u1"}}),
+        ] {
+            assert_eq!(record_uid(&record_with(bad)), None);
+        }
     }
 
     #[test]

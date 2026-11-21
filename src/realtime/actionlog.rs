@@ -12,7 +12,7 @@
 //! - [`ActionLogSnapshotEntry`] + [`action_log_newest_first`]: the
 //!   `room:snapshot` `actionLog` view (PLAN §2.3), newest entry first.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::ownership::OWNERSHIP_TRANSFERRED_ACTION;
@@ -129,6 +129,26 @@ fn empty_object() -> Value {
     Value::Object(Map::new())
 }
 
+/// Typed view of an object detail for the snapshot `error` field: only a
+/// string `"error"` lifts out. Any other JSON type (number, object, null)
+/// decodes to `None`, matching the previous `as_str` read.
+#[derive(Debug, Deserialize)]
+struct DetailError {
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
+    error: Option<String>,
+}
+
+/// `Some(string)` for JSON strings, `None` for everything else (including
+/// `null`/missing) — never an error, so a non-string `"error"` degrades
+/// to no error instead of failing the envelope.
+fn deserialize_optional_string_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = Option::<Value>::deserialize(deserializer)?;
+    Ok(raw.and_then(|v| v.as_str().map(str::to_owned)))
+}
+
 /// Project one persisted entry into its snapshot view.
 ///
 /// - `payload` is the entry's `detail` when it is a JSON object, otherwise
@@ -145,8 +165,13 @@ pub fn snapshot_entry(state: &RoomState, entry: &ActionLogEntry) -> ActionLogSna
     let (payload, error) = match &entry.detail {
         None => (empty_object(), None),
         Some(Value::Object(map)) => {
-            let error = map.get("error").and_then(Value::as_str).map(str::to_owned);
-            (Value::Object(map.clone()), error)
+            let value = Value::Object(map.clone());
+            // Typed read of the string `"error"` field; a non-string or
+            // otherwise unparsable detail degrades to no error.
+            let error = serde_json::from_value::<DetailError>(value.clone())
+                .ok()
+                .and_then(|typed| typed.error);
+            (value, error)
         }
         Some(other) => (json!({ "value": other }), None),
     };
@@ -262,6 +287,61 @@ mod tests {
         }
     }
 
+    #[test]
+    fn snapshot_error_lifts_only_string_errors() {
+        let mut s = rigged_state();
+        // String error lifts out; the payload keeps the full object.
+        s.action_log.push(ActionLogEntry {
+            action: "e-str".to_owned(),
+            actor_id: None,
+            at: 1,
+            detail: Some(json!({"error": "boom", "code": 7})),
+        });
+        let snap = snapshot_entry(&s, s.action_log.last().expect("entry"));
+        assert_eq!(snap.error.as_deref(), Some("boom"));
+        assert_eq!(snap.payload["error"], json!("boom"));
+        assert_eq!(snap.payload["code"], json!(7));
+    }
+
+    #[test]
+    fn snapshot_error_malformed_is_none() {
+        let mut s = rigged_state();
+        // Non-string errors degrade to None (previous `as_str` behaviour).
+        for (name, detail) in [
+            ("number", json!({"error": 42})),
+            ("object", json!({"error": {"code": 1}})),
+            ("array", json!({"error": ["boom"]})),
+            ("bool", json!({"error": true})),
+            ("null", json!({"error": null})),
+            ("missing", json!({"code": 7})),
+        ] {
+            s.action_log.push(ActionLogEntry {
+                action: format!("e-{name}"),
+                actor_id: None,
+                at: 1,
+                detail: Some(detail),
+            });
+            let snap = snapshot_entry(&s, s.action_log.last().expect("entry"));
+            assert_eq!(snap.error, None, "malformed error {name} must be None");
+            s.action_log.pop();
+        }
+        // Non-object details never carry an error.
+        for (name, detail) in [
+            ("string", Value::String("boom".to_owned())),
+            ("number", json!(42)),
+            ("array", json!(["boom"])),
+        ] {
+            s.action_log.push(ActionLogEntry {
+                action: format!("e-{name}"),
+                actor_id: None,
+                at: 1,
+                detail: Some(detail),
+            });
+            let snap = snapshot_entry(&s, s.action_log.last().expect("entry"));
+            assert_eq!(snap.error, None, "non-object detail {name} has no error");
+            s.action_log.pop();
+        }
+    }
     #[test]
     fn snapshot_json_round_trip_is_camel_case() {
         let mut s = rigged_state();
