@@ -40,17 +40,14 @@
     )
 )]
 
-pub mod accounts;
 pub mod admin;
-pub mod audit;
 pub mod cli_admin;
 pub mod contract;
 mod contract_rename;
-pub mod identities;
 pub mod leases;
 pub mod password;
+pub mod repos;
 pub mod room_state;
-pub mod rooms;
 pub mod sql;
 // Test-only by convention (see the module docs): panics carry the hint.
 #[allow(clippy::expect_used)]
@@ -59,11 +56,13 @@ pub mod throttle;
 pub mod tokens;
 pub mod valkey;
 
-pub use accounts::AccountRepo;
-pub use admin::AdminBackend;
-pub use audit::AuditLog;
 pub use cli_admin::{AdminStore as CliAdminStore, CreateResult};
-pub use identities::IdentityRepo;
+pub use repos::accounts::AccountRepo;
+pub use repos::audit::AuditLog;
+pub use repos::identities::IdentityRepo;
+pub use repos::rooms::{
+    LiveRoomState, RENAME_ROOM_SCRIPT, RenameOutcome, RoomRegistration, RoomRegistry,
+};
+pub use repos::{accounts, audit, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
-pub use rooms::{LiveRoomState, RENAME_ROOM_SCRIPT, RenameOutcome, RoomRegistration, RoomRegistry};
 pub use throttle::{ThrottleSnapshot, ThrottleStore};

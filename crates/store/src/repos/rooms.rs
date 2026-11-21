@@ -2,8 +2,8 @@
 //! `room:index` / `user:{uid}:rooms` index sets behind [`RoomRegistry`].
 //!
 //! The Valkey implementation owns its room helpers here (SYNC-203 step 2):
-//! the slug claim ([`slugs`](bakasync_domain::slugs) normalization plus the
-//! claim script below), the room-state reads (inline `GET` + parse over
+//! the slug claim ([`slugs`](bakasync_domain::slugs) normalization plus
+//! [`Store::claim_room_slug`](crate::valkey::Store::claim_room_slug)), the
 //! [`keys`]), and the index listings in
 //! [`AdminBackend`](crate::admin::AdminBackend). The sweep
 //! lookup is backed by the existing room index and state for now (a SQL
@@ -12,6 +12,10 @@
 
 use crate::admin::AdminBackend;
 use crate::valkey::{Store, keys};
+
+/// Room rename script, defined once in [`valkey::scripts`](crate::valkey::scripts)
+/// with every other Lua script; re-exported here so existing paths keep working.
+pub use crate::valkey::scripts::RENAME_ROOM_SCRIPT;
 use bakasync_domain::slugs::normalize_custom_slug;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state, state_publish_payload};
 
@@ -103,92 +107,6 @@ pub enum RenameOutcome {
     /// No room lives under the old slug; nothing was created.
     NotFound,
 }
-
-/// Atomically move one room record from one slug to another (SYNC-161 slug
-/// upgrade): the state JSON — already carrying the new id and
-/// `permanent: true` — plus every per-room key family, the `room:index`
-/// member, and the owner's `user:{uid}:rooms` member move in one Lua step.
-/// Returns `1` on success, `0` when the new slug is taken, `-1` when the
-/// old room is unknown. Checks run before the first write, so `0` and `-1`
-/// change nothing.
-///
-/// KEYS[1] old state, KEYS[2] new state, KEYS[3] `room:index`, KEYS[4] the
-/// owner's `user:{uid}:rooms` set (or `""` when the owner is anonymous —
-/// anonymous rooms are never indexed), KEYS[5]/[6] old/new identity,
-/// KEYS[7]/[8] old/new presence, KEYS[9] `room:pending-prunes`,
-/// KEYS[10]/[11] old/new playlist-preview index, KEYS[12]/[13] old/new
-/// local-media-ids index, KEYS[14]/[15] old/new viewer-members sets.
-/// ARGV[1] old slug, ARGV[2] new slug, ARGV[3] new state JSON.
-///
-/// The per-user local-media owner sets move with their index (users are
-/// read from the media metas, like the delete sweep); the viewer capability
-/// keys move with their members set (TTL is intentionally not preserved —
-/// caps live and die with the room, and rename is rare). The yt-dlp
-/// resolve leases (`media:ytdlp:resolve-lease:{room}:{item}`, short-lived)
-/// are not enumerated and stay behind to expire.
-pub const RENAME_ROOM_SCRIPT: &str = r#"
-if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
-if redis.call('EXISTS', KEYS[1]) == 0 then return -1 end
-redis.call('SET', KEYS[2], ARGV[3])
-redis.call('DEL', KEYS[1])
-redis.call('SREM', KEYS[3], ARGV[1])
-redis.call('SADD', KEYS[3], ARGV[2])
-if KEYS[4] ~= '' then
-  redis.call('SREM', KEYS[4], ARGV[1])
-  redis.call('SADD', KEYS[4], ARGV[2])
-end
-local function move_hash(src, dst)
-  local fields = redis.call('HGETALL', src)
-  for i = 1, #fields, 2 do
-    redis.call('HSET', dst, fields[i], fields[i + 1])
-  end
-  redis.call('DEL', src)
-end
-move_hash(KEYS[5], KEYS[6])
-move_hash(KEYS[7], KEYS[8])
-local score = redis.call('ZSCORE', KEYS[9], ARGV[1])
-if score then
-  redis.call('ZREM', KEYS[9], ARGV[1])
-  redis.call('ZADD', KEYS[9], score, ARGV[2])
-end
-local previews = redis.call('SMEMBERS', KEYS[10])
-for _, pid in ipairs(previews) do
-  redis.call('SADD', KEYS[11], pid)
-end
-redis.call('DEL', KEYS[10])
-local media_ids = redis.call('SMEMBERS', KEYS[12])
-local owner_keys = {}
-for _, id in ipairs(media_ids) do
-  redis.call('SADD', KEYS[13], id)
-  local meta = redis.call('GET', 'media:local:' .. id)
-  if meta then
-    local ok, obj = pcall(cjson.decode, meta)
-    if ok and type(obj) == 'table' and obj.ownerUserId then
-      owner_keys['media:local:room:' .. ARGV[2] .. ':owner:' .. obj.ownerUserId] =
-        'media:local:room:' .. ARGV[1] .. ':owner:' .. obj.ownerUserId
-    end
-  end
-end
-redis.call('DEL', KEYS[12])
-for new_key, old_key in pairs(owner_keys) do
-  local members = redis.call('SMEMBERS', old_key)
-  for _, m in ipairs(members) do
-    redis.call('SADD', new_key, m)
-  end
-  redis.call('DEL', old_key)
-end
-local viewers = redis.call('SMEMBERS', KEYS[14])
-for _, user_id in ipairs(viewers) do
-  local cap = redis.call('GET', 'viewer:' .. ARGV[1] .. ':' .. user_id)
-  if cap then
-    redis.call('SET', 'viewer:' .. ARGV[2] .. ':' .. user_id, cap)
-  end
-  redis.call('DEL', 'viewer:' .. ARGV[1] .. ':' .. user_id)
-  redis.call('SADD', KEYS[15], user_id)
-end
-redis.call('DEL', KEYS[14])
-return 1
-"#;
 
 /// Live room-state reads for list views (SYNC-167): the canonical Valkey
 /// record behind the durable registry row. The registry `state_json` goes
