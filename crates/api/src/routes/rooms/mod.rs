@@ -24,13 +24,10 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::DeleteRequest;
 use bakasync_auth::caller;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::caller::Caller;
-use bakasync_realtime::delete::{self, DeleteError};
+use bakasync_realtime::delete::request::{DeleteAttempt, RequestError, request_delete};
 use bakasync_realtime::delete_store::DeleteStore;
-use bakasync_realtime::dispatch::s2c::room_deleted_event;
 use bakasync_store::valkey::Store;
 use bakasync_store::{AuditLog, RoomRegistry};
-use bakasync_wire::fanout::FanoutEvent;
 use bakasync_ws::WsState;
 
 pub mod role;
@@ -99,49 +96,29 @@ where
     S: DeleteStore + Clone + Send + Sync + 'static,
     A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
 {
-    let saved = match state.rooms.load_state(&room_id).await {
-        Ok(Some(saved)) => saved,
-        Ok(None) => return err(StatusCode::NOT_FOUND, "room_not_found"),
-        Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+    let session_actor = async {
+        caller::session_account(&state.accounts, &session)
+            .await
+            .map(|account| account.as_ref().map(caller::account_caller))
+            .map_err(|_| ())
     };
-    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
-        return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
+    let anonymous = match (&body.identity.user_id, &body.identity.user_secret) {
+        (Some(id), Some(secret)) => Some((id.as_str(), secret.as_str())),
+        _ => None,
     };
-    let actor: Caller = match account {
-        Some(row) => caller::account_caller(&row),
-        None => match (&body.identity.user_id, &body.identity.user_secret) {
-            (Some(id), Some(secret)) if !id.trim().is_empty() && !secret.is_empty() => {
-                Caller::Anonymous {
-                    user_id: id.clone(),
-                    user_secret: secret.clone(),
-                }
-            }
-            _ => return err(StatusCode::FORBIDDEN, "forbidden"),
-        },
+    let attempt = DeleteAttempt {
+        room_id: &room_id,
+        confirm: &body.confirm,
+        session_actor,
+        anonymous,
     };
-    let Ok(owner) = delete::check_owner(&state.rooms, &saved, &actor).await else {
-        return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
-    };
-    if !owner && !delete::is_site_admin(&actor) {
-        return err(StatusCode::FORBIDDEN, "forbidden");
-    }
-    if !delete::confirm_matches(&saved, &body.confirm) {
-        return err(StatusCode::BAD_REQUEST, "confirm_mismatch");
-    }
-    match delete::delete_room(&state.rooms, &state.accounts, &room_id, &actor).await {
-        Ok(_) => {
-            // Same fan-out as the WS `room:delete` path: member sockets get
-            // `room:deleted` and the transport closes them.
-            if let Some(ws) = &state.ws {
-                ws.fanout()
-                    .publish(FanoutEvent::room(&room_id, room_deleted_event(&room_id)));
-                ws.registry().remove_room(&room_id).await;
-            }
-            StatusCode::NO_CONTENT.into_response()
-        }
-        Err(DeleteError::NotFound) => err(StatusCode::NOT_FOUND, "room_not_found"),
-        Err(DeleteError::Forbidden) => err(StatusCode::FORBIDDEN, "forbidden"),
-        Err(DeleteError::Store(_)) => err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+    let hub = state.ws.as_ref().map(WsState::hub);
+    match request_delete(&state.rooms, &state.accounts, hub, attempt).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(RequestError::NotFound) => err(StatusCode::NOT_FOUND, "room_not_found"),
+        Err(RequestError::Forbidden) => err(StatusCode::FORBIDDEN, "forbidden"),
+        Err(RequestError::ConfirmMismatch) => err(StatusCode::BAD_REQUEST, "confirm_mismatch"),
+        Err(RequestError::Internal) => err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
     }
 }
 

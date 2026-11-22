@@ -17,6 +17,8 @@
 //! pair, T06) or a site admin; an admin deleting someone else's room writes
 //! one entry through the [`AuditLog`](bakasync_store::AuditLog) trait (SQL
 //! in production). The Valkey seam lives in [`super::delete_store`].
+pub mod request;
+
 use std::fmt::Debug;
 
 use serde_json::json;
