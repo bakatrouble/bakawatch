@@ -22,7 +22,6 @@ use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
 use crate::schema::me::{MeResponse, MeUser};
-use bakasync_auth::caller;
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OidcStore;
@@ -71,32 +70,22 @@ pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> Respons
 where
     S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
 {
-    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
+    let Ok(view) =
+        bakasync_auth::account::me_view(&state.accounts, &session, state.config.allow_anonymous)
+            .await
+    else {
         return backend_unavailable();
     };
-    let body = match account {
-        Some(row) => {
-            let Ok(identities) = state.accounts.load_identities(&row.uid).await else {
-                return backend_unavailable();
-            };
-            MeResponse {
-                user: Some(MeUser {
-                    id: row.uid.clone(),
-                    username: row.username.clone(),
-                    display_name: row.display_name.clone(),
-                    site_role: row.site_role.clone(),
-                }),
-                login_methods: caller::login_methods(&row, &identities),
-                can_create_rooms: true,
-                can_choose_slug: true,
-            }
-        }
-        None => MeResponse {
-            user: None,
-            login_methods: Vec::new(),
-            can_create_rooms: state.config.allow_anonymous,
-            can_choose_slug: false,
-        },
+    let body = MeResponse {
+        user: view.user.map(|user| MeUser {
+            id: user.id,
+            username: user.username,
+            display_name: user.display_name,
+            site_role: user.site_role,
+        }),
+        login_methods: view.login_methods,
+        can_create_rooms: view.can_create_rooms,
+        can_choose_slug: view.can_choose_slug,
     };
     // `Json` serializes on the way out: a serialization failure becomes
     // axum's 500 (never a panic), so no `expect` is needed here.

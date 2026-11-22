@@ -5,11 +5,12 @@
 use tower_sessions::{Session, SessionStore, session::Id};
 
 use bakasync_domain::accounts::{AccountRepo, PasswordStore};
+use bakasync_domain::identities::OidcStore;
 use bakasync_domain::redact::redact;
 use bakasync_store::RoomRegistry;
 
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
-use crate::caller::session_account;
+use crate::caller::{login_methods, session_account};
 use crate::local::effective_password_min;
 use crate::local_async::{hash_account_password_async, verify_account_password_async};
 
@@ -231,4 +232,85 @@ pub async fn set_display_name<A: AccountRepo>(
         .map_err(|_| DisplayNameError::Internal)?;
     tracing::info!(outcome = "changed", user = %redact("userId", &account.uid), "display name change");
     Ok(stored)
+}
+
+/// The signed-in account as the client sees it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MeView {
+    /// The account, or `None` for an anonymous session.
+    pub user: Option<MeUserView>,
+    /// Login methods: `local`, `oidc`, or both.
+    pub login_methods: Vec<String>,
+    /// Whether this session may create rooms.
+    pub can_create_rooms: bool,
+    /// Whether this session may choose a slug.
+    pub can_choose_slug: bool,
+}
+
+/// The account part of [`MeView`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MeUserView {
+    /// Account id.
+    pub id: String,
+    /// Login name.
+    pub username: String,
+    /// Display name, when set.
+    pub display_name: Option<String>,
+    /// `user` or `admin`.
+    pub site_role: String,
+}
+
+/// The account backend failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccountBackendError;
+
+impl std::fmt::Display for AccountBackendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("account backend unavailable")
+    }
+}
+
+impl std::error::Error for AccountBackendError {}
+
+/// The client view of the session. `allow_anonymous` is the server's policy
+/// for anonymous room creation.
+///
+/// # Errors
+/// [`AccountBackendError`] when the account backend fails.
+pub async fn me_view<S>(
+    backend: &S,
+    session: &Session,
+    allow_anonymous: bool,
+) -> Result<MeView, AccountBackendError>
+where
+    S: AccountRepo + OidcStore,
+{
+    let account = session_account(backend, session)
+        .await
+        .map_err(|_| AccountBackendError)?;
+    Ok(match account {
+        Some(row) => {
+            let identities = backend
+                .load_identities(&row.uid)
+                .await
+                .map_err(|_| AccountBackendError)?;
+            MeView {
+                login_methods: login_methods(&row, &identities),
+                user: Some(MeUserView {
+                    id: row.uid,
+                    username: row.username,
+                    display_name: row.display_name,
+                    site_role: row.site_role,
+                }),
+                can_create_rooms: true,
+                can_choose_slug: true,
+            }
+        }
+        None => MeView {
+            user: None,
+            login_methods: Vec::new(),
+            can_create_rooms: allow_anonymous,
+            can_choose_slug: false,
+        },
+    })
 }
