@@ -1,4 +1,4 @@
-//! `GET`/`HEAD /api/media/local/{id}` (L01, PLAN §2.2): capability-gated range
+//! `GET`/`HEAD /api/media/local/{id}` (L01): capability-gated range
 //! reads over cached 256 KiB blocks (`private, max-age=15`), with provider
 //! fallback (504), 200/206/416, per-IP 2400/min + per-viewer 1200/min (10x) layers.
 
@@ -12,9 +12,9 @@ use axum::response::Response;
 use axum::routing::get;
 
 use crate::routes::rest::http_problem::problem_response;
-/// Peer address and per-viewer limiter key, re-exported from
-/// [`crate::routes::rest::local_gate`] so existing paths keep working.
-pub use crate::routes::rest::local_gate::{LocalViewerExtractor, MaybePeer};
+/// Peer address and per-viewer limiter key from
+/// [`crate::routes::rest::local_gate`].
+use crate::routes::rest::local_gate::{LocalViewerExtractor, MaybePeer};
 use crate::routes::rest::schema::local_range::LocalQuery;
 use bakasync_media::local::{
     ChunkError, LocalMediaMeta, LocalStore, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError,

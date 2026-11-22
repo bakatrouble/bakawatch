@@ -19,11 +19,11 @@ mod support;
 use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::auth::oidc_flow::{
-    FindOrCreateOutcome, PendingLogin, derive_username, find_or_create_account, save_pending,
-    suffixed, take_pending,
-};
+use bakasync_api::auth::oidc_flow::{PendingLogin, save_pending, take_pending};
 use bakasync_api::auth::sessions::test_session;
+use bakasync_domain::identities::{
+    FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
+};
 
 #[test]
 fn username_prefers_preferred_username() {

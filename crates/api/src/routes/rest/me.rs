@@ -1,5 +1,5 @@
 //! `GET /api/me`: current user, site role, login methods, and room-creation
-//! rights (`PLAN.md` §2.2).
+//! rights.
 //!
 //! Identity comes from the session extractor in
 //! [`crate::auth::sessions`] — the same session mechanism as the A01 auth
@@ -21,10 +21,10 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::auth::caller;
-use crate::auth::oidc_identity::OidcStore;
 use crate::config::ServeConfig;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::me::{MeResponse, MeUser};
+use bakasync_domain::identities::OidcStore;
 use bakasync_store::AccountRepo;
 use bakasync_store::valkey::Store;
 

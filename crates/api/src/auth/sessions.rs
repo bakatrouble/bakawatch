@@ -1,15 +1,14 @@
-//! Session storage: a [`SessionStore`] over Valkey plus the cookie setup
-//! (`PLAN.md` §2.7–§2.8).
+//! Session storage: a [`SessionStore`] over Valkey plus the cookie setup.
 //!
-//! Decision (stated per the task): no off-the-shelf store adapter is used.
+//! No off-the-shelf store adapter is used.
 //! `tower-sessions-redis-store` speaks to Valkey through `fred`, a second
 //! client beside the crate's `redis 1.8.2` `ConnectionManager`. Instead,
 //! [`ValkeySessionStore`] implements `tower_sessions::SessionStore` on top
 //! of the existing [`Store`] helpers, so sessions share the one managed
 //! connection. Records are JSON (`serde_json`); the key TTL tracks the
-//! record's `expiry_date`, giving the sliding ~30-day expiry from §4.
+//! record's `expiry_date`, giving a sliding ~30-day expiry.
 
-// SYNC-223: only `test_session` (gated below) needs `Arc`.
+// Only `test_session` (gated below) needs `Arc`.
 #[cfg(any(test, feature = "test-helpers"))]
 use std::sync::Arc;
 
@@ -23,20 +22,18 @@ use tower_sessions::{
     session_store,
 };
 
+use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
 use bakasync_store::valkey::Store;
-use bakasync_store::valkey::keys::session_record;
-
-pub use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
-pub use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
+use bakasync_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
 /// Session key in the login payload: the logged-in account uid.
 pub const SESSION_USER_KEY: &str = "uid";
-/// Sliding session lifetime in days (`PLAN.md` §4: ~30 days).
+/// Sliding session lifetime in days (~30 days).
 pub const SESSION_TTL_DAYS: i64 = 30;
 
-/// Whether the session cookie gets the `Secure` flag (`PLAN.md` §2.7).
+/// Whether the session cookie gets the `Secure` flag.
 /// `Secure` is set whenever `PUBLIC_DOMAIN` points at production https:
 /// either an explicit `https://` URL or a bare production domain. It stays
 /// off when the domain is unset/empty (localhost dev) or explicitly
@@ -58,7 +55,7 @@ fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
 }
 
 /// Valkey key for one session record. Sessions are a `tower-sessions`
-/// concern and §4 fixes no exact format, only the sliding ~30-day expiry;
+/// concern with a sliding ~30-day expiry;
 /// the format lives in [`session_record`](bakasync_store::valkey::keys::session_record).
 fn session_key(id: &Id) -> String {
     session_record(&id.to_string())
@@ -248,7 +245,7 @@ pub fn session_layer(
 }
 
 /// Session type used in tests: any [`SessionStore`] works with [`Session`].
-/// Behind the `test-helpers` feature (SYNC-223) so release builds never
+/// Behind the `test-helpers` feature so release builds never
 /// contain it: integration tests enable the feature via dev-dependencies.
 #[cfg(any(test, feature = "test-helpers"))]
 pub fn test_session<S: SessionStore>(store: S) -> Session {

@@ -1,25 +1,11 @@
 //! Account persistence: the `user:{uid}` HASH, `user:name:{lowercase}`
-//! claim, and `user:{uid}:identities` SET (`PLAN.md` §4).
-//!
-//! Moved to [`bakasync_domain::accounts`] (SYNC-203 step 2); this module
-//! re-exports the row type, claim types, store traits, and helpers so
-//! existing `crate::auth::accounts::*` paths keep working. The Valkey
-//! `impl` for [`Store`](bakasync_store::valkey::Store) lives in the
-//! `bakasync-store` crate (SYNC-205 step 4).
+//! claim, and `user:{uid}:identities` SET.
 //!
 //! The name claim is one atomic Lua step (`SET` name key + `HSET` the user
 //! row + `SADD` the identities set + `SADD` the `user:index` uid set), so
 //! the first claim wins and a duplicate — including a case variation — is
 //! rejected. [`Store`] is used through its existing helpers only
-//! ([`Store::eval`], [`Store::get`], [`Store::hget`]);
-//! nothing in `src/storage/valkey` is re-implemented here.
-
-pub use bakasync_domain::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, SITE_ROLE_USER,
-    StoredAccount, account_keys, find_account_by_name, lower_from_name_key, new_uid,
-    register_account, user_name_key, utc_now_secs,
-};
-pub use bakasync_store::accounts::CLAIM_ACCOUNT_SCRIPT;
+//! ([`Store::eval`], [`Store::get`], [`Store::hget`]).
 
 /// Maximum account display-name length in characters.
 pub const MAX_ACCOUNT_DISPLAY_NAME_LEN: usize = 64;

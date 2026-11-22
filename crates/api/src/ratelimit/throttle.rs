@@ -1,10 +1,8 @@
-//! Store-backed login throttle (PLAN §2.7, §4).
+//! Store-backed login throttle.
 //!
-//! Moved to `bakasync-store` (SYNC-205 step 4): the [`ThrottleStore`]
-//! trait, its snapshot, and the window/cap constants live in
-//! [`bakasync_store::throttle`]; this module re-exports them so existing
-//! paths keep working. The throttle policy (evaluation, key builders, and
-//! the check/record helpers) stays here, generic over the trait.
+//! The throttle policy (evaluation, key builders, and the check/record
+//! helpers) stays here, generic over the [`ThrottleStore`] trait from
+//! [`bakasync_store::throttle`].
 //!
 //! A request body (username) is awkward to key a `tower-governor` layer on,
 //! so login throttling is a plain function the auth handler calls:
@@ -14,9 +12,9 @@
 //! creation, so failures never extend the window). On any store error the
 //! caller must deny: an unreadable store cannot enforce quotas (fail-closed).
 
-pub use bakasync_store::throttle::{
-    LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, ThrottleSnapshot,
-    ThrottleStore, login_throttle_keys,
+use bakasync_store::throttle::{
+    LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, ThrottleStore,
+    login_throttle_keys,
 };
 
 /// Outcome of [`check_login_throttle`]. On `Err` the caller must deny:

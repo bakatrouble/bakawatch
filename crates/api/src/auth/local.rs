@@ -1,5 +1,5 @@
 //! Local-account credential rules: username validation, password floor,
-//! argon2id hashing (`PLAN.md` §2.8).
+//! argon2id hashing.
 //!
 //! Hashing uses the same primitive and parameters as anonymous room secrets
 //! ([`crate::realtime::identity`]): `argon2` crate, argon2id, default
@@ -10,11 +10,11 @@ use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use thiserror::Error;
 
-/// Minimum username length (`PLAN.md` §2.8: 3–32 chars).
+/// Minimum username length (3–32 chars).
 pub const USERNAME_MIN_LEN: usize = 3;
-/// Maximum username length (`PLAN.md` §2.8: 3–32 chars).
+/// Maximum username length (3–32 chars).
 pub const USERNAME_MAX_LEN: usize = 32;
-/// Floor for `PASSWORD_MIN_LENGTH` (`PLAN.md` §2.8: default 12, floor 8).
+/// Floor for `PASSWORD_MIN_LENGTH` (default 12, floor 8).
 /// The configured value is raised to this floor, never lowered.
 pub const PASSWORD_MIN_LEN_FLOOR: u32 = 8;
 
@@ -32,7 +32,7 @@ pub enum UsernameError {
     InvalidChars,
 }
 
-/// Check the §2.8 username rules: 3–32 chars, `[a-zA-Z0-9_.-]`.
+/// Check the username rules: 3–32 chars, `[a-zA-Z0-9_.-]`.
 /// Uniqueness (case-insensitive) is enforced at claim time, not here.
 pub fn validate_username(name: &str) -> Result<(), UsernameError> {
     let len = name.chars().count();

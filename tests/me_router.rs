@@ -18,11 +18,11 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::routes::rest::me::{MeConfig, MeState, router};
+use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_store::AccountRepo;
+use bakasync_store::admin::AdminBackend;
 
 mod support;
 
@@ -149,13 +149,13 @@ enum FailMode {
 struct FailStore(FailMode);
 
 #[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
-impl bakasync_api::auth::accounts::AccountStore for FailStore {
+impl bakasync_domain::accounts::AccountStore for FailStore {
     type Error = String;
 
     async fn claim_account(
         &self,
-        _new: bakasync_api::auth::accounts::NewAccount<'_>,
-    ) -> Result<bakasync_api::auth::accounts::ClaimOutcome, String> {
+        _new: bakasync_domain::accounts::NewAccount<'_>,
+    ) -> Result<bakasync_domain::accounts::ClaimOutcome, String> {
         Err("down".to_owned())
     }
 
@@ -166,10 +166,10 @@ impl bakasync_api::auth::accounts::AccountStore for FailStore {
     async fn load_account(
         &self,
         uid: &str,
-    ) -> Result<Option<bakasync_api::auth::accounts::StoredAccount>, String> {
+    ) -> Result<Option<bakasync_domain::accounts::StoredAccount>, String> {
         match self.0 {
             FailMode::SessionLookup => Err("down".to_owned()),
-            FailMode::Identities => Ok(Some(bakasync_api::auth::accounts::StoredAccount {
+            FailMode::Identities => Ok(Some(bakasync_domain::accounts::StoredAccount {
                 uid: uid.to_owned(),
                 username: "Zed".to_owned(),
                 display_name: None,
@@ -183,15 +183,15 @@ impl bakasync_api::auth::accounts::AccountStore for FailStore {
 }
 
 #[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
-impl bakasync_api::auth::oidc_identity::OidcStore for FailStore {
+impl bakasync_domain::identities::OidcStore for FailStore {
     async fn lookup_identity(&self, _provider: &str, _sub: &str) -> Result<Option<String>, String> {
         Err("down".to_owned())
     }
 
     async fn claim_oidc_account(
         &self,
-        _new: bakasync_api::auth::oidc_identity::NewOidcAccount<'_>,
-    ) -> Result<bakasync_api::auth::oidc_identity::ClaimOidcOutcome, String> {
+        _new: bakasync_domain::identities::NewOidcAccount<'_>,
+    ) -> Result<bakasync_domain::identities::ClaimOidcOutcome, String> {
         Err("down".to_owned())
     }
 
@@ -210,24 +210,24 @@ impl AccountRepo for FailStore {
         &self,
         _username: &str,
         _password_hash: &str,
-    ) -> Result<bakasync_api::auth::accounts::RegisterOutcome, String> {
+    ) -> Result<bakasync_domain::accounts::RegisterOutcome, String> {
         Err("down".to_owned())
     }
 
     async fn find_by_username(
         &self,
         _username: &str,
-    ) -> Result<Option<bakasync_api::auth::accounts::StoredAccount>, String> {
+    ) -> Result<Option<bakasync_domain::accounts::StoredAccount>, String> {
         Err("down".to_owned())
     }
 
     async fn find_by_uid(
         &self,
         uid: &str,
-    ) -> Result<Option<bakasync_api::auth::accounts::StoredAccount>, String> {
+    ) -> Result<Option<bakasync_domain::accounts::StoredAccount>, String> {
         match self.0 {
             FailMode::SessionLookup => Err("down".to_owned()),
-            FailMode::Identities => Ok(Some(bakasync_api::auth::accounts::StoredAccount {
+            FailMode::Identities => Ok(Some(bakasync_domain::accounts::StoredAccount {
                 uid: uid.to_owned(),
                 username: "Zed".to_owned(),
                 display_name: None,

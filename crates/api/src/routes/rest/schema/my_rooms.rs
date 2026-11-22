@@ -5,7 +5,7 @@ use serde::Serialize;
 /// Maximum rows returned by `GET /api/me/rooms`.
 pub const MY_ROOMS_MAX: usize = 200;
 
-/// The current playlist item of one `GET /api/me/rooms` row (SYNC-167):
+/// The current playlist item of one `GET /api/me/rooms` row:
 /// the name (or the URL when the item has no name) plus the server
 /// thumbnail when one was generated. Null when the room has nothing queued.
 /// @openapi
@@ -26,7 +26,7 @@ pub struct MyRoomRow {
     /// Room slug.
     #[serde(rename = "roomId")]
     pub room_id: String,
-    /// Optional display name (SYNC-150); null when unset.
+    /// Optional display name; null when unset.
     #[serde(
         rename = "displayName",
         default,
@@ -39,7 +39,7 @@ pub struct MyRoomRow {
     /// Whether a join password is set.
     #[serde(rename = "hasPassword")]
     pub has_password: bool,
-    /// Room permanence (SYNC-160): custom-slug rooms are permanent and never
+    /// Room permanence: custom-slug rooms are permanent and never
     /// swept; random-slug rooms are temporary and cleaned up after 24 h empty.
     /// Effective value (custom-slug rooms read as permanent via `is_permanent`).
     #[serde(rename = "permanent")]
@@ -47,10 +47,10 @@ pub struct MyRoomRow {
     /// Role newcomers join with (`guest` or `moderator`).
     #[serde(rename = "defaultJoinRole")]
     pub default_join_role: String,
-    /// Current playlist item (SYNC-167); null when nothing is queued.
+    /// Current playlist item; null when nothing is queued.
     #[serde(rename = "currentItem")]
     pub current_item: Option<CurrentItem>,
-    /// Joined viewers (SYNC-167): the live participant count.
+    /// Joined viewers: the live participant count.
     #[serde(rename = "viewerCount")]
     pub viewer_count: usize,
 }

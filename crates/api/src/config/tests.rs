@@ -24,7 +24,7 @@ fn serve_cfg(args: &[&str]) -> ServeConfig {
 }
 
 #[test]
-fn defaults_match_plan_section_5() {
+fn defaults_match_documented_section_5() {
     // NOTE: proxy fields are intentionally not asserted here; the runner
     // may set `HTTP_PROXY` etc. Proxy behavior is covered by
     // `tests/config_cli.rs` with a cleared environment.

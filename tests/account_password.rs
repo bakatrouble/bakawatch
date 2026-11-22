@@ -27,13 +27,13 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 mod support;
 
-use bakasync_api::auth::accounts::PasswordStore;
-use bakasync_api::auth::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_api::auth::local;
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::routes::rest::account_routes::{PasswordState, router};
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::routes::rest::auth::AuthConfig;
+use bakasync_domain::accounts::PasswordStore;
+use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
+use bakasync_store::admin::AdminBackend;
 use support::kevy_store::KevyStore;
 
 const OLD_PASSWORD: &str = "old-password-xyz";
@@ -352,7 +352,7 @@ async fn live_valkey_revoke_keeps_current_session() {
     PasswordStore::set_password_hash(&meta, &uid, "")
         .await
         .expect("clear hash");
-    let index_key = bakasync_api::auth::sessions::user_sessions_key(&uid);
+    let index_key = bakasync_store::valkey::keys::user_sessions(&uid);
 
     // Two sessions through the real store: save() also writes the index.
     let sessions_handle = ValkeySessionStore::new(store.clone());

@@ -1,4 +1,4 @@
-//! HTTP OpenAPI document (PLAN §3): served at `GET /api/openapi.yaml`.
+//! HTTP OpenAPI document: served at `GET /api/openapi.yaml`.
 //!
 //! The document is generated at build time by oas-forge from the doc
 //! annotations next to the handlers (`build.rs` writes

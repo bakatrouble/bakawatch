@@ -1,6 +1,6 @@
-//! `POST /api/media/check` playability probe (T22, PLAN §2.2 + §2.7).
+//! `POST /api/media/check` playability probe (T22).
 //!
-//! Normalizes a bare host to `https://`, then runs the PLAN §2.5 resolver
+//! Normalizes a bare host to `https://`, then runs the URL resolver
 //! with relay minting disabled: the check path never mints proxy tokens
 //! (relay URLs stay as source URLs; T20 mints them at join time). SSRF
 //! rejections surface as `playable: false`, never as a 500.
@@ -191,7 +191,7 @@ where
         }
     };
     // The url is read through the typed body: a missing or non-string url
-    // is `invalid_url`, exactly like the old field read.
+    // is `invalid_url`, as with the other typed-body reads.
     let body: MediaCheckBody = match serde_json::from_value(value) {
         Ok(body) => body,
         Err(_) => {

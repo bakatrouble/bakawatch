@@ -1,4 +1,4 @@
-//! Serve-side settings: every PLAN §5 variable as a clap field.
+//! Serve-side settings, each as a clap field.
 //!
 //! Precedence is flag > env > default. Long flags are the kebab-case form of
 //! the env names (e.g. `--ytdlp-max-concurrent` for `YTDLP_MAX_CONCURRENT`).
@@ -31,7 +31,7 @@ pub struct ServeConfig {
     #[arg(long, env = "VALKEY_URL")]
     pub valkey_url: Option<String>,
 
-    /// SQL metadata database URL (SYNC-163 SQLite, SYNC-165 Postgres):
+    /// SQL metadata database URL (SQLite or Postgres):
     /// `sqlite://data/bakasync.db` by default (relative to the server
     /// working directory, created with its parent dirs on first start),
     /// or any `postgres://` URL. Accounts, identities, the room registry,
@@ -61,13 +61,13 @@ pub struct ServeConfig {
         value_parser = clap::value_parser!(u64).range(1000..=120000))]
     pub ytdlp_timeout_ms: u64,
 
-    /// Per-operation Valkey bound in ms (SYNC-114): a stalled server fails
+    /// Per-operation Valkey bound in ms: a stalled server fails
     /// the one call instead of stalling every handler awaiting Valkey.
     #[arg(long, env = "VALKEY_OP_TIMEOUT_MS", default_value = "2000",
         value_parser = clap::value_parser!(u64).range(1..=60000))]
     pub valkey_op_timeout_ms: u64,
 
-    /// Temporary-room sweep interval in seconds (SYNC-160): how often the
+    /// Temporary-room sweep interval in seconds: how often the
     /// server deletes random-slug rooms empty for 24 h. Default 600 (10 min).
     #[arg(long, env = "TEMP_ROOM_SWEEP_INTERVAL_SECS", default_value = "600",
         value_parser = clap::value_parser!(u64).range(60..=86400))]
@@ -77,7 +77,7 @@ pub struct ServeConfig {
         value_parser = parse_bool_strict)]
     pub youtube_caption_enrich: bool,
 
-    /// Global default for YouTube IFrame playback (SYNC-115): when true,
+    /// Global default for YouTube IFrame playback: when true,
     /// rooms play YouTube items through the official IFrame Player API
     /// instead of the proxy/HLS path. A per-room `youtubeIframe` override
     /// (owner-set over WS) wins when present; the effective value rides in
@@ -141,7 +141,7 @@ pub struct ServeConfig {
         value_parser = parse_bool_strict)]
     pub allow_anonymous: bool,
 
-    /// OTLP/HTTP collector base URL (SYNC-100). Telemetry is OFF when unset
+    /// OTLP/HTTP collector base URL. Telemetry is OFF when unset
     /// or empty: no exporter, no panic, no network. Example:
     /// `http://alloy:4318`.
     #[arg(long, env = "OTEL_EXPORTER_OTLP_ENDPOINT")]
@@ -316,7 +316,7 @@ impl ServeConfig {
         )
     }
 
-    /// Cross-field rules that clap ranges cannot express (PLAN §5).
+    /// Cross-field rules that clap ranges cannot express.
     pub fn validate(&self) -> Result<(), ConfigError> {
         // Required, but enforced here (not by clap) so `admin create` and
         // `--help` work without any serve env set. An empty value is not a
@@ -334,7 +334,7 @@ impl ServeConfig {
                 reason: "must start with redis:// or rediss://",
             });
         }
-        // SQLite by default; Postgres since SYNC-165.
+        // SQLite by default; Postgres for postgres URLs.
         let database_url = self.database_url.trim();
         if database_url.is_empty() {
             return Err(ConfigError::Invalid {

@@ -143,7 +143,7 @@ async fn no_op_patch_writes_no_audit() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
-    use bakasync_api::routes::rest::admin_store::AdminBackend as _;
+    use bakasync_store::admin::AdminBackend as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await
@@ -153,7 +153,7 @@ async fn live_valkey_admin_list_and_disable() {
         .expect("clock")
         .as_nanos();
     let name = format!("a07-admin-{stamp}");
-    let uid = match bakasync_api::auth::accounts::register_account(&store, &name, "argon2id-hash")
+    let uid = match bakasync_domain::accounts::register_account(&store, &name, "argon2id-hash")
         .await
         .expect("register")
     {

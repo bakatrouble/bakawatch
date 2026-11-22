@@ -13,7 +13,7 @@ pub struct MeUser {
     /// Optional display name (null when unset).
     #[serde(rename = "displayName")]
     pub display_name: Option<String>,
-    /// Site role (`user` or `admin`, §2.10).
+    /// Site role (`user` or `admin`).
     #[serde(rename = "siteRole")]
     pub site_role: String,
 }
@@ -31,7 +31,7 @@ pub struct MeResponse {
     /// `ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in.
     #[serde(rename = "canCreateRooms")]
     pub can_create_rooms: bool,
-    /// `false` for anonymous callers, `true` when logged in (§2.8).
+    /// `false` for anonymous callers, `true` when logged in.
     #[serde(rename = "canChooseSlug")]
     pub can_choose_slug: bool,
 }

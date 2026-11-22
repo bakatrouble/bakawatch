@@ -29,7 +29,7 @@ pub struct AddUrlRequest {
 }
 
 /// `POST /api/rooms/{id}/playlist/items/local` JSON body: queue a
-/// provider-held local file previously announced with `local-media:ready`.
+/// provider-held local file announced with `local-media:ready`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

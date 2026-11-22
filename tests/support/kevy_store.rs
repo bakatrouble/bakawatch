@@ -9,10 +9,10 @@
 //! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
 use bakasync::cli::admin::AUDIT_APPEND_SCRIPT;
-use bakasync_api::auth::accounts::{
+use bakasync_domain::accounts::{
     AccountStore, ClaimOutcome, NewAccount, SITE_ROLE_USER, StoredAccount,
 };
-use bakasync_api::auth::oidc_identity::{
+use bakasync_domain::identities::{
     ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
 };
 use bakasync_domain::state::RoomState;

@@ -1,4 +1,4 @@
-//! OIDC link/unlink for logged-in users (`PLAN.md` §2.2, §2.8): `GET`
+//! OIDC link/unlink for logged-in users: `GET`
 //! starts the PKCE flow with the uid recorded as `link_for_uid`; `DELETE`
 //! drops the identity row unless it is the last login method (`400`).
 
@@ -12,9 +12,11 @@ use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::auth::caller;
-use crate::auth::oidc_identity::{OIDC_IDENTITY_MEMBER, OIDC_PROVIDER};
-use crate::auth::oidc_link::{LinkOutcome, UnlinkOutcome, save_link_for};
+use crate::auth::oidc_link::save_link_for;
 use crate::auth::sessions::session_user;
+use bakasync_domain::identities::{
+    LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER, UnlinkOutcome,
+};
 use bakasync_store::{AccountRepo, IdentityRepo};
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};

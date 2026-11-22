@@ -1,8 +1,8 @@
 //! Playlist mutations over REST (`POST/PATCH/DELETE
 //! /api/rooms/{id}/playlist/...`).
 //!
-//! The seven user-driven mutations the socket used to carry — add url, add
-//! local, reorder (by item), rename, remove, retry, import — live here now.
+//! The seven user-driven mutations — add url, add
+//! local, reorder (by item), rename, remove, retry, import — live here.
 //! Each handler loads the room, authorizes through
 //! [`authorize_playlist_mutation`](super::playlist_access::authorize_playlist_mutation)
 //! (session account or anonymous pair, owner-or-moderator via the shared

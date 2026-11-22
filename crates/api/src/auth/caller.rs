@@ -1,5 +1,4 @@
-//! Session-to-[`Caller`](crate::realtime::admission::Caller) conversion
-//! (`PLAN.md` §2.2, §2.8, §2.10).
+//! Session-to-[`Caller`](crate::realtime::admission::Caller) conversion.
 //!
 //! Single home for the session → account-`Caller` mapping. `GET /api/me`
 //! (`rest::me`), the HTTP room-creation path (T07), and the WS `room:join`
@@ -14,13 +13,13 @@
 //! (same as A01 login, which refuses it outright).
 use tower_sessions::Session;
 
-use super::accounts::StoredAccount;
 use super::sessions::session_user;
+use bakasync_domain::accounts::StoredAccount;
 use bakasync_store::AccountRepo;
 use bakasync_ws::realtime::admission::{Caller, SiteRole};
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
-/// to `User`: the admin role is only ever written as `"admin"` (§2.10).
+/// to `User`: the admin role is only ever written as `"admin"`.
 #[must_use]
 pub fn site_role_from_str(role: &str) -> SiteRole {
     if role == "admin" {
@@ -32,7 +31,7 @@ pub fn site_role_from_str(role: &str) -> SiteRole {
 
 /// Build the account [`Caller`] for a live (non-disabled) account row.
 /// The admin role is carried through; room rights still come from room
-/// roles only (§2.10).
+/// roles only.
 #[must_use]
 pub fn account_caller(account: &StoredAccount) -> Caller {
     Caller::Account {
@@ -42,7 +41,7 @@ pub fn account_caller(account: &StoredAccount) -> Caller {
 }
 
 /// Login methods on the account: `local` when a password hash is set, plus
-/// `oidc` when the identities set holds an OIDC link (`PLAN.md` §4).
+/// `oidc` when the identities set holds an OIDC link.
 /// A02 wires the OIDC half; an OIDC-only user (empty password hash) with no
 /// link reports no methods yet.
 #[must_use]
@@ -53,7 +52,7 @@ pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<Stri
     }
     if identities
         .iter()
-        .any(|member| member == super::oidc_identity::OIDC_IDENTITY_MEMBER)
+        .any(|member| member == bakasync_domain::identities::OIDC_IDENTITY_MEMBER)
     {
         methods.push("oidc".to_owned());
     }

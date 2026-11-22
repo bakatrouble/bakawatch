@@ -1,22 +1,14 @@
-//! HTTP API layer: auth, config, rate limits, telemetry, and the REST routes (SYNC-208).
+//! HTTP API layer: auth, config, rate limits, telemetry, and the REST routes.
 //!
-//! Split out of the `bakasync` monolith (step 7): everything here depends on
-//! [`bakasync_domain`], [`bakasync_store`], [`bakasync_media`], and
-//! [`bakasync_ws`] only, never on the monolith. The monolith (`bakasync`)
-//! re-exports these items from their original `bakasync::auth::*`,
-//! `bakasync::config::*`, `bakasync::ratelimit::*`,
-//! `bakasync::telemetry::*`, and `bakasync::api::{rest, openapi}` paths, so
-//! `main.rs` and the integration tests keep working unchanged.
+//! Everything here depends on [`bakasync_domain`], [`bakasync_store`], [`bakasync_media`], and
+//! [`bakasync_ws`] only.
 //!
 //! * [`auth`]: local accounts, OIDC, sessions — the HTTP/session auth the
 //!   API layer and `main` use.
-//! * [`routes`]: the REST handlers (`api::rest`; the module name is still
-//!   undecided and keeps its current `api/rest` shape for this step) plus
-//!   the served OpenAPI document (`api::openapi`).
+//! * [`routes`]: the REST handlers plus the served OpenAPI document.
 //! * [`config`]: [`config::ServeConfig`] and the clap CLI loader.
 //! * [`ratelimit`]: the HTTP governor machinery, the store-backed login
-//!   throttle, and the rejection counters. The WS-only bucket types live in
-//!   [`bakasync_ws::ratelimit`] and are re-exported here.
+//!   throttle, and the rejection counters.
 //! * [`telemetry`]: the OTLP/exporter setup, the `http.server` span
 //!   middleware, and [`telemetry::redact`] (single copy in
 //!   [`bakasync_domain`], re-exported).

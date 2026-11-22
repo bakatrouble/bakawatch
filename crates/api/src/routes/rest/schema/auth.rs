@@ -27,7 +27,7 @@ pub struct AuthUser {
     pub uid: String,
     /// Username as registered (case preserved).
     pub username: String,
-    /// Site role (`user` here; `admin` is set elsewhere, §2.10).
+    /// Site role (`user` here; `admin` is set elsewhere).
     #[serde(rename = "siteRole")]
     pub site_role: String,
 }

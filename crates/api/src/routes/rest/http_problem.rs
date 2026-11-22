@@ -10,7 +10,7 @@
 //! - `title`: the canonical reason phrase of the status
 //! - `status`: the numeric status
 //! - `detail`: the human message, omitted when the handler has none
-//! - `error`: the same stable code as a string, kept for existing clients
+//! - `error`: the same stable code as a string
 //!
 //! No other extension member is added by default. The one exception is the
 //! owned-rooms `400` of account deletion, which carries its `rooms` list

@@ -1,12 +1,9 @@
 //! Admin backend seam: [`AdminBackend`] plus the audit entry builder and
-//! session revocation (`PLAN.md` §2.10, §4).
+//! session revocation.
 //!
-//! Moved to `bakasync-store` (SYNC-205 step 4): the [`AdminBackend`] trait
-//! and its Valkey/SQL implementations live in
-//! [`bakasync_store::admin`]; this module re-exports the trait so existing
-//! `crate::api::rest::admin_store::*` paths keep working. The audit entry
-//! builder and session revocation stay here — they are route-layer policy
-//! over the trait.
+//! The [`AdminBackend`] trait and its Valkey/SQL implementations live in
+//! [`bakasync_store::admin`]. The audit entry builder and session revocation
+//! stay here — they are route-layer policy over the trait.
 //!
 //! The audit append delegates to the A06 writer
 //! ([`AdminStore`](crate::cli::admin::AdminStore)), not a second one, and
@@ -14,12 +11,12 @@
 //! the A05 password change.
 use tower_sessions::{SessionStore, session::Id};
 
+use bakasync_store::admin::AdminBackend;
+
 use super::admin::internal_error;
 
-pub use bakasync_store::admin::{AdminBackend, REVOKE_SESSIONS_SCRIPT};
-
 /// One `audit:admin` JSON entry: the acting admin id, the action, the target
-/// uid, and the time (`PLAN.md` §4, same shape as the A06 entries).
+/// uid, and the time (same shape as the A06 entries).
 #[must_use]
 pub fn audit_entry(actor: &str, action: &str, target: &str) -> String {
     serde_json::json!({

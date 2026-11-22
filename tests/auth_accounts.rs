@@ -18,10 +18,8 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync_api::auth::accounts::SITE_ROLE_USER;
-use bakasync_api::auth::accounts::{
-    RegisterOutcome, find_account_by_name, new_uid, register_account,
-};
+use bakasync_domain::accounts::SITE_ROLE_USER;
+use bakasync_domain::accounts::{RegisterOutcome, find_account_by_name, new_uid, register_account};
 
 #[tokio::test]
 async fn register_claims_name_once_case_insensitive() {

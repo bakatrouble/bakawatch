@@ -1,21 +1,8 @@
 //! OIDC login flow helpers: config, one-time pending-login session state,
-//! username derivation, and identity find-or-create (`PLAN.md` §2.2, §2.8).
-//!
-//! Moved to [`bakasync_domain::identities`] (SYNC-203 step 2); this module
-//! re-exports [`derive_username`], [`find_or_create_account`], and the
-//! outcome/error types so existing paths keep working. The network half
-//! (discovery, token exchange, ID token verification) lives in
-//! [`oidc_routes`](super::oidc_routes); the session round-trip and
-//! [`OidcConfig`] stay here. No email claim is read anywhere: a login with
-//! no linked `(provider, sub)` row creates a new account, never merges.
+//! and username derivation.
 use tower_sessions::Session;
 
 use crate::config::ServeConfig;
-
-pub use bakasync_domain::identities::{
-    FindOrCreateError, FindOrCreateOutcome, USERNAME_MAX_LEN, USERNAME_MIN_LEN, derive_username,
-    find_or_create_account, suffixed,
-};
 
 /// Session key for the pending login's `state` secret.
 const SESSION_STATE_KEY: &str = "oidc_state";

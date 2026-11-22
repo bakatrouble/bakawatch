@@ -1,7 +1,7 @@
 //! Application configuration and CLI, parsed and loaded by clap.
 //!
-//! See `PLAN.md` §5 for the variable list, §3 for the crate row, and §2.10
-//! for `admin create`. Precedence is flag > env > default. Conventions:
+//! See [`ServeConfig`] for the variable list and `admin create` for the
+//! bootstrap subcommand. Precedence is flag > env > default. Conventions:
 //! - Default clap behavior for empty env values: an empty value goes to the
 //!   value parser. Numbers and booleans then fail to parse (exit code 2).
 //!   Optional strings become `Some("")`; an empty `VALKEY_URL` is reported

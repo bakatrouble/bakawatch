@@ -1,9 +1,5 @@
-//! [`RoomUser`] keys the in-process WS buckets ([`crate::routes::ws`], T09). The three
-//! extractor structs key the HTTP layers built in [`crate::ratelimit::http`].
-//!
-//! Moved to `bakasync-ws` (SYNC-207 step 6) with the other WS-only rate
-//! types; re-exported here so `crate::ratelimit::keys::RoomUser` keeps
-//! working.
+//! Key types for the in-process WS buckets and key extractors for the HTTP
+//! layers built in [`crate::ratelimit::http`].
 
 use std::net::{IpAddr, SocketAddr};
 
@@ -11,8 +7,6 @@ use axum::extract::ConnectInfo;
 use http::{Request, StatusCode};
 use ipnet::IpNet;
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
-
-pub use bakasync_ws::ratelimit::RoomUser;
 
 /// Client-IP extractor for the per-IP HTTP limits.
 ///
@@ -77,7 +71,7 @@ fn forwarded_client_ip<T>(req: &Request<T>) -> Option<IpAddr> {
     value.split(',').next()?.trim().parse().ok()
 }
 
-/// Token extractor for `GET/HEAD /api/media/proxy/[token]` (PLAN §2.2).
+/// Token extractor for `GET/HEAD /api/media/proxy/[token]`.
 ///
 /// Keys on the last non-empty path segment. Anything that does not look like
 /// `/api/media/proxy/{token}` denies the request (fail-closed).
@@ -99,7 +93,7 @@ impl KeyExtractor for ProxyTokenExtractor {
     }
 }
 
-/// Per-user extractor for the playlist-preview limit (PLAN §2.7).
+/// Per-user extractor for the playlist-preview limit.
 ///
 /// Keys on the raw value of the session cookie named `cookie_name`; the auth
 /// wiring (T-auth) supplies the real cookie name when sessions land. A

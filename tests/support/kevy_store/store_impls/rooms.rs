@@ -2,9 +2,9 @@
 //! [`KevyStore`](super::super::KevyStore).
 
 use super::*;
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_domain::state::OwnerKind;
 use bakasync_store::RENAME_ROOM_SCRIPT;
+use bakasync_store::admin::AdminBackend;
 use bakasync_ws::realtime::identity::verify_secret;
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.

@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-/// `POST /api/account/password` request body (camelCase, §2.10).
+/// `POST /api/account/password` request body (camelCase).
 /// @openapi
 #[derive(Debug, Deserialize)]
 pub struct PasswordRequest {

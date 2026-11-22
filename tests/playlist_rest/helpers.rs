@@ -10,10 +10,10 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use crate::support::kevy_store::KevyStore;
 
-use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::config::Cli;
 use bakasync_api::routes::rest::playlist::{PlaylistState, router};
+use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::identity::hash_secret;

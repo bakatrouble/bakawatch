@@ -1,4 +1,4 @@
-//! `GET /api/thumbnails/{key}` (SYNC-147): serve cached playlist thumbnails.
+//! `GET /api/thumbnails/{key}`: serve cached playlist thumbnails.
 //!
 //! Keys are `sha256(source_url)` hex: they never contain the source URL,
 //! and only keys already present in the cache are served (anything else

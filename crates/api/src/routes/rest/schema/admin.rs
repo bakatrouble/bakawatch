@@ -1,10 +1,10 @@
-//! Admin user endpoint DTOs (`GET`/`PATCH /api/admin/users`, §2.10).
+//! Admin user endpoint DTOs (`GET`/`PATCH /api/admin/users`).
 
 use serde::{Deserialize, Serialize};
 
-/// Default page size for `GET /api/admin/users` (§2.2).
+/// Default page size for `GET /api/admin/users`.
 pub const ADMIN_LIST_DEFAULT_LIMIT: u64 = 50;
-/// Maximum page size for `GET /api/admin/users` (§2.2).
+/// Maximum page size for `GET /api/admin/users`.
 pub const ADMIN_LIST_MAX_LIMIT: u64 = 200;
 
 /// One row of the admin user list and the PATCH response.
@@ -15,10 +15,10 @@ pub struct AdminUserRow {
     pub id: String,
     /// Username as registered (case preserved).
     pub username: String,
-    /// Site role (`user` or `admin`, §2.10).
+    /// Site role (`user` or `admin`).
     #[serde(rename = "siteRole")]
     pub site_role: String,
-    /// Disabled accounts cannot log in (§2.10).
+    /// Disabled accounts cannot log in.
     pub disabled: bool,
     /// Login methods (`local`, `oidc`).
     #[serde(rename = "loginMethods")]

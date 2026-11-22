@@ -1,5 +1,5 @@
 //! `PUT /api/rooms/{id}/participants/{userId}/role`: one participant's
-//! room role in one REST call (`PLAN.md` §2.4).
+//! room role in one REST call.
 //!
 //! Body is a [`ParticipantRoleRequest`](crate::routes::rest::schema::rooms::ParticipantRoleRequest)
 //! JSON object with the new `role` (`moderator` or `guest`; `owner` is
@@ -103,9 +103,8 @@ where
     S: DeleteStore + RoomRegistry + SaveRoomState + Clone + Send + Sync + 'static,
     A: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
 {
-    // A body that is not a JSON role object is `invalid_payload`, like the
-    // old WS shape violation (unknown role strings and missing roles fail
-    // the same way).
+    // A body that is not a JSON role object is `invalid_payload`
+    // (unknown role strings and missing roles fail the same way).
     let request: ParticipantRoleRequest = match serde_json::from_slice(body.as_ref()) {
         Ok(request) => request,
         Err(_) => return RoleError::InvalidPayload.response(),
@@ -153,7 +152,7 @@ where
             return RoleError::Unauthorized.response();
         }
     }
-    // Owner only, like the old WS gate: the secret check for anonymous
+    // Owner only: the secret check for anonymous
     // owners reuses the delete seam.
     let Ok(owner) = check_owner(&state.rooms, &saved, &actor).await else {
         return RoleError::Internal.response();

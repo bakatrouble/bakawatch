@@ -1,10 +1,10 @@
 //! Index-backed listings: account, owner-room, and room listings all read
 //! the sets and never scan.
 
-use bakasync_api::auth::accounts::{RegisterOutcome, new_uid, register_account};
-use bakasync_api::auth::oidc_identity::{NewOidcAccount, OidcStore};
-use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_domain::accounts::{RegisterOutcome, new_uid, register_account};
+use bakasync_domain::identities::{NewOidcAccount, OidcStore};
 use bakasync_domain::state::{OwnerKind, create_room_state};
+use bakasync_store::admin::AdminBackend;
 
 use super::backend::*;
 

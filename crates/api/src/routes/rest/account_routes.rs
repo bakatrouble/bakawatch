@@ -1,4 +1,4 @@
-//! Account endpoints (`PLAN.md` §2.10): `POST /api/account/password`
+//! Account endpoints: `POST /api/account/password`
 //! `{currentPassword?, newPassword}`, `POST /api/account/display-name`
 //! `{displayName?}`, and `DELETE /api/account`.
 //!
@@ -21,10 +21,10 @@ use crate::routes::rest::http_problem::problem_response;
 use tower_sessions::{Session, SessionStore, session::Id};
 
 use super::auth::AuthConfig;
-use crate::auth::accounts::{PasswordStore, StoredAccount};
 use crate::auth::caller;
 use crate::auth::local;
 use crate::routes::rest::schema::account_routes::PasswordRequest;
+use bakasync_domain::accounts::{PasswordStore, StoredAccount};
 use bakasync_store::AccountRepo;
 use bakasync_ws::realtime::argon::{hash_account_password_async, verify_account_password_async};
 
@@ -107,8 +107,8 @@ where
             "local accounts are disabled",
         );
     }
-    // Disabled accounts and missing rows resolve to anonymous (§2.10: a
-    // disabled account cannot act), hence `401` like an absent session.
+    // Disabled accounts and missing rows resolve to anonymous (a disabled
+    // account cannot act), hence `401` like an absent session.
     let account: StoredAccount = match caller::session_account(&state.backend, &session).await {
         Err(_) => return internal_error(),
         Ok(None) => {

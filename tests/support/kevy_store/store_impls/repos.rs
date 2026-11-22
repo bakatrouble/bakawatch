@@ -3,15 +3,14 @@
 
 use super::*;
 use bakasync::cli::admin::{AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN};
-use bakasync_api::auth::accounts::{
+use bakasync_api::routes::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync_domain::accounts::{
     PasswordStore, RegisterOutcome, find_account_by_name, register_account,
 };
-use bakasync_api::auth::oidc_link::{
-    LINK_IDENTITY_SCRIPT, LinkOutcome, OidcLinkStore, UNLINK_IDENTITY_SCRIPT, UnlinkOutcome,
-};
-use bakasync_api::auth::sessions::USER_SESSIONS_TTL_SECS;
-use bakasync_api::ratelimit::throttle::ThrottleStore;
-use bakasync_api::routes::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
+use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
+use bakasync_store::identities::{LINK_IDENTITY_SCRIPT, UNLINK_IDENTITY_SCRIPT};
+use bakasync_store::throttle::ThrottleStore;
 use bakasync_store::valkey::INCR_WITH_TTL_SCRIPT;
 
 /// SYNC-162 repositories over the same commands and scripts: the shared
@@ -23,7 +22,7 @@ impl bakasync_store::AccountRepo for KevyStore {
         &self,
         username: &str,
         password_hash: &str,
-    ) -> Result<bakasync_api::auth::accounts::RegisterOutcome, String> {
+    ) -> Result<bakasync_domain::accounts::RegisterOutcome, String> {
         register_account(self, username, password_hash).await
     }
     async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, String> {
@@ -80,14 +79,14 @@ impl bakasync_store::IdentityRepo for KevyStore {
         provider: &str,
         sub: &str,
         uid: &str,
-    ) -> Result<bakasync_api::auth::oidc_link::LinkOutcome, String> {
+    ) -> Result<bakasync_domain::identities::LinkOutcome, String> {
         OidcLinkStore::link_identity(self, provider, sub, uid).await
     }
     async fn unlink_identity(
         &self,
         provider: &str,
         uid: &str,
-    ) -> Result<bakasync_api::auth::oidc_link::UnlinkOutcome, String> {
+    ) -> Result<bakasync_domain::identities::UnlinkOutcome, String> {
         OidcLinkStore::unlink_identity(self, provider, uid).await
     }
     async fn list_identities(&self, uid: &str) -> Result<Vec<String>, String> {

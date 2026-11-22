@@ -17,11 +17,11 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::routes::rest::rooms::{RoomsState, router};
+use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
+use bakasync_store::admin::AdminBackend;
 use bakasync_store::valkey::keys;
 use bakasync_ws::ws::WsState;
 

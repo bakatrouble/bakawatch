@@ -1,4 +1,4 @@
-//! `GET /api/media/local/{id}/hls[/{variantId}]` (L03, PLAN §2.2).
+//! `GET /api/media/local/{id}/hls[/{variantId}]` (L03).
 //!
 //! Master playlist (multi-variant when ABR is ready, single-variant fallback
 //! wrapping the parent file otherwise) and single-segment VOD variant
@@ -14,7 +14,8 @@ use axum::response::Response;
 use axum::routing::get;
 
 use crate::routes::rest::http_problem::problem_response;
-use crate::routes::rest::local_range::{LocalRangeState, LocalViewerExtractor, MaybePeer};
+use crate::routes::rest::local_gate::{LocalViewerExtractor, MaybePeer};
+use crate::routes::rest::local_range::LocalRangeState;
 use crate::routes::rest::schema::local_hls::HlsQuery;
 use bakasync_media::local::{
     HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, LocalMediaMeta, LocalStore, ValidateOutcome,
@@ -214,7 +215,7 @@ where
     playlist_response(variant_playlist_text(&file_id, size, duration, &vt, &uid))
 }
 
-/// Routes for the master and variant playlists with the §2.7 layers:
+/// Routes for the master and variant playlists with the rate-limit layers:
 /// per-IP 240/min (reused) + per-viewer 120/min (reused).
 pub fn router<S>(state: LocalRangeState<S>) -> axum::Router
 where

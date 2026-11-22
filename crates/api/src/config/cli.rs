@@ -21,7 +21,7 @@ pub struct Cli {
 pub enum Commands {
     /// Run the server.
     Serve(Box<ServeConfig>),
-    /// Admin operations (bootstrap only; see PLAN §2.10).
+    /// Admin operations (bootstrap only).
     Admin {
         #[command(subcommand)]
         cmd: AdminCommand,

@@ -1,4 +1,4 @@
-//! `DELETE /api/rooms/{id}`: room deletion (`PLAN.md` §2.10, T25).
+//! `DELETE /api/rooms/{id}`: room deletion (T25).
 //!
 //! Body `{confirm: "<slug>", userId?, userSecret?}`: `confirm` must equal
 //! the room slug exactly. The caller is the owner — the session account, or
@@ -46,7 +46,7 @@ pub struct RoomsState<S = Store, A = Store> {
     /// in servers started without WS state: deletion still removes the room
     /// but no socket is notified. Production always sets this (see
     /// `main.rs`), so connected sockets receive `room:deleted` and close
-    /// (PLAN §2.10) no matter which surface deleted the room.
+    /// no matter which surface deleted the room.
     pub ws: Option<WsState>,
 }
 

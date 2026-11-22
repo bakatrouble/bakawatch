@@ -1,4 +1,4 @@
-//! Playlist-mutation auth for REST (`PLAN.md` §2.4).
+//! Playlist-mutation auth for REST.
 //!
 //! Self-contained helper the playlist REST handlers call before touching
 //! state. It resolves the caller exactly like the room-deletion path does —
@@ -168,8 +168,8 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
-    use crate::auth::accounts::{RegisterOutcome, StoredAccount};
     use crate::auth::sessions::test_session;
+    use bakasync_domain::accounts::{RegisterOutcome, StoredAccount};
     use bakasync_domain::state::{OwnerKind, Participant, create_room_state};
     use bakasync_ws::realtime::identity::hash_secret;
 

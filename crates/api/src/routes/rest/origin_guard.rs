@@ -1,4 +1,4 @@
-//! CSRF origin guard for state-changing HTTP routes (SYNC-113).
+//! CSRF origin guard for state-changing HTTP routes.
 //!
 //! Browsers attach cookies (`SameSite=Lax`) to top-level navigations, so a
 //! malicious site can trigger an authenticated `POST`/`PUT`/`PATCH`/`DELETE`

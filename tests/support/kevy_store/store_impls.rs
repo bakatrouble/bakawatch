@@ -3,8 +3,8 @@
 //! modules [`repos`], [`rooms`], [`locks`], [`tokens`], and [`delete`].
 
 use super::*;
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_domain::state::OwnerKind;
+use bakasync_store::admin::AdminBackend;
 
 #[path = "store_impls/delete.rs"]
 mod delete;

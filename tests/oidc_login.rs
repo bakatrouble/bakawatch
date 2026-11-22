@@ -45,13 +45,13 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync_api::auth::accounts::AccountStore;
 use bakasync_api::auth::oidc_flow::OidcConfig;
-use bakasync_api::auth::oidc_identity::OidcStore;
 use bakasync_api::auth::sessions::SESSION_COOKIE_NAME;
-use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::routes::rest::me::{MeConfig, MeState, router as me_router};
 use bakasync_api::routes::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_domain::accounts::AccountStore;
+use bakasync_domain::identities::OidcStore;
+use bakasync_store::admin::AdminBackend;
 
 const CLIENT_ID: &str = "test-client";
 const CLIENT_SECRET: &str = "test-secret";
@@ -335,7 +335,7 @@ async fn taken_username_gets_collision_suffix() {
 
     let store = KevyStore::default();
     // A local "Bob" already owns the name (created directly on the store).
-    bakasync_api::auth::accounts::register_account(&store, "Bob", "hash")
+    bakasync_domain::accounts::register_account(&store, "Bob", "hash")
         .await
         .unwrap();
     let sessions = MemoryStore::default();

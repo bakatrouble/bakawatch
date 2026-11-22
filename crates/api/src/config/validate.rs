@@ -14,7 +14,7 @@ pub enum ConfigError {
         value: String,
         reason: &'static str,
     },
-    /// Refusal rule from PLAN §5: OIDC off, local auth off, anonymous off
+    /// Refusal rule: OIDC off, local auth off, anonymous off
     /// means nobody could ever create rooms.
     #[error(
         "refusing to start: OIDC is not configured and LOCAL_AUTH_ENABLED=false \

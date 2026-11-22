@@ -1,8 +1,6 @@
 //! `ServeConfig` → engine [`WsConfig`](bakasync_ws::WsConfig) seam.
 //!
-//! Moved from the monolith `src/api/ws.rs` (SYNC-207 step 6) with step 7:
-//! the config layer now lives in this crate, so the filler moves with it.
-//! The ws crate never imports the config layer; the monolith fills the
+//! The ws crate never imports the config layer; this filler reads the
 //! ws-owned config here and hands it to the engine.
 
 use bakasync_ws::WsConfig;
@@ -12,7 +10,7 @@ use crate::config::ServeConfig;
 /// Fill the engine [`WsConfig`] from the already-parsed serve config.
 /// Every `ServeConfig` field the engine reads is copied here (plus the media
 /// [`YtDlpConfig`](bakasync_media::ytdlp::YtDlpConfig), filled with the same
-/// rule the old `ytdlp_config_from_serve` helper used).
+/// rule its builder uses).
 pub fn ws_config_from_serve(cfg: &ServeConfig) -> WsConfig {
     use std::path::PathBuf;
 

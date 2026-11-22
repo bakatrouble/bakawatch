@@ -26,7 +26,7 @@ use bakasync::cli::admin::{
     AUDIT_ACTOR_CLI, AdminError, AdminOutcome, AdminStore as _, audit_entry, ensure_admin,
 };
 use bakasync_api::auth::local::{hash_password, verify_password};
-use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_store::admin::AdminBackend;
 use support::kevy_store::KevyStore;
 
 /// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.
@@ -53,7 +53,7 @@ impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
 async fn seed(store: &KevyStore, username: &str, password_hash: &str, role: &str) -> String {
-    use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
+    use bakasync_domain::accounts::{RegisterOutcome, register_account};
     let uid = match register_account(store, username, password_hash)
         .await
         .unwrap()

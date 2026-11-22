@@ -1,5 +1,5 @@
 //! Shared auth pieces for the capability-gated local-file routes (L01/L03,
-//! PLAN §2.2): the peer-address extractor and the per-viewer rate-limit key.
+//! The peer-address extractor and the per-viewer rate-limit key.
 //!
 //! Split from [`super::local_range`] to keep both range files under the
 //! 400-line cap. Both the range route and the HLS routes gate on the same

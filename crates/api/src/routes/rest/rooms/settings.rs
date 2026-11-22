@@ -1,5 +1,4 @@
 //! `PATCH /api/rooms/{id}/settings`: room settings in one REST call
-//! (`PLAN.md` §2.4).
 //!
 //! Body is a [`RoomSettingsPatch`](crate::routes::rest::schema::room_settings::RoomSettingsPatch)
 //! JSON object with every field optional; absent means unchanged. `{}` is
@@ -10,7 +9,7 @@
 //! client-to-server room-setting messages (`room:password:set`,
 //! `room:password:clear`, `room:default-role:set`,
 //! `room:youtube-iframe:set`, `room:display-name:set`) plus the WS slug
-//! upgrade (`room:slug:set`, SYNC-161); those message types no longer exist.
+//! upgrade (`room:slug:set`); that message type does not exist.
 //!
 //! Authorization matches the WS rules exactly: passwords, the default role,
 //! and the slug are owner-only; the display name admits moderators too; the
@@ -24,8 +23,8 @@
 //! All fields validate before anything persists, so a bad field changes
 //! nothing (all-or-nothing). Non-slug changes land in one `SET`; a slug
 //! change persists the mutated record first, then moves the SQL registry
-//! row and the Valkey record (rolling both back when the move refuses, like
-//! the old WS upgrade did). Success fans out `room:snapshot` plus
+//! row and the Valkey record (rolling both back when the move refuses).
+//! Success fans out `room:snapshot` plus
 //! `room:admission:changed` to the room's sockets and answers `200` with
 //! the snapshot payload (carrying the new `roomId` after a rename, and the
 //! new `admissionVersion` in `roomSecurity`).
@@ -76,8 +75,8 @@ where
     }
 }
 
-/// Fan out the post-change snapshot plus the admission notice, exactly like
-/// the old WS paths did. A no-op without attached sockets. Shared with the
+/// Fan out the post-change snapshot plus the admission notice. A no-op
+/// without attached sockets. Shared with the
 /// participant-role endpoint next door.
 pub(crate) fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomState) {
     let Some(ws) = ws else { return };
@@ -119,7 +118,7 @@ where
     A: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
 {
     // An empty body reads as `{}`; anything that is not a JSON object body
-    // is `invalid_payload`, like the old WS shape violations.
+    // is `invalid_payload`, like the other shape violations.
     let raw = body.as_ref();
     let patch: RoomSettingsPatch = if raw.iter().all(u8::is_ascii_whitespace) {
         RoomSettingsPatch::default()
@@ -153,7 +152,7 @@ where
         },
     };
     // Anonymous callers prove the pair against the stored hash before any
-    // participant role is trusted (SYNC-190): without this, anyone knowing
+    // participant role is trusted: without this, anyone knowing
     // a public participant id could send any secret and inherit its role.
     // A mismatch is `unauthorized`, like the playlist REST path — never a
     // downgrade that would still answer `{}` with 200.
@@ -200,7 +199,7 @@ where
             match state.accounts.rename_room(&room_id, new, now).await {
                 Ok(RenameOutcome::Renamed(_)) => sql_moved = true,
                 // A missing SQL row is fine (pre-registry rooms) — Valkey
-                // stays canonical, like the old WS upgrade.
+                // stays canonical.
                 Ok(RenameOutcome::NotFound) => {}
                 Ok(RenameOutcome::Taken) => {
                     restore_original(&state.rooms, &saved).await;

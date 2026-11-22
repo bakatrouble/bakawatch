@@ -1,20 +1,19 @@
-//! Liveness and readiness probes: `GET /api/health`, `GET /api/ready`
-//! (PLAN §2.2).
+//! Liveness and readiness probes: `GET /api/health`, `GET /api/ready`.
 //!
 //! * `/api/health`: liveness. 200 when the process is up and Valkey answers
 //!   `PING`, 503 when Valkey is down (the body still carries the metrics).
 //!   Shape (all field names camelCase):
 //!   `{ok, valkey, draining, ytDlp: {metrics, statistics}, rateLimit: {limits}}`.
 //!   `ytDlp.metrics` is our hook-counter snapshot
-//!   ([`YtDlpMetrics`], PLAN §9 `hooks`); `ytDlp.statistics` is the crate
-//!   `statistics` tracker's `snapshot()` (PLAN §9 `statistics`), or `null`
+//!   ([`YtDlpMetrics`], `hooks`); `ytDlp.statistics` is the crate
+//!   `statistics` tracker's `snapshot()`, or `null`
 //!   when no yt-dlp handle is attached.
 //! * `/api/ready`: readiness. 503 while draining or when the Valkey `PING`
 //!   fails, else 200. Shape: `{ok, ready, draining, valkey: "up" | "down"}`.
 //!
 //! Rate-limit metrics come from our own per-limit 429 counters (see
 //! [`crate::ratelimit::metrics`]): `tower-governor` exposes none. The
-//! in-process WS buckets ([`crate::ratelimit::ws::WsRateLimits::key_count`])
+//! in-process WS buckets ([`bakasync_ws::ratelimit::WsRateLimits::key_count`])
 //! have no shared instance to read and stay unreported.
 //!
 //! [`HealthState`] is built from closures so tests can inject a fake Valkey

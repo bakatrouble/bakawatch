@@ -1,4 +1,4 @@
-//! Backend telemetry (SYNC-100): OTLP traces + logs to self-hosted Grafana.
+//! Backend telemetry: OTLP traces + logs to self-hosted Grafana.
 //!
 //! OFF by default: with `OTEL_EXPORTER_OTLP_ENDPOINT` unset or blank,
 //! [`init`] installs nothing OpenTelemetry-related and returns `None` (no
@@ -8,8 +8,6 @@
 //! [`redact`].
 //!
 //! Room ids are petname slugs and ship raw; see [`redact`] for the policy.
-
-mod redact;
 
 use axum::extract::{MatchedPath, Request};
 use axum::middleware::Next;
@@ -25,7 +23,7 @@ use tracing_subscriber::util::SubscriberInitExt as _;
 
 use crate::config::{ServeConfig, serve::otlp_signal_url};
 
-pub use redact::redact;
+pub use bakasync_domain::redact::redact;
 
 /// Same-origin browser proxy paths (see `crate::rest::otlp`).
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
@@ -346,7 +344,7 @@ mod tests {
 
     #[test]
     fn redact_room_slug_passthrough() {
-        // Room ids are petname slugs and ship raw (SYNC-149): the slug is
+        // Room ids are petname slugs and ship raw: the slug is
         // also the room's join link, so it is not hashed.
         let slug = "breathlessly-affable-adjutant";
         assert_eq!(redact("roomId", slug), slug);

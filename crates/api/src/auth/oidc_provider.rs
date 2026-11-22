@@ -1,5 +1,5 @@
 //! IdP traffic for OIDC login: discovery, code exchange, and ID token
-//! verification (`PLAN.md` §1, §2.2).
+//! verification.
 //!
 //! All HTTP goes through the proxy-bypassing
 //! [`oidc_client`](super::oidc::oidc_client) via [`NoProxyAdapter`], never
@@ -151,7 +151,7 @@ pub(crate) async fn discover_client(
 
 /// Exchange `code` (PKCE) and verify the ID token signature and `nonce`.
 /// Returns the token subject and the `preferred_username` claim, if any.
-/// Email is never read: account lookup uses `(provider, sub)` only (§2.8).
+/// Email is never read: account lookup uses `(provider, sub)` only.
 pub(crate) async fn exchange_code_for_claims(
     client: &DiscoveredClient,
     http: &NoProxyAdapter,

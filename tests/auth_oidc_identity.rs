@@ -18,8 +18,8 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync_api::auth::accounts::AccountStore as _;
-use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
+use bakasync_domain::accounts::AccountStore as _;
+use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
 
 #[tokio::test]
 async fn lookup_miss_then_claim_then_hit() {

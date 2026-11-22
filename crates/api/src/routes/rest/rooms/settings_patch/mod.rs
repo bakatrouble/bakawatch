@@ -92,7 +92,7 @@ pub(crate) fn authorize_and_validate(
         return Err(SettingsError::Unauthorized);
     }
     if patch.slug.is_some() {
-        // Like the old `room:slug:set`: owner only, and only for signed-in
+        // Slug changes are owner-only, and only for signed-in
         // account owners — anonymous owners get `unauthorized`.
         if role != Role::Owner
             || !matches!(actor, Caller::Account { .. })
@@ -142,7 +142,7 @@ pub(crate) fn authorize_and_validate(
 }
 
 /// Apply the validated patch to an in-memory copy: password hashing runs
-/// off-thread like the old WS path. Pure validators run first
+/// off-thread. Pure validators run first
 /// (`set_default_role` and `set_display_name` reject without mutating), so
 /// a refusal leaves the copy — and the store — untouched.
 pub(crate) async fn apply_patch(

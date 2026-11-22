@@ -1,5 +1,5 @@
-//! `GET /api/admin/rooms`: admin-only room listing sorted by slug
-//! (`PLAN.md` §2.2, §2.10). `total` counts every readable room; index ids
+//! `GET /api/admin/rooms`: admin-only room listing sorted by slug.
+//! `total` counts every readable room; index ids
 //! without a state are skipped with a warning. `createdAt` is
 //! `ownerUpdatedAt` in unix millis.
 use axum::{
@@ -13,9 +13,9 @@ use serde_json::json;
 use tower_sessions::SessionStore;
 
 use super::admin::{AdminState, internal_error, require_admin};
-use super::admin_store::AdminBackend;
 use crate::routes::rest::schema::admin::{ADMIN_LIST_MAX_LIMIT, ListQuery};
 use crate::routes::rest::schema::admin_rooms::AdminRoomRow;
+use bakasync_store::admin::AdminBackend;
 use bakasync_store::{AccountRepo, AuditLog};
 
 /// List rooms (admin only).

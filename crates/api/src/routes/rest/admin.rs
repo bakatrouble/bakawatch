@@ -1,4 +1,4 @@
-//! Admin user management (`PLAN.md` §2.2, §2.10):
+//! Admin user management:
 //! `GET /api/admin/users`, `PATCH /api/admin/users/{uid}`.
 //!
 //! Admin only: no session (or a disabled account) is `401`, a non-admin
@@ -10,7 +10,7 @@
 //! index (shared with the A05 password change); enabling clears the flag.
 //! Each change appends one `audit:admin` entry through the A06 writer, never
 //! a second one. Unknown uids are `404`. Disabled accounts keep their rooms;
-//! admins gain no room rights here (§2.10).
+//! admins gain no room rights here.
 //!
 //! The backend seam ([`AdminBackend`]) lives in [`super::admin_store`] next
 //! to the Valkey implementation, so both files stay under the 400-line cap.
@@ -24,13 +24,14 @@ use axum::{
 };
 use tower_sessions::{Session, SessionStore};
 
-use super::admin_store::{AdminBackend, audit_entry, revoke_all_sessions};
-use crate::auth::accounts::StoredAccount;
+use super::admin_store::{audit_entry, revoke_all_sessions};
 use crate::auth::caller;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::admin::{
     ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser,
 };
+use bakasync_domain::accounts::StoredAccount;
+use bakasync_store::admin::AdminBackend;
 use bakasync_store::{AccountRepo, AuditLog};
 
 /// Shared handler state: the account backend plus the live session records.

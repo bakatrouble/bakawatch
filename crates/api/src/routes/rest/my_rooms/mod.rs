@@ -1,5 +1,5 @@
-//! `GET /api/me/rooms`: rooms owned by the logged-in account (`PLAN.md`
-//! §2.2). Owned means the room state's `owner_id` equals the session
+//! `GET /api/me/rooms`: rooms owned by the logged-in account. Owned means
+//! the room state's `owner_id` equals the session
 //! account id with `ownerKind == user`; anonymous-owned rooms are never
 //! listed. Rows are sorted by `createdAt` descending, capped at 200.
 //! Anonymous callers (no session, unknown uid, disabled account) get `401`
@@ -25,7 +25,7 @@ use bakasync_ws::realtime::playlist_thumbnail::item_thumbnail_url;
 
 /// Build the card's current-item projection from live room state: the item
 /// at `current_index`, with the name falling back to the source URL and
-/// the server thumbnail when one was stamped (SYNC-147).
+/// the server thumbnail when one was stamped.
 fn current_item_of(state: &RoomState) -> Option<CurrentItem> {
     let item = state.playlist.get(state.current_index)?;
     let name = if item.name.trim().is_empty() {
@@ -84,7 +84,7 @@ where
     };
     // `list_owned_rooms` already returns only this account's
     // user-owned rooms; the filter re-asserts the contract below. The card
-    // fields (SYNC-167) read the live record — the registry row goes stale
+    // fields read the live record — the registry row goes stale
     // after creation — falling back to it when the live state is gone.
     let mut rows: Vec<MyRoomRow> = Vec::with_capacity(states.len());
     for saved in states

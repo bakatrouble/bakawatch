@@ -1,4 +1,4 @@
-//! HTTP rate-limit layers (PLAN §2.7).
+//! HTTP rate-limit layers.
 //!
 //! [`keyed_limit`] builds a `tower-governor` [`GovernorLayer`] for a
 //! per-minute quota; the four named constructors below pin the documented
@@ -40,7 +40,7 @@ pub const MEDIA_CHECK_BURST: u32 = 10;
 pub const OTLP_IP_PER_MINUTE: u32 = 120;
 /// Burst for the OTLP proxy per-IP limit (one minute of quota).
 pub const OTLP_IP_BURST: u32 = 120;
-/// Sustained rate for playlist preview, per user. PLAN §2.7 gives no number;
+/// Sustained rate for playlist preview, per user. No number is specified;
 /// 30/min is a chosen default, documented here so it can be tuned.
 pub const PLAYLIST_PREVIEW_PER_MINUTE: u32 = 30;
 /// Burst for the playlist-preview limit (one minute of quota).
@@ -133,7 +133,7 @@ where
     }
 }
 
-/// Proxy per-IP limit: 2400/min (10x PLAN §2.7 240/min) (PLAN §2.7).
+/// Proxy per-IP limit: 2400/min (10x the 240/min baseline).
 #[must_use]
 pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
@@ -141,7 +141,7 @@ pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
 }
 
-/// Proxy per-token limit: 1200/min (10x) (PLAN §2.7).
+/// Proxy per-token limit: 1200/min (10x).
 #[must_use]
 pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_TOKEN_PER_MINUTE);
@@ -149,7 +149,7 @@ pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
     keyed_limit_nonzero(PER_MINUTE, BURST, ProxyTokenExtractor)
 }
 
-/// Media-check limit: 10/min per IP (PLAN §2.7).
+/// Media-check limit: 10/min per IP.
 #[must_use]
 pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
@@ -166,7 +166,7 @@ pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
 }
 
-/// Playlist-preview limit: 30/min per user (PLAN §2.7; number chosen here).
+/// Playlist-preview limit: 30/min per user (number chosen here).
 #[must_use]
 pub fn playlist_preview_limit(
     session_cookie_name: &str,

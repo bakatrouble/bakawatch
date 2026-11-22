@@ -1,4 +1,4 @@
-//! OIDC HTTP client (PLAN §1, "OIDC bypasses the proxy").
+//! OIDC HTTP client ("OIDC bypasses the proxy").
 //!
 //! All OIDC traffic (discovery, token exchange, JWKS, userinfo) must use
 //! [`oidc_client`], built with [`reqwest::ClientBuilder::no_proxy`], so it
@@ -16,8 +16,8 @@
 //! `oauth2 5.0.0`, whose `reqwest` dependency is version `0.12`
 //! (oauth2 5.0.0 `Cargo.toml`: `[dependencies.reqwest] version = "0.12"`).
 //! Our media client uses reqwest `0.13`, so adding `openidconnect` later
-//! will carry two reqwest copies (0.12 for OIDC, 0.13 for media). PLAN §1
-//! explicitly accepts this; the OIDC `reqwest::Client` built here is for
+//! will carry two reqwest copies (0.12 for OIDC, 0.13 for media), which is
+//! explicitly accepted; the OIDC `reqwest::Client` built here is for
 //! direct use and for whatever async HTTP client A02 wires up.
 
 /// Build the proxy-bypassing client for OIDC traffic.

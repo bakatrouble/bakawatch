@@ -1,4 +1,4 @@
-//! Same-origin OTLP proxy (SYNC-100).
+//! Same-origin OTLP proxy.
 //!
 //! Browsers cannot reach the collector directly, so the backend forwards
 //! `POST /api/otlp/v1/traces` and `POST /api/otlp/v1/logs` to

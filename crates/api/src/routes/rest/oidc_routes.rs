@@ -1,4 +1,4 @@
-//! OIDC login endpoints (`PLAN.md` §2.2): `GET /api/auth/oidc/login` and
+//! OIDC login endpoints: `GET /api/auth/oidc/login` and
 //! `GET /api/auth/oidc/callback`.
 //!
 //! The login handler runs discovery from `OIDC_ISSUER`, builds an authorize
@@ -27,12 +27,8 @@ use openidconnect::{
 use tower_sessions::Session;
 
 use super::oidc_link;
-use crate::auth::oidc_flow::{
-    FindOrCreateError, FindOrCreateOutcome, OidcConfig, PendingLogin, find_or_create_account,
-    save_pending, take_pending,
-};
-use crate::auth::oidc_identity::OidcStore;
-use crate::auth::oidc_link::{OidcLinkStore, take_link_for};
+use crate::auth::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
+use crate::auth::oidc_link::take_link_for;
 use crate::auth::oidc_provider::{
     NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
 };
@@ -40,6 +36,9 @@ use crate::auth::sessions::login_session;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::auth::AuthUser;
 use crate::routes::rest::schema::oidc_routes::CallbackQuery;
+use bakasync_domain::identities::OidcLinkStore;
+use bakasync_domain::identities::OidcStore;
+use bakasync_domain::identities::{FindOrCreateError, FindOrCreateOutcome, find_or_create_account};
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, IdentityRepo};
 

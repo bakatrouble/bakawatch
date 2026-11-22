@@ -68,9 +68,8 @@ async fn kevy_viewer_bind_and_room_sweep() {
 /// kevy runs both throttle scripts (read + increment-with-TTL).
 #[tokio::test]
 async fn kevy_login_throttle() {
-    use bakasync_api::ratelimit::throttle::{
-        LOGIN_MAX_FAILS_PER_USER, check_login_throttle, login_throttle_keys, record_login_failure,
-    };
+    use bakasync_api::ratelimit::throttle::{check_login_throttle, record_login_failure};
+    use bakasync_store::throttle::{LOGIN_MAX_FAILS_PER_USER, login_throttle_keys};
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -109,8 +108,9 @@ async fn kevy_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
-    use bakasync_api::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore, user_sessions_key};
-    use bakasync_api::routes::rest::admin_store::AdminBackend as _;
+    use bakasync_api::auth::sessions::{SESSION_TTL_DAYS, ValkeySessionStore};
+    use bakasync_store::admin::AdminBackend as _;
+    use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;

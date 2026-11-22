@@ -7,7 +7,7 @@
 //! - `title`: the status reason phrase
 //! - `status`: the numeric status
 //! - `detail`: the handler message, omitted when absent
-//! - `error`: the same stable code (kept for existing clients)
+//! - `error`: the same stable code
 //! - `rooms`: only on the owned-rooms `400` of `DELETE /api/account`
 //!
 //! One [`ProblemBody`] covers every error response: `rooms` is present only

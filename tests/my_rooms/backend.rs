@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex};
 
 use crate::support::kevy_store::KevyStore;
 
-use bakasync_api::auth::accounts::{
+use bakasync_domain::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
 };
-use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync_store::admin::AdminBackend;
 
 /// In-memory [`AdminBackend`] for tests: accounts delegate to
@@ -154,7 +154,7 @@ impl bakasync_store::AccountRepo for FakeMyRoomsBackend {
     }
 
     async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync_api::auth::accounts::find_account_by_name(self, username).await
+        bakasync_domain::accounts::find_account_by_name(self, username).await
     }
 
     async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {

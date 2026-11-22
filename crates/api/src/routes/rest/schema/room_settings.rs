@@ -9,7 +9,7 @@ use bakasync_domain::state::Role;
 /// Absent reads as `None` (leave unchanged); present-null reads as
 /// `Some(None)` (clear); any other value decodes as `Some(Some(_))`. A
 /// wrongly typed present value is a decode error, so the handler answers
-/// `invalid_payload` exactly like the old WS field reads did. This is the
+/// `invalid_payload`, matching the other field reads. This is the
 /// standard serde `Option<Option<T>>` pattern behind
 /// `#[serde(default, deserialize_with = "opt_opt")]`.
 #[allow(clippy::option_option)] // serde three-state field (absent/null/value); the standard Option<Option<T>> pattern.

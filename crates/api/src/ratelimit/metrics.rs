@@ -1,4 +1,4 @@
-//! Rate-limit rejection counters feeding `/api/health` (N04, PLAN §2.2).
+//! Rate-limit rejection counters feeding `/api/health` (N04).
 //!
 //! `tower-governor` exposes no counters, so each limited route carries an
 //! axum middleware ([`count_rejections`]) placed **outer** to its governor
