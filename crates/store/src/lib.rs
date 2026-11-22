@@ -47,6 +47,7 @@ pub mod leases;
 pub mod password;
 pub mod repos;
 pub mod room_state;
+pub mod seams;
 pub mod sql;
 pub mod store;
 // Test-only behind `test-helpers`: integration tests connect

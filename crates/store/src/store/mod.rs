@@ -26,6 +26,8 @@ use crate::sql::{SqlStore, SqlStoreError};
 use crate::throttle::{ThrottleSnapshot, ThrottleStore};
 use crate::valkey;
 
+mod rooms;
+
 /// The storage handle: one repo struct per repository. Both backends are
 /// required, so the constructor fails when either is unreachable.
 #[derive(Clone, Debug)]
@@ -63,7 +65,10 @@ impl Store {
                 cache: cache.clone(),
             },
             identities: Identities { sql: sql.clone() },
-            rooms: Rooms { sql: sql.clone() },
+            rooms: Rooms {
+                sql: sql.clone(),
+                cache: cache.clone(),
+            },
             audit: Audit { sql: sql.clone() },
             admin: Admin { sql },
             throttles: Throttles { cache },
@@ -84,10 +89,12 @@ pub struct Identities {
     sql: SqlStore,
 }
 
-/// Room registry and live room record repo, durable in SQL.
+/// Room registry and the live room record. The registry is durable in SQL;
+/// the live record and its key sweeps are in Valkey.
 #[derive(Clone, Debug)]
 pub struct Rooms {
     sql: SqlStore,
+    cache: valkey::Store,
 }
 
 /// Audit log repo, durable in SQL.

@@ -91,6 +91,15 @@ impl From<crate::valkey::StoreError> for SqlStoreError {
     }
 }
 
+impl From<crate::room_state::RoomStoreError> for SqlStoreError {
+    fn from(err: crate::room_state::RoomStoreError) -> Self {
+        match err {
+            crate::room_state::RoomStoreError::Store(err) => Self::Valkey(err),
+            crate::room_state::RoomStoreError::Json(err) => Self::Json(err),
+        }
+    }
+}
+
 impl From<serde_json::Error> for SqlStoreError {
     fn from(err: serde_json::Error) -> Self {
         Self::Json(err)
