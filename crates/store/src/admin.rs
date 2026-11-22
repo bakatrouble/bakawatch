@@ -17,7 +17,7 @@ use bakasync_domain::identities::OidcStore;
 use bakasync_domain::state::{OwnerKind, RoomState};
 
 use crate::cli_admin::AdminStore;
-use crate::sql::{SqlStore, SqlStoreError};
+use crate::sql::SqlStore;
 use crate::valkey::{Store, keys};
 use crate::{AccountRepo, RoomRegistry};
 
@@ -307,15 +307,11 @@ impl AdminBackend for SqlStore {
     }
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        AdminBackend::live_session_ids(self.valkey()?, uid)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(AdminBackend::live_session_ids(self.valkey()?, uid).await?)
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        AdminBackend::forget_session(self.valkey()?, uid, sid)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(AdminBackend::forget_session(self.valkey()?, uid, sid).await?)
     }
 
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
@@ -325,9 +321,7 @@ impl AdminBackend for SqlStore {
     async fn list_room_states(&self) -> Result<Vec<RoomState>, Self::Error> {
         // Room state is canonical in Valkey (the socket loop mutates it
         // live); the SQL registry only indexes registrations.
-        AdminBackend::list_room_states(self.valkey()?)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(AdminBackend::list_room_states(self.valkey()?).await?)
     }
 
     async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {

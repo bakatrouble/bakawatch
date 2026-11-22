@@ -301,20 +301,14 @@ impl PasswordStore for SqlStore {
     }
 
     async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        PasswordStore::track_session(self.valkey()?, uid, sid)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(PasswordStore::track_session(self.valkey()?, uid, sid).await?)
     }
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        PasswordStore::live_session_ids(self.valkey()?, uid)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(PasswordStore::live_session_ids(self.valkey()?, uid).await?)
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        PasswordStore::forget_session(self.valkey()?, uid, sid)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(PasswordStore::forget_session(self.valkey()?, uid, sid).await?)
     }
 }

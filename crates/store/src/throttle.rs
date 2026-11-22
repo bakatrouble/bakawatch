@@ -110,21 +110,15 @@ impl ThrottleStore for SqlStore {
     type Error = SqlStoreError;
 
     async fn fail_count(&self, key: &str) -> Result<u64, Self::Error> {
-        ThrottleStore::fail_count(self.valkey()?, key)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(ThrottleStore::fail_count(self.valkey()?, key).await?)
     }
 
     async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, Self::Error> {
-        ThrottleStore::fail_ttl(self.valkey()?, key)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(ThrottleStore::fail_ttl(self.valkey()?, key).await?)
     }
 
     async fn record_fail(&self, key: &str, ttl_secs: u64) -> Result<u64, Self::Error> {
-        ThrottleStore::record_fail(self.valkey()?, key, ttl_secs)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(ThrottleStore::record_fail(self.valkey()?, key, ttl_secs).await?)
     }
 
     async fn check_both(
@@ -132,9 +126,7 @@ impl ThrottleStore for SqlStore {
         ip_key: &str,
         user_key: &str,
     ) -> Result<ThrottleSnapshot, Self::Error> {
-        ThrottleStore::check_both(self.valkey()?, ip_key, user_key)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(ThrottleStore::check_both(self.valkey()?, ip_key, user_key).await?)
     }
 
     async fn record_both(
@@ -143,8 +135,6 @@ impl ThrottleStore for SqlStore {
         user_key: &str,
         ttl_secs: u64,
     ) -> Result<(u64, u64), Self::Error> {
-        ThrottleStore::record_both(self.valkey()?, ip_key, user_key, ttl_secs)
-            .await
-            .map_err(SqlStoreError::from)
+        Ok(ThrottleStore::record_both(self.valkey()?, ip_key, user_key, ttl_secs).await?)
     }
 }
