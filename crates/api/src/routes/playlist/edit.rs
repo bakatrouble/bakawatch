@@ -13,15 +13,16 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::super::playlist_store::PlaylistStore;
-use super::{
-    PlaylistState, RestError, ctx, decode_body, error_response, finish_resolve, load_and_authorize,
-    playlist_response, save_and_fanout,
-};
+use super::{PlaylistState, ctx, decode_body, error_response, playlist_response};
+use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{MoveRequest, PlaylistAuthBody, RenameRequest};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_realtime::playlist_cmd::{remove, rename, reorder, retry_reset};
+use bakasync_realtime::playlist_rest::{
+    PlaylistRestError, PlaylistStore, finish_resolve, load_and_authorize, save_and_fanout,
+};
+use bakasync_ws::WsState;
 
 /// Rename a playlist item by id (blank names rejected).
 /// @route PATCH /api/rooms/{id}/playlist/items/{itemId}
@@ -52,8 +53,7 @@ where
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -70,11 +70,11 @@ where
         &req.name,
         &ctx(&access, now, &state.serve),
     ) {
-        return error_response(RestError::from(&error));
+        return error_response(PlaylistRestError::from(&error));
     }
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -114,8 +114,7 @@ where
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -127,11 +126,11 @@ where
     };
     let now = now_ms();
     if let Err(error) = remove(&mut saved, &item_id, &ctx(&access, now, &state.serve)) {
-        return error_response(RestError::from(&error));
+        return error_response(PlaylistRestError::from(&error));
     }
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -171,8 +170,7 @@ where
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -184,7 +182,7 @@ where
     };
     let now = now_ms();
     if let Err(error) = retry_reset(&mut saved, &item_id, &ctx(&access, now, &state.serve)) {
-        return error_response(RestError::from(&error));
+        return error_response(PlaylistRestError::from(&error));
     }
     let (url, name) = saved
         .playlist
@@ -193,7 +191,7 @@ where
         .map_or_default(|item| (item.source_url.clone(), Some(item.name.clone())));
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -203,8 +201,8 @@ where
     }
     if let Err(error) = finish_resolve(
         &state.rooms,
-        state.ws.as_ref(),
-        &state.serve,
+        state.ws.as_ref().map(WsState::hub),
+        &crate::ws_config::ws_config_from_serve(&state.serve),
         &mut saved,
         access.caller.user_id(),
         &item_id,
@@ -247,8 +245,7 @@ where
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -259,18 +256,18 @@ where
         Err(error) => return error_response(error),
     };
     let Some(from) = saved.playlist.iter().position(|item| item.id == item_id) else {
-        return error_response(RestError::ItemNotFound);
+        return error_response(PlaylistRestError::ItemNotFound);
     };
     let Ok(to) = usize::try_from(req.to_index) else {
-        return error_response(RestError::InvalidPayload);
+        return error_response(PlaylistRestError::InvalidPayload);
     };
     let now = now_ms();
     if let Err(error) = reorder(&mut saved, from, to, &ctx(&access, now, &state.serve)) {
-        return error_response(RestError::from(&error));
+        return error_response(PlaylistRestError::from(&error));
     }
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )

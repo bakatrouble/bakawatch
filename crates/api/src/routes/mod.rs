@@ -21,7 +21,6 @@ pub mod origin_guard;
 pub mod otlp;
 pub mod playlist;
 pub mod playlist_access;
-pub mod playlist_store;
 pub mod proxy;
 pub mod rooms;
 pub mod thumbnails;

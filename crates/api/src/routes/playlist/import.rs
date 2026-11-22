@@ -13,16 +13,18 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::super::playlist_store::PlaylistStore;
-use super::{
-    PlaylistState, RestError, ctx, decode_body, error_response, load_and_authorize, save_and_fanout,
-};
+use super::{PlaylistState, ctx, decode_body, error_response};
+use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{ImportRequest, ImportResponse};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
 use bakasync_realtime::playlist_import::{authorize_import, import_entries};
 use bakasync_realtime::playlist_live::allowlist;
+use bakasync_realtime::playlist_rest::{
+    PlaylistRestError, PlaylistStore, load_and_authorize, save_and_fanout,
+};
+use bakasync_ws::WsState;
 
 /// Import preview entries into the playlist.
 ///
@@ -65,12 +67,11 @@ where
             "entryIds": req.entry_ids,
         }))
     else {
-        return error_response(RestError::InvalidPayload);
+        return error_response(PlaylistRestError::InvalidPayload);
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -82,11 +83,11 @@ where
     };
     let record = match state.rooms.load_preview(&preview_id).await {
         Ok(Some(record)) => record,
-        Ok(None) => return error_response(RestError::PreviewNotFound),
-        Err(_) => return error_response(RestError::Internal),
+        Ok(None) => return error_response(PlaylistRestError::PreviewNotFound),
+        Err(_) => return error_response(PlaylistRestError::Internal),
     };
     if authorize_import(&record, &room_id, access.caller.user_id()).is_err() {
-        return error_response(RestError::Unauthorized(
+        return error_response(PlaylistRestError::Unauthorized(
             "preview belongs to another room or caller",
         ));
     }
@@ -101,7 +102,7 @@ where
     );
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )

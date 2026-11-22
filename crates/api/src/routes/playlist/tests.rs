@@ -1,12 +1,14 @@
 use super::*;
 use crate::schema::playlist::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
+use bakasync_realtime::playlist_cmd::PlaylistCmdError;
+use bakasync_realtime::playlist_rest::{AuthDeny, PlaylistRestError};
 
 #[test]
 fn reducer_errors_map_to_ws_nack_codes() {
     use axum::body::to_bytes;
 
     fn code(error: &PlaylistCmdError) -> (u16, &'static str) {
-        let response = error_response(RestError::from(error));
+        let response = error_response(PlaylistRestError::from(error));
         let status = response.status().as_u16();
         let body = tokio::runtime::Builder::new_current_thread()
             .build()
@@ -60,8 +62,8 @@ fn reducer_errors_map_to_ws_nack_codes() {
 
 #[test]
 fn malformed_bodies_decode_to_invalid_payload() {
-    fn is_invalid<T>(result: &Result<T, RestError>) -> bool {
-        matches!(result, Err(RestError::InvalidPayload))
+    fn is_invalid<T>(result: &Result<T, PlaylistRestError>) -> bool {
+        matches!(result, Err(PlaylistRestError::InvalidPayload))
     }
 
     assert!(is_invalid::<AddUrlRequest>(&decode_body(Some(Json(
@@ -84,7 +86,7 @@ fn malformed_bodies_decode_to_invalid_payload() {
 fn denials_render_403_unauthorized_problems() {
     use axum::body::to_bytes;
 
-    let response = error_response(RestError::from(AuthDeny::Unauthorized("nope")));
+    let response = error_response(PlaylistRestError::from(AuthDeny::Unauthorized("nope")));
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert_eq!(
         response.headers()["content-type"],

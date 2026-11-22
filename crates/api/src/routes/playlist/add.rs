@@ -14,11 +14,8 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::super::playlist_store::PlaylistStore;
-use super::{
-    PlaylistState, RestError, ctx, decode_body, error_response, finish_resolve, load_and_authorize,
-    save_and_fanout,
-};
+use super::{PlaylistState, ctx, decode_body, error_response};
+use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{AddLocalRequest, AddUrlRequest};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
@@ -26,6 +23,10 @@ use bakasync_media::proxy::SystemDns;
 use bakasync_realtime::playlist_cmd::add_resolving;
 use bakasync_realtime::playlist_live::allowlist;
 use bakasync_realtime::playlist_local::{AddLocalParams, add_local, parse_add_local};
+use bakasync_realtime::playlist_rest::{
+    PlaylistRestError, PlaylistStore, finish_resolve, load_and_authorize, save_and_fanout,
+};
+use bakasync_ws::WsState;
 
 /// Queue a remote URL.
 ///
@@ -60,8 +61,7 @@ where
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -83,11 +83,11 @@ where
         &allowlist(&crate::ws_config::ws_config_from_serve(&state.serve)),
     ) {
         Ok(id) => id,
-        Err(error) => return error_response(RestError::from(&error)),
+        Err(error) => return error_response(PlaylistRestError::from(&error)),
     };
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -97,8 +97,8 @@ where
     }
     if let Err(error) = finish_resolve(
         &state.rooms,
-        state.ws.as_ref(),
-        &state.serve,
+        state.ws.as_ref().map(WsState::hub),
+        &crate::ws_config::ws_config_from_serve(&state.serve),
         &mut saved,
         access.caller.user_id(),
         &item_id,
@@ -115,7 +115,7 @@ where
             Json(serde_json::to_value(item).unwrap_or(Value::Null)),
         )
             .into_response(),
-        None => error_response(RestError::Internal),
+        None => error_response(PlaylistRestError::Internal),
     }
 }
 
@@ -151,8 +151,7 @@ where
     };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
-        &state.accounts,
-        &session,
+        session_actor(&state.accounts, &session),
         &room_id,
         req.identity.user_id.as_deref(),
         req.identity.user_secret.as_deref(),
@@ -171,7 +170,7 @@ where
     };
     let parsed = match parse_add_local(&params) {
         Ok(parsed) => parsed,
-        Err(error) => return error_response(RestError::from(&error)),
+        Err(error) => return error_response(PlaylistRestError::from(&error)),
     };
     let now = now_ms();
     let item_id = match add_local(
@@ -181,11 +180,11 @@ where
         &ctx(&access, now, &state.serve),
     ) {
         Ok(id) => id,
-        Err(error) => return error_response(RestError::from(&error)),
+        Err(error) => return error_response(PlaylistRestError::from(&error)),
     };
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        state.ws.as_ref(),
+        state.ws.as_ref().map(WsState::hub),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -199,6 +198,6 @@ where
             Json(serde_json::to_value(item).unwrap_or(Value::Null)),
         )
             .into_response(),
-        None => error_response(RestError::Internal),
+        None => error_response(PlaylistRestError::Internal),
     }
 }

@@ -23,23 +23,15 @@ use axum::{
     routing::{patch, post},
 };
 use serde_json::Value;
-use tower_sessions::Session;
 
-use super::playlist_access::{
-    AuthDeny, PlaylistAccess, PlaylistAuthStore, authorize_playlist_mutation,
-};
-use super::playlist_store::PlaylistStore;
 use crate::routes::http_problem::problem_response;
 use crate::schema::playlist::PlaylistStateResponse;
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::state::{RoomState, now_ms};
-use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync_realtime::playlist_cmd::{
-    PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved,
-};
+use bakasync_domain::state::RoomState;
+use bakasync_realtime::playlist_cmd::PlaylistCtx;
+use bakasync_realtime::playlist_rest::{PlaylistAccess, PlaylistRestError, PlaylistStore};
 use bakasync_store::valkey::Store;
-use bakasync_wire::fanout::FanoutEvent;
 use bakasync_ws::WsState;
 
 /// Shared handler state: the room backend, the account backend, the serve
@@ -86,98 +78,41 @@ fn err(status: StatusCode, code: &str, detail: Option<&str>) -> Response {
 /// Failure of one playlist mutation: the small error value handlers render
 /// as an RFC 9457 problem (a `Result<_, Response>` would trip
 /// `result_large_err`: `Response` is ≥128 bytes).
-#[derive(Debug)]
-enum RestError {
-    InvalidPayload,
-    RoomNotFound,
-    ItemNotFound,
-    PreviewNotFound,
-    PlaylistLimit,
-    Ssrf(String),
-    Unauthorized(&'static str),
-    Internal,
-}
-
-impl From<&PlaylistCmdError> for RestError {
-    fn from(error: &PlaylistCmdError) -> Self {
-        match error {
-            PlaylistCmdError::Limit => Self::PlaylistLimit,
-            PlaylistCmdError::Ssrf(reason) => Self::Ssrf(reason.clone()),
-            PlaylistCmdError::NotFound => Self::ItemNotFound,
-            PlaylistCmdError::Unauthorized => {
-                Self::Unauthorized("owner or moderator role required for playlist mutations")
-            }
-            PlaylistCmdError::OutOfRange | PlaylistCmdError::BadPayload => Self::InvalidPayload,
-            PlaylistCmdError::SelectLocked => {
-                Self::Unauthorized("row clicks never switch the playing item")
-            }
-        }
-    }
-}
-
-impl From<AuthDeny> for RestError {
-    fn from(deny: AuthDeny) -> Self {
-        match deny {
-            AuthDeny::Internal => Self::Internal,
-            AuthDeny::Unauthorized(detail) => Self::Unauthorized(detail),
-        }
-    }
-}
-
-/// Render a failure as the problem the WS path nacked with: same codes
-/// (`invalid_payload`, `playlist_limit`, `ssrf_blocked`, `item_not_found`,
-/// `preview_not_found`, `unauthorized`), carried as RFC 9457 problems.
-fn error_response(error: RestError) -> Response {
+fn error_response(error: PlaylistRestError) -> Response {
     match error {
-        RestError::InvalidPayload => err(StatusCode::BAD_REQUEST, "invalid_payload", None),
-        RestError::RoomNotFound => err(StatusCode::NOT_FOUND, "room_not_found", None),
-        RestError::ItemNotFound => err(StatusCode::NOT_FOUND, "item_not_found", None),
-        RestError::PreviewNotFound => err(StatusCode::NOT_FOUND, "preview_not_found", None),
-        RestError::PlaylistLimit => err(
+        PlaylistRestError::InvalidPayload => err(StatusCode::BAD_REQUEST, "invalid_payload", None),
+        PlaylistRestError::RoomNotFound => err(StatusCode::NOT_FOUND, "room_not_found", None),
+        PlaylistRestError::ItemNotFound => err(StatusCode::NOT_FOUND, "item_not_found", None),
+        PlaylistRestError::PreviewNotFound => err(StatusCode::NOT_FOUND, "preview_not_found", None),
+        PlaylistRestError::PlaylistLimit => err(
             StatusCode::CONFLICT,
             "playlist_limit",
             Some("the room playlist is full"),
         ),
-        RestError::Ssrf(reason) => err(StatusCode::BAD_REQUEST, "ssrf_blocked", Some(&reason)),
-        RestError::Unauthorized(detail) => err(StatusCode::FORBIDDEN, "unauthorized", Some(detail)),
-        RestError::Internal => err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None),
+        PlaylistRestError::Ssrf(reason) => {
+            err(StatusCode::BAD_REQUEST, "ssrf_blocked", Some(&reason))
+        }
+        PlaylistRestError::Unauthorized(detail) => {
+            err(StatusCode::FORBIDDEN, "unauthorized", Some(detail))
+        }
+        PlaylistRestError::Internal => {
+            err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None)
+        }
     }
 }
 
 /// Decode a JSON body through a DTO: shape violations are `invalid_payload`,
 /// exactly like the WS struct decode was.
-fn decode_body<T>(body: Option<Json<Value>>) -> Result<T, RestError>
+fn decode_body<T>(body: Option<Json<Value>>) -> Result<T, PlaylistRestError>
 where
     T: serde::de::DeserializeOwned,
 {
     match body {
-        Some(Json(value)) => serde_json::from_value(value).map_err(|_| RestError::InvalidPayload),
-        None => Err(RestError::InvalidPayload),
+        Some(Json(value)) => {
+            serde_json::from_value(value).map_err(|_| PlaylistRestError::InvalidPayload)
+        }
+        None => Err(PlaylistRestError::InvalidPayload),
     }
-}
-
-/// Load the room (404/500) and authorize the mutation (403/500). Returns the
-/// working state plus the resolved caller.
-async fn load_and_authorize<R, A>(
-    rooms: &R,
-    accounts: &A,
-    session: &Session,
-    room_id: &str,
-    user_id: Option<&str>,
-    user_secret: Option<&str>,
-) -> Result<(RoomState, PlaylistAccess), RestError>
-where
-    R: PlaylistAuthStore,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
-    let state = rooms
-        .load_state(room_id)
-        .await
-        .map_err(|_| RestError::Internal)?
-        .ok_or(RestError::RoomNotFound)?;
-    let access =
-        authorize_playlist_mutation(rooms, accounts, session, &state, user_id, user_secret).await?;
-    Ok((state, access))
 }
 
 /// Mutation context for the reducers: actor, clock, configured limits.
@@ -190,80 +125,12 @@ fn ctx<'a>(access: &'a PlaylistAccess, now: i64, serve: &'a ServeConfig) -> Play
     }
 }
 
-/// Persist `state` (500 on failure) and fan out its `room:snapshot` to the
-/// room's sockets — the same fan-out the WS path emits.
-async fn save_and_fanout<R>(
-    rooms: &R,
-    ws: Option<&WsState>,
-    youtube_iframe_default: bool,
-    state: &RoomState,
-) -> Result<(), RestError>
-where
-    R: PlaylistStore,
-{
-    rooms
-        .save_state(state)
-        .await
-        .map_err(|_| RestError::Internal)?;
-    if let Some(ws) = ws {
-        ws.fanout().publish(FanoutEvent::room(
-            &state.room_id,
-            build_snapshot_value(state, youtube_iframe_default),
-        ));
-    }
-    Ok(())
-}
-
 /// Project the playlist slice of a saved state for success bodies.
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
         room_id: state.room_id.clone(),
         state: bakasync_ws::schema::s2c::RoomStateView::of(state),
     }
-}
-
-/// Run the resolver follow-up for an add/retry item the sync op left
-/// `resolving`: resolve, apply the outcome to `state`, persist, and fan out.
-/// A backend without a resolver (tests) leaves the item `resolving`. A retry
-/// on an item with no source URL (local files) skips the run: the item stays
-/// `resolving` until the provider publishes `local-media:ready`.
-#[allow(clippy::too_many_arguments)]
-async fn finish_resolve<R>(
-    rooms: &R,
-    ws: Option<&WsState>,
-    serve: &ServeConfig,
-    state: &mut RoomState,
-    actor_id: &str,
-    item_id: &str,
-    url: &str,
-    name: Option<&str>,
-) -> Result<(), RestError>
-where
-    R: PlaylistStore,
-{
-    if url.trim().is_empty() {
-        return Ok(());
-    }
-    let outcome = rooms.resolve_media(serve, url, name).await;
-    let Some(resolved) = outcome else {
-        return Ok(());
-    };
-    let now = now_ms();
-    let ctx = PlaylistCtx {
-        actor_id: Some(actor_id),
-        now_ms: now,
-        playlist_limit: serve.room_playlist_limit,
-        action_log_limit: serve.room_action_log_limit,
-    };
-    match resolved {
-        Ok(media) => {
-            apply_resolved(state, item_id, &media, &ctx).map_err(|_| RestError::Internal)?;
-        }
-        Err(message) => {
-            apply_resolve_error(state, item_id, &message, &ctx).map_err(|_| RestError::Internal)?;
-        }
-    }
-    save_and_fanout(rooms, ws, serve.youtube_iframe_default, state).await
 }
 
 mod add;

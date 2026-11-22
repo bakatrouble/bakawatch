@@ -49,6 +49,7 @@ pub mod room_settings;
 
 pub mod playlist_preview;
 pub mod playlist_reclaim;
+pub mod playlist_rest;
 pub mod playlist_thumbnail;
 pub mod presence;
 pub mod slugs;
