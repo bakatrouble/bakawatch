@@ -18,7 +18,7 @@
 //!   [`ratelimit::RoomUser`] key. The generic governor/HTTP machinery lives
 //!   in `bakasync-api`; the router's bucket behaviour is unchanged.
 //! * The per-inbound-message span helper lives in `bakasync-telemetry`
-//!   ([`bakasync_telemetry::ws_message_span`]), with its only callers the
+//!   ([`bakasync_telemetry::ws_span::ws_message_span`]), with its only callers the
 //!   socket transport. Session → caller resolution lives in
 //!   `bakasync-auth` (`bakasync_auth::caller`); account-password hashing
 //!   lives in `bakasync_auth::local`.

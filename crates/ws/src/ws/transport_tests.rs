@@ -67,7 +67,7 @@ fn span_fields(f: impl FnOnce()) -> Vec<(String, String)> {
 fn ws_message_span_carries_type_room_and_outcome() {
     let slug = "breathlessly-affable-adjutant";
     let seen = span_fields(|| {
-        let span = bakasync_telemetry::ws_message_span("room:join", Some(slug));
+        let span = bakasync_telemetry::ws_span::ws_message_span("room:join", Some(slug));
         span.record("ws_outcome", "ok");
     });
     assert!(
@@ -85,7 +85,7 @@ fn ws_message_span_carries_type_room_and_outcome() {
     );
     // Unknown room leaves the field empty instead of hashing anything.
     let seen = span_fields(|| {
-        let span = bakasync_telemetry::ws_message_span("room:join", None);
+        let span = bakasync_telemetry::ws_span::ws_message_span("room:join", None);
         span.record("ws_outcome", "ok");
     });
     assert!(

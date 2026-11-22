@@ -244,8 +244,8 @@ impl ServeConfig {
     /// headers, service name, and log directive. The log-directive parse
     /// with its `info` fallback lives in the telemetry crate.
     #[must_use]
-    pub fn telemetry_config(&self) -> bakasync_telemetry::TelemetryConfig {
-        bakasync_telemetry::TelemetryConfig {
+    pub fn telemetry_config(&self) -> bakasync_telemetry::init::TelemetryConfig {
+        bakasync_telemetry::init::TelemetryConfig {
             endpoint: self.otlp_endpoint(),
             headers: self.otlp_headers(),
             service_name: self.otel_service_name.clone(),
