@@ -48,6 +48,7 @@ pub mod password;
 pub mod repos;
 pub mod room_state;
 pub mod sql;
+pub mod store;
 // Test-only behind `test-helpers`: integration tests connect
 // through these helpers, and so do some crates' unit tests (via their own
 // dev-dependencies). Never enabled by `[dependencies]`, so release builds
@@ -65,5 +66,6 @@ pub use repos::identities::IdentityRepo;
 pub use repos::rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
 pub use repos::{accounts, audit, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
+pub use store::Store;
 pub use throttle::{ThrottleSnapshot, ThrottleStore};
 pub use valkey::scripts::RENAME_ROOM_SCRIPT;
