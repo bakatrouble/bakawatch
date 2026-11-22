@@ -14,7 +14,7 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistState, ctx, decode_body, error_response};
+use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{AddLocalRequest, AddUrlRequest};
 use bakasync_domain::accounts::AccountRepo;
@@ -24,7 +24,7 @@ use bakasync_realtime::playlist_cmd::add_resolving;
 use bakasync_realtime::playlist_live::allowlist;
 use bakasync_realtime::playlist_local::{AddLocalParams, add_local, parse_add_local};
 use bakasync_realtime::playlist_rest::{
-    PlaylistRestError, PlaylistStore, finish_resolve, load_and_authorize, save_and_fanout,
+    FollowUp, PlaylistRestError, PlaylistStore, RestIdentity, RestMutation, mutate,
 };
 use bakasync_ws::WsState;
 
@@ -59,63 +59,51 @@ where
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let (mut saved, access) = match load_and_authorize(
-        &state.rooms,
-        session_actor(&state.accounts, &session),
-        &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(error) => return error_response(error),
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
     };
     let url = req.url.clone();
     let name = req.name.clone();
-    let now = now_ms();
-    let item_id = match add_resolving(
-        &mut saved,
-        &url,
-        name.as_deref(),
-        &ctx(&access, now, &state.serve),
-        &SystemDns,
-        &allowlist(&crate::ws_config::ws_config_from_serve(&state.serve)),
-    ) {
-        Ok(id) => id,
-        Err(error) => return error_response(PlaylistRestError::from(&error)),
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
     };
-    if let Err(error) = save_and_fanout(
+    let allow = allowlist(&engine);
+    let result = mutate(
         &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
+        mutation,
+        &room_id,
+        identity,
+        now_ms(),
+        |room, ctx, _| {
+            let item_id = add_resolving(room, &url, name.as_deref(), ctx, &SystemDns, &allow)?;
+            let follow = FollowUp {
+                item_id: item_id.clone(),
+                url: url.clone(),
+                name: name.clone(),
+            };
+            Ok((item_id, Some(follow)))
+        },
     )
-    .await
-    {
-        return error_response(error);
-    }
-    if let Err(error) = finish_resolve(
-        &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        &crate::ws_config::ws_config_from_serve(&state.serve),
-        &mut saved,
-        access.caller.user_id(),
-        &item_id,
-        &url,
-        name.as_deref(),
-    )
-    .await
-    {
-        return error_response(error);
-    }
-    match saved.playlist.iter().find(|item| item.id == item_id) {
-        Some(item) => (
-            StatusCode::CREATED,
-            Json(serde_json::to_value(item).unwrap_or(Value::Null)),
-        )
-            .into_response(),
-        None => error_response(PlaylistRestError::Internal),
+    .await;
+    match result {
+        Ok(done) => match done
+            .state
+            .playlist
+            .iter()
+            .find(|item| item.id == done.value)
+        {
+            Some(item) => (
+                StatusCode::CREATED,
+                Json(serde_json::to_value(item).unwrap_or(Value::Null)),
+            )
+                .into_response(),
+            None => error_response(PlaylistRestError::Internal),
+        },
+        Err(error) => error_response(error),
     }
 }
 
@@ -149,18 +137,6 @@ where
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let (mut saved, access) = match load_and_authorize(
-        &state.rooms,
-        session_actor(&state.accounts, &session),
-        &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(error) => return error_response(error),
-    };
     let params = AddLocalParams {
         local_media_id: req.local_media_id.clone(),
         name: req.name.clone(),
@@ -168,36 +144,43 @@ where
         size_bytes: req.size_bytes,
         duration_seconds: req.duration_seconds,
     };
-    let parsed = match parse_add_local(&params) {
-        Ok(parsed) => parsed,
-        Err(error) => return error_response(PlaylistRestError::from(&error)),
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
     };
-    let now = now_ms();
-    let item_id = match add_local(
-        &mut saved,
-        &parsed,
-        access.caller.user_id(),
-        &ctx(&access, now, &state.serve),
-    ) {
-        Ok(id) => id,
-        Err(error) => return error_response(PlaylistRestError::from(&error)),
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
     };
-    if let Err(error) = save_and_fanout(
+    let result = mutate(
         &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
+        mutation,
+        &room_id,
+        identity,
+        now_ms(),
+        |room, ctx, actor| {
+            let parsed = parse_add_local(&params)?;
+            let item_id = add_local(room, &parsed, actor, ctx)?;
+            Ok((item_id, None))
+        },
     )
-    .await
-    {
-        return error_response(error);
-    }
-    match saved.playlist.iter().find(|item| item.id == item_id) {
-        Some(item) => (
-            StatusCode::CREATED,
-            Json(serde_json::to_value(item).unwrap_or(Value::Null)),
-        )
-            .into_response(),
-        None => error_response(PlaylistRestError::Internal),
+    .await;
+    match result {
+        Ok(done) => match done
+            .state
+            .playlist
+            .iter()
+            .find(|item| item.id == done.value)
+        {
+            Some(item) => (
+                StatusCode::CREATED,
+                Json(serde_json::to_value(item).unwrap_or(Value::Null)),
+            )
+                .into_response(),
+            None => error_response(PlaylistRestError::Internal),
+        },
+        Err(error) => error_response(error),
     }
 }

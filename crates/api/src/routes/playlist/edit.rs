@@ -13,14 +13,14 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistState, ctx, decode_body, error_response, playlist_response};
+use super::{PlaylistState, decode_body, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{MoveRequest, PlaylistAuthBody, RenameRequest};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
-use bakasync_realtime::playlist_cmd::{remove, rename, reorder, retry_reset};
+use bakasync_realtime::playlist_cmd::{PlaylistCmdError, remove, rename, reorder, retry_reset};
 use bakasync_realtime::playlist_rest::{
-    PlaylistRestError, PlaylistStore, finish_resolve, load_and_authorize, save_and_fanout,
+    FollowUp, PlaylistStore, RestIdentity, RestMutation, mutate,
 };
 use bakasync_ws::WsState;
 
@@ -51,38 +51,29 @@ where
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let (mut saved, access) = match load_and_authorize(
-        &state.rooms,
-        session_actor(&state.accounts, &session),
-        &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(error) => return error_response(error),
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
     };
-    let now = now_ms();
-    if let Err(error) = rename(
-        &mut saved,
-        &item_id,
-        &req.name,
-        &ctx(&access, now, &state.serve),
-    ) {
-        return error_response(PlaylistRestError::from(&error));
-    }
-    if let Err(error) = save_and_fanout(
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
+    };
+    let result = mutate(
         &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
+        mutation,
+        &room_id,
+        identity,
+        now_ms(),
+        |room, ctx, _| rename(room, &item_id, &req.name, ctx).map(|()| ((), None)),
     )
-    .await
-    {
-        return error_response(error);
+    .await;
+    match result {
+        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Err(error) => error_response(error),
     }
-    (StatusCode::OK, Json(playlist_response(&saved))).into_response()
 }
 
 /// Remove a playlist item by id, keeping `currentIndex` valid.
@@ -112,33 +103,29 @@ where
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let (mut saved, access) = match load_and_authorize(
-        &state.rooms,
-        session_actor(&state.accounts, &session),
-        &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(error) => return error_response(error),
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
     };
-    let now = now_ms();
-    if let Err(error) = remove(&mut saved, &item_id, &ctx(&access, now, &state.serve)) {
-        return error_response(PlaylistRestError::from(&error));
-    }
-    if let Err(error) = save_and_fanout(
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
+    };
+    let result = mutate(
         &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
+        mutation,
+        &room_id,
+        identity,
+        now_ms(),
+        |room, ctx, _| remove(room, &item_id, ctx).map(|()| ((), None)),
     )
-    .await
-    {
-        return error_response(error);
+    .await;
+    match result {
+        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Err(error) => error_response(error),
     }
-    (StatusCode::OK, Json(playlist_response(&saved))).into_response()
 }
 
 /// Reset an item to `resolving` so the resolver runs again.
@@ -168,52 +155,43 @@ where
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let (mut saved, access) = match load_and_authorize(
-        &state.rooms,
-        session_actor(&state.accounts, &session),
-        &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(error) => return error_response(error),
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
     };
-    let now = now_ms();
-    if let Err(error) = retry_reset(&mut saved, &item_id, &ctx(&access, now, &state.serve)) {
-        return error_response(PlaylistRestError::from(&error));
-    }
-    let (url, name) = saved
-        .playlist
-        .iter()
-        .find(|item| item.id == item_id)
-        .map_or_default(|item| (item.source_url.clone(), Some(item.name.clone())));
-    if let Err(error) = save_and_fanout(
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
+    };
+    let result = mutate(
         &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
+        mutation,
+        &room_id,
+        identity,
+        now_ms(),
+        |room, ctx, _| {
+            retry_reset(room, &item_id, ctx)?;
+            let (url, name) = match room.playlist.iter().find(|item| item.id == item_id) {
+                Some(item) => (item.source_url.clone(), Some(item.name.clone())),
+                None => (String::new(), None),
+            };
+            Ok((
+                (),
+                Some(FollowUp {
+                    item_id: item_id.clone(),
+                    url,
+                    name,
+                }),
+            ))
+        },
     )
-    .await
-    {
-        return error_response(error);
+    .await;
+    match result {
+        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Err(error) => error_response(error),
     }
-    if let Err(error) = finish_resolve(
-        &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        &crate::ws_config::ws_config_from_serve(&state.serve),
-        &mut saved,
-        access.caller.user_id(),
-        &item_id,
-        &url,
-        name.as_deref(),
-    )
-    .await
-    {
-        return error_response(error);
-    }
-    (StatusCode::OK, Json(playlist_response(&saved))).into_response()
 }
 
 /// Move an item within the playlist by id.
@@ -243,37 +221,36 @@ where
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let (mut saved, access) = match load_and_authorize(
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
+    };
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
+    };
+    let result = mutate(
         &state.rooms,
-        session_actor(&state.accounts, &session),
+        mutation,
         &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
+        identity,
+        now_ms(),
+        |room, ctx, _| {
+            let from = room
+                .playlist
+                .iter()
+                .position(|item| item.id == item_id)
+                .ok_or(PlaylistCmdError::NotFound)?;
+            let to = usize::try_from(req.to_index).map_err(|_| PlaylistCmdError::BadPayload)?;
+            reorder(room, from, to, ctx)?;
+            Ok(((), None))
+        },
     )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(error) => return error_response(error),
-    };
-    let Some(from) = saved.playlist.iter().position(|item| item.id == item_id) else {
-        return error_response(PlaylistRestError::ItemNotFound);
-    };
-    let Ok(to) = usize::try_from(req.to_index) else {
-        return error_response(PlaylistRestError::InvalidPayload);
-    };
-    let now = now_ms();
-    if let Err(error) = reorder(&mut saved, from, to, &ctx(&access, now, &state.serve)) {
-        return error_response(PlaylistRestError::from(&error));
+    .await;
+    match result {
+        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Err(error) => error_response(error),
     }
-    if let Err(error) = save_and_fanout(
-        &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
-    )
-    .await
-    {
-        return error_response(error);
-    }
-    (StatusCode::OK, Json(playlist_response(&saved))).into_response()
 }

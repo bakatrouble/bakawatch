@@ -387,3 +387,111 @@ pub async fn load_import_preview<R: PlaylistStore>(
     }
     Ok(record)
 }
+
+/// The per-request side of a REST mutation: where to persist and fan out, the
+/// engine config, and how to read the session's account.
+pub struct RestMutation<'a, F> {
+    /// The live engine (fan-out target); `None` when no sockets are served.
+    pub hub: Option<&'a RoomHub>,
+    /// Engine config (limits, allow list, YouTube default).
+    pub serve: &'a WsConfig,
+    /// The session's account, resolved after the room lookup.
+    pub session_actor: F,
+}
+
+/// The identity a body may carry for anonymous callers.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RestIdentity<'a> {
+    /// Anonymous user id.
+    pub user_id: Option<&'a str>,
+    /// Anonymous user secret.
+    pub user_secret: Option<&'a str>,
+}
+
+/// A media resolve to run after the first save (add and retry).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FollowUp {
+    /// The item to resolve.
+    pub item_id: String,
+    /// Its source URL.
+    pub url: String,
+    /// Its name, when set.
+    pub name: Option<String>,
+}
+
+/// A committed mutation: the stored room, the acting caller, and the op's value.
+#[derive(Debug)]
+pub struct Mutated<T> {
+    /// The room after the mutation (and any resolve).
+    pub state: RoomState,
+    /// The acting caller's user id.
+    pub actor: String,
+    /// What the op returned.
+    pub value: T,
+}
+
+/// Authorize, apply `op`, persist and fan out, then run the follow-up resolve.
+///
+/// `op` gets the room, the reducer context, and the actor id. It returns its
+/// value and an optional [`FollowUp`]. Errors map to [`PlaylistRestError`].
+///
+/// # Errors
+/// [`PlaylistRestError`] for the authorization, reducer, or store refusal.
+pub async fn mutate<R, F, T>(
+    rooms: &R,
+    mutation: RestMutation<'_, F>,
+    room_id: &str,
+    identity: RestIdentity<'_>,
+    now: i64,
+    op: impl FnOnce(
+        &mut RoomState,
+        &PlaylistCtx<'_>,
+        &str,
+    ) -> Result<(T, Option<FollowUp>), PlaylistCmdError>,
+) -> Result<Mutated<T>, PlaylistRestError>
+where
+    R: PlaylistStore,
+    F: Future<Output = Result<Option<Caller>, ()>>,
+{
+    let (mut state, access) = load_and_authorize(
+        rooms,
+        mutation.session_actor,
+        room_id,
+        identity.user_id,
+        identity.user_secret,
+    )
+    .await?;
+    let actor = access.caller.user_id().to_owned();
+    let ctx = PlaylistCtx {
+        actor_id: Some(&actor),
+        now_ms: now,
+        playlist_limit: mutation.serve.room_playlist_limit,
+        action_log_limit: mutation.serve.room_action_log_limit,
+    };
+    let (value, follow) = op(&mut state, &ctx, &actor).map_err(|e| PlaylistRestError::from(&e))?;
+    save_and_fanout(
+        rooms,
+        mutation.hub,
+        mutation.serve.youtube_iframe_default,
+        &state,
+    )
+    .await?;
+    if let Some(follow) = follow {
+        finish_resolve(
+            rooms,
+            mutation.hub,
+            mutation.serve,
+            &mut state,
+            &actor,
+            &follow.item_id,
+            &follow.url,
+            follow.name.as_deref(),
+        )
+        .await?;
+    }
+    Ok(Mutated {
+        state,
+        actor,
+        value,
+    })
+}
