@@ -1,10 +1,10 @@
-//! WS-only rate limiting: the per-`(room, user)` GCRA
+//! WS rate limiting: the per-`(room, user)` GCRA
 //! buckets the dispatch router checks.
 //!
 //! One [`governor`] keyed limiter per message kind, keyed by [`RoomUser`].
-//! Re-exported from `bakasync-api` (`ratelimit::ws`, and [`RoomUser`] from
-//! `ratelimit::keys`). The generic governor/HTTP machinery (extractors,
-//! layers, metrics) lives in `bakasync-api`.
+//! The generic governor/HTTP machinery (extractors, layers, metrics) lives
+//! in the sibling [`crate::http`], [`crate::keys`] and [`crate::metrics`]
+//! modules.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -81,14 +81,7 @@ const PLAYLIST_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_CELLS);
 /// [`WEBRTC_SIGNAL_BATCH`] as a [`NonZeroU32`], evaluated at compile time.
 const WEBRTC_SIGNAL_BATCH_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_BATCH);
 
-/// Compile-time `u32` → [`NonZeroU32`] (mirrors the `bakasync-api` helper: a zero
-/// quota literal fails the build instead of panicking at runtime).
-const fn nonzero(value: u32) -> NonZeroU32 {
-    match NonZeroU32::new(value) {
-        Some(nz) => nz,
-        None => panic!("ws rate-limit quota must be nonzero"),
-    }
-}
+use crate::nonzero;
 
 type RoomLimiter = RateLimiter<RoomUser, DashMapStateStore<RoomUser>, QuantaClock>;
 
@@ -105,7 +98,7 @@ fn quota(cells: NonZeroU32, period: Duration) -> Quota {
 
 /// WS message kinds with a per-`(room, user)` bucket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum WsMessageKind {
+pub enum MessageKind {
     /// `seek:preview`: 480 per 24 s.
     SeekPreview,
     /// `playback:seek`: 60 per 6 s (10 per second sustained).
@@ -114,20 +107,20 @@ pub enum WsMessageKind {
     ParticipantUpdate,
     /// `webrtc:signal`: 60 cells per 20 s, 4 cells per message.
     WebrtcSignal,
-    /// `playlist:preview`: 30 per minute (T23).
+    /// `playlist:preview`: 30 per minute.
     PlaylistPreview,
 }
 
-/// Outcome of [`WsRateLimits::check`].
+/// Outcome of [`RoomLimits::check`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WsCheck {
+pub struct Check {
     /// Whether the message may be processed.
     pub allowed: bool,
     /// Time until the next cell is available; zero when allowed.
     pub retry_after: Duration,
 }
 
-impl WsCheck {
+impl Check {
     fn allowed() -> Self {
         Self {
             allowed: true,
@@ -145,7 +138,7 @@ impl WsCheck {
 
 /// The four per-`(room, user)` WS buckets. Clone shares the buckets.
 #[derive(Debug)]
-pub struct WsRateLimits {
+pub struct RoomLimits {
     seek_preview: RoomLimiter,
     playback_seek: RoomLimiter,
     participant_update: RoomLimiter,
@@ -153,7 +146,7 @@ pub struct WsRateLimits {
     playlist_preview: RoomLimiter,
 }
 
-impl WsRateLimits {
+impl RoomLimits {
     /// Build all four buckets with the quotas above.
     #[must_use]
     pub fn new() -> Self {
@@ -182,21 +175,21 @@ impl WsRateLimits {
     /// [`WEBRTC_SIGNAL_BATCH`] cells per message; the rest consume one.
     /// A batch that can never fit (config bug) denies (fail-closed).
     #[must_use]
-    pub fn check(&self, kind: WsMessageKind, key: &RoomUser) -> WsCheck {
+    pub fn check(&self, kind: MessageKind, key: &RoomUser) -> Check {
         // Every arm carries a nonzero cell count by construction
         // (`NonZeroU32::MIN` is 1; the batch const is compile-time checked),
         // so no `Option` handling is needed to build the `NonZeroU32`.
         let (limiter, cells) = match kind {
-            WsMessageKind::SeekPreview => (&self.seek_preview, NonZeroU32::MIN),
-            WsMessageKind::PlaybackSeek => (&self.playback_seek, NonZeroU32::MIN),
-            WsMessageKind::ParticipantUpdate => (&self.participant_update, NonZeroU32::MIN),
-            WsMessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
-            WsMessageKind::PlaylistPreview => (&self.playlist_preview, NonZeroU32::MIN),
+            MessageKind::SeekPreview => (&self.seek_preview, NonZeroU32::MIN),
+            MessageKind::PlaybackSeek => (&self.playback_seek, NonZeroU32::MIN),
+            MessageKind::ParticipantUpdate => (&self.participant_update, NonZeroU32::MIN),
+            MessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
+            MessageKind::PlaylistPreview => (&self.playlist_preview, NonZeroU32::MIN),
         };
         match limiter.check_key_n(key, cells) {
-            Ok(Ok(())) => WsCheck::allowed(),
-            Ok(Err(not_until)) => WsCheck::denied(not_until.wait_time_from(limiter.clock().now())),
-            Err(_) => WsCheck::denied(Duration::ZERO),
+            Ok(Ok(())) => Check::allowed(),
+            Ok(Err(not_until)) => Check::denied(not_until.wait_time_from(limiter.clock().now())),
+            Err(_) => Check::denied(Duration::ZERO),
         }
     }
 
@@ -220,7 +213,7 @@ impl WsRateLimits {
     }
 }
 
-impl Default for WsRateLimits {
+impl Default for RoomLimits {
     fn default() -> Self {
         Self::new()
     }
@@ -236,73 +229,73 @@ mod tests {
 
     #[test]
     fn seek_preview_allows_burst_then_denies() {
-        let limits = WsRateLimits::new();
+        let limits = RoomLimits::new();
         let k = key("room-a", "user-1");
         for _ in 0..SEEK_PREVIEW_CELLS {
-            assert!(limits.check(WsMessageKind::SeekPreview, &k).allowed);
+            assert!(limits.check(MessageKind::SeekPreview, &k).allowed);
         }
-        let denied = limits.check(WsMessageKind::SeekPreview, &k);
+        let denied = limits.check(MessageKind::SeekPreview, &k);
         assert!(!denied.allowed);
         assert!(denied.retry_after > Duration::ZERO);
     }
 
     #[test]
     fn buckets_are_per_room_and_user() {
-        let limits = WsRateLimits::new();
+        let limits = RoomLimits::new();
         let a = key("room-a", "user-1");
         for _ in 0..SEEK_PREVIEW_CELLS {
-            assert!(limits.check(WsMessageKind::SeekPreview, &a).allowed);
+            assert!(limits.check(MessageKind::SeekPreview, &a).allowed);
         }
-        assert!(!limits.check(WsMessageKind::SeekPreview, &a).allowed);
+        assert!(!limits.check(MessageKind::SeekPreview, &a).allowed);
         // Same user, other room: fresh bucket.
         assert!(
             limits
-                .check(WsMessageKind::SeekPreview, &key("room-b", "user-1"))
+                .check(MessageKind::SeekPreview, &key("room-b", "user-1"))
                 .allowed
         );
         // Same room, other user: fresh bucket.
         assert!(
             limits
-                .check(WsMessageKind::SeekPreview, &key("room-a", "user-2"))
+                .check(MessageKind::SeekPreview, &key("room-a", "user-2"))
                 .allowed
         );
     }
 
     #[test]
     fn each_kind_enforces_its_own_burst() {
-        let limits = WsRateLimits::new();
+        let limits = RoomLimits::new();
         let k = key("room-a", "user-1");
         for _ in 0..PLAYBACK_SEEK_CELLS {
-            assert!(limits.check(WsMessageKind::PlaybackSeek, &k).allowed);
+            assert!(limits.check(MessageKind::PlaybackSeek, &k).allowed);
         }
-        assert!(!limits.check(WsMessageKind::PlaybackSeek, &k).allowed);
+        assert!(!limits.check(MessageKind::PlaybackSeek, &k).allowed);
         for _ in 0..PARTICIPANT_UPDATE_CELLS {
-            assert!(limits.check(WsMessageKind::ParticipantUpdate, &k).allowed);
+            assert!(limits.check(MessageKind::ParticipantUpdate, &k).allowed);
         }
-        assert!(!limits.check(WsMessageKind::ParticipantUpdate, &k).allowed);
+        assert!(!limits.check(MessageKind::ParticipantUpdate, &k).allowed);
     }
 
     #[test]
     fn playlist_preview_allows_thirty_per_minute() {
-        use super::{PLAYLIST_PREVIEW_CELLS, WsMessageKind};
-        let limits = WsRateLimits::new();
+        use super::{MessageKind, PLAYLIST_PREVIEW_CELLS};
+        let limits = RoomLimits::new();
         let k = key("room-a", "user-1");
         for _ in 0..PLAYLIST_PREVIEW_CELLS {
-            assert!(limits.check(WsMessageKind::PlaylistPreview, &k).allowed);
+            assert!(limits.check(MessageKind::PlaylistPreview, &k).allowed);
         }
-        let denied = limits.check(WsMessageKind::PlaylistPreview, &k);
+        let denied = limits.check(MessageKind::PlaylistPreview, &k);
         assert!(!denied.allowed);
         assert!(denied.retry_after > Duration::ZERO);
     }
 
     #[test]
     fn webrtc_signal_consumes_a_batch_of_four() {
-        let limits = WsRateLimits::new();
+        let limits = RoomLimits::new();
         let k = key("room-a", "user-1");
         // 60 cells / 4 per message = 15 messages fit.
         for _ in 0..(WEBRTC_SIGNAL_CELLS / WEBRTC_SIGNAL_BATCH) {
-            assert!(limits.check(WsMessageKind::WebrtcSignal, &k).allowed);
+            assert!(limits.check(MessageKind::WebrtcSignal, &k).allowed);
         }
-        assert!(!limits.check(WsMessageKind::WebrtcSignal, &k).allowed);
+        assert!(!limits.check(MessageKind::WebrtcSignal, &k).allowed);
     }
 }

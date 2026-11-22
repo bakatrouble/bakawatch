@@ -7,7 +7,7 @@
 //! `invalid_payload` directly. Every mutating type is role-gated here
 //! first (T10): unauthorized senders get `room:error` / `unauthorized`.
 //!
-//! Rate limits: the WS buckets from [`crate::ratelimit`] are
+//! Rate limits: the WS buckets from `bakasync-ratelimit` (`room`) are
 //! checked in [`Router::route`] for the hot types below. A hot message that
 //! passes its bucket routes to its handler; one that exhausts its bucket
 //! ends in `rate_limited` — the mechanism runs before the handlers do.
@@ -21,12 +21,11 @@ mod tests;
 
 use serde_json::Value;
 
-use crate::ratelimit::RoomUser;
-use crate::ratelimit::{WsMessageKind, WsRateLimits};
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use bakasync_domain::join_msg::SessionKind;
 use bakasync_domain::playback_msg::PlaybackOp;
 use bakasync_domain::state::Role;
+use bakasync_ratelimit::room::{MessageKind, RoomLimits, RoomUser};
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;
@@ -124,7 +123,7 @@ pub enum RouteOutcome {
 /// Typed message → handler dispatch plus the WS bucket check.
 #[derive(Debug)]
 pub struct Router {
-    limits: WsRateLimits,
+    limits: RoomLimits,
 }
 
 impl Router {
@@ -132,7 +131,7 @@ impl Router {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            limits: WsRateLimits::new(),
+            limits: RoomLimits::new(),
         }
     }
 
@@ -148,7 +147,7 @@ impl Router {
     pub fn route(
         &self,
         msg_type: &str,
-        rate_limit_kind: Option<WsMessageKind>,
+        rate_limit_kind: Option<MessageKind>,
         key: Option<&RoomUser>,
         session_kind: SessionKind,
         role: Role,

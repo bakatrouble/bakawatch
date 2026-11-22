@@ -10,7 +10,6 @@
 use axum::Router;
 use axum::http::StatusCode;
 
-use crate::ratelimit::RateLimitMetrics;
 use crate::routes::openapi;
 use crate::routes::rest::http_problem::problem_for_status;
 use crate::routes::rest::{
@@ -20,6 +19,7 @@ use crate::routes::rest::{
 use crate::session::{layer::session_layer, store::ValkeySessionStore};
 use bakasync_config::ServeConfig;
 use bakasync_media::ytdlp::YtDlp;
+use bakasync_ratelimit::metrics::RateLimitMetrics;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
 use bakasync_ws::ws::WsState;

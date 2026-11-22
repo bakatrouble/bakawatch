@@ -124,7 +124,7 @@ Playback corrections arrive imperatively // through applyActions.
     // (~4/s). A 10 s scrub is ~40 in-progress plus 1 final seek on release,
     // inside the server's 60-cell playback:seek burst with its 10/s refill;
     // the final report is never throttled, so release always lands. Keep in
-    // step with PLAYBACK_SEEK_CELLS/PERIOD in src/ratelimit/ws.rs.
+    // step with PLAYBACK_SEEK_CELLS/PERIOD in crates/ratelimit/src/room.rs.
     const SEEK_PROGRESS_THROTTLE_MS = 250;
     const SEEK_END_DEBOUNCE_MS = 250;
 

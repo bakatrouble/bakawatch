@@ -65,7 +65,7 @@ pub fn router(config: &ServeConfig) -> Option<Router> {
             .layer(middleware::from_fn(move |req, next| {
                 add_otlp_headers(headers.clone(), req, next)
             }))
-            .layer(crate::ratelimit::otlp_ip_limit()),
+            .layer(crate::ratelimit_layers::otlp_ip_limit()),
     )
 }
 

@@ -29,7 +29,7 @@ use super::c2s_playlist::{
 use super::c2s_playlist_ingest::PlaylistPreviewMessage;
 use super::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 use super::c2s_signal::LocalMediaSignalMessage;
-use crate::ratelimit::WsMessageKind;
+use bakasync_ratelimit::room::MessageKind;
 
 /// Every client-to-server message, one variant per wire `type`.
 #[derive(Clone, Debug, Deserialize)]
@@ -233,13 +233,13 @@ impl ClientMessage {
 
     /// Hot-message WS bucket, if any. `room:join` has no bucket.
     #[must_use]
-    pub fn rate_limit_kind(&self) -> Option<WsMessageKind> {
+    pub fn rate_limit_kind(&self) -> Option<MessageKind> {
         match self {
-            Self::SeekPreview(_) => Some(WsMessageKind::SeekPreview),
-            Self::PlaybackSeek(_) => Some(WsMessageKind::PlaybackSeek),
-            Self::ParticipantUpdate(_) => Some(WsMessageKind::ParticipantUpdate),
-            Self::LocalMediaSignal(_) => Some(WsMessageKind::WebrtcSignal),
-            Self::PlaylistPreview(_) => Some(WsMessageKind::PlaylistPreview),
+            Self::SeekPreview(_) => Some(MessageKind::SeekPreview),
+            Self::PlaybackSeek(_) => Some(MessageKind::PlaybackSeek),
+            Self::ParticipantUpdate(_) => Some(MessageKind::ParticipantUpdate),
+            Self::LocalMediaSignal(_) => Some(MessageKind::WebrtcSignal),
+            Self::PlaylistPreview(_) => Some(MessageKind::PlaylistPreview),
             _ => None,
         }
     }

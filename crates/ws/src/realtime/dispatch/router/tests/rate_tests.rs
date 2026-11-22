@@ -33,7 +33,7 @@ fn guest_playback_rejected_by_gate_before_any_handler() {
 
 #[test]
 fn playback_seek_bucket_rate_limits_before_handler() {
-    use crate::ratelimit::PLAYBACK_SEEK_CELLS;
+    use bakasync_ratelimit::room::PLAYBACK_SEEK_CELLS;
 
     let router = Router::new();
     let msg_type = "playback:seek";
@@ -65,7 +65,7 @@ fn playback_seek_bucket_rate_limits_before_handler() {
 
 #[test]
 fn playlist_preview_routes_and_buckets_before_handler() {
-    use crate::ratelimit::PLAYLIST_PREVIEW_CELLS;
+    use bakasync_ratelimit::room::PLAYLIST_PREVIEW_CELLS;
 
     let router = Router::new();
     let msg_type = "playlist:preview";
@@ -125,7 +125,7 @@ fn playlist_import_has_no_socket_handler() {
 
 #[test]
 fn signal_routes_for_guests_and_buckets_after_its_burst() {
-    use crate::ratelimit::{WEBRTC_SIGNAL_BATCH, WEBRTC_SIGNAL_CELLS};
+    use bakasync_ratelimit::room::{WEBRTC_SIGNAL_BATCH, WEBRTC_SIGNAL_CELLS};
 
     let router = Router::new();
     let msg_type = "local-media:webrtc:signal";

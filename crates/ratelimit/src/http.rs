@@ -1,27 +1,19 @@
 //! HTTP rate-limit layers.
 //!
 //! [`keyed_limit`] builds a `tower-governor` [`GovernorLayer`] for a
-//! per-minute quota; the four named constructors below pin the documented
-//! numbers. Login throttling lives in [`crate::ratelimit::throttle`]: a body
-//! key (username) is awkward in a layer, so it is a plain function the auth
-//! handler calls.
+//! per-minute quota; the named constructors live in `bakasync-api`
+//! (`ratelimit_layers`), which passes its denial-to-response handler in.
+//! Login throttling is a plain function the auth handler calls: a body key
+//! (username) is awkward in a layer.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::http::StatusCode;
 use axum::response::Response;
 use governor::middleware::NoOpMiddleware;
 use tower_governor::{
     GovernorError, GovernorLayer, governor::GovernorConfigBuilder, key_extractor::KeyExtractor,
-};
-
-use super::nonzero;
-
-use crate::ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
-use crate::routes::rest::http_problem::{
-    problem_response, problem_response_with_headers, status_code,
 };
 
 /// Sustained rate for `GET/HEAD /api/media/proxy/[token]`, per client IP.
@@ -48,36 +40,10 @@ pub const PLAYLIST_PREVIEW_BURST: u32 = 30;
 
 /// Concrete layer type returned by [`keyed_limit`] and the named
 /// constructors: key extractor `K`, default (no-op) middleware, and axum
-/// responses. The `From<GovernorError> for Response<Body>` conversion (denials
-/// become 429/400 responses) comes from `tower-governor`'s `axum` feature.
+/// responses. The denial handler (429/400/500 responses) is passed in by the
+/// caller (in `bakasync-api` it builds problem responses); without it the
+/// layer would fall back to `tower-governor`'s `axum` feature conversion.
 pub type KeyedRateLimitLayer<K> = GovernorLayer<K, NoOpMiddleware, Body>;
-
-/// Problem response for a `tower-governor` denial. Keeps the limiter's
-/// headers (`Retry-After` and friends) and the `retry-after` wait in the
-/// detail. Codes: `too_many_requests` (429), `rate_limit_key_unavailable`
-/// (500, no peer address), and the status-derived code for key errors (400).
-#[must_use]
-pub fn governor_problem(error: GovernorError) -> Response {
-    match error {
-        GovernorError::TooManyRequests { wait_time, headers } => problem_response_with_headers(
-            StatusCode::TOO_MANY_REQUESTS,
-            &status_code(StatusCode::TOO_MANY_REQUESTS),
-            Some(&format!("Too Many Requests! Wait for {wait_time}s")),
-            &headers.unwrap_or_default(),
-        ),
-        GovernorError::UnableToExtractKey => problem_response(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "rate_limit_key_unavailable",
-            Some("Unable To Extract Key!"),
-        ),
-        GovernorError::Other { code, msg, headers } => problem_response_with_headers(
-            code,
-            &status_code(code),
-            msg.as_deref(),
-            &headers.unwrap_or_default(),
-        ),
-    }
-}
 
 /// Build a fail-closed keyed `tower-governor` layer.
 ///
@@ -87,7 +53,14 @@ pub fn governor_problem(error: GovernorError) -> Response {
 /// `None` must fail startup, not silently run unlimited). Requests whose key
 /// cannot be extracted are denied by the layer: missing socket info maps to
 /// 500 (server wiring fault), malformed key material to 400 (client fault).
-pub fn keyed_limit<K>(per_minute: u32, burst: u32, extractor: K) -> Option<KeyedRateLimitLayer<K>>
+/// `on_denied` maps the denial to the response (the API layer builds a
+/// problem response there).
+pub fn keyed_limit<K>(
+    per_minute: u32,
+    burst: u32,
+    extractor: K,
+    on_denied: impl Fn(GovernorError) -> Response + Send + Sync + 'static,
+) -> Option<KeyedRateLimitLayer<K>>
 where
     K: KeyExtractor,
 {
@@ -100,23 +73,23 @@ where
     config.burst_size(burst);
     config
         .finish()
-        .map(|config| GovernorLayer::new(config).error_handler(governor_problem))
+        .map(|config| GovernorLayer::new(config).error_handler(on_denied))
 }
 
 /// Build a fail-closed keyed layer from proven-nonzero quotas.
-/// (crate-visible so the local-file routers pin the same consts.)
 ///
-/// `per_minute`/`burst` are `NonZeroU32` constants (each constructor builds
-/// them with [`nonzero`](super::nonzero) from a documented literal, so a
+/// `per_minute`/`burst` are `NonZeroU32` constants (each caller builds
+/// them with [`nonzero`](crate::nonzero) from a documented literal, so a
 /// zero literal fails compilation): `GovernorConfigBuilder::finish` returns
 /// `None` only for a zero burst or period, and dividing 60s by any `N >= 1`
 /// leaves a nonzero period, so the `None` arm is dead by construction. It
 /// fails the server startup loudly (matching the documented fail-closed
-/// rule) instead of panicking.
-pub(crate) fn keyed_limit_nonzero<K>(
+/// rule) instead of panicking. `on_denied` maps the denial to the response.
+pub fn keyed_limit_nonzero<K>(
     per_minute: NonZeroU32,
     burst: NonZeroU32,
     extractor: K,
+    on_denied: impl Fn(GovernorError) -> Response + Send + Sync + 'static,
 ) -> KeyedRateLimitLayer<K>
 where
     K: KeyExtractor,
@@ -126,58 +99,11 @@ where
     config.period(period);
     config.burst_size(burst.get());
     if let Some(config) = config.finish() {
-        GovernorLayer::new(config).error_handler(governor_problem)
+        GovernorLayer::new(config).error_handler(on_denied)
     } else {
         tracing::error!("rate-limit layer failed for nonzero quotas; refusing to run unlimited");
         std::process::exit(1);
     }
-}
-
-/// Proxy per-IP limit: 2400/min (10x the 240/min baseline).
-#[must_use]
-pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(PROXY_IP_BURST);
-    keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
-}
-
-/// Proxy per-token limit: 1200/min (10x).
-#[must_use]
-pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(PROXY_TOKEN_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(PROXY_TOKEN_BURST);
-    keyed_limit_nonzero(PER_MINUTE, BURST, ProxyTokenExtractor)
-}
-
-/// Media-check limit: 10/min per IP.
-#[must_use]
-pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
-    keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
-}
-
-/// OTLP browser proxy limit: 120/min per IP (browsers flush every few
-/// seconds per tab; same order as the media-proxy token limit).
-#[must_use]
-pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(OTLP_IP_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(OTLP_IP_BURST);
-    keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new())
-}
-
-/// Playlist-preview limit: 30/min per user (number chosen here).
-#[must_use]
-pub fn playlist_preview_limit(
-    session_cookie_name: &str,
-) -> KeyedRateLimitLayer<SessionUserExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_BURST);
-    keyed_limit_nonzero(
-        PER_MINUTE,
-        BURST,
-        SessionUserExtractor::new(session_cookie_name),
-    )
 }
 
 #[cfg(test)]
@@ -192,6 +118,50 @@ mod tests {
     use tower::{Layer, ServiceExt};
 
     use super::*;
+    use crate::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
+    use crate::nonzero;
+
+    // By-value is dictated by `GovernorLayer::error_handler`, not a choice.
+    #[allow(clippy::needless_pass_by_value)]
+    fn test_denial(error: GovernorError) -> Response {
+        let status = match error {
+            GovernorError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
+            GovernorError::UnableToExtractKey => StatusCode::INTERNAL_SERVER_ERROR,
+            GovernorError::Other { code, .. } => code,
+        };
+        let mut res = Response::new(Body::empty());
+        *res.status_mut() = status;
+        res
+    }
+
+    fn media_check_layer() -> KeyedRateLimitLayer<ClientIpExtractor> {
+        const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
+        const BURST: NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
+        keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new(), test_denial)
+    }
+
+    fn proxy_ip_layer() -> KeyedRateLimitLayer<ClientIpExtractor> {
+        const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
+        const BURST: NonZeroU32 = nonzero(PROXY_IP_BURST);
+        keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new(), test_denial)
+    }
+
+    fn proxy_token_layer() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
+        const PER_MINUTE: NonZeroU32 = nonzero(PROXY_TOKEN_PER_MINUTE);
+        const BURST: NonZeroU32 = nonzero(PROXY_TOKEN_BURST);
+        keyed_limit_nonzero(PER_MINUTE, BURST, ProxyTokenExtractor, test_denial)
+    }
+
+    fn playlist_preview_layer(cookie: &str) -> KeyedRateLimitLayer<SessionUserExtractor> {
+        const PER_MINUTE: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_PER_MINUTE);
+        const BURST: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_BURST);
+        keyed_limit_nonzero(
+            PER_MINUTE,
+            BURST,
+            SessionUserExtractor::new(cookie),
+            test_denial,
+        )
+    }
 
     fn ip_request(ip: IpAddr) -> Request<Body> {
         let mut req = Request::builder()
@@ -217,18 +187,18 @@ mod tests {
     #[test]
     fn keyed_limit_rejects_zero_rate_or_burst() {
         assert!(
-            keyed_limit(0, 10, ClientIpExtractor::new()).is_none(),
+            keyed_limit(0, 10, ClientIpExtractor::new(), test_denial).is_none(),
             "zero rate must not build"
         );
         assert!(
-            keyed_limit(10, 0, ClientIpExtractor::new()).is_none(),
+            keyed_limit(10, 0, ClientIpExtractor::new(), test_denial).is_none(),
             "zero burst must not build"
         );
     }
 
     #[tokio::test]
     async fn media_check_allows_burst_then_denies() {
-        let layer = media_check_limit();
+        let layer = media_check_layer();
         for _ in 0..MEDIA_CHECK_BURST {
             let svc = layer
                 .clone()
@@ -251,7 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn limits_are_per_key() {
-        let layer = media_check_limit();
+        let layer = media_check_layer();
         for _ in 0..MEDIA_CHECK_BURST {
             let svc = layer
                 .clone()
@@ -275,7 +245,7 @@ mod tests {
 
     #[tokio::test]
     async fn unkeyed_requests_are_denied() {
-        let layer = media_check_limit();
+        let layer = media_check_layer();
         let svc = layer.layer(tower::service_fn(|_req: Request<Body>| async {
             Ok::<_, Infallible>(Response::new(Body::empty()))
         }));
@@ -291,7 +261,7 @@ mod tests {
     #[tokio::test]
     async fn malformed_keys_are_denied_with_400() {
         // Wrong path for the token extractor: client fault -> 400, denied.
-        let svc = proxy_token_limit().layer(tower::service_fn(|_req: Request<Body>| async {
+        let svc = proxy_token_layer().layer(tower::service_fn(|_req: Request<Body>| async {
             Ok::<_, Infallible>(Response::new(Body::empty()))
         }));
         let mut req = Request::builder()
@@ -304,7 +274,7 @@ mod tests {
 
         // Missing session cookie: client fault -> 400, denied.
         let svc =
-            playlist_preview_limit("sid").layer(tower::service_fn(|_req: Request<Body>| async {
+            playlist_preview_layer("sid").layer(tower::service_fn(|_req: Request<Body>| async {
                 Ok::<_, Infallible>(Response::new(Body::empty()))
             }));
         let req = Request::builder()
@@ -317,7 +287,7 @@ mod tests {
     #[tokio::test]
     async fn proxy_constructors_serve_one_request() {
         let path = "/media/proxy/tok-1";
-        let svc = proxy_ip_limit().layer(tower::service_fn(|_req: Request<Body>| async {
+        let svc = proxy_ip_layer().layer(tower::service_fn(|_req: Request<Body>| async {
             Ok::<_, Infallible>(Response::new(Body::empty()))
         }));
         let mut req = Request::builder().uri(path).body(Body::empty()).unwrap();
@@ -325,14 +295,14 @@ mod tests {
             .insert(ConnectInfo(SocketAddr::new(local_ip(31), 4433)));
         assert_eq!(status_of(svc, req).await, StatusCode::OK);
 
-        let svc = proxy_token_limit().layer(tower::service_fn(|_req: Request<Body>| async {
+        let svc = proxy_token_layer().layer(tower::service_fn(|_req: Request<Body>| async {
             Ok::<_, Infallible>(Response::new(Body::empty()))
         }));
         let mut req = Request::builder().uri(path).body(Body::empty()).unwrap();
         req.extensions_mut()
             .insert(ConnectInfo(SocketAddr::new(local_ip(31), 4433)));
         assert_eq!(status_of(svc, req).await, StatusCode::OK);
-        let layer = playlist_preview_limit("sid");
+        let layer = playlist_preview_layer("sid");
         let svc = layer.layer(tower::service_fn(|_req: Request<Body>| async {
             Ok::<_, Infallible>(Response::new(Body::empty()))
         }));

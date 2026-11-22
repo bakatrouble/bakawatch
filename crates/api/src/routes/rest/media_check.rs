@@ -22,7 +22,7 @@ use axum::{
 };
 use serde_json::Value;
 
-use crate::ratelimit::{MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections};
+use crate::ratelimit_layers::media_check_limit;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::media_check::{
     CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES,
@@ -36,6 +36,9 @@ use bakasync_media::resolve::{
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::DnsLookup;
 use bakasync_media::ytdlp::YtDlp;
+use bakasync_ratelimit::metrics::{
+    MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,
+};
 
 /// Trimmed input with a bare host upgraded to `https://`.
 /// Returns `None` for empty input.
@@ -286,7 +289,7 @@ where
 {
     Router::new()
         .route("/media/check", post(check_handler::<E, T, D>))
-        .layer(crate::ratelimit::http::media_check_limit())
+        .layer(media_check_limit())
         .layer(axum::middleware::from_fn_with_state(
             RejectionCounter::new(metrics, MEDIA_CHECK),
             count_rejections,

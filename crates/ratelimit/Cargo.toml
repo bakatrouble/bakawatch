@@ -1,0 +1,21 @@
+[package]
+name = "bakasync-ratelimit"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+governor.workspace = true
+tower_governor.workspace = true
+axum.workspace = true
+http.workspace = true
+ipnet.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

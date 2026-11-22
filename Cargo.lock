@@ -604,6 +604,7 @@ dependencies = [
  "bakasync-config",
  "bakasync-domain",
  "bakasync-media",
+ "bakasync-ratelimit",
  "bakasync-store",
  "bakasync-telemetry",
  "bakasync-ws",
@@ -645,13 +646,12 @@ dependencies = [
  "bakasync-config",
  "bakasync-domain",
  "bakasync-media",
+ "bakasync-ratelimit",
  "bakasync-store",
  "bakasync-telemetry",
  "bakasync-ws",
  "clap",
- "governor",
  "http",
- "ipnet",
  "openidconnect",
  "rustls",
  "serde",
@@ -740,6 +740,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "bakasync-ratelimit"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "governor",
+ "http",
+ "ipnet",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tower_governor",
+ "tracing",
+]
+
+[[package]]
 name = "bakasync-store"
 version = "0.1.0"
 dependencies = [
@@ -780,11 +796,11 @@ dependencies = [
  "bakasync-auth",
  "bakasync-domain",
  "bakasync-media",
+ "bakasync-ratelimit",
  "bakasync-store",
  "bakasync-telemetry",
  "base64 0.23.1",
  "futures-util",
- "governor",
  "rand 0.10.4",
  "serde",
  "serde_json",

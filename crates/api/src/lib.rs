@@ -9,9 +9,13 @@
 //! * [`routes`]: the REST handlers plus the served OpenAPI document.
 //! * [`telemetry_config`]: the [`telemetry_config::telemetry_config_from_serve`] seam filling the
 //!   telemetry-owned [`bakasync_telemetry::init::TelemetryConfig`] from [`bakasync_config::ServeConfig`].
-//! * [`ratelimit`]: the HTTP governor machinery, the store-backed login
-//!   throttle, and the rejection counters. Telemetry lives in
-//!   `bakasync-telemetry`; redaction is the single copy in
+//! * [`login_throttle`]: the store-backed login throttle: evaluate, check
+//!   and record helpers over the [`bakasync_store::throttle`] seam.
+//! * [`ratelimit_layers`]: the HTTP governor layers (denial-to-problem
+//!   mapping plus the named per-route constructors) over
+//!   `bakasync-ratelimit`; the rejection counters live in
+//!   `bakasync_ratelimit::metrics` (snapshotted under `rateLimit`).
+//!   Telemetry lives in `bakasync-telemetry`; redaction is the single copy in
 //!   [`bakasync_domain::redact`].
 //! * [`ws_config`]: the [`ws_config::ws_config_from_serve`] seam filling the
 //!   ws-owned [`bakasync_ws::WsConfig`] from [`bakasync_config::ServeConfig`] (the ws
@@ -31,7 +35,8 @@
 )]
 
 pub mod app;
-pub mod ratelimit;
+pub mod login_throttle;
+pub mod ratelimit_layers;
 pub mod routes;
 pub mod session;
 pub mod telemetry_config;

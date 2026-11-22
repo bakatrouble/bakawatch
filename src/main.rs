@@ -88,7 +88,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     });
     // Rate-limit rejection counters (N04): shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).
-    let rate_metrics = bakasync_api::ratelimit::RateLimitMetrics::new();
+    let rate_metrics = bakasync_ratelimit::metrics::RateLimitMetrics::new();
     // yt-dlp handle, built once (N04): the media resolver and `/api/health`
     // share this handle, so the health statistics block is live. Without it
     // the media-check route stays unmounted and health reports null.

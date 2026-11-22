@@ -13,10 +13,11 @@
 //!   typed wire schema (C2S/S2C).
 //! * [`config`]: the ws-owned [`WsConfig`] filled from the API serve config
 //!   (the crate never imports the config layer).
-//! * [`ratelimit`]: the WS-only per-`(room, user)` GCRA buckets
-//!   ([`ratelimit::WsMessageKind`], [`ratelimit::WsRateLimits`]) plus the
-//!   [`ratelimit::RoomUser`] key. The generic governor/HTTP machinery lives
-//!   in `bakasync-api`; the router's bucket behaviour is unchanged.
+//! * WS rate limiting lives in `bakasync-ratelimit` (`room` module:
+//!   [`bakasync_ratelimit::room::MessageKind`],
+//!   [`bakasync_ratelimit::room::RoomLimits`] plus the
+//!   [`bakasync_ratelimit::room::RoomUser`] key); the router's bucket
+//!   behaviour is unchanged.
 //! * The per-inbound-message span helper lives in `bakasync-telemetry`
 //!   ([`bakasync_telemetry::ws_span::ws_message_span`]), with its only callers the
 //!   socket transport. Session → caller resolution lives in
@@ -37,7 +38,6 @@
 )]
 
 pub mod config;
-pub mod ratelimit;
 pub mod realtime;
 pub mod ws;
 

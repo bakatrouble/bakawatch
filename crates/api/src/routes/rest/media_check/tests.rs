@@ -187,7 +187,7 @@ async fn overlong_url_is_rejected_with_400() {
 #[tokio::test]
 async fn rate_limit_returns_429_after_burst_from_one_ip() {
     let app = router(deps());
-    for _ in 0..crate::ratelimit::http::MEDIA_CHECK_BURST {
+    for _ in 0..bakasync_ratelimit::http::MEDIA_CHECK_BURST {
         let response = app
             .clone()
             .oneshot(post_check(

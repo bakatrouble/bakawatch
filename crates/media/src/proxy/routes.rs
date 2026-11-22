@@ -1,7 +1,8 @@
 //! `GET`/`HEAD /api/media/proxy/{token}` route with its rate-limit layers.
 //!
 //! Split out of [`super::handler`] to keep that file under the 400-line
-//! cap. The rate-limit layers live in the API crate (`ratelimit` module), so
+//! cap. The rate-limit layers live in the API crate (`ratelimit_layers`
+//! module, over `bakasync-ratelimit`), so
 //! the route takes them as an injected closure: the production call site
 //! passes the per-IP 240/min + per-token 120/min governors with their 429
 //! counters (each counter middleware sits outer to its own governor, so the

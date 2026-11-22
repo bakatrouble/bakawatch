@@ -227,11 +227,12 @@ where
             "/media/local/{id}/hls/{variantId}",
             get(variant_handler::<S>),
         )
-        .layer(crate::ratelimit::http::keyed_limit_nonzero(
+        .layer(bakasync_ratelimit::http::keyed_limit_nonzero(
             crate::routes::rest::local_range::LOCAL_VIEWER_PER_MINUTE_NZ,
             crate::routes::rest::local_range::LOCAL_VIEWER_BURST_NZ,
             LocalViewerExtractor,
+            crate::ratelimit_layers::governor_problem,
         ))
-        .layer(crate::ratelimit::http::proxy_ip_limit())
+        .layer(crate::ratelimit_layers::proxy_ip_limit())
         .with_state(state)
 }

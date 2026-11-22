@@ -12,16 +12,17 @@
 //!   fails, else 200. Shape: `{ok, ready, draining, valkey: "up" | "down"}`.
 //!
 //! Rate-limit metrics come from our own per-limit 429 counters (see
-//! [`crate::ratelimit::metrics`]): `tower-governor` exposes none. The
-//! in-process WS buckets ([`bakasync_ws::ratelimit::WsRateLimits::key_count`])
-//! have no shared instance to read and stay unreported.
+//! `bakasync_ratelimit::metrics`): `tower-governor` exposes none. The
+//! in-process WS buckets
+//! ([`bakasync_ratelimit::room::RoomLimits::key_count`]) have no shared
+//! instance to read and stay unreported.
 //!
 //! [`HealthState`] is built from closures so tests can inject a fake Valkey
 //! ping, fake yt-dlp metrics, and a canned rate-limit snapshot; production
 //! uses [`HealthState::live`] with the real [`Store`], [`WsState`], the
 //! shared [`YtDlp`] handle, and the shared
-//! [`RateLimitMetrics`](crate::ratelimit::RateLimitMetrics) (attached via
-//! [`HealthState::with_rate_metrics`]).
+//! [`RateLimitMetrics`](bakasync_ratelimit::metrics::RateLimitMetrics)
+//! (attached via [`HealthState::with_rate_metrics`]).
 
 use std::future::Future;
 use std::pin::Pin;
@@ -31,8 +32,8 @@ use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::ratelimit::RateLimitMetrics;
 use bakasync_media::ytdlp::{YtDlp, YtDlpMetrics};
+use bakasync_ratelimit::metrics::RateLimitMetrics;
 use bakasync_store::valkey::Store;
 use bakasync_ws::ws::WsState;
 

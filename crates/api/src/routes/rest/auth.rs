@@ -1,7 +1,8 @@
 //! Local-account HTTP API: `POST /api/auth/register`,
 //! `POST /api/auth/login`, `POST /api/auth/logout`.
 //!
-//! Login checks the throttle first ([`check_login_throttle`]), then looks
+//! Login checks the throttle first
+//! ([`crate::login_throttle::check_login_throttle`]), then looks
 //! the user up; unknown users and wrong passwords get the same `401`
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).
@@ -18,7 +19,7 @@ use axum::{
 use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::ratelimit::throttle;
+use crate::login_throttle;
 use crate::routes::rest::http_problem::{problem_response, problem_response_with_headers};
 use crate::routes::rest::schema::auth::{AuthUser, Credentials};
 use bakasync_auth::local;
@@ -228,7 +229,7 @@ where
     }
     let ip = client_ip(&client);
     // Throttle before any lookup (fail-closed: a store error denies).
-    match throttle::check_login_throttle(&state.accounts, &ip, &body.username).await {
+    match login_throttle::check_login_throttle(&state.accounts, &ip, &body.username).await {
         Err(_) => return internal_error(),
         Ok(decision) if !decision.allowed => {
             let mut headers = HeaderMap::new();
@@ -341,7 +342,7 @@ fn uniform_denial() -> AuthResponse {
 /// Best-effort failure accounting. Failures here must not change the
 /// denial the caller already decided on.
 async fn record_failure<S: ThrottleStore>(store: &S, ip: &str, username: &str) {
-    let _ = throttle::record_login_failure(store, ip, username).await;
+    let _ = login_throttle::record_login_failure(store, ip, username).await;
 }
 
 /// Routes for the three local-auth endpoints. The caller wraps the merged

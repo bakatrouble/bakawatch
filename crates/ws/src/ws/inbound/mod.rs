@@ -26,12 +26,12 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::{SocketId, WsState};
-use crate::ratelimit::RoomUser;
 use crate::realtime::dispatch::join::SessionKind;
 use crate::realtime::dispatch::router::{RouteOutcome, error_event};
 use crate::ws::schema::ClientMessage;
 use crate::ws::schema::s2c_notices::RoomErrorMessage;
 use bakasync_domain::state::Role;
+use bakasync_ratelimit::room::RoomUser;
 
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;

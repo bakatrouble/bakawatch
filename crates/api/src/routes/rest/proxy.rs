@@ -11,11 +11,12 @@
 use axum::Router;
 use axum::response::Response;
 
-use crate::ratelimit::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
+use crate::ratelimit_layers::{proxy_ip_limit, proxy_token_limit};
 use crate::routes::rest::http_problem::problem_response;
 use bakasync_config::ServeConfig;
 use bakasync_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use bakasync_media::url_safety::AllowList;
+use bakasync_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use bakasync_store::valkey::Store;
 use bakasync_ws::realtime::playlist_stale_refresh::StaleRefresh;
 use bakasync_ws::ws::Fanout;
@@ -43,7 +44,7 @@ pub fn router(store: Store, config: &ServeConfig, fanout: &Fanout) -> Result<Rou
         store,
         config,
         fanout,
-        crate::ratelimit::RateLimitMetrics::new(),
+        bakasync_ratelimit::metrics::RateLimitMetrics::new(),
     )
 }
 
@@ -53,7 +54,7 @@ pub fn router_with_metrics(
     store: Store,
     config: &ServeConfig,
     fanout: &Fanout,
-    metrics: crate::ratelimit::RateLimitMetrics,
+    metrics: bakasync_ratelimit::metrics::RateLimitMetrics,
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
@@ -74,12 +75,12 @@ pub fn router_with_metrics(
         },
         |router| {
             router
-                .layer(crate::ratelimit::http::proxy_token_limit())
+                .layer(proxy_token_limit())
                 .layer(axum::middleware::from_fn_with_state(
                     RejectionCounter::new(metrics.clone(), PROXY_TOKEN),
                     count_rejections,
                 ))
-                .layer(crate::ratelimit::http::proxy_ip_limit())
+                .layer(proxy_ip_limit())
                 .layer(axum::middleware::from_fn_with_state(
                     RejectionCounter::new(metrics, PROXY_IP),
                     count_rejections,

@@ -68,7 +68,7 @@ async fn kevy_viewer_bind_and_room_sweep() {
 /// kevy runs both throttle scripts (read + increment-with-TTL).
 #[tokio::test]
 async fn kevy_login_throttle() {
-    use bakasync_api::ratelimit::throttle::{check_login_throttle, record_login_failure};
+    use bakasync_api::login_throttle::{check_login_throttle, record_login_failure};
     use bakasync_store::throttle::{LOGIN_MAX_FAILS_PER_USER, login_throttle_keys};
 
     let Some((_kevy, store)) = kevy_store().await else {

@@ -35,11 +35,11 @@ pub const LOCAL_VIEWER_BURST: u32 = 1200;
 /// time so a zero literal fails the build. Shared by the range and HLS
 /// routers.
 pub(crate) const LOCAL_VIEWER_PER_MINUTE_NZ: std::num::NonZeroU32 =
-    crate::ratelimit::nonzero(LOCAL_VIEWER_PER_MINUTE);
+    bakasync_ratelimit::nonzero(LOCAL_VIEWER_PER_MINUTE);
 /// [`LOCAL_VIEWER_BURST`] as a [`NonZeroU32`], evaluated at compile time
 /// so a zero literal fails the build. Shared by the range and HLS routers.
 pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
-    crate::ratelimit::nonzero(LOCAL_VIEWER_BURST);
+    bakasync_ratelimit::nonzero(LOCAL_VIEWER_BURST);
 
 /// Shared range-route state over [`LocalStore`]; tests inject [`MemoryLocalStore`](crate::media::local::MemoryLocalStore).
 #[derive(Clone, Debug)]
@@ -352,11 +352,12 @@ where
             "/media/local/{id}",
             get(local_range_handler::<S>).head(local_range_handler::<S>),
         )
-        .layer(crate::ratelimit::http::keyed_limit_nonzero(
+        .layer(bakasync_ratelimit::http::keyed_limit_nonzero(
             LOCAL_VIEWER_PER_MINUTE_NZ,
             LOCAL_VIEWER_BURST_NZ,
             LocalViewerExtractor,
+            crate::ratelimit_layers::governor_problem,
         ))
-        .layer(crate::ratelimit::http::proxy_ip_limit())
+        .layer(crate::ratelimit_layers::proxy_ip_limit())
         .with_state(state)
 }

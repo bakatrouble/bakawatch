@@ -1,5 +1,5 @@
 //! Key types for the in-process WS buckets and key extractors for the HTTP
-//! layers built in [`crate::ratelimit::http`].
+//! layers built in [`crate::http`].
 
 use std::net::{IpAddr, SocketAddr};
 
@@ -97,7 +97,7 @@ impl KeyExtractor for ProxyTokenExtractor {
 /// Per-user extractor for the playlist-preview limit.
 ///
 /// Keys on the raw value of the session cookie named `cookie_name`; the auth
-/// wiring (T-auth) supplies the real cookie name when sessions land. A
+/// wiring supplies the real cookie name when sessions land. A
 /// missing or empty cookie denies the request (fail-closed).
 #[derive(Clone, Debug)]
 pub struct SessionUserExtractor {

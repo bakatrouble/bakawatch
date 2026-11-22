@@ -1,9 +1,9 @@
-//! Rate-limit rejection counters feeding `/api/health` (N04).
+//! Rate-limit rejection counters feeding `/api/health`.
 //!
 //! `tower-governor` exposes no counters, so each limited route carries an
 //! axum middleware ([`count_rejections`]) placed **outer** to its governor
 //! layer. The middleware increments one [`AtomicU64`] per limit name on
-//! each 429. [`HealthState`](crate::routes::rest::HealthState) snapshots the
+//! each 429. `HealthState` (in `bakasync-api`) snapshots the
 //! counters under `rateLimit: {limits: {name: {rejected: n}}}`.
 //!
 //! The proxy route stacks two governors (per-IP outer, per-token inner), so
@@ -187,7 +187,11 @@ mod tests {
     use tower::ServiceExt as _;
 
     use super::*;
-    use crate::ratelimit::http::{MEDIA_CHECK_BURST, keyed_limit, media_check_limit};
+    use crate::http::{
+        MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, keyed_limit, keyed_limit_nonzero,
+    };
+    use crate::keys::ClientIpExtractor;
+    use crate::nonzero;
 
     fn ip_request(ip: IpAddr) -> HttpRequest<Body> {
         let mut req = HttpRequest::builder()
@@ -210,11 +214,31 @@ mod tests {
                 "/api/media/check",
                 axum::routing::post(|| async { "ok" }).get(|| async { "ok" }),
             )
-            .layer(media_check_limit())
+            .layer(media_check_layer())
             .layer(axum::middleware::from_fn_with_state(
                 RejectionCounter::new(metrics.clone(), name),
                 count_rejections,
             ))
+    }
+
+    // By-value is dictated by `GovernorLayer::error_handler`, not a choice.
+    #[allow(clippy::needless_pass_by_value)]
+    fn test_denial(error: tower_governor::GovernorError) -> axum::response::Response {
+        use axum::body::Body as AxumBody;
+        let status = match error {
+            tower_governor::GovernorError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
+            tower_governor::GovernorError::UnableToExtractKey => StatusCode::INTERNAL_SERVER_ERROR,
+            tower_governor::GovernorError::Other { code, .. } => code,
+        };
+        let mut res = axum::response::Response::new(AxumBody::empty());
+        *res.status_mut() = status;
+        res
+    }
+
+    fn media_check_layer() -> crate::http::KeyedRateLimitLayer<ClientIpExtractor> {
+        const PER_MINUTE: std::num::NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
+        const BURST: std::num::NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
+        keyed_limit_nonzero(PER_MINUTE, BURST, ClientIpExtractor::new(), test_denial)
     }
 
     #[tokio::test]
@@ -238,7 +262,7 @@ mod tests {
         let metrics = RateLimitMetrics::new();
         // Inner governor with a smaller burst rejects first; the outer
         // counter must skip the marked response (no double count).
-        let inner = keyed_limit(10, 2, crate::ratelimit::keys::ClientIpExtractor::new())
+        let inner = keyed_limit(10, 2, ClientIpExtractor::new(), test_denial)
             .expect("test constants are nonzero");
         let app = axum::Router::new()
             .route(
@@ -250,7 +274,7 @@ mod tests {
                 RejectionCounter::new(metrics.clone(), PROXY_TOKEN),
                 count_rejections,
             ))
-            .layer(media_check_limit())
+            .layer(media_check_layer())
             .layer(axum::middleware::from_fn_with_state(
                 RejectionCounter::new(metrics.clone(), PROXY_IP),
                 count_rejections,

@@ -69,9 +69,9 @@ fn generate(root: &Path, extra_srcs: &[&Path]) {
     // before the other extra roots, keeping regeneration byte-identical.
     let mut api_inputs = scan_inputs(&root.join("crates/api/src"), &docs);
     inputs.append(&mut api_inputs);
-    // Domain, media, ws, and store annotations stay in the documents
+    // Domain, media, ws, store, and ratelimit annotations stay in the documents
     // through these extra scan roots. Media comes before ws before store
-    // before domain to preserve the relative order, keeping
+    // before domain before ratelimit to preserve the relative order, keeping
     // regeneration byte-identical. Guarded by existence so the script also
     // runs on trees without those crates.
     for extra in extra_srcs {
@@ -113,5 +113,9 @@ fn main() {
     let ws_src = root.join("crates/ws/src");
     let store_src = root.join("crates/store/src");
     let domain_src = root.join("crates/domain/src");
-    generate(&root, &[&media_src, &ws_src, &store_src, &domain_src]);
+    let ratelimit_src = root.join("crates/ratelimit/src");
+    generate(
+        &root,
+        &[&media_src, &ws_src, &store_src, &domain_src, &ratelimit_src],
+    );
 }

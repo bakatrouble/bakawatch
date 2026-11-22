@@ -1,13 +1,13 @@
 /// Rate-limit kind for a wire `type`, mirroring the transport's
 /// `ClientMessage::rate_limit_kind`.
 use super::*;
-pub(crate) fn rate_kind(msg_type: &str) -> Option<WsMessageKind> {
+pub(crate) fn rate_kind(msg_type: &str) -> Option<MessageKind> {
     match msg_type {
-        "seek:preview" => Some(WsMessageKind::SeekPreview),
-        "playback:seek" => Some(WsMessageKind::PlaybackSeek),
-        "participant:update" => Some(WsMessageKind::ParticipantUpdate),
-        "local-media:webrtc:signal" => Some(WsMessageKind::WebrtcSignal),
-        "playlist:preview" => Some(WsMessageKind::PlaylistPreview),
+        "seek:preview" => Some(MessageKind::SeekPreview),
+        "playback:seek" => Some(MessageKind::PlaybackSeek),
+        "participant:update" => Some(MessageKind::ParticipantUpdate),
+        "local-media:webrtc:signal" => Some(MessageKind::WebrtcSignal),
+        "playlist:preview" => Some(MessageKind::PlaylistPreview),
         _ => None,
     }
 }
