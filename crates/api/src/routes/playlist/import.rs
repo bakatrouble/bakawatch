@@ -13,17 +13,13 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistState, ctx, decode_body, error_response};
+use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{ImportRequest, ImportResponse};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
-use bakasync_media::proxy::SystemDns;
-use bakasync_realtime::playlist_import::import_entries;
-use bakasync_realtime::playlist_live::allowlist;
-use bakasync_realtime::playlist_rest::load_import_preview;
 use bakasync_realtime::playlist_rest::{
-    PlaylistRestError, PlaylistStore, load_and_authorize, save_and_fanout,
+    PlaylistRestError, PlaylistStore, RestIdentity, RestMutation, import_preview,
 };
 use bakasync_ws::WsState;
 
@@ -70,44 +66,31 @@ where
     else {
         return error_response(PlaylistRestError::InvalidPayload);
     };
-    let (mut saved, access) = match load_and_authorize(
+    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let mutation = RestMutation {
+        hub: state.ws.as_ref().map(WsState::hub),
+        serve: &engine,
+        session_actor: session_actor(&state.accounts, &session),
+    };
+    let identity = RestIdentity {
+        user_id: req.identity.user_id.as_deref(),
+        user_secret: req.identity.user_secret.as_deref(),
+    };
+    let done = match import_preview(
         &state.rooms,
-        session_actor(&state.accounts, &session),
+        mutation,
         &room_id,
-        req.identity.user_id.as_deref(),
-        req.identity.user_secret.as_deref(),
+        identity,
+        now_ms(),
+        &preview_id,
+        &entry_ids,
     )
     .await
     {
-        Ok(ok) => ok,
+        Ok(done) => done,
         Err(error) => return error_response(error),
     };
-    let record =
-        match load_import_preview(&state.rooms, &preview_id, &room_id, access.caller.user_id())
-            .await
-        {
-            Ok(record) => record,
-            Err(error) => return error_response(error),
-        };
-    let now = now_ms();
-    let outcome = import_entries(
-        &mut saved,
-        &record,
-        &entry_ids,
-        &ctx(&access, now, &state.serve),
-        &SystemDns,
-        &allowlist(&crate::ws_config::ws_config_from_serve(&state.serve)),
-    );
-    if let Err(error) = save_and_fanout(
-        &state.rooms,
-        state.ws.as_ref().map(WsState::hub),
-        state.serve.youtube_iframe_default,
-        &saved,
-    )
-    .await
-    {
-        return error_response(error);
-    }
+    let outcome = done.value;
     let body = ImportResponse {
         outcome: bakasync_ws::schema::s2c_media::ImportOutcome::new(
             outcome

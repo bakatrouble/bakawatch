@@ -29,8 +29,7 @@ use crate::schema::playlist::PlaylistStateResponse;
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::RoomState;
-use bakasync_realtime::playlist_cmd::PlaylistCtx;
-use bakasync_realtime::playlist_rest::{PlaylistAccess, PlaylistRestError, PlaylistStore};
+use bakasync_realtime::playlist_rest::{PlaylistRestError, PlaylistStore};
 use bakasync_store::valkey::Store;
 use bakasync_ws::WsState;
 
@@ -112,16 +111,6 @@ where
             serde_json::from_value(value).map_err(|_| PlaylistRestError::InvalidPayload)
         }
         None => Err(PlaylistRestError::InvalidPayload),
-    }
-}
-
-/// Mutation context for the reducers: actor, clock, configured limits.
-fn ctx<'a>(access: &'a PlaylistAccess, now: i64, serve: &'a ServeConfig) -> PlaylistCtx<'a> {
-    PlaylistCtx {
-        actor_id: Some(access.caller.user_id()),
-        now_ms: now,
-        playlist_limit: serve.room_playlist_limit,
-        action_log_limit: serve.room_action_log_limit,
     }
 }
 

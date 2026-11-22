@@ -495,3 +495,60 @@ where
         value,
     })
 }
+
+/// Import entries of a stored preview into the room: authorize, check the
+/// preview against the room and caller, import, persist, and fan out.
+///
+/// # Errors
+/// [`PlaylistRestError`] for the authorization, preview, or store refusal.
+pub async fn import_preview<R, F>(
+    rooms: &R,
+    mutation: RestMutation<'_, F>,
+    room_id: &str,
+    identity: RestIdentity<'_>,
+    now: i64,
+    preview_id: &str,
+    entry_ids: &[String],
+) -> Result<Mutated<crate::playlist_import::ImportOutcome>, PlaylistRestError>
+where
+    R: PlaylistStore,
+    F: Future<Output = Result<Option<Caller>, ()>>,
+{
+    let (mut state, access) = load_and_authorize(
+        rooms,
+        mutation.session_actor,
+        room_id,
+        identity.user_id,
+        identity.user_secret,
+    )
+    .await?;
+    let actor = access.caller.user_id().to_owned();
+    let record = load_import_preview(rooms, preview_id, room_id, &actor).await?;
+    let ctx = PlaylistCtx {
+        actor_id: Some(&actor),
+        now_ms: now,
+        playlist_limit: mutation.serve.room_playlist_limit,
+        action_log_limit: mutation.serve.room_action_log_limit,
+    };
+    let allow = playlist_live::allowlist(mutation.serve);
+    let outcome = crate::playlist_import::import_entries(
+        &mut state,
+        &record,
+        entry_ids,
+        &ctx,
+        &bakasync_media::proxy::SystemDns,
+        &allow,
+    );
+    save_and_fanout(
+        rooms,
+        mutation.hub,
+        mutation.serve.youtube_iframe_default,
+        &state,
+    )
+    .await?;
+    Ok(Mutated {
+        state,
+        actor,
+        value: outcome,
+    })
+}
