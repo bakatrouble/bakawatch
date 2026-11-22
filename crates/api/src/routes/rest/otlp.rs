@@ -16,9 +16,9 @@ use axum::body::Body;
 use axum::http::StatusCode;
 use axum::{Router, middleware};
 
-use crate::config::ServeConfig;
-use crate::config::uptrace::UPTRACE_DSN_HEADER;
 use crate::routes::rest::http_problem::problem_for_status;
+use bakasync_config::ServeConfig;
+use bakasync_config::uptrace::UPTRACE_DSN_HEADER;
 
 /// Same-origin browser proxy paths.
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";

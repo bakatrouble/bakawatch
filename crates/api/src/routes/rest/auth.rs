@@ -18,12 +18,12 @@ use axum::{
 use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::config::ServeConfig;
 use crate::ratelimit::throttle;
 use crate::routes::rest::http_problem::{problem_response, problem_response_with_headers};
 use crate::routes::rest::schema::auth::{AuthUser, Credentials};
 use bakasync_auth::local;
 use bakasync_auth::sessions;
+use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::{RegisterOutcome, SITE_ROLE_USER};
 use bakasync_store::AccountRepo;
 use bakasync_store::throttle::ThrottleStore;

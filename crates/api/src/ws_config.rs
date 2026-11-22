@@ -5,7 +5,7 @@
 
 use bakasync_ws::WsConfig;
 
-use crate::config::ServeConfig;
+use bakasync_config::ServeConfig;
 
 /// Fill the engine [`WsConfig`] from the already-parsed serve config.
 /// Every `ServeConfig` field the engine reads is copied here (plus the media

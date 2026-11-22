@@ -7,13 +7,14 @@
 //!
 //! * [`session`]: the session cookie layer and the Valkey session store.
 //! * [`routes`]: the REST handlers plus the served OpenAPI document.
-//! * [`config`]: [`config::ServeConfig`] and the clap CLI loader.
+//! * [`telemetry_config`]: the [`telemetry_config::telemetry_config_from_serve`] seam filling the
+//!   telemetry-owned [`bakasync_telemetry::init::TelemetryConfig`] from [`bakasync_config::ServeConfig`].
 //! * [`ratelimit`]: the HTTP governor machinery, the store-backed login
 //!   throttle, and the rejection counters. Telemetry lives in
 //!   `bakasync-telemetry`; redaction is the single copy in
 //!   [`bakasync_domain::redact`].
 //! * [`ws_config`]: the [`ws_config::ws_config_from_serve`] seam filling the
-//!   ws-owned [`bakasync_ws::WsConfig`] from [`config::ServeConfig`] (the ws
+//!   ws-owned [`bakasync_ws::WsConfig`] from [`bakasync_config::ServeConfig`] (the ws
 //!   crate never imports the config layer).
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
@@ -30,8 +31,8 @@
 )]
 
 pub mod app;
-pub mod config;
 pub mod ratelimit;
 pub mod routes;
 pub mod session;
+pub mod telemetry_config;
 pub mod ws_config;

@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use clap::Parser;
 
 use bakasync_api::app::{Backends, build_api_router};
-use bakasync_api::config::{AdminCommand, Cli, Commands, ServeConfig};
+use bakasync_config::{AdminCommand, Cli, Commands, ServeConfig};
 
 mod admin_create;
 mod shutdown;
@@ -35,7 +35,9 @@ async fn main() -> ExitCode {
     // Telemetry owns the subscriber (base fmt output always; OTel layers only
     // when OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once, before any
     // log line. The guard flushes the batch exporters on shutdown.
-    let _telemetry = bakasync_telemetry::init::init(&cli.serve.telemetry_config());
+    let _telemetry = bakasync_telemetry::init::init(
+        &bakasync_api::telemetry_config::telemetry_config_from_serve(&cli.serve),
+    );
     let Cli { command, serve } = cli;
     match command {
         Some(Commands::Admin { cmd }) => {

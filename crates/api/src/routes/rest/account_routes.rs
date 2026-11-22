@@ -38,7 +38,7 @@ pub struct PasswordState<A, T> {
     pub backend: A,
     /// Live session records (deleted on revoke).
     pub sessions: T,
-    /// Copied from [`ServeConfig`](crate::config::ServeConfig) at startup.
+    /// Copied from [`ServeConfig`](bakasync_config::ServeConfig) at startup.
     pub config: AuthConfig,
 }
 

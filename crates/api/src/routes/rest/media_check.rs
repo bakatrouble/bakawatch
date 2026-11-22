@@ -22,12 +22,12 @@ use axum::{
 };
 use serde_json::Value;
 
-use crate::config::ServeConfig;
 use crate::ratelimit::{MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections};
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::media_check::{
     CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES,
 };
+use bakasync_config::ServeConfig;
 use bakasync_media::proxy::SystemDns;
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
 use bakasync_media::resolve::{

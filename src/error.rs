@@ -10,7 +10,7 @@ use thiserror::Error;
 pub enum Error {
     /// Configuration failed to load or validate at startup.
     #[error(transparent)]
-    Config(#[from] bakasync_api::config::ConfigError),
+    Config(#[from] bakasync_config::ConfigError),
     /// Valkey store failure.
     #[error(transparent)]
     Store(#[from] bakasync_store::valkey::StoreError),

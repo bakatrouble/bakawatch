@@ -10,17 +10,17 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use crate::support::kevy_store::KevyStore;
 
-use bakasync_api::config::Cli;
 use bakasync_api::routes::rest::playlist::{PlaylistState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
+use bakasync_config::Cli;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::identity::hash_secret;
 use bakasync_ws::ws::WsState;
 
-pub(crate) fn serve_config() -> bakasync_api::config::ServeConfig {
+pub(crate) fn serve_config() -> bakasync_config::ServeConfig {
     Cli::try_parse_from(["bakasync", "--valkey-url", "redis://127.0.0.1:6379"])
         .expect("serve config parses")
         .serve

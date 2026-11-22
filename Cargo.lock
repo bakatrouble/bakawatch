@@ -601,6 +601,7 @@ dependencies = [
  "axum-vite-spa-bundle",
  "bakasync-api",
  "bakasync-auth",
+ "bakasync-config",
  "bakasync-domain",
  "bakasync-media",
  "bakasync-store",
@@ -641,6 +642,7 @@ dependencies = [
  "axum",
  "axum-reverse-proxy",
  "bakasync-auth",
+ "bakasync-config",
  "bakasync-domain",
  "bakasync-media",
  "bakasync-store",
@@ -687,6 +689,15 @@ dependencies = [
  "tokio",
  "tower-sessions",
  "tracing",
+]
+
+[[package]]
+name = "bakasync-config"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "http",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

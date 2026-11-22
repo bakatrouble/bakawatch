@@ -27,7 +27,6 @@ use openidconnect::{
 use tower_sessions::Session;
 
 use super::oidc_link;
-use crate::config::ServeConfig;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::auth::AuthUser;
 use crate::routes::rest::schema::oidc_routes::CallbackQuery;
@@ -37,22 +36,27 @@ use bakasync_auth::oidc_provider::{
     NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
 };
 use bakasync_auth::sessions::login_session;
+use bakasync_config::ServeConfig;
 use bakasync_domain::identities::OidcLinkStore;
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::identities::{FindOrCreateError, FindOrCreateOutcome, find_or_create_account};
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, IdentityRepo};
 
-impl From<&ServeConfig> for OidcConfig {
-    fn from(cfg: &ServeConfig) -> Self {
-        let enabled = cfg.oidc_enabled();
-        Self {
-            issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
-            client_id: cfg.oidc_client_id.clone().unwrap_or_default(),
-            client_secret: cfg.oidc_client_secret.clone().unwrap_or_default(),
-            redirect_url: cfg.oidc_redirect_url.clone().unwrap_or_default(),
-            enabled,
-        }
+/// Build the OIDC config from the already-parsed serve config.
+///
+/// Replaces the old `From<&ServeConfig>` impl: after the move both types are
+/// foreign to `bakasync-api`, so the orphan rule forbids the impl. Same seam
+/// pattern as `ws_config_from_serve`.
+#[must_use]
+pub fn oidc_config_from_serve(cfg: &ServeConfig) -> OidcConfig {
+    let enabled = cfg.oidc_enabled();
+    OidcConfig {
+        issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
+        client_id: cfg.oidc_client_id.clone().unwrap_or_default(),
+        client_secret: cfg.oidc_client_secret.clone().unwrap_or_default(),
+        redirect_url: cfg.oidc_redirect_url.clone().unwrap_or_default(),
+        enabled,
     }
 }
 
@@ -75,7 +79,7 @@ fn failure_status(failure: &OidcFailure) -> StatusCode {
 pub struct OidcState<S = Store> {
     /// Account rows and identity links (Valkey in prod, fake in tests).
     pub accounts: S,
-    /// Copied from [`ServeConfig`](crate::config::ServeConfig) at startup.
+    /// Copied from [`ServeConfig`](bakasync_config::ServeConfig) at startup.
     pub config: OidcConfig,
 }
 

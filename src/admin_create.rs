@@ -6,8 +6,8 @@
 //! the password never appears in output.
 
 use bakasync::cli::admin::{AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin};
-use bakasync_api::config::ServeConfig;
 use bakasync_auth::local::validate_username;
+use bakasync_config::ServeConfig;
 
 /// `admin create`: promote an existing account to site admin, or create
 /// one. Exit 0 on success, 1 on config/store errors, 2 on usage errors.

@@ -30,7 +30,7 @@ pub fn parse_log_filter(directive: &str) -> tracing_subscriber::EnvFilter {
 }
 
 /// Config for [`init`]. Built by the API layer from `ServeConfig`
-/// (`telemetry_config()`); this crate never imports the API config.
+/// (`telemetry_config_from_serve`); this crate never imports the config crate.
 #[derive(Debug, Clone)]
 pub struct TelemetryConfig {
     /// OTLP/HTTP collector base URL, trimmed. `None` (or blank) means OFF.

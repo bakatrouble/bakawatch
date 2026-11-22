@@ -18,9 +18,9 @@ use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
 use bakasync_api::app::{Backends, build_api_router};
-use bakasync_api::config::Cli;
 use bakasync_api::ratelimit::RateLimitMetrics;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
+use bakasync_config::Cli;
 use bakasync_store::valkey::{Store, keys};
 use bakasync_ws::ws::{RoomBackend, WsState};
 

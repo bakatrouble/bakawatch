@@ -10,7 +10,6 @@
 use axum::Router;
 use axum::http::StatusCode;
 
-use crate::config::ServeConfig;
 use crate::ratelimit::RateLimitMetrics;
 use crate::routes::openapi;
 use crate::routes::rest::http_problem::problem_for_status;
@@ -19,6 +18,7 @@ use crate::routes::rest::{
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
 use crate::session::{layer::session_layer, store::ValkeySessionStore};
+use bakasync_config::ServeConfig;
 use bakasync_media::ytdlp::YtDlp;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
@@ -54,7 +54,8 @@ fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &W
         ValkeySessionStore::new(store.clone()),
         config.into(),
     );
-    let oidc_state = oidc_routes::OidcState::new(meta.clone(), config.into());
+    let oidc_state =
+        oidc_routes::OidcState::new(meta.clone(), oidc_routes::oidc_config_from_serve(config));
     let rooms_state = rooms::RoomsState::new(store.clone(), meta.clone()).with_ws(ws_state.clone());
     let playlist_state = playlist::PlaylistState::new(store.clone(), meta.clone(), config.clone())
         .with_ws(ws_state.clone());

@@ -203,7 +203,7 @@ impl bakasync_api::routes::rest::playlist_store::PlaylistStore for KevyStore {
     }
     async fn resolve_media(
         &self,
-        _serve: &bakasync_api::config::ServeConfig,
+        _serve: &bakasync_config::ServeConfig,
         _url: &str,
         _name: Option<&str>,
     ) -> Option<Result<bakasync_media::resolve::ResolvedMedia, String>> {

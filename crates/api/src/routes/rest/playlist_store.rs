@@ -8,7 +8,7 @@
 //! tests use the in-process fake in `tests/support`.
 
 use super::playlist_access::PlaylistAuthStore;
-use crate::config::ServeConfig;
+use bakasync_config::ServeConfig;
 use bakasync_domain::state::RoomState;
 use bakasync_media::resolve::ResolvedMedia;
 use bakasync_ws::realtime::delete_store::DeleteStore;

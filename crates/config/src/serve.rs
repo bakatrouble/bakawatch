@@ -240,19 +240,6 @@ impl ServeConfig {
         }
     }
 
-    /// Telemetry config for `bakasync-telemetry`: the resolved endpoint,
-    /// headers, service name, and log directive. The log-directive parse
-    /// with its `info` fallback lives in the telemetry crate.
-    #[must_use]
-    pub fn telemetry_config(&self) -> bakasync_telemetry::init::TelemetryConfig {
-        bakasync_telemetry::init::TelemetryConfig {
-            endpoint: self.otlp_endpoint(),
-            headers: self.otlp_headers(),
-            service_name: self.otel_service_name.clone(),
-            log_directive: self.log_directive().to_owned(),
-        }
-    }
-
     /// `DATABASE_URL` trimmed (always present: clap fills the default).
     #[must_use]
     pub fn database_url_resolved(&self) -> String {

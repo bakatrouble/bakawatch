@@ -30,8 +30,8 @@ use super::playlist_access::{
 };
 use super::playlist_store::PlaylistStore;
 use super::schema::playlist::PlaylistStateResponse;
-use crate::config::ServeConfig;
 use crate::routes::rest::http_problem::problem_response;
+use bakasync_config::ServeConfig;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_store::AccountRepo;
 use bakasync_store::valkey::Store;
