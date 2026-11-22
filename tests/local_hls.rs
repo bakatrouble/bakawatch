@@ -21,8 +21,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
 use bakasync_api::routes::local_hls;
-use bakasync_api::routes::local_range::LocalRangeState;
 use bakasync_domain::state::{OwnerKind, Role, create_room_state};
+use bakasync_media::local::serve::RangeService;
 use bakasync_media::local::{
     AbrInfo, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
     apply_abr_to_meta, parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
@@ -101,9 +101,9 @@ fn abr_info() -> AbrInfo {
     }
 }
 
-fn state() -> (LocalRangeState<MemoryLocalStore>, MemoryLocalStore) {
+fn state() -> (RangeService<MemoryLocalStore>, MemoryLocalStore) {
     let store = MemoryLocalStore::with_clock(1_000_000);
-    let state = LocalRangeState {
+    let state = RangeService {
         store: store.clone(),
         fanout: Fanout::new(64),
         pending: PendingChunks::default(),

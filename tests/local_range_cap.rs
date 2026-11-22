@@ -21,7 +21,8 @@ use axum::extract::ConnectInfo;
 use http::{Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakasync_api::routes::local_range::{self, LocalRangeState};
+use bakasync_api::routes::local_range;
+use bakasync_media::local::serve::RangeService;
 use bakasync_media::local::{
     BLOCK_BYTES, BlockCache as _, LocalMediaMeta, MAX_SINGLE_READ_BYTES, MediaMetaStore as _,
     MemoryLocalStore,
@@ -38,7 +39,7 @@ fn data() -> Vec<u8> {
 }
 
 #[allow(clippy::cast_possible_truncation)] // fixture consts (600_000, 256 KiB) fit u64/usize.
-async fn ready_state() -> (LocalRangeState<MemoryLocalStore>, String, Vec<u8>) {
+async fn ready_state() -> (RangeService<MemoryLocalStore>, String, Vec<u8>) {
     let store = MemoryLocalStore::with_clock(1_000_000);
     let data = data();
     store
@@ -65,7 +66,7 @@ async fn ready_state() -> (LocalRangeState<MemoryLocalStore>, String, Vec<u8>) {
     let vt = issue_viewer_capability(&store, "room-1", "u1")
         .await
         .unwrap();
-    let state = LocalRangeState {
+    let state = RangeService {
         store,
         fanout: Fanout::new(64),
         pending: PendingChunks::default(),
@@ -76,7 +77,7 @@ async fn ready_state() -> (LocalRangeState<MemoryLocalStore>, String, Vec<u8>) {
 }
 
 async fn get(
-    state: LocalRangeState<MemoryLocalStore>,
+    state: RangeService<MemoryLocalStore>,
     vt: &str,
     range: &str,
 ) -> (StatusCode, http::HeaderMap, Vec<u8>) {

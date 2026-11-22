@@ -26,7 +26,8 @@ use http::{HeaderMap, Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
 use bakasync_api::routes::local_gate::LocalViewerExtractor;
-use bakasync_api::routes::local_range::{self, LocalRangeState};
+use bakasync_api::routes::local_range;
+use bakasync_media::local::serve::RangeService;
 use bakasync_media::local::{
     LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore,
     relay::{PendingChunks, ProviderTable},
@@ -46,9 +47,9 @@ fn fixture() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
 
-fn test_state(timeout: Duration) -> (LocalRangeState<MemoryLocalStore>, MemoryLocalStore) {
+fn test_state(timeout: Duration) -> (RangeService<MemoryLocalStore>, MemoryLocalStore) {
     let store = MemoryLocalStore::with_clock(1_000_000);
-    let state = LocalRangeState {
+    let state = RangeService {
         store: store.clone(),
         fanout: Fanout::new(64),
         pending: PendingChunks::default(),
@@ -82,7 +83,7 @@ async fn seed_ready(store: &MemoryLocalStore, providers: &ProviderTable, socket:
 /// wait on before sending requests (fan-out drops without receivers).
 #[allow(clippy::cast_possible_truncation)] // read offsets in tests are block-scale; fit usize.
 fn spawn_provider(
-    state: &LocalRangeState<MemoryLocalStore>,
+    state: &RangeService<MemoryLocalStore>,
     data: Vec<u8>,
 ) -> (Arc<AtomicUsize>, tokio::sync::oneshot::Receiver<()>) {
     let mut rx = state.fanout.subscribe();

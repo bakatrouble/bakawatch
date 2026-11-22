@@ -108,7 +108,7 @@ pub fn build_api_router(
         let Some(meta) = backends.meta.clone() else {
             return Err("metadata database unavailable: missing handle".to_owned());
         };
-        if let Some(local_range) = local_range::LocalRangeState::live(&ws_state) {
+        if let Some(local_range) = local_range::live_range_service(&ws_state) {
             api = api.merge(local_range::router(local_range.clone()));
             api = api.merge(local_hls::router(local_range));
         }

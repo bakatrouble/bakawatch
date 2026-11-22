@@ -15,8 +15,8 @@ use axum::routing::get;
 
 use crate::routes::http_problem::problem_response;
 use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
-use crate::routes::local_range::LocalRangeState;
 use crate::schema::local_hls::HlsQuery;
+use bakasync_media::local::serve::RangeService;
 use bakasync_media::local::{
     HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, LocalMediaMeta, LocalStore, ValidateOutcome,
     invalidate_room_viewers, master_playlist_text, validate_viewer_capability,
@@ -35,7 +35,7 @@ fn error(status: StatusCode, code: &str) -> Response {
 /// handlers render them (a `Result<_, Response>` would trip
 /// `result_large_err`: `Response` is ≥128 bytes).
 async fn gate<S: LocalStore>(
-    state: &LocalRangeState<S>,
+    state: &RangeService<S>,
     media_id: &str,
     vt: Option<&str>,
     uid: Option<&str>,
@@ -120,7 +120,7 @@ fn playlist_response(text: String) -> Response {
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 async fn master_handler<S>(
-    State(state): State<LocalRangeState<S>>,
+    State(state): State<RangeService<S>>,
     Path(media_id): Path<String>,
     Query(query): Query<HlsQuery>,
     MaybePeer(peer): MaybePeer,
@@ -170,7 +170,7 @@ where
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 async fn variant_handler<S>(
-    State(state): State<LocalRangeState<S>>,
+    State(state): State<RangeService<S>>,
     Path((media_id, variant_id)): Path<(String, String)>,
     Query(query): Query<HlsQuery>,
     MaybePeer(peer): MaybePeer,
@@ -217,7 +217,7 @@ where
 
 /// Routes for the master and variant playlists with the rate-limit layers:
 /// per-IP 240/min (reused) + per-viewer 120/min (reused).
-pub fn router<S>(state: LocalRangeState<S>) -> axum::Router
+pub fn router<S>(state: RangeService<S>) -> axum::Router
 where
     S: LocalStore + Clone + Send + Sync + 'static,
 {

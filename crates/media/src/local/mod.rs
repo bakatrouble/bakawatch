@@ -23,6 +23,7 @@ pub mod blocks;
 pub mod hls;
 pub mod range;
 pub mod relay;
+pub mod serve;
 pub mod viewer;
 #[cfg(any(test, feature = "test-helpers"))]
 mod viewer_memory;

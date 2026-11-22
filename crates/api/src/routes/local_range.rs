@@ -12,20 +12,12 @@ use axum::response::Response;
 use axum::routing::get;
 
 use crate::routes::http_problem::problem_response;
-/// Peer address and per-viewer limiter key from
-/// [`crate::routes::local_gate`].
 use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
 use crate::schema::local_range::LocalQuery;
-use bakasync_media::local::{
-    ChunkError, LocalMediaMeta, LocalStore, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError,
-    ValidateOutcome, blocks_for_range, content_range_value, invalidate_room_viewers,
-    local_media_read_event_for, parse_range_header, validate_viewer_capability,
-};
-use bakasync_media::local::{MAX_AGE_SECS, relay::PendingChunks, relay::ProviderTable};
-use bakasync_wire::fanout::{Fanout, FanoutEvent};
+use bakasync_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
+use bakasync_media::local::{LocalStore, MAX_AGE_SECS, content_range_value};
 use bakasync_ws::WsState;
 
-/// Timeout for one provider block read (504 on expiry).
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Sustained per-viewer rate and burst (mirrors the proxy per-token 1200/min).
@@ -42,102 +34,16 @@ pub(crate) const LOCAL_VIEWER_PER_MINUTE_NZ: std::num::NonZeroU32 =
 pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
     bakasync_ratelimit::nonzero(LOCAL_VIEWER_BURST);
 
-/// Shared range-route state over [`LocalStore`]; tests inject [`MemoryLocalStore`](crate::media::local::MemoryLocalStore).
-#[derive(Clone, Debug)]
-pub struct LocalRangeState<S> {
-    /// Viewer caps, relay meta, block cache.
-    pub store: S,
-    pub fanout: Fanout,
-    pub pending: PendingChunks,
-    pub providers: ProviderTable,
-    pub provider_timeout: Duration,
-}
-
-impl LocalRangeState<bakasync_store::valkey::Store> {
-    /// Production state from shared WS state. `None` without a store.
-    #[must_use]
-    pub fn live(ws: &WsState) -> Option<Self> {
-        ws.store().map(|store| Self {
-            store: store.clone(),
-            fanout: ws.fanout().clone(),
-            pending: ws.pending_chunks().clone(),
-            providers: ws.providers().clone(),
-            provider_timeout: PROVIDER_TIMEOUT,
-        })
-    }
-}
-
-#[derive(Debug)]
-enum FetchError {
-    Timeout,
-    Provider(String),
-    Store(String),
-}
-
-#[allow(clippy::cast_possible_truncation)] // caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize.
-async fn fetch_bytes<S: LocalStore>(
-    state: &LocalRangeState<S>,
-    meta: &LocalMediaMeta,
-    start: u64,
-    end: u64,
-) -> Result<Vec<u8>, FetchError> {
-    let mut assembled = Vec::with_capacity((end - start + 1) as usize);
-    for block_start in blocks_for_range(start, end) {
-        let block = match state.store.block_get(&meta.id, block_start).await {
-            Ok(Some(bytes)) => bytes,
-            Ok(None) => read_block_from_provider(state, meta, block_start).await?,
-            Err(e) => return Err(FetchError::Store(e.to_string())),
-        };
-        let from = start.saturating_sub(block_start) as usize;
-        let to = (end - block_start + 1).min(block.len() as u64) as usize;
-        if from >= block.len() || from >= to {
-            return Err(FetchError::Timeout);
-        }
-        assembled.extend_from_slice(&block[from..to]);
-    }
-    Ok(assembled)
-}
-
-/// Read one aligned block from the provider: publish `local-media:read`,
-/// wait for the matching chunk, cache the bytes on success.
-async fn read_block_from_provider<S: LocalStore>(
-    state: &LocalRangeState<S>,
-    meta: &LocalMediaMeta,
-    block_start: u64,
-) -> Result<Vec<u8>, FetchError> {
-    use bakasync_media::local::BLOCK_BYTES;
-
-    let size = meta.size_bytes.ok_or(FetchError::Timeout)?;
-    let end = (block_start + BLOCK_BYTES - 1).min(size - 1);
-    let (request_id, rx) = state.pending.begin();
-    state.fanout.publish(FanoutEvent::room(
-        &meta.room_id,
-        local_media_read_event_for(
-            &meta.room_id,
-            &meta.owner_user_id,
-            &request_id,
-            &meta.id,
-            block_start,
-            end,
-        ),
-    ));
-    let result = tokio::time::timeout(state.provider_timeout, rx).await;
-    state.pending.cancel(&request_id);
-    match result {
-        Err(_) | Ok(Err(_) | Ok(Err(ChunkError::Timeout))) => Err(FetchError::Timeout),
-        Ok(Ok(Err(ChunkError::Provider(message)))) => Err(FetchError::Provider(message)),
-        Ok(Ok(Ok(bytes))) => {
-            if bytes.is_empty() {
-                return Err(FetchError::Timeout);
-            }
-            state
-                .store
-                .block_put(&meta.id, block_start, &bytes)
-                .await
-                .map_err(|e| FetchError::Store(e.to_string()))?;
-            Ok(bytes)
-        }
-    }
+/// Production range state from shared WS state. `None` without a store.
+#[must_use]
+pub fn live_range_service(ws: &WsState) -> Option<RangeService<bakasync_store::valkey::Store>> {
+    ws.store().map(|store| RangeService {
+        store: store.clone(),
+        fanout: ws.fanout().clone(),
+        pending: ws.pending_chunks().clone(),
+        providers: ws.providers().clone(),
+        provider_timeout: PROVIDER_TIMEOUT,
+    })
 }
 
 /// RFC 9457 problem for `GET`, bare status for `HEAD` (a `HEAD` answer has
@@ -156,7 +62,7 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_lines)] // range parse/authorize/fetch/respond pipeline shares the resolved meta.
 pub async fn serve_local_range<S: LocalStore>(
-    state: &LocalRangeState<S>,
+    state: &RangeService<S>,
     media_id: &str,
     vt: Option<&str>,
     uid: Option<&str>,
@@ -164,124 +70,80 @@ pub async fn serve_local_range<S: LocalStore>(
     range: Option<&str>,
     head_only: bool,
 ) -> Response {
-    let (Some(vt), Some(uid)) = (vt, uid) else {
-        return error(StatusCode::FORBIDDEN, "invalid_capability", head_only);
-    };
-    let Some(ip) = client_ip else {
-        return error(
+    match bakasync_media::local::serve::serve(state, media_id, vt, uid, client_ip, range).await {
+        Ok(served) => served_response(served, head_only),
+        Err(refusal) => refusal_response(refusal, head_only),
+    }
+}
+
+/// The HTTP response for a refused read.
+fn refusal_response(refusal: RangeRefusal, head_only: bool) -> Response {
+    match refusal {
+        RangeRefusal::InvalidCapability => {
+            error(StatusCode::FORBIDDEN, "invalid_capability", head_only)
+        }
+        RangeRefusal::ConnectInfoMissing => error(
             StatusCode::INTERNAL_SERVER_ERROR,
             "connect_info_missing",
             head_only,
-        );
-    };
-
-    let meta = match state.store.meta_get(media_id).await {
-        Ok(Some(meta)) => meta,
-        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found", head_only),
-        Err(_) => {
-            return error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "store_unavailable",
-                head_only,
-            );
-        }
-    };
-    let size = match meta.size_bytes {
-        Some(size) if size > 0 => size,
-        _ => return error(StatusCode::NOT_FOUND, "not_ready", head_only),
-    };
-    if !meta.ready {
-        return error(StatusCode::NOT_FOUND, "not_ready", head_only);
-    }
-
-    match validate_viewer_capability(&state.store, &meta.room_id, uid, vt, &ip.to_string()).await {
-        Ok(ValidateOutcome::Valid) => {}
-        Ok(ValidateOutcome::Invalid) => {
-            return error(StatusCode::FORBIDDEN, "invalid_capability", head_only);
-        }
-        Err(_) => {
-            return error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "store_unavailable",
-                head_only,
-            );
-        }
-    }
-
-    if !state.providers.is_online(&meta.room_id, &meta.id) {
-        // Zero presence: capabilities die here, even before the 410.
-        if let Err(err) = invalidate_room_viewers(&state.store, &meta.room_id).await {
-            tracing::warn!(room = %bakasync_domain::redact::redact("room", &meta.room_id), %err, "local range: viewer invalidation failed");
-        }
-        return error(StatusCode::GONE, "owner_offline", head_only);
-    }
-
-    let (status, start, mut end) = match parse_range_header(range, size) {
-        Ok(ParsedRange::Full) => (StatusCode::OK, 0, size - 1),
-        Ok(ParsedRange::Ranged { start, end }) => (StatusCode::PARTIAL_CONTENT, start, end),
-        Err(RangeError::Unsatisfiable) => {
+        ),
+        RangeRefusal::NotFound => error(StatusCode::NOT_FOUND, "not_found", head_only),
+        RangeRefusal::StoreUnavailable => error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "store_unavailable",
+            head_only,
+        ),
+        RangeRefusal::NotReady => error(StatusCode::NOT_FOUND, "not_ready", head_only),
+        RangeRefusal::OwnerOffline => error(StatusCode::GONE, "owner_offline", head_only),
+        RangeRefusal::RangeNotSatisfiable { size } => {
             let mut response = error(
                 StatusCode::RANGE_NOT_SATISFIABLE,
                 "range_not_satisfiable",
                 head_only,
             );
-            // `size` is numeric, so this value always parses; the `if let`
-            // keeps the impossible failure from panicking.
             if let Ok(value) = format!("bytes */{size}").parse() {
                 response.headers_mut().insert(header::CONTENT_RANGE, value);
             }
-            return response;
+            response
         }
-    };
-    // One read serves at most MAX_SINGLE_READ_BYTES: a huge `Range` is clamped
-    // to `start..start + MAX` and answered 206 with the capped `Content-Range`,
-    // so the `Vec::with_capacity` in `fetch_bytes` never grows with the ask.
-    if status == StatusCode::PARTIAL_CONTENT && end - start + 1 > MAX_SINGLE_READ_BYTES {
-        end = start + MAX_SINGLE_READ_BYTES - 1;
+        RangeRefusal::ProviderTimeout => {
+            error(StatusCode::GATEWAY_TIMEOUT, "provider_timeout", head_only)
+        }
+        RangeRefusal::ProviderError => error(StatusCode::BAD_GATEWAY, "provider_error", head_only),
     }
+}
 
-    let bytes = match fetch_bytes(state, &meta, start, end).await {
-        Ok(bytes) => bytes,
-        Err(FetchError::Timeout) => {
-            return error(StatusCode::GATEWAY_TIMEOUT, "provider_timeout", head_only);
-        }
-        Err(FetchError::Provider(detail)) => {
-            tracing::warn!(media = %meta.id, %detail, "local provider failed a block read");
-            return error(StatusCode::BAD_GATEWAY, "provider_error", head_only);
-        }
-        Err(FetchError::Store(detail)) => {
-            tracing::warn!(media = %meta.id, %detail, "local block cache failed");
-            return error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "store_unavailable",
-                head_only,
-            );
-        }
+/// The `200`/`206` response with the bytes (none for HEAD).
+fn served_response(served: ServedRange, head_only: bool) -> Response {
+    let status = match served.kind {
+        RangeKind::Full => StatusCode::OK,
+        RangeKind::Partial => StatusCode::PARTIAL_CONTENT,
     };
-
     let mut builder = Response::builder()
         .status(status)
         .header(
             "content-type",
-            meta.content_type
+            served
+                .content_type
                 .as_deref()
                 .unwrap_or("application/octet-stream"),
         )
         .header("accept-ranges", "bytes")
         .header("cache-control", format!("private, max-age={MAX_AGE_SECS}"))
         .header("access-control-allow-origin", "*")
-        .header("content-length", bytes.len().to_string());
+        .header("content-length", served.bytes.len().to_string());
     if status == StatusCode::PARTIAL_CONTENT {
-        builder = builder.header("content-range", content_range_value(start, end, size));
+        builder = builder.header(
+            "content-range",
+            content_range_value(served.start, served.end, served.size),
+        );
     }
-    // The builder fails only on invalid status/header values: the status is
-    // a `StatusCode`, the header names are literals, and the values come
-    // from numeric sizes or provider meta. A corrupt provider content-type
-    // would panic under `expect`, so it answers 500 here instead.
+    // The builder fails only on invalid status/header values; a corrupt
+    // provider content-type answers 500 here instead of panicking.
     let body = if head_only {
         builder.body(Body::empty())
     } else {
-        builder.body(Body::from(bytes))
+        builder.body(Body::from(served.bytes))
     };
     match body {
         Ok(response) => response,
@@ -317,7 +179,7 @@ pub async fn serve_local_range<S: LocalStore>(
 /// @return 502: $ProblemBody application/problem+json "Provider answered with an error"
 /// @return 504: $ProblemBody application/problem+json "Provider read timed out"
 async fn local_range_handler<S>(
-    State(state): State<LocalRangeState<S>>,
+    State(state): State<RangeService<S>>,
     Path(media_id): Path<String>,
     Query(query): Query<LocalQuery>,
     method: Method,
@@ -344,7 +206,7 @@ where
 }
 
 /// Route for `GET`/`HEAD /api/media/local/{id}`: per-IP 2400/min + per-viewer 1200/min (10x).
-pub fn router<S>(state: LocalRangeState<S>) -> axum::Router
+pub fn router<S>(state: RangeService<S>) -> axum::Router
 where
     S: LocalStore + Clone + Send + Sync + 'static,
 {
