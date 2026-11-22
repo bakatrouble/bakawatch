@@ -8,6 +8,7 @@ bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true
 bakasync-ws.workspace = true
+bakasync-realtime.workspace = true
 bakasync-auth.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-config.workspace = true

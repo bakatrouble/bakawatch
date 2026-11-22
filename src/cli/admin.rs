@@ -69,7 +69,7 @@ impl AdminError {
 
 /// One `audit:admin` JSON entry: actor, action, target, time.
 /// Built with `json!` + `Display` (like
-/// [`bakasync_api::routes::rest::admin_store::audit_entry`]): `Value::to_string` is
+/// [`bakasync_api::routes::admin_store::audit_entry`]): `Value::to_string` is
 /// infallible, so auditing never panics on serialization. Field order
 /// matches the established entry layout.
 #[must_use]

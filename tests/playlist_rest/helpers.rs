@@ -10,15 +10,15 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use crate::support::kevy_store::KevyStore;
 
-use bakasync_api::routes::rest::playlist::{PlaylistState, router};
+use bakasync_api::routes::playlist::{PlaylistState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_config::Cli;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_realtime::identity::hash_secret;
 use bakasync_store::valkey::keys;
-use bakasync_ws::realtime::identity::hash_secret;
-use bakasync_ws::ws::WsState;
+use bakasync_ws::WsState;
 
 pub(crate) fn serve_config() -> bakasync_config::ServeConfig {
     Cli::try_parse_from(["bakasync", "--valkey-url", "redis://127.0.0.1:6379"])
@@ -133,7 +133,7 @@ pub(crate) async fn call(
 }
 
 pub(crate) fn snapshot_of(
-    rx: &mut tokio::sync::broadcast::Receiver<bakasync_ws::ws::FanoutEvent>,
+    rx: &mut tokio::sync::broadcast::Receiver<bakasync_ws::FanoutEvent>,
 ) -> Value {
     let event = rx.try_recv().expect("snapshot fanned out");
     assert_eq!(event.room_id.as_deref(), Some("room-1"));

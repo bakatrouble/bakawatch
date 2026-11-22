@@ -2,7 +2,7 @@
 //! [`KevyStore`](super::super::KevyStore).
 
 use super::*;
-use bakasync_api::routes::rest::account_routes::TRACK_SESSION_SCRIPT;
+use bakasync_api::routes::account_routes::TRACK_SESSION_SCRIPT;
 use bakasync_domain::accounts::{
     PasswordStore, RegisterOutcome, find_account_by_name, register_account,
 };

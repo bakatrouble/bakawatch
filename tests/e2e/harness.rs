@@ -23,7 +23,7 @@ use bakasync_config::Cli;
 use bakasync_config::backends::Backends;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
 use bakasync_store::valkey::{Store, keys};
-use bakasync_ws::ws::{RoomBackend, WsState};
+use bakasync_ws::{RoomBackend, WsState};
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -93,8 +93,14 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     // (empty) Valkey fallback.
     ws_state.set_meta(meta.clone());
     let backends = Backends::new(Some(store.clone()), Some(meta), None);
-    let app = build_api_router(&serve, &backends, ws_state, &RateLimitMetrics::new())
-        .expect("test router builds");
+    let app = build_api_router(
+        &serve,
+        &backends,
+        ws_state,
+        &RateLimitMetrics::new(),
+        bakasync::openapi::router(),
+    )
+    .expect("test router builds");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

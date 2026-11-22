@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use tower_sessions::{MemoryStore, Session};
 
-use bakasync_api::routes::rest::my_rooms::{MyRoomsState, list_my_rooms};
+use bakasync_api::routes::my_rooms::{MyRoomsState, list_my_rooms};
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 

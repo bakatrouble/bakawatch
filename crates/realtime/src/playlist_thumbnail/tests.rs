@@ -1,0 +1,135 @@
+//! Pure coverage for the thumbnail trigger and stamp.
+
+use std::collections::HashMap;
+
+use serde_json::json;
+
+use super::{apply_thumbnail_result, item_thumbnail_url, thumbnail_job_for};
+use crate::dispatch::snapshot::build_snapshot_value;
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+
+fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
+    PlaylistItem {
+        id: id.to_owned(),
+        name: "clip".to_owned(),
+        source_kind: "remote_url".to_owned(),
+        playback_mode: "direct".to_owned(),
+        source_url: source.to_owned(),
+        playable_url: playable.to_owned(),
+        ingest_status: "ready".to_owned(),
+        extra: HashMap::new(),
+    }
+}
+
+fn state_with(item: PlaylistItem) -> bakasync_domain::state::RoomState {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
+    state.playlist.push(item);
+    state
+}
+
+#[test]
+fn direct_item_needs_a_job() {
+    let state = state_with(ready_item(
+        "item-1",
+        "https://cdn.example/v.mp4",
+        "https://cdn.example/v.mp4",
+    ));
+    let job = thumbnail_job_for(&state, "room-1", "item-1").expect("direct item needs a job");
+    assert_eq!(job.room_id, "room-1");
+    assert_eq!(job.item_id, "item-1");
+    assert_eq!(job.fetch_url, "https://cdn.example/v.mp4");
+    assert_eq!(job.key.len(), 64);
+    assert!(
+        !job.key.contains("cdn.example"),
+        "the key must not expose the url"
+    );
+}
+
+#[test]
+fn relay_playable_never_reaches_ffmpeg() {
+    // Relay items carry a same-origin proxy path: ffmpeg must never read it.
+    let state = state_with(ready_item(
+        "item-1",
+        "https://www.youtube.com/watch?v=abc123",
+        "/api/media/proxy/token123",
+    ));
+    assert!(
+        thumbnail_job_for(&state, "room-1", "item-1").is_none(),
+        "proxy-path playables are not fetchable"
+    );
+}
+
+#[test]
+fn resolving_or_stamped_items_need_no_job() {
+    let mut resolving = ready_item(
+        "item-1",
+        "https://cdn.example/v.mp4",
+        "https://cdn.example/v.mp4",
+    );
+    resolving.ingest_status = "resolving".to_owned();
+    assert!(thumbnail_job_for(&state_with(resolving), "room-1", "item-1").is_none());
+
+    let mut state = state_with(ready_item(
+        "item-1",
+        "https://cdn.example/v.mp4",
+        "https://cdn.example/v.mp4",
+    ));
+    assert!(apply_thumbnail_result(
+        &mut state,
+        "item-1",
+        &"k".repeat(64),
+        true,
+        200
+    ));
+    assert!(thumbnail_job_for(&state, "room-1", "item-1").is_none());
+    assert!(thumbnail_job_for(&state, "room-1", "missing").is_none());
+}
+
+#[test]
+fn generation_failure_leaves_the_item_without_thumbnail() {
+    let mut state = state_with(ready_item(
+        "item-1",
+        "https://cdn.example/v.mp4",
+        "https://cdn.example/v.mp4",
+    ));
+    assert!(!apply_thumbnail_result(
+        &mut state,
+        "item-1",
+        &"k".repeat(64),
+        false,
+        200
+    ));
+    let item = state
+        .playlist
+        .iter()
+        .find(|i| i.id == "item-1")
+        .expect("item");
+    assert_eq!(item_thumbnail_url(item), None);
+    assert_eq!(item.extra.get("thumbnailUrl"), None);
+}
+
+#[test]
+fn snapshot_carries_thumbnail_after_a_generation_result() {
+    let mut state = state_with(ready_item(
+        "item-1",
+        "https://cdn.example/v.mp4",
+        "https://cdn.example/v.mp4",
+    ));
+    let key = bakasync_domain::thumbnail::thumbnail_key("https://cdn.example/v.mp4");
+    assert!(apply_thumbnail_result(
+        &mut state, "item-1", &key, true, 200
+    ));
+    let snap = build_snapshot_value(&state, false);
+    let row = &snap["payload"]["state"]["playlist"][0];
+    assert_eq!(
+        row["thumbnailUrl"],
+        json!(format!("/api/thumbnails/{key}")),
+        "snapshot carries the served thumbnail url"
+    );
+    // A repeat stamp is a no-op: the first url wins, no revision churn.
+    let revision = state.structural_revision;
+    assert!(!apply_thumbnail_result(
+        &mut state, "item-1", &key, true, 300
+    ));
+    assert_eq!(state.structural_revision, revision);
+}

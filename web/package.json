@@ -13,7 +13,7 @@
         "lint": "biome lint . && eslint .",
         "check": "biome ci . && eslint .",
         "gen:api": "openapi-ts",
-        "gen:ws-client": "bun x @asyncapi/cli generate fromTemplate ../crates/api/src/routes/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o src/realtime/generated --force-write",
+        "gen:ws-client": "bun x @asyncapi/cli generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o src/realtime/generated --force-write",
         "test": "vitest run"
     },
     "dependencies": {

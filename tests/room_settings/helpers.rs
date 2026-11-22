@@ -9,7 +9,7 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use crate::support::kevy_store::KevyStore;
 
-use bakasync_api::routes::rest::rooms::{RoomsState, router};
+use bakasync_api::routes::rooms::{RoomsState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{RegisterOutcome, register_account};

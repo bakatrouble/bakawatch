@@ -25,14 +25,14 @@ use axum::extract::ConnectInfo;
 use http::{HeaderMap, Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakasync_api::routes::rest::local_gate::LocalViewerExtractor;
-use bakasync_api::routes::rest::local_range::{self, LocalRangeState};
+use bakasync_api::routes::local_gate::LocalViewerExtractor;
+use bakasync_api::routes::local_range::{self, LocalRangeState};
 use bakasync_media::local::{
     LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore,
     relay::{PendingChunks, ProviderTable},
     viewer::{ViewerStore as _, issue_viewer_capability},
 };
-use bakasync_ws::ws::Fanout;
+use bakasync_ws::Fanout;
 
 const ROOM: &str = "room-1";
 const MEDIA: &str = "m1";

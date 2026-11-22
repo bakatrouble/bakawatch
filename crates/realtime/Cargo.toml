@@ -1,0 +1,36 @@
+[package]
+name = "bakasync-realtime"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bakasync-domain.workspace = true
+bakasync-store.workspace = true
+bakasync-media.workspace = true
+bakasync-auth.workspace = true
+bakasync-ratelimit.workspace = true
+async-trait.workspace = true
+argon2.workspace = true
+base64.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+yt-dlp.workspace = true
+
+[dev-dependencies]
+# The engine's unit tests use the store's test helpers (the store dependency
+# builds without `cfg(test)`), so dev-dependencies enable them.
+bakasync-store = { workspace = true, features = ["test-helpers"] }
+
+# Test helpers and doubles behind a `test-helpers` feature, so release builds
+# never contain them (`FakeStore`, the dispatch fakes).
+[features]
+test-helpers = []
+
+# Mirrors the root, domain, store, and media crates' lint policy.
+[lints]
+workspace = true

@@ -1,9 +1,9 @@
-//! `ServeConfig` → engine [`WsConfig`](bakasync_ws::WsConfig) seam.
+//! `ServeConfig` → engine [`WsConfig`](bakasync_realtime::config::WsConfig) seam.
 //!
 //! The ws crate never imports the config layer; this filler reads the
 //! ws-owned config here and hands it to the engine.
 
-use bakasync_ws::WsConfig;
+use bakasync_realtime::config::WsConfig;
 
 use bakasync_config::ServeConfig;
 

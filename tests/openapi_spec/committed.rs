@@ -7,6 +7,6 @@ fn committed_document_matches_annotations() {
     assert_eq!(
         committed(),
         generated(),
-        "crates/api/src/routes/docs/openapi.yaml is stale: run `cargo build` to regenerate"
+        "src/docs/openapi.yaml is stale: run `cargo build` to regenerate"
     );
 }

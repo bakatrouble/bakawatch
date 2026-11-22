@@ -37,8 +37,8 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync_api::routes::rest::me::{MeConfig, MeState, router as me_router};
-use bakasync_api::routes::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_api::routes::me::{MeConfig, MeState, router as me_router};
+use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::OidcConfig;
 use bakasync_domain::accounts::AccountStore;

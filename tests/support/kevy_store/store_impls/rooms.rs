@@ -3,9 +3,9 @@
 
 use super::*;
 use bakasync_domain::state::OwnerKind;
+use bakasync_realtime::identity::verify_secret;
 use bakasync_store::RENAME_ROOM_SCRIPT;
 use bakasync_store::admin::AdminBackend;
-use bakasync_ws::realtime::identity::verify_secret;
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::RoomRegistry for KevyStore {
@@ -153,7 +153,7 @@ impl bakasync_store::AuditLog for KevyStore {
 }
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl bakasync_ws::realtime::store::SaveRoomState for KevyStore {
+impl bakasync_realtime::store::SaveRoomState for KevyStore {
     type Error = String;
     async fn save_room_state(&self, state: &RoomState) -> Result<(), String> {
         self.set(
@@ -165,7 +165,7 @@ impl bakasync_ws::realtime::store::SaveRoomState for KevyStore {
 }
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStore {
+impl bakasync_api::routes::playlist_access::PlaylistAuthStore for KevyStore {
     type Error = String;
     async fn load_state(
         &self,
@@ -185,7 +185,7 @@ impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStor
 }
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl bakasync_api::routes::rest::playlist_store::PlaylistStore for KevyStore {
+impl bakasync_api::routes::playlist_store::PlaylistStore for KevyStore {
     async fn save_state(&self, state: &bakasync_domain::state::RoomState) -> Result<(), String> {
         let json = serde_json::to_string(state).map_err(|_| "room state serializes".to_owned())?;
         self.set(&keys::room_state(&state.room_id), &json);
@@ -194,7 +194,7 @@ impl bakasync_api::routes::rest::playlist_store::PlaylistStore for KevyStore {
     async fn load_preview(
         &self,
         preview_id: &str,
-    ) -> Result<Option<bakasync_ws::realtime::playlist_preview::PreviewRecord>, String> {
+    ) -> Result<Option<bakasync_realtime::playlist_preview::PreviewRecord>, String> {
         self.get(&keys::playlist_preview(preview_id))
             .map(|json| {
                 serde_json::from_str(&json).map_err(|_| "corrupt preview record".to_owned())

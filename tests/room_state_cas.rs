@@ -25,13 +25,13 @@ use serde_json::json;
 
 use bakasync_domain::playback_msg::PlaybackError;
 use bakasync_domain::state::{OwnerKind, PlaylistItem, RoomState, create_room_state};
-use bakasync_store::room_state::CasOutcome;
-use bakasync_store::room_state::RoomStoreError;
-use bakasync_ws::realtime::playback::apply_play;
-use bakasync_ws::realtime::playlist_cmd::PlaylistCtx;
-use bakasync_ws::realtime::store::{
+use bakasync_realtime::playback::apply_play;
+use bakasync_realtime::playlist_cmd::PlaylistCtx;
+use bakasync_realtime::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
+use bakasync_store::room_state::CasOutcome;
+use bakasync_store::room_state::RoomStoreError;
 
 /// In-memory room map with [`cas`](Fake::cas) semantics: store only on a
 /// revision match. `inject` holds external writes that run inside the next
@@ -194,8 +194,8 @@ async fn revision_increments_on_every_successful_write() {
 
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
-    use bakasync_ws::realtime::playlist_cmd::rename;
-    use bakasync_ws::ws::schema::decode_playlist_command;
+    use bakasync_realtime::playlist_cmd::rename;
+    use bakasync_ws::schema::decode_playlist_command;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());

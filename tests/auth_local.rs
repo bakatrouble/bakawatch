@@ -26,7 +26,7 @@ use tower_sessions::{
 
 mod support;
 
-use bakasync_api::routes::rest::auth::{AuthConfig, AuthState, router};
+use bakasync_api::routes::auth::{AuthConfig, AuthState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::throttle::LOGIN_MAX_FAILS_PER_USER;

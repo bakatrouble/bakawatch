@@ -5,9 +5,7 @@ use super::*;
 #[tokio::test]
 async fn kevy_slug_claim_race() {
     use bakasync_domain::slugs::is_valid_slug;
-    use bakasync_ws::realtime::slugs::{
-        SlugError, claim_custom_slug, claim_random_slug, release_slug,
-    };
+    use bakasync_realtime::slugs::{SlugError, claim_custom_slug, claim_random_slug, release_slug};
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;
@@ -108,9 +106,9 @@ async fn kevy_room_state_pubsub() {
     use std::time::Duration;
 
     use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_realtime::store::decode_state_message;
     use bakasync_store::room_state::CasOutcome;
     use bakasync_store::valkey::keys;
-    use bakasync_ws::realtime::store::decode_state_message;
     use futures_util::StreamExt as _;
 
     let Some((_kevy, store)) = kevy_store().await else {

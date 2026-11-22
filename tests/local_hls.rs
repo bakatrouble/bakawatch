@@ -20,14 +20,14 @@ use http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
-use bakasync_api::routes::rest::local_hls;
-use bakasync_api::routes::rest::local_range::LocalRangeState;
+use bakasync_api::routes::local_hls;
+use bakasync_api::routes::local_range::LocalRangeState;
 use bakasync_domain::state::{OwnerKind, Role, create_room_state};
 use bakasync_media::local::{
     AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
     apply_abr_to_meta, parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
 };
-use bakasync_ws::ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
+use bakasync_ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";
@@ -62,7 +62,7 @@ fn publish_payload(parent: &str, duration: f64, variants: &[Value]) -> Value {
 fn decode_publish(
     payload: &Value,
 ) -> Result<bakasync_media::local::AbrPublish, bakasync_media::local::AbrPublishError> {
-    let msg: bakasync_ws::ws::schema::AbrPublishMessage =
+    let msg: bakasync_ws::schema::AbrPublishMessage =
         serde_json::from_value(payload.clone()).expect("envelope shape");
     parse_abr_publish(bakasync_media::local::AbrPublishFields {
         parent_local_media_id: &msg.parent_local_media_id,

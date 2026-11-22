@@ -22,7 +22,7 @@ mod support;
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::YtDlpError;
-use bakasync_ws::realtime::playlist_preview::{
+use bakasync_realtime::playlist_preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,

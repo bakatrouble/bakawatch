@@ -9,9 +9,7 @@ use std::num::NonZeroU32;
 use axum::response::Response;
 use tower_governor::GovernorError;
 
-use crate::routes::rest::http_problem::{
-    problem_response, problem_response_with_headers, status_code,
-};
+use crate::routes::http_problem::{problem_response, problem_response_with_headers, status_code};
 use bakasync_ratelimit::http::{
     KeyedRateLimitLayer, MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, OTLP_IP_BURST,
     OTLP_IP_PER_MINUTE, PLAYLIST_PREVIEW_BURST, PLAYLIST_PREVIEW_PER_MINUTE, PROXY_IP_BURST,

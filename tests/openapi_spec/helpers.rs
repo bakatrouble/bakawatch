@@ -5,7 +5,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_api::routes::rest::HealthState;
+use bakasync_api::routes::HealthState;
 use bakasync_media::ytdlp::YtDlpMetrics;
 
 pub(crate) fn app() -> axum::Router {
@@ -17,8 +17,7 @@ pub(crate) fn app() -> axum::Router {
     );
     axum::Router::new().nest(
         "/api",
-        bakasync_api::routes::rest::health::router(state)
-            .merge(bakasync_api::routes::openapi::router()),
+        bakasync_api::routes::health::router(state).merge(bakasync::openapi::router()),
     )
 }
 
@@ -88,13 +87,13 @@ pub(crate) fn generated() -> serde_json::Value {
     let out = dir.path().join("openapi.yaml");
     // Mirrors build.rs: scan `src` except the generated-docs dir (oas-forge
     // only excludes each run's own output, so the sibling document would
-    // otherwise count as an extra spec root), plus `crates/api/src` (also
-    // expanded around the docs dir, which now lives there), `crates/media/src`,
+    // otherwise count as an extra spec root), plus `crates/api/src`,
+    // `crates/media/src`,
     // `crates/ws/src`, `crates/store/src`, and `crates/domain/src` holding
     // annotated types (api, then media, then ws, then store, then domain,
     // preserving the relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let docs = root.join("crates/api/src/routes/docs");
+    let docs = root.join("src/docs");
     let mut generator = oas_forge::Generator::new();
     for input in scan_inputs(&root.join("src"), &docs) {
         generator = generator.input(input);
@@ -121,8 +120,7 @@ pub(crate) fn generated() -> serde_json::Value {
 }
 
 pub(crate) fn committed() -> serde_json::Value {
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("crates/api/src/routes/docs/openapi.yaml");
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/docs/openapi.yaml");
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 

@@ -186,7 +186,7 @@ pub(crate) async fn fetch(
         "/api",
         bakasync_media::proxy::routes::router(
             state,
-            bakasync_api::routes::rest::proxy::proxy_error_response,
+            bakasync_api::routes::proxy::proxy_error_response,
         ),
     );
     let mut builder = Request::builder()

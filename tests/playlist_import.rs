@@ -24,14 +24,14 @@ use support::kevy_store::KevyStore;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
-use bakasync_ws::realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync_ws::realtime::playlist_cmd::PlaylistCtx;
-use bakasync_ws::realtime::playlist_import::{
+use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
+use bakasync_realtime::playlist_cmd::PlaylistCtx;
+use bakasync_realtime::playlist_import::{
     AddedItem, DUPLICATE_REASON, EntryIssue, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE,
     UNKNOWN_ENTRY_REASON, authorize_import, import_entries, import_result_event,
     invalid_payload_event, parse_import_payload_value, preview_not_found_event,
 };
-use bakasync_ws::realtime::playlist_preview::{
+use bakasync_realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, load_preview, save_preview,
 };
 

@@ -4,7 +4,7 @@
 import { defineConfig } from '@hey-api/openapi-ts';
 
 export default defineConfig({
-    input: '../crates/api/src/routes/docs/openapi.yaml',
+    input: '../src/docs/openapi.yaml',
     output: 'src/api/generated',
     plugins: ['@hey-api/client-fetch'],
 });

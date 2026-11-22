@@ -3,12 +3,12 @@
 //! The served document parses as YAML, carries the crate title and version,
 //! lists every path, registers the components for the request
 //! and response types, documents errors as `application/problem+json` bodies
-//! with the real [`bakasync_api::routes::rest::schema::problem`] shape, and names the
+//! with the real [`bakasync_api::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.
 //!
 //! `committed_document_matches_annotations` regenerates the document from
 //! the current annotations into a temp dir and compares it with
-//! `crates/api/src/api/docs/openapi.yaml`: `cargo build` rewrites the committed file
+//! `src/docs/openapi.yaml`: `cargo build` rewrites the committed file
 //! (and `pnpm gen:api` in `web/`) whenever this fails. Shared plumbing
 //! lives in [`helpers`]; scenarios are [`served`] (the served document)
 //! and [`committed`] (the regeneration check).

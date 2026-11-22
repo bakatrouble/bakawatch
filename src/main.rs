@@ -62,7 +62,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     tracing::info!("config: {}", config.summary());
 
     let ws_config = bakasync_api::ws_config::ws_config_from_serve(&config);
-    let ws_state = bakasync_ws::ws::WsState::new().with_serve_config(ws_config.clone());
+    let ws_state = bakasync_ws::WsState::new().with_serve_config(ws_config.clone());
     // Optional backends (Valkey, yt-dlp, SQL metadata), built once. Valkey
     // and yt-dlp degrade with a warning; a dead metadata database refuses to
     // start (fail-closed).
@@ -77,8 +77,8 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // WS room backend: live Valkey when available, fail-closed otherwise
     // (joins answer `room:error` internal until a store exists).
     let ws_state = ws_state.with_backend(match store.clone() {
-        Some(store) => bakasync_ws::ws::RoomBackend::live(store),
-        None => bakasync_ws::ws::RoomBackend::disabled(),
+        Some(store) => bakasync_ws::RoomBackend::live(store),
+        None => bakasync_ws::RoomBackend::disabled(),
     });
     // Rate-limit rejection counters (N04): shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).
@@ -89,7 +89,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // disabled backends hold no leases.
     if let Some(live) = store.clone() {
         let serve_cfg = ws_config.clone();
-        let interval = bakasync_ws::realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
+        let interval = bakasync_realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
         let leases = live.clone();
         bakasync_media::ytdlp::spawn_reclaim_task_with_shutdown(
             live.clone(),
@@ -100,7 +100,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
                 let serve = serve_cfg.clone();
                 async move {
                     Box::pin(
-                        bakasync_ws::realtime::playlist_reclaim::handle_abandoned_resolve_live(
+                        bakasync_realtime::playlist_reclaim::handle_abandoned_resolve_live(
                             &store, &serve, room_id, item_id,
                         ),
                     )
@@ -115,7 +115,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         // from the registry, live Valkey recheck per room.
         ws_state.set_meta(registry.clone());
         let live_registry = ws_state.registry().clone();
-        bakasync_ws::realtime::sweep::spawn_sweep_task_with_shutdown(
+        bakasync_realtime::sweep::spawn_sweep_task_with_shutdown(
             registry,
             sweep_store,
             std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
@@ -128,7 +128,13 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     } else {
         tracing::warn!("auth routes disabled: valkey unavailable at startup");
     }
-    let mut app = match build_api_router(&config, &backends, ws_state.clone(), &rate_metrics) {
+    let mut app = match build_api_router(
+        &config,
+        &backends,
+        ws_state.clone(),
+        &rate_metrics,
+        bakasync::openapi::router(),
+    ) {
         Ok(app) => app,
         Err(err) => {
             tracing::error!("{err}");
@@ -138,7 +144,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.
-    if let Some(otlp) = bakasync_api::routes::rest::otlp::router(&config) {
+    if let Some(otlp) = bakasync_api::routes::otlp::router(&config) {
         app = app.merge(otlp);
     } else {
         tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset");
@@ -148,13 +154,6 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
     // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
     app = app.merge(bakasync::web::spa_router());
-    // RFC 9457: an error answer without a problem body (axum rejections, the
-    // 404/405 fallbacks, relayed upstream errors) is rewritten here. Outer to
-    // every route, so it covers the SPA fallback and the OTLP proxy too.
-    app = app.layer(axum::middleware::from_fn_with_state(
-        bakasync_api::routes::rest::http_problem::PROBLEM_EXEMPT_PATHS,
-        bakasync_api::routes::rest::http_problem::problem_normalizer,
-    ));
     // One `http.server` span per request (method, route template, status).
     // Layered last so it covers every route above.
     app = app.layer(axum::middleware::from_fn(

@@ -28,8 +28,8 @@ use bakasync_media::resolve::{
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::{FormatInfo, VideoInfo};
-use bakasync_ws::realtime::playlist_advance::{AdvanceOutcome, advance};
-use bakasync_ws::realtime::playlist_cmd::{
+use bakasync_realtime::playlist_advance::{AdvanceOutcome, advance};
+use bakasync_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };

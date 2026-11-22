@@ -31,6 +31,7 @@
 
 pub mod cli;
 pub mod error;
+pub mod openapi;
 pub mod web;
 
 #[cfg(test)]

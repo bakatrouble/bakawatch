@@ -605,6 +605,7 @@ dependencies = [
  "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
+ "bakasync-realtime",
  "bakasync-store",
  "bakasync-telemetry",
  "bakasync-ws",
@@ -647,6 +648,7 @@ dependencies = [
  "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
+ "bakasync-realtime",
  "bakasync-store",
  "bakasync-telemetry",
  "bakasync-ws",
@@ -760,6 +762,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "bakasync-realtime"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "bakasync-auth",
+ "bakasync-domain",
+ "bakasync-media",
+ "bakasync-ratelimit",
+ "bakasync-store",
+ "base64 0.23.1",
+ "rand 0.10.4",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "yt-dlp",
+]
+
+[[package]]
 name = "bakasync-store"
 version = "0.1.0"
 dependencies = [
@@ -794,27 +818,23 @@ dependencies = [
 name = "bakasync-ws"
 version = "0.1.0"
 dependencies = [
- "argon2",
- "async-trait",
  "axum",
  "bakasync-auth",
  "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
+ "bakasync-realtime",
  "bakasync-store",
  "bakasync-telemetry",
  "base64 0.23.1",
  "futures-util",
- "rand 0.10.4",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
  "tokio",
  "tower-sessions",
  "tracing",
  "tracing-subscriber",
  "url",
- "yt-dlp",
 ]
 
 [[package]]

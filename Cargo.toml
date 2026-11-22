@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = [".", "crates/domain", "crates/store", "crates/media", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/config", "crates/ratelimit"]
+members = [".", "crates/domain", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/config", "crates/ratelimit"]
 
 # Every dependency is declared once here. Members reference an entry with
 # `name.workspace = true`. A member may add features next to `workspace = true`,
@@ -15,6 +15,7 @@ bakasync-domain = { version = "0.1.0", path = "crates/domain" }
 bakasync-store = { version = "0.1.0", path = "crates/store" }
 bakasync-media = { version = "0.1.0", path = "crates/media" }
 bakasync-ws = { version = "0.1.0", path = "crates/ws" }
+bakasync-realtime = { version = "0.1.0", path = "crates/realtime" }
 bakasync-api = { version = "0.1.0", path = "crates/api" }
 bakasync-auth = { version = "0.1.0", path = "crates/auth" }
 bakasync-telemetry = { version = "0.1.0", path = "crates/telemetry" }
@@ -76,6 +77,7 @@ bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true
 bakasync-ws.workspace = true
+bakasync-realtime.workspace = true
 bakasync-api.workspace = true
 bakasync-auth.workspace = true
 bakasync-telemetry.workspace = true
@@ -114,6 +116,7 @@ bakasync-domain = { workspace = true, features = ["test-helpers"] }
 bakasync-store = { workspace = true, features = ["test-helpers"] }
 bakasync-media = { workspace = true, features = ["test-helpers"] }
 bakasync-ws = { workspace = true, features = ["test-helpers"] }
+bakasync-realtime = { workspace = true, features = ["test-helpers"] }
 bakasync-api = { workspace = true, features = ["test-helpers"] }
 bakasync-auth = { workspace = true, features = ["test-helpers"] }
 oas-forge.workspace = true

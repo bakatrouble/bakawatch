@@ -5,14 +5,14 @@
 //! under `/api`: it builds the nested API router with its own 404 fallback,
 //! merges the WS router at top level, then applies the origin guard. The
 //! session layer wraps only the auth group. The caller merges OTLP and the
-//! SPA afterwards and adds the problem normalizer and span layers outermost.
+//! SPA afterwards and adds the span layer outermost. The problem normalizer
+//! is applied here, on the API surface only.
 
 use axum::Router;
 use axum::http::StatusCode;
 
-use crate::routes::openapi;
-use crate::routes::rest::http_problem::problem_for_status;
-use crate::routes::rest::{
+use crate::routes::http_problem::{problem_for_status, with_problem_layer};
+use crate::routes::{
     account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
@@ -22,7 +22,7 @@ use bakasync_config::backends::Backends;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
-use bakasync_ws::ws::WsState;
+use bakasync_ws::WsState;
 
 async fn api_not_found() -> axum::response::Response {
     problem_for_status(StatusCode::NOT_FOUND)
@@ -59,19 +59,21 @@ fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &W
 }
 
 /// Build the combined API router: the `/api` nest (with its own 404
-/// fallback) plus the top-level WS route, wrapped in the origin guard. No
-/// SPA, no outer layers: the binary merges OTLP and the SPA afterwards and
-/// adds the normalizer and span.
+/// fallback) plus the top-level WS route, wrapped in the origin guard. `docs`
+/// is the document router the binary owns (`bakasync::openapi::router`),
+/// merged into the nest. The problem normalizer wraps the result; the SPA
+/// and OTLP are not part of it (the binary merges them afterwards).
 pub fn build_api_router(
     config: &ServeConfig,
     backends: &Backends,
     ws_state: WsState,
     rate_metrics: &RateLimitMetrics,
+    docs: Router,
 ) -> Result<Router, String> {
     let health_state =
         health::HealthState::live(backends.store.as_ref(), &ws_state, backends.ytdlp.as_ref())
             .with_rate_metrics(rate_metrics.clone());
-    let mut api = health::router(health_state).merge(openapi::router());
+    let mut api = health::router(health_state).merge(docs);
     if let Some(store) = backends.store.clone() {
         let fanout = ws_state.fanout().clone();
         let metrics = rate_metrics.clone();
@@ -107,12 +109,15 @@ pub fn build_api_router(
     }
     api = api.fallback(api_not_found);
     let api_nested = Router::new().nest("/api", api);
-    let mut combined = api_nested.merge(bakasync_ws::ws::router(ws_state));
+    let mut combined = api_nested.merge(bakasync_ws::router(ws_state));
     let origin_guard =
         origin_guard::OriginGuard::from_public_domain(config.public_domain.as_deref());
     combined = combined.layer(axum::middleware::from_fn_with_state(
         origin_guard,
         origin_guard::guard_middleware,
     ));
-    Ok(combined)
+    // RFC 9457 for the API surface: outermost here, so the origin guard's
+    // answers are covered too. The SPA and OTLP are merged by the binary
+    // afterwards and stay outside this layer.
+    Ok(with_problem_layer(combined))
 }

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bakasync-realtime.workspace = true
 bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true
@@ -11,19 +12,14 @@ bakasync-auth.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-ratelimit.workspace = true
 axum.workspace = true
-async-trait.workspace = true
-argon2.workspace = true
 base64.workspace = true
 futures-util.workspace = true
-rand.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 tokio.workspace = true
 tower-sessions.workspace = true
 tracing.workspace = true
 url.workspace = true
-yt-dlp.workspace = true
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
@@ -34,7 +30,7 @@ bakasync-store = { workspace = true, features = ["test-helpers"] }
 # SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`FakeStore`, `RoomBackend::Fake`).
 [features]
-test-helpers = []
+test-helpers = ["bakasync-realtime/test-helpers"]
 
 # SYNC-207 step 6: mirrors the root, domain, store, and media crates' lint
 # policy. `unsafe_code` is forbidden everywhere, and the panicking/debug

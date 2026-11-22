@@ -12,8 +12,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_api::routes::rest::HealthState;
-use bakasync_api::routes::rest::health::router;
+use bakasync_api::routes::HealthState;
+use bakasync_api::routes::health::router;
 use bakasync_media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
 use bakasync_ratelimit::metrics::RateLimitMetrics;
 
@@ -131,7 +131,7 @@ async fn live_ytdlp_handle_reports_non_null_statistics() {
             return;
         }
     };
-    let state = HealthState::live(None, &bakasync_ws::ws::WsState::new(), Some(&ytdlp));
+    let state = HealthState::live(None, &bakasync_ws::WsState::new(), Some(&ytdlp));
     let (_, value) = get(
         axum::Router::new().nest("/api", router(state)),
         "/api/health",
@@ -215,7 +215,7 @@ async fn live_valkey_probes_are_200() {
     let store = bakasync_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
-    let state = HealthState::live(Some(&store), &bakasync_ws::ws::WsState::new(), None);
+    let state = HealthState::live(Some(&store), &bakasync_ws::WsState::new(), None);
     let (health_status, health) = get(
         axum::Router::new().nest("/api", router(state.clone())),
         "/api/health",

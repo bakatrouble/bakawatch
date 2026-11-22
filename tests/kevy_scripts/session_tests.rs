@@ -155,9 +155,9 @@ async fn kevy_session_delete_and_revoke() {
 #[tokio::test]
 async fn kevy_take_room_previews_and_media() {
     use bakasync_media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
+    use bakasync_realtime::delete_store::DeleteStore as _;
+    use bakasync_realtime::playlist_preview::{PreviewRecord, save_preview};
     use bakasync_store::valkey::keys;
-    use bakasync_ws::realtime::delete_store::DeleteStore as _;
-    use bakasync_ws::realtime::playlist_preview::{PreviewRecord, save_preview};
 
     let Some((_kevy, store)) = kevy_store().await else {
         return;

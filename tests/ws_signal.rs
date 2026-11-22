@@ -18,21 +18,21 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
-use bakasync_ws::realtime::dispatch::FakeStore;
-use bakasync_ws::ws::{RoomBackend, WsState};
+use bakasync_realtime::dispatch::FakeStore;
+use bakasync_ws::{RoomBackend, WsState};
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn(state: WsState) -> SocketAddr {
-    let health = bakasync_api::routes::rest::HealthState::fake(
+    let health = bakasync_api::routes::HealthState::fake(
         true,
         false,
         bakasync_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
     let app = axum::Router::new()
-        .nest("/api", bakasync_api::routes::rest::health::router(health))
-        .merge(bakasync_ws::ws::router(state));
+        .nest("/api", bakasync_api::routes::health::router(health))
+        .merge(bakasync_ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

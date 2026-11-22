@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
+use bakasync_realtime::delete::{DeleteOutcome, delete_room};
+use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_store::valkey::keys;
-use bakasync_ws::realtime::delete::{DeleteOutcome, delete_room};
-use bakasync_ws::realtime::delete_store::DeleteStore;
 
 /// Minimal [`DeleteStore`] mirroring the production Lua (owner set only when passed).
 #[derive(Debug, Clone, Default)]

@@ -18,7 +18,7 @@
 //!   Telemetry lives in `bakasync-telemetry`; redaction is the single copy in
 //!   [`bakasync_domain::redact`].
 //! * [`ws_config`]: the [`ws_config::ws_config_from_serve`] seam filling the
-//!   ws-owned [`bakasync_ws::WsConfig`] from [`bakasync_config::ServeConfig`] (the ws
+//!   ws-owned [`bakasync_realtime::config::WsConfig`] from [`bakasync_config::ServeConfig`] (the ws
 //!   crate never imports the config layer).
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
@@ -38,6 +38,7 @@ pub mod app;
 pub mod login_throttle;
 pub mod ratelimit_layers;
 pub mod routes;
+pub mod schema;
 pub mod session;
 pub mod telemetry_config;
 pub mod ws_config;

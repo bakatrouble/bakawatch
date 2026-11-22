@@ -16,7 +16,7 @@ use support::kevy_store::KevyStore;
 
 use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
-use bakasync_ws::realtime::delete::{
+use bakasync_realtime::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
 #[test]
@@ -45,8 +45,8 @@ fn audit_entry_shape_matches_admin_list() {
     assert_eq!(entry["time"], 7);
 }
 
+use bakasync_realtime::playlist_preview::{PreviewRecord, PreviewStore, save_preview};
 use bakasync_store::valkey::keys;
-use bakasync_ws::realtime::playlist_preview::{PreviewRecord, PreviewStore, save_preview};
 
 /// Persist a room like the claim path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.

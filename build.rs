@@ -2,20 +2,19 @@
 //! the committed exports from the doc annotations, so the served specs and
 //! the web generators never go stale.
 //!
-//! The HTTP document (scoped `http`) goes to
-//! `crates/api/src/routes/docs/openapi.yaml`, and the WebSocket document (the
-//! `@asyncapi`/`@channel` blocks) goes to
-//! `crates/api/src/routes/docs/asyncapi.yaml`. Both carry the crate version through the
+//! The HTTP document (scoped `http`) goes to `src/docs/openapi.yaml`, and
+//! the WebSocket document (the `@asyncapi`/`@channel` blocks) goes to
+//! `src/docs/asyncapi.yaml`. Both carry the crate version through the
 //! `{{CARGO_PKG_VERSION}}` placeholder in their root blocks, so
 //! `Cargo.toml` is the only place the version is written.
 //! `emit_cargo_directives(true)`, as the oas-forge docs suggest, rebuilds
 //! when a source changes and surfaces findings as Cargo warnings.
 //!
-//! The generated YAML files live inside the scanned `crates/api/src` tree,
-//! so they are excluded from the scan inputs explicitly: oas-forge only
-//! excludes each run's own output, and the sibling document would otherwise
-//! count as an extra spec root (`MultipleRootsFound`). The same exclusion
-//! keeps the `crates/domain` annotations in the documents: both trees are scanned, the
+//! The generated YAML files live inside the scanned `src` tree, so they are
+//! excluded from the scan inputs explicitly: oas-forge only excludes each
+//! run's own output, and the sibling document would otherwise count as an
+//! extra spec root (`MultipleRootsFound`). The same exclusion keeps the
+//! `crates/domain` annotations in the documents: both trees are scanned, the
 //! outputs are not, and regeneration stays byte-identical.
 
 use std::path::{Path, PathBuf};
@@ -61,12 +60,10 @@ fn scan_inputs(src: &Path, excluded: &Path) -> Vec<PathBuf> {
 }
 
 fn generate(root: &Path, extra_srcs: &[&Path]) {
-    let docs = root.join("crates/api/src/routes/docs");
+    let docs = root.join("src/docs");
     let mut inputs = scan_inputs(&root.join("src"), &docs);
-    // The api tree holds the generated docs, so it is expanded around the
-    // docs dir like `src` (never pushed whole): the YAML outputs would
-    // otherwise count as extra spec roots (`MultipleRootsFound`). Api comes
-    // before the other extra roots, keeping regeneration byte-identical.
+    // Api comes before the other extra roots, keeping regeneration
+    // byte-identical.
     let mut api_inputs = scan_inputs(&root.join("crates/api/src"), &docs);
     inputs.append(&mut api_inputs);
     // Domain, media, ws, store, and ratelimit annotations stay in the documents
