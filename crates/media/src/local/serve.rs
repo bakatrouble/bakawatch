@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use bakasync_wire::fanout::{Fanout, FanoutEvent};
 
+use super::hls::{master_playlist_text, variant_playlist_text};
 use super::range::{ParsedRange, RangeError, parse_range_header};
 use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, invalidate_room_viewers, validate_viewer_capability};
@@ -104,36 +105,8 @@ pub async fn serve<S: LocalStore>(
     client_ip: Option<IpAddr>,
     range: Option<&str>,
 ) -> Result<ServedRange, RangeRefusal> {
-    let (Some(vt), Some(uid)) = (vt, uid) else {
-        return Err(RangeRefusal::InvalidCapability);
-    };
-    let Some(ip) = client_ip else {
-        return Err(RangeRefusal::ConnectInfoMissing);
-    };
-    let meta = match service.store.meta_get(media_id).await {
-        Ok(Some(meta)) => meta,
-        Ok(None) => return Err(RangeRefusal::NotFound),
-        Err(_) => return Err(RangeRefusal::StoreUnavailable),
-    };
-    let size = match meta.size_bytes {
-        Some(size) if size > 0 => size,
-        _ => return Err(RangeRefusal::NotReady),
-    };
-    if !meta.ready {
-        return Err(RangeRefusal::NotReady);
-    }
-    match validate_viewer_capability(&service.store, &meta.room_id, uid, vt, &ip.to_string()).await
-    {
-        Ok(ValidateOutcome::Valid) => {}
-        Ok(ValidateOutcome::Invalid) => return Err(RangeRefusal::InvalidCapability),
-        Err(_) => return Err(RangeRefusal::StoreUnavailable),
-    }
-    if !service.providers.is_online(&meta.room_id, &meta.id) {
-        if let Err(err) = invalidate_room_viewers(&service.store, &meta.room_id).await {
-            tracing::warn!(room = %bakasync_domain::redact::redact("room", &meta.room_id), %err, "local range: viewer invalidation failed");
-        }
-        return Err(RangeRefusal::OwnerOffline);
-    }
+    let meta = gate(service, media_id, vt, uid, client_ip).await?;
+    let size = meta.size_bytes.unwrap_or(0);
     let (kind, start, mut end) = match parse_range_header(range, size) {
         Ok(ParsedRange::Full) => (RangeKind::Full, 0, size - 1),
         Ok(ParsedRange::Ranged { start, end }) => (RangeKind::Partial, start, end),
@@ -228,4 +201,122 @@ async fn read_block_from_provider<S: LocalStore>(
             Ok(bytes)
         }
     }
+}
+
+/// The checks every read and playlist needs before any byte or text goes out:
+/// the capability, the store's record, the readiness, and the owner's
+/// presence. Returns the record on success.
+///
+/// # Errors
+/// [`RangeRefusal`] for the first check that fails.
+pub async fn gate<S: LocalStore>(
+    service: &RangeService<S>,
+    media_id: &str,
+    vt: Option<&str>,
+    uid: Option<&str>,
+    client_ip: Option<IpAddr>,
+) -> Result<LocalMediaMeta, RangeRefusal> {
+    let (Some(vt), Some(uid)) = (vt, uid) else {
+        return Err(RangeRefusal::InvalidCapability);
+    };
+    let Some(ip) = client_ip else {
+        return Err(RangeRefusal::ConnectInfoMissing);
+    };
+    let meta = match service.store.meta_get(media_id).await {
+        Ok(Some(meta)) => meta,
+        Ok(None) => return Err(RangeRefusal::NotFound),
+        Err(_) => return Err(RangeRefusal::StoreUnavailable),
+    };
+    if !meta.ready || meta.size_bytes.unwrap_or(0) == 0 {
+        return Err(RangeRefusal::NotReady);
+    }
+    match validate_viewer_capability(&service.store, &meta.room_id, uid, vt, &ip.to_string()).await
+    {
+        Ok(ValidateOutcome::Valid) => {}
+        Ok(ValidateOutcome::Invalid) => return Err(RangeRefusal::InvalidCapability),
+        Err(_) => return Err(RangeRefusal::StoreUnavailable),
+    }
+    if !service.providers.is_online(&meta.room_id, &meta.id) {
+        if let Err(err) = invalidate_room_viewers(&service.store, &meta.room_id).await {
+            tracing::warn!(room = %bakasync_domain::redact::redact("room", &meta.room_id), %err, "local hls: viewer invalidation failed");
+        }
+        return Err(RangeRefusal::OwnerOffline);
+    }
+    Ok(meta)
+}
+
+/// Why an HLS playlist was refused: the shared gate, or the variant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HlsRefusal {
+    /// A check in [`gate`] failed.
+    Gate(RangeRefusal),
+    /// The requested variant is not part of this media.
+    VariantNotFound,
+    /// The variant exists but its size is not known yet.
+    NotReady,
+}
+
+/// The master playlist for `media_id`.
+///
+/// # Errors
+/// [`RangeRefusal`] when the gate refuses.
+pub async fn master_playlist<S: LocalStore>(
+    service: &RangeService<S>,
+    media_id: &str,
+    vt: Option<&str>,
+    uid: Option<&str>,
+    client_ip: Option<IpAddr>,
+) -> Result<String, RangeRefusal> {
+    let meta = gate(service, media_id, vt, uid, client_ip).await?;
+    let (Some(vt), Some(uid)) = (vt, uid) else {
+        return Err(RangeRefusal::InvalidCapability);
+    };
+    Ok(master_playlist_text(
+        &meta.id,
+        meta.content_type.as_deref(),
+        meta.abr.as_ref(),
+        vt,
+        uid,
+    ))
+}
+
+/// The playlist for one variant of `media_id` (or the file itself when
+/// `variant_id` is the media id).
+///
+/// # Errors
+/// [`HlsRefusal`] when the gate refuses, the variant is unknown, or it is not
+/// ready.
+pub async fn variant_playlist<S: LocalStore>(
+    service: &RangeService<S>,
+    media_id: &str,
+    variant_id: &str,
+    vt: Option<&str>,
+    uid: Option<&str>,
+    client_ip: Option<IpAddr>,
+) -> Result<String, HlsRefusal> {
+    let meta = gate(service, media_id, vt, uid, client_ip)
+        .await
+        .map_err(HlsRefusal::Gate)?;
+    let (Some(vt), Some(uid)) = (vt, uid) else {
+        return Err(HlsRefusal::Gate(RangeRefusal::InvalidCapability));
+    };
+    let (file_id, size, duration) = match meta.abr.as_ref() {
+        Some(abr) => match abr.variants.iter().find(|v| v.local_media_id == variant_id) {
+            Some(variant) => match variant.size_bytes {
+                Some(size) if size > 0 => (variant.local_media_id.clone(), size, abr.duration_sec),
+                _ => return Err(HlsRefusal::NotReady),
+            },
+            None => return Err(HlsRefusal::VariantNotFound),
+        },
+        None if variant_id == meta.id => (
+            meta.id.clone(),
+            meta.size_bytes.unwrap_or(0),
+            super::hls::SEGMENT_SECS,
+        ),
+        None => return Err(HlsRefusal::VariantNotFound),
+    };
+    if size == 0 {
+        return Err(HlsRefusal::NotReady);
+    }
+    Ok(variant_playlist_text(&file_id, size, duration, vt, uid))
 }

@@ -77,7 +77,7 @@ pub async fn serve_local_range<S: LocalStore>(
 }
 
 /// The HTTP response for a refused read.
-fn refusal_response(refusal: RangeRefusal, head_only: bool) -> Response {
+pub(crate) fn refusal_response(refusal: RangeRefusal, head_only: bool) -> Response {
     match refusal {
         RangeRefusal::InvalidCapability => {
             error(StatusCode::FORBIDDEN, "invalid_capability", head_only)
