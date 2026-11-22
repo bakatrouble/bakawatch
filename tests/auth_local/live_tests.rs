@@ -13,7 +13,7 @@ use super::*;
 #[tokio::test]
 async fn live_valkey_register_login_logout() {
     use bakasync_api::session::layer::session_layer;
-    use bakasync_store::AccountRepo as _;
+    use bakasync_domain::accounts::AccountRepo as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()
         .await

@@ -15,7 +15,7 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::account_display::DisplayNameBody;
 use bakasync_auth::accounts::{AccountDisplayNameError, validate_account_display_name};
 use bakasync_auth::caller;
-use bakasync_store::AccountRepo;
+use bakasync_domain::accounts::AccountRepo;
 
 fn invalid(code: &str, message: &str) -> Response {
     problem_response(StatusCode::BAD_REQUEST, code, Some(message))

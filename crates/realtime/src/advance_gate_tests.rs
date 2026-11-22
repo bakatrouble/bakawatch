@@ -16,8 +16,8 @@ use serde_json::json;
 use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::playlist_live::SyncOutcome;
-use bakasync_domain::playlist_msg::decode_playlist_command;
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_wire::playlist_msg::decode_playlist_command;
 
 const NOW: i64 = 1_700_000_000_000;
 

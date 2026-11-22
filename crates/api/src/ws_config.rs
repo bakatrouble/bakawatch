@@ -10,7 +10,7 @@ use bakasync_config::ServeConfig;
 /// Fill the engine [`WsConfig`] from the already-parsed serve config.
 /// Every `ServeConfig` field the engine reads is copied here (plus the media
 /// [`YtDlpConfig`](bakasync_media::ytdlp::YtDlpConfig), built by
-/// `bakasync_config::backends::ytdlp_config_from_serve`).
+/// `bakasync_backends::ytdlp_config_from_serve`).
 #[must_use]
 pub fn ws_config_from_serve(cfg: &ServeConfig) -> WsConfig {
     WsConfig {
@@ -26,6 +26,6 @@ pub fn ws_config_from_serve(cfg: &ServeConfig) -> WsConfig {
             .map(|h| h.trim().to_owned())
             .filter(|h| !h.is_empty())
             .collect(),
-        ytdlp: bakasync_config::backends::ytdlp_config_from_serve(cfg),
+        ytdlp: bakasync_backends::ytdlp_config_from_serve(cfg),
     }
 }

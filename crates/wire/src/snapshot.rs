@@ -1,6 +1,6 @@
 //! Flat S2C room events: snapshot, control, presence.
 //!
-//! Pure serde projections over [`RoomState`](crate::state::RoomState) with no
+//! Pure serde projections over [`RoomState`](bakasync_domain::state::RoomState) with no
 //! transport dependency. Realtime builds its `room:snapshot` /
 //! `room:control` / `presence:batch` envelopes from these structs directly;
 //! `ServerMessage` (in `bakasync-ws`) wraps them for the wire.
@@ -9,10 +9,10 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::actionlog::{ActionLogSnapshotEntry, action_log_newest_first};
-use crate::presence::PresenceFields;
-use crate::room_security::{RoomSecurityPublic, public_projection};
-use crate::state::{
+use bakasync_domain::actionlog::{ActionLogSnapshotEntry, action_log_newest_first};
+use bakasync_domain::presence::PresenceFields;
+use bakasync_domain::room_security::{RoomSecurityPublic, public_projection};
+use bakasync_domain::state::{
     Participant, Playback, PlaylistItem, Role, RoomState, is_permanent, youtube_iframe_effective,
 };
 

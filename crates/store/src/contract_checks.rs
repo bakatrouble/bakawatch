@@ -2,7 +2,8 @@
 //! [`super::contract`] to keep both files under the 400-line cap). Each
 //! check runs one phase in order; failures name the check.
 
-use super::{AccountRepo, AuditLog, IdentityRepo, RoomRegistration, RoomRegistry, contract::fail};
+use super::{AuditLog, IdentityRepo, RoomRegistration, RoomRegistry, contract::fail};
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::RegisterOutcome;
 use bakasync_domain::identities::{LinkOutcome, UnlinkOutcome};
 use bakasync_domain::state::OwnerKind;

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bakasync-wire.workspace = true
 bakasync-realtime.workspace = true
 bakasync-domain.workspace = true
 bakasync-store.workspace = true
@@ -22,6 +23,7 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+bakasync-realtime = { workspace = true, features = ["test-helpers"] }
 tracing-subscriber.workspace = true
 # SYNC-223: this crate's unit tests use the store's test helpers (the store
 # dependency builds without `cfg(test)`), so dev-dependencies enable them.

@@ -32,13 +32,14 @@ use super::RoomsState;
 use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::ParticipantRoleRequest;
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::caller::Caller;
 use bakasync_domain::room_security::{ParticipantRoleError, set_participant_role};
 use bakasync_domain::state::{Role, now_ms};
 use bakasync_realtime::delete::check_owner;
 use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_realtime::store::SaveRoomState;
-use bakasync_store::{AccountRepo, RoomRegistry};
+use bakasync_store::RoomRegistry;
 use bakasync_ws::schema::s2c::snapshot_payload;
 
 /// Why `PUT .../role` refused.

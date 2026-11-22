@@ -25,9 +25,10 @@ use bakasync_api::routes::auth::AuthConfig;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::local;
 use bakasync_auth::sessions::{login_session, test_session};
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_domain::state::OwnerKind;
-use bakasync_store::{AccountRepo, RoomRegistration, RoomRegistry};
+use bakasync_store::{RoomRegistration, RoomRegistry};
 use support::kevy_store::KevyStore;
 
 fn config() -> AuthConfig {

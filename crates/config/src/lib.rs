@@ -31,7 +31,6 @@
     )
 )]
 
-pub mod backends;
 pub mod cli;
 pub mod serve;
 #[cfg(test)]

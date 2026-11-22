@@ -22,7 +22,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::future::Future;
 
 use bakasync_domain::media::{PlaybackMode, ResolveFailure, ResolvedMedia, SourceKind, TextTrack};
-use bakasync_domain::playlist_msg::decode_playlist_command;
 use bakasync_domain::safety::{AllowList, DnsLookup, DnsLookupError};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakasync_realtime::config::WsConfig;
@@ -30,6 +29,7 @@ use bakasync_realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakasync_realtime::playlist_live::{SyncOutcome, apply_sync_op};
 use bakasync_realtime::playlist_reclaim::ReclaimRoomStore;
+use bakasync_wire::playlist_msg::decode_playlist_command;
 
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.

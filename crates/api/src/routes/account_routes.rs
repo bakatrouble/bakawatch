@@ -24,9 +24,9 @@ use super::auth::AuthConfig;
 use crate::schema::account_routes::PasswordRequest;
 use bakasync_auth::caller;
 use bakasync_auth::local;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{PasswordStore, StoredAccount};
 use bakasync_realtime::argon::{hash_account_password_async, verify_account_password_async};
-use bakasync_store::AccountRepo;
 
 pub use bakasync_store::password::TRACK_SESSION_SCRIPT;
 

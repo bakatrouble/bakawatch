@@ -12,7 +12,7 @@ use sea_orm::{IntoActiveModel, TransactionTrait};
 
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::AccountRepo;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{
     AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, SITE_ROLE_USER,
     StoredAccount, find_account_by_name, register_account,

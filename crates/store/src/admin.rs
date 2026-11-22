@@ -16,10 +16,11 @@ use bakasync_domain::accounts::{AccountStore, StoredAccount};
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::state::{OwnerKind, RoomState};
 
+use crate::RoomRegistry;
 use crate::cli_admin::AdminStore;
 use crate::sql::SqlStore;
 use crate::valkey::{Store, keys};
-use crate::{AccountRepo, RoomRegistry};
+use bakasync_domain::accounts::AccountRepo;
 
 /// Account reads and writes the admin endpoints need. Implemented for
 /// [`Store`] (Valkey) and [`SqlStore`] (SQL); tests use a wrapper around

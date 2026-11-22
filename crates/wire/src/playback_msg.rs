@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::envelope::{Envelope, opt_bool_lenient};
-use crate::state::LoopMode;
+use bakasync_domain::state::LoopMode;
 
 /// Position cap (ms): one day. Larger is rejected.
 pub const MAX_POSITION_MS: f64 = 86_400_000.0;

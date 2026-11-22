@@ -20,12 +20,12 @@ use super::{
     save_and_fanout,
 };
 use crate::schema::playlist::{AddLocalRequest, AddUrlRequest};
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
 use bakasync_realtime::playlist_cmd::add_resolving;
 use bakasync_realtime::playlist_live::allowlist;
 use bakasync_realtime::playlist_local::{AddLocalParams, add_local, parse_add_local};
-use bakasync_store::AccountRepo;
 
 /// Queue a remote URL.
 ///

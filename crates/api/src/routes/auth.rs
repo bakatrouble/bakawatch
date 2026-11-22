@@ -25,9 +25,9 @@ use crate::schema::auth::{AuthUser, Credentials};
 use bakasync_auth::local;
 use bakasync_auth::sessions;
 use bakasync_config::ServeConfig;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{RegisterOutcome, SITE_ROLE_USER};
 use bakasync_realtime::argon::{hash_account_password_async, verify_account_password_async};
-use bakasync_store::AccountRepo;
 use bakasync_store::throttle::ThrottleStore;
 use bakasync_store::valkey::Store;
 

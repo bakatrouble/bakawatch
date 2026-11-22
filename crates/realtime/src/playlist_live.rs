@@ -21,13 +21,13 @@ use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::store::{RoomStateUpdateError, room_state_update};
 use crate::config::WsConfig;
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
-use bakasync_domain::playlist_msg::PlaylistCommand;
 use bakasync_domain::safety::{AllowList, SystemDns};
 use bakasync_domain::state::RoomState;
 use bakasync_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakasync_media::resolve::{ResolveInput, resolve_media_source};
 use bakasync_media::ytdlp::YtDlp;
 use bakasync_store::valkey::Store;
+use bakasync_wire::playlist_msg::PlaylistCommand;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]

@@ -23,12 +23,13 @@ use tower_sessions::Session;
 use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::DeleteRequest;
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::caller::Caller;
 use bakasync_realtime::delete::{self, DeleteError};
 use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_realtime::dispatch::s2c::room_deleted_event;
 use bakasync_store::valkey::Store;
-use bakasync_store::{AccountRepo, AuditLog, RoomRegistry};
+use bakasync_store::{AuditLog, RoomRegistry};
 use bakasync_ws::{FanoutEvent, WsState};
 
 pub mod role;

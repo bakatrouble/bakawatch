@@ -37,11 +37,12 @@ use bakasync_auth::oidc_provider::{
 };
 use bakasync_auth::sessions::login_session;
 use bakasync_config::ServeConfig;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OidcLinkStore;
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::identities::{FindOrCreateError, FindOrCreateOutcome, find_or_create_account};
+use bakasync_store::IdentityRepo;
 use bakasync_store::valkey::Store;
-use bakasync_store::{AccountRepo, IdentityRepo};
 
 /// Build the OIDC config from the already-parsed serve config.
 ///

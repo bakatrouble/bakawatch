@@ -26,14 +26,15 @@ use bakasync_api::routes::admin::AdminState;
 use bakasync_api::routes::admin_rooms::list_rooms;
 use bakasync_api::schema::admin::ListQuery;
 use bakasync_auth::sessions::{login_session, test_session};
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{
     AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
 };
 use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync_domain::state::{OwnerKind, Participant, Role, create_room_state};
+use bakasync_store::AuditLog;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::{AccountRepo, AuditLog};
 
 /// In-memory [`AdminBackend`] for tests: accounts delegate to
 /// [`KevyStore`]; rooms live in the in-process test backend.
@@ -207,7 +208,7 @@ impl AccountRepo for FakeAdminBackend {
     }
 
     async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
-        bakasync_store::AccountRepo::delete_account(&self.accounts, uid).await
+        bakasync_domain::accounts::AccountRepo::delete_account(&self.accounts, uid).await
     }
 }
 

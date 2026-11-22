@@ -14,9 +14,9 @@
 use tower_sessions::Session;
 
 use super::sessions::session_user;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::StoredAccount;
 use bakasync_domain::caller::{Caller, SiteRole};
-use bakasync_store::AccountRepo;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
 /// to `User`: the admin role is only ever written as `"admin"`.

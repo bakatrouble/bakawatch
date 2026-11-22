@@ -15,8 +15,9 @@ use tower_sessions::SessionStore;
 use super::admin::{AdminState, internal_error, require_admin};
 use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, ListQuery};
 use crate::schema::admin_rooms::AdminRoomRow;
+use bakasync_domain::accounts::AccountRepo;
+use bakasync_store::AuditLog;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::{AccountRepo, AuditLog};
 
 /// List rooms (admin only).
 /// Paginated admin-only room list sorted by slug.

@@ -5,12 +5,12 @@
 //! the WS buckets for `seek:preview` and `participant:update` run in the router. Every failure
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
-use bakasync_domain::playback_msg::MAX_POSITION_MS;
-use bakasync_domain::presence_msg::{
+use bakasync_domain::state::RoomState;
+use bakasync_wire::playback_msg::MAX_POSITION_MS;
+use bakasync_wire::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
-use bakasync_domain::snapshot::PresenceEntry;
-use bakasync_domain::state::RoomState;
+use bakasync_wire::snapshot::PresenceEntry;
 
 use bakasync_domain::presence::SeekPreview;
 

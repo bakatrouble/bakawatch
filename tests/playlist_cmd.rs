@@ -18,7 +18,6 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use bakasync_domain::playlist_msg::AdvanceReason;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakasync_media::resolve::{
@@ -33,6 +32,7 @@ use bakasync_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
+use bakasync_wire::playlist_msg::AdvanceReason;
 
 struct FakeDns;
 

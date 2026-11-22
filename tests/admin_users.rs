@@ -33,11 +33,12 @@ use bakasync_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
 use bakasync_api::schema::auth::LoginRequest;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{AccountStore, RegisterOutcome, StoredAccount, register_account};
 use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use bakasync_store::AuditLog;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::{AccountRepo, AuditLog};
 use support::kevy_store::KevyStore;
 
 /// Fake admin backend: [`KevyStore`] rows, a recorded `audit:admin`

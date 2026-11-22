@@ -18,10 +18,11 @@ use tower_sessions::Session;
 use super::admin::{err, internal_error};
 use crate::schema::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::{OwnerKind, RoomState};
 use bakasync_realtime::playlist_thumbnail::item_thumbnail_url;
 use bakasync_store::valkey::Store;
-use bakasync_store::{AccountRepo, LiveRoomState, RoomRegistry};
+use bakasync_store::{LiveRoomState, RoomRegistry};
 
 /// Build the card's current-item projection from live room state: the item
 /// at `current_index`, with the name falling back to the source URL and

@@ -42,6 +42,7 @@ use super::RoomsState;
 use super::settings_patch::{SettingsError, apply_patch, authorize_and_validate, err};
 use crate::schema::room_settings::RoomSettingsPatch;
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_realtime::delete::{check_owner, is_site_admin};
@@ -49,7 +50,7 @@ use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_realtime::dispatch::s2c::admission_changed_event;
 use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::store::SaveRoomState;
-use bakasync_store::{AccountRepo, RenameOutcome, RoomRegistry};
+use bakasync_store::{RenameOutcome, RoomRegistry};
 use bakasync_ws::schema::s2c::snapshot_payload;
 use bakasync_ws::{FanoutEvent, WsState};
 

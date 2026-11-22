@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::room_security::{RoomSecurityPublic, public_projection};
-use crate::state::{Role, RoomState};
+use bakasync_domain::room_security::{RoomSecurityPublic, public_projection};
+use bakasync_domain::state::{Role, RoomState};
 
 /// `room:deleted` payload: the deleted room id.
 #[derive(Clone, Debug, Serialize, Deserialize)]

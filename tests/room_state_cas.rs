@@ -23,7 +23,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use bakasync_domain::playback_msg::PlaybackError;
 use bakasync_domain::state::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakasync_realtime::playback::apply_play;
 use bakasync_realtime::playlist_cmd::PlaylistCtx;
@@ -32,6 +31,7 @@ use bakasync_realtime::store::{
 };
 use bakasync_store::room_state::CasOutcome;
 use bakasync_store::room_state::RoomStoreError;
+use bakasync_wire::playback_msg::PlaybackError;
 
 /// In-memory room map with [`cas`](Fake::cas) semantics: store only on a
 /// revision match. `inject` holds external writes that run inside the next

@@ -14,10 +14,11 @@ use tower_sessions::Session;
 use bakasync_auth::caller;
 use bakasync_auth::oidc_link::save_link_for;
 use bakasync_auth::sessions::session_user;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::{
     LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER, UnlinkOutcome,
 };
-use bakasync_store::{AccountRepo, IdentityRepo};
+use bakasync_store::IdentityRepo;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
 use crate::schema::auth::AuthUser;

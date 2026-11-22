@@ -19,9 +19,9 @@ use super::{
     playlist_response, save_and_fanout,
 };
 use crate::schema::playlist::{MoveRequest, PlaylistAuthBody, RenameRequest};
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_realtime::playlist_cmd::{remove, rename, reorder, retry_reset};
-use bakasync_store::AccountRepo;
 
 /// Rename a playlist item by id (blank names rejected).
 /// @route PATCH /api/rooms/{id}/playlist/items/{itemId}

@@ -217,3 +217,69 @@ pub async fn find_account_by_name<S: AccountStore>(
     };
     store.load_account(&uid).await
 }
+
+/// Durable account rows: create (case-insensitive unique), find by username
+/// and by uid, disable, and read/write the password hash. Valkey-free: the
+/// only backend type named is the associated [`Error`](Self::Error).
+pub trait AccountRepo: Sync {
+    /// Backend error; any error fails the request (no silent fallback).
+    /// `Send` because handlers hold the error across awaits, and handler
+    /// futures must be `Send`.
+    type Error: std::fmt::Debug + Send;
+
+    /// Claim `username` for a new account (first claim wins, including case
+    /// variations) and create its row, retrying uid collisions internally.
+    fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> impl std::future::Future<Output = Result<RegisterOutcome, Self::Error>> + Send;
+
+    /// Find an account by username (case-insensitive); `None` when unclaimed
+    /// or dangling.
+    fn find_by_username(
+        &self,
+        username: &str,
+    ) -> impl std::future::Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
+
+    /// Read the `user:{uid}` row; `None` when absent.
+    fn find_by_uid(
+        &self,
+        uid: &str,
+    ) -> impl std::future::Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
+
+    /// Overwrite the `disabled` flag of `user:{uid}`.
+    fn set_disabled(
+        &self,
+        uid: &str,
+        disabled: bool,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+
+    /// The stored argon2id PHC string; `None` when the row is absent.
+    /// OIDC-only accounts store an empty hash.
+    fn password_hash(
+        &self,
+        uid: &str,
+    ) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>> + Send;
+
+    /// Overwrite the `password_hash` field of `user:{uid}`.
+    fn set_password_hash(
+        &self,
+        uid: &str,
+        hash: &str,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+
+    /// Overwrite the `displayName` field of `user:{uid}` (`None` clears it).
+    fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
+
+    /// Remove the account row, name key, identities, OIDC links, and the
+    /// uid index member. Returns `true` when a row was removed.
+    fn delete_account(
+        &self,
+        uid: &str,
+    ) -> impl std::future::Future<Output = Result<bool, Self::Error>> + Send;
+}

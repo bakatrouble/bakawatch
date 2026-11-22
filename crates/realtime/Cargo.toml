@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bakasync-wire.workspace = true
 bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true

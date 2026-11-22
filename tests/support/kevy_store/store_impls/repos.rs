@@ -16,7 +16,7 @@ use bakasync_store::valkey::INCR_WITH_TTL_SCRIPT;
 /// Repositories over the same commands and scripts: the shared
 /// contract suite runs against this backend.
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl bakasync_store::AccountRepo for KevyStore {
+impl bakasync_domain::accounts::AccountRepo for KevyStore {
     type Error = String;
     async fn create_account(
         &self,

@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use clap::Parser;
 
 use bakasync_api::app::build_api_router;
-use bakasync_config::backends::Backends;
+use bakasync_backends::Backends;
 use bakasync_config::{AdminCommand, Cli, Commands, ServeConfig};
 
 mod admin_create;

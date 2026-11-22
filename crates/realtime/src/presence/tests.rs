@@ -7,10 +7,10 @@
 use serde_json::{Value, json};
 
 use super::*;
-use bakasync_domain::presence_msg::{
+use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
+use bakasync_wire::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
-use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 
 fn room() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);

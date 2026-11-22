@@ -17,8 +17,8 @@ use crate::routes::{
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
 use crate::session::{layer::session_layer, store::ValkeySessionStore};
+use bakasync_backends::Backends;
 use bakasync_config::ServeConfig;
-use bakasync_config::backends::Backends;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;

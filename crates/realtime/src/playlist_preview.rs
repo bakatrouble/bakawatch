@@ -27,13 +27,13 @@ use url::Url;
 
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use super::playlist_cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
-use bakasync_domain::import_views::{PreviewEntryView, PreviewResultMessage};
 use bakasync_domain::safety::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 use bakasync_media::ytdlp::{YtDlp, YtDlpError};
 use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys;
+use bakasync_wire::import_views::{PreviewEntryView, PreviewResultMessage};
 
 /// C2S message type handled here.
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";

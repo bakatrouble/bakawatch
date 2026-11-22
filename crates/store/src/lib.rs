@@ -60,7 +60,6 @@ pub mod tokens;
 pub mod valkey;
 
 pub use cli_admin::{AdminStore as CliAdminStore, CreateResult};
-pub use repos::accounts::AccountRepo;
 pub use repos::audit::AuditLog;
 pub use repos::identities::IdentityRepo;
 pub use repos::rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};

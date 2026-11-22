@@ -1,7 +1,7 @@
 //! Flat C2S local-media and presence messages.
 //!
 //! Presence message types (`participant:update`, `seek:preview`,
-//! `viewer:media:preferences`) live in [`bakasync_domain::presence_msg`]
+//! `viewer:media:preferences`) live in [`bakasync_wire::presence_msg`]
 //! and are re-exported here. The local-media provider
 //! messages stay here — realtime never decodes them.
 
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::Envelope;
 use bakasync_media::local::hls::AbrVariant;
 
-pub use bakasync_domain::presence_msg::{
+pub use bakasync_wire::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 

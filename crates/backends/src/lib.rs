@@ -6,7 +6,7 @@ use bakasync_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
 
-use crate::ServeConfig;
+use bakasync_config::ServeConfig;
 
 /// Optional backends. `store` is the Valkey handle (probes degrade without
 /// it); `meta` is the SQL metadata backend (fail-closed when `store` exists

@@ -28,9 +28,10 @@ use super::admin_store::{audit_entry, revoke_all_sessions};
 use crate::routes::http_problem::problem_response;
 use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser};
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::StoredAccount;
+use bakasync_store::AuditLog;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::{AccountRepo, AuditLog};
 
 /// Shared handler state: the account backend plus the live session records.
 /// `T` deletes the revoked records.

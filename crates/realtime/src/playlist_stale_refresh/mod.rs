@@ -33,12 +33,12 @@ use super::playlist_live::{allowlist, run_resolver};
 use super::playlist_mint::{MintTarget, mint_playable_url};
 use super::playlist_reclaim::ReclaimRoomStore;
 use crate::config::WsConfig;
-use bakasync_domain::fanout::{Fanout, FanoutEvent};
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::{AllowList, DnsLookup};
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_domain::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
 use bakasync_store::valkey::Store;
+use bakasync_wire::fanout::{Fanout, FanoutEvent};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
 /// response inside this window starts no new refresh.

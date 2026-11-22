@@ -29,11 +29,11 @@ use std::fmt::Debug;
 use tower_sessions::Session;
 
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Role, RoomState};
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::gate::can_mutate;
-use bakasync_store::AccountRepo;
 
 /// Read surface the playlist auth decision needs: the room record plus the
 /// anonymous-identity check. Implemented for the production store (see
@@ -208,7 +208,7 @@ mod tests {
     struct Accounts;
 
     #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-    impl bakasync_store::AccountRepo for Accounts {
+    impl bakasync_domain::accounts::AccountRepo for Accounts {
         type Error = String;
 
         async fn create_account(

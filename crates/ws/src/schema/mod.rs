@@ -28,7 +28,7 @@ pub mod s2c_notices;
 
 mod channels;
 
-pub use bakasync_domain::envelope::Envelope;
+pub use bakasync_wire::envelope::Envelope;
 pub use c2s::ClientMessage;
 pub use s2c_envelope::ServerMessage;
 

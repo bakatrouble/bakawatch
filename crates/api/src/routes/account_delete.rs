@@ -19,9 +19,10 @@ use super::account_routes::{PasswordState, internal_error_response, unauthentica
 use crate::schema::account_delete::DeleteAccountRequest;
 use crate::schema::problem::ProblemBody;
 use bakasync_auth::caller;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_realtime::argon::verify_account_password_async;
-use bakasync_store::{AccountRepo, RoomRegistry};
+use bakasync_store::RoomRegistry;
 
 /// Success body for `DELETE /api/account`.
 /// @openapi

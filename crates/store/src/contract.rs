@@ -9,7 +9,8 @@
 use super::contract_checks::{
     check_accounts, check_audit, check_identities, check_remove, check_rooms, check_sweep,
 };
-use super::{AccountRepo, AuditLog, IdentityRepo, RoomRegistry};
+use super::{AuditLog, IdentityRepo, RoomRegistry};
+use bakasync_domain::accounts::AccountRepo;
 
 pub(super) fn fail(check: &str, detail: impl std::fmt::Display) -> String {
     format!("contract {check}: {detail}")
