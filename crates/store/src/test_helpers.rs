@@ -332,3 +332,15 @@ pub async fn live_sql(valkey: &Store) -> SqlStore {
         .await
         .expect("connect in-memory SQLite")
 }
+
+/// The full repo handle on a fresh live Valkey keyspace and an in-memory SQL
+/// database: what the realtime and ws tests run against instead of fakes.
+///
+/// # Panics
+///
+/// Panics when `VALKEY_TEST_URL` is unset or a backend is unreachable.
+pub async fn live_store() -> crate::Store {
+    let valkey = live_valkey().await;
+    let sql = live_sql(&valkey.store).await;
+    crate::Store::from_parts(valkey.store, sql)
+}

@@ -69,7 +69,19 @@ impl Store {
     ) -> Result<Self, SqlStoreError> {
         let cache = valkey::Store::connect_with_timeout(valkey_url, op_timeout).await?;
         let sql = SqlStore::connect(database_url, cache.clone()).await?;
-        Ok(Self {
+        Ok(Self::build(cache, sql))
+    }
+
+    /// Build the repos from already-connected parts (tests and the binary's
+    /// admin path share this shape).
+    #[cfg(any(test, feature = "test-helpers"))]
+    #[must_use]
+    pub fn from_parts(cache: valkey::Store, sql: SqlStore) -> Self {
+        Self::build(cache, sql)
+    }
+
+    fn build(cache: valkey::Store, sql: SqlStore) -> Self {
+        Self {
             accounts: Accounts {
                 sql: sql.clone(),
                 cache: cache.clone(),
@@ -82,7 +94,7 @@ impl Store {
             audit: Audit { sql: sql.clone() },
             admin: Admin { sql },
             throttles: Throttles { cache },
-        })
+        }
     }
 }
 
