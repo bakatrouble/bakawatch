@@ -1,4 +1,4 @@
-//! Playlist import tests (T24): fake preview store, fake DNS, no network.
+//! Playlist import tests (T24): the in-process kevy store, fake DNS, no network.
 //!
 //! Covers the full import, per-entry isolation (one failure does not stop
 //! the others), duplicate re-checks against the live playlist and within the
@@ -15,9 +15,11 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::Mutex;
+
+mod support;
+
+use support::kevy_store::KevyStore;
 
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::url_safety::AllowList;
@@ -30,7 +32,7 @@ use bakasync_ws::realtime::playlist_import::{
     invalid_payload_event, parse_import_payload_value, preview_not_found_event,
 };
 use bakasync_ws::realtime::playlist_preview::{
-    PreviewEntry, PreviewRecord, PreviewStore, load_preview, save_preview,
+    PreviewEntry, PreviewRecord, load_preview, save_preview,
 };
 
 struct FakeDns;
@@ -41,30 +43,6 @@ impl DnsLookup for FakeDns {
             "private.test" => Ok(vec!["10.0.0.9".parse().unwrap()]),
             _ => Ok(vec!["93.184.216.34".parse().unwrap()]),
         }
-    }
-}
-
-#[derive(Default)]
-struct FakePreviewStore {
-    values: Mutex<HashMap<String, String>>,
-}
-
-#[async_trait::async_trait]
-impl PreviewStore for FakePreviewStore {
-    async fn put_preview(
-        &self,
-        key: String,
-        value: String,
-        _ttl_secs: u64,
-        _room_id: &str,
-        _preview_id: &str,
-    ) -> Result<(), String> {
-        self.values.lock().unwrap().insert(key, value);
-        Ok(())
-    }
-
-    async fn get_preview(&self, key: &str) -> Result<Option<String>, String> {
-        Ok(self.values.lock().unwrap().get(key).cloned())
     }
 }
 
@@ -348,7 +326,7 @@ fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
 
 #[tokio::test]
 async fn expired_preview_is_not_found() {
-    let store = FakePreviewStore::default();
+    let store = KevyStore::default();
     assert!(load_preview(&store, "missing").await.unwrap().is_none());
     let event = preview_not_found_event();
     assert_eq!(event["type"], "room:error");
@@ -357,7 +335,7 @@ async fn expired_preview_is_not_found() {
 
 #[tokio::test]
 async fn saved_preview_loads_for_import() {
-    let store = FakePreviewStore::default();
+    let store = KevyStore::default();
     let rec = record(vec![entry("entry-0", 0, "https://videos.test/v0")]);
     save_preview(&store, &rec).await.unwrap();
     let loaded = load_preview(&store, "preview-1").await.unwrap().unwrap();

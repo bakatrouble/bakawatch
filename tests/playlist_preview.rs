@@ -1,5 +1,5 @@
-//! Playlist preview tests (T23): fake extractor output, fake DNS, fake
-//! store, no network.
+//! Playlist preview tests (T23): fake extractor output, fake DNS, the
+//! in-process kevy store, no network.
 //!
 //! Covers truncation at the cap, duplicates against the room playlist and
 //! within the preview, unavailable entries, caller binding, the 900 s TTL,
@@ -15,19 +15,19 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::Mutex;
+
+mod support;
 
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::YtDlpError;
-use bakasync_ws::realtime::playlist_preview::PreviewStore;
 use bakasync_ws::realtime::playlist_preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,
 };
+use support::kevy_store::KevyStore;
 
 struct FakeDns;
 
@@ -37,39 +37,6 @@ impl DnsLookup for FakeDns {
             "private.test" => Ok(vec!["10.0.0.9".parse().unwrap()]),
             _ => Ok(vec!["93.184.216.34".parse().unwrap()]),
         }
-    }
-}
-
-#[derive(Default)]
-struct FakeStore {
-    values: Mutex<HashMap<String, String>>,
-    ttls: Mutex<HashMap<String, u64>>,
-    rooms: Mutex<HashMap<String, Vec<String>>>,
-}
-
-#[async_trait::async_trait]
-impl PreviewStore for FakeStore {
-    async fn put_preview(
-        &self,
-        key: String,
-        value: String,
-        ttl_secs: u64,
-        room_id: &str,
-        preview_id: &str,
-    ) -> Result<(), String> {
-        self.values.lock().unwrap().insert(key.clone(), value);
-        self.ttls.lock().unwrap().insert(key, ttl_secs);
-        self.rooms
-            .lock()
-            .unwrap()
-            .entry(room_id.to_owned())
-            .or_default()
-            .push(preview_id.to_owned());
-        Ok(())
-    }
-
-    async fn get_preview(&self, key: &str) -> Result<Option<String>, String> {
-        Ok(self.values.lock().unwrap().get(key).cloned())
     }
 }
 
@@ -138,7 +105,7 @@ fn unavailable_entries_carry_their_reason() {
 
 #[tokio::test]
 async fn preview_round_trips_and_binds_caller_and_room() {
-    let store = FakeStore::default();
+    let store = KevyStore::default();
     let (entries, truncated) =
         build_preview_entries(&[entry("https://videos.test/v1", "One")], &[], 50);
     let record = PreviewRecord {
@@ -152,10 +119,13 @@ async fn preview_round_trips_and_binds_caller_and_room() {
 
     // TTL is 900 s, and the room index carries the preview id.
     let key = bakasync_store::valkey::keys::playlist_preview(&record.preview_id);
-    assert_eq!(store.ttls.lock().unwrap().get(&key), Some(&900));
+    let ttl = store.ttl(&key).expect("preview key has a TTL");
+    assert!((899..=900).contains(&ttl), "TTL is 900 s, got {ttl}");
     assert_eq!(
-        store.rooms.lock().unwrap().get("room-1"),
-        Some(&vec![record.preview_id.clone()])
+        store.set_members(&bakasync_store::valkey::keys::playlist_room_previews(
+            "room-1"
+        )),
+        vec![record.preview_id.clone()]
     );
 
     let loaded = load_preview(&store, &record.preview_id)
