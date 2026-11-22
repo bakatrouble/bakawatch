@@ -83,10 +83,10 @@ fn card_of(saved: &RoomState, live: &RoomState) -> RoomCard {
     }
 }
 
-/// The card's current-item projection: the item at `current_index`, with the
+/// The card's current-item projection: the playlist head, with the
 /// name falling back to the source URL.
 fn current_item_of(state: &RoomState) -> Option<CurrentItemCard> {
-    let item = state.playlist.get(state.current_index)?;
+    let item = state.playlist.first()?;
     let name = if item.name.trim().is_empty() {
         item.source_url.clone()
     } else {

@@ -129,6 +129,16 @@ async fn rows_carry_current_item_and_viewer_count() {
     let mut state = create_room_state("queued-room", &uid, OwnerKind::User, 2000);
     state.playlist = vec![
         PlaylistItem {
+            id: "second".to_owned(),
+            name: String::new(),
+            source_kind: "remote".to_owned(),
+            playback_mode: "direct".to_owned(),
+            source_url: "https://cdn.example/second.mp4".to_owned(),
+            playable_url: "https://cdn.example/second.mp4".to_owned(),
+            ingest_status: "resolving".to_owned(),
+            extra: std::collections::HashMap::default(),
+        },
+        PlaylistItem {
             id: "first".to_owned(),
             name: "First video".to_owned(),
             source_kind: "remote".to_owned(),
@@ -140,18 +150,7 @@ async fn rows_carry_current_item_and_viewer_count() {
                 .into_iter()
                 .collect(),
         },
-        PlaylistItem {
-            id: "second".to_owned(),
-            name: String::new(),
-            source_kind: "remote".to_owned(),
-            playback_mode: "direct".to_owned(),
-            source_url: "https://cdn.example/second.mp4".to_owned(),
-            playable_url: "https://cdn.example/second.mp4".to_owned(),
-            ingest_status: "resolving".to_owned(),
-            extra: std::collections::HashMap::default(),
-        },
     ];
-    state.current_index = 1;
     for (user, role) in [("u-1", Role::Owner), ("u-2", Role::Guest)] {
         state
             .participants
@@ -189,8 +188,8 @@ async fn rows_carry_current_item_and_viewer_count() {
             .cloned()
             .expect("row present")
     };
-    // The untitled current item falls back to its URL; the empty room has
-    // no current item and no viewers.
+    // The head is the current item: the untitled one falls back to its URL;
+    // the empty room has no current item and no viewers.
     assert_eq!(
         by_id("queued-room")["currentItem"],
         json!({"name": "https://cdn.example/second.mp4", "thumbnailUrl": null})

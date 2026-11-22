@@ -501,7 +501,6 @@ export type MyRoomsResponse = {
 export type Participant = PresenceFields & {
     role: Role;
     username?: string | null;
-    avatarStyle?: string | null;
     /**
      * Join time in unix millis; decides prune succession order.
      */
@@ -559,7 +558,6 @@ export type Playback = {
     timelineAnchorMs: number;
     serverNowMs: number;
     videoLoop: LoopMode;
-    playlistLoop: LoopMode;
     /**
      * Live seek-bar probe; `None` while nobody previews.
      */
@@ -579,10 +577,6 @@ export type PlaybackPosition = {
      * Playback anchor block of the room state.
      */
     playback: Playback;
-    /**
-     * Index of the current playlist item.
-     */
-    currentIndex: number;
 };
 
 /**

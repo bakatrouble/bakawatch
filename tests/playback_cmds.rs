@@ -298,33 +298,17 @@ fn loop_modes_set_and_log_transitions_only() {
     .expect("loop");
     assert_eq!(s.generation, generation + 1);
     assert_eq!(s.action_log.len(), logs);
-    run(
-        &mut s,
-        "playback:loop:playlist",
-        json!({"mode": "always"}),
-        "u",
-        1002,
-    )
-    .expect("loop");
-    assert_eq!(s.playback.playlist_loop, LoopMode::Always);
-    assert_eq!(
-        s.action_log
-            .last()
-            .expect("log")
-            .detail
-            .as_ref()
-            .expect("detail")["scope"],
-        "playlist"
-    );
-    assert_eq!(
+    // Playlist loop is gone: the message type is no longer routed.
+    assert!(
         run(
-            &mut rig(),
-            "playback:loop:video",
-            json!({"mode": "sometimes"}),
+            &mut s,
+            "playback:loop:playlist",
+            json!({"mode": "always"}),
             "u",
-            1
-        ),
-        Err(PlaybackError::InvalidPayload)
+            1002,
+        )
+        .is_err(),
+        "playlist loop is not a command"
     );
 }
 
@@ -367,7 +351,10 @@ fn control_event_carries_section_2_3_shape() {
         (Some("room:control"), Some("room-1"))
     );
     assert_eq!(event["payload"]["generation"], 2);
-    assert_eq!(event["payload"]["position"]["currentIndex"], 0);
+    assert!(
+        event["payload"]["position"].get("currentIndex").is_none(),
+        "the position carries no index: the head is current"
+    );
     assert_eq!(event["payload"]["updatedAt"], 7000);
     assert_eq!(event["payload"]["serverWallNowMs"], 7001);
     assert_eq!(event["payload"]["position"]["playback"]["paused"], false);

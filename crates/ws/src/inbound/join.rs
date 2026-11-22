@@ -124,7 +124,7 @@ pub(crate) async fn handle_join(
     {
         msg.username = Some(account.presence_name.clone());
     }
-    if !join_display_fields_valid(msg.username.as_deref(), msg.avatar_style.as_deref()) {
+    if !join_display_fields_valid(msg.username.as_deref()) {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     }
     // The backend decodes its `JoinPayload` from this value; unknown fields

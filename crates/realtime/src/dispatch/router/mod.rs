@@ -70,7 +70,6 @@ impl HandlerId {
             "playback:seek" => Some(Self::Playback(PlaybackOp::Seek)),
             "playback:rate" => Some(Self::Playback(PlaybackOp::Rate)),
             "playback:loop:video" => Some(Self::Playback(PlaybackOp::LoopVideo)),
-            "playback:loop:playlist" => Some(Self::Playback(PlaybackOp::LoopPlaylist)),
             "playlist:select"
             | "playlist:advance"
             | "playlist:item:error"

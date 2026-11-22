@@ -131,9 +131,6 @@ fn send_playback_loop_video() {}
 /// Set the playlist loop mode.
 /// One of off, once, always.
 /// @tag playback
-/// @send PlaybackLoopPlaylist: $PlaybackLoopPlaylistMessage
-/// @openapi message PlaybackLoopPlaylist
-/// name: playback:loop:playlist
 fn send_playback_loop_playlist() {}
 
 /// @channel /api/ws

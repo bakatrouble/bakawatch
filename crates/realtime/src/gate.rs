@@ -65,7 +65,6 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "playback:seek"
         | "playback:rate"
         | "playback:loop:video"
-        | "playback:loop:playlist"
         | "playlist:select"
         | "playlist:item:error"
         | "playlist:item:duration"
@@ -301,7 +300,6 @@ mod tests {
             "playback:seek",
             "playback:rate",
             "playback:loop:video",
-            "playback:loop:playlist",
             "playlist:select",
             "playlist:item:error",
             "playlist:item:duration",

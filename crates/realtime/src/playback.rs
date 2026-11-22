@@ -28,7 +28,7 @@ pub(crate) fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     }
     let elapsed = now_ms.saturating_sub(state.playback.server_now_ms).max(0) as f64;
     let raw = state.playback.timeline_anchor_ms as f64 + elapsed * state.playback.playback_rate;
-    if let Some(item) = state.playlist.get(state.current_index)
+    if let Some(item) = state.playlist.first()
         && let Some(duration) = item_duration_ms(item)
     {
         raw.min(duration as f64)
@@ -154,7 +154,7 @@ pub fn apply_seek_logged(
 ) {
     let from_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
     let mut to_ms = target_ms.floor() as i64;
-    if let Some(item) = state.playlist.get(state.current_index)
+    if let Some(item) = state.playlist.first()
         && let Some(duration) = item_duration_ms(item)
     {
         to_ms = to_ms.min(duration);
@@ -194,19 +194,8 @@ pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, li
 
 /// Shared loop body. Unchanged modes still bump but log nothing: there is no
 /// transition to record.
-fn set_loop(
-    state: &mut RoomState,
-    video: bool,
-    mode: LoopMode,
-    actor: &str,
-    now_ms: i64,
-    limit: u32,
-) {
-    let previous = if video {
-        std::mem::replace(&mut state.playback.video_loop, mode)
-    } else {
-        std::mem::replace(&mut state.playback.playlist_loop, mode)
-    };
+fn set_video_loop(state: &mut RoomState, mode: LoopMode, actor: &str, now_ms: i64, limit: u32) {
+    let previous = std::mem::replace(&mut state.playback.video_loop, mode);
     bump(state, now_ms);
     if previous != mode {
         log(
@@ -215,7 +204,7 @@ fn set_loop(
             actor,
             now_ms,
             json!({
-                "scope": if video { "video" } else { "playlist" },
+                "scope": "video",
                 "previousMode": previous, "nextMode": mode, "enabled": mode != LoopMode::Off,
             }),
             limit,
@@ -231,18 +220,7 @@ pub fn apply_loop_video(
     now_ms: i64,
     limit: u32,
 ) {
-    set_loop(state, true, mode, actor, now_ms, limit);
-}
-
-/// Playlist loop mode. Infallible once parsed.
-pub fn apply_loop_playlist(
-    state: &mut RoomState,
-    mode: LoopMode,
-    actor: &str,
-    now_ms: i64,
-    limit: u32,
-) {
-    set_loop(state, false, mode, actor, now_ms, limit);
+    set_video_loop(state, mode, actor, now_ms, limit);
 }
 
 /// Apply one decoded playback command. Infallible: [`decode_command`]
@@ -266,9 +244,6 @@ pub fn apply_command(
         }
         PlaybackCommand::Rate(msg) => apply_rate(state, msg.playback_rate, actor, now_ms, limit),
         PlaybackCommand::LoopVideo(msg) => apply_loop_video(state, msg.mode, actor, now_ms, limit),
-        PlaybackCommand::LoopPlaylist(msg) => {
-            apply_loop_playlist(state, msg.mode, actor, now_ms, limit);
-        }
     }
 }
 

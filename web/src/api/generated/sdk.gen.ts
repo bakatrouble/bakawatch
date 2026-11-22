@@ -362,7 +362,9 @@ export const addLocalHandler = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Remove a playlist item by id, keeping `currentIndex` valid.
+ * Remove a playlist item by id. Removing the head hands playback to the next
+ *
+ * item.
  */
 export const removeHandler = <ThrowOnError extends boolean = false>(options: Options<RemoveHandlerData, ThrowOnError>): RequestResult<RemoveHandlerResponses, RemoveHandlerErrors, ThrowOnError> => (options.client ?? client).delete<RemoveHandlerResponses, RemoveHandlerErrors, ThrowOnError>({
     security: [{

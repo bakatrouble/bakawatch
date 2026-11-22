@@ -238,20 +238,6 @@ export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } 
   mode: ("off" | "once" | "always");
 });
 
-export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playlist" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:loop:playlist`. */
-  type?: "playback:loop:playlist";
-  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-  mode: ("off" | "once" | "always");
-});
-
 export type PlaylistSelectMessage = { readonly type: "playlist:select" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -366,8 +352,6 @@ export type RoomJoinMessage = { readonly type: "room:join" } & ({
   joinPassword?: (string | null);
   /** Display name for anonymous users. */
   username?: (string | null);
-  /** Avatar style key. */
-  avatarStyle?: (string | null);
   /** Session kind from `room:join`. Defaults to `room`. */
   sessionKind?: ("room" | "player" | "control" | "embed");
   /** Seed media URL for new rooms (stripped after join). */
@@ -428,8 +412,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           serverNowMs: number;
           /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
           videoLoop: ("off" | "once" | "always");
-          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-          playlistLoop: ("off" | "once" | "always");
           /** Live seek-bar probe; `None` while nobody previews. */
           seekPreview?: ({
             userId: string;
@@ -438,8 +420,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
             updatedAt: number;
           } | null);
         };
-        /** Index of the current playlist item. */
-        currentIndex: number;
       };
       /** Structure revision that moved. */
       structuralRevision: number;
@@ -463,7 +443,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
         role: ("owner" | "moderator" | "guest");
         username?: (string | null);
-        avatarStyle?: (string | null);
         /** Join time in unix millis; decides prune succession order. */
         connectedAt: number;
       });
@@ -531,8 +510,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           serverNowMs: number;
           /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
           videoLoop: ("off" | "once" | "always");
-          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-          playlistLoop: ("off" | "once" | "always");
           /** Live seek-bar probe; `None` while nobody previews. */
           seekPreview?: ({
             userId: string;
@@ -541,8 +518,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
             updatedAt: number;
           } | null);
         };
-        /** Index of the current playlist item. */
-        currentIndex: number;
       };
       /** Structure revision that moved. */
       structuralRevision: number;
@@ -560,8 +535,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         serverNowMs: number;
         /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
         videoLoop: ("off" | "once" | "always");
-        /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-        playlistLoop: ("off" | "once" | "always");
         /** Live seek-bar probe; `None` while nobody previews. */
         seekPreview?: ({
           userId: string;
@@ -570,8 +543,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           updatedAt: number;
         } | null);
       };
-      /** Index of the current playlist item. */
-      currentIndex: number;
     };
     /** Server clock (ms) of the room's last update. */
     updatedAt: number;
@@ -671,7 +642,6 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
       /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       role: ("owner" | "moderator" | "guest");
       username?: (string | null);
-      avatarStyle?: (string | null);
       connectedAt: number;
       /** Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged. */
       presence: {
@@ -814,7 +784,7 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaybackLoopPlaylistMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | RoomJoinMessage | RoomDeleteMessage;
+export type ClientMessage = ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaylistSelectMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistPreviewMessage | RoomJoinMessage | RoomDeleteMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = RoomSnapshotMessage | RoomControlMessage | RoomDeletedMessage | RoomJoinRejectedMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | SessionClockMessage | PresenceBatchMessage | RoomErrorMessage | PlaylistPreviewResultMessage | PlaylistImportResultMessage | LocalMediaReadMessage | ServerLocalMediaReadyMessage | ServerLocalMediaWebrtcSignalMessage;
 export type ServerMessageType = ServerMessage["type"];

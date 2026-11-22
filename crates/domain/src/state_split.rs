@@ -32,10 +32,6 @@ pub struct DurableRoom {
     #[serde(default)]
     pub permanent: bool,
     pub playlist: Vec<PlaylistItem>,
-    /// Which playlist item is playing. Mirrors the playlist (the live head
-    /// once played items are dropped).
-    #[serde(default)]
-    pub current_index: usize,
     /// Participant roles, kept apart from presence so a role survives a
     /// restart while the socket does not.
     #[serde(default)]
@@ -123,7 +119,6 @@ impl RoomState {
                 display_name: self.display_name.clone(),
                 permanent: self.permanent,
                 playlist: self.playlist.clone(),
-                current_index: self.current_index,
                 roles,
                 room_security: self.room_security.clone(),
                 structural_revision: self.structural_revision,
@@ -155,7 +150,6 @@ impl RoomState {
                 Participant {
                     role: *role,
                     username: transient.and_then(|live| live.username.clone()),
-                    avatar_style: None,
                     connected_at: transient.map_or(0, |live| live.connected_at),
                     presence: transient
                         .map_or_else(PresenceFields::default, |live| live.presence.clone()),
@@ -168,7 +162,6 @@ impl RoomState {
                 .or_insert_with(|| Participant {
                     role: Role::Guest,
                     username: live.username.clone(),
-                    avatar_style: None,
                     connected_at: live.connected_at,
                     presence: live.presence.clone(),
                 });
@@ -184,7 +177,6 @@ impl RoomState {
             permanent: durable.permanent,
             empty_since_ms: ephemeral.empty_since_ms,
             playlist: durable.playlist,
-            current_index: durable.current_index,
             playback: ephemeral.playback,
             participants,
             action_log: ephemeral.action_log,

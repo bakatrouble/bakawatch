@@ -190,7 +190,6 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry>
         user_id: user_id.to_owned(),
         role: participant.role,
         username: participant.username.clone(),
-        avatar_style: participant.avatar_style.clone(),
         connected_at: participant.connected_at,
         presence: participant.presence.clone(),
     })

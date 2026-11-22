@@ -37,8 +37,6 @@ pub struct JoinPayload {
     #[serde(default)]
     pub username: Option<String>,
     #[serde(default)]
-    pub avatar_style: Option<String>,
-    #[serde(default)]
     pub session_kind: SessionKind,
     #[serde(default)]
     pub initial_media_url: Option<String>,
@@ -46,16 +44,12 @@ pub struct JoinPayload {
 
 /// Max `room:join` display-name length in characters.
 pub const JOIN_USERNAME_MAX_CHARS: usize = 64;
-/// Max `room:join` avatar-style key length in characters.
-pub const JOIN_AVATAR_STYLE_MAX_CHARS: usize = 32;
-
 /// Reject overlong display fields in a raw `room:join` message before the
 /// join flow runs (the transport answers `invalid_payload`). Non-string or
 /// absent fields are left to serde: this is a length bound only.
 #[must_use]
-pub fn join_display_fields_valid(username: Option<&str>, avatar_style: Option<&str>) -> bool {
+pub fn join_display_fields_valid(username: Option<&str>) -> bool {
     username.is_none_or(|name| name.chars().count() <= JOIN_USERNAME_MAX_CHARS)
-        && avatar_style.is_none_or(|style| style.chars().count() <= JOIN_AVATAR_STYLE_MAX_CHARS)
 }
 
 /// Parse a `room:join` payload value into [`JoinPayload`].
@@ -246,25 +240,14 @@ mod tests {
     #[test]
     fn display_field_bounds_reject_overlong_values() {
         // A 65-char username is rejected; 64 passes.
-        assert!(!join_display_fields_valid(
-            Some(&"u".repeat(JOIN_USERNAME_MAX_CHARS + 1)),
-            None
-        ));
-        assert!(join_display_fields_valid(
-            Some(&"u".repeat(JOIN_USERNAME_MAX_CHARS)),
-            None
-        ));
-        // A 33-char avatar style is rejected; 32 passes.
-        assert!(!join_display_fields_valid(
-            None,
-            Some(&"s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS + 1))
-        ));
-        assert!(join_display_fields_valid(
-            None,
-            Some(&"s".repeat(JOIN_AVATAR_STYLE_MAX_CHARS))
-        ));
-        // Absent fields are not length violations.
-        assert!(join_display_fields_valid(None, None));
+        assert!(!join_display_fields_valid(Some(
+            &"u".repeat(JOIN_USERNAME_MAX_CHARS + 1)
+        )));
+        assert!(join_display_fields_valid(Some(
+            &"u".repeat(JOIN_USERNAME_MAX_CHARS)
+        )));
+        // An absent name is not a length violation.
+        assert!(join_display_fields_valid(None));
     }
 
     #[test]

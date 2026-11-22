@@ -25,8 +25,6 @@ use bakasync_domain::state::{
 pub struct PlaybackPosition {
     /// Playback anchor block of the room state.
     pub playback: Playback,
-    /// Index of the current playlist item.
-    pub current_index: usize,
 }
 
 impl PlaybackPosition {
@@ -35,7 +33,6 @@ impl PlaybackPosition {
     pub fn of(state: &RoomState) -> Self {
         Self {
             playback: state.playback.clone(),
-            current_index: state.current_index,
         }
     }
 }
@@ -223,8 +220,8 @@ pub enum RoomControlPayload {
 ///
 /// Emitted whenever `structural_revision` moves (join included). The join
 /// and ticker shape carries `{roomId, state: {playlist, position:
-/// {playback, currentIndex}, structuralRevision}}`; the playback-mutation
-/// shape carries `{generation, position: {playback, currentIndex},
+/// {playback}, structuralRevision}}`; the playback-mutation
+/// shape carries `{generation, position: {playback},
 /// updatedAt, serverWallNowMs}`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -280,8 +277,6 @@ pub struct PresenceEntry {
     pub user_id: String,
     pub role: Role,
     pub username: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub avatar_style: Option<String>,
     pub connected_at: i64,
     /// Per-viewer heartbeat plus per-item preferences.
     pub presence: PresenceFields,

@@ -38,8 +38,6 @@ channels:
         $ref: "#/components/messages/PlaybackRate"
       PlaybackLoopVideo:
         $ref: "#/components/messages/PlaybackLoopVideo"
-      PlaybackLoopPlaylist:
-        $ref: "#/components/messages/PlaybackLoopPlaylist"
       PlaylistSelect:
         $ref: "#/components/messages/PlaylistSelect"
       PlaylistAdvance:
@@ -212,16 +210,6 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
     summary: Set the video loop mode.
-    description: One of off, once, always.
-    tags:
-    - name: playback
-  send_playback_loop_playlist:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackLoopPlaylist"
-    summary: Set the playlist loop mode.
     description: One of off, once, always.
     tags:
     - name: playback
@@ -489,10 +477,6 @@ components:
       name: participant:update
       payload:
         $ref: "#/components/schemas/ParticipantUpdateMessage"
-    PlaybackLoopPlaylist:
-      name: playback:loop:playlist
-      payload:
-        $ref: "#/components/schemas/PlaybackLoopPlaylistMessage"
     PlaybackLoopVideo:
       name: playback:loop:video
       payload:
@@ -1043,10 +1027,6 @@ components:
           type:
           - string
           - "null"
-        avatarStyle:
-          type:
-          - string
-          - "null"
         connectedAt:
           type: integer
           format: int64
@@ -1109,8 +1089,6 @@ components:
           format: int64
         videoLoop:
           $ref: "#/components/schemas/LoopMode"
-        playlistLoop:
-          $ref: "#/components/schemas/LoopMode"
         seekPreview:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
@@ -1122,23 +1100,7 @@ components:
       - timelineAnchorMs
       - serverNowMs
       - videoLoop
-      - playlistLoop
       description: Playback anchor block of the room state.
-    PlaybackLoopPlaylistMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playback:loop:playlist`.
-          const: playback:loop:playlist
-        mode:
-          $ref: "#/components/schemas/LoopMode"
-          description: "Loop mode: `off` / `once` / `always`."
-      required:
-      - mode
-      allOf:
-      - $ref: "#/components/schemas/Envelope"
-      description: Set the playlist loop mode (T11).
     PlaybackLoopVideoMessage:
       type: object
       properties:
@@ -1192,14 +1154,8 @@ components:
         playback:
           $ref: "#/components/schemas/Playback"
           description: Playback anchor block of the room state.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Index of the current playlist item.
       required:
       - playback
-      - currentIndex
       description: "Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition."
     PlaybackRateMessage:
       type: object
@@ -1388,7 +1344,7 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Point `currentIndex` at `index` (bounds-checked).
+        Select an item by position (bounds-checked; the wire rejects it: rows never switch the playing item).
 
         Rejected: the playlist is a queue and row clicks must never switch the playing item. The server answers `room:error` / `selection_locked`; use `playlist:advance` to move the playing item.
     PresenceBatchBody:
@@ -1433,10 +1389,6 @@ components:
         role:
           $ref: "#/components/schemas/Role"
         username:
-          type:
-          - string
-          - "null"
-        avatarStyle:
           type:
           - string
           - "null"
@@ -1567,7 +1519,7 @@ components:
       description: |-
         Room structure-change notice.
 
-        Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, state: {playlist, position: {playback, currentIndex}, structuralRevision}}`; the playback-mutation shape carries `{generation, position: {playback, currentIndex}, updatedAt, serverWallNowMs}`.
+        Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, state: {playlist, position: {playback}, structuralRevision}}`; the playback-mutation shape carries `{generation, position: {playback}, updatedAt, serverWallNowMs}`.
     RoomControlPayload:
       anyOf:
       - $ref: "#/components/schemas/RoomStructurePayload"
@@ -1690,11 +1642,6 @@ components:
           - string
           - "null"
           description: Display name for anonymous users.
-        avatarStyle:
-          type:
-          - string
-          - "null"
-          description: Avatar style key.
         sessionKind:
           $ref: "#/components/schemas/SessionKind"
           description: Surface joining.

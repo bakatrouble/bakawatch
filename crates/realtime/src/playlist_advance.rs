@@ -54,14 +54,12 @@ pub fn advance(
     ctx: &PlaylistCtx<'_>,
     can_mutate: bool,
 ) -> Result<AdvanceOutcome, PlaylistCmdError> {
-    let current_id = state
-        .playlist
-        .get(state.current_index)
-        .map(|item| item.id.clone());
+    let current_id = state.playlist.first().map(|item| item.id.clone());
     if current_id.as_deref() != Some(item_id) {
         return Ok(AdvanceOutcome::Noop);
     }
-    if state.current_index + 1 >= state.playlist.len() {
+    // The last item is never removed by advance (skip is disabled there).
+    if state.playlist.len() < 2 {
         return Ok(AdvanceOutcome::Noop);
     }
     match reason {
@@ -70,11 +68,7 @@ pub fn advance(
                 return Err(PlaylistCmdError::Unauthorized);
             }
         }
-        AdvanceReason::Ended => match state
-            .playlist
-            .get(state.current_index)
-            .and_then(item_duration_ms)
-        {
+        AdvanceReason::Ended => match state.playlist.first().and_then(item_duration_ms) {
             Some(duration_ms) => {
                 if projected_ms(state, ctx.now_ms) < (duration_ms - ENDED_TOLERANCE_MS) as f64 {
                     return Err(PlaylistCmdError::Unauthorized);
@@ -87,7 +81,7 @@ pub fn advance(
             }
         },
     }
-    let removed = state.playlist.remove(state.current_index);
+    let removed = state.playlist.remove(0);
     state.playback.paused = false;
     reset_timeline(state, ctx.now_ms);
     touch(
@@ -96,7 +90,5 @@ pub fn advance(
         "playlist.advance",
         json!({"itemId": removed.id, "reason": reason.as_str()}),
     );
-    Ok(AdvanceOutcome::Advanced {
-        index: state.current_index,
-    })
+    Ok(AdvanceOutcome::Advanced { index: 0 })
 }

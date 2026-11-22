@@ -63,8 +63,8 @@ mod seek_log_tests;
 mod timeline_tests;
 
 pub use playback::{
-    apply_command, apply_loop_playlist, apply_loop_video, apply_pause, apply_play, apply_rate,
-    apply_seek, control_event as playback_control_event,
+    apply_command, apply_loop_video, apply_pause, apply_play, apply_rate, apply_seek,
+    control_event as playback_control_event,
 };
 pub use presence::{
     MAX_VIEWER_PREFERENCES, PresenceError, apply_participant_update, apply_seek_preview,

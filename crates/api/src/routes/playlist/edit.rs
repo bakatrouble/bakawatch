@@ -69,7 +69,8 @@ pub async fn rename_handler(
     }
 }
 
-/// Remove a playlist item by id, keeping `currentIndex` valid.
+/// Remove a playlist item by id. Removing the head hands playback to the next
+/// item.
 /// @route DELETE /api/rooms/{id}/playlist/items/{itemId}
 /// @tag Rooms
 /// @scope http

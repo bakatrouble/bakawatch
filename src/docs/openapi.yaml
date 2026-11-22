@@ -1337,7 +1337,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
     delete:
-      summary: Remove a playlist item by id, keeping `currentIndex` valid.
+      summary: Remove a playlist item by id. Removing the head hands playback to the next
+      description: item.
       operationId: remove_handler
       tags:
       - Rooms
@@ -2466,10 +2467,6 @@ components:
           type:
           - string
           - "null"
-        avatarStyle:
-          type:
-          - string
-          - "null"
         connectedAt:
           type: integer
           format: int64
@@ -2536,8 +2533,6 @@ components:
           format: int64
         videoLoop:
           $ref: "#/components/schemas/LoopMode"
-        playlistLoop:
-          $ref: "#/components/schemas/LoopMode"
         seekPreview:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
@@ -2549,7 +2544,6 @@ components:
       - timelineAnchorMs
       - serverNowMs
       - videoLoop
-      - playlistLoop
       description: Playback anchor block of the room state.
     PlaybackMode:
       type: string
@@ -2563,14 +2557,8 @@ components:
         playback:
           $ref: "#/components/schemas/Playback"
           description: Playback anchor block of the room state.
-        currentIndex:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Index of the current playlist item.
       required:
       - playback
-      - currentIndex
       description: "Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition."
     PlaylistAuthBody:
       type: object

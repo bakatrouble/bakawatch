@@ -238,15 +238,14 @@ pub fn reorder(
     if from >= len || to >= len {
         return Err(PlaylistCmdError::OutOfRange);
     }
-    let current_id = state
-        .playlist
-        .get(state.current_index)
-        .map(|i| i.id.clone());
+    let current_id = state.playlist.first().map(|i| i.id.clone());
     let item = state.playlist.remove(from);
     state.playlist.insert(to, item);
-    state.current_index = current_id
-        .and_then(|id| state.playlist.iter().position(|i| i.id == id))
-        .unwrap_or(0);
+    // The head is the current item: a reorder that moves it makes the new
+    // head current, and the timeline restarts from 0.
+    if state.playlist.first().map(|i| i.id.clone()) != current_id {
+        reset_timeline(state, ctx.now_ms);
+    }
     touch(
         state,
         ctx,
@@ -276,10 +275,10 @@ pub fn rename(
     Ok(())
 }
 
-/// Remove an item by id, keeping `currentIndex` valid. Removing the item
-/// that is playing hands playback to the next item (or to nothing), so the
-/// timeline restarts at 0; removing any other item leaves the playing item
-/// and its timeline untouched.
+/// Remove an item by id. The head is the current item: removing it hands
+/// playback to the next item (or to nothing), so the timeline restarts at 0;
+/// removing any other item leaves the current item and its timeline
+/// untouched.
 pub fn remove(
     state: &mut RoomState,
     item_id: &str,
@@ -290,16 +289,8 @@ pub fn remove(
         .iter()
         .position(|i| i.id == item_id)
         .ok_or(PlaylistCmdError::NotFound)?;
-    let removed_current = at == state.current_index;
+    let removed_current = at == 0;
     state.playlist.remove(at);
-    if state.playlist.is_empty() {
-        state.current_index = 0;
-    } else {
-        if at < state.current_index {
-            state.current_index -= 1;
-        }
-        state.current_index = state.current_index.min(state.playlist.len() - 1);
-    }
     if removed_current {
         reset_timeline(state, ctx.now_ms);
     }

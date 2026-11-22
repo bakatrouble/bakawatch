@@ -19,8 +19,8 @@ use super::c2s_media::{
     SeekPreviewMessage, ViewerMediaPreferencesMessage, ViewerRemintMessage,
 };
 use super::c2s_playback::{
-    PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage, PlaybackPauseMessage,
-    PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
+    PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
+    PlaybackSeekMessage,
 };
 use super::c2s_playlist::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
@@ -59,9 +59,8 @@ pub enum ClientMessage {
     #[serde(rename = "playback:loop:video")]
     PlaybackLoopVideo(PlaybackLoopVideoMessage),
     /// Set the playlist loop mode.
-    #[serde(rename = "playback:loop:playlist")]
-    PlaybackLoopPlaylist(PlaybackLoopPlaylistMessage),
-    /// Point `currentIndex` at `index` (rejected with `selection_locked`).
+    /// Select an item (rejected with `selection_locked`: rows never switch the
+    /// playing item).
     #[serde(rename = "playlist:select")]
     PlaylistSelect(PlaylistSelectMessage),
     /// Advance the queue past its current item.
@@ -117,7 +116,6 @@ impl ClientMessage {
             Self::PlaybackSeek(_) => "playback:seek",
             Self::PlaybackRate(_) => "playback:rate",
             Self::PlaybackLoopVideo(_) => "playback:loop:video",
-            Self::PlaybackLoopPlaylist(_) => "playback:loop:playlist",
             Self::PlaylistSelect(_) => "playlist:select",
             Self::PlaylistAdvance(_) => "playlist:advance",
             Self::PlaylistItemError(_) => "playlist:item:error",
@@ -149,7 +147,6 @@ impl ClientMessage {
             Self::PlaybackSeek(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackRate(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackLoopVideo(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaybackLoopPlaylist(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistSelect(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistAdvance(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistItemError(msg) => msg.envelope.request_id.as_deref(),
@@ -180,7 +177,6 @@ impl ClientMessage {
             Self::PlaybackSeek(msg) => msg.envelope.room_slug(),
             Self::PlaybackRate(msg) => msg.envelope.room_slug(),
             Self::PlaybackLoopVideo(msg) => msg.envelope.room_slug(),
-            Self::PlaybackLoopPlaylist(msg) => msg.envelope.room_slug(),
             Self::PlaylistSelect(msg) => msg.envelope.room_slug(),
             Self::PlaylistAdvance(msg) => msg.envelope.room_slug(),
             Self::PlaylistItemError(msg) => msg.envelope.room_slug(),
@@ -214,7 +210,6 @@ impl ClientMessage {
             Self::PlaybackSeek(msg) => msg.envelope.source_user(),
             Self::PlaybackRate(msg) => msg.envelope.source_user(),
             Self::PlaybackLoopVideo(msg) => msg.envelope.source_user(),
-            Self::PlaybackLoopPlaylist(msg) => msg.envelope.source_user(),
             Self::PlaylistSelect(msg) => msg.envelope.source_user(),
             Self::PlaylistAdvance(msg) => msg.envelope.source_user(),
             Self::PlaylistItemError(msg) => msg.envelope.source_user(),

@@ -24,18 +24,16 @@ pub enum PlaybackOp {
     Seek,
     Rate,
     LoopVideo,
-    LoopPlaylist,
 }
 
 impl PlaybackOp {
-    /// All six commands, for router registration.
-    pub const ALL: [Self; 6] = [
+    /// Every command, for router registration.
+    pub const ALL: [Self; 5] = [
         Self::Play,
         Self::Pause,
         Self::Seek,
         Self::Rate,
         Self::LoopVideo,
-        Self::LoopPlaylist,
     ];
 
     /// Wire message type.
@@ -47,7 +45,6 @@ impl PlaybackOp {
             Self::Seek => "playback:seek",
             Self::Rate => "playback:rate",
             Self::LoopVideo => "playback:loop:video",
-            Self::LoopPlaylist => "playback:loop:playlist",
         }
     }
 
@@ -169,24 +166,6 @@ pub struct PlaybackLoopVideoMessage {
     pub mode: LoopMode,
 }
 
-/// Set the playlist loop mode (T11).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:loop:playlist"
-pub struct PlaybackLoopPlaylistMessage {
-    /// Message name, fixed to `playback:loop:playlist`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Loop mode: `off` / `once` / `always`.
-    pub mode: LoopMode,
-}
-
 /// One decoded C2S playback command: the message struct for the wire
 /// message, validated for shape by serde and for ranges below.
 #[derive(Clone, Debug)]
@@ -196,7 +175,6 @@ pub enum PlaybackCommand {
     Seek(PlaybackSeekMessage),
     Rate(PlaybackRateMessage),
     LoopVideo(PlaybackLoopVideoMessage),
-    LoopPlaylist(PlaybackLoopPlaylistMessage),
 }
 
 impl PlaybackCommand {
@@ -209,7 +187,6 @@ impl PlaybackCommand {
             Self::Seek(_) => PlaybackOp::Seek,
             Self::Rate(_) => PlaybackOp::Rate,
             Self::LoopVideo(_) => PlaybackOp::LoopVideo,
-            Self::LoopPlaylist(_) => PlaybackOp::LoopPlaylist,
         }
     }
 }
@@ -254,7 +231,7 @@ pub fn check_command(cmd: &PlaybackCommand) -> Result<(), PlaybackError> {
         PlaybackCommand::Rate(msg) => {
             check_rate(msg.playback_rate)?;
         }
-        PlaybackCommand::LoopVideo(_) | PlaybackCommand::LoopPlaylist(_) => {}
+        PlaybackCommand::LoopVideo(_) => {}
     }
     Ok(())
 }
@@ -284,9 +261,6 @@ pub fn decode_command(
         PlaybackOp::LoopVideo => {
             PlaybackCommand::LoopVideo(serde_json::from_value(envelope.clone()).map_err(invalid)?)
         }
-        PlaybackOp::LoopPlaylist => PlaybackCommand::LoopPlaylist(
-            serde_json::from_value(envelope.clone()).map_err(invalid)?,
-        ),
     };
     check_command(&cmd)?;
     Ok(cmd)

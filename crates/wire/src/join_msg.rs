@@ -47,9 +47,6 @@ pub struct RoomJoinMessage {
     /// Display name for anonymous users.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
-    /// Avatar style key.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub avatar_style: Option<String>,
     /// Surface joining.
     #[serde(default)]
     pub session_kind: SessionKind,

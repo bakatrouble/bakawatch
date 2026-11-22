@@ -207,37 +207,49 @@ fn advance_stale_or_last_item_is_noop() {
 }
 
 #[test]
-fn reorder_tracks_current_item() {
+fn reorder_moving_the_head_restarts_the_timeline() {
     let mut s = state();
     let c = ctx();
-    add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
     add_ready(&mut s, &c, "https://cdn.example/c.mp4");
-    s.current_index = 1;
+    s.playback.timeline_anchor_ms = 4_000;
+    // Moving another item in front of the head hands it the current slot.
     reorder(&mut s, 1, 0, &c).expect("reorder");
     assert_eq!(s.playlist[0].id, b, "b moved to the front");
-    assert_eq!(s.current_index, 0, "index tracks the current item");
+    assert_eq!(
+        s.playlist.first().map(|i| i.id.clone()),
+        Some(b.clone()),
+        "the head is the current item"
+    );
+    assert_eq!(s.playback.timeline_anchor_ms, 0, "the timeline restarts");
+    // Reordering the head itself keeps the current item and its timeline.
+    s.playback.timeline_anchor_ms = 2_500;
+    reorder(&mut s, 0, 1, &c).expect("reorder head");
+    assert_eq!(s.playlist[1].id, b, "the head moved back");
+    assert_eq!(s.playlist[0].id, a, "the next item is current now");
+    assert_eq!(s.playback.timeline_anchor_ms, 0, "the timeline restarts");
     assert_eq!(reorder(&mut s, 5, 0, &c), Err(PlaylistCmdError::OutOfRange));
-    assert!(s.current_index < s.playlist.len(), "index stays valid");
 }
 
 #[test]
-fn remove_current_item_adjusts_index() {
+fn remove_current_item_hands_playback_to_the_next() {
     let mut s = state();
     let c = ctx();
     let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
     let cc = add_ready(&mut s, &c, "https://cdn.example/c.mp4");
-    s.current_index = 1;
-    remove(&mut s, &b, &c).expect("remove current");
-    assert_eq!(s.playlist.len(), 2);
-    assert_eq!(s.current_index, 1, "index now points at the next item");
-    assert_eq!(s.playlist[1].id, cc);
+    s.playback.timeline_anchor_ms = 3_000;
+    // Removing a later item leaves the current item and its timeline alone.
+    remove(&mut s, &b, &c).expect("remove queued");
+    assert_eq!(s.playlist.first().map(|i| i.id.clone()), Some(a.clone()));
+    assert_eq!(s.playback.timeline_anchor_ms, 3_000, "timeline untouched");
+    // Removing the head hands playback to the next item from 0.
+    remove(&mut s, &a, &c).expect("remove current");
+    assert_eq!(s.playlist.first().map(|i| i.id.clone()), Some(cc.clone()));
+    assert_eq!(s.playback.timeline_anchor_ms, 0, "timeline restarts");
     remove(&mut s, &cc, &c).expect("remove last");
-    assert_eq!(s.current_index, 0, "index clamps to the remaining item");
-    remove(&mut s, &a, &c).expect("remove only");
     assert_eq!(s.playlist, [] as [bakasync_domain::state::PlaylistItem; 0]);
-    assert_eq!(s.current_index, 0);
 }
 
 #[tokio::test]

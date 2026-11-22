@@ -30,7 +30,8 @@ impl AdvanceReason {
     }
 }
 
-/// Point `currentIndex` at `index` (bounds-checked).
+/// Select an item by position (bounds-checked; the wire rejects it: rows
+/// never switch the playing item).
 ///
 /// Rejected: the playlist is a queue and row clicks must never switch the
 /// playing item. The server answers `room:error` / `selection_locked`; use

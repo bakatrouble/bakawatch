@@ -10,8 +10,8 @@ use super::c2s::ClientMessage;
 
 pub use bakasync_wire::playback_msg::{PlaybackCommand, PlaybackError, PlaybackOp, decode_command};
 pub use bakasync_wire::playback_msg::{
-    PlaybackLoopPlaylistMessage, PlaybackLoopVideoMessage, PlaybackPauseMessage,
-    PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage, check_command,
+    PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
+    PlaybackSeekMessage, check_command,
 };
 
 /// Build one playback command from its already-parsed typed message: no
@@ -23,7 +23,6 @@ pub fn command_from_message(msg: &ClientMessage) -> Result<PlaybackCommand, Play
         ClientMessage::PlaybackSeek(inner) => PlaybackCommand::Seek(inner.clone()),
         ClientMessage::PlaybackRate(inner) => PlaybackCommand::Rate(inner.clone()),
         ClientMessage::PlaybackLoopVideo(inner) => PlaybackCommand::LoopVideo(inner.clone()),
-        ClientMessage::PlaybackLoopPlaylist(inner) => PlaybackCommand::LoopPlaylist(inner.clone()),
         _ => return Err(PlaybackError::InvalidPayload),
     };
     check_command(&cmd)?;

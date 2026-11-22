@@ -93,7 +93,6 @@ mod tests {
             user_id: "u1".to_owned(),
             role: Role::Guest,
             username: None,
-            avatar_style: None,
             connected_at: 10,
             presence: PresenceFields {
                 paused: false,

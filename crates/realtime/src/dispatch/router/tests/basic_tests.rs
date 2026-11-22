@@ -174,7 +174,6 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
         "playback:seek",
         "playback:rate",
         "playback:loop:video",
-        "playback:loop:playlist",
         "playlist:select",
         "playlist:advance",
         "playlist:item:error",
@@ -190,7 +189,7 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
         "viewer:remint",
         "local-media:webrtc:signal",
     ];
-    assert_eq!(variants.len(), 22, "one type per client message");
+    assert_eq!(variants.len(), 21, "one type per client message");
     for msg_type in variants {
         match msg_type {
             // Intercepted by the transport before routing.
@@ -349,7 +348,6 @@ fn playback_ops_route_for_owner_and_moderator() {
         ("playback:seek", PlaybackOp::Seek),
         ("playback:rate", PlaybackOp::Rate),
         ("playback:loop:video", PlaybackOp::LoopVideo),
-        ("playback:loop:playlist", PlaybackOp::LoopPlaylist),
     ] {
         assert_eq!(
             HandlerId::for_message_type(msg_type),

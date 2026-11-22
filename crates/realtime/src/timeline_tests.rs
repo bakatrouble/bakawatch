@@ -16,10 +16,10 @@ use bakasync_wire::playlist_msg::AdvanceReason;
 use bakasync_wire::playlist_msg::decode_playlist_command;
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
-/// cap: the six C2S playback commands round-trip through their wire names.
+/// cap: the C2S playback commands round-trip through their wire names.
 #[test]
 fn op_message_types_round_trip() {
-    assert_eq!(PlaybackOp::ALL.len(), 6);
+    assert_eq!(PlaybackOp::ALL.len(), 5);
     for op in PlaybackOp::ALL {
         assert_eq!(PlaybackOp::from_message_type(op.message_type()), Some(op));
     }
@@ -125,7 +125,6 @@ fn advance_with_next_removes_current_and_plays_next() {
     assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
     assert_eq!(state.playlist.len(), 1);
     assert_eq!(state.playlist[0].id, "item-2");
-    assert_eq!(state.current_index, 0);
     assert_eq!(state.playback.timeline_anchor_ms, 0);
     assert_eq!(state.playback.server_now_ms, NOW);
     assert!(!state.playback.paused);
@@ -209,7 +208,6 @@ fn advance_on_last_item_is_noop() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", Some(10.0)));
     state.playlist.push(item("item-2", Some(20.0)));
-    state.current_index = 1;
     let before = state.clone();
 
     let outcome = advance(&mut state, "item-2", AdvanceReason::Skip, &ctx(), true)
@@ -280,7 +278,6 @@ fn remove_current_item_resets_timeline() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW - 1_000);
     state.playlist.push(item("item-1", Some(10.0)));
     state.playlist.push(item("item-2", Some(20.0)));
-    state.current_index = 0;
     state.playback.paused = false;
     state.playback.timeline_anchor_ms = 5_000;
 
@@ -288,43 +285,39 @@ fn remove_current_item_resets_timeline() {
 
     assert_eq!(state.playlist.len(), 1);
     assert_eq!(state.playlist[0].id, "item-2");
-    assert_eq!(state.current_index, 0);
     assert_eq!(state.playback.timeline_anchor_ms, 0);
     assert_eq!(state.playback.server_now_ms, NOW);
 }
 
-/// Removing any other item leaves the playing item and its timeline alone.
+/// Removing a queued item leaves the playing (head) item and its timeline
+/// alone.
 #[test]
-fn remove_other_item_keeps_timeline() {
+fn remove_queued_item_keeps_timeline() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", Some(10.0)));
     state.playlist.push(item("item-2", Some(20.0)));
-    state.current_index = 1;
     state.playback.paused = false;
     state.playback.timeline_anchor_ms = 12_345;
     state.playback.server_now_ms = NOW - 1_000;
 
-    remove(&mut state, "item-1", &ctx()).expect("remove other");
+    remove(&mut state, "item-2", &ctx()).expect("remove queued");
 
     assert_eq!(state.playlist.len(), 1);
-    assert_eq!(state.playlist[0].id, "item-2");
-    assert_eq!(state.current_index, 0);
+    assert_eq!(state.playlist[0].id, "item-1", "the head stays current");
     assert_eq!(state.playback.timeline_anchor_ms, 12_345);
     assert_eq!(state.playback.server_now_ms, NOW - 1_000);
 }
 
-/// Reordering tracks the playing item by id, so the timeline continues.
+/// Reordering behind the head keeps the current item and its timeline.
 #[test]
-fn reorder_keeps_timeline() {
+fn reorder_below_the_head_keeps_timeline() {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", Some(10.0)));
     state.playlist.push(item("item-2", Some(20.0)));
-    state.current_index = 0;
     state.playback.timeline_anchor_ms = 7_000;
 
-    reorder(&mut state, 0, 1, &ctx()).expect("reorder");
+    reorder(&mut state, 1, 1, &ctx()).expect("reorder");
 
-    assert_eq!(state.playlist[1].id, "item-1");
-    assert_eq!(state.current_index, 1);
+    assert_eq!(state.playlist[0].id, "item-1", "the head stays current");
     assert_eq!(state.playback.timeline_anchor_ms, 7_000);
 }

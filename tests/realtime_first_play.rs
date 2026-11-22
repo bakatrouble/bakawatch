@@ -183,7 +183,6 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
     assert_eq!(item_id, "i1");
     assert_eq!(url, "https://cdn.example/x.mp4");
     assert_eq!(name.as_deref(), Some("seed"));
-    assert_eq!(state.current_index, 0);
 
     let store = live_store().await;
     store.live.put_state(&state).await.expect("seed");

@@ -136,7 +136,6 @@ pub struct Playback {
     pub timeline_anchor_ms: i64,
     pub server_now_ms: i64,
     pub video_loop: LoopMode,
-    pub playlist_loop: LoopMode,
     /// Live seek-bar probe; `None` while nobody previews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seek_preview: Option<SeekPreview>,
@@ -150,7 +149,6 @@ impl Default for Playback {
             timeline_anchor_ms: 0,
             server_now_ms: 0,
             video_loop: LoopMode::Off,
-            playlist_loop: LoopMode::Off,
             seek_preview: None,
         }
     }
@@ -164,8 +162,6 @@ pub struct Participant {
     pub role: Role,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub avatar_style: Option<String>,
     /// Join time in unix millis; decides prune succession order.
     pub connected_at: i64,
     /// Presence write-back, flattened so snapshots keep the flat participant shape.
@@ -179,7 +175,6 @@ impl Participant {
         Self {
             role,
             username: None,
-            avatar_style: None,
             connected_at,
             presence: PresenceFields::default(),
         }
@@ -279,7 +274,6 @@ pub struct RoomState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_since_ms: Option<i64>,
     pub playlist: Vec<PlaylistItem>,
-    pub current_index: usize,
     pub playback: Playback,
     pub participants: HashMap<String, Participant>,
     pub action_log: Vec<ActionLogEntry>,
@@ -343,7 +337,6 @@ pub fn create_room_state(
         // The creator's join clears this through `add_participant`.
         empty_since_ms: Some(now_ms),
         playlist: Vec::new(),
-        current_index: 0,
         playback: Playback {
             server_now_ms: now_ms,
             ..Playback::default()

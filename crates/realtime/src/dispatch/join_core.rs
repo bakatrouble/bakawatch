@@ -61,9 +61,6 @@ pub fn apply_join(
     };
     let mut participant = Participant::new(role, now_ms);
     participant.username = join_username(state, caller, payload.username.as_deref());
-    payload
-        .avatar_style
-        .clone_into(&mut participant.avatar_style);
     add_participant(state, caller.user_id(), participant, now_ms);
     Ok(role)
 }
@@ -101,7 +98,6 @@ mod tests {
         JoinPayload {
             room_id: None,
             username: username.map(str::to_owned),
-            avatar_style: None,
             join_password: password.map(str::to_owned),
             ..JoinPayload::default()
         }
