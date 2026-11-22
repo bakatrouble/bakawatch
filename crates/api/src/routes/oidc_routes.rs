@@ -30,17 +30,15 @@ use super::oidc_link;
 use crate::routes::http_problem::problem_response;
 use crate::schema::auth::AuthUser;
 use crate::schema::oidc_routes::CallbackQuery;
-use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
-use bakasync_auth::oidc_link::take_link_for;
-use bakasync_auth::oidc_provider::{
-    NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
+use bakasync_auth::oidc_complete::{
+    CallbackError, CallbackInput, CallbackSuccess, complete_callback,
 };
-use bakasync_auth::sessions::login_session;
+use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
+use bakasync_auth::oidc_provider::{NoProxyAdapter, OidcFailure, discover_client};
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OidcLinkStore;
 use bakasync_domain::identities::OidcStore;
-use bakasync_domain::identities::{FindOrCreateError, FindOrCreateOutcome, find_or_create_account};
 use bakasync_store::IdentityRepo;
 use bakasync_store::valkey::Store;
 
@@ -194,6 +192,61 @@ where
     begin_authorize(&state.config, &session).await
 }
 
+/// The HTTP response for a refused or failed OpenID Connect callback.
+fn callback_error_response(error: CallbackError) -> OidcResponse {
+    match error {
+        CallbackError::ProviderRefused => err(
+            StatusCode::UNAUTHORIZED,
+            "oidc_provider_error",
+            "identity provider refused the login",
+        ),
+        CallbackError::MissingParams => err(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            "missing code or state",
+        ),
+        CallbackError::NoPendingLogin => err(
+            StatusCode::BAD_REQUEST,
+            "invalid_state",
+            "no pending OpenID Connect login",
+        ),
+        CallbackError::StateMismatch => {
+            err(StatusCode::BAD_REQUEST, "invalid_state", "state mismatch")
+        }
+        CallbackError::Provider { failure, fallback } => failure_response(&failure, fallback),
+        CallbackError::Store | CallbackError::Session => err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_error",
+            "authentication backend unavailable",
+        ),
+        CallbackError::UsernameExhausted => err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_error",
+            "could not allocate a username",
+        ),
+        CallbackError::AccountDisabled => err(
+            StatusCode::FORBIDDEN,
+            "account_disabled",
+            "account is disabled",
+        ),
+        CallbackError::SessionChanged => err(
+            StatusCode::UNAUTHORIZED,
+            "session_changed",
+            "session changed during linking; start again",
+        ),
+        CallbackError::UnknownAccount => err(
+            StatusCode::UNAUTHORIZED,
+            "unauthenticated",
+            "authentication required",
+        ),
+        CallbackError::IdentityConflict => err(
+            StatusCode::CONFLICT,
+            "identity_already_linked",
+            "this identity is already linked to another account",
+        ),
+    }
+}
+
 /// Finish OIDC login.
 /// Validates `state`, exchanges the code, and verifies the ID token
 /// (signature + `nonce`); then attaches the identity to the link target
@@ -225,115 +278,23 @@ where
     if !state.config.enabled {
         return oidc_missing();
     }
-    if query.error.is_some() {
-        return err(
-            StatusCode::UNAUTHORIZED,
-            "oidc_provider_error",
-            "identity provider refused the login",
-        );
+    let input = CallbackInput {
+        provider_error: query.error.is_some(),
+        code: query.code,
+        state: query.state,
+    };
+    match complete_callback(&state.config, &state.accounts, &session, input).await {
+        Ok(CallbackSuccess::SignedIn(user) | CallbackSuccess::Linked(user)) => (
+            StatusCode::OK,
+            Json(AuthUser {
+                uid: user.uid,
+                username: user.username,
+                site_role: user.site_role,
+            }),
+        )
+            .into_response(),
+        Err(error) => callback_error_response(error),
     }
-    let (Some(code), Some(received_state)) = (query.code, query.state) else {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            "missing code or state",
-        );
-    };
-    // Consumed before the pending login: a failed callback must clear the
-    // marker so a later plain login is never treated as a link.
-    let link_for_uid = take_link_for(&session).await;
-    // One-time use: consumed even when the state check below fails, so a
-    // mismatched state cannot be retried against a fresh callback.
-    let Some(pending) = take_pending(&session).await else {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "invalid_state",
-            "no pending OpenID Connect login",
-        );
-    };
-    if pending.state != received_state {
-        return err(StatusCode::BAD_REQUEST, "invalid_state", "state mismatch");
-    }
-    let adapter = match NoProxyAdapter::new() {
-        Ok(adapter) => adapter,
-        Err(error) => {
-            return failure_response(
-                &OidcFailure::Client(format!("oidc http client failed: {error}")),
-                "identity provider unavailable",
-            );
-        }
-    };
-    let client = match discover_client(&state.config, &adapter).await {
-        Ok(client) => client,
-        Err(failure) => {
-            return failure_response(&failure, "identity provider unavailable");
-        }
-    };
-    let (sub, preferred) = match exchange_code_for_claims(
-        &client,
-        &adapter,
-        code,
-        pending.pkce_verifier.clone(),
-        &pending.nonce,
-    )
-    .await
-    {
-        Ok(claims) => claims,
-        Err(failure) => {
-            return failure_response(&failure, "code exchange failed");
-        }
-    };
-    // A link callback attaches the verified identity to the session user
-    // recorded by `GET /api/auth/oidc/link`; no account is created and the
-    // existing login behavior below stays for plain logins.
-    if let Some(link_uid) = link_for_uid {
-        return oidc_link::link_callback(&state, &session, &link_uid, &sub).await;
-    }
-    let outcome = match find_or_create_account(&state.accounts, preferred.as_deref(), &sub).await {
-        Ok(outcome) => outcome,
-        Err(FindOrCreateError::Store(_) | FindOrCreateError::RowMissing) => {
-            return err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                "authentication backend unavailable",
-            );
-        }
-        Err(FindOrCreateError::UsernameExhausted) => {
-            return err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                "could not allocate a username",
-            );
-        }
-    };
-    let account = match &outcome {
-        FindOrCreateOutcome::Found { account } | FindOrCreateOutcome::Created { account } => {
-            account
-        }
-    };
-    if account.disabled {
-        return err(
-            StatusCode::FORBIDDEN,
-            "account_disabled",
-            "account is disabled",
-        );
-    }
-    if login_session(&session, &account.uid).await.is_err() {
-        return err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal_error",
-            "authentication backend unavailable",
-        );
-    }
-    (
-        StatusCode::OK,
-        Json(AuthUser {
-            uid: account.uid.clone(),
-            username: account.username.clone(),
-            site_role: account.site_role.clone(),
-        }),
-    )
-        .into_response()
 }
 
 /// Routes for the OIDC endpoints: login, callback, and (for logged-in

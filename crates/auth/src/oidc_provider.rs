@@ -67,7 +67,7 @@ impl<'c> AsyncHttpClient<'c> for NoProxyAdapter {
 }
 
 /// What went wrong talking to the IdP or reading its answers.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OidcFailure {
     /// `OIDC_*` values do not parse as URLs.
     BadConfig(&'static str),

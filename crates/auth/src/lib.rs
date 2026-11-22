@@ -28,6 +28,7 @@ pub mod local;
 pub mod local_async;
 pub mod local_flow;
 pub mod oidc;
+pub mod oidc_complete;
 pub mod oidc_flow;
 pub mod oidc_link;
 pub mod oidc_provider;
