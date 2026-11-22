@@ -1,10 +1,10 @@
 allowBuilds:
-    '@asyncapi/cli': true
-    '@hyperjump/json-pointer': true
-    '@hyperjump/json-schema': true
-    '@hyperjump/json-schema-core': true
-    '@hyperjump/pact': true
-    '@scarf/scarf': true
+    "@asyncapi/cli": true
+    "@hyperjump/json-pointer": true
+    "@hyperjump/json-schema": true
+    "@hyperjump/json-schema-core": true
+    "@hyperjump/pact": true
+    "@scarf/scarf": true
     core-js: true
     esbuild: true
     vue-demi: true
