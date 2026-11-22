@@ -1,4 +1,4 @@
-//! Named atomic store operations (SYNC-217).
+//! Named atomic store operations.
 //!
 //! Every scripted write runs through a named [`Store`](super::Store)
 //! method. Callers pass domain values (slugs, ids, JSON); key layout stays

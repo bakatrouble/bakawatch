@@ -108,7 +108,7 @@ impl RoomRegistry for SqlStore {
         // new slug plus permanence, and the new `state_json` already
         // carries the moved record. Slugs normalize like the room-creation
         // path; the primary key stays unique, so a lost claim race surfaces
-        // as a violation and the old row is untouched.
+        // as a violation and the source row is untouched.
         let Ok(old_slug) = normalize_custom_slug(old_slug) else {
             return Ok(RenameOutcome::NotFound);
         };

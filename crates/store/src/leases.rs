@@ -1,18 +1,15 @@
 //! [`LockBackend`] and [`LeaseBackend`] implementations for [`Store`].
 //!
-//! Moved from the monolith (SYNC-205 step 4): the Valkey impls used to live
-//! at `crate::media::ytdlp::lock` and `crate::media::ytdlp::lease`. The
-//! traits, scripts, and helpers live in [`bakasync_domain::leases`]; only
-//! the `Store` impls move here, because trait impls must live in the
-//! defining crate. Lock/lease policy (single-flight, resolve leases) stays
-//! in the monolith, generic over these traits.
+//! The traits, scripts, and helpers live in [`bakasync_domain::leases`];
+//! only the `Store` impls live here, because trait impls must live in the
+//! defining crate. Lock/lease policy (single-flight, resolve leases) lives
+//! in `bakasync-media`, generic over these traits.
 
 use bakasync_domain::leases::{LeaseBackend, LockBackend};
 
 use crate::valkey::{Store, StoreError, keys};
 
-/// Lua: renew the TTL only when `token` still owns the lock. Canonical home
-/// of the script previously shared through `bakasync_domain::leases`.
+/// Lua: renew the TTL only when `token` still owns the lock.
 #[doc(hidden)]
 pub const RENEW_SCRIPT: &str = r#"
 if redis.call("GET", KEYS[1]) == ARGV[1] then
@@ -21,8 +18,7 @@ end
 return 0
 "#;
 
-/// Lua: delete the lock only when `token` still owns it. Canonical home of
-/// the script previously shared through `bakasync_domain::leases`.
+/// Lua: delete the lock only when `token` still owns it.
 #[doc(hidden)]
 pub const RELEASE_SCRIPT: &str = r#"
 if redis.call("GET", KEYS[1]) == ARGV[1] then
@@ -32,8 +28,7 @@ return 0
 "#;
 
 /// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
-/// index; the lease key itself is the liveness signal). Canonical home of
-/// the script previously shared through `bakasync_domain::leases`.
+/// index; the lease key itself is the liveness signal).
 #[doc(hidden)]
 pub const TRACK_SCRIPT: &str = r#"
 redis.call("SADD", KEYS[1], ARGV[1])
@@ -41,8 +36,7 @@ redis.call("EXPIRE", KEYS[1], ARGV[2])
 return 1
 "#;
 
-/// Lua: `SREM` the member. Canonical home of the script previously shared
-/// through `bakasync_domain::leases`.
+/// Lua: `SREM` the member.
 #[doc(hidden)]
 pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
 

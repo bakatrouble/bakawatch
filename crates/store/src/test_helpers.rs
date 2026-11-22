@@ -1,4 +1,4 @@
-//! Test environment helpers (SYNC-217).
+//! Test environment helpers.
 //!
 //! When tests need a Valkey or SQL environment, they call these helpers;
 //! they never build the setup themselves (no direct `redis::`, `sea_orm::`

@@ -94,7 +94,7 @@ where
     check_rooms(repo, &uid, &other).await?;
     check_sweep(repo, &uid).await?;
 
-    // --- Rename (SYNC-161): move to a new slug, mark permanent. ---
+    // --- Rename: move to a new slug, mark permanent. ---
     super::contract_rename::check_room_rename(repo, &uid, &other).await?;
     check_remove(repo, &uid).await?;
     check_audit(repo).await?;

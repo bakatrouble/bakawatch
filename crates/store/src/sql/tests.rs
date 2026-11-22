@@ -1,5 +1,5 @@
-//! SQL contract tests: the shared suite on a fresh SQLite file (SYNC-163)
-//! and on a scratch Postgres database (SYNC-165).
+//! SQL contract tests: the shared suite on a fresh SQLite file
+//! and on a scratch Postgres database.
 //!
 //! Each SQLite run gets its own temp-dir database; each Postgres run gets
 //! its own scratch database inside the server named by
@@ -109,7 +109,7 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
     );
 }
 
-/// Postgres flavour of the shared suite (SYNC-165): a scratch database
+/// Postgres flavour of the shared suite: a scratch database
 /// per run, dropped afterwards. Needs a reachable server; set
 /// `BAKASYNC_TEST_POSTGRES_URL` to e.g.
 /// `postgres://user:pass@127.0.0.1:5432/bakasync_test`.

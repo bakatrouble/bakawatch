@@ -1,4 +1,4 @@
-//! Per-operation Valkey bounds (SYNC-114).
+//! Per-operation Valkey bounds.
 //!
 //! A stalled Valkey must stall only the one call awaiting it, never every
 //! handler. Every [`Store`](super::Store) command runs inside
@@ -44,13 +44,13 @@ where
 /// Redact one value for a timeout log line, shared by the Valkey command
 /// wrapper and the room-state publisher.
 ///
-/// Same mapping as the telemetry `redact` helper in the monolith (which the
-/// store crate cannot depend on): secret-bearing keys become `[REDACTED]`,
-/// user keys hash to a stable `user:<sha256-8>` pseudonym, emails collapse,
-/// URLs collapse to scheme://host, and everything else passes through. Keys
-/// here are always logged under the literal field name `"key"`, so the
-/// key-shape branches never fire — only the value-shape ones (email, URL)
-/// can — but the full mapping is kept so the log line matches the monolith.
+/// Mirrors the telemetry `redact` mapping in `bakasync_domain::redact`:
+/// secret-bearing keys become `[REDACTED]`, user keys hash to a stable
+/// `user:<sha256-8>` pseudonym, emails collapse, URLs collapse to
+/// scheme://host, and everything else passes through. Keys here are always
+/// logged under the literal field name `"key"`, so the key-shape branches
+/// never fire — only the value-shape ones (email, URL) can — but the full
+/// mapping is kept so the log line matches the domain helper.
 pub(crate) fn redact(key: &str, value: &str) -> String {
     let k = key.to_lowercase();
     if [

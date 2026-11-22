@@ -11,26 +11,26 @@ use thiserror::Error;
 
 use super::timeout::with_timeout;
 
-/// TTL for `viewer:{room}:{user}` capability keys (PLAN §4).
+/// TTL for `viewer:{room}:{user}` capability keys.
 pub const VIEWER_CAPABILITY_TTL_SECS: u64 = 3600;
-/// TTL for `playlist:preview:{id}` keys (PLAN §4: 15 min).
+/// TTL for `playlist:preview:{id}` keys (15 min).
 pub const PLAYLIST_PREVIEW_TTL_SECS: u64 = 900;
-/// Sliding TTL for `media:proxy:*` keys (PLAN §4: 7 d).
+/// Sliding TTL for `media:proxy:*` keys (7 d).
 /// Single source of truth lives in [`bakasync_domain::tokens`].
 pub use bakasync_domain::tokens::MEDIA_PROXY_TTL_SECS;
-/// TTL for `media:local:block:*` entries (PLAN §4: 1 h).
+/// TTL for `media:local:block:*` entries (1 h).
 pub const LOCAL_BLOCK_TTL_SECS: u64 = 3600;
-/// Heartbeat TTL for `app:alive` (PLAN §4: 15 s).
+/// Heartbeat TTL for `app:alive` (15 s).
 pub const APP_ALIVE_TTL_SECS: u64 = 15;
-/// Stale TTL for `rate:{key}` buckets (PLAN §4: 5 min).
+/// Stale TTL for `rate:{key}` buckets (5 min).
 pub const RATE_BUCKET_STALE_TTL_SECS: u64 = 300;
-/// Heartbeat window for `media:ytdlp:lock:*` keys (PLAN §4: 10–30 s).
+/// Heartbeat window for `media:ytdlp:lock:*` keys (10–30 s).
 pub const YTDLP_LOCK_MIN_TTL_SECS: u64 = 10;
-/// Heartbeat window for `media:ytdlp:lock:*` keys (PLAN §4: 10–30 s).
+/// Heartbeat window for `media:ytdlp:lock:*` keys (10–30 s).
 pub const YTDLP_LOCK_MAX_TTL_SECS: u64 = 30;
-/// TTL for `media:ytdlp:neg:{hash}` failure entries (PLAN §4: 60 s, N02).
+/// TTL for `media:ytdlp:neg:{hash}` failure entries (60 s, N02).
 pub const YTDLP_NEG_TTL_SECS: u64 = 60;
-/// Default bound for one Valkey round trip (`VALKEY_OP_TIMEOUT_MS`, SYNC-114).
+/// Default bound for one Valkey round trip (`VALKEY_OP_TIMEOUT_MS`).
 pub const DEFAULT_OP_TIMEOUT_MS: u64 = 2000;
 
 /// Errors from the Valkey store layer.
@@ -79,7 +79,7 @@ pub struct Store {
 
 /// Atomically increment a counter, setting the TTL only on creation
 /// (fixed window, not sliding). Used by the login throttle
-/// (`auth:fail:*`, PLAN §4) so the backoff window does not extend on
+/// (`auth:fail:*`) so the backoff window does not extend on
 /// every failure. Returns the new count. Shared by [`Store`] and the
 /// in-process `KevyStore` test backend.
 #[doc(hidden)]
@@ -138,8 +138,8 @@ impl Store {
         }
     }
 
-    /// Publish `payload` on `channel` (fire-and-forget room-state fan-out,
-    /// SYNC-112). Callers log a warning on error but never fail the write.
+    /// Publish `payload` on `channel` (fire-and-forget room-state fan-out).
+    /// Callers log a warning on error but never fail the write.
     pub async fn publish(&self, channel: &str, payload: &str) -> Result<(), StoreError> {
         self.run(
             "publish",
@@ -149,7 +149,7 @@ impl Store {
         .await
     }
 
-    /// Dedicated pub/sub connection for room-state subscriptions (SYNC-112):
+    /// Dedicated pub/sub connection for room-state subscriptions:
     /// one per subscribed room; dropping it releases the subscription.
     /// Separate from the multiplexed [`Store`] command connection because a
     /// subscribed connection cannot run other commands. No per-operation
@@ -169,9 +169,9 @@ impl Store {
         self.run("get", Some(key), self.conn().get(key)).await
     }
 
-    /// `true` when a `user:{uid}` account row exists (PLAN §4 accounts
-    /// schema). Room ownership resolution uses this: an identity with an
-    /// account row is a `user`, otherwise `anonymous`.
+    /// `true` when a `user:{uid}` account row exists. Room ownership
+    /// resolution uses this: an identity with an account row is a `user`,
+    /// otherwise `anonymous`.
     pub async fn account_exists(&self, uid: &str) -> Result<bool, StoreError> {
         let key = crate::valkey::keys::user(uid);
         let mut c = self.conn();
@@ -179,15 +179,15 @@ impl Store {
             .await
     }
 
-    /// Write a string value with no expiry, for keys that PLAN §4 keeps
+    /// Write a string value with no expiry, for keys kept
     /// without a TTL (rooms, accounts, audit log, index sets).
     pub async fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {
         self.run("set", Some(key), self.conn().set(key, value))
             .await
     }
 
-    /// Write a string value with a TTL in seconds (`SET EX`), for keys that
-    /// PLAN §4 assigns a TTL (viewer capabilities, previews, proxy entries,
+    /// Write a string value with a TTL in seconds (`SET EX`), for keys
+    /// assigned a TTL (viewer capabilities, previews, proxy entries,
     /// throttles, locks, block cache, rate buckets, heartbeats).
     pub async fn set_with_ttl(
         &self,
@@ -205,8 +205,8 @@ impl Store {
 
     /// Atomically set a key only when it is absent, with a TTL in seconds
     /// (`SET key value EX ttl NX`). Returns `true` when this caller won the
-    /// key. Used by the yt-dlp extract lock (`media:ytdlp:lock:{hash}`,
-    /// PLAN §4): exactly one contender wins, the rest wait.
+    /// key. Used by the yt-dlp extract lock (`media:ytdlp:lock:{hash}`):
+    /// exactly one contender wins, the rest wait.
     pub async fn set_nx_with_ttl(
         &self,
         key: &str,
@@ -246,7 +246,7 @@ impl Store {
 
     /// Atomically increment a counter, setting the TTL only on creation
     /// (fixed window, not sliding). Used by the login throttle
-    /// (`auth:fail:*`, PLAN §4) so the backoff window does not extend on
+    /// (`auth:fail:*`) so the backoff window does not extend on
     /// every failure. Returns the new count.
     pub async fn incr_with_ttl(&self, key: &str, ttl_secs: u64) -> Result<u64, StoreError> {
         let ttl = ttl_secs.to_string();
@@ -257,7 +257,7 @@ impl Store {
     /// Run a Lua script atomically (`EVALSHA` first, plain `EVAL` on
     /// `NOSCRIPT`) with `KEYS` and `ARGV`. The first call after a `SCRIPT
     /// FLUSH` (or failover) falls back to `EVAL` once, repopulating the
-    /// server cache; later calls send only the SHA (slug claim, PLAN §4).
+    /// server cache; later calls send only the SHA.
     /// Shares the per-operation bound; a timed-out script may have executed,
     /// so the write is unknown — never retried here, CAS resolves conflicts.
     pub async fn eval<RV>(
@@ -274,7 +274,7 @@ impl Store {
     }
 
     /// Write one field of a HASH key (no TTL). Used for identity hashes
-    /// (`room:{id}:identity`, PLAN §4).
+    /// (`room:{id}:identity`).
     pub async fn hset(&self, key: &str, field: &str, value: &str) -> Result<(), StoreError> {
         self.run("hset", Some(key), self.conn().hset(key, field, value))
             .await
@@ -287,7 +287,7 @@ impl Store {
     }
 
     /// Read all members of a SET key; empty when the key is absent. Used for
-    /// `user:{uid}:identities` (PLAN §4).
+    /// `user:{uid}:identities`.
     pub async fn smembers(&self, key: &str) -> Result<Vec<String>, StoreError> {
         self.run("smembers", Some(key), self.conn().smembers(key))
             .await

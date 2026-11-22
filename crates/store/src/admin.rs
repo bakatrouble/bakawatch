@@ -1,11 +1,8 @@
 //! Admin backend seam: [`AdminBackend`] plus the Valkey and SQL
 //! implementations.
 //!
-//! Moved from the monolith (SYNC-205 step 4): the trait used to live at
-//! `crate::api::rest::admin_store`, its Valkey impl beside it, and its SQL
-//! impl in the SQL `meta` module. All three move here together so both
-//! backends stop reaching back into the monolith; the monolith re-exports
-//! the trait from its original path.
+//! The trait, its Valkey impl, and its SQL impl live here together so both
+//! backends share one seam.
 //!
 //! [`AdminBackend`] covers the account reads and writes the admin endpoints
 //! need behind one trait so handlers run unchanged against [`Store`] and

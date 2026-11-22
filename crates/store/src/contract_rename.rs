@@ -1,5 +1,5 @@
-//! Room-rename checks for the shared storage contract (SYNC-161): the
-//! upgrade moves the record to a free slug and marks it permanent; taken
+//! Room-rename checks for the shared storage contract: the
+//! rename moves the record to a free slug and marks it permanent; taken
 //! and unknown slugs refuse with nothing changed.
 
 use super::contract::fail;
@@ -75,15 +75,15 @@ where
     check_rename_upgrade(repo, uid).await
 }
 
-/// Upgrade half of [`check_room_rename`]: move the record, mark it
-/// permanent, and verify the old slug frees and the owner list follows.
+/// Rename half of [`check_room_rename`]: move the record, mark it
+/// permanent, and verify the source slug frees and the owner list follows.
 async fn check_rename_upgrade<R>(repo: &R, uid: &str) -> Result<(), String>
 where
     R: RoomRegistry,
     <R as RoomRegistry>::Error: std::fmt::Debug,
 {
-    // The upgrade moves the record, marks it permanent, and frees the old
-    // slug: the old name misses, the new one reads back, and the owner
+    // The rename moves the record, marks it permanent, and frees the source
+    // slug: the source name misses, the new one reads back, and the owner
     // list follows the move.
     match repo
         .rename_room("rename-src", "rename-dst", 1_700_000_000_014)

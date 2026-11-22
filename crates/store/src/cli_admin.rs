@@ -1,20 +1,17 @@
 //! CLI admin backend seam: [`AdminStore`] plus the Valkey and SQL
 //! implementations.
 //!
-//! Moved from the monolith (SYNC-205 step 4): the trait, its outcome type,
-//! the site-role and audit constants, and the append script used to live at
-//! `crate::cli::admin`, the Valkey impl beside them, and the SQL impl in the
-//! SQL `accounts` module. All five move here together so both backends stop
-//! reaching back into the monolith; the monolith re-exports them from the
-//! original `cli::admin` path. The `admin create` decision logic
-//! (`ensure_admin`) stays in the monolith, generic over [`AdminStore`].
+//! The trait, its outcome type, the site-role and audit constants, and the
+//! append script live here together so both backends share one seam. The
+//! `admin create` decision logic (`ensure_admin`) lives in the binary
+//! (`bakasync::cli::admin`), generic over [`AdminStore`].
 
 use bakasync_domain::accounts::{RegisterOutcome, StoredAccount};
 
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey::{Store, keys};
 
-/// Site role written by the `admin create` command (`PLAN.md` §2.10).
+/// Site role written by the `admin create` command.
 pub const SITE_ROLE_ADMIN: &str = "admin";
 /// Maximum `audit:admin` entries: the append script trims the list to this
 /// length so the audit log cannot grow without bound. Mirrored by the
@@ -23,7 +20,7 @@ pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 
 /// Current Unix time in seconds, for audit entries. Shared by the `admin
 /// create` flow and the route-layer audit writer so both stamp the same
-/// clock (moved here in SYNC-208 step 7 with the API split).
+/// clock.
 #[must_use]
 pub fn now_secs() -> u64 {
     std::time::SystemTime::now()

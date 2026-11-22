@@ -19,8 +19,7 @@ use bakasync_domain::accounts::{
 /// Atomic name-claim script: `EXISTS` the name key (taken) and the user
 /// row (uid collision), then `SET` the name, `HSET` the row, `SADD` the
 /// identities entry and the `user:index` uid. Returns 1 (created), 0
-/// (name taken), or -1 (uid collision). Canonical home of the script
-/// previously shared through `bakasync_domain::accounts`.
+/// (name taken), or -1 (uid collision).
 #[doc(hidden)]
 pub const CLAIM_ACCOUNT_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
 if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end

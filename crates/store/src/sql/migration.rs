@@ -1,5 +1,4 @@
-//! Versioned SQL migrations, run at startup (SYNC-163 SQLite, SYNC-165
-//! Postgres).
+//! Versioned SQL migrations, run at startup (SQLite, Postgres).
 //!
 //! [`Migrator::up`] applies every pending migration in order; SeaORM
 //! tracks them in the `seaql_migrations` table, so restarts are no-ops.

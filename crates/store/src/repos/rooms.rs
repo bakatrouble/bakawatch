@@ -1,21 +1,16 @@
 //! Durable room registry: the `room:{id}:state` records and the
 //! `room:index` / `user:{uid}:rooms` index sets behind [`RoomRegistry`].
 //!
-//! The Valkey implementation owns its room helpers here (SYNC-203 step 2):
-//! the slug claim ([`slugs`](bakasync_domain::slugs) normalization plus
-//! [`Store::claim_room_slug`](crate::valkey::Store::claim_room_slug)), the
-//! [`keys`]), and the index listings in
-//! [`AdminBackend`](crate::admin::AdminBackend). The sweep
-//! lookup is backed by the existing room index and state for now (a SQL
-//! backend will serve it from a query later). No behaviour change from the
-//! previous `realtime::*` helpers: same scripts, same mappings.
+//! The Valkey implementation owns its room helpers here: the slug claim
+//! ([`slugs`](bakasync_domain::slugs) normalization plus
+//! [`Store::claim_room_slug`](crate::valkey::Store::claim_room_slug)),
+//! the key builders, and the index listings in
+//! [`AdminBackend`](crate::admin::AdminBackend). The sweep lookup reads
+//! the room index and state; the SQL backend serves it from a query.
 
 use crate::admin::AdminBackend;
+use crate::valkey::scripts::RENAME_ROOM_SCRIPT;
 use crate::valkey::{Store, keys};
-
-/// Room rename script, defined once in [`valkey::scripts`](crate::valkey::scripts)
-/// with every other Lua script; re-exported here so existing paths keep working.
-pub use crate::valkey::scripts::RENAME_ROOM_SCRIPT;
 use bakasync_domain::slugs::normalize_custom_slug;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state, state_publish_payload};
 
@@ -24,7 +19,7 @@ fn corrupt_store_error() -> crate::valkey::StoreError {
 }
 
 /// Read `room:{id}:state`; `None` when unknown. Present-but-corrupt records
-/// surface the same `corrupt room state` store error as before.
+/// surface a `corrupt room state` store error.
 async fn read_room_state(
     store: &Store,
     room_id: &str,
@@ -88,7 +83,7 @@ pub struct RoomRegistration<'a> {
     /// Custom-slug rooms are permanent (never swept); random-slug rooms are
     /// temporary.
     pub permanent: bool,
-    /// Optional display name (SYNC-150); `None` falls back to the slug.
+    /// Optional display name; `None` falls back to the slug.
     pub display_name: Option<&'a str>,
     /// Creation time in unix millis.
     pub now_ms: i64,
@@ -102,13 +97,13 @@ pub enum RenameOutcome {
     /// `room_id` and `permanent: true`). Boxed: the record dwarfs the
     /// refusal variants.
     Renamed(Box<RoomState>),
-    /// The new slug is already claimed; the old room is untouched.
+    /// The new slug is already claimed; the source room is untouched.
     Taken,
-    /// No room lives under the old slug; nothing was created.
+    /// No room lives under the source slug; nothing was created.
     NotFound,
 }
 
-/// Live room-state reads for list views (SYNC-167): the canonical Valkey
+/// Live room-state reads for list views: the canonical Valkey
 /// record behind the durable registry row. The registry `state_json` goes
 /// stale after creation (mutations persist to Valkey only), so listings
 /// that need fresh playlist/presence data read through here and fall back
@@ -162,11 +157,11 @@ pub trait RoomRegistry: Sync {
         room_id: &str,
     ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
 
-    /// Move a room to a new slug (SYNC-161 upgrade): the record keeps its
+    /// Move a room to a new slug: the record keeps its
     /// owner and history, gains the new `room_id` and `permanent: true`,
-    /// and the old slug stops resolving. Slugs normalize like the
+    /// and the source slug stops resolving. Slugs normalize like the
     /// room-creation path (case-insensitive); an invalid new slug reports
-    /// `Taken`, an invalid or unknown old slug `NotFound` — either way
+    /// `Taken`, an invalid or unknown source slug `NotFound` — either way
     /// nothing moves. The handler validates first and tells `slug_invalid`
     /// apart from `slug_taken` itself.
     fn rename_room(
@@ -241,7 +236,7 @@ impl RoomRegistry for Store {
     ) -> Result<RenameOutcome, Self::Error> {
         // Normalize exactly like the room-creation path; the handler already
         // validated, so an invalid new slug reads back as taken (taken and
-        // invalid both refuse the move) and an invalid old slug misses.
+        // invalid both refuse the move) and an invalid source slug misses.
         let Ok(old_slug) = normalize_custom_slug(old_slug) else {
             return Ok(RenameOutcome::NotFound);
         };

@@ -19,8 +19,7 @@ use crate::valkey::{Store, keys};
 /// Atomic OIDC account-claim script: name wins (0), then uid collision
 /// (-1), then a raced identity link (-2); otherwise the name, row,
 /// identities entry, identity link, and `user:index` member are written
-/// (1). Canonical home of the script previously shared through
-/// `bakasync_domain::identities`.
+/// (1).
 #[doc(hidden)]
 pub const CLAIM_OIDC_SCRIPT: &str = r#"if redis.call("EXISTS", KEYS[1]) == 1 then return 0 end
 if redis.call("EXISTS", KEYS[2]) == 1 then return -1 end
@@ -34,8 +33,6 @@ return 1"#;
 
 /// OIDC link script: 0 when the identity already points at `uid`, -1 on a
 /// cross-account conflict, else the link plus both index entries (1).
-/// Canonical home of the script previously shared through
-/// `bakasync_domain::identities`.
 #[doc(hidden)]
 pub const LINK_IDENTITY_SCRIPT: &str = r#"local existing = redis.call("GET", KEYS[2])
 if existing then
@@ -49,8 +46,7 @@ return 1"#;
 
 /// Index-driven unlink script: scans the caller's own `user:{uid}:oidc` set
 /// for this provider's identity row pointing at `uid` (owner re-checked),
-/// and drops the row plus both index entries. Canonical home of the script
-/// previously shared through `bakasync_domain::identities`.
+/// and drops the row plus both index entries.
 #[doc(hidden)]
 pub const UNLINK_IDENTITY_SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
 for _, m in ipairs(members) do

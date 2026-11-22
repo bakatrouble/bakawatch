@@ -1,11 +1,10 @@
 //! Room-state persistence on top of the Valkey [`Store`](crate::valkey::Store).
 //!
-//! Moved from the monolith (SYNC-205 step 4): the inherent `impl Store`
-//! block used to live at `crate::realtime::store`, but inherent impls must
+//! The inherent `impl Store` block lives here because inherent impls must
 //! live in the type's defining crate. The CAS seam helpers
 //! (`room_state_update`), the pub/sub envelope decoder, and the
-//! `SaveRoomState` trait stay in the monolith; the monolith re-exports the
-//! error and outcome types from their original paths.
+//! `SaveRoomState` trait live in `bakasync-ws`; the error and outcome
+//! types are re-exported from there (`realtime::store`).
 
 use thiserror::Error;
 

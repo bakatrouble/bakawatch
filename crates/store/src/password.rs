@@ -1,12 +1,9 @@
 //! [`PasswordStore`] implementations for [`Store`].
 //!
-//! Moved from the monolith (SYNC-205 step 4): the Valkey impl used to live
-//! at `crate::api::rest::account_routes` next to the password endpoints.
 //! The trait itself lives in [`bakasync_domain::accounts`]; the inherent
-//! session-index script moves with the impl because no other module needs
-//! it. The monolith re-exports the script from its original path for the
-//! in-process test backend. (The SQL impl lives in [`crate::sql`], next to
-//! the other `SqlStore` repository impls.)
+//! session-index script lives with the impl because no other module needs
+//! it. (The SQL impl lives in [`crate::sql`], next to the other `SqlStore`
+//! repository impls.)
 
 use crate::valkey::keys::user_sessions;
 use bakasync_domain::accounts::PasswordStore;

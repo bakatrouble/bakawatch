@@ -1,5 +1,4 @@
-//! SeaORM entities for the SQL metadata backend (SYNC-163 SQLite,
-//! SYNC-165 Postgres).
+//! SeaORM entities for the SQL metadata backend (SQLite, Postgres).
 //!
 //! Four small tables; only portable column types (no JSON column types —
 //! room records ride as TEXT on both backends). Booleans are native

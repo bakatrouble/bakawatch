@@ -1,10 +1,8 @@
 //! [`TokenStore`] implementation for [`Store`].
 //!
-//! Moved from the monolith (SYNC-205 step 4): the Valkey impl used to live
-//! at `crate::media::proxy::store`. The trait, payload, and error types
-//! live in [`bakasync_domain::tokens`]; the `From<StoreError>` conversion
-//! moves here with the impl because the domain crate must not depend on
-//! storage.
+//! The trait, payload, and error types live in
+//! [`bakasync_domain::tokens`]; the `From<StoreError>` conversion lives
+//! here with the impl because the domain crate must not depend on storage.
 
 use bakasync_domain::tokens::{ProxyPayload, TokenStore, TokenStoreError};
 

@@ -1,5 +1,4 @@
-//! SQLite and Postgres metadata backend over SeaORM (SYNC-163 SQLite,
-//! SYNC-165 Postgres).
+//! SQLite and Postgres metadata backend over SeaORM.
 //!
 //! [`SqlStore`] implements the four storage traits ([`AccountRepo`],
 //! [`IdentityRepo`], [`RoomRegistry`], [`AuditLog`]) against SQLite, plus
@@ -160,8 +159,8 @@ fn is_unique_violation(err: &sea_orm::DbErr) -> bool {
     msg.contains("UNIQUE constraint failed") || msg.contains("duplicate key")
 }
 
-/// Open the SQL database picked by the URL scheme (`sqlite:` as before,
-/// `postgres://` since SYNC-165) and run [`migration::Migrator`] to the
+/// Open the SQL database picked by the URL scheme (`sqlite:` or
+/// `postgres://`) and run [`migration::Migrator`] to the
 /// head. The same entity and repository code serves both backends; the
 /// migration uses only SeaORM builder types that map cleanly to both
 /// (text/boolean/big-integer columns, a unique index on `username_lower`
@@ -207,7 +206,7 @@ async fn connect_sqlite(url: &str) -> Result<DatabaseConnection, SqlStoreError> 
     Ok(Database::connect(opt).await?)
 }
 
-/// Postgres path (SYNC-165): the database must already exist (created by
+/// Postgres path: the database must already exist (created by
 /// whoever provisions the server, or by the contract test per run); the
 /// migrator brings an empty one to the head, and re-runs are no-ops via
 /// the `seaql_migrations` table, exactly like SQLite.

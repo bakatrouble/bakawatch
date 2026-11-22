@@ -1,13 +1,10 @@
 //! Store-backed login-throttle seam: [`ThrottleStore`] plus the Valkey and
 //! SQL implementations.
 //!
-//! Moved from the monolith (SYNC-205 step 4): the trait, its snapshot, and
-//! the window/cap constants used to live at `crate::ratelimit::throttle`,
-//! the Valkey impl beside them, and the SQL impl in the SQL `meta` module.
-//! All four move here together so both backends stop reaching back into the
-//! monolith; the monolith re-exports them from the original path. The
-//! throttle policy (evaluation, key builders, check/record helpers) stays in
-//! the monolith, generic over [`ThrottleStore`].
+//! The trait, its snapshot, and the window/cap constants live here
+//! together so both backends share one seam. The throttle policy
+//! (evaluation, key builders, check/record helpers) lives in
+//! `bakasync-api` (`ratelimit::throttle`), generic over [`ThrottleStore`].
 
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey::Store;
@@ -33,8 +30,7 @@ pub struct ThrottleSnapshot {
 }
 
 /// The `auth:fail:*` keys for one login attempt. The username is lowercased
-/// so throttling stays case-insensitive per §2.8. Canonical home of the
-/// builder previously defined in `api::ratelimit::throttle`.
+/// so throttling stays case-insensitive.
 #[must_use]
 pub fn login_throttle_keys(client_ip: &str, username: &str) -> (String, String) {
     (

@@ -2,7 +2,7 @@
 //!
 //! [`Store`] wraps a `redis::aio::ConnectionManager` built from the validated
 //! `VALKEY_URL`. [`keys`] holds pure key-builder functions for every key
-//! family in `PLAN.md` §4.
+//! family.
 
 pub mod conn;
 pub mod keys;

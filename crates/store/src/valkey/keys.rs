@@ -1,7 +1,7 @@
-//! Typed Valkey key builders, one per key family in `PLAN.md` §4.
+//! Typed Valkey key builders, one per key family.
 //!
 //! These are pure functions: they build key strings and perform no I/O.
-//! TTLs from §4 live in [`crate::valkey`] as associated constants; builders
+//! TTLs live in [`crate::valkey`] as associated constants; builders
 //! never set expiry themselves.
 
 /// `room:{id}:state` — room JSON, no TTL.
@@ -60,7 +60,7 @@ pub fn user_rooms(uid: &str) -> String {
 }
 
 /// `user:name:{lowercase}` — username → uid; the name is lowercased here so
-/// lookups stay case-insensitive per §2.8.
+/// lookups stay case-insensitive.
 #[must_use]
 pub fn user_name(name: &str) -> String {
     format!("user:name:{}", name.to_lowercase())
@@ -200,18 +200,16 @@ pub fn local_media_room_ids(room_id: &str) -> String {
 }
 
 /// `user:{uid}:sessions` — SET of live session ids for one account.
-/// Canonical home of the builder previously shared through
-/// `bakasync_domain::sessions`: sessions are storage-owned state, and the
-/// TTL stays with the domain constant.
+/// Sessions are storage-owned state, and the TTL stays with the domain
+/// constant.
 #[must_use]
 pub fn user_sessions(uid: &str) -> String {
     format!("user:{uid}:sessions")
 }
 
 /// `session:{id}` — one `tower-sessions` record (JSON, sliding ~30-day TTL).
-/// Sessions are a `tower-sessions` concern and PLAN §4 fixes no exact
-/// format, only the sliding expiry; this builder keeps the format in one
-/// place instead of scattered `format!` calls.
+/// Sessions are a `tower-sessions` concern; this builder keeps the format
+/// in one place instead of scattered `format!` calls.
 #[must_use]
 pub fn session_record(id: &str) -> String {
     format!("session:{id}")
