@@ -29,7 +29,7 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::OidcConfig;
 pub use kevy_store::KevyStore;
 
-pub use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
+use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
 
 pub const PASSWORD: &str = "correct-horse-123";
 

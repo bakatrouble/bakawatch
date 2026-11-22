@@ -207,7 +207,7 @@ export type Credentials = {
      */
     username: string;
     /**
-     * At least [`effective_password_min`](crate::auth::local::effective_password_min).
+     * At least [`effective_password_min`](bakasync_auth::local::effective_password_min).
      */
     password: string;
 };

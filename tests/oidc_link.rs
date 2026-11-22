@@ -20,14 +20,14 @@ use tower_sessions::MemoryStore;
 
 use bakasync_auth::oidc_link::{save_link_for, take_link_for};
 use bakasync_auth::sessions::test_session;
+use bakasync_auth::test_helpers::{FakeIdp, spawn_idp};
 use bakasync_domain::accounts::AccountStore;
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
 use bakasync_store::admin::AdminBackend;
 
 use common::{
-    FakeIdp, KevyStore, http_get, http_json, link_flow, oidc_config, oidc_login, register,
-    spawn_idp, test_app,
+    KevyStore, http_get, http_json, link_flow, oidc_config, oidc_login, register, test_app,
 };
 
 #[tokio::test]
