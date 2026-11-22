@@ -21,7 +21,7 @@ use tower_sessions::{
     session_store,
 };
 
-use super::layer::SESSION_TTL_DAYS;
+use crate::sessions::SESSION_TTL_DAYS;
 use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
 use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
@@ -33,7 +33,8 @@ fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
 /// Valkey key for one session record. Sessions are a `tower-sessions`
 /// concern with a sliding ~30-day expiry;
 /// the format lives in [`session_record`](bakasync_store::valkey::keys::session_record).
-pub(crate) fn session_key(id: &Id) -> String {
+#[must_use]
+pub fn session_key(id: &Id) -> String {
     session_record(&id.to_string())
 }
 
@@ -57,17 +58,15 @@ where
 }
 
 /// The logged-in uid carried inside a session record, if any.
-pub(crate) fn record_uid(record: &Record) -> Option<&str> {
-    let raw = record.data.get(bakasync_auth::sessions::SESSION_USER_KEY)?;
+#[must_use]
+pub fn record_uid(record: &Record) -> Option<&str> {
+    let raw = record.data.get(crate::sessions::SESSION_USER_KEY)?;
     // Typed read through the session-data struct; a non-string uid
     // validates to `None` and the record counts as anonymous.
     let single = serde_json::Value::Object(
-        [(
-            bakasync_auth::sessions::SESSION_USER_KEY.to_owned(),
-            raw.clone(),
-        )]
-        .into_iter()
-        .collect(),
+        [(crate::sessions::SESSION_USER_KEY.to_owned(), raw.clone())]
+            .into_iter()
+            .collect(),
     );
     let typed: SessionUid = serde_json::from_value(single).ok()?;
     if typed.uid.is_some() {
@@ -81,7 +80,8 @@ pub(crate) fn record_uid(record: &Record) -> Option<&str> {
 /// SESSION_TTL_DAYS + 1 day]` so clock skew or far-future dates cannot
 /// create an immortal key.
 #[allow(clippy::cast_sign_loss)] // clamped to [1, N] above; never negative.
-pub(crate) fn record_ttl_secs(record: &Record) -> u64 {
+#[must_use]
+pub fn record_ttl_secs(record: &Record) -> u64 {
     let left = (record.expiry_date - OffsetDateTime::now_utc()).whole_seconds();
     left.clamp(1, (SESSION_TTL_DAYS + 1) * 24 * 3600) as u64
 }

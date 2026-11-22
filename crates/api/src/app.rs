@@ -16,7 +16,8 @@ use crate::routes::{
     account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
-use crate::session::{layer::session_layer, store::ValkeySessionStore};
+use crate::session::layer::session_layer;
+use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_backends::Backends;
 use bakasync_config::ServeConfig;
 use bakasync_ratelimit::metrics::RateLimitMetrics;

@@ -106,8 +106,8 @@ async fn valkey_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
-    use bakasync_api::session::layer::SESSION_TTL_DAYS;
-    use bakasync_api::session::store::ValkeySessionStore;
+    use bakasync_auth::session_store::ValkeySessionStore;
+    use bakasync_auth::sessions::SESSION_TTL_DAYS;
     use bakasync_store::admin::AdminBackend as _;
     use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
 

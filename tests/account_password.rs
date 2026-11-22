@@ -338,7 +338,8 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 /// `VALKEY_TEST_URL=redis://127.0.0.1:<free port> cargo test -- --ignored`.
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
-    use bakasync_api::session::{layer::session_layer, store::ValkeySessionStore};
+    use bakasync_api::session::layer::session_layer;
+    use bakasync_auth::session_store::ValkeySessionStore;
     use bakasync_domain::accounts::AccountRepo as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()

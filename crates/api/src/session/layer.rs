@@ -5,14 +5,12 @@
 
 use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 
-use super::store::ValkeySessionStore;
+use bakasync_auth::session_store::ValkeySessionStore;
+use bakasync_auth::sessions::SESSION_TTL_DAYS;
 use bakasync_store::valkey::Store;
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
-/// Sliding session lifetime in days (~30 days).
-pub const SESSION_TTL_DAYS: i64 = 30;
-
 /// Whether the session cookie gets the `Secure` flag.
 /// `Secure` is set whenever `PUBLIC_DOMAIN` points at production https:
 /// either an explicit `https://` URL or a bare production domain. It stays

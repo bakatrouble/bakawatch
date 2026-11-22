@@ -32,6 +32,7 @@ pub mod oidc_complete;
 pub mod oidc_flow;
 pub mod oidc_link;
 pub mod oidc_provider;
+pub mod session_store;
 pub mod sessions;
 pub mod throttle;
 // Test-only behind `test-helpers`: the FakeIdp OIDC test server. Never

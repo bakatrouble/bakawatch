@@ -13,6 +13,9 @@ use tower_sessions::SessionStore;
 use tower_sessions::Session;
 
 /// Session key in the login payload: the logged-in account uid.
+/// Sliding session lifetime in days (~30 days).
+pub const SESSION_TTL_DAYS: i64 = 30;
+
 pub const SESSION_USER_KEY: &str = "uid";
 
 /// Session type used in tests: any [`SessionStore`] works with [`Session`].
