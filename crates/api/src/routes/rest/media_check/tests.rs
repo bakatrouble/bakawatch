@@ -64,7 +64,7 @@ fn deps() -> MediaCheckDeps<FakeExtractor, FakeProbe, FakeDns> {
 fn post_check(ip: &str, body: &serde_json::Value) -> Request<Body> {
     let mut req = Request::builder()
         .method("POST")
-        .uri("/api/media/check")
+        .uri("/media/check")
         .header("content-type", "application/json")
         .body(Body::from(body.to_string()))
         .unwrap();

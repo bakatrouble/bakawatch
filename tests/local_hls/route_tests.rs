@@ -7,7 +7,7 @@ async fn master_lists_variants_with_bandwidth_resolution_uri() {
     let (state, store) = state();
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
-    let app = local_hls::router(state);
+    let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, headers, body) = get(app, &uri("/api/media/local/parent-1/hls", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["content-type"], VND_APPLE);
@@ -36,7 +36,7 @@ async fn master_falls_back_to_single_variant_without_abr() {
     let (state, store) = state();
     let vt = seed_parent(&store, None).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
-    let app = local_hls::router(state);
+    let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, _, body) = get(app, &uri("/api/media/local/parent-1/hls", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::OK);
     let text = String::from_utf8(body).unwrap();
@@ -61,7 +61,7 @@ async fn variant_playlist_is_valid_m3u8_with_byte_ranges() {
     let (state, store) = state();
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
-    let app = local_hls::router(state);
+    let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, headers, body) =
         get(app, &uri("/api/media/local/parent-1/hls/v720", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::OK);
@@ -98,10 +98,10 @@ async fn variant_unknown_id_is_404_and_bad_vt_is_403() {
     let (state, store) = state();
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
-    let app = local_hls::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_hls::router(state.clone()));
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls/nope", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    let app = local_hls::router(state);
+    let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, _, _) = get(
         app,
         &uri("/api/media/local/parent-1/hls/v720", "wrong"),
@@ -117,12 +117,12 @@ async fn hls_routes_answer_410_when_provider_offline() {
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
     assert!(state.providers.mark_unready(ROOM, PARENT, 7));
-    let app = local_hls::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_hls::router(state.clone()));
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::GONE);
     // The 410 invalidated the room's viewers, so mint a fresh capability.
     let vt = issue_viewer_capability(&store, ROOM, VIEWER).await.unwrap();
-    let app = local_hls::router(state);
+    let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls/v720", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::GONE);
 }

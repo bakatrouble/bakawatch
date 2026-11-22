@@ -175,7 +175,9 @@ async fn disabled_config_serves_404_through_router() {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    let app = router(disabled_state()).layer(layer);
+    let app = axum::Router::new()
+        .nest("/api", router(disabled_state()))
+        .layer(layer);
     for uri in [
         "/api/auth/oidc/login",
         "/api/auth/oidc/callback?code=x&state=y",

@@ -285,7 +285,7 @@ where
     D: DnsLookup + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/media/check", post(check_handler::<E, T, D>))
+        .route("/media/check", post(check_handler::<E, T, D>))
         .layer(crate::ratelimit::http::media_check_limit())
         .layer(axum::middleware::from_fn_with_state(
             RejectionCounter::new(metrics, MEDIA_CHECK),

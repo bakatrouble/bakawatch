@@ -140,8 +140,12 @@ pub fn test_app(store: KevyStore, sessions: &MemoryStore, config: OidcConfig) ->
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    oidc_router(OidcState::new(store.clone(), config))
-        .merge(local_router(AuthState::new(store, auth_config())))
+    axum::Router::new()
+        .nest(
+            "/api",
+            oidc_router(OidcState::new(store.clone(), config))
+                .merge(local_router(AuthState::new(store, auth_config()))),
+        )
         .layer(layer)
 }
 

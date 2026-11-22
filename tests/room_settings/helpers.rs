@@ -41,7 +41,9 @@ pub(crate) fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(RoomsState::new(rooms, accounts)).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(RoomsState::new(rooms, accounts)))
+        .layer(layer)
 }
 
 pub(crate) async fn register(

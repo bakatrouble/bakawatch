@@ -80,6 +80,6 @@ async fn asyncapi_yaml() -> Response {
 /// Merge with the other routers.
 pub fn router() -> Router {
     Router::new()
-        .route("/api/openapi.yaml", get(openapi_yaml))
-        .route("/api/asyncapi.yaml", get(asyncapi_yaml))
+        .route("/openapi.yaml", get(openapi_yaml))
+        .route("/asyncapi.yaml", get(asyncapi_yaml))
 }

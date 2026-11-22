@@ -149,13 +149,16 @@ fn test_app(store: KevyStore, sessions: &MemoryStore, config: OidcConfig) -> axu
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    oidc_router(OidcState::new(store.clone(), config))
-        .merge(me_router(MeState::new(
-            store,
-            MeConfig {
-                allow_anonymous: true,
-            },
-        )))
+    axum::Router::new()
+        .nest(
+            "/api",
+            oidc_router(OidcState::new(store.clone(), config)).merge(me_router(MeState::new(
+                store,
+                MeConfig {
+                    allow_anonymous: true,
+                },
+            ))),
+        )
         .layer(layer)
 }
 

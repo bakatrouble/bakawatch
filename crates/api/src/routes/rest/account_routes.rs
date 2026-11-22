@@ -211,13 +211,13 @@ where
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/account/password", post(change_password::<A, T>))
+        .route("/account/password", post(change_password::<A, T>))
         .route(
-            "/api/account/display-name",
+            "/account/display-name",
             post(super::account_display::set_display_name::<A, T>),
         )
         .route(
-            "/api/account",
+            "/account",
             delete(super::account_delete::delete_account::<A, T>),
         )
         .with_state(state)

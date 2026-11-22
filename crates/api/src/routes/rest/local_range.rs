@@ -349,7 +349,7 @@ where
 {
     axum::Router::new()
         .route(
-            "/api/media/local/{id}",
+            "/media/local/{id}",
             get(local_range_handler::<S>).head(local_range_handler::<S>),
         )
         .layer(crate::ratelimit::http::keyed_limit_nonzero(

@@ -77,6 +77,6 @@ where
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/admin/rooms", get(list_rooms::<A, T>))
+        .route("/admin/rooms", get(list_rooms::<A, T>))
         .with_state(state)
 }

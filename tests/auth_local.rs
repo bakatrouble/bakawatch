@@ -47,7 +47,9 @@ fn test_app(store: KevyStore, sessions: &MemoryStore, config: AuthConfig) -> axu
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(AuthState::new(store, config)).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(AuthState::new(store, config)))
+        .layer(layer)
 }
 
 async fn post(

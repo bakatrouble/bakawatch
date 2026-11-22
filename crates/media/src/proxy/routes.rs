@@ -65,7 +65,7 @@ where
         }
     };
     apply_rate_limits(axum::Router::new().route(
-        "/api/media/proxy/{token}",
+        "/media/proxy/{token}",
         axum::routing::get(handler.clone()).head(handler),
     ))
 }

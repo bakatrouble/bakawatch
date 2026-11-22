@@ -1,11 +1,10 @@
 //! Shared harness: boot the production-like router on `127.0.0.1:0` and
 //! drive it over HTTP (`reqwest`) plus real WebSocket (`tokio-tungstenite`).
 //!
-//! The composition mirrors `main.rs::run_serve`: SQL metadata (fresh temp
-//! database per server) plus the live Valkey room backend, the local-auth
-//! routes, and the room-deletion route, all behind the real Valkey session
-//! layer. Media proxy/check routes are out of scope for these scenarios
-//! and stay unmounted.
+//! The composition follows `bakasync_api::app::build_api_router` (the same
+//! builder `run_serve` uses): SQL metadata (fresh temp database per server)
+//! plus the live Valkey room backend. Media check stays unmounted (no
+//! yt-dlp handle in tests); the proxy mounts when Valkey is present.
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,10 +17,10 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
-use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, session_layer};
+use bakasync_api::app::{Backends, build_api_router};
+use bakasync_api::auth::sessions::SESSION_COOKIE_NAME;
 use bakasync_api::config::Cli;
-use bakasync_api::routes::rest::auth::{AuthState, router as auth_router};
-use bakasync_api::routes::rest::rooms::{RoomsState, router as rooms_router};
+use bakasync_api::ratelimit::RateLimitMetrics;
 use bakasync_store::valkey::{Store, keys};
 use bakasync_ws::ws::{RoomBackend, WsState};
 
@@ -92,12 +91,13 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     // comes from SQL; without this, sockets resolve callers against the
     // (empty) Valkey fallback.
     ws_state.set_meta(meta.clone());
-    let app = bakasync_ws::ws::router(ws_state.clone())
-        .merge(auth_router(AuthState::new(meta.clone(), (&serve).into())))
-        .merge(rooms_router(
-            RoomsState::new(store.clone(), meta.clone()).with_ws(ws_state),
-        ))
-        .layer(session_layer(&store, None));
+    let backends = Backends {
+        store: Some(store.clone()),
+        meta: Some(meta),
+        ytdlp: None,
+    };
+    let app = build_api_router(&serve, &backends, ws_state, &RateLimitMetrics::new())
+        .expect("test router builds");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

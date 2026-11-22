@@ -91,7 +91,11 @@ async fn get(
         IpAddr::V4(Ipv4Addr::new(10, 0, 0, 7)),
         4433,
     )));
-    let response = local_range::router(state).oneshot(req).await.unwrap();
+    let response = axum::Router::new()
+        .nest("/api", local_range::router(state))
+        .oneshot(req)
+        .await
+        .unwrap();
     let status = response.status();
     let headers = response.headers().clone();
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)

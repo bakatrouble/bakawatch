@@ -159,23 +159,23 @@ async fn vt_validation_and_ip_bind() {
     ready.await.unwrap();
 
     // Missing vt fails.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, _) = request(app, Method::GET, &get_uri(None), ip(7), None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     // Wrong vt fails.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, _) = request(app, Method::GET, &get_uri(Some("wrong")), ip(7), None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     // Correct vt binds to the first IP and serves.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body.len(), SIZE);
 
     // Another IP with the same vt fails.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, _) = request(app, Method::GET, &get_uri(Some(&vt)), ip(9), None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
@@ -188,20 +188,20 @@ async fn capability_invalidated_at_zero_presence() {
     let (_reads, ready) = spawn_provider(&state, data);
     ready.await.unwrap();
 
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, _) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);
 
     // Provider leaves: zero presence invalidates the room's viewers.
     assert!(state.providers.mark_unready(ROOM, MEDIA, 7));
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::GONE);
     assert!(String::from_utf8_lossy(&body).contains("owner_offline"));
     assert_eq!(store.viewer_get(ROOM, VIEWER).await.unwrap(), None);
 
     // The same vt is now a bad token.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, _) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
@@ -216,7 +216,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     let size = SIZE as u64;
 
     // No range: 200 with the whole object and private max-age=15.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, headers, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, data);
@@ -226,7 +226,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(headers["content-type"], "video/mp4");
 
     // Valid range: 206 with content-range.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, headers, body) = request(
         app,
         Method::GET,
@@ -240,7 +240,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(body, data[..100]);
 
     // Open-ended and suffix ranges.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, body) = request(
         app,
         Method::GET,
@@ -252,7 +252,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(body, data[599_990..]);
 
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, headers, body) = request(
         app,
         Method::GET,
@@ -269,7 +269,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(body, data[SIZE - 50..]);
 
     // Invalid range header is ignored: 200 full.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, body) = request(
         app,
         Method::GET,
@@ -282,7 +282,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(body, data);
 
     // Out of range: 416 with the */size form.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, headers, _) = request(
         app,
         Method::GET,
@@ -304,7 +304,7 @@ async fn block_cache_hit_avoids_a_provider_read() {
     ready.await.unwrap();
 
     for _ in 0..2 {
-        let app = local_range::router(state.clone());
+        let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
         let (status, _, body) = request(
             app,
             Method::GET,
@@ -329,7 +329,7 @@ async fn provider_timeout_gives_504() {
     let (state, store) = test_state(Duration::from_millis(100));
     let vt = seed_ready(&store, &state.providers, 7).await;
     // No provider task: nobody answers the parked read.
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, _, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
     assert!(String::from_utf8_lossy(&body).contains("provider_timeout"));
@@ -348,7 +348,7 @@ async fn head_returns_headers_without_body() {
     let (_reads, ready) = spawn_provider(&state, data);
     ready.await.unwrap();
 
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, headers, body) = request(
         app,
         Method::HEAD,
@@ -365,7 +365,7 @@ async fn head_returns_headers_without_body() {
     );
     assert_eq!(body, [] as [u8; 0]);
 
-    let app = local_range::router(state.clone());
+    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
     let (status, headers, body) =
         request(app, Method::HEAD, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);

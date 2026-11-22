@@ -280,27 +280,27 @@ where
 {
     Router::new()
         .route(
-            "/api/rooms/{id}/playlist/items",
+            "/rooms/{id}/playlist/items",
             post(add::add_url_handler::<S, A>),
         )
         .route(
-            "/api/rooms/{id}/playlist/items/local",
+            "/rooms/{id}/playlist/items/local",
             post(add::add_local_handler::<S, A>),
         )
         .route(
-            "/api/rooms/{id}/playlist/items/{itemId}",
+            "/rooms/{id}/playlist/items/{itemId}",
             patch(edit::rename_handler::<S, A>).delete(edit::remove_handler::<S, A>),
         )
         .route(
-            "/api/rooms/{id}/playlist/items/{itemId}/retry",
+            "/rooms/{id}/playlist/items/{itemId}/retry",
             post(edit::retry_handler::<S, A>),
         )
         .route(
-            "/api/rooms/{id}/playlist/items/{itemId}/move",
+            "/rooms/{id}/playlist/items/{itemId}/move",
             post(edit::move_handler::<S, A>),
         )
         .route(
-            "/api/rooms/{id}/playlist/import",
+            "/rooms/{id}/playlist/import",
             post(import::import_handler::<S, A>),
         )
         .with_state(state)

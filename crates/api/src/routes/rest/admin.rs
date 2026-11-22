@@ -281,7 +281,7 @@ where
     T: SessionStore + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/admin/users", get(list_users::<A, T>))
-        .route("/api/admin/users/{uid}", patch(patch_user::<A, T>))
+        .route("/admin/users", get(list_users::<A, T>))
+        .route("/admin/users/{uid}", patch(patch_user::<A, T>))
         .with_state(state)
 }

@@ -55,7 +55,9 @@ fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::R
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(RoomsState::new(rooms, accounts)).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(RoomsState::new(rooms, accounts)))
+        .layer(layer)
 }
 
 async fn register(sessions: &MemoryStore, accounts: &KevyStore, username: &str) -> String {

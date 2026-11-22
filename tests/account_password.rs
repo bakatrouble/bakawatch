@@ -52,7 +52,12 @@ fn test_app(backend: KevyStore, sessions: &MemoryStore, config: AuthConfig) -> a
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(PasswordState::new(backend, sessions.clone(), config)).layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            router(PasswordState::new(backend, sessions.clone(), config)),
+        )
+        .layer(layer)
 }
 
 async fn post(
@@ -341,7 +346,11 @@ async fn live_valkey_revoke_keeps_current_session() {
         .await
         .expect("connect to SQL metadata");
     let sessions = ValkeySessionStore::new(store.clone());
-    let app = router(PasswordState::new(meta.clone(), sessions, config()))
+    let app = axum::Router::new()
+        .nest(
+            "/api",
+            router(PasswordState::new(meta.clone(), sessions, config())),
+        )
         .layer(session_layer(&store, Some("sync.example.com")));
 
     // OIDC-only row: empty hash, no local login possible.

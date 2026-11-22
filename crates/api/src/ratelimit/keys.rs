@@ -71,10 +71,11 @@ fn forwarded_client_ip<T>(req: &Request<T>) -> Option<IpAddr> {
     value.split(',').next()?.trim().parse().ok()
 }
 
-/// Token extractor for `GET/HEAD /api/media/proxy/[token]`.
+/// Token extractor for `GET/HEAD /media/proxy/[token]` inside the `/api`
+/// nest (the outer public path is `/api/media/proxy/[token]`).
 ///
 /// Keys on the last non-empty path segment. Anything that does not look like
-/// `/api/media/proxy/{token}` denies the request (fail-closed).
+/// `/media/proxy/{token}` denies the request (fail-closed).
 #[derive(Clone, Debug, Default)]
 pub struct ProxyTokenExtractor;
 
@@ -82,7 +83,7 @@ impl KeyExtractor for ProxyTokenExtractor {
     type Key = String;
 
     fn extract<T>(&self, req: &Request<T>) -> Result<String, GovernorError> {
-        const PREFIX: &str = "/api/media/proxy/";
+        const PREFIX: &str = "/media/proxy/";
         req.uri()
             .path()
             .strip_prefix(PREFIX)
@@ -182,7 +183,7 @@ mod tests {
     #[test]
     fn proxy_token_extracts_last_segment() {
         let req = Request::builder()
-            .uri("/api/media/proxy/abc123")
+            .uri("/media/proxy/abc123")
             .body(())
             .unwrap();
         assert_eq!(
@@ -193,7 +194,7 @@ mod tests {
 
     #[test]
     fn proxy_token_rejects_other_paths() {
-        for path in ["/api/media/proxy/", "/api/media/check", "/"] {
+        for path in ["/media/proxy/", "/media/check", "/"] {
             let req = Request::builder().uri(path).body(()).unwrap();
             assert!(ProxyTokenExtractor.extract(&req).is_err(), "{path}");
         }

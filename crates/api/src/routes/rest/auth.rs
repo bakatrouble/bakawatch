@@ -351,8 +351,8 @@ where
     S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/auth/register", post(register::<S>))
-        .route("/api/auth/login", post(login::<S>))
-        .route("/api/auth/logout", post(logout::<S>))
+        .route("/auth/register", post(register::<S>))
+        .route("/auth/login", post(login::<S>))
+        .route("/auth/logout", post(logout::<S>))
         .with_state(state)
 }

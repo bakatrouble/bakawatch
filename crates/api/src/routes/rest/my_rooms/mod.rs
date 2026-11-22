@@ -126,6 +126,6 @@ where
     S: AccountRepo + RoomRegistry + LiveRoomState + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/me/rooms", get(list_my_rooms::<S>))
+        .route("/me/rooms", get(list_my_rooms::<S>))
         .with_state(state)
 }

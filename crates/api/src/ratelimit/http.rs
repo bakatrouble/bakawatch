@@ -316,7 +316,7 @@ mod tests {
 
     #[tokio::test]
     async fn proxy_constructors_serve_one_request() {
-        let path = "/api/media/proxy/tok-1";
+        let path = "/media/proxy/tok-1";
         let svc = proxy_ip_limit().layer(tower::service_fn(|_req: Request<Body>| async {
             Ok::<_, Infallible>(Response::new(Body::empty()))
         }));

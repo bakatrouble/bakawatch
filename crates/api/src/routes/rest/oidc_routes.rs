@@ -312,10 +312,10 @@ where
     S: OidcStore + OidcLinkStore + AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/auth/oidc/login", get(login::<S>))
-        .route("/api/auth/oidc/callback", get(callback::<S>))
+        .route("/auth/oidc/login", get(login::<S>))
+        .route("/auth/oidc/callback", get(callback::<S>))
         .route(
-            "/api/auth/oidc/link",
+            "/auth/oidc/link",
             get(oidc_link::link::<S>).delete(oidc_link::unlink::<S>),
         )
         .with_state(state)

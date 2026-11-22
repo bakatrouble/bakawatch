@@ -36,7 +36,12 @@ pub(crate) fn app(
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(PlaylistState::new(rooms, accounts, serve_config()).with_ws(ws)).layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            router(PlaylistState::new(rooms, accounts, serve_config()).with_ws(ws)),
+        )
+        .layer(layer)
 }
 
 pub(crate) async fn register(

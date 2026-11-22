@@ -15,7 +15,11 @@ pub(crate) fn app() -> axum::Router {
         YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
-    bakasync_api::routes::rest::health::router(state).merge(bakasync_api::routes::openapi::router())
+    axum::Router::new().nest(
+        "/api",
+        bakasync_api::routes::rest::health::router(state)
+            .merge(bakasync_api::routes::openapi::router()),
+    )
 }
 
 /// Parses a YAML document into a JSON-shaped value for structural checks.

@@ -42,7 +42,12 @@ fn test_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(PasswordState::new(backend, sessions.clone(), config())).layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            router(PasswordState::new(backend, sessions.clone(), config())),
+        )
+        .layer(layer)
 }
 
 async fn delete(

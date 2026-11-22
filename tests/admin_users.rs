@@ -236,7 +236,9 @@ fn test_app(backend: Backend, sessions: &MemoryStore) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(AdminState::new(backend, sessions.clone())).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(AdminState::new(backend, sessions.clone())))
+        .layer(layer)
 }
 
 async fn request(

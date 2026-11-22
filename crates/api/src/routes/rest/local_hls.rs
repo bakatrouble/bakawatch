@@ -222,9 +222,9 @@ where
     S: LocalStore + Clone + Send + Sync + 'static,
 {
     axum::Router::new()
-        .route("/api/media/local/{id}/hls", get(master_handler::<S>))
+        .route("/media/local/{id}/hls", get(master_handler::<S>))
         .route(
-            "/api/media/local/{id}/hls/{variantId}",
+            "/media/local/{id}/hls/{variantId}",
             get(variant_handler::<S>),
         )
         .layer(crate::ratelimit::http::keyed_limit_nonzero(

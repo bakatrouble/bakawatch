@@ -158,13 +158,13 @@ where
     A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/api/rooms/{id}", delete(delete_room_handler::<S, A>))
+        .route("/rooms/{id}", delete(delete_room_handler::<S, A>))
         .route(
-            "/api/rooms/{id}/settings",
+            "/rooms/{id}/settings",
             patch(settings::patch_room_settings::<S, A>),
         )
         .route(
-            "/api/rooms/{id}/participants/{userId}/role",
+            "/rooms/{id}/participants/{userId}/role",
             put(role::update_participant_role::<S, A>),
         )
         .with_state(state)

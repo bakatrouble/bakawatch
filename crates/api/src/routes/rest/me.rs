@@ -118,7 +118,5 @@ pub fn router<S>(state: MeState<S>) -> Router
 where
     S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
 {
-    Router::new()
-        .route("/api/me", get(me::<S>))
-        .with_state(state)
+    Router::new().route("/me", get(me::<S>)).with_state(state)
 }

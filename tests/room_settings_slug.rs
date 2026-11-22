@@ -55,7 +55,9 @@ fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::R
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(RoomsState::new(rooms, accounts)).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(RoomsState::new(rooms, accounts)))
+        .layer(layer)
 }
 
 async fn register(
@@ -234,7 +236,9 @@ async fn success_fans_out_snapshot_and_admission() {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    let app = router(RoomsState::new(rooms, accounts).with_ws(ws)).layer(layer);
+    let app = axum::Router::new()
+        .nest("/api", router(RoomsState::new(rooms, accounts).with_ws(ws)))
+        .layer(layer);
 
     let (status, _) = patch(
         app,

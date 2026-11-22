@@ -311,7 +311,7 @@ pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<ReadyR
 /// other routers.
 pub fn router(state: HealthState) -> Router {
     Router::new()
-        .route("/api/health", get(health))
-        .route("/api/ready", get(ready))
+        .route("/health", get(health))
+        .route("/ready", get(ready))
         .with_state(state)
 }

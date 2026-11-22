@@ -57,7 +57,9 @@ fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::R
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(RoomsState::new(rooms, accounts)).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(RoomsState::new(rooms, accounts)))
+        .layer(layer)
 }
 
 fn app_with_ws(
@@ -71,7 +73,9 @@ fn app_with_ws(
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(RoomsState::new(rooms, accounts).with_ws(ws)).layer(layer)
+    axum::Router::new()
+        .nest("/api", router(RoomsState::new(rooms, accounts).with_ws(ws)))
+        .layer(layer)
 }
 
 async fn register(

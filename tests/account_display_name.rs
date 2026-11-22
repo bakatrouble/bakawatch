@@ -41,7 +41,12 @@ fn test_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(PasswordState::new(backend, sessions.clone(), config())).layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            router(PasswordState::new(backend, sessions.clone(), config())),
+        )
+        .layer(layer)
 }
 
 fn me_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
@@ -50,13 +55,17 @@ fn me_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    bakasync_api::routes::rest::me::router(MeState::new(
-        backend,
-        MeConfig {
-            allow_anonymous: true,
-        },
-    ))
-    .layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            bakasync_api::routes::rest::me::router(MeState::new(
+                backend,
+                MeConfig {
+                    allow_anonymous: true,
+                },
+            )),
+        )
+        .layer(layer)
 }
 
 async fn post(app: axum::Router, body: Value, cookie: Option<&str>) -> (StatusCode, Value) {

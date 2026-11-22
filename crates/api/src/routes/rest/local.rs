@@ -21,7 +21,7 @@ async fn local_upload_disabled() -> Response {
 
 /// Build the local-upload route.
 pub fn router() -> Router {
-    Router::new().route("/api/media/local", post(local_upload_disabled))
+    Router::new().route("/media/local", post(local_upload_disabled))
 }
 
 #[cfg(test)]
@@ -38,7 +38,7 @@ mod tests {
             .oneshot(
                 Request::builder()
                     .method("POST")
-                    .uri("/api/media/local")
+                    .uri("/media/local")
                     .header("content-type", "application/json")
                     .body(Body::from("{}"))
                     .unwrap(),

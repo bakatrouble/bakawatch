@@ -34,13 +34,17 @@ fn app(store: KevyStore, sessions: &MemoryStore, allow: bool) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(MeState::new(
-        store,
-        MeConfig {
-            allow_anonymous: allow,
-        },
-    ))
-    .layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            router(MeState::new(
+                store,
+                MeConfig {
+                    allow_anonymous: allow,
+                },
+            )),
+        )
+        .layer(layer)
 }
 
 async fn get(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) {
@@ -266,13 +270,17 @@ fn fail_app(sessions: &MemoryStore, mode: FailMode) -> axum::Router {
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
-    router(MeState::new(
-        FailStore(mode),
-        MeConfig {
-            allow_anonymous: true,
-        },
-    ))
-    .layer(layer)
+    axum::Router::new()
+        .nest(
+            "/api",
+            router(MeState::new(
+                FailStore(mode),
+                MeConfig {
+                    allow_anonymous: true,
+                },
+            )),
+        )
+        .layer(layer)
 }
 
 async fn uid_cookie(sessions: &MemoryStore) -> String {

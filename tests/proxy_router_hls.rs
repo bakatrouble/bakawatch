@@ -170,9 +170,12 @@ where
     K: StaleRefreshHook + Clone + Send + Sync + 'static,
     H: HlsRewrite + Clone + Send + Sync + 'static,
 {
-    let app = bakasync_media::proxy::routes::router(
-        state,
-        bakasync_api::routes::rest::proxy::proxy_error_response,
+    let app = axum::Router::new().nest(
+        "/api",
+        bakasync_media::proxy::routes::router(
+            state,
+            bakasync_api::routes::rest::proxy::proxy_error_response,
+        ),
     );
     let mut req = Request::builder()
         .method(if head { "HEAD" } else { "GET" })

@@ -25,7 +25,7 @@ pub fn router() -> Router {
 /// Same route over an explicit cache (tests).
 pub fn router_with_cache(cache: ThumbnailCache) -> Router {
     Router::new()
-        .route("/api/thumbnails/{key}", get(serve_thumbnail))
+        .route("/thumbnails/{key}", get(serve_thumbnail))
         .with_state(cache)
 }
 
@@ -62,7 +62,7 @@ mod tests {
     async fn get(app: Router, key: &str) -> axum::http::Response<axum::body::Body> {
         app.oneshot(
             axum::http::Request::builder()
-                .uri(format!("/api/thumbnails/{key}"))
+                .uri(format!("/thumbnails/{key}"))
                 .body(axum::body::Body::empty())
                 .expect("thumbnail request builds"),
         )
