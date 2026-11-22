@@ -23,10 +23,10 @@ use super::playlist_cmd::{PlaylistCtx, item_duration};
 use super::playlist_thumbnail::is_fetchable_playable;
 use super::store::room_state_update;
 use crate::config::WsConfig;
-use bakasync_domain::safety::AllowList;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::duration::probe_duration;
-use bakasync_media::url_safety::SystemDns;
+use bakasync_media::url_safety::dns::SystemDns;
+use bakasync_media::url_safety::guard::AllowList;
 use bakasync_store::Store;
 
 /// Extra key carrying the probed duration, shared with the client

@@ -8,9 +8,9 @@ use std::time::Duration;
 use super::FakeDns;
 use crate::proxy::hls::ProxyHls;
 use crate::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
-use crate::proxy::store::TokenStore;
-use crate::proxy::token::{ProxyPayload, TokenStoreError, url_sha256_hex};
-use crate::url_safety::AllowList;
+use crate::url_safety::guard::AllowList;
+use bakasync_store::tokens::TokenStore;
+use bakasync_store::tokens::{ProxyPayload, TokenStoreError, url_sha256_hex};
 use bakasync_store::valkey::{Store, keys};
 
 /// [`Store`] wrapper counting `token_put` calls, so cache-hit

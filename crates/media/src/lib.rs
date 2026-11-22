@@ -2,8 +2,8 @@
 //! local-file relay, and the yt-dlp wrapper.
 //!
 //! Split out of the single-crate layout: everything here
-//! depends on [`bakasync_domain`], [`bakasync_store`], and
-//! [`bakasync_telemetry`] only, never on the API, WS, or binary crates.
+//! depends on [`bakasync_store`], [`bakasync_telemetry`], and
+//! [`bakasync_wire`] only, never on the API, WS, or binary crates.
 //!
 //! Seams where the media pipeline touches API/WS/binary-owned layers (the crate
 //! must not depend on the API, config/CLI, rate-limit, or telemetry layers):
@@ -31,8 +31,8 @@
 //!
 //! I/O lives here: Valkey commands, reqwest fetches, yt-dlp extracts, and
 //! ffprobe/ffmpeg runs. Pure policy (ladder selection, token mint logic,
-//! safety predicates) already lives in [`bakasync_domain`]; the Valkey
-//! backends live in [`bakasync_store`].
+//! safety predicates) lives beside the I/O here; the Valkey backends live
+//! in [`bakasync_store`].
 //!
 //! The ffmpeg and yt-dlp integration tests are ignored-by-default:
 //! `real_binary_extracts_metadata` (needs `YTDLP_BIN`), and the

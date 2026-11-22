@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+sha2.workspace = true
 bakasync-domain.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-wire.workspace = true

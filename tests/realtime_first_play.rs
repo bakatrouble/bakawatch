@@ -15,9 +15,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use std::future::Future;
 
-use bakasync_domain::safety::{AllowList, DnsLookup, DnsLookupError};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakasync_media::model::{PlaybackMode, ResolveFailure, ResolvedMedia, SourceKind, TextTrack};
+use bakasync_media::url_safety::guard::{AllowList, DnsLookup, DnsLookupError};
 use bakasync_realtime::config::WsConfig;
 use bakasync_realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};

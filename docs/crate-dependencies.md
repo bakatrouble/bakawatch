@@ -41,7 +41,6 @@ flowchart TD
     auth --> domain
     auth --> store
     auth --> telemetry
-    media --> domain
     media --> store
     media --> telemetry
     media --> wire
@@ -83,18 +82,19 @@ flowchart TD
 - **Vocabulary:** `bakasync-wire` (on domain). `bakasync-telemetry` is the
   alert/log vocabulary and stays a leaf so every crate can redact without
   pulling the domain in.
-- **Domain:** `bakasync-domain` holds two pure vocabularies for now: room
-  (`state`, `state_split`, `presence`, `actionlog`, `ownership`,
-  `room_security`, `room_display_name`, `caller`, `slugs`) and links
-  (`safety`, `tokens`, `thumbnail`). It sits below store and wire; the
-  planned split into one crate per vocabulary is Kaneo SYNC #231.
+- **Domain:** `bakasync-domain` is the room and playback vocabulary with
+  its pure rules (`state`, `state_split`, `presence`, `actionlog`,
+  `ownership`, `room_security`, `room_display_name`, `caller`, `slugs`). It
+  sits below store and wire. The SSRF guard and thumbnail keys live in
+  `bakasync-media`; the proxy token types and store live in
+  `bakasync-store`.
 - **Storage:** `bakasync-store` (on domain, telemetry, wire). It owns every
   Valkey and SQL operation: the outer `Store` holds one repo struct per
   repository (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`,
   `leases`, `throttles`, `audit`, `admin`, `sessions`), the repo traits and
   row types live next to their impls, and they are implemented on those
   structs, never on the inner handles.
-- **Services:** `bakasync-media` (on domain, store, telemetry, wire) and
+- **Services:** `bakasync-media` (on store, telemetry, wire) and
   `bakasync-auth` (on domain, store, telemetry) keep their policy and
   program against the store seams.
 - **Engine:** `bakasync-realtime` (on domain, media, ratelimit, store,
@@ -118,9 +118,11 @@ flowchart TD
   no cycle.
 - Account rows, OIDC seams, the extract-lock/resolve-lease seams, and the
   session-index TTL live in `bakasync-store`; the OIDC find-or-create flow
-  lives with them because it only orchestrates the claim seams. `redact`
-  lives in `bakasync-telemetry`; the resolved-media model and the production
-  DNS resolver live in `bakasync-media`.
+  lives with them because it only orchestrates the claim seams. The proxy
+  token types, the `TokenStore` port, and the session-index TTL live in
+  `bakasync-store`. `redact` lives in `bakasync-telemetry`. The SSRF guard,
+  the thumbnail keys, the resolved-media model, the mint functions, and the
+  production DNS resolver live in `bakasync-media`.
 - `bakasync-ws` does not depend on the store. It receives the engine hub
   (`RoomHub`, built over the store) and resolves accounts through the
   `AccountResolver` the api installs.

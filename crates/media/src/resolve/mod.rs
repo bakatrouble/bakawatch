@@ -22,8 +22,8 @@ use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
 use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
 use self::paired_hls::pick_paired_hls;
 use self::stream_plan::plan;
-use crate::url_safety::dns::DnsLookup;
-use crate::url_safety::{AllowList, assert_public_http_url_resolved_with_allowlist};
+use crate::url_safety::guard::DnsLookup;
+use crate::url_safety::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
 use crate::ytdlp::{VideoInfo, YtDlp};
 
 pub use crate::model::{

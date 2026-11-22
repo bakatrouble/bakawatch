@@ -30,8 +30,8 @@ use bakasync_media::proxy::SystemDns;
 use bakasync_media::resolve::Extractor;
 use bakasync_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::DnsLookup;
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::DnsLookup;
 use bakasync_media::ytdlp::YtDlp;
 use bakasync_ratelimit::metrics::{
     MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,

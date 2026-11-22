@@ -1,16 +1,9 @@
-//! bakasync domain layer: room/playback vocabulary and pure rules, the
-//! SSRF guard, and signed proxy-URL helpers. No I/O.
+//! bakasync domain layer: room and playback vocabulary with its pure rules.
+//! No I/O.
 //!
-//! Two vocabularies share this crate for now:
-//!
-//! * room: [`state`], [`state_split`], [`presence`], [`actionlog`],
-//!   [`ownership`], [`room_security`], [`room_display_name`], [`caller`],
-//!   [`slugs`];
-//! * links: [`safety`], [`tokens`], [`thumbnail`].
-//!
-//! Both sit below `bakasync-store` and `bakasync-wire`, which is why they
-//! cannot move into `bakasync-realtime`; the planned split is one crate per
-//! vocabulary (Kaneo SYNC #231).
+//! Sits below `bakasync-store` and `bakasync-wire`, which is why it cannot
+//! move into `bakasync-realtime`. The SSRF guard lives in `bakasync-media`,
+//! the proxy tokens in `bakasync-store`.
 //!
 //! Everything here is pure types and functions: no storage, Valkey, reqwest,
 //! yt-dlp, ffmpeg, WS transport, telemetry, config, or CLI dependency. I/O
@@ -36,9 +29,6 @@ pub mod ownership;
 pub mod presence;
 pub mod room_display_name;
 pub mod room_security;
-pub mod safety;
 pub mod slugs;
 pub mod state;
 pub mod state_split;
-pub mod thumbnail;
-pub mod tokens;

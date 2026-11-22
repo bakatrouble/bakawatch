@@ -1,10 +1,11 @@
 //! Mint, URL dedupe, sliding TTL, and synthetic-playlist tests.
 
+use crate::proxy::mint::MintError;
 use crate::proxy::mint::{mint_or_reuse, mint_synthetic_playlist};
-use crate::proxy::store::TokenStore;
-use crate::proxy::token::{MintError, MintMeta, url_sha256_hex};
-use crate::url_safety::AllowList;
-use crate::url_safety::dns::{DnsLookup, DnsLookupError};
+use crate::url_safety::guard::AllowList;
+use crate::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakasync_store::tokens::TokenStore;
+use bakasync_store::tokens::{MintMeta, url_sha256_hex};
 use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 use bakasync_store::valkey::keys;
 

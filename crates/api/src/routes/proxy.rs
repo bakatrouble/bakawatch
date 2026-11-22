@@ -15,7 +15,7 @@ use crate::ratelimit_layers::{proxy_ip_limit, proxy_token_limit};
 use crate::routes::http_problem::problem_response;
 use bakasync_config::ServeConfig;
 use bakasync_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
-use bakasync_media::url_safety::AllowList;
+use bakasync_media::url_safety::guard::AllowList;
 use bakasync_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use bakasync_realtime::playlist_stale_refresh::StaleRefresh;
 use bakasync_store::Store;

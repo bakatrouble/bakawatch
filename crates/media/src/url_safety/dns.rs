@@ -1,11 +1,11 @@
-//! Injectable DNS lookup for the SSRF resolved check.
+//! Production DNS resolver for the SSRF resolved check.
 //!
-//! The trait stays in [`bakasync_domain::safety`] with the rest of the pure
-//! gate; the production resolver lives here because it does I/O.
+//! The [`DnsLookup`] trait and its errors live in [`super::guard`]; the
+//! resolver lives here because it does I/O.
 
 use std::net::IpAddr;
 
-pub use bakasync_domain::safety::{DnsLookup, DnsLookupError};
+use super::guard::{DnsLookup, DnsLookupError};
 
 /// Production [`DnsLookup`] over the system resolver (`ToSocketAddrs`, port
 /// 443 is only a dial placeholder — no connection is made). Literal IPs

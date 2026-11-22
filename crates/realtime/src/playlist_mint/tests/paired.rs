@@ -2,7 +2,7 @@
 //! are dropped, through the store-backed token store.
 
 use super::*;
-use bakasync_domain::tokens::PROXY_PATH_PREFIX;
+use bakasync_store::tokens::PROXY_PATH_PREFIX;
 
 fn public_video(id: &str, height: u32, src: &str) -> PairedVideo {
     PairedVideo {

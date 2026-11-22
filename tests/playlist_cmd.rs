@@ -24,8 +24,8 @@ use bakasync_media::resolve::{
     ExtractFailure, Extractor, PlaybackMode, ResolveInput, ResolvedMedia, SourceKind,
     resolve_media_source,
 };
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::{FormatInfo, VideoInfo};
 use bakasync_realtime::playlist_advance::{AdvanceOutcome, advance};
 use bakasync_realtime::playlist_cmd::{

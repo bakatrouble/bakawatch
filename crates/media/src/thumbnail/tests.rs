@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::ffprobe::probe_attached_pic;
+use super::keys::{thumbnail_key, thumbnail_url};
 use super::{
     GenerateError, ThumbnailCache, ThumbnailSource, cache_dir, ffmpeg_available,
-    generate_thumbnail, is_valid_key, offset_secs, thumbnail_key, thumbnail_url,
+    generate_thumbnail, is_valid_key, offset_secs,
 };
 use crate::proxy::SystemDns;
-use crate::url_safety::AllowList;
+use crate::url_safety::guard::AllowList;
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 

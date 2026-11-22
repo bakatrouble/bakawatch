@@ -19,12 +19,12 @@ use url::Url;
 
 use super::headers::{DEFAULT_FETCH_UA, hls_target_hint, passthrough_headers, playlist_headers};
 use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
-use super::store::TokenStore;
-use super::token::url_sha256_hex;
 use super::transport::{UpstreamRequest, UpstreamTransport};
-use crate::url_safety::AllowList;
-use crate::url_safety::dns::DnsLookup;
+use crate::url_safety::guard::AllowList;
+use crate::url_safety::guard::DnsLookup;
 use bakasync_store::media::seams::RoomExists;
+use bakasync_store::tokens::TokenStore;
+use bakasync_store::tokens::url_sha256_hex;
 use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
 /// Proxy failure the API crate maps to an HTTP error: a bare status for
@@ -115,7 +115,7 @@ where
         }
     }
 
-    if let Err(ssrf) = crate::url_safety::assert_public_http_url_resolved_with_allowlist(
+    if let Err(ssrf) = crate::url_safety::guard::assert_public_http_url_resolved_with_allowlist(
         &payload.url,
         &state.dns,
         &state.allow,
@@ -148,7 +148,7 @@ where
     // Fail closed: a body that still carries a raw upstream URI is never
     // served (S09 guard against mint-layer regressions).
     if let Some(body) = payload.playlist_body.as_deref() {
-        if super::mint::synthetic_body_has_raw_uri(body) {
+        if bakasync_store::tokens::synthetic_body_has_raw_uri(body) {
             tracing::warn!("media proxy refused synthetic body with raw URI");
             return error(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -210,7 +210,7 @@ where
                 );
             }
         };
-        if let Err(ssrf) = crate::url_safety::assert_public_http_url_resolved_with_allowlist(
+        if let Err(ssrf) = crate::url_safety::guard::assert_public_http_url_resolved_with_allowlist(
             &redirected,
             &state.dns,
             &state.allow,

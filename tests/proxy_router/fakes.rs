@@ -10,12 +10,14 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
+use bakasync_media::proxy::mint::mint_or_reuse;
 use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyPayload, ProxyState, StaleRefreshHook,
-    UpstreamRequest, UpstreamResponse, UpstreamTransport, mint_or_reuse,
+    HlsRewrite, HlsRewriteOutcome, ProxyState, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
+    UpstreamTransport,
 };
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakasync_store::tokens::{MintMeta, ProxyPayload};
 
 use bakasync_store::store::{LiveRooms, Tokens};
 

@@ -13,10 +13,10 @@ use serde_json::{Value, json};
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use super::gate::UNAUTHORIZED_CODE;
 use bakasync_domain::actionlog::append_with_limit;
-use bakasync_domain::safety::{
+use bakasync_domain::state::{ActionLogEntry, PlaylistItem, RoomState};
+use bakasync_media::url_safety::guard::{
     AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
 };
-use bakasync_domain::state::{ActionLogEntry, PlaylistItem, RoomState};
 
 /// `room:error` codes for playlist ops.
 pub const PLAYLIST_LIMIT_CODE: &str = "playlist_limit";

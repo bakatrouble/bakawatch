@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+ipnet.workspace = true
 bakasync-wire.workspace = true
-bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-telemetry.workspace = true
 axum.workspace = true

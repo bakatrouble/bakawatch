@@ -30,10 +30,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use crate::url_safety::AllowList;
-use crate::url_safety::{assert_public_http_url_resolved_with_allowlist, dns::DnsLookup};
+use crate::url_safety::guard::AllowList;
+use crate::url_safety::guard::{DnsLookup, assert_public_http_url_resolved_with_allowlist};
 
-pub use bakasync_domain::thumbnail::{is_valid_key, offset_secs, thumbnail_key, thumbnail_url};
+pub mod keys;
+
+use keys::{is_valid_key, offset_secs};
 
 mod ffprobe;
 

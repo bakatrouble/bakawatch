@@ -5,7 +5,7 @@
 
 use std::net::IpAddr;
 
-use crate::url_safety::dns::{DnsLookup, DnsLookupError};
+use crate::url_safety::guard::{DnsLookup, DnsLookupError};
 
 pub mod hls;
 pub mod mint;

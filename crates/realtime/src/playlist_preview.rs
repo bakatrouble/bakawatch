@@ -27,7 +27,7 @@ use url::Url;
 
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use super::playlist_cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
-use bakasync_domain::safety::{
+use bakasync_media::url_safety::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 use bakasync_media::ytdlp::{YtDlp, YtDlpError};

@@ -50,7 +50,7 @@ mod tests {
     use tower::ServiceExt as _;
 
     use super::*;
-    use bakasync_media::thumbnail::thumbnail_key;
+    use bakasync_media::thumbnail::keys::thumbnail_key;
 
     fn test_app(dir: &std::path::Path) -> Router {
         router_with_cache(ThumbnailCache::new(dir.to_path_buf()))

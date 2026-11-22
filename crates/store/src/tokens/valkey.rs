@@ -1,10 +1,9 @@
 //! [`TokenStore`] implementation for [`Store`].
 //!
-//! The trait, payload, and error types live in
-//! [`bakasync_domain::tokens`]; the `From<StoreError>` conversion lives
-//! here with the impl because the domain crate must not depend on storage.
+//! The trait, payload, and error types live in [`super`]; the
+//! `From<StoreError>` conversion lives here with the impl.
 
-use bakasync_domain::tokens::{ProxyPayload, TokenStore, TokenStoreError};
+use super::{ProxyPayload, TokenStore, TokenStoreError};
 
 use crate::valkey::{Store, keys};
 

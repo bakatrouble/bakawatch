@@ -3,7 +3,7 @@
 //! Direct-file playlist items resolved without metadata (the native fast
 //! path in [`crate::resolve`] sets `duration_secs: None`) leave the
 //! queue's `ended` check and the thumbnail frame offset
-//! ([`crate::thumbnail::offset_secs`]) without a duration. This module reads the length with a bounded `ffprobe` call:
+//! ([`crate::thumbnail::keys::offset_secs`]) without a duration. This module reads the length with a bounded `ffprobe` call:
 //! ffprobe seeks over HTTP, so it reads the moov box wherever it sits
 //! (measured ~0.44 s on the BBB test URL, reading only part of the file).
 //!
@@ -24,9 +24,9 @@
 
 use std::time::Duration;
 
-use crate::url_safety::AllowList;
-use crate::url_safety::assert_public_http_url_resolved_with_allowlist;
-use crate::url_safety::dns::DnsLookup;
+use crate::url_safety::guard::AllowList;
+use crate::url_safety::guard::DnsLookup;
+use crate::url_safety::guard::assert_public_http_url_resolved_with_allowlist;
 
 /// Process budget for one `ffprobe` duration read (spawn + container parse).
 pub const DURATION_TIMEOUT: Duration = Duration::from_secs(15);

@@ -20,8 +20,6 @@ pub mod hls_cache;
 pub mod hooks;
 pub mod mint;
 pub mod routes;
-pub mod store;
-pub mod token;
 pub mod transport;
 
 #[cfg(test)]
@@ -33,15 +31,10 @@ pub use hls::{ProxyHls, REWRITTEN_CONTENT_TYPE};
 pub use hls_cache::{HLS_REWRITE_CACHE_MAX_ENTRIES, HLS_REWRITE_CACHE_TTL_SECS};
 pub use hooks::{HlsRewrite, HlsRewriteOutcome, NoopStaleRefresh, StaleRefreshHook};
 pub use mint::{
-    PAIRED_BLOCKED_COMMENT, mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
-    synthetic_body_has_raw_uri,
+    MintError, PAIRED_BLOCKED_COMMENT, mint_or_reuse, mint_synthetic_playlist,
+    rewrite_paired_master_body,
 };
 pub use routes::{router, router_with};
-pub use store::TokenStore;
-pub use token::{
-    MintError, MintMeta, PROXY_TOKEN_BYTES, ProxyPayload, TokenStoreError, generate_token,
-    url_sha256_hex,
-};
 pub use transport::{
     ReqwestUpstream, SystemDns, UpstreamError, UpstreamRequest, UpstreamResponse, UpstreamTransport,
 };

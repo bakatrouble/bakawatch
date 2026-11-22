@@ -17,8 +17,8 @@
 
 use std::net::IpAddr;
 
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::YtDlpError;
 use bakasync_realtime::playlist_preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,

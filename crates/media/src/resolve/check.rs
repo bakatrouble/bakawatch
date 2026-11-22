@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::cors_probe::{CorsProbe, ProbeTransport};
 use super::{Extractor, PlaybackMode, ResolveFailure, ResolveInput, resolve_media_source};
-use crate::url_safety::AllowList;
-use crate::url_safety::dns::DnsLookup;
+use crate::url_safety::guard::AllowList;
+use crate::url_safety::guard::DnsLookup;
 
 /// What a check depends on: the extractor, the CORS probe, DNS, and the
 /// private-host allow list.

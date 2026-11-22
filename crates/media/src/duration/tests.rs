@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::{DurationError, ffprobe_available, probe_duration};
 use crate::proxy::SystemDns;
-use crate::url_safety::AllowList;
+use crate::url_safety::guard::AllowList;
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 

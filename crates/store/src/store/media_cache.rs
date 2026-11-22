@@ -2,7 +2,7 @@
 //! domain traits. Each delegates to the Valkey impl that owns the commands.
 
 use crate::leases::{LeaseBackend, LockBackend};
-use bakasync_domain::tokens::{ProxyPayload, TokenStore, TokenStoreError};
+use crate::tokens::{ProxyPayload, TokenStore, TokenStoreError};
 
 use crate::valkey::{self, StoreError};
 

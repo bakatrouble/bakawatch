@@ -13,8 +13,8 @@ use crate::schema::media_check::MEDIA_CHECK_URL_MAX_BYTES;
 use bakasync_media::resolve::check::{CheckDeps as MediaCheckDeps, normalize_check_url};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakasync_media::resolve::{ExtractFailure, Extractor};
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::VideoInfo;
 
 #[derive(Clone)]

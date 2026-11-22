@@ -19,10 +19,11 @@
 
 use std::net::IpAddr;
 
-use bakasync_media::proxy::{HlsRewrite, HlsRewriteOutcome, ProxyHls, ProxyPayload};
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::proxy::{HlsRewrite, HlsRewriteOutcome, ProxyHls};
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_store::test_helpers::live_valkey;
+use bakasync_store::tokens::ProxyPayload;
 
 #[derive(Clone, Default)]
 struct FixtureDns;

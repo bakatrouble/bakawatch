@@ -2,9 +2,9 @@
 //!
 //! Pure key/URL/offset helpers with no fs, process, or network dependency.
 //! Generation (`generate_thumbnail`), the disk cache, and the route live in
-//! `bakasync-media`.
+//! the parent module.
 
-use crate::tokens::url_sha256_hex;
+use bakasync_store::tokens::url_sha256_hex;
 
 /// Cache key for an item: lowercase hex `SHA-256(source_url)`. The key
 /// never contains the source URL itself.

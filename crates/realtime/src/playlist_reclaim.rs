@@ -21,7 +21,7 @@ use super::playlist_live::{allowlist, run_resolver};
 use crate::config::WsConfig;
 use bakasync_domain::state::now_ms;
 use bakasync_media::model::{ResolveFailure, ResolvedMedia};
-use bakasync_media::url_safety::SystemDns;
+use bakasync_media::url_safety::dns::SystemDns;
 use bakasync_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 use bakasync_store::seams::ReclaimRoomStore;
 

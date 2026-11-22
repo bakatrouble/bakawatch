@@ -4,7 +4,7 @@
 //! hosts always relay; otherwise the CORS probe decides.
 
 use crate::resolve::PlaybackMode;
-use crate::url_safety::ip::is_blocked_ip;
+use crate::url_safety::guard::is_blocked_ip;
 
 /// Hosts that pass a CORS probe but still reject browser playback
 /// (hotlink Referer, signed cookies, CDN ACL). Always relay these.

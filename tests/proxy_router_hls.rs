@@ -21,14 +21,16 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
+use bakasync_media::proxy::mint::{mint_or_reuse, mint_synthetic_playlist};
 use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyHls, ProxyPayload, ProxyState, StaleRefreshHook,
-    UpstreamRequest, UpstreamResponse, UpstreamTransport, mint_or_reuse, mint_synthetic_playlist,
+    HlsRewrite, HlsRewriteOutcome, ProxyHls, ProxyState, StaleRefreshHook, UpstreamRequest,
+    UpstreamResponse, UpstreamTransport,
 };
-use bakasync_media::url_safety::AllowList;
-use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
+use bakasync_media::url_safety::guard::AllowList;
+use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_store::media::seams::RoomExists;
 use bakasync_store::store::{LiveRooms, Tokens};
+use bakasync_store::tokens::{MintMeta, ProxyPayload};
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -164,7 +166,7 @@ async fn fetch<S, D, T, R, K, H>(
     head: bool,
 ) -> (StatusCode, HeaderMap, Vec<u8>)
 where
-    S: bakasync_media::proxy::TokenStore + Clone + Send + Sync + 'static,
+    S: bakasync_store::tokens::TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     T: UpstreamTransport + Clone + Send + Sync + 'static,
     R: RoomExists + Clone + Send + Sync + 'static,

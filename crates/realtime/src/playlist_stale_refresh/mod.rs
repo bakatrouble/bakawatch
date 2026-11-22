@@ -32,12 +32,12 @@ use super::playlist_cmd::{PlaylistCtx, touch};
 use super::playlist_live::{allowlist, run_resolver};
 use super::playlist_mint::{MintTarget, mint_playable_url};
 use crate::config::WsConfig;
-use bakasync_domain::safety::{AllowList, DnsLookup};
 use bakasync_domain::state::{RoomState, now_ms};
-use bakasync_domain::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
 use bakasync_media::model::{ResolveFailure, ResolvedMedia};
+use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
 use bakasync_store::Store;
 use bakasync_store::seams::ReclaimRoomStore;
+use bakasync_store::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
 use bakasync_wire::fanout::{Fanout, FanoutEvent};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
@@ -153,7 +153,7 @@ impl
     StaleRefresh<
         bakasync_store::store::LiveRooms,
         bakasync_store::store::Tokens,
-        bakasync_media::url_safety::SystemDns,
+        bakasync_media::url_safety::dns::SystemDns,
         LiveStaleResolve,
         SystemStaleClock,
     >
@@ -165,7 +165,7 @@ impl
         Self::new(StaleRefreshTarget {
             rooms: store.live.clone(),
             tokens: store.tokens.clone(),
-            dns: bakasync_media::url_safety::SystemDns,
+            dns: bakasync_media::url_safety::dns::SystemDns,
             fanout: fanout.clone(),
             allow: allowlist(serve),
             youtube_iframe_default: serve.youtube_iframe_default,

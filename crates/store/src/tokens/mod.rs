@@ -1,31 +1,17 @@
-//! Proxy token mint + token store (T20).
+//! Proxy token storage: the payload and meta types, the [`TokenStore`]
+//! port, token and URL-hash helpers, and the TTL constants.
 //!
-//! Pure payload/meta types, the [`TokenStore`] trait, token helpers, and
-//! the SSRF-gated mint functions ([`mint`]). All store access goes through
-//! [`TokenStore`]; all DNS through
-//! [`DnsLookup`](crate::safety::DnsLookup); the TTL is
-//! [`MEDIA_PROXY_TTL_SECS`]. The Valkey store impl, the proxy
-//! transport/handler, and the HLS rewrite transport live in
-//! `bakasync-store` / `bakasync-media` — they need Valkey, reqwest, and the
-//! route layer.
-//!
-//! Domain holds no store implementation: the production backend is the
-//! Valkey [`TokenStore`] impl in `bakasync-store`, and tests use that same
-//! backend on a live Valkey — never an in-memory map.
+//! The Valkey impl lives in [`valkey`]. The SSRF-gated mint functions and
+//! [`MintError`] live in `bakasync-media`, which owns the SSRF gate; this
+//! module has no network or DNS dependency.
 
-pub mod mint;
-
-pub use mint::{
-    PAIRED_BLOCKED_COMMENT, mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
-};
+pub mod valkey;
 
 use base64::Engine as _;
 use rand::RngExt as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
-
-use crate::safety::UrlSafetyError;
 
 /// Sliding TTL for `media:proxy:*` keys (7 d).
 ///
@@ -91,19 +77,6 @@ pub enum TokenStoreError {
     /// The store is unreachable or misbehaving.
     #[error("proxy token store unavailable: {0}")]
     Unavailable(String),
-}
-
-/// Mint failures.
-///
-/// Kept here so token-generator callers name one error type.
-#[derive(Debug, Error)]
-pub enum MintError {
-    /// The URL (or playlist anchor) failed the SSRF gate.
-    #[error("refusing to proxy unsafe URL: {0}")]
-    SsrfBlocked(#[from] UrlSafetyError),
-    /// The token store failed.
-    #[error(transparent)]
-    Store(#[from] TokenStoreError),
 }
 
 /// Proxy token-store backend: `media:proxy:{token}` /

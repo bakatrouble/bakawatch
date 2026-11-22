@@ -7,7 +7,7 @@
 
 use thiserror::Error;
 
-pub use crate::url_safety::SystemDns;
+pub use crate::url_safety::dns::SystemDns;
 
 /// One upstream fetch: method, URL, and the forwarded headers.
 #[derive(Debug, Clone, PartialEq, Eq)]
