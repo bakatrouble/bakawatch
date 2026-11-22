@@ -210,7 +210,7 @@ pub async fn serve_local_range<S: LocalStore>(
     if !state.providers.is_online(&meta.room_id, &meta.id) {
         // Zero presence: capabilities die here, even before the 410.
         if let Err(err) = invalidate_room_viewers(&state.store, &meta.room_id).await {
-            tracing::warn!(room = %crate::telemetry::redact("room", &meta.room_id), %err, "local range: viewer invalidation failed");
+            tracing::warn!(room = %bakasync_domain::redact::redact("room", &meta.room_id), %err, "local range: viewer invalidation failed");
         }
         return error(StatusCode::GONE, "owner_offline", head_only);
     }

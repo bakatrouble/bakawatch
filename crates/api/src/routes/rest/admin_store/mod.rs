@@ -43,7 +43,7 @@ pub async fn revoke_all_sessions<A: AdminBackend, T: SessionStore>(
         .await
         .map_err(|_| Box::new(internal_error()))?
     {
-        tracing::info!(outcome = "revoked", user = %crate::telemetry::redact("userId", uid), revoked = revoked, "sessions revoked");
+        tracing::info!(outcome = "revoked", user = %bakasync_domain::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
         return Ok(());
     }
     let live = backend
@@ -63,6 +63,6 @@ pub async fn revoke_all_sessions<A: AdminBackend, T: SessionStore>(
             .map_err(|_| Box::new(internal_error()))?;
         revoked = revoked.saturating_add(1);
     }
-    tracing::info!(outcome = "revoked", user = %crate::telemetry::redact("userId", uid), revoked = revoked, "sessions revoked");
+    tracing::info!(outcome = "revoked", user = %bakasync_domain::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
     Ok(())
 }

@@ -1,7 +1,4 @@
-//! WS telemetry helpers.
-//!
-//! [`ws_message_span`] is the per-inbound-message span helper: the message
-//! type (never the payload) plus the room slug when known.
+//! WS telemetry span helper: one span per inbound message.
 
 /// One span per inbound WS message: the message type (never the payload)
 /// plus the room slug when the sender's room is known (the join payload for

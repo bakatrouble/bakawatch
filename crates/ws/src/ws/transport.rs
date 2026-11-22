@@ -114,7 +114,7 @@ fn nack_unparsable(
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
         .or_else(|| sock.rooms.iter().next().cloned());
-    let ws_span = crate::telemetry::ws_message_span(msg_type, room.as_deref());
+    let ws_span = bakasync_telemetry::ws_message_span(msg_type, room.as_deref());
     let _entered = ws_span.enter();
     tracing::Span::current().record("ws_outcome", "invalid_payload");
     out_tx
@@ -213,7 +213,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // ack is stored. The span carries the message type
                         // and the room slug only, never the payload.
                         let room = room_for_message(&sock, &msg);
-                        let ws_span = crate::telemetry::ws_message_span(
+                        let ws_span = bakasync_telemetry::ws_message_span(
                             msg.message_type(),
                             room.as_deref(),
                         );
@@ -236,7 +236,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // outbound queue closes the socket.
                         let room = sock.rooms.iter().next().cloned();
                         if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data)
-                            .instrument(crate::telemetry::ws_message_span(
+                            .instrument(bakasync_telemetry::ws_message_span(
                                 "local-media:chunk",
                                 room.as_deref(),
                             ))

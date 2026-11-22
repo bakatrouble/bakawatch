@@ -11,13 +11,6 @@ use super::cli::parse_bool_strict;
 use super::uptrace::{DsnInput, UPTRACE_DSN_HEADER, UptraceDsn};
 use super::validate::ConfigError;
 
-/// Full OTLP/HTTP URL for one signal. A programmatic exporter endpoint is
-/// used verbatim, so the signal path must be appended here.
-#[must_use]
-pub fn otlp_signal_url(base: &str, path: &str) -> String {
-    format!("{}{path}", base.trim_end_matches('/'))
-}
-
 /// Settings for `serve` (and the top-level flags when no subcommand is given).
 #[allow(clippy::struct_excessive_bools)] // clap CLI surface: one flag per field by design; grouping would churn every call site.
 #[derive(Debug, Clone, Args)]
@@ -247,13 +240,17 @@ impl ServeConfig {
         }
     }
 
-    /// Parse [`Self::log_directive`] as a tracing `EnvFilter`, falling back
-    /// to `info` on syntax errors (fail-open logging, never a startup panic).
+    /// Telemetry config for `bakasync-telemetry`: the resolved endpoint,
+    /// headers, service name, and log directive. The log-directive parse
+    /// with its `info` fallback lives in the telemetry crate.
     #[must_use]
-    pub fn parse_log_filter(&self) -> tracing_subscriber::EnvFilter {
-        self.log_directive()
-            .parse()
-            .unwrap_or_else(|_| "info".into())
+    pub fn telemetry_config(&self) -> bakasync_telemetry::TelemetryConfig {
+        bakasync_telemetry::TelemetryConfig {
+            endpoint: self.otlp_endpoint(),
+            headers: self.otlp_headers(),
+            service_name: self.otel_service_name.clone(),
+            log_directive: self.log_directive().to_owned(),
+        }
     }
 
     /// `DATABASE_URL` trimmed (always present: clap fills the default).

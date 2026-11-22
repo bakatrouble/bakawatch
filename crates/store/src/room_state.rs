@@ -72,7 +72,7 @@ impl Store {
     async fn publish_best_effort(&self, room_id: &str, state: &RoomState) {
         let payload = state_publish_payload(state);
         if let Err(err) = self.publish(&keys::room_state(room_id), &payload).await {
-            tracing::warn!(room = %crate::valkey::timeout::redact("roomId", room_id), %err, "room state publish failed");
+            tracing::warn!(room = %bakasync_domain::redact::redact("roomId", room_id), %err, "room state publish failed");
         }
     }
 

@@ -70,7 +70,7 @@ where
     {
         return internal_error_response();
     }
-    tracing::info!(outcome = "changed", user = %crate::telemetry::redact("userId", &account.uid), "display name change");
+    tracing::info!(outcome = "changed", user = %bakasync_domain::redact::redact("userId", &account.uid), "display name change");
     (
         StatusCode::OK,
         Json(DisplayNameBody {

@@ -19,7 +19,13 @@ use axum::{Router, middleware};
 use crate::config::ServeConfig;
 use crate::config::uptrace::UPTRACE_DSN_HEADER;
 use crate::routes::rest::http_problem::problem_for_status;
-use crate::telemetry::{OTLP_BODY_LIMIT_BYTES, OTLP_LOGS_PATH, OTLP_TRACES_PATH};
+
+/// Same-origin browser proxy paths.
+pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
+/// Same-origin browser proxy paths.
+pub const OTLP_LOGS_PATH: &str = "/api/otlp/v1/logs";
+/// Browser OTLP POST bodies above this are rejected with 413.
+pub const OTLP_BODY_LIMIT_BYTES: usize = 256 * 1024;
 
 /// Reject bodies over `limit` with 413 before proxying. The body is
 /// reconstituted for the upstream request, so at most `limit` bytes are

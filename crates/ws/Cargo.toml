@@ -8,6 +8,7 @@ bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true
 bakasync-auth.workspace = true
+bakasync-telemetry.workspace = true
 axum.workspace = true
 async-trait.workspace = true
 argon2.workspace = true

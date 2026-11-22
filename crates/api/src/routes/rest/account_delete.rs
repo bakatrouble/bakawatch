@@ -148,6 +148,6 @@ where
         Ok(true) => {}
     }
     let _ = session.delete().await;
-    tracing::info!(outcome = "deleted", user = %crate::telemetry::redact("userId", &account.uid), "account delete");
+    tracing::info!(outcome = "deleted", user = %bakasync_domain::redact::redact("userId", &account.uid), "account delete");
     (StatusCode::OK, Json(DeleteAccountResponse { ok: true })).into_response()
 }

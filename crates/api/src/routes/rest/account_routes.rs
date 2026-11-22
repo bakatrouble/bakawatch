@@ -131,7 +131,7 @@ where
         match verify_account_password_async(current, &account.password_hash).await {
             Ok(true) => {}
             Ok(false) => {
-                tracing::debug!(outcome = "invalid_current_password", user = %crate::telemetry::redact("username", &account.username), "password change");
+                tracing::debug!(outcome = "invalid_current_password", user = %bakasync_domain::redact::redact("username", &account.username), "password change");
                 return err(
                     StatusCode::FORBIDDEN,
                     "invalid_current_password",
@@ -199,7 +199,7 @@ where
     {
         return internal_error();
     }
-    tracing::info!(outcome = "changed", user = %crate::telemetry::redact("userId", &account.uid), "password change");
+    tracing::info!(outcome = "changed", user = %bakasync_domain::redact::redact("userId", &account.uid), "password change");
     StatusCode::NO_CONTENT.into_response()
 }
 

@@ -35,7 +35,7 @@ async fn main() -> ExitCode {
     // Telemetry owns the subscriber (base fmt output always; OTel layers only
     // when OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once, before any
     // log line. The guard flushes the batch exporters on shutdown.
-    let _telemetry = bakasync_api::telemetry::init(&cli.serve);
+    let _telemetry = bakasync_telemetry::init(&cli.serve.telemetry_config());
     let Cli { command, serve } = cli;
     match command {
         Some(Commands::Admin { cmd }) => {
@@ -198,7 +198,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // One `http.server` span per request (method, route template, status).
     // Layered last so it covers every route above.
     app = app.layer(axum::middleware::from_fn(
-        bakasync_api::telemetry::http_span_middleware,
+        bakasync_telemetry::http_span_middleware,
     ));
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     tracing::info!(%addr, "listening");

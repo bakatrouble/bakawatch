@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = [".", "crates/domain", "crates/store", "crates/media", "crates/ws", "crates/api", "crates/auth"]
+members = [".", "crates/domain", "crates/store", "crates/media", "crates/ws", "crates/api", "crates/auth", "crates/telemetry"]
 
 # Every dependency is declared once here. Members reference an entry with
 # `name.workspace = true`. A member may add features next to `workspace = true`,
@@ -17,6 +17,7 @@ bakasync-media = { version = "0.1.0", path = "crates/media" }
 bakasync-ws = { version = "0.1.0", path = "crates/ws" }
 bakasync-api = { version = "0.1.0", path = "crates/api" }
 bakasync-auth = { version = "0.1.0", path = "crates/auth" }
+bakasync-telemetry = { version = "0.1.0", path = "crates/telemetry" }
 # Third-party crates.
 axum = { version = "=0.8.9", features = ["ws"] }
 futures-util = "=0.3.34"
@@ -74,6 +75,7 @@ bakasync-media.workspace = true
 bakasync-ws.workspace = true
 bakasync-api.workspace = true
 bakasync-auth.workspace = true
+bakasync-telemetry.workspace = true
 axum.workspace = true
 futures-util.workspace = true
 clap.workspace = true

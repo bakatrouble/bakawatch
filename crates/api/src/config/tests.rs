@@ -360,8 +360,6 @@ fn summary_never_leaks_secrets() {
 fn log_filter_defaults_to_info_and_parses_both_forms() {
     let cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
     assert_eq!(cfg.log_directive(), "info");
-    // Both documented forms parse as EnvFilters (no panic, no error).
-    let _ = cfg.parse_log_filter();
     let verbose = serve_cfg(&[
         "--valkey-url",
         VALKEY_URL,
@@ -369,31 +367,15 @@ fn log_filter_defaults_to_info_and_parses_both_forms() {
         "info,bakasync=debug",
     ]);
     assert_eq!(verbose.log_directive(), "info,bakasync=debug");
-    let _ = verbose.parse_log_filter();
     let trace = serve_cfg(&[
         "--valkey-url",
         VALKEY_URL,
         "--log-filter",
         "info,bakasync=trace",
     ]);
-    let _ = trace.parse_log_filter();
-    // Blank falls back to info; garbage falls back instead of panicking.
+    assert_eq!(trace.log_directive(), "info,bakasync=trace");
+    // Blank falls back to info (the parse fallback lives in bakasync-telemetry).
     let mut blank = serve_cfg(&["--valkey-url", VALKEY_URL]);
     blank.log_filter = "   ".to_owned();
     assert_eq!(blank.log_directive(), "info");
-    blank.log_filter = "[[[not a filter".to_owned();
-    let _ = blank.parse_log_filter();
-}
-
-#[test]
-fn otlp_signal_url_appends_each_path_once() {
-    use super::serve::otlp_signal_url;
-    assert_eq!(
-        otlp_signal_url("https://api.uptrace.dev/", "/v1/traces"),
-        "https://api.uptrace.dev/v1/traces"
-    );
-    assert_eq!(
-        otlp_signal_url("http://alloy:4318", "/v1/logs"),
-        "http://alloy:4318/v1/logs"
-    );
 }

@@ -68,7 +68,7 @@ async fn gate<S: LocalStore>(
     }
     if !state.providers.is_online(&meta.room_id, &meta.id) {
         if let Err(err) = invalidate_room_viewers(&state.store, &meta.room_id).await {
-            tracing::warn!(room = %crate::telemetry::redact("room", &meta.room_id), %err, "local hls: viewer invalidation failed");
+            tracing::warn!(room = %bakasync_domain::redact::redact("room", &meta.room_id), %err, "local hls: viewer invalidation failed");
         }
         return Err((StatusCode::GONE, "owner_offline"));
     }

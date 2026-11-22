@@ -225,7 +225,7 @@ where
         {
             return internal_error();
         }
-        tracing::info!(action = "admin.set_role", actor = %crate::telemetry::redact("userId", &actor), target = %crate::telemetry::redact("userId", &target.uid), "admin action");
+        tracing::info!(action = "admin.set_role", actor = %bakasync_domain::redact::redact("userId", &actor), target = %bakasync_domain::redact::redact("userId", &target.uid), "admin action");
     }
     if let Some(disabled) = body.disabled
         && disabled != target.disabled
@@ -259,7 +259,7 @@ where
         {
             return *response;
         }
-        tracing::info!(action = if disabled { "admin.disable" } else { "admin.enable" }, actor = %crate::telemetry::redact("userId", &actor), target = %crate::telemetry::redact("userId", &target.uid), "admin action");
+        tracing::info!(action = if disabled { "admin.disable" } else { "admin.enable" }, actor = %bakasync_domain::redact::redact("userId", &actor), target = %bakasync_domain::redact::redact("userId", &target.uid), "admin action");
     }
     let updated = match state.backend.load_account(&target.uid).await {
         Err(_) => return internal_error(),

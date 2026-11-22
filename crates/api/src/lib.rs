@@ -9,10 +9,9 @@
 //! * [`routes`]: the REST handlers plus the served OpenAPI document.
 //! * [`config`]: [`config::ServeConfig`] and the clap CLI loader.
 //! * [`ratelimit`]: the HTTP governor machinery, the store-backed login
-//!   throttle, and the rejection counters.
-//! * [`telemetry`]: the OTLP/exporter setup, the `http.server` span
-//!   middleware, and [`telemetry::redact`] (single copy in
-//!   [`bakasync_domain`], re-exported).
+//!   throttle, and the rejection counters. Telemetry lives in
+//!   `bakasync-telemetry`; redaction is the single copy in
+//!   [`bakasync_domain::redact`].
 //! * [`ws_config`]: the [`ws_config::ws_config_from_serve`] seam filling the
 //!   ws-owned [`bakasync_ws::WsConfig`] from [`config::ServeConfig`] (the ws
 //!   crate never imports the config layer).
@@ -35,5 +34,4 @@ pub mod config;
 pub mod ratelimit;
 pub mod routes;
 pub mod session;
-pub mod telemetry;
 pub mod ws_config;
