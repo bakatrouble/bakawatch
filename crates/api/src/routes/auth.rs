@@ -2,7 +2,7 @@
 //! `POST /api/auth/login`, `POST /api/auth/logout`.
 //!
 //! Login checks the throttle first
-//! ([`crate::login_throttle::check_login_throttle`]), then looks
+//! ([`crate::throttle::check_login_throttle`]), then looks
 //! the user up; unknown users and wrong passwords get the same `401`
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).
@@ -19,15 +19,15 @@ use axum::{
 use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::login_throttle;
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
 use crate::schema::auth::{AuthUser, Credentials};
 use bakasync_auth::local;
+use bakasync_auth::local_async::{hash_account_password_async, verify_account_password_async};
 use bakasync_auth::sessions;
+use bakasync_auth::throttle;
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{RegisterOutcome, SITE_ROLE_USER};
-use bakasync_realtime::argon::{hash_account_password_async, verify_account_password_async};
 use bakasync_store::throttle::ThrottleStore;
 use bakasync_store::valkey::Store;
 
@@ -229,7 +229,7 @@ where
     }
     let ip = client_ip(&client);
     // Throttle before any lookup (fail-closed: a store error denies).
-    match login_throttle::check_login_throttle(&state.accounts, &ip, &body.username).await {
+    match throttle::check_login_throttle(&state.accounts, &ip, &body.username).await {
         Err(_) => return internal_error(),
         Ok(decision) if !decision.allowed => {
             let mut headers = HeaderMap::new();
@@ -342,7 +342,7 @@ fn uniform_denial() -> AuthResponse {
 /// Best-effort failure accounting. Failures here must not change the
 /// denial the caller already decided on.
 async fn record_failure<S: ThrottleStore>(store: &S, ip: &str, username: &str) {
-    let _ = login_throttle::record_login_failure(store, ip, username).await;
+    let _ = throttle::record_login_failure(store, ip, username).await;
 }
 
 /// Routes for the three local-auth endpoints. The caller wraps the merged

@@ -35,7 +35,6 @@
 )]
 
 pub mod app;
-pub mod login_throttle;
 pub mod ratelimit_layers;
 pub mod routes;
 pub mod schema;

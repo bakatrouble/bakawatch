@@ -778,7 +778,6 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
- "bakasync-auth",
  "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",

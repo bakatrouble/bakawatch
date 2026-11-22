@@ -8,7 +8,6 @@ bakasync-wire.workspace = true
 bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true
-bakasync-auth.workspace = true
 bakasync-ratelimit.workspace = true
 futures-util.workspace = true
 async-trait.workspace = true

@@ -67,7 +67,7 @@ async fn valkey_viewer_bind_and_room_sweep() {
 /// Valkey runs both throttle scripts (read + increment-with-TTL).
 #[tokio::test]
 async fn valkey_login_throttle() {
-    use bakasync_api::login_throttle::{check_login_throttle, record_login_failure};
+    use bakasync_auth::throttle::{check_login_throttle, record_login_failure};
     use bakasync_store::throttle::{LOGIN_MAX_FAILS_PER_USER, login_throttle_keys};
 
     let valkey = bakasync_store::test_helpers::live_valkey().await;

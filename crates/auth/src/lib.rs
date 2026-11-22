@@ -24,11 +24,13 @@ pub mod accounts;
 pub mod admin;
 pub mod caller;
 pub mod local;
+pub mod local_async;
 pub mod oidc;
 pub mod oidc_flow;
 pub mod oidc_link;
 pub mod oidc_provider;
 pub mod sessions;
+pub mod throttle;
 // Test-only behind `test-helpers`: the FakeIdp OIDC test server. Never
 // enabled in production builds.
 #[cfg(any(test, feature = "test-helpers"))]
