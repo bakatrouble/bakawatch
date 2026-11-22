@@ -18,7 +18,7 @@ use super::playlist_advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, item_duration, item_error, item_title};
 use super::playlist_duration::{DurationJob, duration_job_for};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
-use super::store::{RoomStateUpdateError, room_state_update};
+use super::store::RoomStateUpdateError;
 use crate::config::WsConfig;
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::{AllowList, SystemDns};
@@ -160,7 +160,7 @@ pub async fn run_resolver(
 /// appear before its metadata finishes.
 #[allow(clippy::too_many_arguments)]
 pub async fn begin_playlist_live(
-    store: &Store,
+    backend: &crate::hub::backend::RoomBackend,
     serve: &WsConfig,
     cmd: &PlaylistCommand,
     room_id: &str,
@@ -174,10 +174,9 @@ pub async fn begin_playlist_live(
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    let updated = room_state_update(store, room_id, |state| {
-        apply_sync_op(state, cmd, &ctx, can_mutate)
-    })
-    .await;
+    let updated = backend
+        .update_room(room_id, |state| apply_sync_op(state, cmd, &ctx, can_mutate))
+        .await;
     match updated {
         Ok(ok) => {
             tracing::debug!(

@@ -25,7 +25,9 @@ use axum::http::request::Parts;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::{SocketId, WsState};
+use bakasync_realtime::hub::rooms::SocketId;
+
+use crate::WsState;
 use crate::schema::ClientMessage;
 use crate::schema::s2c_notices::RoomErrorMessage;
 use bakasync_domain::state::Role;

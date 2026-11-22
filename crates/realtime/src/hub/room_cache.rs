@@ -19,12 +19,13 @@ use tokio::sync::{RwLock, watch};
 #[cfg(any(test, feature = "test-helpers"))]
 use tokio::sync::broadcast;
 
-use super::{RoomBackend, WsState};
+use super::RoomHub;
+use super::backend::RoomBackend;
 // `FakeStore` is test-only behind `test-helpers`.
-use bakasync_domain::state::RoomState;
 #[cfg(any(test, feature = "test-helpers"))]
-use bakasync_realtime::dispatch::FakeStore;
-use bakasync_realtime::store::decode_state_message;
+use crate::dispatch::FakeStore;
+use crate::store::decode_state_message;
+use bakasync_domain::state::RoomState;
 use bakasync_store::valkey::keys;
 
 /// Latest known room state per active room, plus each room's subscriber.
@@ -64,7 +65,7 @@ impl RoomCache {
 
     /// Spawn the room's subscriber unless one runs: fake bus or live Valkey,
     /// same resync-then-listen semantics. Stops on shutdown or eviction.
-    pub fn ensure_subscriber(&self, room_id: &str, state: &WsState) {
+    pub fn ensure_subscriber(&self, room_id: &str, state: &RoomHub) {
         if self
             .subs
             .lock()
@@ -302,7 +303,7 @@ mod tests {
 
     #[tokio::test]
     async fn respawned_subscriber_does_one_resync_get() {
-        let state = WsState::new();
+        let state = RoomHub::new();
         let RoomBackend::Fake(fake) = state.backend().clone() else {
             panic!("fake backend")
         };
@@ -351,7 +352,7 @@ mod tests {
             .as_nanos();
         let room = format!("t112-live-{stamp}");
         let backend = RoomBackend::live(store.clone());
-        let state = WsState::new().with_backend(backend);
+        let state = RoomHub::new().with_backend(backend);
         let mut saved = sample(&room, 0);
         store.put_room_state(&saved).await.expect("put");
         state.room_cache().ensure_subscriber(&room, &state);

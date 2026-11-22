@@ -30,7 +30,8 @@ use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_realtime::dispatch::s2c::room_deleted_event;
 use bakasync_store::valkey::Store;
 use bakasync_store::{AuditLog, RoomRegistry};
-use bakasync_ws::{FanoutEvent, WsState};
+use bakasync_wire::fanout::FanoutEvent;
+use bakasync_ws::WsState;
 
 pub mod role;
 pub mod settings;

@@ -32,7 +32,7 @@ use bakasync_media::local::{
     relay::{PendingChunks, ProviderTable},
     viewer::{ViewerStore as _, issue_viewer_capability},
 };
-use bakasync_ws::Fanout;
+use bakasync_wire::fanout::Fanout;
 
 const ROOM: &str = "room-1";
 const MEDIA: &str = "m1";

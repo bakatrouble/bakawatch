@@ -18,7 +18,8 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 
 use bakasync_domain::state::{OwnerKind, PlaylistItem, Role, create_room_state};
-use bakasync_ws::{ClientMessage, RoomBackend, SocketState, WsState};
+use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_ws::{ClientMessage, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";

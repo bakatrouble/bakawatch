@@ -9,15 +9,14 @@
 
 use std::time::Duration;
 
-use super::{FanoutEvent, WsState};
+use super::RoomHub;
+use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
+use crate::dispatch::{control_event, s2c::presence_entries};
 use bakasync_domain::state::now_ms;
-use bakasync_realtime::dispatch::{
-    control_changed, presence_batch_event, should_emit_presence_batch,
-};
-use bakasync_realtime::dispatch::{control_event, s2c::presence_entries};
+use bakasync_wire::fanout::FanoutEvent;
 
 /// Start the ticker for `room` unless one is already running.
-pub fn ensure_started(room_id: &str, state: WsState) {
+pub fn ensure_started(room_id: &str, state: RoomHub) {
     if !state.registry().claim_ticker(room_id) {
         return;
     }
@@ -69,7 +68,7 @@ pub fn ensure_started(room_id: &str, state: WsState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RoomBackend;
+    use crate::hub::backend::RoomBackend;
     use bakasync_domain::state::{OwnerKind, create_room_state};
 
     fn sample(room: &str, revision: u64, structural: u64) -> bakasync_domain::state::RoomState {
@@ -81,8 +80,8 @@ mod tests {
 
     /// Fake backend holding `room` at revision 6 (committed, like a write),
     /// with one member joined so the ticker stays alive.
-    async fn started_state(room: &str) -> (WsState, crate::SocketId) {
-        let state = WsState::new();
+    async fn started_state(room: &str) -> (RoomHub, crate::hub::rooms::SocketId) {
+        let state = RoomHub::new();
         let RoomBackend::Fake(fake) = state.backend().clone() else {
             panic!("fake backend")
         };

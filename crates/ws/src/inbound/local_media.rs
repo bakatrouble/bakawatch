@@ -1,7 +1,9 @@
 use tokio::sync::mpsc;
 
-use super::super::{FanoutEvent, RoomBackend, WsState};
+use bakasync_wire::fanout::FanoutEvent;
+
 use super::{SocketState, send_values};
+use crate::WsState;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
@@ -16,7 +18,7 @@ use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
 use bakasync_realtime::playlist_cmd::PlaylistCtx;
 use bakasync_realtime::playlist_local;
-use bakasync_realtime::store::{RoomStateUpdateError, room_state_update};
+use bakasync_realtime::store::RoomStateUpdateError;
 
 /// Deliver a parsed chunk to its parked `local-media:read` request. Shared
 /// by the JSON and binary paths so both complete a pending read the same
@@ -152,36 +154,29 @@ pub(crate) async fn handle_local_ready(
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let mut guard = fake.lock().await;
-            if let Some(room_state) = guard.rooms.get_mut(&room)
-                && playlist_local::apply_local_ready(room_state, &media_id, &ctx)
-            {
-                state.fanout().publish(FanoutEvent::room(
-                    &room,
-                    build_snapshot_value(room_state, serve.youtube_iframe_default),
-                ));
-                guard.commit_fake_write(&room);
+    let updated = state
+        .backend()
+        .update_room(&room, |room_state| {
+            if playlist_local::apply_local_ready(room_state, &media_id, &ctx) {
+                Ok(())
+            } else {
+                Err(())
             }
+        })
+        .await;
+    match updated {
+        Ok((saved, ())) => {
+            state.fanout().publish(FanoutEvent::room(
+                &room,
+                build_snapshot_value(&saved, serve.youtube_iframe_default),
+            ));
         }
-        RoomBackend::Live(store) => match store.get_room_state(&room).await {
-            Ok(Some(mut room_state)) => {
-                if playlist_local::apply_local_ready(&mut room_state, &media_id, &ctx) {
-                    if store.put_room_state(&room_state).await.is_err() {
-                        return send_values(out_tx, &[error_event("internal", None)]).await;
-                    }
-                    state.fanout().publish(FanoutEvent::room(
-                        &room,
-                        build_snapshot_value(&room_state, serve.youtube_iframe_default),
-                    ));
-                }
-            }
-            Ok(None) => {}
-            Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-        },
-        RoomBackend::Disabled => {}
+        Err(
+            RoomStateUpdateError::Mutate(())
+            | RoomStateUpdateError::NotFound
+            | RoomStateUpdateError::Unavailable,
+        ) => {}
+        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     }
     true
 }
@@ -278,47 +273,27 @@ pub(crate) async fn handle_abr_publish(
     }
     let now = now_ms();
     let youtube_iframe_default = state.serve_config().youtube_iframe_default;
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let mut guard = fake.lock().await;
-            let Some(room_state) = guard.rooms.get_mut(&room) else {
-                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-            };
+    let parent_id = publish.parent_id.clone();
+    let updated = state
+        .backend()
+        .update_room(&room, |room_state| {
             room_state.structural_revision = room_state.structural_revision.saturating_add(1);
             room_state.updated_at = now;
-            restamp_abr_playable(room_state, &publish.parent_id);
+            restamp_abr_playable(room_state, &parent_id);
+            Ok::<(), std::convert::Infallible>(())
+        })
+        .await;
+    match updated {
+        Ok((saved, ())) => {
             state.fanout().publish(FanoutEvent::room(
                 &room,
-                build_snapshot_value(room_state, youtube_iframe_default),
+                build_snapshot_value(&saved, youtube_iframe_default),
             ));
-            guard.commit_fake_write(&room);
         }
-        RoomBackend::Live(store) => {
-            let parent_id = publish.parent_id.clone();
-            match room_state_update(store, &room, |room_state| {
-                room_state.structural_revision = room_state.structural_revision.saturating_add(1);
-                room_state.updated_at = now;
-                restamp_abr_playable(room_state, &parent_id);
-                Ok::<(), std::convert::Infallible>(())
-            })
-            .await
-            {
-                Ok((saved, ())) => {
-                    state.fanout().publish(FanoutEvent::room(
-                        &room,
-                        build_snapshot_value(&saved, youtube_iframe_default),
-                    ));
-                }
-                Err(RoomStateUpdateError::NotFound) => {
-                    return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-                }
-                Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-            }
+        Err(RoomStateUpdateError::NotFound) => {
+            return send_values(out_tx, &[error_event("room_not_found", None)]).await;
         }
-        RoomBackend::Disabled => {
-            return send_values(out_tx, &[error_event("internal", None)]).await;
-        }
+        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     }
     send_values(out_tx, &[abr_ready_event(&room, &publish.parent_id)]).await
 }

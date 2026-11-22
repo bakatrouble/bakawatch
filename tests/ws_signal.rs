@@ -19,7 +19,8 @@ use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
 use bakasync_realtime::dispatch::FakeStore;
-use bakasync_ws::{RoomBackend, WsState};
+use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_ws::WsState;
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 

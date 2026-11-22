@@ -232,7 +232,7 @@ pub(crate) async fn handle_join(
         role = ?sock.role,
         "room join"
     );
-    super::super::ticker::ensure_started(&room, state.clone());
+    bakasync_realtime::hub::ticker::ensure_started(&room, state.hub().clone());
     if let Some(control) = reply.control {
         state.fanout().publish(FanoutEvent::room(&room, control));
     }

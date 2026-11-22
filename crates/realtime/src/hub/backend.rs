@@ -2,7 +2,7 @@
 //!
 //! The transport joins through this enum so integration tests can run the
 //! real socket loop without Valkey: [`RoomBackend::Fake`] mirrors the
-//! production flow on [`FakeStore`](bakasync_realtime::dispatch::FakeStore).
+//! production flow on [`FakeStore`](crate::dispatch::FakeStore).
 //! [`RoomBackend::Disabled`] fails joins closed when the server started
 //! without a store (auth routes are unmounted in that case too).
 
@@ -14,14 +14,15 @@ use serde_json::Value;
 #[cfg(any(test, feature = "test-helpers"))]
 use tokio::sync::Mutex;
 
+use crate::config::WsConfig;
 use bakasync_domain::caller::Caller;
-use bakasync_realtime::config::WsConfig;
 // `FakeStore`/`handle_join_fake` are test-only behind
 // `test-helpers`; `store_join` is the production path.
-use bakasync_domain::state::RoomState;
-use bakasync_realtime::dispatch::store_join;
+use crate::dispatch::store_join;
 #[cfg(any(test, feature = "test-helpers"))]
-use bakasync_realtime::dispatch::{FakeStore, handle_join_fake};
+use crate::dispatch::{FakeStore, handle_join_fake};
+use crate::store::{RoomStateUpdateError, room_state_update};
+use bakasync_domain::state::RoomState;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
 
@@ -89,9 +90,7 @@ impl RoomBackend {
                 store_join::handle_join_live(store, registry, payload, account, config, now_ms)
                     .await
             }
-            Self::Disabled => vec![bakasync_realtime::dispatch::router::error_event(
-                "internal", None,
-            )],
+            Self::Disabled => vec![crate::dispatch::router::error_event("internal", None)],
         }
     }
 
@@ -137,7 +136,7 @@ impl RoomBackend {
                 }
             }
             Self::Live(store) => {
-                let _ = bakasync_realtime::store::room_state_update(store, room_id, |state| {
+                let _ = crate::store::room_state_update(store, room_id, |state| {
                     state.empty_since_ms = Some(now_ms);
                     Ok::<(), std::convert::Infallible>(())
                 })
@@ -156,6 +155,80 @@ impl Default for RoomBackend {
     fn default() -> Self {
         Self::fake()
     }
+}
+
+/// Failure of a plain room read through [`RoomBackend::load_room`].
+#[derive(Debug, thiserror::Error)]
+pub enum RoomLoadError {
+    /// No room backend is available (startup without Valkey).
+    #[error("room backend unavailable")]
+    Unavailable,
+    /// The store read failed.
+    #[error(transparent)]
+    Store(#[from] bakasync_store::room_state::RoomStoreError),
+}
+
+impl RoomBackend {
+    /// Read one room: `None` when absent. Disabled fails closed.
+    ///
+    /// # Errors
+    /// [`RoomLoadError::Unavailable`] when disabled, otherwise the store error.
+    pub async fn load_room(&self, room_id: &str) -> Result<Option<RoomState>, RoomLoadError> {
+        match self {
+            #[cfg(any(test, feature = "test-helpers"))]
+            Self::Fake(fake) => Ok(fake.lock().await.rooms.get(room_id).cloned()),
+            Self::Live(store) => Ok(store.get_room_state(room_id).await?),
+            Self::Disabled => Err(RoomLoadError::Unavailable),
+        }
+    }
+
+    /// Read-modify-write one room. `mutate` runs on a copy; `Err` leaves the
+    /// room untouched. On success the stored state (revision bumped) comes
+    /// back with the mutation's value, and subscribers see the publish.
+    ///
+    /// Live goes through the CAS loop; Fake applies the same steps under one
+    /// lock. Disabled fails closed with [`RoomStateUpdateError::Unavailable`].
+    ///
+    /// # Errors
+    /// The [`RoomStateUpdateError`] variants: not found, refused by `mutate`,
+    /// CAS conflict, store failure, or unavailable backend.
+    pub async fn update_room<T, E>(
+        &self,
+        room_id: &str,
+        mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
+    ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
+        match self {
+            #[cfg(any(test, feature = "test-helpers"))]
+            Self::Fake(fake) => fake_update_room(fake, room_id, mutate).await,
+            Self::Live(store) => room_state_update(store, room_id, mutate).await,
+            Self::Disabled => Err(RoomStateUpdateError::Unavailable),
+        }
+    }
+}
+
+/// In-memory [`RoomBackend::update_room`]: one lock covers the read, the
+/// mutation, the write, and the publish (`commit_fake_write`).
+#[cfg(any(test, feature = "test-helpers"))]
+async fn fake_update_room<T, E>(
+    fake: &Arc<Mutex<FakeStore>>,
+    room_id: &str,
+    mut mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
+) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
+    let mut guard = fake.lock().await;
+    let mut next = guard
+        .rooms
+        .get(room_id)
+        .cloned()
+        .ok_or(RoomStateUpdateError::NotFound)?;
+    let out = mutate(&mut next).map_err(RoomStateUpdateError::Mutate)?;
+    guard.rooms.insert(room_id.to_owned(), next);
+    guard.commit_fake_write(room_id);
+    let saved = guard
+        .rooms
+        .get(room_id)
+        .cloned()
+        .ok_or(RoomStateUpdateError::NotFound)?;
+    Ok((saved, out))
 }
 
 #[cfg(test)]

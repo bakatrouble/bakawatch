@@ -5,6 +5,7 @@ use crate::schema::c2s_signal::LocalMediaSignalMessage;
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::gate;
+use bakasync_realtime::hub::backend::RoomBackend;
 
 fn offer_envelope() -> Value {
     json!({

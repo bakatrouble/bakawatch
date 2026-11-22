@@ -10,6 +10,7 @@ bakasync-store.workspace = true
 bakasync-media.workspace = true
 bakasync-auth.workspace = true
 bakasync-ratelimit.workspace = true
+futures-util.workspace = true
 async-trait.workspace = true
 argon2.workspace = true
 base64.workspace = true

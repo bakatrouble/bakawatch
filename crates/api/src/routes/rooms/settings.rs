@@ -51,8 +51,9 @@ use bakasync_realtime::dispatch::s2c::admission_changed_event;
 use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::store::SaveRoomState;
 use bakasync_store::{RenameOutcome, RoomRegistry};
+use bakasync_wire::fanout::FanoutEvent;
+use bakasync_ws::WsState;
 use bakasync_ws::schema::s2c::snapshot_payload;
-use bakasync_ws::{FanoutEvent, WsState};
 
 /// Best-effort restore of the pre-request record after a refused slug move:
 /// warn, never fail the refusal itself.

@@ -12,7 +12,10 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::ClientMessage;
 use super::inbound::SocketState;
-use super::{FanoutEvent, RoomBackend, WsState, dispatch_inbound_envelope};
+use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_wire::fanout::FanoutEvent;
+
+use super::{WsState, dispatch_inbound_envelope};
 use bakasync_domain::state::{
     OwnerKind, Participant, PlaylistItem, Role, add_participant, create_room_state,
 };

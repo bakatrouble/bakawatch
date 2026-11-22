@@ -1,21 +1,16 @@
 use tokio::sync::mpsc;
 
-use super::super::{FanoutEvent, RoomBackend, WsState};
 use super::{SocketState, send_values};
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-// `PlaylistCtx` is only built in the `Fake` arm (behind `test-helpers`).
+use crate::WsState;
 use crate::schema::ClientMessage;
 use crate::schema::c2s_playlist::PlaylistCommand;
 use crate::schema::c2s_playlist_cmd::command_from_message;
 use crate::schema::c2s_playlist_ingest::PlaylistPreviewMessage;
-use crate::schema::s2c_notices::RoomErrorMessage;
 use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
 use bakasync_media::ytdlp::YtDlp;
-#[cfg(any(test, feature = "test-helpers"))]
-use bakasync_realtime::playlist_cmd::PlaylistCtx;
+use bakasync_realtime::dispatch::router::error_event;
+use bakasync_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
 use bakasync_realtime::playlist_live;
 use bakasync_realtime::playlist_preview;
 
@@ -71,123 +66,14 @@ pub(crate) async fn handle_playlist(
     // `skip` and for uncorroborated `ended` reports. Threaded
     // into both backends so Fake and Live reject identically.
     let can_mutate = can_mutate(sock.session_kind, sock.role);
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let ctx = PlaylistCtx {
-                actor_id: actor_opt,
-                now_ms: now,
-                playlist_limit: serve.room_playlist_limit,
-                action_log_limit: serve.room_action_log_limit,
-            };
-            let mut guard = fake.lock().await;
-            let Some(room_state) = guard.rooms.get_mut(&room) else {
-                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-            };
-            match playlist_live::apply_sync_op(room_state, &cmd, &ctx, can_mutate) {
-                Ok(_) => {
-                    tracing::debug!(msg_type = %msg.message_type(), room = %bakasync_domain::redact::redact("roomId", &room), revision = room_state.revision, "playlist command");
-                    state.fanout().publish(FanoutEvent::room(
-                        &room,
-                        build_snapshot_value(room_state, serve.youtube_iframe_default),
-                    ));
-                    guard.commit_fake_write(&room);
-                    true
-                }
-                Err(e) => send_values(out_tx, &[e.event()]).await,
-            }
-        }
-        RoomBackend::Live(store) => {
-            // The sync mutation fans out first so the new row (status
-            // `resolving`, URL as name) appears before metadata finishes; the
-            // resolve follow-up fans out the same id updated (ready) or
-            // errored. `publish` is a non-blocking broadcast, so viewers see
-            // the resolving row while this task still awaits the resolver.
-            let (room_state, outcome) = match playlist_live::begin_playlist_live(
-                store, serve, &cmd, &room, actor_opt, now, can_mutate,
-            )
-            .await
-            {
-                Ok(ok) => ok,
-                Err(event) => return send_values(out_tx, &[event]).await,
-            };
-            state.fanout().publish(FanoutEvent::room(
-                &room,
-                build_snapshot_value(&room_state, serve.youtube_iframe_default),
-            ));
-            let (final_events, duration_job, thumbnail_job) = match outcome {
-                playlist_live::SyncOutcome::Done => (vec![], None, None),
-                playlist_live::SyncOutcome::Resolve { item_id, .. } => {
-                    Box::pin(playlist_live::finish_playlist_resolve(
-                        store, serve, &room, actor_opt, &item_id,
-                    ))
-                    .await
-                }
-            };
-            // A finished resolve may want a duration probe and/or
-            // a server frame: both run in the background and fan
-            // out each stamped snapshot when it lands, the same way playlist
-            // mutations fan out. The probe runs first so the thumbnail's
-            // frame offset can use the probed duration; a failed probe falls
-            // back to the thumbnail job derived at resolve time.
-            if duration_job.is_some() || thumbnail_job.is_some() {
-                let fanout = state.fanout().clone();
-                let store = store.clone();
-                let serve = serve.clone();
-                let room = room.clone();
-                tokio::spawn(async move {
-                    let mut thumbnail_job = thumbnail_job;
-                    if let Some(duration_job) = duration_job {
-                        let item_id = duration_job.item_id.clone();
-                        let room_id = duration_job.room_id.clone();
-                        if let Some(saved) = bakasync_realtime::playlist_duration::run_duration_job(
-                            &store,
-                            &serve,
-                            &duration_job,
-                        )
-                        .await
-                        {
-                            fanout.publish(FanoutEvent::room(
-                                &room,
-                                build_snapshot_value(&saved, serve.youtube_iframe_default),
-                            ));
-                            thumbnail_job =
-                                bakasync_realtime::playlist_thumbnail::thumbnail_job_for(
-                                    &saved, &room_id, &item_id,
-                                );
-                        }
-                    }
-                    if let Some(job) = thumbnail_job
-                        && let Some(saved) =
-                            bakasync_realtime::playlist_thumbnail::run_thumbnail_job(
-                                &store, &serve, &job,
-                            )
-                            .await
-                    {
-                        fanout.publish(FanoutEvent::room(
-                            &room,
-                            build_snapshot_value(&saved, serve.youtube_iframe_default),
-                        ));
-                    }
-                });
-            }
-            let mut direct = Vec::new();
-            for event in final_events {
-                let is_error = serde_json::from_value::<RoomErrorMessage>(event.clone())
-                    .is_ok_and(|msg| msg.msg_type == "room:error");
-                if is_error {
-                    direct.push(event);
-                } else {
-                    state.fanout().publish(FanoutEvent::room(&room, event));
-                }
-            }
-            if direct.is_empty() {
-                true
-            } else {
-                send_values(out_tx, &direct).await
-            }
-        }
-        RoomBackend::Disabled => send_values(out_tx, &[error_event("internal", None)]).await,
+    let direct = bakasync_realtime::hub::playlist::run_playlist_command(
+        state, serve, &cmd, &room, actor_opt, now, can_mutate,
+    )
+    .await;
+    if direct.is_empty() {
+        true
+    } else {
+        send_values(out_tx, &direct).await
     }
 }
 
@@ -220,33 +106,16 @@ pub(crate) async fn handle_playlist_preview(
         Ok(valid) => valid.to_string(),
         Err(err) => return send_values(out_tx, &[err.event()]).await,
     };
-    let existing: Vec<String> = match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let guard = fake.lock().await;
-            let Some(room_state) = guard.rooms.get(&room) else {
-                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-            };
-            room_state
-                .playlist
-                .iter()
-                .map(|item| item.source_url.clone())
-                .collect()
+    let existing: Vec<String> = match state.backend().load_room(&room).await {
+        Ok(Some(room_state)) => room_state
+            .playlist
+            .iter()
+            .map(|item| item.source_url.clone())
+            .collect(),
+        Ok(None) => {
+            return send_values(out_tx, &[error_event("room_not_found", None)]).await;
         }
-        RoomBackend::Live(store) => match store.get_room_state(&room).await {
-            Ok(Some(room_state)) => room_state
-                .playlist
-                .iter()
-                .map(|item| item.source_url.clone())
-                .collect(),
-            Ok(None) => {
-                return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-            }
-            Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-        },
-        RoomBackend::Disabled => {
-            return send_values(out_tx, &[error_event("internal", None)]).await;
-        }
+        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     };
     let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
         return send_values(out_tx, &[error_event("internal", None)]).await;

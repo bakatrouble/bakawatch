@@ -39,7 +39,8 @@ use bakasync_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved,
 };
 use bakasync_store::valkey::Store;
-use bakasync_ws::{FanoutEvent, WsState};
+use bakasync_wire::fanout::FanoutEvent;
+use bakasync_ws::WsState;
 
 /// Shared handler state: the room backend, the account backend, the serve
 /// config (limits + snapshot flags), and the live socket handles for fan-out.

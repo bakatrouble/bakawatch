@@ -110,6 +110,9 @@ pub enum RoomStateUpdateError<E> {
     /// maps `E` to its existing nack and no retry happens.
     #[error("room state mutation refused the write")]
     Mutate(E),
+    /// No room backend is available (startup without Valkey): fails closed.
+    #[error("room backend unavailable")]
+    Unavailable,
 }
 
 /// Read-modify-CAS loop behind a fake-friendly seam: `load` reads the room

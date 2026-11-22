@@ -27,7 +27,9 @@ use bakasync_media::local::{
     AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
     apply_abr_to_meta, parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
 };
-use bakasync_ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
+use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_wire::fanout::Fanout;
+use bakasync_ws::{ClientMessage, SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";

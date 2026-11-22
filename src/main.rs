@@ -77,8 +77,8 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // WS room backend: live Valkey when available, fail-closed otherwise
     // (joins answer `room:error` internal until a store exists).
     let ws_state = ws_state.with_backend(match store.clone() {
-        Some(store) => bakasync_ws::RoomBackend::live(store),
-        None => bakasync_ws::RoomBackend::disabled(),
+        Some(store) => bakasync_realtime::hub::backend::RoomBackend::live(store),
+        None => bakasync_realtime::hub::backend::RoomBackend::disabled(),
     });
     // Rate-limit rejection counters (N04): shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).

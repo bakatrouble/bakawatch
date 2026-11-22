@@ -20,7 +20,7 @@ use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
     parse_chunk_payload,
 };
-use bakasync_ws::Fanout;
+use bakasync_wire::fanout::Fanout;
 use bakasync_ws::schema::LocalMediaChunkMessage;
 use base64::Engine as _;
 
@@ -106,7 +106,7 @@ async fn binary_chunk_completes_pending_read() {
     ready_rx.await.unwrap();
 
     let (request_id, parked) = pending.begin();
-    fanout.publish(bakasync_ws::FanoutEvent::broadcast(
+    fanout.publish(bakasync_wire::fanout::FanoutEvent::broadcast(
         bakasync_media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
     ));
     let got = tokio::time::timeout(Duration::from_secs(5), parked)

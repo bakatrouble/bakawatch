@@ -18,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use super::{FanoutEvent, RoomBackend, WsState, inbound::SocketState};
+use bakasync_wire::fanout::FanoutEvent;
+
+use super::{WsState, inbound::SocketState};
 use crate::schema::ServerMessage;
 use crate::schema::c2s_signal::{LocalMediaSignalMessage, SignalBody};
 use bakasync_realtime::dispatch::router::error_event;
@@ -159,22 +161,13 @@ pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) ->
 /// Unknown rooms and non-participants both report `false` (nacks as
 /// `target_not_in_room`). Never writes.
 pub async fn target_in_room(state: &WsState, room: &str, target: &str) -> bool {
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => fake
-            .lock()
-            .await
-            .rooms
-            .get(room)
-            .is_some_and(|live| live.participants.contains_key(target)),
-        RoomBackend::Live(store) => store
-            .get_room_state(room)
-            .await
-            .ok()
-            .flatten()
-            .is_some_and(|live| live.participants.contains_key(target)),
-        RoomBackend::Disabled => false,
-    }
+    state
+        .backend()
+        .load_room(room)
+        .await
+        .ok()
+        .flatten()
+        .is_some_and(|live| live.participants.contains_key(target))
 }
 
 fn reply(out_tx: &mpsc::Sender<axum::extract::ws::Message>, event: &Value) -> bool {

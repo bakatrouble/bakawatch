@@ -30,6 +30,7 @@ pub mod delete;
 pub mod delete_store;
 pub mod dispatch;
 pub mod gate;
+pub mod hub;
 pub mod identity;
 pub mod playback;
 pub mod playlist_advance;

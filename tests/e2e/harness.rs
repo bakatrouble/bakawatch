@@ -22,8 +22,9 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_backends::Backends;
 use bakasync_config::Cli;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
+use bakasync_realtime::hub::backend::RoomBackend;
 use bakasync_store::valkey::{Store, keys};
-use bakasync_ws::{RoomBackend, WsState};
+use bakasync_ws::WsState;
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;

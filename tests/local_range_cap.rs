@@ -28,7 +28,7 @@ use bakasync_media::local::{
     relay::{PendingChunks, ProviderTable},
     viewer::issue_viewer_capability,
 };
-use bakasync_ws::Fanout;
+use bakasync_wire::fanout::Fanout;
 
 const SIZE: usize = 600_000;
 

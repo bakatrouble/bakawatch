@@ -18,7 +18,8 @@ use tokio::net::TcpListener;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 use bakasync_api::routes::HealthState;
-use bakasync_ws::{FanoutEvent, HeartbeatConfig, SocketConfig, WsState};
+use bakasync_wire::fanout::FanoutEvent;
+use bakasync_ws::{HeartbeatConfig, SocketConfig, WsState};
 
 fn fast_heartbeat() -> SocketConfig {
     SocketConfig {

@@ -18,7 +18,8 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
-use bakasync_ws::{FanoutEvent, WsState};
+use bakasync_wire::fanout::FanoutEvent;
+use bakasync_ws::WsState;
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
@@ -281,7 +282,7 @@ async fn room_deleted_sends_message_and_closes() {
 /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
 #[tokio::test]
 async fn live_valkey_join_then_snapshot() {
-    use bakasync_ws::RoomBackend;
+    use bakasync_realtime::hub::backend::RoomBackend;
     use clap::Parser as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()

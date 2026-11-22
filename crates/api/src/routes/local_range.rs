@@ -22,7 +22,8 @@ use bakasync_media::local::{
     local_media_read_event_for, parse_range_header, validate_viewer_capability,
 };
 use bakasync_media::local::{MAX_AGE_SECS, relay::PendingChunks, relay::ProviderTable};
-use bakasync_ws::{Fanout, FanoutEvent, WsState};
+use bakasync_wire::fanout::{Fanout, FanoutEvent};
+use bakasync_ws::WsState;
 
 /// Timeout for one provider block read (504 on expiry).
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);

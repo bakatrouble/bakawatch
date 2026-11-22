@@ -11,8 +11,10 @@
 
 use tokio::sync::mpsc;
 
-use super::super::{FanoutEvent, RoomBackend, WsState};
+use bakasync_wire::fanout::FanoutEvent;
+
 use super::{SocketState, send_values};
+use crate::WsState;
 use crate::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
@@ -23,7 +25,7 @@ use bakasync_realtime::playback::control_event;
 use bakasync_realtime::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
-use bakasync_realtime::store::{RoomStateUpdateError, room_state_update};
+use bakasync_realtime::store::RoomStateUpdateError;
 
 /// Resolve the target room: the envelope's `roomId`, else the socket's
 /// joined room.
@@ -65,37 +67,21 @@ pub(crate) async fn handle_participant_update(
             presence_batch_event(&room, presence_entries(room_state)),
         ));
     };
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let mut guard = fake.lock().await;
-            let Some(room_state) = guard.rooms.get_mut(&room) else {
-                return nack(out_tx, "room_not_found").await;
-            };
-            if apply_participant_update(room_state, &actor, msg, now).is_err() {
-                return nack(out_tx, "invalid_payload").await;
-            }
-            broadcast(room_state);
-            guard.commit_fake_write(&room);
+    let updated = state
+        .backend()
+        .update_room(&room, |room_state| {
+            apply_participant_update(room_state, &actor, msg, now)
+                .map_err(|_| PresenceError::InvalidPayload)
+        })
+        .await;
+    match updated {
+        Ok((saved, ())) => {
+            broadcast(&saved);
             true
         }
-        RoomBackend::Live(store) => {
-            let updated = room_state_update(store, &room, |room_state| {
-                apply_participant_update(room_state, &actor, msg, now)
-                    .map_err(|_| PresenceError::InvalidPayload)
-            })
-            .await;
-            match updated {
-                Ok((saved, ())) => {
-                    broadcast(&saved);
-                    true
-                }
-                Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
-                Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
-                Err(_) => nack(out_tx, "internal").await,
-            }
-        }
-        RoomBackend::Disabled => nack(out_tx, "internal").await,
+        Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
+        Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
+        Err(_) => nack(out_tx, "internal").await,
     }
 }
 
@@ -112,39 +98,22 @@ pub(crate) async fn handle_seek_preview(
     };
     let actor = actor(sock);
     let now = now_ms();
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let mut guard = fake.lock().await;
-            let Some(room_state) = guard.rooms.get_mut(&room) else {
-                return nack(out_tx, "room_not_found").await;
-            };
-            if apply_seek_preview(room_state, &actor, msg, now).is_err() {
-                return nack(out_tx, "invalid_payload").await;
-            }
-            let event = control_event(room_state, now);
+    let updated = state
+        .backend()
+        .update_room(&room, |room_state| {
+            apply_seek_preview(room_state, &actor, msg, now)
+                .map_err(|_| PresenceError::InvalidPayload)
+        })
+        .await;
+    match updated {
+        Ok((saved, ())) => {
+            let event = control_event(&saved, now);
             state.fanout().publish(FanoutEvent::room(&room, event));
-            guard.commit_fake_write(&room);
             true
         }
-        RoomBackend::Live(store) => {
-            let updated = room_state_update(store, &room, |room_state| {
-                apply_seek_preview(room_state, &actor, msg, now)
-                    .map_err(|_| PresenceError::InvalidPayload)
-            })
-            .await;
-            match updated {
-                Ok((saved, ())) => {
-                    let event = control_event(&saved, now);
-                    state.fanout().publish(FanoutEvent::room(&room, event));
-                    true
-                }
-                Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
-                Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
-                Err(_) => nack(out_tx, "internal").await,
-            }
-        }
-        RoomBackend::Disabled => nack(out_tx, "internal").await,
+        Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
+        Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
+        Err(_) => nack(out_tx, "internal").await,
     }
 }
 
@@ -162,32 +131,17 @@ pub(crate) async fn handle_viewer_preferences(
     };
     let actor = actor(sock);
     let now = now_ms();
-    match state.backend() {
-        #[cfg(any(test, feature = "test-helpers"))]
-        RoomBackend::Fake(fake) => {
-            let mut guard = fake.lock().await;
-            let Some(room_state) = guard.rooms.get_mut(&room) else {
-                return nack(out_tx, "room_not_found").await;
-            };
-            if apply_viewer_preferences(room_state, &actor, msg, now).is_err() {
-                return nack(out_tx, "invalid_payload").await;
-            }
-            guard.commit_fake_write(&room);
-            true
-        }
-        RoomBackend::Live(store) => {
-            let updated = room_state_update(store, &room, |room_state| {
-                apply_viewer_preferences(room_state, &actor, msg, now)
-                    .map_err(|_| PresenceError::InvalidPayload)
-            })
-            .await;
-            match updated {
-                Ok(_) => true,
-                Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
-                Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
-                Err(_) => nack(out_tx, "internal").await,
-            }
-        }
-        RoomBackend::Disabled => nack(out_tx, "internal").await,
+    let updated = state
+        .backend()
+        .update_room(&room, |room_state| {
+            apply_viewer_preferences(room_state, &actor, msg, now)
+                .map_err(|_| PresenceError::InvalidPayload)
+        })
+        .await;
+    match updated {
+        Ok(_) => true,
+        Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
+        Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
+        Err(_) => nack(out_tx, "internal").await,
     }
 }
