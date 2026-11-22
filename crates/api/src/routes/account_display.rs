@@ -13,8 +13,7 @@ use tower_sessions::Session;
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::routes::http_problem::problem_response;
 use crate::schema::account_display::DisplayNameBody;
-use bakasync_auth::accounts::{AccountDisplayNameError, validate_account_display_name};
-use bakasync_auth::caller;
+use bakasync_auth::account::DisplayNameError;
 use bakasync_domain::accounts::AccountRepo;
 
 fn invalid(code: &str, message: &str) -> Response {
@@ -42,40 +41,29 @@ where
     A: AccountRepo + Clone + Send + Sync + 'static,
     T: Clone + Send + Sync + 'static,
 {
-    let account = match caller::session_account(&state.backend, &session).await {
-        Err(_) => return internal_error_response(),
-        Ok(None) => return unauthenticated_response(),
-        Ok(Some(row)) => row,
-    };
-    let stored = match validate_account_display_name(body.display_name.as_deref()) {
-        Ok(stored) => stored,
-        Err(AccountDisplayNameError::TooLong) => {
-            return invalid(
-                "invalid_display_name",
-                "display name must be at most 64 characters",
-            );
-        }
-        Err(AccountDisplayNameError::InvalidCharacters) => {
-            return invalid(
-                "invalid_display_name",
-                "display name must not contain control characters",
-            );
-        }
-    };
-    if state
-        .backend
-        .set_display_name(&account.uid, stored.as_deref())
-        .await
-        .is_err()
-    {
-        return internal_error_response();
-    }
-    tracing::info!(outcome = "changed", user = %bakasync_domain::redact::redact("userId", &account.uid), "display name change");
-    (
-        StatusCode::OK,
-        Json(DisplayNameBody {
-            display_name: stored,
-        }),
+    let result = bakasync_auth::account::set_display_name(
+        &state.backend,
+        &session,
+        body.display_name.as_deref(),
     )
-        .into_response()
+    .await;
+    match result {
+        Ok(stored) => (
+            StatusCode::OK,
+            Json(DisplayNameBody {
+                display_name: stored,
+            }),
+        )
+            .into_response(),
+        Err(DisplayNameError::Unauthenticated) => unauthenticated_response(),
+        Err(DisplayNameError::TooLong) => invalid(
+            "invalid_display_name",
+            "display name must be at most 64 characters",
+        ),
+        Err(DisplayNameError::InvalidCharacters) => invalid(
+            "invalid_display_name",
+            "display name must not contain control characters",
+        ),
+        Err(DisplayNameError::Internal) => internal_error_response(),
+    }
 }

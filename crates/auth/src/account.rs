@@ -8,6 +8,7 @@ use bakasync_domain::accounts::{AccountRepo, PasswordStore};
 use bakasync_domain::redact::redact;
 use bakasync_store::RoomRegistry;
 
+use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
 use crate::caller::session_account;
 use crate::local::effective_password_min;
 use crate::local_async::{hash_account_password_async, verify_account_password_async};
@@ -191,4 +192,43 @@ where
     let _ = session.delete().await;
     tracing::info!(outcome = "deleted", user = %redact("userId", &account.uid), "account delete");
     Ok(())
+}
+
+/// Why a display-name change was refused or failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DisplayNameError {
+    /// No logged-in account.
+    Unauthenticated,
+    /// Longer than the limit.
+    TooLong,
+    /// Contains control characters.
+    InvalidCharacters,
+    /// A store or session failure.
+    Internal,
+}
+
+/// Set the signed-in account's display name (`None` or blank clears it).
+///
+/// # Errors
+/// [`DisplayNameError`] for the refusal or failure the api maps to a status.
+pub async fn set_display_name<A: AccountRepo>(
+    backend: &A,
+    session: &Session,
+    display_name: Option<&str>,
+) -> Result<Option<String>, DisplayNameError> {
+    let account = match session_account(backend, session).await {
+        Err(_) => return Err(DisplayNameError::Internal),
+        Ok(None) => return Err(DisplayNameError::Unauthenticated),
+        Ok(Some(row)) => row,
+    };
+    let stored = validate_account_display_name(display_name).map_err(|error| match error {
+        AccountDisplayNameError::TooLong => DisplayNameError::TooLong,
+        AccountDisplayNameError::InvalidCharacters => DisplayNameError::InvalidCharacters,
+    })?;
+    backend
+        .set_display_name(&account.uid, stored.as_deref())
+        .await
+        .map_err(|_| DisplayNameError::Internal)?;
+    tracing::info!(outcome = "changed", user = %redact("userId", &account.uid), "display name change");
+    Ok(stored)
 }
