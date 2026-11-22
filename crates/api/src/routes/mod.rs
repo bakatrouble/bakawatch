@@ -5,7 +5,6 @@ pub mod account_display;
 pub mod account_routes;
 pub mod admin;
 pub mod admin_rooms;
-pub mod admin_store;
 pub mod auth;
 pub mod health;
 pub mod http_problem;

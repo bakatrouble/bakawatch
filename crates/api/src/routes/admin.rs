@@ -24,17 +24,15 @@ use axum::{
 };
 use tower_sessions::{Session, SessionStore};
 
-use super::admin_store::{audit_entry, revoke_all_sessions};
 use crate::routes::http_problem::problem_response;
 use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser};
-use bakasync_auth::caller;
+use bakasync_auth::admin::{
+    AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
+};
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::StoredAccount;
 use bakasync_store::AuditLog;
 use bakasync_store::admin::AdminBackend;
 
-/// Shared handler state: the account backend plus the live session records.
-/// `T` deletes the revoked records.
 #[derive(Debug, Clone)]
 pub struct AdminState<A, T> {
     /// Account rows, the session index, and the audit list.
@@ -62,6 +60,19 @@ pub(crate) fn internal_error() -> Response {
     )
 }
 
+/// The HTTP response for a refused admin access.
+pub(crate) fn access_response(error: AccessError) -> Response {
+    match error {
+        AccessError::Unauthenticated => err(
+            StatusCode::UNAUTHORIZED,
+            "unauthenticated",
+            "authentication required",
+        ),
+        AccessError::Forbidden => err(StatusCode::FORBIDDEN, "forbidden", "admin role required"),
+        AccessError::Internal => internal_error(),
+    }
+}
+
 /// The acting admin's uid, or the `401`/`403` response. A disabled account
 /// (or a missing row) resolves to anonymous, hence `401` like an absent
 /// session; a live non-admin account gets `403`.
@@ -69,41 +80,37 @@ pub(crate) async fn require_admin<A: AdminBackend + AccountRepo>(
     backend: &A,
     session: &Session,
 ) -> Result<String, Box<Response>> {
-    let account = caller::session_account(backend, session)
+    admin_actor(backend, session)
         .await
-        .map_err(|_| Box::new(internal_error()))?;
-    match account {
-        None => Err(Box::new(err(
-            StatusCode::UNAUTHORIZED,
-            "unauthenticated",
-            "authentication required",
-        ))),
-        Some(row) if row.site_role == "admin" => Ok(row.uid),
-        Some(_) => Err(Box::new(err(
-            StatusCode::FORBIDDEN,
-            "forbidden",
-            "admin role required",
-        ))),
+        .map_err(|error| Box::new(access_response(error)))
+}
+
+fn user_row(view: UserView) -> AdminUserRow {
+    AdminUserRow {
+        id: view.id,
+        username: view.username,
+        site_role: view.site_role,
+        disabled: view.disabled,
+        login_methods: view.login_methods,
+        created_at: view.created_at,
     }
 }
 
-/// The list row for one account: login methods come from the identities SET.
-async fn user_row<A: AdminBackend>(
-    backend: &A,
-    account: &StoredAccount,
-) -> Result<AdminUserRow, Box<Response>> {
-    let identities = backend
-        .load_identities(&account.uid)
-        .await
-        .map_err(|_| Box::new(internal_error()))?;
-    Ok(AdminUserRow {
-        id: account.uid.clone(),
-        username: account.username.clone(),
-        site_role: account.site_role.clone(),
-        disabled: account.disabled,
-        login_methods: caller::login_methods(account, &identities),
-        created_at: account.created_at.clone(),
-    })
+fn update_error_response(error: UpdateError) -> Response {
+    match error {
+        UpdateError::InvalidSiteRole => err(
+            StatusCode::BAD_REQUEST,
+            "invalid_site_role",
+            "site role must be \"user\" or \"admin\"",
+        ),
+        UpdateError::NotFound => err(StatusCode::NOT_FOUND, "user_not_found", "no such account"),
+        UpdateError::SelfAction => err(
+            StatusCode::BAD_REQUEST,
+            "self_action_forbidden",
+            "an admin cannot disable or demote themselves",
+        ),
+        UpdateError::Internal => internal_error(),
+    }
 }
 
 /// List users (admin only).
@@ -130,22 +137,15 @@ where
     if let Err(response) = require_admin(&state.backend, &session).await {
         return *response;
     }
-    let Ok(rows) = state.backend.list_accounts().await else {
-        return internal_error();
-    };
-    #[allow(clippy::cast_possible_truncation)]
-    // clamped to ADMIN_LIST_MAX_LIMIT (200) above; fits usize.
-    let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT) as usize;
-    let offset = usize::try_from(query.offset).map_or(rows.len(), |offset| offset.min(rows.len()));
-    let end = offset.saturating_add(limit).min(rows.len());
-    let mut out = Vec::with_capacity(end.saturating_sub(offset));
-    for account in &rows[offset..end] {
-        match user_row(&state.backend, account).await {
-            Ok(row) => out.push(row),
-            Err(response) => return *response,
-        }
+    let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
+    match bakasync_auth::admin::list_users(&state.backend, limit, query.offset).await {
+        Ok(views) => (
+            StatusCode::OK,
+            Json(views.into_iter().map(user_row).collect::<Vec<_>>()),
+        )
+            .into_response(),
+        Err(_) => internal_error(),
     }
-    (StatusCode::OK, Json(out)).into_response()
 }
 
 /// Set a user's site role and/or disabled flag.
@@ -178,98 +178,14 @@ where
         Ok(uid) => uid,
         Err(response) => return *response,
     };
-    if let Some(role) = body.site_role.as_deref()
-        && role != "user"
-        && role != "admin"
-    {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "invalid_site_role",
-            "site role must be \"user\" or \"admin\"",
-        );
-    }
-    let target = match state.backend.load_account(&uid).await {
-        Err(_) => return internal_error(),
-        Ok(Some(row)) => row,
-        Ok(None) => {
-            return err(StatusCode::NOT_FOUND, "user_not_found", "no such account");
-        }
+    let change = UserChange {
+        site_role: body.site_role,
+        disabled: body.disabled,
     };
-    if target.uid == actor
-        && (body.site_role.as_deref() == Some("user") || body.disabled == Some(true))
-    {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "self_action_forbidden",
-            "an admin cannot disable or demote themselves",
-        );
+    match update_user(&state.backend, &state.sessions, &actor, &uid, &change).await {
+        Ok(view) => (StatusCode::OK, Json(user_row(view))).into_response(),
+        Err(error) => update_error_response(error),
     }
-    if let Some(role) = body.site_role.as_deref()
-        && role != target.site_role
-    {
-        if state
-            .backend
-            .set_site_role(&target.uid, role)
-            .await
-            .is_err()
-        {
-            return internal_error();
-        }
-        if AuditLog::append_audit(
-            &state.backend,
-            &audit_entry(&actor, "admin.set_role", &target.uid),
-        )
-        .await
-        .is_err()
-        {
-            return internal_error();
-        }
-        tracing::info!(action = "admin.set_role", actor = %bakasync_domain::redact::redact("userId", &actor), target = %bakasync_domain::redact::redact("userId", &target.uid), "admin action");
-    }
-    if let Some(disabled) = body.disabled
-        && disabled != target.disabled
-    {
-        if AdminBackend::set_disabled(&state.backend, &target.uid, disabled)
-            .await
-            .is_err()
-        {
-            return internal_error();
-        }
-        if AuditLog::append_audit(
-            &state.backend,
-            &audit_entry(
-                &actor,
-                if disabled {
-                    "admin.disable"
-                } else {
-                    "admin.enable"
-                },
-                &target.uid,
-            ),
-        )
-        .await
-        .is_err()
-        {
-            return internal_error();
-        }
-        if disabled
-            && let Err(response) =
-                revoke_all_sessions(&state.backend, &state.sessions, &target.uid).await
-        {
-            return *response;
-        }
-        tracing::info!(action = if disabled { "admin.disable" } else { "admin.enable" }, actor = %bakasync_domain::redact::redact("userId", &actor), target = %bakasync_domain::redact::redact("userId", &target.uid), "admin action");
-    }
-    let updated = match state.backend.load_account(&target.uid).await {
-        Err(_) => return internal_error(),
-        Ok(Some(row)) => row,
-        Ok(None) => target,
-    };
-    let row = match user_row(&state.backend, &updated).await {
-        Ok(row) => row,
-        Err(response) => return *response,
-    };
-    (StatusCode::OK, Json(row)).into_response()
 }
 
 /// Routes for the two admin endpoints. The caller wraps the merged app in

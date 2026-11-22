@@ -21,6 +21,7 @@
 )]
 
 pub mod accounts;
+pub mod admin;
 pub mod caller;
 pub mod local;
 pub mod oidc;
