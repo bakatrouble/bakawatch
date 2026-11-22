@@ -1,4 +1,4 @@
-//! Session → `Caller` mapping tests over the in-process [`KevyStore`],
+//! Session → `Caller` mapping tests over the in-process [`SqlStore`],
 //! against the real store instead of a second fake.
 
 #![allow(
@@ -11,9 +11,6 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
 use bakasync_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
@@ -23,8 +20,10 @@ use bakasync_domain::accounts::{
 };
 use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
-async fn stored(store: &KevyStore, username: &str, hash: &str) -> StoredAccount {
+async fn stored(store: &SqlStore, username: &str, hash: &str) -> StoredAccount {
     let outcome = register_account(store, username, hash).await.unwrap();
     let uid = match outcome {
         RegisterOutcome::Created { uid } => uid,
@@ -35,7 +34,8 @@ async fn stored(store: &KevyStore, username: &str, hash: &str) -> StoredAccount 
 
 #[tokio::test]
 async fn no_session_uid_means_anonymous() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let session = test_session(MemoryStore::default());
     assert_eq!(session_account(&store, &session).await.unwrap(), None);
     assert_eq!(session_caller(&store, &session).await.unwrap(), None);
@@ -43,7 +43,8 @@ async fn no_session_uid_means_anonymous() {
 
 #[tokio::test]
 async fn account_maps_to_caller_with_user_role() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let row = stored(&store, "Alice", "hash").await;
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
@@ -61,7 +62,8 @@ async fn account_maps_to_caller_with_user_role() {
 
 #[tokio::test]
 async fn admin_role_carried_through() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let row = stored(&store, "Root", "hash").await;
     AdminBackend::set_site_role(&store, &row.uid, "admin")
         .await
@@ -83,7 +85,8 @@ async fn admin_role_carried_through() {
 
 #[tokio::test]
 async fn disabled_account_resolves_to_anonymous() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let row = stored(&store, "Dave", "hash").await;
     AdminBackend::set_disabled(&store, &row.uid, true)
         .await
@@ -97,14 +100,15 @@ async fn disabled_account_resolves_to_anonymous() {
 
 #[tokio::test]
 async fn unknown_uid_resolves_to_anonymous() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let session = test_session(MemoryStore::default());
     login_session(&session, "no-such-uid").await.unwrap();
     assert_eq!(session_caller(&store, &session).await.unwrap(), None);
 }
 
-#[test]
-fn login_methods_cover_local_and_oidc() {
+#[tokio::test]
+async fn login_methods_cover_local_and_oidc() {
     let mut local_only = StoredAccount {
         uid: "u1".to_owned(),
         username: "Alice".to_owned(),

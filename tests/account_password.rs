@@ -1,7 +1,7 @@
 //! Account password add/change end-to-end (A05):
 //! `POST /api/account/password`.
 //!
-//! HTTP tests run against [`KevyStore`] plus a real
+//! HTTP tests run against [`SqlStore`] plus a real
 //! `SessionManagerLayer` over [`MemoryStore`]. Sessions are created
 //! directly (register + [`login_session`] + save) and passed as cookies,
 //! so the OIDC-only case (no password to log in with) is covered too. The
@@ -25,8 +25,6 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-mod support;
-
 use bakasync_api::routes::account_routes::{PasswordState, router};
 use bakasync_api::routes::auth::AuthConfig;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
@@ -35,7 +33,8 @@ use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_store::admin::AdminBackend;
-use support::kevy_store::KevyStore;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 const OLD_PASSWORD: &str = "old-password-xyz";
 const NEW_PASSWORD: &str = "brand-new-password-1";
@@ -47,7 +46,7 @@ fn config() -> AuthConfig {
     }
 }
 
-fn test_app(backend: KevyStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
+fn test_app(backend: SqlStore, sessions: &MemoryStore, config: AuthConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -92,7 +91,7 @@ async fn post(
 /// Register `username` with `password_hash` (empty for OIDC-only) and
 /// return a saved, tracked session cookie plus the uid.
 async fn logged_in_cookie(
-    backend: &KevyStore,
+    backend: &SqlStore,
     sessions: &MemoryStore,
     username: &str,
     password_hash: &str,
@@ -113,7 +112,7 @@ async fn logged_in_cookie(
 
 /// A saved, tracked session cookie for an existing uid.
 async fn logged_in_cookie_for_uid(
-    backend: &KevyStore,
+    backend: &SqlStore,
     sessions: &MemoryStore,
     uid: &str,
 ) -> (String, String) {
@@ -129,7 +128,8 @@ async fn logged_in_cookie_for_uid(
 
 #[tokio::test]
 async fn no_session_gives_401() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (status, body) = post(
         test_app(backend, &sessions, config()),
@@ -143,7 +143,8 @@ async fn no_session_gives_401() {
 
 #[tokio::test]
 async fn disabled_account_gives_401() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Dave", "").await;
     AdminBackend::set_disabled(&backend, &uid, true)
@@ -161,7 +162,8 @@ async fn disabled_account_gives_401() {
 
 #[tokio::test]
 async fn oidc_only_user_adds_password_without_current() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Oidc", "").await;
     let (status, body) = post(
@@ -179,7 +181,8 @@ async fn oidc_only_user_adds_password_without_current() {
 
 #[tokio::test]
 async fn local_user_without_current_gets_400() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Carol", &old_hash).await;
@@ -200,7 +203,8 @@ async fn local_user_without_current_gets_400() {
 
 #[tokio::test]
 async fn wrong_current_gets_403() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, uid) = logged_in_cookie(&backend, &sessions, "Erin", &old_hash).await;
@@ -219,7 +223,8 @@ async fn wrong_current_gets_403() {
 
 #[tokio::test]
 async fn short_new_password_gets_400() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, _) = logged_in_cookie(&backend, &sessions, "Frank", &old_hash).await;
@@ -235,7 +240,8 @@ async fn short_new_password_gets_400() {
 
 #[tokio::test]
 async fn configured_minimum_below_floor_still_enforces_8() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let (cookie, _) = logged_in_cookie(&backend, &sessions, "Gail", &old_hash).await;
@@ -258,7 +264,8 @@ async fn configured_minimum_below_floor_still_enforces_8() {
 async fn success_revokes_other_sessions_and_keeps_current() {
     use tower_sessions::session::Id;
 
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let uid = match register_account(&backend, "Heidi", &old_hash)
@@ -329,7 +336,6 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 /// Revocation against live Valkey + SQL, including the `user:{uid}:sessions`
 /// index writes in `ValkeySessionStore::save`. Ignored by default; run with
 /// `VALKEY_TEST_URL=redis://127.0.0.1:<free port> cargo test -- --ignored`.
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
     use bakasync_api::session::{layer::session_layer, store::ValkeySessionStore};

@@ -5,27 +5,31 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use crate::support::kevy_store::KevyStore;
-
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_realtime::identity::hash_secret;
 use bakasync_store::valkey::keys;
 
 use super::helpers::*;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
     add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
-    put_room(&rooms, &state);
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "anon-1",
-        &hash_secret("anon-secret").unwrap(),
-    );
+    put_room(&valkey.kv, &state).await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "anon-1",
+            &hash_secret("anon-secret").unwrap(),
+        )
+        .await;
     let pair = json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"} });
 
     let mut body = json!({ "joinPassword": "anon-pw", "displayName": "Anon Lounge" });
@@ -41,7 +45,7 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(response["displayName"], "Anon Lounge");
-    let stored = read_room(&rooms, "room-1");
+    let stored = read_room(&valkey.kv, "room-1").await;
     assert!(stored.room_security.join_password_enabled);
     assert_eq!(stored.display_name.as_deref(), Some("Anon Lounge"));
 
@@ -59,8 +63,8 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(response["error"], "unauthorized");
-    assert!(rooms.has_key(&keys::room_state("room-1")));
-    assert!(!rooms.has_key(&keys::room_state("anon-slug")));
+    assert!(valkey.kv.has_key(&keys::room_state("room-1")).await);
+    assert!(!valkey.kv.has_key(&keys::room_state("anon-slug")).await);
 }
 
 /// The anonymous owner's public id with the wrong secret must not
@@ -68,17 +72,22 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
 #[tokio::test]
 async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
     add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
-    put_room(&rooms, &state);
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "anon-1",
-        &hash_secret("anon-secret").unwrap(),
-    );
-    let before = read_room(&rooms, "room-1");
+    put_room(&valkey.kv, &state).await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "anon-1",
+            &hash_secret("anon-secret").unwrap(),
+        )
+        .await;
+    let before = read_room(&valkey.kv, "room-1").await;
 
     for body in [
         json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "joinPassword": "nope" }),
@@ -95,7 +104,11 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
         assert_eq!(status, StatusCode::FORBIDDEN, "wrong secret refused {body}");
         assert_eq!(response["error"], "unauthorized");
     }
-    assert_eq!(read_room(&rooms, "room-1"), before, "nothing persists");
+    assert_eq!(
+        read_room(&valkey.kv, "room-1").await,
+        before,
+        "nothing persists"
+    );
 }
 
 /// The anonymous moderator's public id with the wrong secret must
@@ -103,22 +116,30 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
 #[tokio::test]
 async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
     add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
     add_participant(&mut state, "mod-1", Participant::new(Role::Moderator, 1), 1);
-    put_room(&rooms, &state);
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "anon-1",
-        &hash_secret("anon-secret").unwrap(),
-    );
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "mod-1",
-        &hash_secret("mod-secret").unwrap(),
-    );
+    put_room(&valkey.kv, &state).await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "anon-1",
+            &hash_secret("anon-secret").unwrap(),
+        )
+        .await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "mod-1",
+            &hash_secret("mod-secret").unwrap(),
+        )
+        .await;
 
     let (status, response) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
@@ -129,7 +150,7 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(response["error"], "unauthorized");
-    assert_eq!(read_room(&rooms, "room-1").display_name, None);
+    assert_eq!(read_room(&valkey.kv, "room-1").await.display_name, None);
 }
 
 /// The verified pairs still succeed on the fields each role may
@@ -137,22 +158,30 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
 #[tokio::test]
 async fn anonymous_correct_pairs_still_succeed() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
     add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
     add_participant(&mut state, "mod-1", Participant::new(Role::Moderator, 1), 1);
-    put_room(&rooms, &state);
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "anon-1",
-        &hash_secret("anon-secret").unwrap(),
-    );
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "mod-1",
-        &hash_secret("mod-secret").unwrap(),
-    );
+    put_room(&valkey.kv, &state).await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "anon-1",
+            &hash_secret("anon-secret").unwrap(),
+        )
+        .await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "mod-1",
+            &hash_secret("mod-secret").unwrap(),
+        )
+        .await;
 
     let (status, _) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
@@ -163,7 +192,8 @@ async fn anonymous_correct_pairs_still_succeed() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        read_room(&rooms, "room-1")
+        read_room(&valkey.kv, "room-1")
+            .await
             .room_security
             .join_password_enabled
     );

@@ -23,34 +23,37 @@ use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::Kv;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys;
 use bakasync_ws::WsState;
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
 /// Seed one room like the admission path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
-    store.set(
+async fn put_room(kv: &Kv, state: &bakasync_domain::state::RoomState) {
+    kv.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
-    );
-    store.sadd(keys::room_index(), &state.room_id);
+    )
+    .await;
+    kv.sadd(keys::room_index(), &state.room_id).await;
     if state.owner_kind == OwnerKind::User {
-        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
+            .await;
     }
 }
 
-fn read_room(store: &KevyStore, room_id: &str) -> bakasync_domain::state::RoomState {
-    let json = store
+async fn read_room(kv: &Kv, room_id: &str) -> bakasync_domain::state::RoomState {
+    let json = kv
         .get(&keys::room_state(room_id))
+        .await
         .unwrap_or_else(|| panic!("room {room_id} stored"));
     serde_json::from_str(&json).expect("state parses")
 }
 
-fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::Router {
+fn app(rooms: Store, accounts: SqlStore, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -61,11 +64,7 @@ fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::R
         .layer(layer)
 }
 
-async fn register(
-    sessions: &MemoryStore,
-    accounts: &KevyStore,
-    username: &str,
-) -> (String, String) {
+async fn register(sessions: &MemoryStore, accounts: &SqlStore, username: &str) -> (String, String) {
     let uid = match register_account(accounts, username, "hash").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -117,10 +116,12 @@ fn owner_room(owner_uid: &str) -> bakasync_domain::state::RoomState {
 #[tokio::test]
 async fn slug_rename_moves_the_room_with_the_other_settings() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room(&uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room(&uid)).await;
 
     let (status, body) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
@@ -132,18 +133,19 @@ async fn slug_rename_moves_the_room_with_the_other_settings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["roomId"], "new-slug");
     assert_eq!(body["displayName"], "Lounge");
-    assert!(!rooms.has_key(&keys::room_state("room-1")));
-    let moved = read_room(&rooms, "new-slug");
+    assert!(!valkey.kv.has_key(&keys::room_state("room-1")).await);
+    let moved = read_room(&valkey.kv, "new-slug").await;
     assert_eq!(moved.room_id, "new-slug");
     assert!(moved.permanent);
     assert_eq!(moved.display_name.as_deref(), Some("Lounge"));
 
     // A taken slug refuses with 409 and restores the record.
-    let rooms2 = KevyStore::default();
-    put_room(&rooms2, &owner_room(&uid));
+
+    let rooms2 = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room(&uid)).await;
     let mut taken = create_room_state("taken", &uid, OwnerKind::User, 1);
     add_participant(&mut taken, &uid, Participant::new(Role::Owner, 1), 1);
-    put_room(&rooms2, &taken);
+    put_room(&valkey.kv, &taken).await;
     let (status, body) = patch(
         app(rooms2.clone(), accounts.clone(), &sessions),
         "room-1",
@@ -153,25 +155,27 @@ async fn slug_rename_moves_the_room_with_the_other_settings() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["error"], "slug_taken");
-    let stored = read_room(&rooms2, "room-1");
+    let stored = read_room(&valkey.kv, "room-1").await;
     assert_eq!(
         stored.display_name, None,
         "refused move restores the record"
     );
-    assert!(rooms2.has_key(&keys::room_state("taken")));
+    assert!(valkey.kv.has_key(&keys::room_state("taken")).await);
 }
 
 #[tokio::test]
 async fn site_admin_pins_iframe_in_any_room() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner_cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (admin_cookie, admin_uid) = register(&sessions, &accounts, "Admin").await;
     AdminBackend::set_site_role(&accounts, &admin_uid, "admin")
         .await
         .expect("promote");
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room(&owner_uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room(&owner_uid)).await;
 
     let (status, body) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
@@ -182,7 +186,10 @@ async fn site_admin_pins_iframe_in_any_room() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["youtubeIframeOverride"], false);
-    assert_eq!(read_room(&rooms, "room-1").youtube_iframe, Some(false));
+    assert_eq!(
+        read_room(&valkey.kv, "room-1").await.youtube_iframe,
+        Some(false)
+    );
 
     // The grant covers only the iframe: the admin is a guest in this room.
     let (status, body) = patch(
@@ -200,11 +207,12 @@ async fn site_admin_pins_iframe_in_any_room() {
 #[tokio::test]
 async fn unknown_room_is_404_and_malformed_body_is_400() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, _) = register(&sessions, &accounts, "Owner").await;
 
     let (status, body) = patch(
-        app(KevyStore::default(), accounts.clone(), &sessions),
+        app(valkey.store.clone(), accounts.clone(), &sessions),
         "missing",
         json!({ "displayName": "Ghost" }),
         Some(&cookie),
@@ -214,7 +222,7 @@ async fn unknown_room_is_404_and_malformed_body_is_400() {
     assert_eq!(body["error"], "room_not_found");
 
     let (status, _) = patch(
-        app(KevyStore::default(), accounts, &sessions),
+        app(valkey.store.clone(), accounts, &sessions),
         "missing",
         json!([1, 2]),
         Some(&cookie),
@@ -226,10 +234,12 @@ async fn unknown_room_is_404_and_malformed_body_is_400() {
 #[tokio::test]
 async fn success_fans_out_snapshot_and_admission() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room(&uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room(&uid)).await;
     let ws = WsState::new();
     let mut rx = ws.subscribe();
     let layer = SessionManagerLayer::new(sessions.clone())

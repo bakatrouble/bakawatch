@@ -18,18 +18,12 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-#[allow(dead_code)]
-#[allow(clippy::duplicate_mod)]
-#[path = "../support/kevy_store.rs"]
-mod kevy_store;
-
 use bakasync_api::routes::auth::{AuthConfig, AuthState, router as local_router};
 use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::OidcConfig;
-pub use kevy_store::KevyStore;
-
-use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
+pub use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
+pub use bakasync_store::sql::SqlStore;
 
 pub const PASSWORD: &str = "correct-horse-123";
 
@@ -50,7 +44,7 @@ fn auth_config() -> AuthConfig {
     }
 }
 
-pub fn test_app(store: KevyStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
+pub fn test_app(store: SqlStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)

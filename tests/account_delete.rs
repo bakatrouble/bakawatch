@@ -18,8 +18,6 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie::SameSite};
 
-mod support;
-
 use bakasync_api::routes::account_routes::{PasswordState, router};
 use bakasync_api::routes::auth::AuthConfig;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
@@ -28,8 +26,9 @@ use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_domain::state::OwnerKind;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 use bakasync_store::{RoomRegistration, RoomRegistry};
-use support::kevy_store::KevyStore;
 
 fn config() -> AuthConfig {
     AuthConfig {
@@ -38,7 +37,7 @@ fn config() -> AuthConfig {
     }
 }
 
-fn test_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
+fn test_app(backend: SqlStore, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -82,7 +81,7 @@ async fn delete(
 }
 
 async fn local_user(
-    backend: &KevyStore,
+    backend: &SqlStore,
     sessions: &MemoryStore,
     username: &str,
     password: &str,
@@ -101,11 +100,7 @@ async fn local_user(
     )
 }
 
-async fn oidc_user(
-    backend: &KevyStore,
-    sessions: &MemoryStore,
-    username: &str,
-) -> (String, String) {
+async fn oidc_user(backend: &SqlStore, sessions: &MemoryStore, username: &str) -> (String, String) {
     let uid = match register_account(backend, username, "").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -130,7 +125,8 @@ fn sid_of(cookie: &str) -> tower_sessions::session::Id {
 
 #[tokio::test]
 async fn unauthenticated_is_refused() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (status, body) = delete(
         test_app(backend, &sessions),
@@ -144,7 +140,8 @@ async fn unauthenticated_is_refused() {
 
 #[tokio::test]
 async fn owned_room_blocks_deletion_and_removes_nothing() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = local_user(&backend, &sessions, "Owner", "correct-horse-1").await;
     backend
@@ -176,7 +173,8 @@ async fn owned_room_blocks_deletion_and_removes_nothing() {
 
 #[tokio::test]
 async fn wrong_password_is_refused_and_deletes_nothing() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = local_user(&backend, &sessions, "Local", "correct-horse-2").await;
     let hash_before = backend.password_hash(&uid).await.unwrap().unwrap();
@@ -195,7 +193,8 @@ async fn wrong_password_is_refused_and_deletes_nothing() {
 
 #[tokio::test]
 async fn wrong_typed_name_is_refused_for_oidc_only() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = oidc_user(&backend, &sessions, "OidcUser").await;
     for bad in [json!({}), json!({ "typedUsername": "someone-else" })] {
@@ -216,7 +215,8 @@ async fn wrong_typed_name_is_refused_for_oidc_only() {
 async fn web_and_server_check_the_typed_name() {
     // The server compares case-insensitively after trimming, like the web
     // confirmation dialog does before enabling Delete.
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = oidc_user(&backend, &sessions, "CaseUser").await;
     let (status, _) = delete(
@@ -231,7 +231,8 @@ async fn web_and_server_check_the_typed_name() {
 
 #[tokio::test]
 async fn success_removes_account_and_sessions() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = local_user(&backend, &sessions, "Gone", "correct-horse-3").await;
     // A second live session proves revocation covers every session.
@@ -268,7 +269,8 @@ async fn success_removes_account_and_sessions() {
 
 #[tokio::test]
 async fn deleted_user_cannot_log_in_again() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, _) = local_user(&backend, &sessions, "Temp", "correct-horse-4").await;
     let (status, _) = delete(

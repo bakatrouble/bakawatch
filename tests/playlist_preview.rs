@@ -1,5 +1,5 @@
 //! Playlist preview tests (T23): fake extractor output, fake DNS, the
-//! in-process kevy store, no network.
+//! live Valkey store, no network.
 //!
 //! Covers truncation at the cap, duplicates against the room playlist and
 //! within the preview, unavailable entries, caller binding, the 900 s TTL,
@@ -17,8 +17,6 @@
 
 use std::net::IpAddr;
 
-mod support;
-
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::YtDlpError;
@@ -27,7 +25,7 @@ use bakasync_realtime::playlist_preview::{
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,
 };
-use support::kevy_store::KevyStore;
+use bakasync_store::test_helpers::live_valkey;
 
 struct FakeDns;
 
@@ -49,8 +47,8 @@ fn entry(url: &str, title: &str) -> RawEntry {
     }
 }
 
-#[test]
-fn truncation_caps_entries_and_sets_truncated() {
+#[tokio::test]
+async fn truncation_caps_entries_and_sets_truncated() {
     let raw: Vec<RawEntry> = (0..70)
         .map(|i| entry(&format!("https://videos.test/v{i}"), &format!("Video {i}")))
         .collect();
@@ -65,8 +63,8 @@ fn truncation_caps_entries_and_sets_truncated() {
     assert!(!truncated, "exactly at the cap is not truncated");
 }
 
-#[test]
-fn duplicates_flagged_against_room_playlist_and_within_preview() {
+#[tokio::test]
+async fn duplicates_flagged_against_room_playlist_and_within_preview() {
     let raw = vec![
         entry("https://videos.test/v1", "One"),
         entry("https://videos.test/v2", "Two"),
@@ -82,8 +80,8 @@ fn duplicates_flagged_against_room_playlist_and_within_preview() {
     assert!(!entries[3].duplicate);
 }
 
-#[test]
-fn unavailable_entries_carry_their_reason() {
+#[tokio::test]
+async fn unavailable_entries_carry_their_reason() {
     let raw = vec![
         RawEntry {
             url: "https://videos.test/gone".to_owned(),
@@ -105,7 +103,8 @@ fn unavailable_entries_carry_their_reason() {
 
 #[tokio::test]
 async fn preview_round_trips_and_binds_caller_and_room() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = valkey.store.clone();
     let (entries, truncated) =
         build_preview_entries(&[entry("https://videos.test/v1", "One")], &[], 50);
     let record = PreviewRecord {
@@ -119,12 +118,15 @@ async fn preview_round_trips_and_binds_caller_and_room() {
 
     // TTL is 900 s, and the room index carries the preview id.
     let key = bakasync_store::valkey::keys::playlist_preview(&record.preview_id);
-    let ttl = store.ttl(&key).expect("preview key has a TTL");
+    let ttl = valkey.kv.ttl(&key).await.expect("preview key has a TTL");
     assert!((899..=900).contains(&ttl), "TTL is 900 s, got {ttl}");
     assert_eq!(
-        store.set_members(&bakasync_store::valkey::keys::playlist_room_previews(
-            "room-1"
-        )),
+        valkey
+            .kv
+            .set_members(&bakasync_store::valkey::keys::playlist_room_previews(
+                "room-1"
+            ))
+            .await,
         vec![record.preview_id.clone()]
     );
 
@@ -151,8 +153,8 @@ async fn preview_round_trips_and_binds_caller_and_room() {
     assert!(event["entries"][0].get("url").is_none());
 }
 
-#[test]
-fn preview_ids_are_random_urlsafe() {
+#[tokio::test]
+async fn preview_ids_are_random_urlsafe() {
     let a = new_preview_id();
     let b = new_preview_id();
     assert_ne!(a, b);
@@ -163,8 +165,8 @@ fn preview_ids_are_random_urlsafe() {
     );
 }
 
-#[test]
-fn invalid_url_gives_invalid_payload() {
+#[tokio::test]
+async fn invalid_url_gives_invalid_payload() {
     let allow = AllowList::empty();
     for bad in ["", "   ", "not a url", "ftp://videos.test/x"] {
         assert_eq!(
@@ -175,8 +177,8 @@ fn invalid_url_gives_invalid_payload() {
     }
 }
 
-#[test]
-fn ssrf_rejection_carries_the_reason() {
+#[tokio::test]
+async fn ssrf_rejection_carries_the_reason() {
     let allow = AllowList::empty();
     // Literal private IP: blocked before DNS.
     let err = validate_preview_url("http://10.1.2.3/x", &FakeDns, &allow).unwrap_err();
@@ -198,8 +200,8 @@ fn ssrf_rejection_carries_the_reason() {
     assert!(validate_preview_url("https://videos.test/list", &FakeDns, &allow).is_ok());
 }
 
-#[test]
-fn enumeration_timeout_maps_to_timeout_reason() {
+#[tokio::test]
+async fn enumeration_timeout_maps_to_timeout_reason() {
     let event = fetch_error_event(&YtDlpError::Timeout { timeout_ms: 30_000 });
     assert_eq!(event["type"], "room:error");
     assert_eq!(event["payload"]["code"], PREVIEW_TIMEOUT_CODE);

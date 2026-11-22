@@ -67,7 +67,6 @@ sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "
 sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
 petname = { version = "=3.2.0", default-features = false, features = ["default-words", "default-rng"] }
 oas-forge = "=0.2.1"
-kevy = "=7.0.0"
 serde-saphyr = { version = "=2.0.0", default-features = false, features = ["deserialize"] }
 tempfile = "3"
 tower = { version = "0.5.3", features = ["util"] }
@@ -124,7 +123,6 @@ bakasync-realtime = { workspace = true, features = ["test-helpers"] }
 bakasync-api = { workspace = true, features = ["test-helpers"] }
 bakasync-auth = { workspace = true, features = ["test-helpers"] }
 oas-forge.workspace = true
-kevy.workspace = true
 serde-saphyr.workspace = true
 tempfile.workspace = true
 tower.workspace = true

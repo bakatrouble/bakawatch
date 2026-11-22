@@ -15,8 +15,8 @@ use bakasync_store::valkey::Store;
 mod caption_tracks;
 mod paired;
 
-async fn token_store() -> Option<(super::super::kevy_server::KevyServer, Store)> {
-    super::super::token_store().await
+async fn token_store() -> Option<(bakasync_store::test_helpers::LiveValkey, Store)> {
+    crate::token_store().await
 }
 
 struct FakeDns;

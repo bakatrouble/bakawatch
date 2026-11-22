@@ -9,12 +9,12 @@
 //! Test-only by convention (like `#[cfg(test)]` code): panics carry the
 //! operator hint, so `expect` is allowed in this module.
 //!
-//! The helpers work with both backends used in this workspace:
-//! * live Valkey at `VALKEY_TEST_URL` (skipped when unset, like before),
-//! * the in-process `kevy` server through `tests/support` (root crate).
-//!
-//! SQL helpers build on [`SqlStore`](crate::sql::SqlStore): fresh SQLite
-//! files per test and scratch Postgres databases (created before the run,
+//! Integration tests run against a live Valkey at `VALKEY_TEST_URL` (the
+//! workspace script `scripts/test-suite.sh` starts a local kevy for it). Use
+//! [`live_valkey`] to get a store with an empty keyspace and a lock that
+//! serializes tests on that database. SQL helpers build on
+//! [`SqlStore`](crate::sql::SqlStore): in-memory SQLite per test
+//! ([`live_sql`]) and scratch Postgres databases (created before the run,
 //! dropped after, mirroring `sql::tests`).
 
 use std::path::Path;
@@ -45,10 +45,12 @@ pub async fn connect_store_with_timeout(
     Store::connect_with_timeout(url, op_timeout).await
 }
 
-/// Connect to the live Valkey named by [`valkey_test_url`] with the default
-/// per-operation bound.
+/// Connect to the live Valkey named by [`valkey_test_url`] on a fresh
+/// keyspace (a unique key prefix), with the default per-operation bound.
 pub async fn connect_test_store() -> Result<Store, crate::valkey::StoreError> {
-    connect_store(&valkey_test_url()).await
+    Ok(connect_store(&valkey_test_url())
+        .await?
+        .with_key_prefix(&unique_prefix()))
 }
 
 /// Connect to the live Valkey named by [`valkey_test_url`] with an
@@ -160,4 +162,173 @@ pub async fn connect_postgres_scratch(
 ) -> Result<SqlStore, crate::sql::SqlStoreError> {
     create_postgres_database(base_url, db).await?;
     SqlStore::connect_sql_only(&with_postgres_db_name(base_url, db)).await
+}
+
+/// Raw Valkey commands for test assertions and fixtures (`EXISTS`,
+/// `SADD`, `SMEMBERS`, ...). Production code never uses these: it goes
+/// through the typed store API.
+#[derive(Clone)]
+pub struct Kv {
+    conn: redis::aio::ConnectionManager,
+    prefix: String,
+}
+
+impl Kv {
+    async fn run<T: redis::FromRedisValue>(&self, cmd: &mut redis::Cmd) -> T {
+        let mut conn = self.conn.clone();
+        cmd.query_async(&mut conn)
+            .await
+            .expect("raw Valkey command")
+    }
+
+    /// The key as the store sees it (the test's prefix applied).
+    fn p(&self, key: &str) -> String {
+        format!("{}{key}", self.prefix)
+    }
+
+    /// `EXISTS key`.
+    pub async fn has_key(&self, key: &str) -> bool {
+        self.run::<i64>(redis::cmd("EXISTS").arg(self.p(key))).await == 1
+    }
+
+    /// `SET key value`.
+    pub async fn set(&self, key: &str, value: &str) {
+        self.run::<()>(redis::cmd("SET").arg(self.p(key)).arg(value))
+            .await;
+    }
+
+    /// `SET key value EX ttl`.
+    pub async fn set_ex(&self, key: &str, value: &str, ttl_secs: u64) {
+        self.run::<()>(
+            redis::cmd("SET")
+                .arg(self.p(key))
+                .arg(value)
+                .arg("EX")
+                .arg(ttl_secs),
+        )
+        .await;
+    }
+
+    /// `GET key`.
+    pub async fn get(&self, key: &str) -> Option<String> {
+        self.run(redis::cmd("GET").arg(self.p(key))).await
+    }
+
+    /// `DEL key`.
+    pub async fn del(&self, key: &str) {
+        self.run::<i64>(redis::cmd("DEL").arg(self.p(key))).await;
+    }
+
+    /// `HSET key field value`.
+    pub async fn hset(&self, key: &str, field: &str, value: &str) {
+        self.run::<i64>(redis::cmd("HSET").arg(self.p(key)).arg(field).arg(value))
+            .await;
+    }
+
+    /// `HGET key field`.
+    pub async fn hget(&self, key: &str, field: &str) -> Option<String> {
+        self.run(redis::cmd("HGET").arg(self.p(key)).arg(field))
+            .await
+    }
+
+    /// `SADD key member`.
+    pub async fn sadd(&self, key: &str, member: &str) {
+        self.run::<i64>(redis::cmd("SADD").arg(self.p(key)).arg(member))
+            .await;
+    }
+
+    /// `SREM key member`.
+    pub async fn srem(&self, key: &str, member: &str) {
+        self.run::<i64>(redis::cmd("SREM").arg(self.p(key)).arg(member))
+            .await;
+    }
+
+    /// `SMEMBERS key`, sorted.
+    pub async fn set_members(&self, key: &str) -> Vec<String> {
+        let mut members: Vec<String> = self.run(redis::cmd("SMEMBERS").arg(self.p(key))).await;
+        members.sort();
+        members
+    }
+
+    /// `LRANGE key 0 -1`.
+    pub async fn list(&self, key: &str) -> Vec<String> {
+        self.run(redis::cmd("LRANGE").arg(self.p(key)).arg(0).arg(-1))
+            .await
+    }
+
+    /// `TTL key`; `None` when the key is missing or has no expiry.
+    pub async fn ttl(&self, key: &str) -> Option<i64> {
+        let n: i64 = self.run(redis::cmd("TTL").arg(self.p(key))).await;
+        (n >= 0).then_some(n)
+    }
+
+    /// `EXPIRE key ttl`.
+    pub async fn expire(&self, key: &str, ttl_secs: u64) {
+        self.run::<i64>(redis::cmd("EXPIRE").arg(self.p(key)).arg(ttl_secs))
+            .await;
+    }
+}
+
+/// A live Valkey store on its own keyspace (a unique prefix), with raw
+/// commands for assertions and fixtures.
+pub struct LiveValkey {
+    /// The store the test drives.
+    pub store: Store,
+    /// Raw commands on the same keyspace.
+    pub kv: Kv,
+}
+
+/// A unique key prefix for one test: tests on the same server never see each
+/// other's keys.
+fn unique_prefix() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    format!("t:{}:{nanos:x}:{n}:", std::process::id())
+}
+
+/// Connect to `VALKEY_TEST_URL` on a fresh keyspace (see [`unique_prefix`]).
+///
+/// # Panics
+///
+/// Panics when `VALKEY_TEST_URL` is unset or the server is unreachable.
+pub async fn live_valkey() -> LiveValkey {
+    let url = valkey_test_url();
+    let prefix = unique_prefix();
+    let store = connect_store(&url)
+        .await
+        .expect("connect to VALKEY_TEST_URL")
+        .with_key_prefix(&prefix);
+    let conn = redis::Client::open(url.as_str())
+        .expect("VALKEY_TEST_URL parses")
+        .get_connection_manager()
+        .await
+        .expect("connect raw test connection");
+    LiveValkey {
+        store,
+        kv: Kv { conn, prefix },
+    }
+}
+
+/// A SQL metadata store on a fresh in-memory SQLite database, paired with the
+/// live Valkey `valkey`. Each call gets its own database (shared-cache name),
+/// so tests never see each other's rows.
+///
+/// # Panics
+///
+/// Panics when the database cannot be opened or migrated.
+pub async fn live_sql(valkey: &Store) -> SqlStore {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let url = format!(
+        "sqlite:file:bakasync-test-{}-{n}?mode=memory&cache=shared",
+        std::process::id()
+    );
+    SqlStore::connect(&url, valkey.clone())
+        .await
+        .expect("connect in-memory SQLite")
 }

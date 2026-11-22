@@ -275,8 +275,8 @@ mod tests {
 
     /// Live collector check (needs Alloy/OTel on :4318). Documents the
     /// end-to-end wiring; ignored in normal runs.
-    #[tokio::test]
     #[ignore = "needs a live OTLP collector at http://127.0.0.1:4318 (see docs/telemetry.md)"]
+    #[tokio::test]
     async fn live_collector_accepts_traces() {
         let app = router(&test_config(Some("http://127.0.0.1:4318"))).unwrap();
         let req = with_ip(

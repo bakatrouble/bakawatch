@@ -12,8 +12,6 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -30,8 +28,7 @@ use bakasync_media::proxy::{
 };
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
-
-use support::kevy_store::KevyStore;
+use bakasync_store::test_helpers::live_valkey;
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -122,15 +119,17 @@ impl HlsRewrite for FakeHls {
     }
 }
 
-type TestState = ProxyState<KevyStore, FakeDns, FakeTransport, FakeRooms, NoopHook, FakeHls>;
+type TestState =
+    ProxyState<bakasync_store::valkey::Store, FakeDns, FakeTransport, FakeRooms, NoopHook, FakeHls>;
 
 struct Fixture {
     state: TestState,
     transport: FakeTransport,
 }
 
-fn fixture(hls: FakeHls) -> Fixture {
-    let store = KevyStore::default();
+async fn fixture(hls: FakeHls) -> Fixture {
+    let valkey = live_valkey().await;
+    let store = valkey.store.clone();
     let transport = FakeTransport::default();
     let state = ProxyState {
         tokens: store,
@@ -196,7 +195,7 @@ where
 
 #[tokio::test]
 async fn hls_body_flows_through_unchanged_until_t21() {
-    let f = fixture(FakeHls::Passthrough);
+    let f = fixture(FakeHls::Passthrough).await;
     let token = mint(&f.state, MintMeta::default()).await;
     let playlist = b"#EXTM3U\n#EXT-X-VERSION:3\nseg.ts\n";
     f.transport.push(UpstreamResponse {
@@ -217,7 +216,8 @@ async fn hls_rewrite_hook_result_is_served_when_t21_lands() {
     let f = fixture(FakeHls::Rewrite {
         body: b"#REWRITTEN\n".to_vec(),
         content_type: "application/vnd.apple.mpegurl; charset=utf-8".to_owned(),
-    });
+    })
+    .await;
     let token = mint(&f.state, MintMeta::default()).await;
     f.transport.push(UpstreamResponse {
         status: 200,
@@ -238,7 +238,7 @@ async fn hls_rewrite_hook_result_is_served_when_t21_lands() {
 
 #[tokio::test]
 async fn synthetic_playlist_body_is_served_without_upstream_fetch() {
-    let f = fixture(FakeHls::Passthrough);
+    let f = fixture(FakeHls::Passthrough).await;
     let token = mint_synthetic_playlist(
         &f.state.tokens,
         &f.state.dns,
@@ -272,7 +272,7 @@ async fn synthetic_playlist_body_is_served_without_upstream_fetch() {
 
 #[tokio::test]
 async fn synthetic_body_with_raw_uri_is_refused_fail_closed() {
-    let f = fixture(FakeHls::Passthrough);
+    let f = fixture(FakeHls::Passthrough).await;
     let token = mint_synthetic_playlist(
         &f.state.tokens,
         &f.state.dns,
@@ -314,15 +314,16 @@ async fn route_serves_rewritten_playlist_as_mpegurl() {
         https://cdn.example/hls/high.m3u8\n\
         #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"en\",DEFAULT=YES,URI=\"audio.m3u8\"\n\
         #EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",URI=\"sess.json\"\n";
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = valkey.store.clone();
     let transport = FakeTransport::default();
     let state: ProxyState<
-        KevyStore,
+        bakasync_store::valkey::Store,
         FakeDns,
         FakeTransport,
         FakeRooms,
         NoopHook,
-        ProxyHls<KevyStore, FakeDns>,
+        ProxyHls<bakasync_store::valkey::Store, FakeDns>,
     > = ProxyState {
         tokens: store.clone(),
         dns: FakeDns,

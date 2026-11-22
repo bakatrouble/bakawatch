@@ -5,20 +5,21 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use crate::support::kevy_store::KevyStore;
-
 use bakasync_domain::state::{Participant, Role, add_participant};
 
 use super::helpers::*;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn guest_cannot_change_any_field() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (_owner_cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (guest_cookie, _) = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room(&owner_uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room(&owner_uid)).await;
 
     for body in [
         json!({ "joinPassword": "nope" }),
@@ -39,7 +40,7 @@ async fn guest_cannot_change_any_field() {
         assert_eq!(response["error"], "unauthorized");
         assert_eq!(response["type"], "bakasync:problem:unauthorized");
     }
-    let stored = read_room(&rooms, "room-1");
+    let stored = read_room(&valkey.kv, "room-1").await;
     assert!(!stored.room_security.join_password_enabled);
     assert_eq!(stored.display_name, None);
 }
@@ -47,10 +48,12 @@ async fn guest_cannot_change_any_field() {
 #[tokio::test]
 async fn moderator_may_only_change_the_display_name() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner_cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (mod_cookie, mod_uid) = register(&sessions, &accounts, "Mod").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     let mut state = owner_room(&owner_uid);
     add_participant(
         &mut state,
@@ -58,7 +61,7 @@ async fn moderator_may_only_change_the_display_name() {
         Participant::new(Role::Moderator, 1),
         1,
     );
-    put_room(&rooms, &state);
+    put_room(&valkey.kv, &state).await;
 
     let (status, body) = patch(
         app(rooms.clone(), accounts.clone(), &sessions),
@@ -70,7 +73,10 @@ async fn moderator_may_only_change_the_display_name() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["displayName"], "Mod Lounge");
     assert_eq!(
-        read_room(&rooms, "room-1").display_name.as_deref(),
+        read_room(&valkey.kv, "room-1")
+            .await
+            .display_name
+            .as_deref(),
         Some("Mod Lounge")
     );
 

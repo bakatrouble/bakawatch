@@ -1,5 +1,5 @@
-//! `GET /api/admin/rooms` handler tests over the in-process [`KevyStore`],
-//! against the real store instead of a second fake.
+//! `GET /api/admin/rooms` handler tests against the live Valkey and an
+//! in-memory SQLite metadata store.
 
 #![allow(
     clippy::unwrap_used,
@@ -11,235 +11,54 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
-
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use serde_json::Value;
-use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
 use bakasync_api::routes::admin::AdminState;
 use bakasync_api::routes::admin_rooms::list_rooms;
 use bakasync_api::schema::admin::ListQuery;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::PasswordStore;
-use bakasync_domain::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, register_account,
-};
-use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync_domain::state::{OwnerKind, Participant, Role, create_room_state};
-use bakasync_store::AuditLog;
+use bakasync_domain::accounts::{RegisterOutcome, register_account};
+use bakasync_domain::state::{OwnerKind, Participant, Role, RoomState, create_room_state};
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{Kv, LiveValkey, live_sql, live_valkey};
+use bakasync_store::valkey::keys;
 
-/// In-memory [`AdminBackend`] for tests: accounts delegate to
-/// [`KevyStore`]; rooms live in the in-process test backend.
-/// ghost index entry (no state) can model a deleted-but-indexed room.
-#[derive(Debug, Clone, Default)]
-struct FakeAdminBackend {
-    accounts: KevyStore,
-    rooms: Arc<Mutex<HashMap<String, bakasync_domain::state::RoomState>>>,
-    index: Arc<Mutex<HashSet<String>>>,
+/// Persist a room the way the claim path does: state JSON and the room index.
+async fn put_room(kv: &Kv, state: &RoomState) {
+    kv.set(
+        &keys::room_state(&state.room_id),
+        &serde_json::to_string(state).expect("state serializes"),
+    )
+    .await;
+    kv.sadd(keys::room_index(), &state.room_id).await;
 }
 
-impl FakeAdminBackend {
-    fn put_room(&self, state: &bakasync_domain::state::RoomState) {
-        self.rooms
-            .lock()
-            .expect("fake rooms lock")
-            .insert(state.room_id.clone(), state.clone());
-        self.index
-            .lock()
-            .expect("fake index lock")
-            .insert(state.room_id.clone());
-    }
-
-    fn index_ghost(&self, room_id: &str) {
-        self.index
-            .lock()
-            .expect("fake index lock")
-            .insert(room_id.to_owned());
-    }
+/// An index entry with no state behind it (a deleted-but-indexed room).
+async fn index_ghost(kv: &Kv, room_id: &str) {
+    kv.sadd(keys::room_index(), room_id).await;
 }
 
-impl AccountStore for FakeAdminBackend {
-    type Error = String;
-
-    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
-        self.accounts.claim_account(new).await
-    }
-
-    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
-        self.accounts.lookup_uid(name_key).await
-    }
-
-    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        self.accounts.load_account(uid).await
-    }
-}
-
-impl OidcStore for FakeAdminBackend {
-    async fn lookup_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        self.accounts.lookup_identity(provider, sub).await
-    }
-
-    async fn claim_oidc_account(
-        &self,
-        new: NewOidcAccount<'_>,
-    ) -> Result<ClaimOidcOutcome, Self::Error> {
-        self.accounts.claim_oidc_account(new).await
-    }
-
-    async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        self.accounts.load_identities(uid).await
-    }
-}
-
-#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl AdminBackend for FakeAdminBackend {
-    async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
-        AdminBackend::list_accounts(&self.accounts).await
-    }
-
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        AdminBackend::set_site_role(&self.accounts, uid, role).await
-    }
-
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        AdminBackend::set_disabled(&self.accounts, uid, disabled).await
-    }
-
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        PasswordStore::live_session_ids(&self.accounts, uid).await
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        PasswordStore::forget_session(&self.accounts, uid, sid).await
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        let _ = entry_json;
-        Ok(())
-    }
-
-    async fn list_room_states(
-        &self,
-    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
-        let ids: Vec<String> = self
-            .index
-            .lock()
-            .expect("fake index lock")
-            .iter()
-            .cloned()
-            .collect();
-        let rooms = self.rooms.lock().expect("fake rooms lock");
-        let mut out = Vec::new();
-        for id in ids {
-            match rooms.get(&id) {
-                Some(state) => out.push(state.clone()),
-                None => {
-                    tracing::warn!(room_id = %id, "admin rooms: index entry without state, skipping");
-                }
-            }
-        }
-        Ok(out)
-    }
-}
-
-/// Repositories: the account rows delegate to the in-process
-/// test backend; the audit list is a no-op like the [`AdminBackend`]
-/// writer above.
-#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl AccountRepo for FakeAdminBackend {
-    type Error = String;
-
-    async fn create_account(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<RegisterOutcome, Self::Error> {
-        register_account(&self.accounts, username, password_hash).await
-    }
-
-    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync_domain::accounts::find_account_by_name(&self.accounts, username).await
-    }
-
-    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        self.accounts.load_account(uid).await
-    }
-
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        AdminBackend::set_disabled(&self.accounts, uid, disabled).await
-    }
-
-    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
-        Ok(self
-            .accounts
-            .load_account(uid)
-            .await?
-            .map(|row| row.password_hash))
-    }
-
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        self.accounts.hset(
-            &bakasync_store::valkey::keys::user(uid),
-            "password_hash",
-            hash,
-        );
-        Ok(())
-    }
-
-    async fn set_display_name(&self, uid: &str, name: Option<&str>) -> Result<(), Self::Error> {
-        self.accounts.hset(
-            &bakasync_store::valkey::keys::user(uid),
-            "displayName",
-            name.unwrap_or(""),
-        );
-        Ok(())
-    }
-
-    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
-        bakasync_domain::accounts::AccountRepo::delete_account(&self.accounts, uid).await
-    }
-}
-
-#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl AuditLog for FakeAdminBackend {
-    type Error = String;
-
-    async fn append_audit(&self, _entry_json: &str) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    async fn list_audit(&self, _offset: usize, _limit: usize) -> Result<Vec<String>, Self::Error> {
-        Ok(Vec::new())
-    }
-}
-
-async fn admin_backend() -> (FakeAdminBackend, tower_sessions::Session) {
-    let backend = FakeAdminBackend::default();
+/// Live Valkey (held for the test), the SQL store on it, and an admin session.
+async fn admin_backend() -> (LiveValkey, SqlStore, tower_sessions::Session) {
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let uid = match register_account(&backend, "Root", "hash").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    AdminBackend::set_site_role(&backend.accounts, &uid, "admin")
+    AdminBackend::set_site_role(&backend, &uid, "admin")
         .await
         .unwrap();
     let session = test_session(MemoryStore::default());
     login_session(&session, &uid).await.unwrap();
-    (backend, session)
+    (valkey, backend, session)
 }
 
-async fn user_session(backend: &FakeAdminBackend) -> tower_sessions::Session {
+async fn user_session(backend: &SqlStore) -> tower_sessions::Session {
     let uid = match register_account(backend, "Guest", "hash").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -250,7 +69,7 @@ async fn user_session(backend: &FakeAdminBackend) -> tower_sessions::Session {
 }
 
 async fn call(
-    backend: FakeAdminBackend,
+    backend: SqlStore,
     session: tower_sessions::Session,
     limit: u64,
     offset: u64,
@@ -266,8 +85,12 @@ async fn call(
 
 #[tokio::test]
 async fn no_session_is_401() {
-    let (backend, _) = admin_backend().await;
-    backend.put_room(&create_room_state("a-room", "u1", OwnerKind::User, 1000));
+    let (valkey, backend, _) = admin_backend().await;
+    put_room(
+        &valkey.kv,
+        &create_room_state("a-room", "u1", OwnerKind::User, 1000),
+    )
+    .await;
     let session = test_session(MemoryStore::default());
     let (status, body) = call(backend, session, 50, 0).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -276,8 +99,12 @@ async fn no_session_is_401() {
 
 #[tokio::test]
 async fn non_admin_is_403() {
-    let (backend, _) = admin_backend().await;
-    backend.put_room(&create_room_state("a-room", "u1", OwnerKind::User, 1000));
+    let (valkey, backend, _) = admin_backend().await;
+    put_room(
+        &valkey.kv,
+        &create_room_state("a-room", "u1", OwnerKind::User, 1000),
+    )
+    .await;
     let session = user_session(&backend).await;
     let (status, body) = call(backend, session, 50, 0).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
@@ -286,11 +113,15 @@ async fn non_admin_is_403() {
 
 #[tokio::test]
 async fn pages_total_and_sorts_by_slug() {
-    let (backend, session) = admin_backend().await;
+    let (valkey, backend, session) = admin_backend().await;
     for slug in ["c-room", "a-room", "b-room"] {
-        backend.put_room(&create_room_state(slug, "owner-1", OwnerKind::User, 1000));
+        put_room(
+            &valkey.kv,
+            &create_room_state(slug, "owner-1", OwnerKind::User, 1000),
+        )
+        .await;
     }
-    backend.index_ghost("ghost-room");
+    index_ghost(&valkey.kv, "ghost-room").await;
     let (status, body) = call(backend.clone(), session.clone(), 2, 0).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 3, "ghost index entry is skipped");
@@ -315,8 +146,12 @@ async fn pages_total_and_sorts_by_slug() {
 
 #[tokio::test]
 async fn limit_clamps_to_max_and_offset_past_end_is_empty() {
-    let (backend, session) = admin_backend().await;
-    backend.put_room(&create_room_state("a-room", "u1", OwnerKind::User, 1000));
+    let (valkey, backend, session) = admin_backend().await;
+    put_room(
+        &valkey.kv,
+        &create_room_state("a-room", "u1", OwnerKind::User, 1000),
+    )
+    .await;
     let (status, body) = call(backend.clone(), session.clone(), 500, 0).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 1);
@@ -332,8 +167,8 @@ async fn limit_clamps_to_max_and_offset_past_end_is_empty() {
 
 #[tokio::test]
 async fn missing_state_only_gives_empty_list() {
-    let (backend, session) = admin_backend().await;
-    backend.index_ghost("ghost-room");
+    let (valkey, backend, session) = admin_backend().await;
+    index_ghost(&valkey.kv, "ghost-room").await;
     let (status, body) = call(backend, session, 50, 0).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, serde_json::json!({ "rooms": [], "total": 0 }));
@@ -341,7 +176,7 @@ async fn missing_state_only_gives_empty_list() {
 
 #[tokio::test]
 async fn row_shape_matches_the_contract() {
-    let (backend, session) = admin_backend().await;
+    let (valkey, backend, session) = admin_backend().await;
     let mut saved = create_room_state(
         "my-room",
         "owner-9",
@@ -360,7 +195,7 @@ async fn row_shape_matches_the_contract() {
         Participant::new(Role::Guest, 1_700_000_000_113),
         1_700_000_000_113,
     );
-    backend.put_room(&saved);
+    put_room(&valkey.kv, &saved).await;
     let (status, body) = call(backend, session, 50, 0).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 1);

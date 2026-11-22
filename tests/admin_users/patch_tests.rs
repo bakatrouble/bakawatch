@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn self_demote_and_self_disable_are_400() {
-    let backend = Backend::default();
+    let (_valkey, backend) = fresh().await;
     let sessions = MemoryStore::default();
     let (admin_cookie, admin_uid) = admin(&backend, &sessions, "Root").await;
     for body in [
@@ -24,12 +24,15 @@ async fn self_demote_and_self_disable_are_400() {
     let row = backend.load_account(&admin_uid).await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
     assert!(!row.disabled);
-    assert_eq!(backend.audit_entries(), [] as [std::string::String; 0]);
+    assert_eq!(
+        audit_entries(&backend).await,
+        [] as [std::string::String; 0]
+    );
 }
 
 #[tokio::test]
 async fn disable_revokes_sessions_and_login_is_refused() {
-    let backend = Backend::default();
+    let (_valkey, backend) = fresh().await;
     let sessions = MemoryStore::default();
     let (cookie, sid, uid) = logged_in(&backend, &sessions, "Dave").await;
     let (cookie2, sid2) = cookie_for(&backend, &sessions, &uid).await;
@@ -50,7 +53,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         assert!(sessions.load(&id).await.unwrap().is_none());
     }
     assert_eq!(
-        PasswordStore::live_session_ids(&backend.accounts, &uid)
+        PasswordStore::live_session_ids(&backend, &uid)
             .await
             .unwrap(),
         [] as [std::string::String; 0]
@@ -60,7 +63,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
     let session = test_session(sessions.clone());
     let response = login(
         axum::extract::State(AuthState::new(
-            backend.accounts.clone(),
+            backend.clone(),
             AuthConfig {
                 local_auth_enabled: true,
                 password_min_length: 12,
@@ -86,7 +89,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
     );
     assert_eq!(body["error"], serde_json::json!("account_disabled"));
     // The audit entry records the disable.
-    let audit = backend.audit_entries();
+    let audit = audit_entries(&backend).await;
     assert_eq!(audit.len(), 1);
     let entry: serde_json::Value = serde_json::from_str(&audit[0]).unwrap();
     assert_eq!(entry["action"], serde_json::json!("admin.disable"));
@@ -95,10 +98,10 @@ async fn disable_revokes_sessions_and_login_is_refused() {
 
 #[tokio::test]
 async fn enable_clears_disabled_with_audit() {
-    let backend = Backend::default();
+    let (_valkey, backend) = fresh().await;
     let sessions = MemoryStore::default();
-    let uid = backend.register("Erin", "hash").await;
-    AdminBackend::set_disabled(&backend.accounts, &uid, true)
+    let uid = register_user(&backend, "Erin", "hash").await;
+    AdminBackend::set_disabled(&backend, &uid, true)
         .await
         .unwrap();
     let (admin_cookie, admin_uid) = admin(&backend, &sessions, "Root").await;
@@ -112,7 +115,7 @@ async fn enable_clears_disabled_with_audit() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["disabled"], serde_json::json!(false));
-    let audit = backend.audit_entries();
+    let audit = audit_entries(&backend).await;
     assert_eq!(audit.len(), 1);
     let entry: serde_json::Value = serde_json::from_str(&audit[0]).unwrap();
     assert_eq!(entry["actor"], serde_json::json!(admin_uid));
@@ -122,9 +125,9 @@ async fn enable_clears_disabled_with_audit() {
 
 #[tokio::test]
 async fn no_op_patch_writes_no_audit() {
-    let backend = Backend::default();
+    let (_valkey, backend) = fresh().await;
     let sessions = MemoryStore::default();
-    let target = backend.register("Bob", "hash").await;
+    let target = register_user(&backend, "Bob", "hash").await;
     let (admin_cookie, _) = admin(&backend, &sessions, "Root").await;
     let (status, body) = request(
         test_app(backend.clone(), &sessions),
@@ -136,18 +139,19 @@ async fn no_op_patch_writes_no_audit() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["siteRole"], serde_json::json!("user"));
-    assert_eq!(backend.audit_entries(), [] as [std::string::String; 0]);
+    assert_eq!(
+        audit_entries(&backend).await,
+        [] as [std::string::String; 0]
+    );
 }
 
-/// Live-Valkey full cycle (list + patch + audit). Ignored by default.
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
+/// Live-Valkey full cycle (list + patch + audit).
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
     use bakasync_store::admin::AdminBackend as _;
 
-    let store = bakasync_store::test_helpers::connect_test_store()
-        .await
-        .expect("connect to Valkey");
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = bakasync_store::test_helpers::live_sql(&valkey.store).await;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
@@ -173,6 +177,6 @@ async fn live_valkey_admin_list_and_disable() {
     // Cleanup: remove the name claim and the row.
     let name_key = bakasync_store::valkey::keys::user_name(&name);
     let user_key = bakasync_store::valkey::keys::user(&uid);
-    store.del(&name_key).await.expect("cleanup name");
-    store.del(&user_key).await.expect("cleanup row");
+    valkey.kv.del(&name_key).await;
+    valkey.kv.del(&user_key).await;
 }

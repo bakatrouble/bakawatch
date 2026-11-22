@@ -28,7 +28,6 @@ fn pause_frame(room: &str) -> Message {
     )
 }
 
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored (valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn owner_pause_fans_out_guest_pause_rejected() {
     let e2e = h::spawn(true).await;
@@ -70,7 +69,7 @@ async fn owner_pause_fans_out_guest_pause_rejected() {
         }
     };
     assert_eq!(control["roomId"], slug.as_str());
-    assert_eq!(control["payload"]["playback"]["paused"], true);
+    assert_eq!(control["payload"]["position"]["playback"]["paused"], true);
 
     // Guest pauses: answered with `room:error` / `unauthorized`, no fan-out.
     guest.send(pause_frame(&slug)).await.unwrap();

@@ -14,7 +14,6 @@ use super::harness as h;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored (valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn anonymous_create_forbidden_but_join_allowed() {
     let e2e = h::spawn(false).await;

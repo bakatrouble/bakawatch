@@ -1,4 +1,4 @@
-//! Account claim tests over the in-process [`KevyStore`],
+//! Account claim tests over the in-process [`SqlStore`],
 //! against the real store instead of a second fake.
 
 #![allow(
@@ -11,16 +11,14 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
 use bakasync_domain::accounts::SITE_ROLE_USER;
 use bakasync_domain::accounts::{RegisterOutcome, find_account_by_name, new_uid, register_account};
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn register_claims_name_once_case_insensitive() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let first = register_account(&store, "Alice", "hash-1").await.unwrap();
     let uid = match first {
         RegisterOutcome::Created { uid } => uid,
@@ -50,12 +48,13 @@ async fn register_claims_name_once_case_insensitive() {
 
 #[tokio::test]
 async fn unknown_name_finds_nothing() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     assert_eq!(find_account_by_name(&store, "nobody").await.unwrap(), None);
 }
 
-#[test]
-fn uid_is_22_char_base64url() {
+#[tokio::test]
+async fn uid_is_22_char_base64url() {
     for _ in 0..16 {
         let uid = new_uid();
         assert_eq!(uid.len(), 22);

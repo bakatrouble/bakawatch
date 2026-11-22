@@ -17,8 +17,6 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
 #[path = "playlist_rest/add.rs"]
 mod add;
 #[path = "playlist_rest/auth.rs"]

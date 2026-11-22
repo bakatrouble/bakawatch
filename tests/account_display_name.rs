@@ -18,8 +18,6 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-mod support;
-
 use bakasync_api::routes::account_routes::{PasswordState, router};
 use bakasync_api::routes::auth::AuthConfig;
 use bakasync_api::routes::me::{MeConfig, MeState};
@@ -27,7 +25,8 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::accounts::{presence_name, validate_account_display_name};
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
-use support::kevy_store::KevyStore;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 fn config() -> AuthConfig {
     AuthConfig {
@@ -36,7 +35,7 @@ fn config() -> AuthConfig {
     }
 }
 
-fn test_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
+fn test_app(backend: SqlStore, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -50,7 +49,7 @@ fn test_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
         .layer(layer)
 }
 
-fn me_app(backend: KevyStore, sessions: &MemoryStore) -> axum::Router {
+fn me_app(backend: SqlStore, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -109,11 +108,7 @@ async fn get_me(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) 
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 
-async fn logged_in(
-    backend: &KevyStore,
-    sessions: &MemoryStore,
-    username: &str,
-) -> (String, String) {
+async fn logged_in(backend: &SqlStore, sessions: &MemoryStore, username: &str) -> (String, String) {
     let uid = match register_account(backend, username, "argon2id-hash")
         .await
         .unwrap()
@@ -132,7 +127,8 @@ async fn logged_in(
 
 #[tokio::test]
 async fn unauthenticated_is_refused() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (status, body) = post(
         test_app(backend, &sessions),
@@ -146,7 +142,8 @@ async fn unauthenticated_is_refused() {
 
 #[tokio::test]
 async fn set_trims_and_survives_me() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in(&backend, &sessions, "Alice").await;
     let (status, body) = post(
@@ -168,7 +165,8 @@ async fn set_trims_and_survives_me() {
 
 #[tokio::test]
 async fn blank_clears_back_to_null() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in(&backend, &sessions, "Bob").await;
     let (status, _) = post(
@@ -195,7 +193,8 @@ async fn blank_clears_back_to_null() {
 
 #[tokio::test]
 async fn too_long_is_rejected_and_stores_nothing() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in(&backend, &sessions, "Cara").await;
     let long = "n".repeat(65);
@@ -213,7 +212,8 @@ async fn too_long_is_rejected_and_stores_nothing() {
 
 #[tokio::test]
 async fn control_characters_are_rejected() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, uid) = logged_in(&backend, &sessions, "Dave").await;
     for bad in ["bad\x07name", "bad\nname", "tab\there"] {
@@ -240,8 +240,8 @@ async fn control_characters_are_rejected() {
     assert_eq!(body["displayName"], json!(ok));
 }
 
-#[test]
-fn validation_trims_clears_and_rejects() {
+#[tokio::test]
+async fn validation_trims_clears_and_rejects() {
     assert_eq!(validate_account_display_name(None).unwrap(), None);
     assert_eq!(validate_account_display_name(Some("   ")).unwrap(), None);
     assert_eq!(
@@ -252,8 +252,8 @@ fn validation_trims_clears_and_rejects() {
     assert!(validate_account_display_name(Some("a\x00b")).is_err());
 }
 
-#[test]
-fn presence_falls_back_to_username() {
+#[tokio::test]
+async fn presence_falls_back_to_username() {
     assert_eq!(presence_name(None, "alice"), "alice");
     assert_eq!(presence_name(Some(""), "alice"), "alice");
     assert_eq!(presence_name(Some("   "), "alice"), "alice");
@@ -263,7 +263,8 @@ fn presence_falls_back_to_username() {
 
 #[tokio::test]
 async fn me_falls_back_to_username_when_unset() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let (cookie, _) = logged_in(&backend, &sessions, "Erin").await;
     let (status, me) = get_me(me_app(backend, &sessions), Some(&cookie)).await;

@@ -180,7 +180,6 @@ async fn join_room(
 /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
 #[cfg(test)]
 mod live_tests {
-    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_join_creates_and_rejoins() {
         use serde_json::json;

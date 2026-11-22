@@ -1,4 +1,4 @@
-//! OIDC login-flow helper tests over the in-process [`KevyStore`],
+//! OIDC login-flow helper tests over the in-process [`SqlStore`],
 //! against the real store instead of a second fake.
 
 #![allow(
@@ -11,9 +11,6 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
 use bakasync_auth::oidc_flow::{PendingLogin, save_pending, take_pending};
@@ -21,9 +18,10 @@ use bakasync_auth::sessions::test_session;
 use bakasync_domain::identities::{
     FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
 };
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
-#[test]
-fn username_prefers_preferred_username() {
+#[tokio::test]
+async fn username_prefers_preferred_username() {
     assert_eq!(derive_username(Some("Alice_99"), "sub"), "Alice_99");
     // Invalid chars are stripped, not rejected.
     assert_eq!(derive_username(Some("a b@c!"), "sub"), "abc");
@@ -57,7 +55,8 @@ async fn pending_roundtrip_is_one_time() {
 
 #[tokio::test]
 async fn find_creates_then_finds_without_email() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let created = find_or_create_account(&store, Some("Alice"), "sub-1")
         .await
         .unwrap();
@@ -85,7 +84,8 @@ async fn find_creates_then_finds_without_email() {
 
 #[tokio::test]
 async fn find_or_create_suffixes_taken_names() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let first = find_or_create_account(&store, Some("Bob"), "sub-1")
         .await
         .unwrap();

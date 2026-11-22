@@ -20,13 +20,12 @@
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
-mod support;
-
 use bakasync::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
 use bakasync_auth::local::{hash_password, verify_password};
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::cli_admin::AdminStore as _;
-use support::kevy_store::KevyStore;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 /// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.
 #[derive(Debug, Clone)]
@@ -51,7 +50,7 @@ impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
 }
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
-async fn seed(store: &KevyStore, username: &str, password_hash: &str, role: &str) -> String {
+async fn seed(store: &SqlStore, username: &str, password_hash: &str, role: &str) -> String {
     use bakasync_domain::accounts::{RegisterOutcome, register_account};
     let uid = match register_account(store, username, password_hash)
         .await
@@ -90,7 +89,8 @@ fn audit_fields(entry: &str) -> (String, String, String, u64) {
 
 #[tokio::test]
 async fn existing_account_is_promoted_and_keeps_password() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let old_hash = hash_password("old-password-xyz").unwrap();
     seed(&store, "Alice", &old_hash, "user").await;
     // The reader must not be touched on the promote path.
@@ -106,7 +106,7 @@ async fn existing_account_is_promoted_and_keeps_password() {
     assert!(verify_password("old-password-xyz", &row.password_hash));
     assert_eq!(row.password_hash, old_hash, "hash untouched");
 
-    let audit = store.audit_entries();
+    let audit = audit_entries(&store).await;
     assert_eq!(audit.len(), 1);
     let (actor, action, target, time) = audit_fields(&audit[0]);
     assert_eq!(
@@ -118,7 +118,8 @@ async fn existing_account_is_promoted_and_keeps_password() {
 
 #[tokio::test]
 async fn missing_account_is_created_as_admin() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let reader = FakePasswordReader::password("a-brand-new-password-1");
 
     let outcome = ensure_admin(&store, &reader, "Bob", MIN_LEN)
@@ -134,7 +135,7 @@ async fn missing_account_is_created_as_admin() {
         &row.password_hash
     ));
 
-    let audit = store.audit_entries();
+    let audit = audit_entries(&store).await;
     assert_eq!(audit.len(), 1);
     let (actor, action, target, _) = audit_fields(&audit[0]);
     assert_eq!(
@@ -145,7 +146,8 @@ async fn missing_account_is_created_as_admin() {
 
 #[tokio::test]
 async fn short_password_is_rejected_and_stores_nothing() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let reader = FakePasswordReader::password("short");
 
     let err = ensure_admin(&store, &reader, "Carol", MIN_LEN)
@@ -154,12 +156,13 @@ async fn short_password_is_rejected_and_stores_nothing() {
     assert_eq!(err.exit_code(), 2);
     assert!(err.message().contains("at least 12"), "{}", err.message());
     assert_eq!(store.find_by_name("Carol").await.unwrap(), None);
-    assert_eq!(store.audit_entries(), [] as [std::string::String; 0]);
+    assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
 }
 
 #[tokio::test]
 async fn configured_minimum_is_raised_to_the_floor_of_8() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
 
     let err = ensure_admin(&store, &FakePasswordReader::password("1234567"), "Eve", 0)
         .await
@@ -177,7 +180,8 @@ async fn configured_minimum_is_raised_to_the_floor_of_8() {
 
 #[tokio::test]
 async fn invalid_username_is_usage_error_before_any_prompt() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
     for bad in ["", "ab", "bad name!", "a".repeat(33).as_str()] {
@@ -186,12 +190,13 @@ async fn invalid_username_is_usage_error_before_any_prompt() {
             .expect_err("bad username must fail");
         assert_eq!(err.exit_code(), 2, "input: {bad:?}");
     }
-    assert_eq!(store.audit_entries(), [] as [std::string::String; 0]);
+    assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
 }
 
 #[tokio::test]
 async fn prompt_failure_maps_to_its_exit_code() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
 
     // Mismatched double prompt is a usage error; nothing is stored.
     let mismatch =
@@ -208,11 +213,11 @@ async fn prompt_failure_maps_to_its_exit_code() {
         .await
         .expect_err("unreadable input must fail");
     assert_eq!(err.exit_code(), 1);
-    assert_eq!(store.audit_entries(), [] as [std::string::String; 0]);
+    assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
 }
 
-#[test]
-fn audit_entry_carries_actor_action_target_time() {
+#[tokio::test]
+async fn audit_entry_carries_actor_action_target_time() {
     let (actor, action, target, time) =
         audit_fields(&audit_entry("admin.create", "erin", 1_700_000_000));
     assert_eq!(
@@ -230,8 +235,8 @@ fn bin() -> Command {
     cmd
 }
 
-#[test]
-fn admin_create_rejects_bad_username_without_valkey() {
+#[tokio::test]
+async fn admin_create_rejects_bad_username_without_valkey() {
     // Usage is checked before config: no VALKEY_URL is needed for exit 2.
     let out = bin()
         .arg("admin")
@@ -242,8 +247,8 @@ fn admin_create_rejects_bad_username_without_valkey() {
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
 }
 
-#[test]
-fn admin_create_without_valkey_url_is_exit_1() {
+#[tokio::test]
+async fn admin_create_without_valkey_url_is_exit_1() {
     // Run outside the project root: the binary loads a `.env` from its working
     // directory, and the project's dev `.env` sets VALKEY_URL.
     let out = bin()
@@ -260,7 +265,6 @@ fn admin_create_without_valkey_url_is_exit_1() {
 /// Live-Valkey binary test: `admin create` (piped stdin password), then the
 /// promote path, verified through [`AdminStore`] reads. Ignored by default;
 /// run with `VALKEY_TEST_URL` set (see the module docs).
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_admin_create_binary() {
     use bakasync_store::AuditLog as _;
@@ -345,4 +349,11 @@ async fn live_valkey_admin_create_binary() {
     assert_eq!(entries.len(), 2);
     let (_, action, _, _) = audit_fields(&entries[1]);
     assert_eq!(action, "admin.promote");
+}
+
+/// Audit entries, newest first, as the admin API reads them.
+async fn audit_entries(store: &SqlStore) -> Vec<String> {
+    bakasync_store::AuditLog::list_audit(store, 0, 1000)
+        .await
+        .expect("list audit")
 }

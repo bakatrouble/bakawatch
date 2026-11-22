@@ -181,7 +181,6 @@ mod live_tests {
     /// away, the other room's preview and index member survive. Ignored by
     /// default; run with e.g.:
     /// `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
-    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_delete_room_sweeps_indexed_previews() {
         use super::super::playlist_preview::{PreviewRecord, save_preview};
@@ -242,7 +241,6 @@ mod live_tests {
     /// and index go away; the other room's media survives. Ignored by
     /// default; run with e.g.:
     /// `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
-    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_delete_room_sweeps_indexed_media() {
         use bakasync_media::local::{BlockCache, LocalMediaMeta, MediaMetaStore};

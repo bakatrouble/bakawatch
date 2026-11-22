@@ -15,8 +15,6 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
 #[path = "room_settings/anonymous.rs"]
 mod anonymous;
 #[path = "room_settings/helpers.rs"]

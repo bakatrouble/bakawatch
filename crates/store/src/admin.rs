@@ -138,7 +138,7 @@ fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccou
 #[doc(hidden)]
 pub const REVOKE_SESSIONS_SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
 for _, sid in ipairs(members) do
-  redis.call("DEL", "session:" .. sid)
+  redis.call("DEL", NS .. "session:" .. sid)
 end
 redis.call("DEL", KEYS[1])
 return #members"#;

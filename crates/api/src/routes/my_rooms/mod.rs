@@ -98,13 +98,13 @@ where
         };
         rows.push(MyRoomRow {
             room_id: saved.room_id.clone(),
-            display_name: saved.display_name.clone(),
+            display_name: live.display_name.clone(),
             created_at: saved.owner_updated_at,
-            has_password: saved.room_security.join_password_hash.is_some(),
-            permanent: bakasync_domain::state::is_permanent(&saved),
+            has_password: live.room_security.join_password_hash.is_some(),
+            permanent: bakasync_domain::state::is_permanent(&live),
             // `Role` serializes to a plain string in practice; anything else
             // (or a serialization failure) reads as `"guest"`, never panics.
-            default_join_role: serde_json::to_value(saved.room_security.default_join_role)
+            default_join_role: serde_json::to_value(live.room_security.default_join_role)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_owned))
                 .unwrap_or_else(|| "guest".to_owned()),

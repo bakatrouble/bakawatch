@@ -7,7 +7,8 @@ use serde_json::Value;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use crate::support::kevy_store::KevyStore;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::Kv;
 
 use bakasync_api::routes::rooms::{RoomsState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
@@ -18,25 +19,32 @@ use bakasync_store::valkey::keys;
 
 /// Seed one room like the admission path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-pub(crate) fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
-    store.set(
+pub(crate) async fn put_room(kv: &Kv, state: &bakasync_domain::state::RoomState) {
+    kv.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
-    );
-    store.sadd(keys::room_index(), &state.room_id);
+    )
+    .await;
+    kv.sadd(keys::room_index(), &state.room_id).await;
     if state.owner_kind == OwnerKind::User {
-        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
+            .await;
     }
 }
 
-pub(crate) fn read_room(store: &KevyStore, room_id: &str) -> bakasync_domain::state::RoomState {
-    let json = store
+pub(crate) async fn read_room(kv: &Kv, room_id: &str) -> bakasync_domain::state::RoomState {
+    let json = kv
         .get(&keys::room_state(room_id))
+        .await
         .unwrap_or_else(|| panic!("room {room_id} stored"));
     serde_json::from_str(&json).expect("state parses")
 }
 
-pub(crate) fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::Router {
+pub(crate) fn app(
+    rooms: bakasync_store::valkey::Store,
+    accounts: SqlStore,
+    sessions: &MemoryStore,
+) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -49,7 +57,7 @@ pub(crate) fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore)
 
 pub(crate) async fn register(
     sessions: &MemoryStore,
-    accounts: &KevyStore,
+    accounts: &SqlStore,
     username: &str,
 ) -> (String, String) {
     let uid = match register_account(accounts, username, "hash").await.unwrap() {

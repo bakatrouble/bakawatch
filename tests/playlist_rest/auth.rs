@@ -5,23 +5,25 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use crate::support::kevy_store::KevyStore;
-
 use bakasync_domain::state::{Participant, Role};
 use bakasync_ws::WsState;
 
 use super::helpers::*;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn signed_in_owner_rename_ok_and_fans_out() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &room_with_items("room-1", &owner, vec![item("item-0", "old")]),
-    );
+    )
+    .await;
     let ws = WsState::new();
     let mut rx = ws.subscribe();
 
@@ -46,8 +48,10 @@ async fn signed_in_owner_rename_ok_and_fans_out() {
 #[tokio::test]
 async fn anonymous_moderator_remove_ok_guest_forbidden() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     let mut state = room_with_items(
         "room-1",
         "owner-1",
@@ -59,9 +63,9 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
     state
         .participants
         .insert("guest-1".to_owned(), Participant::new(Role::Guest, 1));
-    put_room(&rooms, &state);
+    put_room(&valkey.kv, &state).await;
     for (user, secret) in [("mod-1", "s-mod"), ("guest-1", "s-guest")] {
-        store_identity(&rooms, "room-1", user, secret);
+        store_identity(&valkey.kv, "room-1", user, secret).await;
     }
 
     // Moderator removes through the anonymous pair.
@@ -94,17 +98,20 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
 #[tokio::test]
 async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &room_with_items("room-1", "owner-1", vec![item("item-0", "a")]),
-    );
-    store_identity(&rooms, "room-1", "mod-1", "s-mod");
+    )
+    .await;
+    store_identity(&valkey.kv, "room-1", "mod-1", "s-mod").await;
 
     // Verified identity but no participant row: the default join role
     // (guest) denies, like a joined guest socket.
-    store_identity(&rooms, "room-1", "stranger", "s-stranger");
+    store_identity(&valkey.kv, "room-1", "stranger", "s-stranger").await;
     let (status, body) = call(
         app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
         "PATCH",
@@ -154,16 +161,18 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 #[tokio::test]
 async fn signed_in_moderator_participant_allowed_stranger_denied() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner, _) = register(&sessions, &accounts, "Owner").await;
     let (moderator, mod_cookie) = register(&sessions, &accounts, "Mod").await;
     let (_, stranger_cookie) = register(&sessions, &accounts, "Stranger").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     let mut state = room_with_items("room-1", &owner, vec![item("item-0", "a")]);
     state
         .participants
         .insert(moderator.clone(), Participant::new(Role::Moderator, 1));
-    put_room(&rooms, &state);
+    put_room(&valkey.kv, &state).await;
     let build = || app(rooms.clone(), accounts.clone(), &sessions, WsState::new());
 
     let (status, _) = call(

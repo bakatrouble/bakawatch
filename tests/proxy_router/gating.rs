@@ -9,7 +9,7 @@ use super::fakes::*;
 
 #[tokio::test]
 async fn missing_token_is_404_with_json_for_get_and_empty_for_head() {
-    let f = fixture();
+    let f = fixture().await;
     let (status, _, body) = fetch(f.state.clone(), "nope", false, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_problem(&body, "Proxy%20token%20expired", "Proxy token expired");
@@ -20,7 +20,7 @@ async fn missing_token_is_404_with_json_for_get_and_empty_for_head() {
 
 #[tokio::test]
 async fn deleted_room_rejects_its_tokens_with_404() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(
         &f.state,
         MintMeta {
@@ -44,7 +44,7 @@ async fn deleted_room_rejects_its_tokens_with_404() {
 
 #[tokio::test]
 async fn room_check_failure_is_fail_closed_500() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(
         &f.state,
         MintMeta {
@@ -64,7 +64,7 @@ async fn room_check_failure_is_fail_closed_500() {
 
 #[tokio::test]
 async fn ssrf_recheck_blocks_a_private_redirect_target() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(&f.state, MintMeta::default()).await;
     f.transport.push(UpstreamResponse {
         status: 302,
@@ -79,7 +79,7 @@ async fn ssrf_recheck_blocks_a_private_redirect_target() {
 
 #[tokio::test]
 async fn public_redirect_is_followed_once() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(&f.state, MintMeta::default()).await;
     f.transport.push(UpstreamResponse {
         status: 302,
@@ -101,7 +101,7 @@ async fn public_redirect_is_followed_once() {
 #[tokio::test]
 async fn stale_upstream_maps_to_409_and_fires_the_hook() {
     for status in [401u16, 403] {
-        let f = fixture();
+        let f = fixture().await;
         let token = mint(&f.state, MintMeta::default()).await;
         f.transport.push(UpstreamResponse {
             status,

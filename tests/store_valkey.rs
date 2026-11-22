@@ -17,7 +17,6 @@ use bakasync_store::valkey::keys;
 
 /// Exercises connect, ping, plain set/get/del, TTL set, and TTL refresh
 /// against a live Valkey.
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_roundtrip() {
     let store = bakasync_store::test_helpers::connect_test_store()

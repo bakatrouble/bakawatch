@@ -64,7 +64,7 @@ impl TokenStore for CountingStore {
     }
 }
 
-async fn counting() -> Option<(super::kevy_server::KevyServer, CountingStore)> {
+async fn counting() -> Option<(bakasync_store::test_helpers::LiveValkey, CountingStore)> {
     let (server, store) = super::token_store().await?;
     Some((
         server,

@@ -57,25 +57,6 @@ mod seek_log_tests;
 #[cfg(test)]
 mod timeline_tests;
 
-/// Spawned-kevy server for the realtime tests: tests connect the
-/// store's Valkey-backed [`Store`](bakasync_store::valkey::Store) through
-/// [`bakasync_store::test_helpers`], never an in-memory map.
-#[cfg(test)]
-#[path = "../../../tests/support/kevy_server.rs"]
-mod kevy_server;
-
-/// Connect the store's Valkey-backed token store to a fresh spawned kevy
-/// server, or `None` (the test skips) when kevy is unavailable.
-#[cfg(test)]
-pub(crate) async fn token_store() -> Option<(kevy_server::KevyServer, bakasync_store::valkey::Store)>
-{
-    let server = kevy_server::KevyServer::try_start()?;
-    let store = bakasync_store::test_helpers::connect_store(&server.url())
-        .await
-        .expect("connect to kevy");
-    Some((server, store))
-}
-
 pub use playback::{
     apply_command, apply_loop_playlist, apply_loop_video, apply_pause, apply_play, apply_rate,
     apply_seek, control_event as playback_control_event,
@@ -88,3 +69,14 @@ pub use store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, SaveRoomState, StoreOwnerKindResolver,
     room_state_update, room_state_update_with,
 };
+
+/// The live Valkey (own keyspace) and its store, for the realtime tests.
+#[cfg(test)]
+pub(crate) async fn token_store() -> Option<(
+    bakasync_store::test_helpers::LiveValkey,
+    bakasync_store::valkey::Store,
+)> {
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    Some((valkey, store))
+}

@@ -1,19 +1,18 @@
 use super::*;
 
-/// kevy runs the viewer bind script (`cjson.decode` + `cjson.encode`
+/// Valkey runs the viewer bind script (`cjson.decode` + `cjson.encode`
 /// round-trip) and the room sweep script.
 #[tokio::test]
-async fn kevy_viewer_bind_and_room_sweep() {
+async fn valkey_viewer_bind_and_room_sweep() {
     use bakasync_media::local::viewer::{
         ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
         validate_viewer_capability,
     };
     use bakasync_store::valkey::keys;
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
-    let tag = format!("t-viewer-kevy-{}", stamp());
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    let tag = format!("t-viewer-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
     let vt_a = issue_viewer_capability(&store, &room_a, "u1")
         .await
@@ -65,16 +64,15 @@ async fn kevy_viewer_bind_and_room_sweep() {
     );
 }
 
-/// kevy runs both throttle scripts (read + increment-with-TTL).
+/// Valkey runs both throttle scripts (read + increment-with-TTL).
 #[tokio::test]
-async fn kevy_login_throttle() {
+async fn valkey_login_throttle() {
     use bakasync_api::login_throttle::{check_login_throttle, record_login_failure};
     use bakasync_store::throttle::{LOGIN_MAX_FAILS_PER_USER, login_throttle_keys};
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
-    let tag = format!("t15-kevy-{}", stamp());
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    let tag = format!("t15-valkey-{}", stamp());
     let (ip_key, user_key) = login_throttle_keys("203.0.113.9", &tag);
     store.del(&ip_key).await.unwrap();
     store.del(&user_key).await.unwrap();
@@ -98,10 +96,10 @@ async fn kevy_login_throttle() {
     store.del(&user_key).await.unwrap();
 }
 
-/// kevy runs the session write/save scripts and the delete script (nested
+/// Valkey runs the session write/save scripts and the delete script (nested
 /// `cjson.decode`), plus the one-trip revoke sweep.
 #[tokio::test]
-async fn kevy_session_delete_and_revoke() {
+async fn valkey_session_delete_and_revoke() {
     use std::collections::HashMap;
 
     use time::OffsetDateTime;
@@ -113,10 +111,9 @@ async fn kevy_session_delete_and_revoke() {
     use bakasync_store::admin::AdminBackend as _;
     use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
-    let uid = format!("revoke-kevy-{}", stamp());
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    let uid = format!("revoke-valkey-{}", stamp());
     let vstore = ValkeySessionStore::new(store.clone());
     let mut ids = Vec::new();
     for _ in 0..2 {
@@ -149,20 +146,19 @@ async fn kevy_session_delete_and_revoke() {
     );
 }
 
-/// kevy runs both index-sweep scripts (previews + local media with nested
+/// Valkey runs both index-sweep scripts (previews + local media with nested
 /// `cjson.decode`); the delete-room flow itself stays Valkey-only pending
-/// kevy validation of the `remove_from_index` script.
+/// Valkey validation of the `remove_from_index` script.
 #[tokio::test]
-async fn kevy_take_room_previews_and_media() {
+async fn valkey_take_room_previews_and_media() {
     use bakasync_media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
     use bakasync_realtime::delete_store::DeleteStore as _;
     use bakasync_realtime::playlist_preview::{PreviewRecord, save_preview};
     use bakasync_store::valkey::keys;
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
-    let tag = format!("t25-kevy-{}", stamp());
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    let tag = format!("t25-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
 
     for (room, pid) in [(&room_a, "pv-a"), (&room_b, "pv-b")] {

@@ -5,19 +5,20 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use crate::support::kevy_store::KevyStore;
-
 use bakasync_ws::WsState;
 
 use super::helpers::*;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn add_local_returns_created_item_and_fans_out() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &room_with_items("room-1", &owner, vec![]));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &room_with_items("room-1", &owner, vec![])).await;
     let ws = WsState::new();
     let mut rx = ws.subscribe();
 
@@ -67,13 +68,16 @@ async fn add_local_returns_created_item_and_fans_out() {
 #[tokio::test]
 async fn add_url_rejects_ssrf_empty_and_full_playlists() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &room_with_items("room-1", &owner, vec![item("item-0", "a")]),
-    );
+    )
+    .await;
 
     // Link-local URL: SSRF-gated without touching the network.
     let (status, body) = call(
@@ -104,7 +108,7 @@ async fn add_url_rejects_ssrf_empty_and_full_playlists() {
     for n in 0..50 {
         full.playlist.push(item(&format!("item-{n}"), "x"));
     }
-    put_room(&rooms, &full);
+    put_room(&valkey.kv, &full).await;
     let (status, body) = call(
         app(rooms, accounts, &sessions, WsState::new()),
         "POST",

@@ -36,12 +36,3 @@ pub mod web;
 
 #[cfg(test)]
 extern crate self as bakasync;
-
-/// Shared in-process test backend for unit tests: the
-/// `tests/support/kevy_store.rs` file included once, so no `#[path]`
-/// duplicates and no `allow(dead_code)` / `allow(clippy::duplicate_mod)` are
-/// needed at the call sites. Integration tests use `support::kevy_store`
-/// directly; unit tests use `crate::test_support::KevyStore`.
-#[cfg(test)]
-#[path = "../tests/support/kevy_store.rs"]
-mod test_support;

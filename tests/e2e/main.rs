@@ -3,10 +3,8 @@
 //!
 //! Each scenario boots the same route composition `main.rs` mounts for a
 //! Valkey-backed server (WS + local auth + room deletion behind the real
-//! session layer) on `127.0.0.1:0`. Every test is `#[ignore]`: it needs live
-//! Valkey, e.g. `docker run -d --rm -p 127.0.0.1:6399:6379
-//! valkey/valkey:9.1-alpine`, then
-//! `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test --test e2e -- --ignored`.
+//! session layer) on `127.0.0.1:0`. They need `VALKEY_TEST_URL`, which
+//! `scripts/test-suite.sh` sets.
 
 #![allow(
     clippy::unwrap_used,

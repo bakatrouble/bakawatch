@@ -7,37 +7,37 @@ use serde_json::json;
 
 use bakasync_domain::state::{OwnerKind, Participant, PlaylistItem, Role, create_room_state};
 
-use super::backend::FakeMyRoomsBackend;
 use super::helpers::{account_in, call};
+use super::helpers::{put_room, stores};
 
 #[tokio::test]
 async fn owner_sees_own_rooms_only() {
-    let backend = FakeMyRoomsBackend::default();
+    let (valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Alice").await;
     let (_, other_uid) = account_in(&backend, "Bob").await;
     let mut own = create_room_state("own-room", &uid, OwnerKind::User, 2000);
     own.room_security.join_password_hash = Some("phc-hash".to_owned());
     own.room_security.default_join_role = Role::Moderator;
-    backend.put_room(&own);
-    backend.put_room(&create_room_state(
-        "other-room",
-        &other_uid,
-        OwnerKind::User,
-        3000,
-    ));
-    backend.put_room(&create_room_state(
-        "anon-room",
-        "anon-1",
-        OwnerKind::Anonymous,
-        4000,
-    ));
+    put_room(&valkey, &backend, &own).await;
+    put_room(
+        &valkey,
+        &backend,
+        &create_room_state("other-room", &other_uid, OwnerKind::User, 3000),
+    )
+    .await;
+    put_room(
+        &valkey,
+        &backend,
+        &create_room_state("anon-room", "anon-1", OwnerKind::Anonymous, 4000),
+    )
+    .await;
     // Same owner id but anonymous-owned: never listed.
-    backend.put_room(&create_room_state(
-        "anon-mine",
-        &uid,
-        OwnerKind::Anonymous,
-        5000,
-    ));
+    put_room(
+        &valkey,
+        &backend,
+        &create_room_state("anon-mine", &uid, OwnerKind::Anonymous, 5000),
+    )
+    .await;
 
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);
@@ -57,17 +57,17 @@ async fn owner_sees_own_rooms_only() {
 
 #[tokio::test]
 async fn rows_carry_display_name_when_set() {
-    let backend = FakeMyRoomsBackend::default();
+    let (valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Alice").await;
     let mut named = create_room_state("named-room", &uid, OwnerKind::User, 2000);
     named.display_name = Some("Cozy Lounge".to_owned());
-    backend.put_room(&named);
-    backend.put_room(&create_room_state(
-        "plain-room",
-        &uid,
-        OwnerKind::User,
-        1000,
-    ));
+    put_room(&valkey, &backend, &named).await;
+    put_room(
+        &valkey,
+        &backend,
+        &create_room_state("plain-room", &uid, OwnerKind::User, 1000),
+    )
+    .await;
 
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);
@@ -100,15 +100,15 @@ async fn rows_carry_display_name_when_set() {
 #[tokio::test]
 async fn rows_carry_permanent() {
     use bakasync_domain::slugs::generate_random_slug;
-    let backend = FakeMyRoomsBackend::default();
+    let (valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Alice").await;
     // Custom slug: permanent even without the flag (migration rule).
     let custom = create_room_state("my-room", &uid, OwnerKind::User, 2000);
     // Random shape: the flag decides.
     let mut temp = create_room_state(&generate_random_slug(), &uid, OwnerKind::User, 1000);
     temp.permanent = false;
-    backend.put_room(&custom);
-    backend.put_room(&temp);
+    put_room(&valkey, &backend, &custom).await;
+    put_room(&valkey, &backend, &temp).await;
     let temp_id = temp.room_id.clone();
 
     let (status, body) = call(backend, session).await;
@@ -128,7 +128,7 @@ async fn rows_carry_permanent() {
 
 #[tokio::test]
 async fn rows_carry_current_item_and_viewer_count() {
-    let backend = FakeMyRoomsBackend::default();
+    let (valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Alice").await;
     let mut state = create_room_state("queued-room", &uid, OwnerKind::User, 2000);
     state.playlist = vec![
@@ -161,13 +161,13 @@ async fn rows_carry_current_item_and_viewer_count() {
             .participants
             .insert(user.to_owned(), Participant::new(role, 2000));
     }
-    backend.put_room(&state);
-    backend.put_room(&create_room_state(
-        "empty-room",
-        &uid,
-        OwnerKind::User,
-        1000,
-    ));
+    put_room(&valkey, &backend, &state).await;
+    put_room(
+        &valkey,
+        &backend,
+        &create_room_state("empty-room", &uid, OwnerKind::User, 1000),
+    )
+    .await;
     let mut thumb = create_room_state("thumb-room", &uid, OwnerKind::User, 1500);
     thumb.playlist = vec![PlaylistItem {
         id: "only".to_owned(),
@@ -181,7 +181,7 @@ async fn rows_carry_current_item_and_viewer_count() {
             .into_iter()
             .collect(),
     }];
-    backend.put_room(&thumb);
+    put_room(&valkey, &backend, &thumb).await;
 
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);
@@ -212,10 +212,15 @@ async fn rows_carry_current_item_and_viewer_count() {
 
 #[tokio::test]
 async fn rows_sort_newest_first() {
-    let backend = FakeMyRoomsBackend::default();
+    let (valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Alice").await;
     for (slug, at) in [("old-room", 1000), ("new-room", 3000), ("mid-room", 2000)] {
-        backend.put_room(&create_room_state(slug, &uid, OwnerKind::User, at));
+        put_room(
+            &valkey,
+            &backend,
+            &create_room_state(slug, &uid, OwnerKind::User, at),
+        )
+        .await;
     }
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);
@@ -234,15 +239,15 @@ async fn rows_sort_newest_first() {
 
 #[tokio::test]
 async fn list_caps_at_200_newest() {
-    let backend = FakeMyRoomsBackend::default();
+    let (valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Alice").await;
     for n in 0..205 {
-        backend.put_room(&create_room_state(
-            &format!("room-{n:03}"),
-            &uid,
-            OwnerKind::User,
-            n,
-        ));
+        put_room(
+            &valkey,
+            &backend,
+            &create_room_state(&format!("room-{n:03}"), &uid, OwnerKind::User, n),
+        )
+        .await;
     }
     let (status, body) = call(backend, session).await;
     assert_eq!(status, StatusCode::OK);

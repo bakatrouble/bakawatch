@@ -1,15 +1,14 @@
 use super::*;
 
-/// kevy runs the slug claim/release scripts: exactly one of 16 concurrent
+/// Valkey runs the slug claim/release scripts: exactly one of 16 concurrent
 /// claims wins, and release frees the slug for re-claim.
 #[tokio::test]
-async fn kevy_slug_claim_race() {
+async fn valkey_slug_claim_race() {
     use bakasync_domain::slugs::is_valid_slug;
     use bakasync_realtime::slugs::{SlugError, claim_custom_slug, claim_random_slug, release_slug};
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
     let slug = format!("race-{}-{}", std::process::id(), stamp());
     release_slug(&store, &slug).await.expect("pre-clean");
 
@@ -43,18 +42,17 @@ async fn kevy_slug_claim_race() {
     release_slug(&store, &slug).await.expect("cleanup");
 }
 
-/// kevy runs the CAS script: stale revisions lose with the current record,
+/// Valkey runs the CAS script: stale revisions lose with the current record,
 /// fresh ones apply.
 #[tokio::test]
-async fn kevy_room_state_cas() {
+async fn valkey_room_state_cas() {
     use bakasync_domain::state::{OwnerKind, create_room_state};
     use bakasync_store::room_state::CasOutcome;
     use bakasync_store::valkey::keys;
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
-    let room_id = format!("t05-kevy-{}", stamp());
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    let room_id = format!("t05-valkey-{}", stamp());
     let mut state = create_room_state(&room_id, "u1", OwnerKind::User, 1_700_000_000_000);
     assert!(matches!(
         store
@@ -98,11 +96,11 @@ async fn kevy_room_state_cas() {
     assert_eq!(back.revision, 1);
 }
 
-/// kevy runs room-state pub/sub: every `put_room_state`/`cas_room_state`
+/// Valkey runs room-state pub/sub: every `put_room_state`/`cas_room_state`
 /// publishes on `room:{id}:state`, the subscriber sees the bump inline, and
 /// oversize rooms arrive revision-only (one GET fetches the full state).
 #[tokio::test]
-async fn kevy_room_state_pubsub() {
+async fn valkey_room_state_pubsub() {
     use std::time::Duration;
 
     use bakasync_domain::state::{OwnerKind, create_room_state};
@@ -111,13 +109,15 @@ async fn kevy_room_state_pubsub() {
     use bakasync_store::valkey::keys;
     use futures_util::StreamExt as _;
 
-    let Some((_kevy, store)) = kevy_store().await else {
-        return;
-    };
-    let room_id = format!("t112-kevy-{}", stamp());
+    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let store = valkey.store.clone();
+    let room_id = format!("t112-valkey-{}", stamp());
     let channel = keys::room_state(&room_id);
     let mut pubsub = store.state_pubsub().await.expect("pubsub");
-    pubsub.subscribe(channel.as_str()).await.expect("subscribe");
+    pubsub
+        .subscribe(store.prefixed(channel.as_str()))
+        .await
+        .expect("subscribe");
     let mut stream = pubsub.on_message();
 
     let mut state = create_room_state(&room_id, "u1", OwnerKind::User, 1_700_000_000_000);

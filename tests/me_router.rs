@@ -24,12 +24,10 @@ use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
-fn app(store: KevyStore, sessions: &MemoryStore, allow: bool) -> axum::Router {
+fn app(store: SqlStore, sessions: &MemoryStore, allow: bool) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -64,7 +62,7 @@ async fn get(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) {
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 
-async fn authed_cookie(sessions: &MemoryStore, store: &KevyStore, username: &str) -> String {
+async fn authed_cookie(sessions: &MemoryStore, store: &SqlStore, username: &str) -> String {
     let uid = match register_account(store, username, "argon2id-hash")
         .await
         .unwrap()
@@ -80,8 +78,9 @@ async fn authed_cookie(sessions: &MemoryStore, store: &KevyStore, username: &str
 
 #[tokio::test]
 async fn anonymous_inherits_allow_anonymous_true() {
+    let valkey = live_valkey().await;
     let sessions = MemoryStore::default();
-    let (status, body) = get(app(KevyStore::default(), &sessions, true), None).await;
+    let (status, body) = get(app(live_sql(&valkey.store).await, &sessions, true), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"], Value::Null);
     assert_eq!(body["loginMethods"], json!([]));
@@ -91,8 +90,9 @@ async fn anonymous_inherits_allow_anonymous_true() {
 
 #[tokio::test]
 async fn anonymous_forbidden_when_disallowed() {
+    let valkey = live_valkey().await;
     let sessions = MemoryStore::default();
-    let (status, body) = get(app(KevyStore::default(), &sessions, false), None).await;
+    let (status, body) = get(app(live_sql(&valkey.store).await, &sessions, false), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"], Value::Null);
     assert_eq!(body["canCreateRooms"], json!(false));
@@ -101,7 +101,8 @@ async fn anonymous_forbidden_when_disallowed() {
 
 #[tokio::test]
 async fn logged_in_user_sees_identity_and_rights() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Alice").await;
     for allow in [true, false] {
@@ -118,7 +119,8 @@ async fn logged_in_user_sees_identity_and_rights() {
 
 #[tokio::test]
 async fn admin_site_role_flows_into_user_block() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Root").await;
     AdminBackend::set_site_role(&store, &session_uid(&sessions, &cookie).await, "admin")
@@ -311,7 +313,8 @@ async fn backend_failure_on_identities_lookup_is_500() {
 
 #[tokio::test]
 async fn disabled_account_treated_as_anonymous() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Dave").await;
     let uid = session_uid(&sessions, &cookie).await;
@@ -328,7 +331,8 @@ async fn disabled_account_treated_as_anonymous() {
 
 #[tokio::test]
 async fn response_has_exact_shape() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Alice").await;
     let (_, body) = get(app(store, &sessions, true), Some(&cookie)).await;

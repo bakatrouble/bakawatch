@@ -7,12 +7,12 @@ use tower_sessions::MemoryStore;
 use bakasync_auth::sessions::test_session;
 use bakasync_store::admin::AdminBackend;
 
-use super::backend::FakeMyRoomsBackend;
+use super::helpers::stores;
 use super::helpers::{account_in, call};
 
 #[tokio::test]
 async fn anonymous_request_is_401() {
-    let backend = FakeMyRoomsBackend::default();
+    let (_valkey, backend) = stores().await;
     let (status, body) = call(backend, test_session(MemoryStore::default())).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "unauthenticated");
@@ -20,9 +20,9 @@ async fn anonymous_request_is_401() {
 
 #[tokio::test]
 async fn disabled_account_is_401() {
-    let backend = FakeMyRoomsBackend::default();
+    let (_valkey, backend) = stores().await;
     let (session, uid) = account_in(&backend, "Dave").await;
-    AdminBackend::set_disabled(&backend.accounts, &uid, true)
+    AdminBackend::set_disabled(&backend, &uid, true)
         .await
         .unwrap();
     let (status, body) = call(backend, session).await;

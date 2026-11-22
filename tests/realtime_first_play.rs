@@ -1,4 +1,4 @@
-//! Resolve-on-first-play tests over the in-process [`KevyStore`] leases,
+//! Resolve-on-first-play tests over the in-process [`Store`] leases,
 //! against the real store instead of a second fake.
 #![allow(
     clippy::unwrap_used,
@@ -10,13 +10,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
-use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use std::future::Future;
@@ -29,7 +23,10 @@ use bakasync_realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakasync_realtime::playlist_live::{SyncOutcome, apply_sync_op};
 use bakasync_realtime::playlist_reclaim::ReclaimRoomStore;
+use bakasync_store::test_helpers::live_valkey;
+use bakasync_store::valkey::Store;
 use bakasync_wire::playlist_msg::decode_playlist_command;
+use std::collections::HashMap;
 
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
@@ -54,28 +51,6 @@ struct FakeDns;
 impl DnsLookup for FakeDns {
     fn lookup(&self, _hostname: &str) -> Result<Vec<std::net::IpAddr>, DnsLookupError> {
         Err(DnsLookupError::Failed("no network in tests".to_owned()))
-    }
-}
-
-#[derive(Default)]
-struct FakeRooms {
-    rooms: Mutex<HashMap<String, RoomState>>,
-}
-
-#[allow(clippy::unused_async_trait_impl)] // fake of an async store trait for hermetic tests; nothing to await.
-impl ReclaimRoomStore for FakeRooms {
-    type Error = String;
-
-    async fn load_room(&self, room_id: &str) -> Result<Option<RoomState>, String> {
-        Ok(self.rooms.lock().expect("rooms").get(room_id).cloned())
-    }
-
-    async fn save_room(&self, state: &RoomState) -> Result<(), String> {
-        self.rooms
-            .lock()
-            .expect("rooms")
-            .insert(state.room_id.clone(), state.clone());
-        Ok(())
     }
 }
 
@@ -139,9 +114,9 @@ fn ready_media() -> ResolvedMedia {
 }
 
 async fn drive_with<F, Fut>(
-    rooms: &FakeRooms,
-    leases: &KevyStore,
-    tokens: &KevyStore,
+    rooms: &Store,
+    leases: &Store,
+    tokens: &Store,
     serve: &WsConfig,
     allow: &AllowList,
     resolve: F,
@@ -161,9 +136,9 @@ where
 }
 
 fn drive<'a>(
-    rooms: &'a FakeRooms,
-    leases: &'a KevyStore,
-    tokens: &'a KevyStore,
+    rooms: &'a Store,
+    leases: &'a Store,
+    tokens: &'a Store,
     serve: &'a WsConfig,
     allow: &'a AllowList,
     calls: &'a Arc<AtomicU64>,
@@ -183,12 +158,10 @@ fn drive<'a>(
     )
 }
 
-fn saved_item(rooms: &FakeRooms) -> PlaylistItem {
-    rooms
-        .rooms
-        .lock()
-        .expect("rooms")
-        .get("r1")
+async fn saved_item(rooms: &Store) -> PlaylistItem {
+    ReclaimRoomStore::load_room(rooms, "r1")
+        .await
+        .expect("load")
         .expect("room saved")
         .playlist
         .iter()
@@ -209,17 +182,18 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
     assert_eq!(name.as_deref(), Some("seed"));
     assert_eq!(state.current_index, 0);
 
-    let rooms = FakeRooms::default();
+    let valkey = live_valkey().await;
+    let rooms = valkey.store.clone();
     rooms.save_room(&state).await.expect("seed");
-    let leases = KevyStore::default();
-    let tokens = KevyStore::default();
+    let leases = valkey.store.clone();
+    let tokens = valkey.store.clone();
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));
     let first = drive(&rooms, &leases, &tokens, &serve, &allow, &calls).await;
     assert!(matches!(first, ResolveOnce::Applied(_)), "resolve must run");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    let item = saved_item(&rooms);
+    let item = saved_item(&rooms).await;
     assert_eq!(item.ingest_status, "ready");
     assert_eq!(item.name, "Ready Title");
     assert_eq!(item.playable_url, "https://cdn.example/x.mp4");
@@ -232,17 +206,18 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
 
 #[tokio::test]
 async fn advance_onto_ready_item_does_not_resolve() {
+    let valkey = live_valkey().await;
     let mut state = seeded_state("ready");
     let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
-    let rooms = FakeRooms::default();
+    let rooms = valkey.store.clone();
     rooms.save_room(&state).await.expect("seed");
     let calls = Arc::new(AtomicU64::new(0));
     let got = drive(
         &rooms,
-        &KevyStore::default(),
-        &KevyStore::default(),
+        &valkey.store.clone(),
+        &valkey.store.clone(),
         &serve_config(),
         &AllowList::empty(),
         &calls,
@@ -254,17 +229,18 @@ async fn advance_onto_ready_item_does_not_resolve() {
 
 #[tokio::test]
 async fn advance_onto_error_item_does_not_resolve() {
+    let valkey = live_valkey().await;
     let mut state = seeded_state("error");
     let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
-    let rooms = FakeRooms::default();
+    let rooms = valkey.store.clone();
     rooms.save_room(&state).await.expect("seed");
     let calls = Arc::new(AtomicU64::new(0));
     let got = drive(
         &rooms,
-        &KevyStore::default(),
-        &KevyStore::default(),
+        &valkey.store.clone(),
+        &valkey.store.clone(),
         &serve_config(),
         &AllowList::empty(),
         &calls,
@@ -285,13 +261,14 @@ async fn advance_onto_local_resolving_item_without_url_does_not_resolve() {
 
 #[tokio::test]
 async fn concurrent_resolves_run_only_once() {
-    let rooms = FakeRooms::default();
+    let valkey = live_valkey().await;
+    let rooms = valkey.store.clone();
     rooms
         .save_room(&seeded_state("resolving"))
         .await
         .expect("seed");
-    let leases = KevyStore::default();
-    let tokens = KevyStore::default();
+    let leases = valkey.store.clone();
+    let tokens = valkey.store.clone();
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));
@@ -337,5 +314,5 @@ async fn concurrent_resolves_run_only_once() {
         .count();
     assert_eq!(applied, 1, "exactly one resolve applies");
     assert_eq!(calls.load(Ordering::SeqCst), 1, "one resolve total");
-    assert_eq!(saved_item(&rooms).ingest_status, "ready");
+    assert_eq!(saved_item(&rooms).await.ingest_status, "ready");
 }

@@ -75,6 +75,9 @@ pub struct Store {
     conn: redis::aio::ConnectionManager,
     client: Box<redis::Client>,
     op_timeout: Duration,
+    /// Prepended to every key this store sends (`""` in production). Tests
+    /// give each test its own prefix so they share one server safely.
+    prefix: std::sync::Arc<str>,
 }
 
 /// Atomically increment a counter, setting the TTL only on creation
@@ -119,7 +122,30 @@ impl Store {
             conn,
             client: Box::new(client),
             op_timeout,
+            prefix: std::sync::Arc::from(""),
         })
+    }
+
+    /// The same connection with `prefix` prepended to every key, channel and
+    /// script key this store touches. The prefix is invisible to callers: keys
+    /// are passed and returned unprefixed. Used by tests for per-test
+    /// keyspaces.
+    #[must_use]
+    pub fn with_key_prefix(&self, prefix: &str) -> Self {
+        let mut store = self.clone();
+        store.prefix = std::sync::Arc::from(prefix);
+        store
+    }
+
+    /// `key` with this store's prefix. For the few places that talk to the
+    /// pub/sub connection directly (`state_pubsub` subscribers).
+    #[must_use]
+    pub fn prefixed(&self, key: &str) -> String {
+        format!("{}{key}", self.prefix)
+    }
+
+    fn pk(&self, key: &str) -> String {
+        self.prefixed(key)
     }
 
     /// Liveness probe: `PING` must return `PONG`.
@@ -141,10 +167,11 @@ impl Store {
     /// Publish `payload` on `channel` (fire-and-forget room-state fan-out).
     /// Callers log a warning on error but never fail the write.
     pub async fn publish(&self, channel: &str, payload: &str) -> Result<(), StoreError> {
+        let channel = self.pk(channel);
         self.run(
             "publish",
-            Some(channel),
-            self.conn().publish(channel, payload),
+            Some(channel.as_str()),
+            self.conn().publish(channel.as_str(), payload),
         )
         .await
     }
@@ -166,14 +193,16 @@ impl Store {
 
     /// Read a string value; `None` when the key is absent.
     pub async fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
-        self.run("get", Some(key), self.conn().get(key)).await
+        let key = self.pk(key);
+        self.run("get", Some(key.as_str()), self.conn().get(key.as_str()))
+            .await
     }
 
     /// `true` when a `user:{uid}` account row exists. Room ownership
     /// resolution uses this: an identity with an account row is a `user`,
     /// otherwise `anonymous`.
     pub async fn account_exists(&self, uid: &str) -> Result<bool, StoreError> {
-        let key = crate::valkey::keys::user(uid);
+        let key = self.pk(&crate::valkey::keys::user(uid));
         let mut c = self.conn();
         self.run("account_exists", Some(key.as_str()), c.exists(key.clone()))
             .await
@@ -182,8 +211,13 @@ impl Store {
     /// Write a string value with no expiry, for keys kept
     /// without a TTL (rooms, accounts, audit log, index sets).
     pub async fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {
-        self.run("set", Some(key), self.conn().set(key, value))
-            .await
+        let key = self.pk(key);
+        self.run(
+            "set",
+            Some(key.as_str()),
+            self.conn().set(key.as_str(), value),
+        )
+        .await
     }
 
     /// Write a string value with a TTL in seconds (`SET EX`), for keys
@@ -195,10 +229,11 @@ impl Store {
         value: &str,
         ttl_secs: u64,
     ) -> Result<(), StoreError> {
+        let key = self.pk(key);
         self.run(
             "set_with_ttl",
-            Some(key),
-            self.conn().set_ex(key, value, ttl_secs),
+            Some(key.as_str()),
+            self.conn().set_ex(key.as_str(), value, ttl_secs),
         )
         .await
     }
@@ -213,12 +248,17 @@ impl Store {
         value: &str,
         ttl_secs: u64,
     ) -> Result<bool, StoreError> {
+        let key = self.pk(key);
         let mut cmd = redis::cmd("SET");
-        cmd.arg(key).arg(value).arg("EX").arg(ttl_secs).arg("NX");
+        cmd.arg(key.as_str())
+            .arg(value)
+            .arg("EX")
+            .arg(ttl_secs)
+            .arg("NX");
         let set: Option<String> = self
             .run(
                 "set_nx_with_ttl",
-                Some(key),
+                Some(key.as_str()),
                 cmd.query_async(&mut self.conn()),
             )
             .await?;
@@ -229,19 +269,29 @@ impl Store {
     /// Used by the 7 d sliding proxy entries and the yt-dlp lock heartbeat.
     #[allow(clippy::cast_possible_wrap)] // callers pass day-scale TTL consts; `as` cannot wrap.
     pub async fn touch(&self, key: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        self.run("touch", Some(key), self.conn().expire(key, ttl_secs as i64))
-            .await
+        let key = self.pk(key);
+        self.run(
+            "touch",
+            Some(key.as_str()),
+            self.conn().expire(key.as_str(), ttl_secs as i64),
+        )
+        .await
     }
 
     /// Remaining TTL in seconds, or `None` when the key has no TTL or is absent.
     pub async fn ttl(&self, key: &str) -> Result<Option<i64>, StoreError> {
-        let secs: i64 = self.run("ttl", Some(key), self.conn().ttl(key)).await?;
+        let key = self.pk(key);
+        let secs: i64 = self
+            .run("ttl", Some(key.as_str()), self.conn().ttl(key.as_str()))
+            .await?;
         if secs < 0 { Ok(None) } else { Ok(Some(secs)) }
     }
 
     /// Delete a key; no error when it is already absent.
     pub async fn del(&self, key: &str) -> Result<(), StoreError> {
-        self.run("del", Some(key), self.conn().del(key)).await
+        let key = self.pk(key);
+        self.run("del", Some(key.as_str()), self.conn().del(key.as_str()))
+            .await
     }
 
     /// Atomically increment a counter, setting the TTL only on creation
@@ -269,28 +319,50 @@ impl Store {
     where
         RV: redis::FromRedisValue,
     {
-        self.run("eval", None, eval_on(&mut self.conn(), script, keys, args))
-            .await
+        let script = format!("local NS = {:?}\n{script}", &*self.prefix);
+        let keys: Vec<String> = keys.iter().map(|k| self.pk(k)).collect();
+        let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+        self.run(
+            "eval",
+            None,
+            eval_on(&mut self.conn(), &script, &key_refs, args),
+        )
+        .await
     }
 
     /// Write one field of a HASH key (no TTL). Used for identity hashes
     /// (`room:{id}:identity`).
     pub async fn hset(&self, key: &str, field: &str, value: &str) -> Result<(), StoreError> {
-        self.run("hset", Some(key), self.conn().hset(key, field, value))
-            .await
+        let key = self.pk(key);
+        self.run(
+            "hset",
+            Some(key.as_str()),
+            self.conn().hset(key.as_str(), field, value),
+        )
+        .await
     }
 
     /// Read one field of a HASH key; `None` when the key or field is absent.
     pub async fn hget(&self, key: &str, field: &str) -> Result<Option<String>, StoreError> {
-        self.run("hget", Some(key), self.conn().hget(key, field))
-            .await
+        let key = self.pk(key);
+        self.run(
+            "hget",
+            Some(key.as_str()),
+            self.conn().hget(key.as_str(), field),
+        )
+        .await
     }
 
     /// Read all members of a SET key; empty when the key is absent. Used for
     /// `user:{uid}:identities`.
     pub async fn smembers(&self, key: &str) -> Result<Vec<String>, StoreError> {
-        self.run("smembers", Some(key), self.conn().smembers(key))
-            .await
+        let key = self.pk(key);
+        self.run(
+            "smembers",
+            Some(key.as_str()),
+            self.conn().smembers(key.as_str()),
+        )
+        .await
     }
 
     /// Batched string reads in one round trip: one Lua step that `GET`s

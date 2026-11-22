@@ -109,7 +109,14 @@ pub fn build_api_router(
     }
     api = api.fallback(api_not_found);
     let api_nested = Router::new().nest("/api", api);
-    let mut combined = api_nested.merge(bakasync_ws::router(ws_state));
+    // The WS upgrade needs the session too, so a logged-in socket joins as
+    // its account. Without a store there are no sessions: anonymous only.
+    let ws = bakasync_ws::router(ws_state);
+    let ws = match backends.store.as_ref() {
+        Some(store) => ws.layer(session_layer(store, config.public_domain.as_deref())),
+        None => ws,
+    };
+    let mut combined = api_nested.merge(ws);
     let origin_guard =
         origin_guard::OriginGuard::from_public_domain(config.public_domain.as_deref());
     combined = combined.layer(axum::middleware::from_fn_with_state(

@@ -71,7 +71,8 @@ pub fn unique_tag() -> String {
 /// When `VALKEY_TEST_URL` is unset or Valkey is unreachable.
 pub async fn spawn(allow_anonymous: bool) -> E2e {
     let url = bakasync_store::test_helpers::valkey_test_url();
-    let store = bakasync_store::test_helpers::connect_store(&url)
+    // Own keyspace for this server, so parallel scenarios never share keys.
+    let store = bakasync_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
     // Metadata lives in SQL like production (fresh temp database per

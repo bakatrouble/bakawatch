@@ -198,18 +198,22 @@ async fn append_audit<S: AdminStore>(
 
 #[cfg(test)]
 mod tests {
-    use crate::test_support::KevyStore;
     use bakasync_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AdminStore};
+    use bakasync_store::test_helpers::live_valkey;
 
     #[tokio::test]
     async fn audit_append_is_capped_like_the_valkey_script() {
-        let store = KevyStore::default();
+        let valkey = live_valkey().await;
+        let store = valkey.store.clone();
         for n in 0..(AUDIT_ADMIN_MAX_ENTRIES + 50) {
             AdminStore::append_audit(&store, &format!("entry-{n}"))
                 .await
                 .unwrap();
         }
-        let entries = store.audit_entries();
+        let entries = valkey
+            .kv
+            .list(bakasync_store::valkey::keys::audit_admin())
+            .await;
         assert_eq!(entries.len(), AUDIT_ADMIN_MAX_ENTRIES);
         // The oldest 50 are dropped; the newest entry is always kept.
         assert_eq!(entries.first().unwrap(), "entry-50");

@@ -8,8 +8,6 @@ use serde_json::Value;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use crate::support::kevy_store::KevyStore;
-
 use bakasync_api::routes::playlist::{PlaylistState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
@@ -17,6 +15,7 @@ use bakasync_config::Cli;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_realtime::identity::hash_secret;
+use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::keys;
 use bakasync_ws::WsState;
 
@@ -27,8 +26,8 @@ pub(crate) fn serve_config() -> bakasync_config::ServeConfig {
 }
 
 pub(crate) fn app(
-    rooms: KevyStore,
-    accounts: KevyStore,
+    rooms: bakasync_store::valkey::Store,
+    accounts: SqlStore,
     sessions: &MemoryStore,
     ws: WsState,
 ) -> axum::Router {
@@ -47,7 +46,7 @@ pub(crate) fn app(
 
 pub(crate) async fn register(
     sessions: &MemoryStore,
-    accounts: &KevyStore,
+    accounts: &SqlStore,
     username: &str,
 ) -> (String, String) {
     let uid = match register_account(accounts, username, "hash").await.unwrap() {
@@ -63,20 +62,30 @@ pub(crate) async fn register(
     )
 }
 
-pub(crate) fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
-    store.set(
+pub(crate) async fn put_room(
+    kv: &bakasync_store::test_helpers::Kv,
+    state: &bakasync_domain::state::RoomState,
+) {
+    kv.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
-    );
-    store.sadd(keys::room_index(), &state.room_id);
+    )
+    .await;
+    kv.sadd(keys::room_index(), &state.room_id).await;
 }
 
-pub(crate) fn store_identity(store: &KevyStore, room: &str, user: &str, secret: &str) {
-    store.hset(
+pub(crate) async fn store_identity(
+    kv: &bakasync_store::test_helpers::Kv,
+    room: &str,
+    user: &str,
+    secret: &str,
+) {
+    kv.hset(
         &keys::room_identity(room),
         user,
         &hash_secret(secret).unwrap(),
-    );
+    )
+    .await;
 }
 
 pub(crate) fn item(id: &str, name: &str) -> PlaylistItem {

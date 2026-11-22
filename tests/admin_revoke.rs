@@ -1,4 +1,4 @@
-//! Session-revocation tests over the in-process [`KevyStore`],
+//! Session-revocation tests over the in-process [`SqlStore`],
 //! against the real store instead of a second fake.
 
 #![allow(
@@ -11,14 +11,12 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use support::kevy_store::KevyStore;
 use tower_sessions::{MemoryStore, SessionStore as _};
 
 use bakasync_api::routes::admin_store::revoke_all_sessions;
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 fn owned_record(uid: &str) -> tower_sessions::session::Record {
     let mut data = std::collections::HashMap::new();
@@ -32,7 +30,8 @@ fn owned_record(uid: &str) -> tower_sessions::session::Record {
 
 #[tokio::test]
 async fn revoke_all_sessions_drops_records_and_index() {
-    let backend = KevyStore::default();
+    let valkey = live_valkey().await;
+    let backend = live_sql(&valkey.store).await;
     let uid = match register_account(&backend, "RevokeMe", "hash")
         .await
         .unwrap()

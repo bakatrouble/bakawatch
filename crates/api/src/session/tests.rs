@@ -107,7 +107,6 @@ async fn session_record_json_roundtrip_shape() {
 
 /// Live-Valkey one-step revoke (the `AdminBackend` fast path): saved
 /// session records plus the index disappear, and the count comes back.
-#[ignore = "needs live Valkey"]
 #[tokio::test]
 async fn live_valkey_revoke_sessions_fast() {
     use bakasync_store::admin::AdminBackend;

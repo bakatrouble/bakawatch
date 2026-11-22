@@ -13,25 +13,30 @@
 
 use std::time::Duration;
 
-mod support;
-
 use bakasync_media::ytdlp::lock::{LockBackend, with_extract_lock_impl};
-use support::kevy_store::KevyStore;
+use bakasync_store::test_helpers::live_valkey;
+use bakasync_store::valkey::Store;
 
 /// A backend whose `release` always fails.
-#[derive(Clone, Default)]
-struct ReleaseFails(KevyStore);
+#[derive(Clone)]
+struct ReleaseFails(Store);
 
 #[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
 impl LockBackend for ReleaseFails {
     type Error = String;
 
     async fn try_acquire(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, String> {
-        self.0.try_acquire(key, token, ttl_secs).await
+        self.0
+            .try_acquire(key, token, ttl_secs)
+            .await
+            .map_err(|err| err.to_string())
     }
 
     async fn renew(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, String> {
-        self.0.renew(key, token, ttl_secs).await
+        self.0
+            .renew(key, token, ttl_secs)
+            .await
+            .map_err(|err| err.to_string())
     }
 
     async fn release(&self, _key: &str, _token: &str) -> Result<(), String> {
@@ -41,7 +46,8 @@ impl LockBackend for ReleaseFails {
 
 #[tokio::test]
 async fn release_failure_still_returns_work() {
-    let backend = ReleaseFails::default();
+    let valkey = live_valkey().await;
+    let backend = ReleaseFails(valkey.store.clone());
     let got = with_extract_lock_impl(
         &backend,
         "abc",

@@ -101,7 +101,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "needs Valkey at VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
     async fn login_throttle_live_valkey() {
         let store = connect_test_store().await.expect("connect to Valkey");
         let tag = format!(

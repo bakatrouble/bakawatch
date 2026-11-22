@@ -78,7 +78,6 @@ fn decode_state_message_malformed_falls_back() {
 /// Live-Valkey round-trip for the room record. Ignored by default;
 /// run with a real Valkey, e.g.:
 /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_room_state_roundtrip() {
     let store = bakasync_store::test_helpers::connect_test_store()
@@ -116,7 +115,6 @@ async fn live_valkey_room_state_roundtrip() {
 /// Live-Valkey CAS fencing for the room record. Ignored by default; run
 /// with a real Valkey, e.g.:
 /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_room_state_cas() {
     let store = bakasync_store::test_helpers::connect_test_store()

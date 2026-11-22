@@ -1,4 +1,4 @@
-//! Playlist import tests (T24): the in-process kevy store, fake DNS, no network.
+//! Playlist import tests (T24): the live Valkey store, fake DNS, no network.
 //!
 //! Covers the full import, per-entry isolation (one failure does not stop
 //! the others), duplicate re-checks against the live playlist and within the
@@ -17,10 +17,6 @@
 
 use std::net::IpAddr;
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
@@ -34,6 +30,7 @@ use bakasync_realtime::playlist_import::{
 use bakasync_realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, load_preview, save_preview,
 };
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 struct FakeDns;
 
@@ -93,8 +90,8 @@ fn allow() -> AllowList {
     AllowList::empty()
 }
 
-#[test]
-fn full_import_adds_everything_resolving_with_preview_id() {
+#[tokio::test]
+async fn full_import_adds_everything_resolving_with_preview_id() {
     let mut s = state();
     let c = ctx(50);
     let dns = FakeDns;
@@ -169,8 +166,8 @@ fn full_import_adds_everything_resolving_with_preview_id() {
     );
 }
 
-#[test]
-fn one_failing_entry_does_not_stop_the_others() {
+#[tokio::test]
+async fn one_failing_entry_does_not_stop_the_others() {
     let mut s = state();
     let c = ctx(50);
     let dns = FakeDns;
@@ -210,8 +207,8 @@ fn one_failing_entry_does_not_stop_the_others() {
     assert_eq!(added_ids, vec!["entry-0", "entry-3"]);
 }
 
-#[test]
-fn duplicate_against_live_playlist_is_skipped() {
+#[tokio::test]
+async fn duplicate_against_live_playlist_is_skipped() {
     let mut s = state();
     let c = ctx(50);
     let dns = FakeDns;
@@ -233,8 +230,8 @@ fn duplicate_against_live_playlist_is_skipped() {
     assert_eq!(s.playlist.len(), 1);
 }
 
-#[test]
-fn repeated_entry_in_one_request_is_a_duplicate() {
+#[tokio::test]
+async fn repeated_entry_in_one_request_is_a_duplicate() {
     let mut s = state();
     let c = ctx(50);
     let dns = FakeDns;
@@ -253,8 +250,8 @@ fn repeated_entry_in_one_request_is_a_duplicate() {
     assert_eq!(outcome.skipped[0].reason, DUPLICATE_REASON);
 }
 
-#[test]
-fn playlist_limit_mid_import_skips_the_rest() {
+#[tokio::test]
+async fn playlist_limit_mid_import_skips_the_rest() {
     let mut s = state();
     let c = ctx(2);
     let dns = FakeDns;
@@ -283,8 +280,8 @@ fn playlist_limit_mid_import_skips_the_rest() {
     assert_eq!(s.playlist.len(), 2);
 }
 
-#[test]
-fn unknown_entry_id_is_skipped() {
+#[tokio::test]
+async fn unknown_entry_id_is_skipped() {
     let mut s = state();
     let c = ctx(50);
     let dns = FakeDns;
@@ -304,8 +301,8 @@ fn unknown_entry_id_is_skipped() {
     assert_eq!(outcome.failed, [] as [EntryIssue; 0]);
 }
 
-#[test]
-fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
+#[tokio::test]
+async fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
     let rec = record(vec![entry("entry-0", 0, "https://videos.test/v0")]);
     assert!(authorize_import(&rec, "room-1", "user-1").is_ok());
     for (room, caller) in [
@@ -326,8 +323,14 @@ fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
 
 #[tokio::test]
 async fn expired_preview_is_not_found() {
-    let store = KevyStore::default();
-    assert!(load_preview(&store, "missing").await.unwrap().is_none());
+    let valkey = live_valkey().await;
+    let _store = live_sql(&valkey.store).await;
+    assert!(
+        load_preview(&valkey.store, "missing")
+            .await
+            .unwrap()
+            .is_none()
+    );
     let event = preview_not_found_event();
     assert_eq!(event["type"], "room:error");
     assert_eq!(event["payload"]["code"], PREVIEW_NOT_FOUND_CODE);
@@ -335,16 +338,20 @@ async fn expired_preview_is_not_found() {
 
 #[tokio::test]
 async fn saved_preview_loads_for_import() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let _store = live_sql(&valkey.store).await;
     let rec = record(vec![entry("entry-0", 0, "https://videos.test/v0")]);
-    save_preview(&store, &rec).await.unwrap();
-    let loaded = load_preview(&store, "preview-1").await.unwrap().unwrap();
+    save_preview(&valkey.store, &rec).await.unwrap();
+    let loaded = load_preview(&valkey.store, "preview-1")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(loaded, rec);
     assert!(authorize_import(&loaded, "room-1", "user-1").is_ok());
 }
 
-#[test]
-fn import_payload_parsing_rejects_bad_shapes() {
+#[tokio::test]
+async fn import_payload_parsing_rejects_bad_shapes() {
     let (preview_id, entry_ids) = parse_import_payload_value(
         &serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": ["entry-0", "entry-1"]}),
     )

@@ -11,7 +11,7 @@ use super::fakes::*;
 
 #[tokio::test]
 async fn successful_get_passes_headers_through_and_forwards_fetch_meta() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(
         &f.state,
         MintMeta {
@@ -44,7 +44,7 @@ async fn successful_get_passes_headers_through_and_forwards_fetch_meta() {
 
 #[tokio::test]
 async fn full_get_allows_private_sixty_second_cache() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(&f.state, MintMeta::default()).await;
     f.transport.push(ok(b"bytes"));
     let (_, headers, _) = fetch(f.state, &token, false, None).await;
@@ -56,7 +56,7 @@ async fn full_get_allows_private_sixty_second_cache() {
 
 #[tokio::test]
 async fn head_returns_headers_without_body() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(&f.state, MintMeta::default()).await;
     f.transport.push(UpstreamResponse {
         status: 200,
@@ -76,24 +76,31 @@ async fn head_returns_headers_without_body() {
 #[tokio::test]
 #[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
 async fn successful_hit_slides_both_ttls() {
-    let f = fixture();
+    let f = fixture().await;
     let token = mint(&f.state, MintMeta::default()).await;
     // Stand in for elapsed time: shrink both TTLs, so the hit's sliding
     // refresh is observable on a real (clockless) backend.
-    f.store.expire(&keys::media_proxy(&token), 100);
-    f.store.expire(
-        &keys::media_proxy_by_url(&url_sha256_hex("https://cdn.example/v.mp4")),
-        100,
-    );
+    f.valkey.kv.expire(&keys::media_proxy(&token), 100).await;
+    f.valkey
+        .kv
+        .expire(
+            &keys::media_proxy_by_url(&url_sha256_hex("https://cdn.example/v.mp4")),
+            100,
+        )
+        .await;
     f.transport.push(ok(b"x"));
     let (status, _, _) = fetch(f.state.clone(), &token, false, None).await;
     assert_eq!(status, StatusCode::OK);
     for (name, ttl) in [
-        ("token", f.store.token_ttl(&token)),
+        ("token", f.valkey.kv.ttl(&keys::media_proxy(&token)).await),
         (
             "by-url",
-            f.store
-                .by_url_ttl(&url_sha256_hex("https://cdn.example/v.mp4")),
+            f.valkey
+                .kv
+                .ttl(&keys::media_proxy_by_url(&url_sha256_hex(
+                    "https://cdn.example/v.mp4",
+                )))
+                .await,
         ),
     ] {
         let ttl = ttl.expect("key has a TTL");

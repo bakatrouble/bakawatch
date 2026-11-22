@@ -9,7 +9,6 @@ use super::*;
 ///
 /// Accounts live in SQL like production (fresh temp database per run);
 /// the session layer and the login throttle still run on live Valkey.
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_register_login_logout() {
     use bakasync_api::session::layer::session_layer;

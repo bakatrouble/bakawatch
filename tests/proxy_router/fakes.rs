@@ -17,7 +17,8 @@ use bakasync_media::proxy::{
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 
-use crate::support::kevy_store::KevyStore;
+use bakasync_store::test_helpers::{LiveValkey, live_valkey};
+use bakasync_store::valkey::Store;
 
 #[derive(Clone, Default)]
 pub(crate) struct FakeDns;
@@ -113,17 +114,19 @@ impl HlsRewrite for FakeHls {
 }
 
 pub(crate) type TestState =
-    ProxyState<KevyStore, FakeDns, FakeTransport, FakeRooms, RecordingStaleHook, FakeHls>;
+    ProxyState<Store, FakeDns, FakeTransport, FakeRooms, RecordingStaleHook, FakeHls>;
 
 pub(crate) struct Fixture {
+    /// Holds the database lock for the whole test.
+    pub(crate) valkey: LiveValkey,
     pub(crate) state: TestState,
     pub(crate) transport: FakeTransport,
     pub(crate) stale: RecordingStaleHook,
-    pub(crate) store: KevyStore,
 }
 
-pub(crate) fn fixture() -> Fixture {
-    let store = KevyStore::default();
+pub(crate) async fn fixture() -> Fixture {
+    let valkey = live_valkey().await;
+    let store = valkey.store.clone();
     let transport = FakeTransport::default();
     let recorder = RecordingStaleHook::default();
     let state = ProxyState {
@@ -139,10 +142,10 @@ pub(crate) fn fixture() -> Fixture {
         allow: AllowList::empty(),
     };
     Fixture {
+        valkey,
         state,
         transport,
         stale: recorder,
-        store,
     }
 }
 

@@ -1,4 +1,4 @@
-//! OIDC identity-row tests over the in-process [`KevyStore`],
+//! OIDC identity-row tests over the in-process [`SqlStore`],
 //! against the real store instead of a second fake.
 
 #![allow(
@@ -11,16 +11,14 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
 use bakasync_domain::accounts::AccountStore as _;
 use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn lookup_miss_then_claim_then_hit() {
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
     let outcome = store
         .claim_oidc_account(NewOidcAccount {
@@ -67,7 +65,8 @@ async fn name_taken_identity_taken_and_uid_collision() {
             created_at: "0",
         }
     }
-    let store = KevyStore::default();
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     assert_eq!(
         store
             .claim_oidc_account(mk(

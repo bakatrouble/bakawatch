@@ -25,34 +25,37 @@ use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_realtime::identity::hash_secret;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::Kv;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys;
 use bakasync_ws::WsState;
 
-mod support;
-
-use support::kevy_store::KevyStore;
-
 /// Seed one room like the admission path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
-    store.set(
+async fn put_room(kv: &Kv, state: &bakasync_domain::state::RoomState) {
+    kv.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
-    );
-    store.sadd(keys::room_index(), &state.room_id);
+    )
+    .await;
+    kv.sadd(keys::room_index(), &state.room_id).await;
     if state.owner_kind == OwnerKind::User {
-        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
+            .await;
     }
 }
 
-fn read_room(store: &KevyStore, room_id: &str) -> bakasync_domain::state::RoomState {
-    let json = store
+async fn read_room(kv: &Kv, room_id: &str) -> bakasync_domain::state::RoomState {
+    let json = kv
         .get(&keys::room_state(room_id))
+        .await
         .unwrap_or_else(|| panic!("room {room_id} stored"));
     serde_json::from_str(&json).expect("state parses")
 }
 
-fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::Router {
+fn app(rooms: Store, accounts: SqlStore, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -64,8 +67,8 @@ fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::R
 }
 
 fn app_with_ws(
-    rooms: KevyStore,
-    accounts: KevyStore,
+    rooms: Store,
+    accounts: SqlStore,
     sessions: &MemoryStore,
     ws: WsState,
 ) -> axum::Router {
@@ -79,11 +82,7 @@ fn app_with_ws(
         .layer(layer)
 }
 
-async fn register(
-    sessions: &MemoryStore,
-    accounts: &KevyStore,
-    username: &str,
-) -> (String, String) {
+async fn register(sessions: &MemoryStore, accounts: &SqlStore, username: &str) -> (String, String) {
     let uid = match register_account(accounts, username, "hash").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -137,11 +136,13 @@ fn owner_room_with_guest(owner_uid: &str, guest_uid: &str) -> bakasync_domain::s
 #[tokio::test]
 async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (_, guest_uid) = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room_with_guest(&owner_uid, &guest_uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
 
     let ws = WsState::new();
     let mut rx = ws.subscribe();
@@ -157,7 +158,7 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
     assert_eq!(body["roomId"], "room-1");
     assert_eq!(body["participants"][&guest_uid]["role"], "moderator");
     assert_eq!(
-        read_room(&rooms, "room-1").participants[&guest_uid].role,
+        read_room(&valkey.kv, "room-1").await.participants[&guest_uid].role,
         Role::Moderator
     );
     let mut events = Vec::new();
@@ -176,11 +177,13 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
 #[tokio::test]
 async fn owner_cannot_change_their_own_entry() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (_, guest_uid) = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room_with_guest(&owner_uid, &guest_uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
 
     let (status, body) = put_role(
         app(rooms.clone(), accounts, &sessions),
@@ -193,7 +196,7 @@ async fn owner_cannot_change_their_own_entry() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "cannot_change_owner");
     assert_eq!(
-        read_room(&rooms, "room-1").participants[&owner_uid].role,
+        read_room(&valkey.kv, "room-1").await.participants[&owner_uid].role,
         Role::Owner
     );
 }
@@ -201,11 +204,13 @@ async fn owner_cannot_change_their_own_entry() {
 #[tokio::test]
 async fn unknown_target_nacks_target_not_in_room() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (_, guest_uid) = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room_with_guest(&owner_uid, &guest_uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
 
     let (status, body) = put_role(
         app(rooms.clone(), accounts, &sessions),
@@ -222,11 +227,13 @@ async fn unknown_target_nacks_target_not_in_room() {
 #[tokio::test]
 async fn bad_roles_nack_invalid_payload() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (_, guest_uid) = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &owner_room_with_guest(&owner_uid, &guest_uid));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
 
     // `owner` parses but is never assignable by role edit.
     let (status, body) = put_role(
@@ -259,7 +266,7 @@ async fn bad_roles_nack_invalid_payload() {
         assert_eq!(response["error"], "invalid_payload");
     }
     assert_eq!(
-        read_room(&rooms, "room-1").participants[&guest_uid].role,
+        read_room(&valkey.kv, "room-1").await.participants[&guest_uid].role,
         Role::Guest
     );
 }
@@ -267,11 +274,13 @@ async fn bad_roles_nack_invalid_payload() {
 #[tokio::test]
 async fn non_owner_sessions_cannot_change_roles() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner_cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
     let (mod_cookie, mod_uid) = register(&sessions, &accounts, "Mod").await;
     let (guest_cookie, guest_uid) = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     let mut state = owner_room_with_guest(&owner_uid, &guest_uid);
     add_participant(
         &mut state,
@@ -279,7 +288,7 @@ async fn non_owner_sessions_cannot_change_roles() {
         Participant::new(Role::Moderator, 1),
         1,
     );
-    put_room(&rooms, &state);
+    put_room(&valkey.kv, &state).await;
 
     // Moderators and guests both read `unauthorized`.
     for cookie in [&mod_cookie, &guest_cookie] {
@@ -306,7 +315,7 @@ async fn non_owner_sessions_cannot_change_roles() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["error"], "forbidden");
     assert_eq!(
-        read_room(&rooms, "room-1").participants[&guest_uid].role,
+        read_room(&valkey.kv, "room-1").await.participants[&guest_uid].role,
         Role::Guest
     );
     let _ = owner_cookie;
@@ -315,22 +324,30 @@ async fn non_owner_sessions_cannot_change_roles() {
 #[tokio::test]
 async fn anonymous_owner_uses_the_browser_kept_pair() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
+
+    let rooms = valkey.store.clone();
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
     add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
     add_participant(&mut state, "anon-2", Participant::new(Role::Guest, 1), 1);
-    put_room(&rooms, &state);
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "anon-1",
-        &hash_secret("anon-secret").unwrap(),
-    );
-    rooms.hset(
-        &keys::room_identity("room-1"),
-        "anon-2",
-        &hash_secret("guest-secret").unwrap(),
-    );
+    put_room(&valkey.kv, &state).await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "anon-1",
+            &hash_secret("anon-secret").unwrap(),
+        )
+        .await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("room-1"),
+            "anon-2",
+            &hash_secret("guest-secret").unwrap(),
+        )
+        .await;
 
     let pair = json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"}, "role": "moderator" });
     let (status, _) = put_role(
@@ -343,7 +360,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        read_room(&rooms, "room-1").participants["anon-2"].role,
+        read_room(&valkey.kv, "room-1").await.participants["anon-2"].role,
         Role::Moderator
     );
 
@@ -359,7 +376,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["error"], "unauthorized");
     assert_eq!(
-        read_room(&rooms, "room-1").participants["anon-2"].role,
+        read_room(&valkey.kv, "room-1").await.participants["anon-2"].role,
         Role::Moderator
     );
 
@@ -379,9 +396,11 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
 #[tokio::test]
 async fn unknown_room_nacks_room_not_found() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (cookie, _) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
 
     let (status, body) = put_role(
         app(rooms, accounts, &sessions),

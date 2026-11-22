@@ -11,7 +11,7 @@
 //!
 //! Domain holds no store implementation: the production backend is the
 //! Valkey [`TokenStore`] impl in `bakasync-store`, and tests use that same
-//! backend through the kevy test backend — never an in-memory map.
+//! backend on a live Valkey — never an in-memory map.
 
 pub mod mint;
 
@@ -109,7 +109,7 @@ pub enum MintError {
 /// Proxy token-store backend: `media:proxy:{token}` /
 /// `media:proxy:by-url:{hash}` keys (both 7 d sliding TTL). The Valkey
 /// store implements this for production; tests use the same Valkey-backed
-/// store through the kevy test backend.
+/// store on a live Valkey.
 pub trait TokenStore: Clone + Send + Sync {
     /// Load and parse the payload, or `Ok(None)` when absent, expired, or
     /// corrupt (corrupt parses as absent).

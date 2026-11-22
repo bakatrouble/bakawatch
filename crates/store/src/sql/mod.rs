@@ -200,6 +200,12 @@ async fn connect_sqlite(url: &str) -> Result<DatabaseConnection, SqlStoreError> 
     migrate_opt.sqlx_logging(false).max_connections(1);
     let migrate_db = Database::connect(migrate_opt).await?;
     migration::Migrator::up(&migrate_db, None).await?;
+    // An in-memory database lives only as long as one connection is open:
+    // closing the migration connection would drop the schema. Keep that
+    // single connection as the whole pool (test databases only).
+    if url.contains("mode=memory") {
+        return Ok(migrate_db);
+    }
     migrate_db.close().await?;
     let mut opt = ConnectOptions::new(with_create_mode(url));
     opt.sqlx_logging(false).max_connections(8);

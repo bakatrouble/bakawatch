@@ -210,7 +210,6 @@ async fn ready_reports_200_when_all_good() {
 }
 
 #[tokio::test]
-#[ignore = "needs Valkey at VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 async fn live_valkey_probes_are_200() {
     let store = bakasync_store::test_helpers::connect_test_store()
         .await

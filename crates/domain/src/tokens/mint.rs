@@ -2,7 +2,7 @@
 //!
 //! Pure policy over the [`TokenStore`](super::TokenStore) trait: no backend
 //! types appear here. The Valkey backend lives in `bakasync-store`; tests
-//! exercise these functions through that same backend (kevy).
+//! exercise these functions through that same backend (a live Valkey).
 
 use std::collections::{HashMap, HashSet};
 

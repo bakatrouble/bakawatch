@@ -25,32 +25,34 @@ use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, create_room_state};
 use bakasync_realtime::identity::hash_secret;
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::Kv;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys;
-
-mod support;
-
-use support::kevy_store::KevyStore;
 
 /// Persist a room like the claim path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
-    store.set(
+async fn put_room(kv: &Kv, state: &bakasync_domain::state::RoomState) {
+    kv.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
-    );
-    store.sadd(keys::room_index(), &state.room_id);
+    )
+    .await;
+    kv.sadd(keys::room_index(), &state.room_id).await;
     if state.owner_kind == OwnerKind::User {
-        store.sadd(&keys::user_rooms(&state.owner_id), &state.room_id);
+        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
+            .await;
     }
 }
 
-fn indexed(store: &KevyStore, room_id: &str) -> bool {
-    store
-        .set_members(keys::room_index())
+async fn indexed(kv: &Kv, room_id: &str) -> bool {
+    kv.set_members(keys::room_index())
+        .await
         .contains(&room_id.to_owned())
 }
 
-fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::Router {
+fn app(rooms: Store, accounts: SqlStore, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -61,7 +63,7 @@ fn app(rooms: KevyStore, accounts: KevyStore, sessions: &MemoryStore) -> axum::R
         .layer(layer)
 }
 
-async fn register(sessions: &MemoryStore, accounts: &KevyStore, username: &str) -> String {
+async fn register(sessions: &MemoryStore, accounts: &SqlStore, username: &str) -> String {
     let uid = match register_account(accounts, username, "hash").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
@@ -104,20 +106,23 @@ async fn delete(
 #[tokio::test]
 async fn owner_deletes_with_correct_confirm() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let cookie = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     // Owner uid is the session uid; fetch it back through the caller path
     // the same way the unit test did via `account()`.
     put_room(
-        &rooms,
+        &valkey.kv,
         &create_room_state(
             "my-room",
             &owner_of(&accounts, "Owner").await,
             OwnerKind::User,
             1,
         ),
-    );
+    )
+    .await;
     let (status, _) = delete(
         app(rooms.clone(), accounts, &sessions),
         "my-room",
@@ -126,11 +131,11 @@ async fn owner_deletes_with_correct_confirm() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert!(!rooms.has_key(&keys::room_state("my-room")));
-    assert!(!indexed(&rooms, "my-room"));
+    assert!(!valkey.kv.has_key(&keys::room_state("my-room")).await);
+    assert!(!indexed(&valkey.kv, "my-room").await);
 }
 
-async fn owner_of(accounts: &KevyStore, username: &str) -> String {
+async fn owner_of(accounts: &SqlStore, username: &str) -> String {
     bakasync_domain::accounts::find_account_by_name(accounts, username)
         .await
         .unwrap()
@@ -141,18 +146,21 @@ async fn owner_of(accounts: &KevyStore, username: &str) -> String {
 #[tokio::test]
 async fn wrong_confirm_is_400_and_keeps_the_room() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let cookie = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &create_room_state(
             "my-room",
             &owner_of(&accounts, "Owner").await,
             OwnerKind::User,
             1,
         ),
-    );
+    )
+    .await;
     let (status, body) = delete(
         app(rooms.clone(), accounts, &sessions),
         "my-room",
@@ -170,23 +178,26 @@ async fn wrong_confirm_is_400_and_keeps_the_room() {
             "error": "confirm_mismatch",
         })
     );
-    assert!(rooms.has_key(&keys::room_state("my-room")));
+    assert!(valkey.kv.has_key(&keys::room_state("my-room")).await);
 }
 
 #[tokio::test]
 async fn admin_deletes_and_writes_audit() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let cookie = register(&sessions, &accounts, "Root").await;
     let admin_uid = owner_of(&accounts, "Root").await;
     AdminBackend::set_site_role(&accounts, &admin_uid, "admin")
         .await
         .unwrap();
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &create_room_state("my-room", "owner-1", OwnerKind::User, 1),
-    );
+    )
+    .await;
     let (status, _) = delete(
         app(rooms.clone(), accounts.clone(), &sessions),
         "my-room",
@@ -195,10 +206,10 @@ async fn admin_deletes_and_writes_audit() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert!(!rooms.has_key(&keys::room_state("my-room")));
+    assert!(!valkey.kv.has_key(&keys::room_state("my-room")).await);
     // The audit entry goes through the metadata backend (SQL in
     // production), not the room store.
-    let audit = accounts.audit_entries();
+    let audit = audit_entries(&accounts).await;
     assert_eq!(audit.len(), 1);
     let entry: Value = serde_json::from_str(&audit[0]).expect("audit json");
     assert_eq!(entry["actor"], admin_uid);
@@ -209,13 +220,16 @@ async fn admin_deletes_and_writes_audit() {
 #[tokio::test]
 async fn non_owner_non_admin_is_403() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let cookie = register(&sessions, &accounts, "Guest").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &create_room_state("my-room", "owner-1", OwnerKind::User, 1),
-    );
+    )
+    .await;
     let (status, body) = delete(
         app(rooms.clone(), accounts, &sessions),
         "my-room",
@@ -233,16 +247,17 @@ async fn non_owner_non_admin_is_403() {
             "error": "forbidden",
         })
     );
-    assert!(rooms.has_key(&keys::room_state("my-room")));
+    assert!(valkey.kv.has_key(&keys::room_state("my-room")).await);
 }
 
 #[tokio::test]
 async fn unknown_room_is_404() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let cookie = register(&sessions, &accounts, "Owner").await;
     let (status, body) = delete(
-        app(KevyStore::default(), accounts, &sessions),
+        app(valkey.store.clone(), accounts, &sessions),
         "no-room",
         json!({ "confirm": "no-room" }),
         Some(&cookie),
@@ -263,30 +278,38 @@ async fn unknown_room_is_404() {
 #[tokio::test]
 async fn anonymous_owner_deletes_with_pair_and_frees_slug() {
     let sessions = MemoryStore::default();
-    let rooms = KevyStore::default();
+    let valkey = live_valkey().await;
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &create_room_state("my-room", "anon-1", OwnerKind::Anonymous, 1),
-    );
-    rooms.hset(
-        &keys::room_identity("my-room"),
-        "anon-1",
-        &hash_secret("s3cret").unwrap(),
-    );
+    )
+    .await;
+    valkey
+        .kv
+        .hset(
+            &keys::room_identity("my-room"),
+            "anon-1",
+            &hash_secret("s3cret").unwrap(),
+        )
+        .await;
     assert_ne!(hash_secret("s3cret").unwrap(), "s3cret");
     let (status, _) = delete(
-        app(rooms.clone(), KevyStore::default(), &sessions),
+        app(rooms.clone(), live_sql(&valkey.store).await, &sessions),
         "my-room",
         json!({ "identity": {"userId": "anon-1", "userSecret": "s3cret"}, "confirm": "my-room" }),
         None,
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert!(!rooms.has_key(&keys::room_state("my-room")));
-    assert!(!rooms.has_key(&keys::room_identity("my-room")));
-    assert!(!indexed(&rooms, "my-room"), "slug is free afterwards");
+    assert!(!valkey.kv.has_key(&keys::room_state("my-room")).await);
+    assert!(!valkey.kv.has_key(&keys::room_identity("my-room")).await);
     assert!(
-        !rooms.has_key(&keys::room_state("my-room")),
+        !indexed(&valkey.kv, "my-room").await,
+        "slug is free afterwards"
+    );
+    assert!(
+        !valkey.kv.has_key(&keys::room_state("my-room")).await,
         "room is gone afterwards"
     );
 }
@@ -294,22 +317,31 @@ async fn anonymous_owner_deletes_with_pair_and_frees_slug() {
 #[tokio::test]
 async fn room_keys_are_gone_after_owner_delete() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let cookie = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     let uid = owner_of(&accounts, "Owner").await;
     put_room(
-        &rooms,
+        &valkey.kv,
         &create_room_state("my-room", &uid, OwnerKind::User, 1),
-    );
-    rooms.set(
-        &keys::playlist_preview("p1"),
-        &serde_json::to_value(create_room_state("my-room", &uid, OwnerKind::User, 1))
-            .expect("state json")
-            .to_string(),
-    );
-    rooms.sadd(&keys::playlist_room_previews("my-room"), "p1");
-    assert!(rooms.has_key(&keys::room_state("my-room")));
+    )
+    .await;
+    valkey
+        .kv
+        .set(
+            &keys::playlist_preview("p1"),
+            &serde_json::to_value(create_room_state("my-room", &uid, OwnerKind::User, 1))
+                .expect("state json")
+                .to_string(),
+        )
+        .await;
+    valkey
+        .kv
+        .sadd(&keys::playlist_room_previews("my-room"), "p1")
+        .await;
+    assert!(valkey.kv.has_key(&keys::room_state("my-room")).await);
     let (status, _) = delete(
         app(rooms.clone(), accounts, &sessions),
         "my-room",
@@ -318,9 +350,16 @@ async fn room_keys_are_gone_after_owner_delete() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert!(!rooms.has_key(&keys::room_state("my-room")));
+    assert!(!valkey.kv.has_key(&keys::room_state("my-room")).await);
     assert!(
-        !rooms.has_key(&keys::playlist_preview("p1")),
+        !valkey.kv.has_key(&keys::playlist_preview("p1")).await,
         "room previews are removed"
     );
+}
+
+/// Audit entries, as the admin API reads them.
+async fn audit_entries(store: &SqlStore) -> Vec<String> {
+    bakasync_store::AuditLog::list_audit(store, 0, 1000)
+        .await
+        .expect("list audit")
 }

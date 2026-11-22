@@ -279,7 +279,6 @@ async fn room_deleted_sends_message_and_closes() {
 
 /// Live-Valkey join over a real socket. Ignored by default; run with e.g.:
 /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_join_then_snapshot() {
     use bakasync_ws::RoomBackend;

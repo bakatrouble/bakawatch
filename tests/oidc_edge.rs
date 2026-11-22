@@ -21,20 +21,19 @@ use serde_json::json;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-mod support;
-
 use bakasync_api::routes::oidc_routes::{OidcState, callback, login, router};
 use bakasync_api::schema::oidc_routes::CallbackQuery;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
 use bakasync_auth::sessions::test_session;
-use support::kevy_store::KevyStore;
 
 use axum::http::header;
+use bakasync_store::sql::SqlStore;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
-fn disabled_state() -> OidcState<KevyStore> {
+fn disabled_state(store: SqlStore) -> OidcState<SqlStore> {
     OidcState::new(
-        KevyStore::default(),
+        store,
         OidcConfig {
             issuer: String::new(),
             client_id: String::new(),
@@ -45,9 +44,9 @@ fn disabled_state() -> OidcState<KevyStore> {
     )
 }
 
-fn enabled_state() -> OidcState<KevyStore> {
+fn enabled_state(store: SqlStore) -> OidcState<SqlStore> {
     OidcState::new(
-        KevyStore::default(),
+        store,
         OidcConfig {
             issuer: "http://idp.invalid".to_owned(),
             client_id: "client".to_owned(),
@@ -81,8 +80,11 @@ async fn json_of(response: Response) -> (StatusCode, HeaderMap, serde_json::Valu
 
 #[tokio::test]
 async fn disabled_login_and_callback_are_404() {
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let session = test_session(MemoryStore::default());
-    let (status, headers) = status_of(login(State(disabled_state()), session).await).await;
+    let (status, headers) =
+        status_of(login(State(disabled_state(store.clone())), session).await).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(headers.get(header::LOCATION).is_none());
 
@@ -93,7 +95,7 @@ async fn disabled_login_and_callback_are_404() {
         error: None,
     });
     let (status, headers, body) =
-        json_of(callback(State(disabled_state()), session, query).await).await;
+        json_of(callback(State(disabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(headers[header::CONTENT_TYPE], "application/problem+json");
     assert_eq!(body["type"], json!("bakasync:problem:oidc_disabled"));
@@ -102,16 +104,21 @@ async fn disabled_login_and_callback_are_404() {
 
 #[tokio::test]
 async fn unreachable_idp_is_502() {
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     // Discovery against an unroutable IdP fails fast; nothing is
     // stored and no redirect is issued.
     let session = test_session(MemoryStore::default());
-    let (status, headers) = status_of(login(State(enabled_state()), session.clone()).await).await;
+    let (status, headers) =
+        status_of(login(State(enabled_state(store.clone())), session.clone()).await).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     assert!(headers.get(header::LOCATION).is_none());
 }
 
 #[tokio::test]
 async fn callback_rejects_provider_error_and_bad_request() {
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     // IdP-side refusal.
     let session = test_session(MemoryStore::default());
     let query = Query(CallbackQuery {
@@ -119,7 +126,8 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: None,
         error: Some("access_denied".to_owned()),
     });
-    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
+    let (status, _, body) =
+        json_of(callback(State(enabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["type"], json!("bakasync:problem:oidc_provider_error"));
     assert_eq!(body["error"], json!("oidc_provider_error"));
@@ -131,7 +139,8 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: None,
         error: None,
     });
-    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
+    let (status, _, body) =
+        json_of(callback(State(enabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_request"));
 
@@ -142,7 +151,8 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: Some("state".to_owned()),
         error: None,
     });
-    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
+    let (status, _, body) =
+        json_of(callback(State(enabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_state"));
 
@@ -163,13 +173,16 @@ async fn callback_rejects_provider_error_and_bad_request() {
         state: Some("wrong".to_owned()),
         error: None,
     });
-    let (status, _, body) = json_of(callback(State(enabled_state()), session, query).await).await;
+    let (status, _, body) =
+        json_of(callback(State(enabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_state"));
 }
 
 #[tokio::test]
 async fn disabled_config_serves_404_through_router() {
+    let valkey = live_valkey().await;
+    let store = live_sql(&valkey.store).await;
     let sessions = MemoryStore::default();
     let layer = SessionManagerLayer::new(sessions)
         .with_name(SESSION_COOKIE_NAME)
@@ -177,7 +190,7 @@ async fn disabled_config_serves_404_through_router() {
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     let app = axum::Router::new()
-        .nest("/api", router(disabled_state()))
+        .nest("/api", router(disabled_state(store.clone())))
         .layer(layer);
     for uri in [
         "/api/auth/oidc/login",

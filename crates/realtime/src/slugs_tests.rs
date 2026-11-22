@@ -85,7 +85,6 @@ async fn is_indexed(store: &Store, slug: &str) -> bool {
 /// Live-Valkey race: N concurrent claims for one slug yield exactly one
 /// winner; release frees the slug. Ignored by default; run with a real
 /// Valkey, e.g.: `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_slug_claim_race() {
     let store = bakasync_store::test_helpers::connect_test_store()
@@ -139,7 +138,6 @@ async fn live_valkey_slug_claim_race() {
 
 /// Live-Valkey: custom claim is idempotent-safe (second claim loses) and
 /// release allows an immediate re-claim of the same slug.
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_slug_reclaim_after_release() {
     let store = bakasync_store::test_helpers::connect_test_store()

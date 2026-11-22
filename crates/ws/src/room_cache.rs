@@ -191,7 +191,7 @@ async fn live_subscriber(
                 continue;
             }
         };
-        if let Err(err) = pubsub.subscribe(channel.as_str()).await {
+        if let Err(err) = pubsub.subscribe(store.prefixed(channel.as_str())).await {
             tracing::warn!(%err, "room state subscribe failed");
             if shutdown_sleep(&mut shutdown).await {
                 return;
@@ -340,7 +340,6 @@ mod tests {
 
     /// Live-Valkey pub/sub round trip. Ignored: needs a real Valkey, e.g.
     /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`.
-    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_state_pubsub_updates_cache() {
         let store = bakasync_store::test_helpers::connect_test_store()

@@ -1,0 +1,4 @@
+# Each test runs in its own process on its own keyspace (see
+# `bakasync_store::test_helpers::live_valkey`), so the suite runs in parallel.
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 3 }

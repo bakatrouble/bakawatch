@@ -155,7 +155,6 @@ mod tests {
     /// Live Valkey round-trip. Ignored by default; run with
     /// `VALKEY_URL=redis://127.0.0.1:6379 cargo test -- --ignored`.
     #[tokio::test]
-    #[ignore = "needs a live Valkey; run with VALKEY_URL set and --ignored"]
     async fn live_valkey_lock_roundtrip() {
         let url =
             std::env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_owned());

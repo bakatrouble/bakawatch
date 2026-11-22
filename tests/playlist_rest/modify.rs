@@ -6,27 +6,29 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use crate::support::kevy_store::KevyStore;
-
 use bakasync_realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
 use bakasync_ws::WsState;
 
 use super::helpers::*;
+use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
+
+    let rooms = valkey.store.clone();
     put_room(
-        &rooms,
+        &valkey.kv,
         &room_with_items(
             "room-1",
             &owner,
             vec![item("item-0", "a"), item("item-1", "b")],
         ),
-    );
+    )
+    .await;
     let build = || app(rooms.clone(), accounts.clone(), &sessions, WsState::new());
 
     // Move item-0 to the end.
@@ -97,10 +99,12 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
 #[tokio::test]
 async fn import_adds_entries_and_enforces_binding() {
     let sessions = MemoryStore::default();
-    let accounts = KevyStore::default();
+    let valkey = live_valkey().await;
+    let accounts = live_sql(&valkey.store).await;
     let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
-    let rooms = KevyStore::default();
-    put_room(&rooms, &room_with_items("room-1", &owner, vec![]));
+
+    let rooms = valkey.store.clone();
+    put_room(&valkey.kv, &room_with_items("room-1", &owner, vec![])).await;
     let record = PreviewRecord {
         preview_id: "preview-1".to_owned(),
         room_id: "room-1".to_owned(),

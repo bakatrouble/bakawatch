@@ -112,7 +112,6 @@ mod live_tests {
     /// and deleting one room leaves the other room's caps and index alone.
     /// Ignored by default; run with e.g.:
     /// `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
-    #[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
     #[tokio::test]
     async fn live_valkey_viewer_bind_and_room_sweep() {
         let (store, tag) = live_store("bind").await;

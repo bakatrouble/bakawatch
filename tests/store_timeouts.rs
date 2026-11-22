@@ -2,8 +2,8 @@
 //!
 //! A server that accepts but never answers must surface
 //! `StoreError::Timeout` within the bound (not stall the caller); a fast
-//! future must succeed under the bound; and a live kevy round trip must
-//! succeed through [`Store`] with a short bound. Kevy tests skip (pass)
+//! future must succeed under the bound; and a live Valkey round trip must
+//! succeed through [`Store`] with a short bound. The live round trip needs VALKEY_TEST_URL
 //! when the binary is absent, so plain `cargo test` stays green.
 
 #![allow(
@@ -15,8 +15,6 @@
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
-
-mod support;
 
 use std::time::Duration;
 
@@ -80,16 +78,13 @@ async fn op_under_timeout_succeeds() {
 
 /// A live round trip succeeds through [`Store`] with a 2 s bound.
 #[tokio::test]
-async fn store_roundtrip_under_short_timeout_against_kevy() {
-    let Some(kevy) = support::KevyServer::try_start() else {
-        return;
-    };
-    let store = bakasync_store::test_helpers::connect_store_with_timeout(
-        &kevy.url(),
-        Duration::from_millis(2000),
-    )
-    .await
-    .expect("connect to kevy");
+async fn store_roundtrip_under_short_timeout() {
+    let url = bakasync_store::test_helpers::valkey_test_url();
+    let store =
+        bakasync_store::test_helpers::connect_store_with_timeout(&url, Duration::from_millis(2000))
+            .await
+            .expect("connect to Valkey")
+            .with_key_prefix("t-timeout:");
     let probe_key = format!("t-timeout-{}", std::process::id());
     store.set(&probe_key, "v").await.expect("set under bound");
     assert_eq!(

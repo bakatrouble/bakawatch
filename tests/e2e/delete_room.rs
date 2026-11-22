@@ -41,7 +41,6 @@ async fn read_until_close(ws: &mut h::WsStream) -> (bool, Option<u16>) {
     (saw_deleted, outcome)
 }
 
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored (valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn owner_delete_kicks_sockets_and_frees_slug() {
     let e2e = h::spawn(true).await;

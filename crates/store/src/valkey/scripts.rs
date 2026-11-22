@@ -50,7 +50,7 @@ pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r"return redis.call('ZREM', KEYS[1],
 /// `DEL` each preview key and the index, and return the swept ids.
 pub const SWEEP_PREVIEWS_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
 for _, id in ipairs(ids) do
-  redis.call("DEL", "playlist:preview:" .. id)
+  redis.call("DEL", NS .. "playlist:preview:" .. id)
 end
 redis.call("DEL", KEYS[1])
 return ids"#;
@@ -62,19 +62,19 @@ return ids"#;
 pub const SWEEP_MEDIA_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
 local owners = {}
 for _, id in ipairs(ids) do
-  local meta = redis.call("GET", "media:local:" .. id)
+  local meta = redis.call("GET", NS .. "media:local:" .. id)
   if meta then
     local ok, obj = pcall(cjson.decode, meta)
     if ok and obj and obj.ownerUserId then
-      owners["media:local:room:" .. ARGV[1] .. ":owner:" .. obj.ownerUserId] = true
+      owners[NS .. "media:local:room:" .. ARGV[1] .. ":owner:" .. obj.ownerUserId] = true
     end
   end
-  redis.call("DEL", "media:local:" .. id)
-  local starts = redis.call("SMEMBERS", "media:local:blocks:" .. id)
+  redis.call("DEL", NS .. "media:local:" .. id)
+  local starts = redis.call("SMEMBERS", NS .. "media:local:blocks:" .. id)
   for _, s in ipairs(starts) do
-    redis.call("DEL", "media:local:block:" .. id .. ":" .. s)
+    redis.call("DEL", NS .. "media:local:block:" .. id .. ":" .. s)
   end
-  redis.call("DEL", "media:local:blocks:" .. id)
+  redis.call("DEL", NS .. "media:local:blocks:" .. id)
 end
 for okey, _ in pairs(owners) do
   redis.call("DEL", okey)
@@ -132,7 +132,7 @@ return 1"#;
 /// keyspace. Returns the swept member count.
 pub const VIEWER_SWEEP_SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
 for _, u in ipairs(members) do
-  redis.call("DEL", "viewer:" .. ARGV[1] .. ":" .. u)
+  redis.call("DEL", NS .. "viewer:" .. ARGV[1] .. ":" .. u)
 end
 redis.call("DEL", KEYS[1])
 return #members"#;
@@ -194,7 +194,7 @@ if cur then
   end
 end
 if uid ~= "" then
-  redis.call("SREM", "user:" .. uid .. ":sessions", ARGV[1])
+  redis.call("SREM", NS .. "user:" .. uid .. ":sessions", ARGV[1])
 end
 return uid"#;
 

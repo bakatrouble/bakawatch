@@ -163,7 +163,6 @@ fn unique_slug(prefix: &str) -> String {
 /// yield exactly one creator; losers join the winner's room. Ignored by
 /// default; run with a real Valkey, e.g.:
 /// `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
-#[ignore = "needs live Valkey: set VALKEY_TEST_URL and run with -- --ignored"]
 #[tokio::test]
 async fn live_valkey_create_room_custom_slug_race() {
     let store = connect_test_store().await.expect("connect");
