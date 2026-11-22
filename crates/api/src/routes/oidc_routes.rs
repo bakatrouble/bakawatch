@@ -21,9 +21,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use openidconnect::{
-    AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge, core::CoreResponseType,
-};
 use tower_sessions::Session;
 
 use super::oidc_link;
@@ -31,10 +28,10 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::auth::AuthUser;
 use crate::schema::oidc_routes::CallbackQuery;
 use bakasync_auth::oidc_complete::{
-    CallbackError, CallbackInput, CallbackSuccess, complete_callback,
+    BeginError, CallbackError, CallbackInput, CallbackSuccess, begin_login, complete_callback,
 };
-use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
-use bakasync_auth::oidc_provider::{NoProxyAdapter, OidcFailure, discover_client};
+use bakasync_auth::oidc_flow::OidcConfig;
+use bakasync_auth::oidc_provider::OidcFailure;
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OidcLinkStore;
@@ -111,61 +108,41 @@ fn failure_response(failure: &OidcFailure, fallback: &str) -> OidcResponse {
     err(failure_status(failure), failure.code(), &message)
 }
 
+/// The redirect (302) to the authorize URL, or the failure response.
+fn redirect_response(outcome: Result<String, BeginError>) -> Response {
+    match outcome {
+        Ok(url) => match header::HeaderValue::from_str(&url) {
+            Ok(location) => {
+                let mut headers = HeaderMap::new();
+                headers.insert(header::LOCATION, location);
+                (StatusCode::FOUND, headers, "").into_response()
+            }
+            Err(_) => err(
+                StatusCode::BAD_GATEWAY,
+                "oidc_unavailable",
+                "identity provider unavailable",
+            )
+            .into_response(),
+        },
+        Err(BeginError::Provider { failure, fallback }) => {
+            failure_response(&failure, fallback).into_response()
+        }
+        Err(BeginError::Session) => err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_error",
+            "authentication backend unavailable",
+        )
+        .into_response(),
+    }
+}
+
 /// Run discovery, build the IdP authorize URL (PKCE S256, fresh `state` +
 /// `nonce`), stash the pending login in the session, and redirect (302) to
 /// the IdP. Shared by login and link (the link handler records
 /// `link_for_uid` first, the callback branches on it). `502` when the IdP
 /// is unreachable, `500` when the session is unwritable.
 pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response {
-    let adapter = match NoProxyAdapter::new() {
-        Ok(adapter) => adapter,
-        Err(error) => {
-            return failure_response(
-                &OidcFailure::Client(format!("oidc http client failed: {error}")),
-                "identity provider unavailable",
-            )
-            .into_response();
-        }
-    };
-    let client = match discover_client(config, &adapter).await {
-        Ok(client) => client,
-        Err(failure) => {
-            return failure_response(&failure, "identity provider unavailable").into_response();
-        }
-    };
-    let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-    let (auth_url, csrf, nonce) = client
-        .authorize_url(
-            AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
-            CsrfToken::new_random,
-            Nonce::new_random,
-        )
-        .set_pkce_challenge(pkce_challenge)
-        .url();
-    let pending = PendingLogin {
-        state: csrf.secret().clone(),
-        nonce: nonce.secret().clone(),
-        pkce_verifier: pkce_verifier.secret().clone(),
-    };
-    if save_pending(session, &pending).await.is_err() {
-        return err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal_error",
-            "authentication backend unavailable",
-        )
-        .into_response();
-    }
-    let Ok(location) = header::HeaderValue::from_str(auth_url.as_str()) else {
-        return err(
-            StatusCode::BAD_GATEWAY,
-            "oidc_unavailable",
-            "identity provider unavailable",
-        )
-        .into_response();
-    };
-    let mut headers = HeaderMap::new();
-    headers.insert(header::LOCATION, location);
-    (StatusCode::FOUND, headers, "").into_response()
+    redirect_response(begin_login(config, session).await)
 }
 
 /// Start OIDC login.

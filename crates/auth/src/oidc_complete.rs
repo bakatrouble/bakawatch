@@ -3,6 +3,8 @@
 //! the session's account or finds or creates the account and logs it in. The
 //! api maps the outcomes to HTTP.
 
+use openidconnect::core::CoreResponseType;
+use openidconnect::{AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge};
 use tower_sessions::Session;
 
 use bakasync_domain::accounts::AccountRepo;
@@ -12,7 +14,7 @@ use bakasync_domain::identities::{
 };
 use bakasync_store::IdentityRepo;
 
-use crate::oidc_flow::{OidcConfig, save_pending, take_pending};
+use crate::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
 use crate::oidc_link::take_link_for;
 use crate::oidc_provider::{
     NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
@@ -274,4 +276,55 @@ where
         Ok(UnlinkOutcome::NoLink) => Err(UnlinkError::NotLinked),
         Ok(UnlinkOutcome::Removed) => Ok(()),
     }
+}
+
+/// Why starting a login failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BeginError {
+    /// Discovery or the HTTP client failed; `fallback` is the public message.
+    Provider {
+        /// The failure from the provider step.
+        failure: OidcFailure,
+        /// The public message for this step.
+        fallback: &'static str,
+    },
+    /// The pending login could not be saved to the session.
+    Session,
+}
+
+/// Start a login: discover the provider, remember the state, nonce, and PKCE
+/// verifier in the session, and return the authorization URL to redirect to.
+///
+/// # Errors
+/// [`BeginError`] when discovery or the session write fails.
+pub async fn begin_login(config: &OidcConfig, session: &Session) -> Result<String, BeginError> {
+    let adapter = NoProxyAdapter::new().map_err(|error| BeginError::Provider {
+        failure: OidcFailure::Client(format!("oidc http client failed: {error}")),
+        fallback: "identity provider unavailable",
+    })?;
+    let client =
+        discover_client(config, &adapter)
+            .await
+            .map_err(|failure| BeginError::Provider {
+                failure,
+                fallback: "identity provider unavailable",
+            })?;
+    let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
+    let (auth_url, csrf, nonce) = client
+        .authorize_url(
+            AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
+            CsrfToken::new_random,
+            Nonce::new_random,
+        )
+        .set_pkce_challenge(pkce_challenge)
+        .url();
+    let pending = PendingLogin {
+        state: csrf.secret().clone(),
+        nonce: nonce.secret().clone(),
+        pkce_verifier: pkce_verifier.secret().clone(),
+    };
+    save_pending(session, &pending)
+        .await
+        .map_err(|_| BeginError::Session)?;
+    Ok(auth_url.to_string())
 }
