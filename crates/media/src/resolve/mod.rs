@@ -9,6 +9,7 @@
 pub mod audio_lang;
 pub mod audio_tracks;
 pub mod captions;
+pub mod check;
 mod classify;
 pub mod cors_probe;
 pub mod enrich;

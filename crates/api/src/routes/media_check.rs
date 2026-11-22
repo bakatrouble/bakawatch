@@ -27,10 +27,9 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::media_check::{CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES};
 use bakasync_config::ServeConfig;
 use bakasync_media::proxy::SystemDns;
+use bakasync_media::resolve::Extractor;
+use bakasync_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
-use bakasync_media::resolve::{
-    Extractor, PlaybackMode, ResolveFailure, ResolveInput, resolve_media_source,
-};
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::DnsLookup;
 use bakasync_media::ytdlp::YtDlp;
@@ -40,114 +39,9 @@ use bakasync_ratelimit::metrics::{
 
 /// Trimmed input with a bare host upgraded to `https://`.
 /// Returns `None` for empty input.
-fn normalize_check_url(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if trimmed.contains("://") {
-        return Some(trimmed.to_owned());
-    }
-    Some(format!("https://{trimmed}"))
-}
-
-/// Native iframe providers: the
-/// `native` response field is true only for these hosts, not for direct
-/// media files. The resolver keeps its own copy; this one must stay in sync.
-fn is_native_provider(raw_url: &str) -> bool {
-    const NATIVE_HOSTS: &[&str] = &[
-        "youtube.com",
-        "youtu.be",
-        "youtube-nocookie.com",
-        "vimeo.com",
-    ];
-    let Ok(url) = url::Url::parse(raw_url) else {
-        return false;
-    };
-    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    NATIVE_HOSTS
-        .iter()
-        .any(|h| host == **h || host.ends_with(&format!(".{h}")))
-}
-
-/// `ResolveFailureReason` code for a resolver failure. SSRF denials
-/// map to `source_unreachable`.
-fn failure_code(failure: &ResolveFailure) -> &'static str {
-    match failure {
-        ResolveFailure::SsrfBlocked(_) | ResolveFailure::SourceUnreachable(_) => {
-            "source_unreachable"
-        }
-        ResolveFailure::UnsupportedFormat => "unsupported_format",
-        ResolveFailure::MetadataFailed(_) => "metadata_failed",
-    }
-}
-
-/// User-facing message for a resolver failure.
-fn failure_message(failure: &ResolveFailure) -> String {
-    match failure {
-        ResolveFailure::SsrfBlocked(_) => {
-            "This URL cannot be fetched for security reasons.".to_owned()
-        }
-        ResolveFailure::UnsupportedFormat => "Progressive MPEG-TS / m2ts streams are not browser-playable. Use an HLS URL (main.m3u8 or master.m3u8) or an mp4 file instead.".to_owned(),
-        ResolveFailure::MetadataFailed(message) | ResolveFailure::SourceUnreachable(message) => {
-            message.clone()
-        }
-    }
-}
-
-/// User-facing message for a playable URL.
-fn success_message(playback_mode: PlaybackMode, native: bool, is_live: bool) -> &'static str {
-    if native {
-        "Supported natively — ready to sync in a room."
-    } else if playback_mode == PlaybackMode::Relay {
-        "Playable via proxy — CORS is handled so rooms can sync it."
-    } else if is_live {
-        "Live stream detected — playable and syncable."
-    } else {
-        "Playable — ready to sync in a room."
-    }
-}
-
-/// Resolver dependencies, held by value in axum [`State`] (mirrors the proxy
-/// route). The CORS probe cache must stay shared across requests, so the
-/// prober lives behind an [`Arc`]; cloning the deps for one request shares
-/// the cache instead of resetting it. The check path never mints proxy
-/// tokens (no `mintRelay` flag exists downstream; the resolver returns relay
-/// URLs unminted and T20 mints them at join time).
-pub struct MediaCheckDeps<E: Extractor, T: ProbeTransport, D: DnsLookup> {
-    /// yt-dlp extractor (T16) or a test fake. Untouched on native fast paths.
-    pub extractor: E,
-    /// Shared CORS prober over `upstream_buffered_client()` or a test fake.
-    pub cors: Arc<CorsProbe<T>>,
-    /// DNS for the SSRF re-resolve check or a test fake.
-    pub dns: D,
-    /// `PROXY_ALLOW_PRIVATE_HOSTS` exemptions.
-    pub allow: AllowList,
-}
-
-/// Manual `Clone`: the shared prober is re-shared, never rebuilt, so `T`
-/// needs no `Clone` (production `ReqwestTransport` has none).
-impl<E, T, D> Clone for MediaCheckDeps<E, T, D>
-where
-    E: Extractor + Clone,
-    T: ProbeTransport,
-    D: DnsLookup + Clone,
-{
-    fn clone(&self) -> Self {
-        Self {
-            extractor: self.extractor.clone(),
-            cors: Arc::clone(&self.cors),
-            dns: self.dns.clone(),
-            allow: self.allow.clone(),
-        }
-    }
-}
-
-/// A check answer: `200` with the verdict, or a `400` problem for a body
-/// that is not a usable URL.
+/// The `Response` every check path returns.
 type CheckResponse = Response;
 
-/// Typed `POST /api/media/check` body: one usable URL in.
 #[derive(serde::Deserialize)]
 struct MediaCheckBody {
     url: Option<String>,
@@ -166,7 +60,7 @@ struct MediaCheckBody {
 /// @return 400: $ProblemBody application/problem+json "Missing or malformed URL"
 /// @return 429: $ProblemBody application/problem+json "Over the 10/min per-IP limit"
 async fn check_handler<E, T, D>(
-    State(deps): State<MediaCheckDeps<E, T, D>>,
+    State(deps): State<CheckDeps<E, T, D>>,
     body: String,
 ) -> CheckResponse
 where
@@ -191,79 +85,48 @@ where
             );
         }
     };
-    // The url is read through the typed body: a missing or non-string url
-    // is `invalid_url`, as with the other typed-body reads.
     let body: MediaCheckBody = match serde_json::from_value(value) {
         Ok(body) => body,
-        Err(_) => {
-            return invalid();
-        }
+        Err(_) => return invalid(),
     };
     let Some(raw) = body.url.as_deref() else {
         return invalid();
     };
-    if raw.len() > MEDIA_CHECK_URL_MAX_BYTES {
-        return invalid();
-    }
-    let Some(normalized) = normalize_check_url(raw) else {
-        return invalid();
-    };
-    let parsed = match url::Url::parse(&normalized) {
-        Ok(parsed) if parsed.scheme() == "http" || parsed.scheme() == "https" => parsed,
-        _ => return invalid(),
-    };
-    // The resolver re-parses and SSRF-gates `url`; this pre-check only keeps
-    // the 400 for inputs that are not URLs at all.
-    let url = parsed.to_string();
-    let echo_url = url.clone();
-    let MediaCheckDeps {
-        extractor,
-        cors,
-        dns,
-        allow,
-    } = deps;
-    let resolved = resolve_media_source(ResolveInput {
-        url: &url,
-        name: None,
-        allow: &allow,
-        dns: &dns,
-        extractor: &extractor,
-        cors: &cors,
-    })
-    .await;
-    match resolved {
-        Ok(media) => {
-            let native = is_native_provider(&echo_url);
-            let body = CheckSuccess {
+    match check(&deps, raw, MEDIA_CHECK_URL_MAX_BYTES).await {
+        Err(InvalidUrl) => invalid(),
+        Ok(CheckReport::Playable(playable)) => (
+            StatusCode::OK,
+            Json(CheckSuccess {
                 playable: true,
-                url: echo_url,
-                title: media.title.clone(),
-                playback_mode: media.playback_mode,
-                duration_seconds: media.duration_secs,
-                is_live: media.is_live,
-                native,
-                stream_count: media.streams.len(),
-                message: success_message(media.playback_mode, native, media.is_live),
-            };
-            (StatusCode::OK, Json(body)).into_response()
-        }
-        Err(failure) => {
-            let body = CheckFailure {
+                url: playable.url,
+                title: playable.title,
+                playback_mode: playable.playback_mode,
+                duration_seconds: playable.duration_seconds,
+                is_live: playable.is_live,
+                native: playable.native,
+                stream_count: playable.stream_count,
+                message: playable.message,
+            }),
+        )
+            .into_response(),
+        Ok(CheckReport::Unplayable(unplayable)) => (
+            StatusCode::OK,
+            Json(CheckFailure {
                 playable: false,
-                url: echo_url.clone(),
-                title: echo_url,
-                failure_reason: failure_code(&failure),
-                message: failure_message(&failure),
-            };
-            (StatusCode::OK, Json(body)).into_response()
-        }
+                url: unplayable.url.clone(),
+                title: unplayable.url,
+                failure_reason: unplayable.failure_reason,
+                message: unplayable.message,
+            }),
+        )
+            .into_response(),
     }
 }
 
 /// Build the rate-limited check route over the given dependencies, counting
 /// 429s into a fresh (unshared) counter. Tests that assert on the counter
 /// use [`router_with_metrics`]; production uses [`production_router`].
-pub fn router<E, T, D>(deps: MediaCheckDeps<E, T, D>) -> Router
+pub fn router<E, T, D>(deps: CheckDeps<E, T, D>) -> Router
 where
     E: Extractor + Clone + Send + Sync + 'static,
     T: ProbeTransport + Send + Sync + 'static,
@@ -276,10 +139,7 @@ where
 /// 429s into `metrics` (the same handle `/api/health` snapshots). The
 /// counter middleware is outer to the governor layer, so denials pass
 /// through it.
-pub fn router_with_metrics<E, T, D>(
-    deps: MediaCheckDeps<E, T, D>,
-    metrics: RateLimitMetrics,
-) -> Router
+pub fn router_with_metrics<E, T, D>(deps: CheckDeps<E, T, D>, metrics: RateLimitMetrics) -> Router
 where
     E: Extractor + Clone + Send + Sync + 'static,
     T: ProbeTransport + Send + Sync + 'static,
@@ -298,7 +158,7 @@ where
 /// Production dependencies: real yt-dlp, CORS probe over
 /// `upstream_buffered_client()`, system DNS. Fails startup on a malformed
 /// allowlist (fail closed, loud).
-pub type ProductionDeps = MediaCheckDeps<YtDlp, ReqwestTransport, SystemDns>;
+pub type ProductionDeps = CheckDeps<YtDlp, ReqwestTransport, SystemDns>;
 
 /// Production route: [`router`] over [`ProductionDeps`].
 pub fn production_router(config: &ServeConfig, ytdlp: YtDlp) -> Result<Router, String> {

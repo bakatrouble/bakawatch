@@ -8,8 +8,9 @@ use axum::extract::ConnectInfo;
 use http::{Request, StatusCode};
 use tower::ServiceExt as _;
 
-use super::{MediaCheckDeps, normalize_check_url, router};
+use super::router;
 use crate::schema::media_check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakasync_media::resolve::check::{CheckDeps as MediaCheckDeps, normalize_check_url};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakasync_media::resolve::{ExtractFailure, Extractor};
 use bakasync_media::url_safety::AllowList;
