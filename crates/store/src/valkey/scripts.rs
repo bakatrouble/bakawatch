@@ -284,3 +284,38 @@ end
 redis.call('DEL', KEYS[14])
 return 1
 ";
+
+/// Move a room's key families to its new slug: the live record, the identity
+/// hash, the pending-prunes member, and the per-room preview, media, and
+/// viewer index sets. No payload parsing: the durable row moved in SQL
+/// already, this only relocates what Valkey holds.
+pub const RENAME_LIVE_KEYS_SCRIPT: &str = r"
+local from = ARGV[1]
+local to = ARGV[2]
+local function move_key(src, dst)
+  if redis.call('EXISTS', src) == 1 then
+    redis.call('RENAME', src, dst)
+  end
+end
+local function move_set(src, dst)
+  if redis.call('EXISTS', src) == 1 then
+    local members = redis.call('SMEMBERS', src)
+    for _, m in ipairs(members) do
+      redis.call('SADD', dst, m)
+    end
+    redis.call('DEL', src)
+  end
+end
+move_key(KEYS[1], KEYS[2])
+move_key(KEYS[3], KEYS[4])
+local score = redis.call('ZSCORE', KEYS[5], from)
+if score then
+  redis.call('ZREM', KEYS[5], from)
+  redis.call('ZADD', KEYS[5], score, to)
+end
+move_set(KEYS[6], KEYS[7])
+move_set(KEYS[8], KEYS[9])
+move_set(KEYS[10], KEYS[11])
+local viewers = redis.call('SMEMBERS', KEYS[10])
+return 1
+";

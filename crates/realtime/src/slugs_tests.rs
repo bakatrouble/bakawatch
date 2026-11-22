@@ -87,12 +87,18 @@ async fn live_valkey_slug_claim_race() {
     let slug = format!("race-{tag}");
     release_slug(&store, &slug).await.expect("pre-clean");
 
+    let valid = serde_json::to_string(&bakasync_domain::state::create_room_state(
+        &slug,
+        "u1",
+        bakasync_domain::state::OwnerKind::User,
+        1,
+    ))
+    .expect("state serializes");
     let mut tasks = Vec::new();
     for _ in 0..16 {
-        let s = store.clone();
-        let id = slug.clone();
+        let (s, id, json) = (store.clone(), slug.clone(), valid.clone());
         tasks.push(tokio::spawn(async move {
-            claim_custom_slug(&s, &id, "{}").await
+            claim_custom_slug(&s, &id, &json).await
         }));
     }
     let mut wins = 0;
@@ -110,9 +116,19 @@ async fn live_valkey_slug_claim_race() {
     );
 
     // Random claim lands a valid slug; release frees state + index entry.
-    let random = claim_random_slug(&store, |_| Ok(r#"{"random":true}"#.to_owned()))
-        .await
-        .expect("random claim");
+    let random = claim_random_slug(&store, |candidate| {
+        Ok(
+            serde_json::to_string(&bakasync_domain::state::create_room_state(
+                candidate,
+                "u1",
+                bakasync_domain::state::OwnerKind::User,
+                1,
+            ))
+            .expect("state serializes"),
+        )
+    })
+    .await
+    .expect("random claim");
     assert!(is_valid_slug(&random));
     release_slug(&store, &random).await.expect("release random");
     assert!(store.get_state(&random).await.expect("get").is_none());

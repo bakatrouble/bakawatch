@@ -121,15 +121,20 @@ mod tests {
         assert!(second.is_some(), "presence batches repeat on cadence");
         // A write publishes; the cache updates from the pub/sub feed.
         let live = state.backend().store().live.clone();
-        let mut next = live.get_state(room).await.expect("read").expect("room");
-        next.revision = 7;
+        let next = live.get_state(room).await.expect("read").expect("room");
         live.put_state(&next).await.expect("write");
+        let expected = live
+            .get_state(room)
+            .await
+            .expect("read")
+            .expect("room")
+            .revision;
         for _ in 0..50 {
             if state
                 .room_cache()
                 .get(room)
                 .await
-                .is_some_and(|s| s.revision == 7)
+                .is_some_and(|s| s.revision == expected)
             {
                 break;
             }
@@ -137,7 +142,7 @@ mod tests {
         }
         assert_eq!(
             state.room_cache().get(room).await.expect("cached").revision,
-            7
+            expected
         );
         state.drain();
     }

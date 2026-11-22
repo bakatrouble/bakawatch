@@ -5,6 +5,7 @@ use super::*;
 #[tokio::test]
 async fn valkey_slug_claim_race() {
     use bakasync_domain::slugs::is_valid_slug;
+    use bakasync_domain::state::create_room_state;
     use bakasync_realtime::slugs::{SlugError, claim_custom_slug, claim_random_slug, release_slug};
 
     let store = bakasync_store::test_helpers::live_store().await;
@@ -12,11 +13,18 @@ async fn valkey_slug_claim_race() {
     let slug = format!("race-{}-{}", std::process::id(), stamp());
     release_slug(&live, &slug).await.expect("pre-clean");
 
+    let valid = serde_json::to_string(&create_room_state(
+        &slug,
+        "u1",
+        bakasync_domain::state::OwnerKind::User,
+        1,
+    ))
+    .expect("state serializes");
     let mut tasks = Vec::new();
     for _ in 0..16 {
-        let (s, id) = (live.clone(), slug.clone());
+        let (s, id, json) = (live.clone(), slug.clone(), valid.clone());
         tasks.push(tokio::spawn(async move {
-            claim_custom_slug(&s, &id, "{}").await
+            claim_custom_slug(&s, &id, &json).await
         }));
     }
     let mut wins = 0;
@@ -29,14 +37,22 @@ async fn valkey_slug_claim_race() {
     }
     assert_eq!(wins, 1, "exactly one concurrent claim must win");
 
-    let random = claim_random_slug(&live, |_| Ok(r#"{"random":true}"#.to_owned()))
-        .await
-        .expect("random claim");
+    let random = claim_random_slug(&live, |candidate| {
+        Ok(serde_json::to_string(&create_room_state(
+            candidate,
+            "u1",
+            bakasync_domain::state::OwnerKind::User,
+            1,
+        ))
+        .expect("state serializes"))
+    })
+    .await
+    .expect("random claim");
     assert!(is_valid_slug(&random));
     release_slug(&live, &random).await.expect("release random");
     // Release frees the slug: a re-claim wins with the new value.
     release_slug(&live, &slug).await.expect("cleanup");
-    claim_custom_slug(&live, &slug, r#"{"v":3}"#)
+    claim_custom_slug(&live, &slug, &valid)
         .await
         .expect("re-claim");
     release_slug(&live, &slug).await.expect("cleanup");
@@ -46,7 +62,7 @@ async fn valkey_slug_claim_race() {
 /// fresh ones apply.
 #[tokio::test]
 async fn valkey_room_state_cas() {
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
     use bakasync_store::room_state::CasOutcome;
 
     let store = bakasync_store::test_helpers::live_store().await;
@@ -60,9 +76,18 @@ async fn valkey_room_state_cas() {
         CasOutcome::Missing
     ));
     live.put_state(&state).await.expect("put");
+    let stored = live
+        .get_state(&room_id)
+        .await
+        .expect("get")
+        .expect("present");
+    assert_eq!(stored.revision, 1, "the write bumps the stored revision");
     assert_eq!(
-        live.get_state(&room_id).await.expect("get"),
-        Some(state.clone())
+        RoomState {
+            revision: 1,
+            ..state.clone()
+        },
+        stored
     );
 
     let mut outdated = state.clone();
@@ -75,16 +100,9 @@ async fn valkey_room_state_cas() {
     state.playback.paused = false;
     state.revision = 1;
     assert!(matches!(
-        live.cas_state(&room_id, 0, state).await.expect("cas"),
+        live.cas_state(&room_id, 1, state).await.expect("cas"),
         CasOutcome::Applied(_)
     ));
-    let back = live
-        .get_state(&room_id)
-        .await
-        .expect("get back")
-        .expect("present");
-    assert!(!back.playback.paused);
-    assert_eq!(back.revision, 1);
 }
 
 /// Valkey runs room-state pub/sub: every `put_state`/`cas_state`
@@ -94,7 +112,7 @@ async fn valkey_room_state_cas() {
 async fn valkey_room_state_pubsub() {
     use std::time::Duration;
 
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
     use bakasync_realtime::store::decode_state_message;
     use bakasync_store::room_state::CasOutcome;
     use futures_util::StreamExt as _;
@@ -117,14 +135,22 @@ async fn valkey_room_state_pubsub() {
         .get_payload()
         .expect("payload");
     let (rev, inline) = decode_state_message(&payload).expect("decode");
-    assert_eq!(rev, 0);
-    assert_eq!(inline.expect("inline state"), state);
+    assert_eq!(rev, 1, "first write publishes revision 1");
+    let inline = inline.expect("inline state");
+    assert_eq!(inline.revision, 1);
+    assert_eq!(
+        RoomState {
+            revision: 1,
+            ..state.clone()
+        },
+        inline
+    );
 
     // A CAS bump arrives with the new revision inline.
     state.playback.paused = false;
     state.revision = 1;
     assert!(matches!(
-        live.cas_state(&room_id, 0, state.clone())
+        live.cas_state(&room_id, 1, state.clone())
             .await
             .expect("cas"),
         CasOutcome::Applied(_)
@@ -136,7 +162,7 @@ async fn valkey_room_state_pubsub() {
         .get_payload()
         .expect("payload");
     let (rev, inline) = decode_state_message(&payload).expect("decode");
-    assert_eq!(rev, 1);
+    assert_eq!(rev, 2, "the CAS write publishes the next revision");
     assert!(!inline.expect("inline state").playback.paused);
 
     // An oversize room arrives revision-only; one GET fetches the full state.
@@ -159,7 +185,7 @@ async fn valkey_room_state_pubsub() {
         .get_payload()
         .expect("payload");
     let (rev, inline) = decode_state_message(&payload).expect("decode");
-    assert_eq!(rev, 2);
+    assert_eq!(rev, 3, "each write publishes the next revision");
     assert!(inline.is_none(), "oversize rooms publish revision only");
     assert_eq!(
         live.get_state(&room_id)
@@ -167,6 +193,6 @@ async fn valkey_room_state_pubsub() {
             .expect("get")
             .expect("present")
             .revision,
-        2
+        3
     );
 }

@@ -2,35 +2,35 @@
 //!
 //! Registration normalizes the slug exactly like the room-creation path
 //! (lowercase, charset, reserved list): the first claim wins, any later
-//! claim — including a case variation — reads back `None`. `state_json`
-//! carries the full record so finds and listings round-trip; the sweep
-//! lookup filters on the extracted `empty_since_ms` column.
+//! claim — including a case variation — reads back `None`. The row carries
+//! the durable half of the record (`DurableRoom`) plus the extracted
+//! columns the owner listing and the sweep filter need; reads merge the
+//! live half from Valkey when the handle is present.
 
 use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::Expr;
-use sea_orm::{Condition, Set, TransactionTrait};
+use sea_orm::{Condition, TransactionTrait};
 
 use super::entities::room;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::valkey::keys;
+use crate::store::room_record::{
+    durable_insert, durable_list_owned, durable_load, durable_remove, merged,
+};
 use crate::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
 use bakasync_domain::slugs::normalize_custom_slug;
-use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
+use bakasync_domain::state::{RoomState, create_room_state};
+use bakasync_domain::state_split::DurableRoom;
 
-fn owner_kind_str(kind: OwnerKind) -> &'static str {
-    match kind {
-        OwnerKind::User => "user",
-        OwnerKind::Anonymous => "anonymous",
-    }
-}
-
-fn parse_room(row: &room::Model) -> Option<RoomState> {
-    match serde_json::from_str::<RoomState>(&row.state_json) {
-        Ok(state) => Some(state),
-        Err(err) => {
-            tracing::warn!(room_id = %row.slug, error = %err, "sql rooms: corrupt state, skipping");
-            None
-        }
+impl SqlStore {
+    /// Merge a durable row with its live half (empty when absent).
+    async fn merge_live(&self, record: DurableRoom) -> Result<RoomState, SqlStoreError> {
+        let ephemeral = match self.valkey.as_ref() {
+            Some(valkey) => {
+                crate::store::room_record::ephemeral_load(valkey, &record.room_id).await?
+            }
+            None => None,
+        };
+        Ok(merged(record, ephemeral))
     }
 }
 
@@ -47,55 +47,38 @@ impl RoomRegistry for SqlStore {
         let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
-        let state_json = serde_json::to_string(&fresh)?;
-        let row = room::ActiveModel {
-            slug: Set(slug),
-            owner_id: Set(reg.owner_id.to_owned()),
-            owner_kind: Set(owner_kind_str(reg.owner_kind).to_owned()),
-            permanent: Set(reg.permanent),
-            display_name: Set(reg.display_name.map(str::to_owned)),
-            empty_since_ms: Set(fresh.empty_since_ms),
-            state_json: Set(state_json),
-            created_at: Set(reg.now_ms),
-            updated_at: Set(reg.now_ms),
-        };
-        match room::Entity::insert(row).exec(&self.db).await {
-            Ok(_) => Ok(Some(fresh)),
-            Err(err) if is_unique_violation(&err) => Ok(None),
-            Err(err) => Err(err.into()),
+        let (durable, ephemeral) = fresh.split();
+        if !durable_insert(&self.db, &durable, ephemeral.empty_since_ms).await? {
+            // The slug is taken: the first claim wins and later claims read
+            // back `None` (the caller already holds the winner's record).
+            return Ok(None);
         }
+        Ok(Some(RoomState::merge(durable, ephemeral)))
     }
 
     async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
         let Ok(slug) = normalize_custom_slug(slug) else {
             return Ok(None);
         };
-        Ok(room::Entity::find_by_id(slug)
-            .one(&self.db)
-            .await?
-            .and_then(|row| parse_room(&row)))
+        let Some(row) = durable_load(&self.db, &slug).await? else {
+            return Ok(None);
+        };
+        Ok(Some(self.merge_live(row.record).await?))
     }
 
     async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        Ok(room::Entity::find()
-            .filter(
-                Condition::all()
-                    .add(room::Column::OwnerId.eq(uid))
-                    .add(room::Column::OwnerKind.eq(owner_kind_str(OwnerKind::User))),
-            )
-            .all(&self.db)
-            .await?
-            .into_iter()
-            .filter_map(|row| parse_room(&row))
-            .collect())
+        let mut rooms = Vec::new();
+        for record in durable_list_owned(&self.db, uid).await? {
+            rooms.push(self.merge_live(record).await?);
+        }
+        Ok(rooms)
     }
 
     async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
         let Ok(slug) = normalize_custom_slug(room_id) else {
             return Ok(());
         };
-        room::Entity::delete_by_id(slug).exec(&self.db).await?;
-        Ok(())
+        durable_remove(&self.db, &slug).await
     }
 
     async fn rename_room(
@@ -105,10 +88,10 @@ impl RoomRegistry for SqlStore {
         now_ms: i64,
     ) -> Result<RenameOutcome, Self::Error> {
         // One transaction: the row keeps its owner and history, gains the
-        // new slug plus permanence, and the new `state_json` already
-        // carries the moved record. Slugs normalize like the room-creation
-        // path; the primary key stays unique, so a lost claim race surfaces
-        // as a violation and the source row is untouched.
+        // new slug plus permanence, and its durable half already carries the
+        // moved record. Slugs normalize like the room-creation path; the
+        // primary key stays unique, so a lost claim race surfaces as a
+        // violation and the source row is untouched.
         let Ok(old_slug) = normalize_custom_slug(old_slug) else {
             return Ok(RenameOutcome::NotFound);
         };
@@ -122,8 +105,9 @@ impl RoomRegistry for SqlStore {
             return Ok(RenameOutcome::NotFound);
         };
         if old.slug == new_slug {
+            let record: DurableRoom = serde_json::from_str(&old.state_json)?;
             txn.rollback().await?;
-            let state: RoomState = serde_json::from_str(&old.state_json)?;
+            let state = self.merge_live(record).await?;
             return Ok(RenameOutcome::Renamed(state.into()));
         }
         if room::Entity::find_by_id(&new_slug)
@@ -134,17 +118,17 @@ impl RoomRegistry for SqlStore {
             txn.rollback().await?;
             return Ok(RenameOutcome::Taken);
         }
-        let mut state: RoomState = serde_json::from_str(&old.state_json)?;
-        state.room_id = new_slug.clone();
-        state.permanent = true;
-        state.updated_at = now_ms;
-        let state_json = serde_json::to_string(&state)?;
+        let mut record: DurableRoom = serde_json::from_str(&old.state_json)?;
+        record.room_id = new_slug.clone();
+        record.permanent = true;
+        record.updated_at = now_ms;
+        let state_json = serde_json::to_string(&record)?;
         let updated = room::Entity::update_many()
-            .col_expr(room::Column::Slug, Expr::value(new_slug))
+            .col_expr(room::Column::Slug, Expr::value(new_slug.clone()))
             .col_expr(room::Column::StateJson, Expr::value(state_json))
             .col_expr(room::Column::Permanent, Expr::value(true))
             .col_expr(room::Column::UpdatedAt, Expr::value(now_ms))
-            .filter(room::Column::Slug.eq(old_slug))
+            .filter(room::Column::Slug.eq(old_slug.clone()))
             .exec(&txn)
             .await;
         let updated = match updated {
@@ -163,6 +147,11 @@ impl RoomRegistry for SqlStore {
             return Ok(RenameOutcome::NotFound);
         }
         txn.commit().await?;
+        // The durable row moved; relocate the live key families too.
+        if let Some(valkey) = self.valkey.as_ref() {
+            move_live_keys(valkey, &old_slug, &new_slug).await?;
+        }
+        let state = self.merge_live(record).await?;
         Ok(RenameOutcome::Renamed(state.into()))
     }
 
@@ -170,39 +159,58 @@ impl RoomRegistry for SqlStore {
         &self,
         empty_older_than_ms: i64,
     ) -> Result<Vec<RoomState>, Self::Error> {
-        Ok(room::Entity::find()
+        let rows = room::Entity::find()
             .filter(
                 Condition::all()
                     .add(room::Column::EmptySinceMs.is_not_null())
                     .add(room::Column::EmptySinceMs.lte(empty_older_than_ms)),
             )
             .all(&self.db)
-            .await?
-            .into_iter()
-            .filter_map(|row| parse_room(&row))
-            .collect())
+            .await?;
+        let mut rooms = Vec::new();
+        for row in rows {
+            let Ok(record) = serde_json::from_str::<DurableRoom>(&row.state_json) else {
+                tracing::warn!(room_id = %row.slug, "sql rooms: corrupt state, skipping");
+                continue;
+            };
+            rooms.push(self.merge_live(record).await?);
+        }
+        Ok(rooms)
     }
+}
+
+/// Move a room's live key families from `old_slug` to `new_slug`.
+async fn move_live_keys(
+    cache: &crate::valkey::Store,
+    old_slug: &str,
+    new_slug: &str,
+) -> Result<(), SqlStoreError> {
+    let _: i64 = cache
+        .eval(
+            crate::valkey::scripts::RENAME_LIVE_KEYS_SCRIPT,
+            &[
+                crate::valkey::keys::room_state(old_slug).as_str(),
+                crate::valkey::keys::room_state(new_slug).as_str(),
+                crate::valkey::keys::room_identity(old_slug).as_str(),
+                crate::valkey::keys::room_identity(new_slug).as_str(),
+                crate::valkey::keys::room_pending_prunes(),
+                crate::valkey::keys::playlist_room_previews(old_slug).as_str(),
+                crate::valkey::keys::playlist_room_previews(new_slug).as_str(),
+                crate::valkey::keys::local_media_room_ids(old_slug).as_str(),
+                crate::valkey::keys::local_media_room_ids(new_slug).as_str(),
+                crate::valkey::keys::viewer_room_members(old_slug).as_str(),
+                crate::valkey::keys::viewer_room_members(new_slug).as_str(),
+            ],
+            &[old_slug, new_slug],
+        )
+        .await?;
+    Ok(())
 }
 
 impl LiveRoomState for SqlStore {
     type Error = SqlStoreError;
 
     async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        // The inner Valkey handle holds the canonical record; without it
-        // (unit tests) the caller falls back to the registry row.
-        let Some(valkey) = self.valkey.as_ref() else {
-            return Ok(None);
-        };
-        let raw: Option<String> = valkey.get(&keys::room_state(slug)).await?;
-        Ok(match raw {
-            None => None,
-            Some(json) => match serde_json::from_str::<RoomState>(&json) {
-                Ok(state) => Some(state),
-                Err(err) => {
-                    tracing::warn!(room_id = %slug, error = %err, "sql rooms: corrupt state, skipping");
-                    return Err(SqlStoreError::Json(err));
-                }
-            },
-        })
+        self.find_room(slug).await
     }
 }

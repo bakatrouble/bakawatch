@@ -8,7 +8,6 @@ use bakasync_domain::state::RoomState;
 use super::Admin;
 use crate::admin::AdminBackend;
 use crate::repos::audit::AuditLog;
-use crate::repos::rooms::RoomRegistry;
 use crate::sql::SqlStoreError;
 use bakasync_domain::accounts::{AccountRepo, RegisterOutcome};
 
@@ -87,13 +86,20 @@ impl AdminBackend for Admin {
     }
 
     async fn list_room_states(&self) -> Result<Vec<RoomState>, Self::Error> {
-        // Room state is live in Valkey; the SQL registry only indexes it.
-        Ok(AdminBackend::list_room_states(&self.cache).await?)
+        // The durable rows are the room list; each merges its live half.
+        let mut rooms = Vec::new();
+        for record in super::room_record::durable_list_all(self.sql.db()).await? {
+            rooms.push(self.merge_live(record).await?);
+        }
+        Ok(rooms)
     }
 
     async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        // The SQL registry is the canonical owner list.
-        RoomRegistry::list_owned_rooms(&self.sql, uid).await
+        let mut rooms = Vec::new();
+        for record in super::room_record::durable_list_owned(self.sql.db(), uid).await? {
+            rooms.push(self.merge_live(record).await?);
+        }
+        Ok(rooms)
     }
 }
 
@@ -150,5 +156,16 @@ impl AuditLog for Admin {
 
     async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
         AuditLog::list_audit(&self.sql, offset, limit).await
+    }
+}
+
+impl Admin {
+    /// Merge a durable row with its live half.
+    async fn merge_live(
+        &self,
+        record: bakasync_domain::state_split::DurableRoom,
+    ) -> Result<RoomState, SqlStoreError> {
+        let ephemeral = super::room_record::ephemeral_load(&self.cache, &record.room_id).await?;
+        Ok(super::room_record::merged(record, ephemeral))
     }
 }

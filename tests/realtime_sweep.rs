@@ -178,15 +178,15 @@ async fn temporary_room_with_users_is_kept() {
     put_room(&store, &temp).await;
     register(&store, &temp).await;
 
-    // The registry still carries the creation-time empty age, so the row is a
-    // candidate; the live Valkey state has users and keeps the room.
+    // The room has participants, so its empty age is cleared: it is not a
+    // sweep candidate at all and stays.
     let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
         outcome,
         SweepOutcome {
-            checked: 1,
+            checked: 0,
             deleted: 0
         }
     );
@@ -297,10 +297,11 @@ async fn stale_registry_row_with_live_user_is_kept() {
     let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
+    // The participant cleared the empty age, so the room is no candidate.
     assert_eq!(
         outcome,
         SweepOutcome {
-            checked: 1,
+            checked: 0,
             deleted: 0
         }
     );
@@ -315,9 +316,10 @@ async fn stale_registry_row_with_live_user_is_kept() {
 }
 
 #[tokio::test]
-async fn stale_registry_row_without_live_state_is_cleaned() {
-    // Valkey state is gone (deleted without registry cleanup): the row is
-    // dropped from the registry but counts as skipped, not deleted.
+async fn room_without_live_record_is_swept_as_empty() {
+    // The durable row is the room; a room whose live record never existed
+    // (or was dropped) has no participants, so an aged temporary room is
+    // swept like any other.
     let (store, _kv) = fixture().await;
     let slug = generate_random_slug();
     let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
@@ -331,10 +333,10 @@ async fn stale_registry_row_without_live_state_is_cleaned() {
         outcome,
         SweepOutcome {
             checked: 1,
-            deleted: 0
+            deleted: 1
         }
     );
-    assert!(!has_state(&store, &slug).await, "stale row is cleaned");
+    assert!(!has_state(&store, &slug).await, "aged room is swept");
 }
 
 #[tokio::test]
@@ -363,12 +365,6 @@ async fn upgraded_room_is_not_swept_but_control_is() {
         matches!(outcome, RenameOutcome::Renamed(_)),
         "rename must succeed"
     );
-    let moved_state = store
-        .live
-        .rename_record(&old, "upgraded-room", T0 + 1)
-        .await
-        .expect("valkey rename");
-    assert!(matches!(moved_state, RenameOutcome::Renamed(_)));
     let moved = RoomRegistry::find_room(&store.rooms, "upgraded-room")
         .await
         .expect("find")

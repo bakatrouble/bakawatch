@@ -1,9 +1,9 @@
-//! The `rooms` table: one row per durable room (`room:{id}:state`).
+//! The `rooms` table: one row per durable room.
 //!
 //! The slug is the primary key; the extracted columns serve the owner
-//! listing and the sweep lookup, while `state_json` carries the full
-//! room record (TEXT, never a JSON column type) so reads round-trip
-//! exactly like the Valkey JSON.
+//! listing and the sweep lookup, while `state_json` carries the durable
+//! half of the room record (`DurableRoom`, TEXT). The ephemeral half lives
+//! in Valkey.
 
 use sea_orm::entity::prelude::*;
 
@@ -19,6 +19,8 @@ pub struct Model {
     pub display_name: Option<String>,
     pub empty_since_ms: Option<i64>,
     pub state_json: String,
+    /// Durable CAS fence, bumped on every durable write.
+    pub revision: i64,
     pub created_at: i64,
     pub updated_at: i64,
 }

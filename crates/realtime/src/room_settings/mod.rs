@@ -141,8 +141,9 @@ where
     }
 }
 
-/// The slug-change path: persist the mutated record, move the SQL registry
-/// row, then move the live record, rolling both back when a step refuses.
+/// The slug-change path: persist the mutated record, then move the durable
+/// row and the live key families together, rolling the record back when the
+/// move refuses.
 async fn rename(
     live: &LiveRooms,
     rooms: &Rooms,
@@ -156,47 +157,31 @@ async fn rename(
         .await
         .map_err(|_| SettingsRefusal::Internal)?;
     let now = now_ms();
-    let mut sql_moved = false;
     match rooms.rename_room(room_id, new, now).await {
-        Ok(RenameOutcome::Renamed(_)) => sql_moved = true,
-        // A missing SQL row is fine (pre-registry rooms): the live record stays canonical.
-        Ok(RenameOutcome::NotFound) => {}
-        Ok(RenameOutcome::Taken) => {
-            restore_original(live, saved).await;
-            return Err(SettingsRefusal::SlugTaken);
-        }
-        Err(_) => {
-            restore_original(live, saved).await;
-            return Err(SettingsRefusal::Internal);
-        }
-    }
-    let refusal = match live.rename_record(room_id, new, now).await {
         Ok(RenameOutcome::Renamed(moved)) => {
             if let Some(hub) = hub {
                 publish_room_changed(hub, &moved.room_id, &moved);
                 hub.room_cache().evict(room_id).await;
             }
-            return Ok(*moved);
+            Ok(*moved)
         }
-        Ok(RenameOutcome::Taken) => SettingsRefusal::SlugTaken,
-        Ok(RenameOutcome::NotFound) => SettingsRefusal::RoomNotFound,
-        Err(_) => SettingsRefusal::Internal,
-    };
-    if sql_moved {
-        rollback_sql(rooms, new, room_id, now).await;
+        Ok(RenameOutcome::Taken) => {
+            restore_original(live, saved).await;
+            Err(SettingsRefusal::SlugTaken)
+        }
+        Ok(RenameOutcome::NotFound) => {
+            restore_original(live, saved).await;
+            Err(SettingsRefusal::RoomNotFound)
+        }
+        Err(_) => {
+            restore_original(live, saved).await;
+            Err(SettingsRefusal::Internal)
+        }
     }
-    restore_original(live, saved).await;
-    Err(refusal)
 }
 
 async fn restore_original(live: &LiveRooms, saved: &RoomState) {
     if let Err(error) = live.put_state(saved).await {
         tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
-    }
-}
-
-async fn rollback_sql(rooms: &Rooms, new: &str, old: &str, now: i64) {
-    if let Err(error) = rooms.rename_room(new, old, now).await {
-        tracing::warn!(error = ?error, "room settings SQL rollback failed; registry row points at the new slug");
     }
 }

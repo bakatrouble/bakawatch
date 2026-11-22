@@ -26,7 +26,7 @@
 
 mod accounts;
 pub(crate) mod audit_log;
-mod entities;
+pub(crate) mod entities;
 mod identities;
 mod migration;
 mod rooms;
@@ -163,7 +163,7 @@ impl SqlStore {
 /// the caller re-reads to tell a taken name from a uid collision).
 /// SQLite reports `UNIQUE constraint failed`; Postgres reports
 /// `duplicate key value violates unique constraint`.
-fn is_unique_violation(err: &sea_orm::DbErr) -> bool {
+pub(crate) fn is_unique_violation(err: &sea_orm::DbErr) -> bool {
     let msg = err.to_string();
     msg.contains("UNIQUE constraint failed") || msg.contains("duplicate key")
 }

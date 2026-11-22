@@ -16,7 +16,7 @@ use crate::valkey::{Store, keys};
 /// matches: `KEYS[1]` is the room state key, `ARGV[1]` the expected revision,
 /// `ARGV[2]` the new JSON (already carrying `expected + 1`). Returns
 /// `{1, new}` on match, `{0, current}` on mismatch, `{0, ''}` when absent.
-const ROOM_STATE_CAS_SCRIPT: &str = r"
+pub(crate) const ROOM_STATE_CAS_SCRIPT: &str = r"
 local cur = redis.call('GET', KEYS[1])
 if not cur then return {0, ''} end
 local ok, curj = pcall(cjson.decode, cur)
@@ -36,6 +36,19 @@ pub enum RoomStoreError {
     /// The stored JSON did not serialize or parse.
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+}
+
+impl From<crate::sql::SqlStoreError> for RoomStoreError {
+    fn from(err: crate::sql::SqlStoreError) -> Self {
+        match err {
+            crate::sql::SqlStoreError::Valkey(err) => Self::Store(err),
+            crate::sql::SqlStoreError::Json(err) => Self::Json(err),
+            other => Self::Store(crate::valkey::StoreError::client_detail(
+                "room record",
+                other.to_string(),
+            )),
+        }
+    }
 }
 
 /// Outcome of [`Store::cas_room_state`].

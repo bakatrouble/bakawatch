@@ -24,7 +24,6 @@ use bakasync_domain::state::{OwnerKind, Participant, Role, RoomState, create_roo
 use bakasync_store::Store;
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::test_helpers::live_store;
-use bakasync_store::valkey::keys;
 
 /// Persist a room the way the claim path does: state JSON and the room index.
 async fn put_room(store: &Store, state: &RoomState) {
@@ -52,20 +51,22 @@ async fn put_room(store: &Store, state: &RoomState) {
     .expect("register room");
 }
 
-/// An index entry with no state behind it (a deleted-but-indexed room):
-/// claim, then drop only the state key.
+/// A room index entry whose durable row is gone (a deleted-but-indexed
+/// room): claim it, then drop only the SQL row.
 async fn index_ghost(store: &Store, room_id: &str) {
+    let state = create_room_state(room_id, "u1", OwnerKind::User, 1000);
     let claimed = store
         .live
-        .claim_slug(room_id, "{}")
+        .claim_slug(
+            room_id,
+            &serde_json::to_string(&state).expect("state serializes"),
+        )
         .await
         .expect("ghost claim writes");
     assert!(claimed, "fresh ghost slug claims");
-    store
-        .live
-        .delete_keys(&[keys::room_state(room_id)])
+    bakasync_store::RoomRegistry::remove_room(&store.rooms, room_id)
         .await
-        .expect("ghost state deletes");
+        .expect("ghost row deletes");
 }
 
 /// A fresh live store and an admin session.

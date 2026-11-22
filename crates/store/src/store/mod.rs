@@ -30,6 +30,7 @@ mod admin_repo;
 mod live;
 mod media_cache;
 mod media_repo;
+pub(crate) mod room_record;
 mod sessions;
 
 pub use live::LiveRooms;
@@ -102,7 +103,7 @@ impl Store {
             },
             identities: Identities { sql: sql.clone() },
             rooms: Rooms { sql: sql.clone() },
-            live: LiveRooms::new(cache.clone()),
+            live: LiveRooms::new(sql.clone(), cache.clone()),
             leases: Leases::new(cache.clone()),
             tokens: Tokens::new(cache.clone()),
             media: MediaCache::new(cache.clone()),

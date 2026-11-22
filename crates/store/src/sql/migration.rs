@@ -49,6 +49,7 @@ enum Identities {
 
 #[derive(DeriveIden)]
 enum Rooms {
+    Revision,
     Table,
     Slug,
     OwnerId,
@@ -176,6 +177,12 @@ pub(super) async fn create_rooms(manager: &SchemaManager<'_>) -> Result<(), DbEr
                 .col(ColumnDef::new(Rooms::DisplayName).string())
                 .col(ColumnDef::new(Rooms::EmptySinceMs).big_integer())
                 .col(ColumnDef::new(Rooms::StateJson).text().not_null())
+                .col(
+                    ColumnDef::new(Rooms::Revision)
+                        .big_integer()
+                        .not_null()
+                        .default(0),
+                )
                 .col(ColumnDef::new(Rooms::CreatedAt).big_integer().not_null())
                 .col(ColumnDef::new(Rooms::UpdatedAt).big_integer().not_null())
                 .to_owned(),

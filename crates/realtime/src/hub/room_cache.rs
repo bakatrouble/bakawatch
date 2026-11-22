@@ -222,16 +222,22 @@ mod tests {
     #[tokio::test]
     async fn revision_only_message_costs_one_get() {
         let backend = RoomBackend::new(bakasync_store::test_helpers::live_store().await);
-        backend
-            .store()
-            .live
-            .put_state(&sample("r", 6))
-            .await
-            .expect("seed");
+        let live = backend.store().live.clone();
+        live.put_state(&sample("r", 6)).await.expect("seed");
+        let seeded = live.get_state("r").await.expect("read").expect("room");
+        let revision = seeded.revision;
         let cache = RoomCache::default();
-        assert!(cache.insert_newer(sample("r", 5)).await);
-        apply_payload("r", &cache, &backend, r#"{"revision":6,"state":null}"#).await;
-        assert_eq!(cache.get("r").await.expect("cached").revision, 6);
+        let mut older = seeded.clone();
+        older.revision = revision.saturating_sub(1);
+        assert!(cache.insert_newer(older).await);
+        apply_payload(
+            "r",
+            &cache,
+            &backend,
+            &format!("{{\"revision\":{revision},\"state\":null}}"),
+        )
+        .await;
+        assert_eq!(cache.get("r").await.expect("cached").revision, revision);
     }
 
     #[tokio::test]
@@ -288,13 +294,19 @@ mod tests {
             state.room_cache().get(&room).await.is_some(),
             "resync fills cache"
         );
-        saved.revision = 1;
         saved.structural_revision = 2;
         store.live.put_state(&saved).await.expect("put rev 1");
+        let expected = store
+            .live
+            .get_state(&room)
+            .await
+            .expect("read")
+            .expect("room")
+            .revision;
         let mut seen = None;
         for _ in 0..50 {
             seen = state.room_cache().get(&room).await;
-            if seen.as_ref().is_some_and(|s| s.revision == 1) {
+            if seen.as_ref().is_some_and(|s| s.revision == expected) {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
