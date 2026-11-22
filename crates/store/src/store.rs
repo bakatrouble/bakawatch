@@ -1,39 +1,51 @@
-//! The storage handle: one [`Store`] holding the Valkey cache and the SQL
-//! database, both required.
+//! The storage handle: [`Store`] holds one repo struct per repository.
 //!
-//! Repository traits are implemented on [`Store`] only. Each call goes to the
-//! inner part that owns the data; neither inner part is a repository on its
-//! own. The inner parts stay private to this crate's modules.
+//! Each repo struct implements the repository traits and holds the inner
+//! handles it needs: the Valkey cache and the SQL database. The inner
+//! handles are not fields of [`Store`] and are not public, so callers reach
+//! data only through the repos.
 
 use std::time::Duration;
 
 use bakasync_domain::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, StoredAccount,
+    AccountRepo as AccountRepoTrait, AccountStore, ClaimOutcome, NewAccount, PasswordStore,
+    RegisterOutcome, StoredAccount,
 };
 use bakasync_domain::identities::{
     ClaimOidcOutcome, LinkOutcome, NewOidcAccount, OidcLinkStore, OidcStore, UnlinkOutcome,
 };
 use bakasync_domain::state::RoomState;
 
-use crate::cli_admin::{AdminStore, CreateResult};
+use crate::cli_admin::{AdminStore as AdminStoreTrait, CreateResult};
 use crate::repos::audit::AuditLog;
 use crate::repos::identities::IdentityRepo;
-use crate::repos::rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
+use crate::repos::rooms::{
+    LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry as RoomRegistryTrait,
+};
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::throttle::{ThrottleSnapshot, ThrottleStore};
 use crate::valkey;
 
-/// The storage handle. Both parts are required: a Valkey connection and a
-/// SQL database. Cheap to clone.
+/// The storage handle: one repo struct per repository. Both backends are
+/// required, so the constructor fails when either is unreachable.
 #[derive(Clone, Debug)]
 pub struct Store {
-    cache: valkey::Store,
-    sql: SqlStore,
+    /// Accounts, passwords, and the account's live sessions.
+    pub accounts: Accounts,
+    /// OIDC identities and their links.
+    pub identities: Identities,
+    /// Durable room registry and the live room record.
+    pub rooms: Rooms,
+    /// Admin audit log.
+    pub audit: Audit,
+    /// CLI admin operations.
+    pub admin: Admin,
+    /// Login throttles (ephemeral, Valkey).
+    pub throttles: Throttles,
 }
 
 impl Store {
-    /// Connect both parts. The SQL part takes the Valkey handle for its
-    /// ephemeral halves (sessions, throttles, locks).
+    /// Connect both backends and build the repos.
     ///
     /// # Errors
     ///
@@ -45,23 +57,102 @@ impl Store {
     ) -> Result<Self, SqlStoreError> {
         let cache = valkey::Store::connect_with_timeout(valkey_url, op_timeout).await?;
         let sql = SqlStore::connect(database_url, cache.clone()).await?;
-        Ok(Self { cache, sql })
-    }
-
-    /// The Valkey half, for ephemeral state (sessions, locks, room pub/sub).
-    #[must_use]
-    pub fn cache(&self) -> &valkey::Store {
-        &self.cache
-    }
-
-    /// The SQL half, for durable state.
-    #[must_use]
-    pub fn sql(&self) -> &SqlStore {
-        &self.sql
+        Ok(Self {
+            accounts: Accounts {
+                sql: sql.clone(),
+                cache: cache.clone(),
+            },
+            identities: Identities { sql: sql.clone() },
+            rooms: Rooms { sql: sql.clone() },
+            audit: Audit { sql: sql.clone() },
+            admin: Admin { sql },
+            throttles: Throttles { cache },
+        })
     }
 }
 
-impl AccountStore for Store {
+/// Account repo: durable account rows in SQL, live sessions in Valkey.
+#[derive(Clone, Debug)]
+pub struct Accounts {
+    sql: SqlStore,
+    cache: valkey::Store,
+}
+
+/// OIDC identity repo, durable in SQL.
+#[derive(Clone, Debug)]
+pub struct Identities {
+    sql: SqlStore,
+}
+
+/// Room registry and live room record repo, durable in SQL.
+#[derive(Clone, Debug)]
+pub struct Rooms {
+    sql: SqlStore,
+}
+
+/// Audit log repo, durable in SQL.
+#[derive(Clone, Debug)]
+pub struct Audit {
+    sql: SqlStore,
+}
+
+/// CLI admin repo, durable in SQL.
+#[derive(Clone, Debug)]
+pub struct Admin {
+    sql: SqlStore,
+}
+
+/// Login throttle repo, ephemeral in Valkey.
+#[derive(Clone, Debug)]
+pub struct Throttles {
+    cache: valkey::Store,
+}
+
+impl AccountRepoTrait for Accounts {
+    type Error = SqlStoreError;
+
+    async fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<RegisterOutcome, Self::Error> {
+        AccountRepoTrait::create_account(&self.sql, username, password_hash).await
+    }
+
+    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        AccountRepoTrait::find_by_username(&self.sql, username).await
+    }
+
+    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        AccountRepoTrait::find_by_uid(&self.sql, uid).await
+    }
+
+    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
+        AccountRepoTrait::set_disabled(&self.sql, uid, disabled).await
+    }
+
+    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
+        AccountRepoTrait::password_hash(&self.sql, uid).await
+    }
+
+    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
+        AccountRepoTrait::set_password_hash(&self.sql, uid, hash).await
+    }
+
+    async fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> Result<(), Self::Error> {
+        AccountRepoTrait::set_display_name(&self.sql, uid, display_name).await
+    }
+
+    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
+        AccountRepoTrait::delete_account(&self.sql, uid).await
+    }
+}
+
+impl AccountStore for Accounts {
     type Error = SqlStoreError;
 
     async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
@@ -77,70 +168,25 @@ impl AccountStore for Store {
     }
 }
 
-impl PasswordStore for Store {
+impl PasswordStore for Accounts {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
         PasswordStore::set_password_hash(&self.sql, uid, hash).await
     }
 
     async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        PasswordStore::track_session(&self.sql, uid, sid).await
+        Ok(PasswordStore::track_session(&self.cache, uid, sid).await?)
     }
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        PasswordStore::live_session_ids(&self.sql, uid).await
+        Ok(PasswordStore::live_session_ids(&self.cache, uid).await?)
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        PasswordStore::forget_session(&self.sql, uid, sid).await
+        Ok(PasswordStore::forget_session(&self.cache, uid, sid).await?)
     }
 }
 
-impl bakasync_domain::accounts::AccountRepo for Store {
-    type Error = SqlStoreError;
-
-    async fn create_account(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<RegisterOutcome, Self::Error> {
-        bakasync_domain::accounts::AccountRepo::create_account(&self.sql, username, password_hash)
-            .await
-    }
-
-    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync_domain::accounts::AccountRepo::find_by_username(&self.sql, username).await
-    }
-
-    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync_domain::accounts::AccountRepo::find_by_uid(&self.sql, uid).await
-    }
-
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        bakasync_domain::accounts::AccountRepo::set_disabled(&self.sql, uid, disabled).await
-    }
-
-    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
-        bakasync_domain::accounts::AccountRepo::password_hash(&self.sql, uid).await
-    }
-
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        bakasync_domain::accounts::AccountRepo::set_password_hash(&self.sql, uid, hash).await
-    }
-
-    async fn set_display_name(
-        &self,
-        uid: &str,
-        display_name: Option<&str>,
-    ) -> Result<(), Self::Error> {
-        bakasync_domain::accounts::AccountRepo::set_display_name(&self.sql, uid, display_name).await
-    }
-
-    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
-        bakasync_domain::accounts::AccountRepo::delete_account(&self.sql, uid).await
-    }
-}
-
-impl OidcStore for Store {
+impl OidcStore for Identities {
     async fn lookup_identity(
         &self,
         provider: &str,
@@ -161,7 +207,23 @@ impl OidcStore for Store {
     }
 }
 
-impl OidcLinkStore for Store {
+impl AccountStore for Identities {
+    type Error = SqlStoreError;
+
+    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
+        AccountStore::claim_account(&self.sql, new).await
+    }
+
+    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
+        AccountStore::lookup_uid(&self.sql, name_key).await
+    }
+
+    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+        AccountStore::load_account(&self.sql, uid).await
+    }
+}
+
+impl OidcLinkStore for Identities {
     async fn link_identity(
         &self,
         provider: &str,
@@ -180,7 +242,7 @@ impl OidcLinkStore for Store {
     }
 }
 
-impl IdentityRepo for Store {
+impl IdentityRepo for Identities {
     type Error = SqlStoreError;
 
     async fn find_identity(
@@ -213,7 +275,7 @@ impl IdentityRepo for Store {
     }
 }
 
-impl AuditLog for Store {
+impl AuditLog for Audit {
     type Error = SqlStoreError;
 
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
@@ -225,26 +287,26 @@ impl AuditLog for Store {
     }
 }
 
-impl RoomRegistry for Store {
+impl RoomRegistryTrait for Rooms {
     type Error = SqlStoreError;
 
     async fn register_room(
         &self,
         reg: RoomRegistration<'_>,
     ) -> Result<Option<RoomState>, Self::Error> {
-        RoomRegistry::register_room(&self.sql, reg).await
+        RoomRegistryTrait::register_room(&self.sql, reg).await
     }
 
     async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        RoomRegistry::find_room(&self.sql, slug).await
+        RoomRegistryTrait::find_room(&self.sql, slug).await
     }
 
     async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        RoomRegistry::list_owned_rooms(&self.sql, uid).await
+        RoomRegistryTrait::list_owned_rooms(&self.sql, uid).await
     }
 
     async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
-        RoomRegistry::remove_room(&self.sql, room_id).await
+        RoomRegistryTrait::remove_room(&self.sql, room_id).await
     }
 
     async fn rename_room(
@@ -253,18 +315,18 @@ impl RoomRegistry for Store {
         new_slug: &str,
         now_ms: i64,
     ) -> Result<RenameOutcome, Self::Error> {
-        RoomRegistry::rename_room(&self.sql, old_slug, new_slug, now_ms).await
+        RoomRegistryTrait::rename_room(&self.sql, old_slug, new_slug, now_ms).await
     }
 
     async fn sweep_candidates(
         &self,
         empty_older_than_ms: i64,
     ) -> Result<Vec<RoomState>, Self::Error> {
-        RoomRegistry::sweep_candidates(&self.sql, empty_older_than_ms).await
+        RoomRegistryTrait::sweep_candidates(&self.sql, empty_older_than_ms).await
     }
 }
 
-impl LiveRoomState for Store {
+impl LiveRoomState for Rooms {
     type Error = SqlStoreError;
 
     async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
@@ -272,19 +334,19 @@ impl LiveRoomState for Store {
     }
 }
 
-impl ThrottleStore for Store {
-    type Error = SqlStoreError;
+impl ThrottleStore for Throttles {
+    type Error = valkey::StoreError;
 
     async fn fail_count(&self, key: &str) -> Result<u64, Self::Error> {
-        ThrottleStore::fail_count(&self.sql, key).await
+        ThrottleStore::fail_count(&self.cache, key).await
     }
 
     async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, Self::Error> {
-        ThrottleStore::fail_ttl(&self.sql, key).await
+        ThrottleStore::fail_ttl(&self.cache, key).await
     }
 
     async fn record_fail(&self, key: &str, ttl_secs: u64) -> Result<u64, Self::Error> {
-        ThrottleStore::record_fail(&self.sql, key, ttl_secs).await
+        ThrottleStore::record_fail(&self.cache, key, ttl_secs).await
     }
 
     async fn check_both(
@@ -292,7 +354,7 @@ impl ThrottleStore for Store {
         ip_key: &str,
         user_key: &str,
     ) -> Result<ThrottleSnapshot, Self::Error> {
-        ThrottleStore::check_both(&self.sql, ip_key, user_key).await
+        ThrottleStore::check_both(&self.cache, ip_key, user_key).await
     }
 
     async fn record_both(
@@ -301,19 +363,19 @@ impl ThrottleStore for Store {
         user_key: &str,
         ttl_secs: u64,
     ) -> Result<(u64, u64), Self::Error> {
-        ThrottleStore::record_both(&self.sql, ip_key, user_key, ttl_secs).await
+        ThrottleStore::record_both(&self.cache, ip_key, user_key, ttl_secs).await
     }
 }
 
-impl AdminStore for Store {
+impl AdminStoreTrait for Admin {
     type Error = SqlStoreError;
 
     async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AdminStore::find_by_name(&self.sql, username).await
+        AdminStoreTrait::find_by_name(&self.sql, username).await
     }
 
     async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        AdminStore::set_site_role(&self.sql, uid, role).await
+        AdminStoreTrait::set_site_role(&self.sql, uid, role).await
     }
 
     async fn create_admin(
@@ -321,10 +383,10 @@ impl AdminStore for Store {
         username: &str,
         password_hash: &str,
     ) -> Result<CreateResult, Self::Error> {
-        AdminStore::create_admin(&self.sql, username, password_hash).await
+        AdminStoreTrait::create_admin(&self.sql, username, password_hash).await
     }
 
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AdminStore::append_audit(&self.sql, entry_json).await
+        AdminStoreTrait::append_audit(&self.sql, entry_json).await
     }
 }
