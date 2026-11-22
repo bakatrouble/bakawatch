@@ -656,6 +656,7 @@ dependencies = [
  "bakasync-wire",
  "bakasync-ws",
  "clap",
+ "futures-util",
  "http",
  "openidconnect",
  "problemdetails",
@@ -840,7 +841,6 @@ name = "bakasync-ws"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bakasync-auth",
  "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",

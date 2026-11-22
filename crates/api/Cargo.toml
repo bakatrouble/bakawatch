@@ -26,6 +26,7 @@ thiserror.workspace = true
 tower_governor.workspace = true
 tower.workspace = true
 tower-sessions.workspace = true
+futures-util.workspace = true
 openidconnect.workspace = true
 time.workspace = true
 async-trait.workspace = true

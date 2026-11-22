@@ -115,7 +115,8 @@ pub(crate) async fn handle_join(
     session: Option<&tower_sessions::Session>,
     msg: &RoomJoinMessage,
 ) -> bool {
-    let account = state.account_caller(session).await;
+    let account_session = state.account_session(session).await;
+    let account = account_session.as_ref().map(|a| a.caller.clone());
     // The message already parsed once into its typed struct at the
     // transport; a shape violation nacks `invalid_payload` there. Only
     // overlong display fields use the `invalid_payload` path below — every
@@ -124,15 +125,10 @@ pub(crate) async fn handle_join(
     // Accounts join under their display name (else the username): an
     // explicit `username` still wins, anonymous petnames are untouched.
     if msg.username.is_none()
-        && let Some(profile) = state.account_profile(session).await
+        && let Some(account) = &account_session
+        && !account.presence_name.trim().is_empty()
     {
-        let name = bakasync_auth::accounts::presence_name(
-            profile.display_name.as_deref(),
-            &profile.username,
-        );
-        if !name.trim().is_empty() {
-            msg.username = Some(name.to_owned());
-        }
+        msg.username = Some(account.presence_name.clone());
     }
     if !join_display_fields_valid(msg.username.as_deref(), msg.avatar_style.as_deref()) {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;

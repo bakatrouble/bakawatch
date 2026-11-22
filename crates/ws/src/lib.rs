@@ -5,7 +5,8 @@
 //!
 //! * WS rate limiting lives in `bakasync-ratelimit` (`room` module).
 //! * The per-inbound-message span helper lives in `bakasync-telemetry`.
-//! * Session to caller resolution lives in `bakasync-auth`.
+//! * Session to account resolution is injected by the api layer through
+//!   [`AccountResolver`].
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
 // while production builds warn on panicking helpers.
@@ -53,10 +54,30 @@ use tower_sessions::Session;
 use transport::ws_handler as upgrade_handler;
 
 use std::ops::Deref;
+use std::sync::Arc;
+
+use futures_util::future::BoxFuture;
 
 use bakasync_realtime::config::WsConfig;
 use bakasync_realtime::hub::RoomHub;
 use bakasync_wire::fanout::FanoutEvent;
+
+/// The account a session resolves to, as a socket uses it.
+#[derive(Clone, Debug)]
+pub struct AccountSession {
+    /// The caller for rights checks.
+    pub caller: bakasync_domain::caller::Caller,
+    /// Presence name: the display name when set, else the username.
+    pub presence_name: String,
+}
+
+/// Resolves a session to its live account. Implemented by the api layer,
+/// which owns sessions and accounts; the socket only asks.
+pub trait AccountResolver: std::fmt::Debug + Send + Sync {
+    /// The account for `session`, or `None` when it is anonymous, unknown,
+    /// or disabled.
+    fn resolve<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Option<AccountSession>>;
+}
 
 /// Shared WebSocket state: the engine hub plus the transport's own config
 /// and drain signal.
@@ -68,6 +89,7 @@ use bakasync_wire::fanout::FanoutEvent;
 pub struct WsState {
     hub: RoomHub,
     socket_config: SocketConfig,
+    accounts: Option<Arc<dyn AccountResolver>>,
 }
 
 impl Deref for WsState {
@@ -85,6 +107,7 @@ impl WsState {
         Self {
             hub: RoomHub::new(),
             socket_config: SocketConfig::default(),
+            accounts: None,
         }
     }
 
@@ -135,34 +158,22 @@ impl WsState {
         &self.socket_config
     }
 
-    /// The session's account [`Caller`](bakasync_domain::caller::Caller), or `None` when anonymous.
-    pub async fn account_caller(
-        &self,
-        session: Option<&Session>,
-    ) -> Option<bakasync_domain::caller::Caller> {
-        self.account_profile(session)
-            .await
-            .as_ref()
-            .map(bakasync_auth::caller::account_caller)
+    /// Install the session-to-account resolver (the api layer does this).
+    #[must_use]
+    pub fn with_account_resolver(mut self, resolver: Arc<dyn AccountResolver>) -> Self {
+        self.accounts = Some(resolver);
+        self
     }
 
-    /// The session's account row, or `None` for anonymous sockets. Used to
-    /// resolve the presence display name (display name, else username).
-    pub async fn account_profile(
-        &self,
-        session: Option<&Session>,
-    ) -> Option<bakasync_domain::accounts::StoredAccount> {
-        if let (Some(session), Some(meta)) = (session, self.meta()) {
-            return bakasync_auth::caller::session_account(meta, session)
-                .await
-                .unwrap_or(None);
-        }
-        let (Some(session), Some(store)) = (session, self.store()) else {
+    /// The account the session resolves to right now, or `None` when the
+    /// socket is anonymous, the session is unknown, or no resolver is set.
+    /// Resolved on every call, so a logout or a disabled account takes
+    /// effect at the next `room:join`.
+    pub async fn account_session(&self, session: Option<&Session>) -> Option<AccountSession> {
+        let (Some(session), Some(resolver)) = (session, self.accounts.as_ref()) else {
             return None;
         };
-        bakasync_auth::caller::session_account(store, session)
-            .await
-            .unwrap_or(None)
+        resolver.resolve(session).await
     }
 }
 

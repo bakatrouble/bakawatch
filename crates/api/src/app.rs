@@ -70,6 +70,14 @@ pub fn build_api_router(
     rate_metrics: &RateLimitMetrics,
     docs: Router,
 ) -> Result<Router, String> {
+    // Joins resolve the session's account against the SQL rows on each
+    // `room:join`; without metadata there are no accounts to resolve.
+    let ws_state = match backends.meta.clone() {
+        Some(meta) => ws_state.with_account_resolver(std::sync::Arc::new(
+            crate::session::accounts::SessionAccounts::new(meta),
+        )),
+        None => ws_state,
+    };
     let health_state =
         health::HealthState::live(backends.store.as_ref(), &ws_state, backends.ytdlp.as_ref())
             .with_rate_metrics(rate_metrics.clone());

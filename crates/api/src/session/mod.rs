@@ -5,6 +5,7 @@
 //! OIDC flows, caller resolution) live in `bakasync-auth`; this module
 //! holds only the HTTP/session wiring.
 
+pub mod accounts;
 pub mod layer;
 pub mod store;
 
