@@ -33,49 +33,27 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::ParticipantRoleRequest;
 use bakasync_auth::caller;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::caller::Caller;
-use bakasync_domain::room_security::{ParticipantRoleError, set_participant_role};
-use bakasync_domain::state::{Role, now_ms};
-use bakasync_realtime::delete::check_owner;
 use bakasync_realtime::delete_store::DeleteStore;
+use bakasync_realtime::participant_role::{RoleAttempt, RoleRefusal, set_role};
 use bakasync_realtime::store::SaveRoomState;
 use bakasync_store::RoomRegistry;
-use bakasync_ws::schema::s2c::snapshot_payload;
-
-/// Why `PUT .../role` refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RoleError {
-    /// Bad JSON shape, blank target, or `owner` as the new role.
-    InvalidPayload,
-    /// No session and no anonymous pair to identify the caller.
-    Forbidden,
-    /// Bad anonymous secret, or a caller that is not the owner.
-    Unauthorized,
-    /// Unknown room.
-    RoomNotFound,
-    /// The target is not a participant of the room.
-    TargetNotInRoom,
-    /// The target is the room owner itself.
-    CannotChangeOwner,
-    /// The store failed.
-    Internal,
-}
+use bakasync_wire::snapshot::snapshot_payload;
+use bakasync_ws::WsState;
 
 fn err(status: StatusCode, code: &str) -> Response {
     problem_response(status, code, None)
 }
 
-impl RoleError {
-    fn response(self) -> Response {
-        match self {
-            Self::InvalidPayload => err(StatusCode::BAD_REQUEST, "invalid_payload"),
-            Self::Forbidden => err(StatusCode::FORBIDDEN, "forbidden"),
-            Self::Unauthorized => err(StatusCode::FORBIDDEN, "unauthorized"),
-            Self::RoomNotFound => err(StatusCode::NOT_FOUND, "room_not_found"),
-            Self::TargetNotInRoom => err(StatusCode::NOT_FOUND, "target_not_in_room"),
-            Self::CannotChangeOwner => err(StatusCode::BAD_REQUEST, "cannot_change_owner"),
-            Self::Internal => err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
-        }
+/// The HTTP response for a refused or failed role change.
+fn refusal_response(refusal: RoleRefusal) -> Response {
+    match refusal {
+        RoleRefusal::InvalidPayload => err(StatusCode::BAD_REQUEST, "invalid_payload"),
+        RoleRefusal::Forbidden => err(StatusCode::FORBIDDEN, "forbidden"),
+        RoleRefusal::Unauthorized => err(StatusCode::FORBIDDEN, "unauthorized"),
+        RoleRefusal::RoomNotFound => err(StatusCode::NOT_FOUND, "room_not_found"),
+        RoleRefusal::TargetNotInRoom => err(StatusCode::NOT_FOUND, "target_not_in_room"),
+        RoleRefusal::CannotChangeOwner => err(StatusCode::BAD_REQUEST, "cannot_change_owner"),
+        RoleRefusal::Internal => err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
     }
 }
 
@@ -108,86 +86,38 @@ where
     // (unknown role strings and missing roles fail the same way).
     let request: ParticipantRoleRequest = match serde_json::from_slice(body.as_ref()) {
         Ok(request) => request,
-        Err(_) => return RoleError::InvalidPayload.response(),
+        Err(_) => return refusal_response(RoleRefusal::InvalidPayload),
     };
-    let saved = match state.rooms.find_room(&room_id).await {
-        Ok(Some(saved)) => saved,
-        Ok(None) => return RoleError::RoomNotFound.response(),
-        Err(_) => return RoleError::Internal.response(),
-    };
-    // Same identity source as `DELETE /api/rooms/{id}`: the session
-    // account, or the anonymous pair in the body. No identity at all is
-    // `forbidden`, like the delete path.
-    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
-        return RoleError::Internal.response();
-    };
-    let actor: Caller = match account {
-        Some(row) => caller::account_caller(&row),
-        None => match (&request.identity.user_id, &request.identity.user_secret) {
-            (Some(id), Some(secret)) if !id.trim().is_empty() && !secret.is_empty() => {
-                Caller::Anonymous {
-                    user_id: id.clone(),
-                    user_secret: secret.clone(),
-                }
-            }
-            _ => return RoleError::Forbidden.response(),
-        },
-    };
-    // Anonymous callers prove the pair against the stored hash before any
-    // role decision is trusted: without this, anyone knowing a public
-    // participant id could send any secret and inherit its role. A mismatch
-    // is `unauthorized`, like the playlist and room-settings REST paths.
-    if let Caller::Anonymous {
-        user_id,
-        user_secret,
-    } = &actor
-    {
-        let Ok(verified) = state
-            .rooms
-            .identity_matches(&saved.room_id, user_id, user_secret)
+    let session_actor = async {
+        caller::session_account(&state.accounts, &session)
             .await
-        else {
-            return RoleError::Internal.response();
-        };
-        if !verified {
-            return RoleError::Unauthorized.response();
-        }
-    }
-    // Owner only: the secret check for anonymous
-    // owners reuses the delete seam.
-    let Ok(owner) = check_owner(&state.rooms, &saved, &actor).await else {
-        return RoleError::Internal.response();
+            .map(|account| account.as_ref().map(caller::account_caller))
+            .map_err(|_| ())
     };
-    if !owner {
-        return RoleError::Unauthorized.response();
+    let anonymous = match (&request.identity.user_id, &request.identity.user_secret) {
+        (Some(id), Some(secret)) => Some((id.as_str(), secret.as_str())),
+        _ => None,
+    };
+    let attempt = RoleAttempt {
+        room_id: &room_id,
+        target: &target_id,
+        role: request.role,
+        session_actor,
+        anonymous,
+    };
+    let hub = state.ws.as_ref().map(WsState::hub);
+    match set_role(&state.rooms, hub, attempt).await {
+        Ok(next) => {
+            let youtube_default = state
+                .ws
+                .as_ref()
+                .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
+            (
+                StatusCode::OK,
+                Json(snapshot_payload(&next, youtube_default)),
+            )
+                .into_response()
+        }
+        Err(refusal) => refusal_response(refusal),
     }
-    // Only `moderator` and `guest` may be assigned; `owner` never moves by
-    // role edit (ownership moves only via transfer).
-    if request.role == Role::Owner {
-        return RoleError::InvalidPayload.response();
-    }
-    let target = target_id.trim();
-    if target.is_empty() {
-        return RoleError::InvalidPayload.response();
-    }
-    let mut next = saved.clone();
-    if let Err(error) = set_participant_role(&mut next, target, request.role, now_ms()) {
-        return match error {
-            ParticipantRoleError::UnknownParticipant => RoleError::TargetNotInRoom.response(),
-            ParticipantRoleError::CannotChangeOwner => RoleError::CannotChangeOwner.response(),
-        };
-    }
-    if state.rooms.save_room_state(&next).await.is_err() {
-        return RoleError::Internal.response();
-    }
-    super::settings::publish_changed(state.ws.as_ref(), &room_id, &next);
-    let youtube_default = state
-        .ws
-        .as_ref()
-        .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
-    (
-        StatusCode::OK,
-        Json(snapshot_payload(&next, youtube_default)),
-    )
-        .into_response()
 }

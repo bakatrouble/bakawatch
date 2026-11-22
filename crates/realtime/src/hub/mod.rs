@@ -7,6 +7,7 @@
 
 pub mod abr;
 pub mod backend;
+pub mod changes;
 pub mod local_media;
 pub mod playlist;
 pub mod preview;

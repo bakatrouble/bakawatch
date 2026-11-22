@@ -47,11 +47,8 @@ use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_realtime::delete::{check_owner, is_site_admin};
 use bakasync_realtime::delete_store::DeleteStore;
-use bakasync_realtime::dispatch::s2c::admission_changed_event;
-use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::store::SaveRoomState;
 use bakasync_store::{RenameOutcome, RoomRegistry};
-use bakasync_wire::fanout::FanoutEvent;
 use bakasync_ws::WsState;
 use bakasync_ws::schema::s2c::snapshot_payload;
 
@@ -81,14 +78,9 @@ where
 /// without attached sockets. Shared with the
 /// participant-role endpoint next door.
 pub(crate) fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomState) {
-    let Some(ws) = ws else { return };
-    let youtube_default = ws.serve_config().youtube_iframe_default;
-    ws.fanout().publish(FanoutEvent::room(
-        room,
-        build_snapshot_value(state, youtube_default),
-    ));
-    ws.fanout()
-        .publish(FanoutEvent::room(room, admission_changed_event(state)));
+    if let Some(ws) = ws {
+        bakasync_realtime::hub::changes::publish_room_changed(ws.hub(), room, state);
+    }
 }
 
 /// Update room settings.
