@@ -16,7 +16,7 @@ use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::identities::{NewOidcAccount, OidcStore};
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_realtime::delete::{DeleteOutcome, delete_room};
-use bakasync_store::admin::AdminBackend;
+use bakasync_store::admin::{AdminBackend, AdminRoomList};
 use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakasync_store::valkey::keys;
 use bakasync_store::{RoomRegistration, RoomRegistry, Store};

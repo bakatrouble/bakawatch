@@ -77,7 +77,7 @@ pub trait PlaylistAuthStore: Sync {
 pub trait SaveRoomState: Sync {
     /// Backend error.
     type Error: Debug + Send;
-    /// Persist the whole room record.
+    /// Persist the record; the repo writes only the half that changed.
     fn save_room_state(
         &self,
         state: &RoomState,

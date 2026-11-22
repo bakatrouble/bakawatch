@@ -1,14 +1,11 @@
 //! OIDC identity repository: the `(provider, subject)` links behind
 //! [`IdentityRepo`].
 //!
-//! Implemented for [`SqlStore`](crate::sql::SqlStore); the
-//! in-process `KevyStore` test backend implements the same trait over
-//! the OIDC helpers
-//! ([`OidcStore`](bakasync_domain::identities::OidcStore) and
-//! [`OidcLinkStore`](bakasync_domain::identities::OidcLinkStore)).
-//! The Valkey [`OidcStore`] impl for [`Store`](crate::valkey::Store) lives
-//! here too: the trait is defined in `bakasync-domain`, so its `Store`
-//! impl must live in the store crate.
+//! [`SqlStore`](crate::sql::SqlStore) is what production wires (the
+//! [`Identities`](crate::store::Identities) repo delegates to it). The
+//! Valkey [`OidcStore`] impl for [`Store`](crate::valkey::Store) lives here
+//! too: the trait is defined in `bakasync-domain`, so its `Store` impl must
+//! live in the store crate.
 
 use bakasync_domain::identities::{
     ClaimOidcOutcome, LinkOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore, UnlinkOutcome,

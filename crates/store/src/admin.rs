@@ -11,16 +11,14 @@
 //! revocation deletes through the `user:{uid}:sessions` index shared with
 //! the A05 password change.
 
-use crate::valkey::keys::user_sessions;
-use bakasync_domain::accounts::{AccountStore, StoredAccount};
-use bakasync_domain::identities::OidcStore;
-use bakasync_domain::state::{OwnerKind, RoomState};
-
-use crate::RoomRegistry;
 use crate::cli_admin::AdminStore;
 use crate::sql::SqlStore;
+use crate::valkey::keys::user_sessions;
 use crate::valkey::{Store, keys};
 use bakasync_domain::accounts::AccountRepo;
+use bakasync_domain::accounts::{AccountStore, StoredAccount};
+use bakasync_domain::identities::OidcStore;
+use bakasync_domain::state::RoomState;
 
 /// Account reads and writes the admin endpoints need. Implemented for
 /// [`Store`] (Valkey) and [`SqlStore`] (SQL); tests use a wrapper around
@@ -70,30 +68,17 @@ pub trait AdminBackend: AccountStore + OidcStore {
         &self,
         entry_json: &str,
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Every persisted room state, in no particular order: `SMEMBERS`
-    /// `room:index`, then one batched read of the states. Index entries
-    /// without a state (or with a corrupt one) are skipped with a warning,
-    /// never failing the page; only a Valkey failure itself is an error.
+}
+
+/// Room listings behind the admin endpoints: the durable registry rows,
+/// each merged with its live half.
+pub trait AdminRoomList: Sync {
+    /// Backend error; any error fails the page.
+    type Error: std::fmt::Debug + Send;
+
+    /// Every room record, in no particular order, with the live half merged.
+    /// Unreadable rows are skipped with a warning, never failing the page.
     fn list_room_states(&self) -> impl Future<Output = Result<Vec<RoomState>, Self::Error>> + Send;
-    /// Room states owned by `uid` (`ownerKind == user`), in no particular
-    /// order: `SMEMBERS user:{uid}:rooms`, then one batched read of those
-    /// states. Defaults to filtering [`list_room_states`](Self::list_room_states);
-    /// [`Store`] overrides it with the owner index. Stale members (index
-    /// entry without a matching user-owned state) are skipped, never an
-    /// error.
-    fn list_owned_room_states(
-        &self,
-        uid: &str,
-    ) -> impl Future<Output = Result<Vec<RoomState>, Self::Error>> + Send {
-        async move {
-            Ok(self
-                .list_room_states()
-                .await?
-                .into_iter()
-                .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
-                .collect())
-        }
-    }
 }
 
 /// Build an account row from one flat `HGETALL` field/value list.
@@ -210,63 +195,6 @@ impl AdminBackend for Store {
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
         AdminStore::append_audit(self, entry_json).await
     }
-
-    async fn list_room_states(&self) -> Result<Vec<RoomState>, Self::Error> {
-        // `SMEMBERS room:index`, then one batched read of the states.
-        let mut ids: Vec<String> = self.smembers(keys::room_index()).await?;
-        ids.sort();
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let state_keys: Vec<String> = ids.iter().map(|id| keys::room_state(id)).collect();
-        let raws = self.mget_many(&state_keys).await?;
-        let mut rooms = Vec::with_capacity(ids.len());
-        for (id, raw) in ids.iter().zip(raws) {
-            match raw {
-                None => {
-                    tracing::warn!(room_id = %id, "admin rooms: index entry without state, skipping");
-                }
-                Some(json) => match serde_json::from_str::<RoomState>(&json) {
-                    Ok(state) => rooms.push(state),
-                    Err(err) => {
-                        tracing::warn!(room_id = %id, error = %err, "admin rooms: corrupt state, skipping");
-                    }
-                },
-            }
-        }
-        Ok(rooms)
-    }
-
-    async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        // `SMEMBERS user:{uid}:rooms`, then one batched read of those
-        // states. Stale members (entry without a matching user-owned state:
-        // deleted rooms, ownership transfers) are filtered out.
-        let mut ids: Vec<String> = self.smembers(&keys::user_rooms(uid)).await?;
-        ids.sort();
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let state_keys: Vec<String> = ids.iter().map(|id| keys::room_state(id)).collect();
-        let raws = self.mget_many(&state_keys).await?;
-        let mut rooms = Vec::with_capacity(ids.len());
-        for (id, raw) in ids.iter().zip(raws) {
-            match raw {
-                None => {
-                    tracing::warn!(room_id = %id, "my rooms: owner index entry without state, skipping");
-                }
-                Some(json) => match serde_json::from_str::<RoomState>(&json) {
-                    Ok(state) if state.owner_kind == OwnerKind::User && state.owner_id == uid => {
-                        rooms.push(state);
-                    }
-                    Ok(_) => {}
-                    Err(err) => {
-                        tracing::warn!(room_id = %id, error = %err, "my rooms: corrupt state, skipping");
-                    }
-                },
-            }
-        }
-        Ok(rooms)
-    }
 }
 
 impl AdminBackend for SqlStore {
@@ -317,19 +245,6 @@ impl AdminBackend for SqlStore {
 
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
         crate::sql::audit_log::append_entry(self.db(), entry_json).await
-    }
-
-    async fn list_room_states(&self) -> Result<Vec<RoomState>, Self::Error> {
-        // Room state is canonical in Valkey (the socket loop mutates it
-        // live); the SQL registry only indexes registrations.
-        Ok(AdminBackend::list_room_states(self.valkey()?).await?)
-    }
-
-    async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        // The SQL registry is the canonical owner list (My Rooms reads it
-        // through `RoomRegistry`); Valkey keeps no owner index for rooms
-        // registered here.
-        RoomRegistry::list_owned_rooms(self, uid).await
     }
 }
 

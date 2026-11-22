@@ -46,7 +46,7 @@ pub struct Store {
     pub accounts: Accounts,
     /// OIDC identities and their links.
     pub identities: Identities,
-    /// Durable room registry and the live room record.
+    /// Durable room registry (SQL rows; reads merge the live half).
     pub rooms: Rooms,
     /// Admin audit log.
     pub audit: Audit,
@@ -54,7 +54,7 @@ pub struct Store {
     pub admin: Admin,
     /// Login throttles (ephemeral, Valkey).
     pub throttles: Throttles,
-    /// The live room record and its realtime seams (ephemeral, Valkey).
+    /// The room record with its realtime seams: both halves and the CAS.
     pub live: LiveRooms,
     /// Single-flight locks and resolve leases (ephemeral, Valkey).
     pub leases: Leases,
@@ -131,7 +131,8 @@ pub struct Identities {
     sql: SqlStore,
 }
 
-/// Durable room registry (SQL). The live room record is [`LiveRooms`].
+/// Durable room registry (SQL). The whole record with its live half is
+/// [`LiveRooms`].
 #[derive(Clone, Debug)]
 pub struct Rooms {
     sql: SqlStore,

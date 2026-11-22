@@ -83,8 +83,7 @@ pub struct Store {
 /// Atomically increment a counter, setting the TTL only on creation
 /// (fixed window, not sliding). Used by the login throttle
 /// (`auth:fail:*`) so the backoff window does not extend on
-/// every failure. Returns the new count. Shared by [`Store`] and the
-/// in-process `KevyStore` test backend.
+/// every failure. Returns the new count.
 #[doc(hidden)]
 pub const INCR_WITH_TTL_SCRIPT: &str = r#"local n = redis.call("INCR", KEYS[1]); if n == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end; return n"#;
 

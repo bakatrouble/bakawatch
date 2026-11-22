@@ -1,5 +1,6 @@
-//! The live room record: the engine's room state, its CAS, its identity
-//! hashes, and the slug claim, all in Valkey. The realtime seams are
+//! The live room record repo: the engine's room state — durable half in
+//! SQL, ephemeral half in Valkey — with its CAS, its identity hashes, the
+//! slug claim, rename, and the delete sweeps. The realtime seams are
 //! implemented here.
 
 use bakasync_domain::state::RoomState;

@@ -5,8 +5,8 @@
 //! the finer-grained account traits the handlers need ([`AccountStore`],
 //! [`OidcStore`], [`OidcLinkStore`],
 //! [`PasswordStore`], [`AdminBackend`], the CLI [`AdminStore`]). The
-//! ephemeral halves — login throttle, the session index, session
-//! records, room state, previews, media — stay in Valkey through the
+//! ephemeral halves — login throttle, the session index and records, the
+//! room record's live half, previews, media — stay in Valkey through the
 //! inner [`Store`], exactly like the rest of the server.
 //!
 //! The server builds one [`SqlStore`] in `run_serve` (and one in

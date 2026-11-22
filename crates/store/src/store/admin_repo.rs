@@ -1,12 +1,13 @@
-//! Admin repo: the admin view over accounts (SQL), the session index, and the
-//! live room index (Valkey), behind [`AdminBackend`].
+//! Admin repo: the admin view over accounts (SQL), the session index
+//! (Valkey), and the room listings, behind [`AdminBackend`] and
+//! [`AdminRoomList`].
 
 use bakasync_domain::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
 use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync_domain::state::RoomState;
 
 use super::Admin;
-use crate::admin::AdminBackend;
+use crate::admin::{AdminBackend, AdminRoomList};
 use crate::repos::audit::AuditLog;
 use crate::sql::SqlStoreError;
 use bakasync_domain::accounts::{AccountRepo, RegisterOutcome};
@@ -84,19 +85,15 @@ impl AdminBackend for Admin {
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
         AdminBackend::append_audit(&self.sql, entry_json).await
     }
+}
+
+impl AdminRoomList for Admin {
+    type Error = SqlStoreError;
 
     async fn list_room_states(&self) -> Result<Vec<RoomState>, Self::Error> {
         // The durable rows are the room list; each merges its live half.
         let mut rooms = Vec::new();
         for record in super::room_record::durable_list_all(self.sql.db()).await? {
-            rooms.push(self.merge_live(record).await?);
-        }
-        Ok(rooms)
-    }
-
-    async fn list_owned_room_states(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        let mut rooms = Vec::new();
-        for record in super::room_record::durable_list_owned(self.sql.db(), uid).await? {
             rooms.push(self.merge_live(record).await?);
         }
         Ok(rooms)

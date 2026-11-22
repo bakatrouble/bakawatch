@@ -1,13 +1,11 @@
 //! Account repository: the durable account rows behind [`AccountRepo`].
 //!
-//! Implemented for [`SqlStore`](crate::sql::SqlStore), which is
-//! what production wires. A Valkey [`Store`](crate::valkey::Store)
-//! impl remains for the WS no-metadata fallback
-//! (the WS `account_profile` lookup); the in-process `KevyStore` test
-//! backend implements the same trait over
-//! the account helpers
+//! [`SqlStore`](crate::sql::SqlStore) is what production wires (the
+//! [`Accounts`](crate::store::Accounts) repo delegates to it). The Valkey
+//! [`Store`](crate::valkey::Store) impl here serves the account helpers
 //! ([`register_account`](bakasync_domain::accounts::register_account),
-//! [`find_account_by_name`](bakasync_domain::accounts::find_account_by_name)).
+//! [`find_account_by_name`](bakasync_domain::accounts::find_account_by_name))
+//! over the `user:{uid}` hashes.
 
 use crate::valkey::keys::user_sessions;
 use crate::valkey::{Store, keys};

@@ -1,12 +1,11 @@
-//! Durable room registry: the `room:{id}:state` records and the
-//! `room:index` / `user:{uid}:rooms` index sets behind [`RoomRegistry`].
+//! Durable room registry traits: register a room, find or list it, rename
+//! it, remove it, and list sweeper candidates.
 //!
-//! The Valkey implementation owns its room helpers here: the slug claim
-//! ([`slugs`](bakasync_domain::slugs) normalization plus
-//! [`Store::claim_room_slug`](crate::valkey::Store::claim_room_slug)),
-//! the key builders, and the index listings in
-//! [`AdminBackend`](crate::admin::AdminBackend). The sweep lookup reads
-//! the room index and state; the SQL backend serves it from a query.
+//! The SQL registry ([`SqlStore`](crate::sql::SqlStore)) is the only
+//! implementation. A row holds the durable half of the record plus the
+//! extracted columns the owner listing and sweep filter need; reads merge
+//! the live half from the `room:{id}:state` Valkey key. The slug claim and
+//! the key families a rename relocates sit in [`crate::store`].
 
 use bakasync_domain::state::{OwnerKind, RoomState};
 
@@ -44,18 +43,16 @@ pub enum RenameOutcome {
     NotFound,
 }
 
-/// Live room-state reads for list views: the canonical Valkey
-/// record behind the durable registry row. The registry `state_json` goes
-/// stale after creation (mutations persist to Valkey only), so listings
-/// that need fresh playlist/presence data read through here and fall back
-/// to the registry record when the live state is gone.
+/// Fresh room reads for list views: the durable row merged with its live
+/// half. The durable row alone is not enough, because playback, presence,
+/// and the action log live in Valkey; a missing live half reads as fresh
+/// live defaults, never as an error.
 pub trait LiveRoomState: Sync {
-    /// Backend error; failures fall back to the registry record, never fail
-    /// the listing.
+    /// Backend error; failures fall back to the durable row, never fail the
+    /// listing.
     type Error: std::fmt::Debug + Send;
 
-    /// The live room record, or `None` when the room is unknown (or the
-    /// backend has no live half).
+    /// The merged room record, or `None` when the room is unknown.
     fn live_room_state(
         &self,
         slug: &str,
@@ -71,8 +68,9 @@ pub trait RoomRegistry: Sync {
     /// futures must be `Send`.
     type Error: std::fmt::Debug + Send;
 
-    /// Atomically claim `slug` and persist its record; `None` when the slug
-    /// is taken (or invalid), so concurrent claims have exactly one winner.
+    /// Atomically claim `slug` and persist its record (durable row plus the
+    /// live half); `None` when the slug is taken (or invalid), so concurrent
+    /// claims have exactly one winner.
     fn register_room(
         &self,
         reg: RoomRegistration<'_>,
@@ -91,8 +89,8 @@ pub trait RoomRegistry: Sync {
         uid: &str,
     ) -> impl std::future::Future<Output = Result<Vec<RoomState>, Self::Error>> + Send;
 
-    /// Remove a room: drop the state plus its `room:index` and owner-index
-    /// entries. Absent rooms are ignored.
+    /// Remove a room's durable row. The key families are swept by the
+    /// caller; absent rooms are ignored.
     fn remove_room(
         &self,
         room_id: &str,
@@ -114,8 +112,8 @@ pub trait RoomRegistry: Sync {
 
     /// Rooms whose empty age passed `empty_older_than_ms`
     /// (`empty_since_ms <= cutoff`), in no particular order. Backed by the
-    /// existing room index and state for now; permanence and liveness are
-    /// judged by the caller, as in the sweeper.
+    /// `empty_since_ms` column; permanence and liveness are judged by the
+    /// caller, as in the sweeper.
     fn sweep_candidates(
         &self,
         empty_older_than_ms: i64,

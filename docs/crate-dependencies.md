@@ -107,8 +107,9 @@ flowchart TD
 - `bakasync-ws` does not depend on the store. It receives the engine hub
   (`RoomHub`, built over the store) and resolves accounts through the
   `AccountResolver` the api installs.
-- `bakasync-realtime` reads the live room record as canonical; the SQL
-  registry keeps the slug row and the creation-time snapshot.
+- `bakasync-realtime` reads the room record through the store, which merges
+  the SQL row (durable half: ownership, settings, playlist, roles) with the
+  live `room:{id}:state` key (playback, presence, action log).
 - Written from the `bakasync-*` entries in each `Cargo.toml` (`cargo metadata
   --no-deps`); update the diagram when a `[dependencies]` or
   `[dev-dependencies]` table changes.

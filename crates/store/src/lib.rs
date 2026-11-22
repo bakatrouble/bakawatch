@@ -4,16 +4,21 @@
 //! Split out of the single-crate layout: everything here depends on
 //! [`bakasync_domain`] only, never on the other crates.
 //!
-//! * Repository traits ([`AccountRepo`], [`IdentityRepo`], [`RoomRegistry`],
+//! * Repository traits ([`AccountRepo`](bakasync_domain::accounts::AccountRepo),
+//!   [`IdentityRepo`], [`RoomRegistry`],
 //!   [`AuditLog`], [`LiveRoomState`]): the durable seams handlers program
 //!   against. [`contract`] is the shared behaviour suite every SQL backend
 //!   must pass.
+//! * [`store`]: the [`Store`] handle with one repo struct per repository;
+//!   the repos hold the inner Valkey and SQL handles and implement the
+//!   traits, so callers never touch a backend directly.
 //! * [`valkey`]: the Valkey [`Store`](valkey::Store), key builders, and
 //!   timeouts, plus the [`Store`](valkey::Store) impls of the domain traits
 //!   (`AccountStore`, `OidcStore`, `PasswordStore`, `TokenStore`,
-//!   `LockBackend`, `LeaseBackend`) and the room-state CAS helpers
-//!   ([`room_state`]) — inherent `impl Store` blocks and trait impls live
-//!   in the defining crate.
+//!   `LockBackend`, `LeaseBackend`) — inherent `impl Store` blocks and
+//!   trait impls live in the defining crate.
+//! * [`room_state`]: the room-record error and CAS outcome types, and the
+//!   revision CAS script the ephemeral half runs.
 //! * [`sql`]: the SeaORM [`SqlStore`](sql::SqlStore) (SQLite and Postgres)
 //!   implementing every repository trait.
 //! * [`admin`], [`cli_admin`], [`throttle`]: the storage-facing backend
@@ -70,4 +75,3 @@ pub use repos::{accounts, audit, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
 pub use store::Store;
 pub use throttle::{ThrottleSnapshot, ThrottleStore};
-pub use valkey::scripts::RENAME_ROOM_SCRIPT;
