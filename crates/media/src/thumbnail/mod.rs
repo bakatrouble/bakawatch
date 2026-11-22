@@ -157,6 +157,13 @@ impl ThumbnailCache {
         path.is_file().then_some(path)
     }
 
+    /// The cached JPEG bytes for `key`, or `None` when it is not cached or
+    /// unreadable.
+    pub async fn read_cached(&self, key: &str) -> Option<Vec<u8>> {
+        let path = self.cached_path(key)?;
+        tokio::fs::read(&path).await.ok()
+    }
+
     /// Claim the generation slot for `key`. `None` means a generation is
     /// already running: the caller must not start a second one.
     #[must_use]

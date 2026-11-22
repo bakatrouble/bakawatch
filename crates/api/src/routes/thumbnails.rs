@@ -32,10 +32,7 @@ pub fn router_with_cache(cache: ThumbnailCache) -> Router {
 /// Serve one cached JPEG, or a `404` problem when the key is malformed or
 /// uncached.
 async fn serve_thumbnail(State(cache): State<ThumbnailCache>, Path(key): Path<String>) -> Response {
-    let Some(path) = cache.cached_path(&key) else {
-        return problem_for_status(StatusCode::NOT_FOUND);
-    };
-    let Ok(bytes) = tokio::fs::read(&path).await else {
+    let Some(bytes) = cache.read_cached(&key).await else {
         return problem_for_status(StatusCode::NOT_FOUND);
     };
     (
