@@ -7,12 +7,8 @@ use crate::schema::c2s_playlist::PlaylistCommand;
 use crate::schema::c2s_playlist_cmd::command_from_message;
 use crate::schema::c2s_playlist_ingest::PlaylistPreviewMessage;
 use bakasync_domain::state::now_ms;
-use bakasync_media::proxy::SystemDns;
-use bakasync_media::ytdlp::YtDlp;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-use bakasync_realtime::playlist_live;
-use bakasync_realtime::playlist_preview;
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
@@ -100,46 +96,14 @@ pub(crate) async fn handle_playlist_preview(
     // nacks `invalid_payload` there, like the earlier `url` read did
     // (missing or non-string urls fell through to the same code).
     let url = msg.url.clone();
-    let serve = state.serve_config();
-    let allow = playlist_live::allowlist(serve);
-    let url = match playlist_preview::validate_preview_url(&url, &SystemDns, &allow) {
-        Ok(valid) => valid.to_string(),
-        Err(err) => return send_values(out_tx, &[err.event()]).await,
-    };
-    let existing: Vec<String> = match state.backend().load_room(&room).await {
-        Ok(Some(room_state)) => room_state
-            .playlist
-            .iter()
-            .map(|item| item.source_url.clone())
-            .collect(),
-        Ok(None) => {
-            return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-        }
-        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-    };
-    let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
-        return send_values(out_tx, &[error_event("internal", None)]).await;
-    };
-    let raw = match playlist_preview::fetch_flat_entries(&ytdlp, &url).await {
-        Ok(raw) => raw,
-        Err(err) => {
-            return send_values(out_tx, &[playlist_preview::fetch_error_event(&err)]).await;
-        }
-    };
-    let cap = usize::try_from(serve.playlist_import_max_items).unwrap_or(usize::MAX);
-    let (entries, truncated) = playlist_preview::build_preview_entries(&raw, &existing, cap);
-    let record = playlist_preview::PreviewRecord {
-        preview_id: playlist_preview::new_preview_id(),
-        room_id: room,
-        caller_id: sock.user_id.clone().unwrap_or_default(),
-        entries,
-        truncated,
-    };
-    let Some(store) = state.store() else {
-        return send_values(out_tx, &[error_event("internal", None)]).await;
-    };
-    match playlist_preview::save_preview(store, &record).await {
-        Ok(()) => send_values(out_tx, &[playlist_preview::preview_result_event(&record)]).await,
-        Err(_) => send_values(out_tx, &[error_event("internal", None)]).await,
-    }
+    let caller_id = sock.user_id.clone().unwrap_or_default();
+    let events = bakasync_realtime::hub::preview::run_preview(
+        state,
+        state.serve_config(),
+        &room,
+        &caller_id,
+        &url,
+    )
+    .await;
+    send_values(out_tx, &events).await
 }

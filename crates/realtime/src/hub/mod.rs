@@ -7,6 +7,7 @@
 
 pub mod backend;
 pub mod playlist;
+pub mod preview;
 pub mod room_cache;
 pub mod rooms;
 pub mod ticker;
