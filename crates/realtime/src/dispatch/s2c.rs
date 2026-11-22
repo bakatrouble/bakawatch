@@ -75,7 +75,7 @@ pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::room_security::set_join_password;
+    use crate::argon::set_join_password;
     use bakasync_domain::state::{OwnerKind, create_room_state};
 
     fn sample_state() -> RoomState {

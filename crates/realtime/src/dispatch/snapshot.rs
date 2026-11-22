@@ -38,8 +38,7 @@ mod tests {
     #[test]
     fn snapshot_never_contains_password_hash_or_salt() {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        bakasync_domain::room_security::set_join_password(&mut s, "s3cret-password", 101)
-            .expect("set password");
+        crate::argon::set_join_password(&mut s, "s3cret-password", 101).expect("set password");
         let text = serde_json::to_string(&build_snapshot_value(&s, false)).expect("serialize");
         for leaked in ["joinPasswordHash", "joinPasswordSalt"] {
             assert!(!text.contains(leaked), "secret leaked: {leaked}");

@@ -1,11 +1,8 @@
 //! Room join passwords and the default join role.
 //!
-//! Passwords are hashed with argon2id via the `argon2` crate's default
-//! parameters (Argon2id, v19), the same crate and parameters as account
-//! passwords. Storage is the PHC string plus its B64 salt, kept server-side
-//! only in [`RoomSecurity::join_password_hash`] /
-//! [`RoomSecurity::join_password_salt`]. Verification uses the crate's
-//! constant-time comparison, never a handrolled one.
+//! Passwords are hashed and verified in `bakasync_realtime::argon` (argon2id).
+//! This module stores the PHC string plus its salt, kept server-side only in
+//! [`RoomSecurity::join_password_hash`] / [`RoomSecurity::join_password_salt`].
 //!
 //! # Authorization boundary
 //!
@@ -21,7 +18,6 @@
 //!
 //! [`RoomSecurity`]: crate::state::RoomSecurity
 
-use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -54,27 +50,22 @@ pub enum ParticipantRoleError {
     CannotChangeOwner,
 }
 
-/// Hash `password` with argon2id and store the PHC hash plus salt on the
-/// room. Enables the join password, stamps `joinPasswordUpdatedAt`, and bumps
+/// Store a hashed join password on the room. The PHC hash and salt come from
+/// the caller, which hashes with argon2id (see `bakasync_realtime::argon`).
+/// Enables the join password, stamps `joinPasswordUpdatedAt`, and bumps
 /// `admissionVersion`. See the module docs for the authorization boundary.
-pub fn set_join_password(
+pub fn apply_join_password(
     state: &mut RoomState,
-    password: &str,
+    phc_hash: String,
+    salt: Option<String>,
     now_ms: i64,
-) -> Result<(), RoomSecurityError> {
-    if password.is_empty() {
-        return Err(RoomSecurityError::EmptyPassword);
-    }
-    let hash = Argon2::default()
-        .hash_password(password.as_bytes())
-        .map_err(|e| RoomSecurityError::Hash(e.to_string()))?;
+) {
     let security = &mut state.room_security;
-    security.join_password_salt = hash.salt.map(|salt| salt.to_string());
-    security.join_password_hash = Some(hash.to_string());
+    security.join_password_salt = salt;
+    security.join_password_hash = Some(phc_hash);
     security.join_password_enabled = true;
     security.join_password_updated_at = Some(now_ms);
     bump_admission(state, now_ms);
-    Ok(())
 }
 
 /// Remove the join password: anyone may join without one afterwards.
@@ -144,20 +135,6 @@ pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: 
     state.updated_at = now_ms;
 }
 
-/// Check `given` against the stored PHC hash with the crate's constant-time
-/// verify. Returns `false` when no password is set or the hash does not
-/// parse. Callers gate on `join_password_enabled` first: a room with the
-/// password cleared admits everyone without calling this.
-#[must_use]
-pub fn verify_join_password(state: &RoomState, given: &str) -> bool {
-    let Some(stored) = state.room_security.join_password_hash.as_deref() else {
-        return false;
-    };
-    Argon2::default()
-        .verify_password(given.as_bytes(), stored)
-        .is_ok()
-}
-
 /// The client-facing room-security view: exactly `{joinPasswordEnabled,
 /// joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and
 /// salt are never included.
@@ -202,42 +179,23 @@ mod tests {
         create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
     }
 
-    #[test]
-    fn set_then_verify_true() {
-        let mut s = sample_state();
-        set_join_password(&mut s, "correct horse battery staple", 100).expect("set");
-        assert!(s.room_security.join_password_enabled);
-        assert!(verify_join_password(&s, "correct horse battery staple"));
-    }
-
-    #[test]
-    fn wrong_password_does_not_verify() {
-        let mut s = sample_state();
-        set_join_password(&mut s, "correct horse battery staple", 100).expect("set");
-        assert!(!verify_join_password(&s, "wrong password"));
-        assert!(!verify_join_password(&s, ""));
-    }
-
-    #[test]
-    fn set_rejects_empty_password() {
-        let mut s = sample_state();
-        assert_eq!(
-            set_join_password(&mut s, "", 100),
-            Err(RoomSecurityError::EmptyPassword)
+    fn set_test_password(s: &mut RoomState, now_ms: i64) {
+        apply_join_password(
+            s,
+            "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA".to_owned(),
+            Some("c2FsdA".to_owned()),
+            now_ms,
         );
-        assert!(!s.room_security.join_password_enabled);
     }
 
     #[test]
     fn clear_disables_password_and_drops_secrets() {
         let mut s = sample_state();
-        set_join_password(&mut s, "s3cret", 100).expect("set");
+        set_test_password(&mut s, 100);
         clear_join_password(&mut s, 200);
         assert!(!s.room_security.join_password_enabled);
         assert_eq!(s.room_security.join_password_hash, None);
         assert_eq!(s.room_security.join_password_salt, None);
-        // With the password cleared the room admits everyone; nothing verifies.
-        assert!(!verify_join_password(&s, "s3cret"));
     }
 
     #[test]
@@ -265,7 +223,7 @@ mod tests {
     #[test]
     fn public_projection_contains_no_hash_or_salt() {
         let mut s = sample_state();
-        set_join_password(&mut s, "s3cret", 100).expect("set");
+        set_test_password(&mut s, 100);
         let public = public_projection(&s);
         let json = serde_json::to_string(&public).expect("serialize projection");
         for name in [
@@ -304,7 +262,7 @@ mod tests {
     fn admission_version_increments_on_every_change() {
         let mut s = sample_state();
         let v0 = s.room_security.admission_version;
-        set_join_password(&mut s, "s3cret", 100).expect("set");
+        set_test_password(&mut s, 100);
         assert_eq!(s.room_security.admission_version, v0 + 1);
         set_default_role(&mut s, Role::Moderator, 101).expect("role");
         assert_eq!(s.room_security.admission_version, v0 + 2);
@@ -316,9 +274,9 @@ mod tests {
     fn join_password_updated_at_changes_on_set_and_clear() {
         let mut s = sample_state();
         assert_eq!(s.room_security.join_password_updated_at, None);
-        set_join_password(&mut s, "s3cret", 100).expect("set");
+        set_test_password(&mut s, 100);
         assert_eq!(s.room_security.join_password_updated_at, Some(100));
-        set_join_password(&mut s, "n3w s3cret", 200).expect("re-set");
+        set_test_password(&mut s, 200);
         assert_eq!(s.room_security.join_password_updated_at, Some(200));
         clear_join_password(&mut s, 300);
         assert_eq!(s.room_security.join_password_updated_at, Some(300));

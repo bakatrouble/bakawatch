@@ -134,7 +134,7 @@ pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(
     let Some(password) = given.filter(|p| !p.is_empty()) else {
         return Err(JoinReject::PasswordRequired);
     };
-    if bakasync_domain::room_security::verify_join_password(state, password) {
+    if crate::argon::verify_join_password(state, password) {
         Ok(())
     } else {
         Err(JoinReject::InvalidPassword)

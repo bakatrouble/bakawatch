@@ -85,10 +85,55 @@ pub async fn verify_secret_async(secret: &str, hash: &str) -> Result<bool, Ident
         .map_err(|error| identity_join_error(&error))
 }
 
+/// Hash a join password with argon2id (default parameters). Returns the PHC
+/// string and its salt. Callers reject an empty password before this.
+pub fn hash_join_password(password: &str) -> Result<(String, Option<String>), RoomSecurityError> {
+    let hash = Argon2::default()
+        .hash_password(password.as_bytes())
+        .map_err(|error| RoomSecurityError::Hash(error.to_string()))?;
+    let phc = hash.to_string();
+    let salt = hash.salt.map(|salt| salt.to_string());
+    Ok((phc, salt))
+}
+
+/// Check a candidate against a stored PHC hash. `false` for a wrong or
+/// malformed hash.
+fn verify_phc(given: &str, stored: &str) -> bool {
+    Argon2::default()
+        .verify_password(given.as_bytes(), stored)
+        .is_ok()
+}
+
+/// Set the join password on the room, synchronously. Empty passwords are
+/// rejected before hashing. The request path uses [`set_join_password_async`].
+pub fn set_join_password(
+    state: &mut RoomState,
+    password: &str,
+    now_ms: i64,
+) -> Result<(), RoomSecurityError> {
+    if password.is_empty() {
+        return Err(RoomSecurityError::EmptyPassword);
+    }
+    let (hash, salt) = hash_join_password(password)?;
+    bakasync_domain::room_security::apply_join_password(state, hash, salt, now_ms);
+    Ok(())
+}
+
+/// Check a join-password candidate, synchronously. `false` when no password
+/// is set or the hash does not verify.
+#[must_use]
+pub fn verify_join_password(state: &RoomState, given: &str) -> bool {
+    state
+        .room_security
+        .join_password_hash
+        .as_deref()
+        .is_some_and(|stored| verify_phc(given, stored))
+}
+
 /// Set the room join password off-thread. Same semantics as
-/// [`bakasync_domain::room_security::set_join_password`]: an empty password is
-/// rejected before any hashing, and success writes the hash plus salt,
-/// enables the gate, stamps the time, and bumps `admissionVersion`.
+/// [`set_join_password`]: an empty password is rejected before any hashing,
+/// and success stores the hash plus salt, enables the gate, stamps the time,
+/// and bumps `admissionVersion`.
 pub async fn set_join_password_async(
     state: &mut RoomState,
     password: &str,
@@ -98,27 +143,16 @@ pub async fn set_join_password_async(
         return Err(RoomSecurityError::EmptyPassword);
     }
     let owned = password.to_owned();
-    let (hash, salt) = blocking(move || {
-        Argon2::default()
-            .hash_password(owned.as_bytes())
-            .map(|parsed| (parsed.to_string(), parsed.salt.map(|salt| salt.to_string())))
-            .map_err(|error| RoomSecurityError::Hash(error.to_string()))
-    })
-    .await
-    .map_err(|error| room_security_join_error(&error))??;
-    let security = &mut state.room_security;
-    security.join_password_hash = Some(hash);
-    security.join_password_salt = salt;
-    security.join_password_enabled = true;
-    security.join_password_updated_at = Some(now_ms);
-    bakasync_domain::room_security::bump_admission(state, now_ms);
+    let (hash, salt) = blocking(move || hash_join_password(&owned))
+        .await
+        .map_err(|error| room_security_join_error(&error))??;
+    bakasync_domain::room_security::apply_join_password(state, hash, salt, now_ms);
     Ok(())
 }
 
 /// Check a join-password candidate off-thread. `Ok(false)` when no password
-/// is set or the hash does not verify, exactly like
-/// [`bakasync_domain::room_security::verify_join_password`]; `Err` only when the
-/// blocking task fails (fail closed, never `Ok(true)`).
+/// is set or the hash does not verify; `Err` only when the blocking task
+/// fails (fail closed, never `Ok(true)`).
 pub async fn verify_join_password_async(
     state: &RoomState,
     given: &str,
@@ -127,13 +161,9 @@ pub async fn verify_join_password_async(
         return Ok(false);
     };
     let owned = given.to_owned();
-    blocking(move || {
-        Argon2::default()
-            .verify_password(owned.as_bytes(), stored.as_str())
-            .is_ok()
-    })
-    .await
-    .map_err(|error| room_security_join_error(&error))
+    blocking(move || verify_phc(&owned, &stored))
+        .await
+        .map_err(|error| room_security_join_error(&error))
 }
 
 /// Hash an account password off-thread. Same parameters as
@@ -301,5 +331,46 @@ mod tests {
             Ok(false),
             "malformed hash verifies false"
         );
+    }
+}
+
+#[cfg(test)]
+mod join_password_tests {
+    use super::*;
+    use bakasync_domain::state::{OwnerKind, create_room_state};
+
+    fn room() -> RoomState {
+        create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
+    }
+
+    #[test]
+    fn set_then_verify_true() {
+        let mut s = room();
+        set_join_password(&mut s, "correct horse battery staple", 100).expect("set");
+        assert!(s.room_security.join_password_enabled);
+        assert!(verify_join_password(&s, "correct horse battery staple"));
+    }
+
+    #[test]
+    fn wrong_password_does_not_verify() {
+        let mut s = room();
+        set_join_password(&mut s, "correct horse battery staple", 100).expect("set");
+        assert!(!verify_join_password(&s, "wrong password"));
+        assert!(!verify_join_password(&s, ""));
+    }
+
+    #[test]
+    fn set_rejects_empty_password() {
+        let mut s = room();
+        assert_eq!(
+            set_join_password(&mut s, "", 100),
+            Err(RoomSecurityError::EmptyPassword)
+        );
+        assert!(!s.room_security.join_password_enabled);
+    }
+
+    #[test]
+    fn no_password_verifies_nothing() {
+        assert!(!verify_join_password(&room(), "anything"));
     }
 }

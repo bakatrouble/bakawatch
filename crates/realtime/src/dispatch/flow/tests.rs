@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use bakasync_domain::room_security::set_join_password;
+use crate::argon::set_join_password;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
     let mut config = WsConfig::test_config();
