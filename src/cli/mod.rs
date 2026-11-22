@@ -1,4 +1,4 @@
-//! `admin` subcommands that do not serve traffic (`PLAN.md` §2.10).
+//! `admin` subcommands that do not serve traffic.
 //!
 //! Only `create` exists so far; see [`admin`] for the bootstrap logic.
 

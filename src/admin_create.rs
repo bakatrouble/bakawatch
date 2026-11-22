@@ -1,4 +1,4 @@
-//! `admin create` bootstrap command (PLAN §2.10): promote an existing account
+//! `admin create` bootstrap: promote an existing account
 //! to site admin, or create one and set its password.
 //!
 //! Split from `main.rs` to keep it under the 400-line cap. Exit codes: 0
@@ -49,9 +49,8 @@ pub async fn run_admin_create(username: String, serve: ServeConfig) {
             std::process::exit(1);
         }
     };
-    // Accounts live in the SQL metadata backend (SYNC-163 SQLite,
-    // SYNC-165 Postgres); the CLI writes the same metadata backend the
-    // server reads.
+    // Accounts live in the SQL metadata backend (SQLite or Postgres); the CLI
+    // writes the same metadata backend the server reads.
     let meta = bakasync_store::sql::SqlStore::connect(&serve.database_url_resolved(), store)
         .await
         .unwrap_or_else(|err| {

@@ -1,7 +1,6 @@
 //! bakasync library root.
 //!
-//! SYNC-212: the compatibility shims are gone. Integration tests use the
-//! split-out crates directly (`bakasync-api`, `bakasync-store`,
+//! Integration tests use the split-out crates directly (`bakasync-api`, `bakasync-store`,
 //! `bakasync-ws`, `bakasync-media`, `bakasync-domain`); the binary (`main.rs`)
 //! does the same. What remains here are the binary-owned modules with no
 //! crate home yet:
@@ -37,7 +36,7 @@ pub mod web;
 #[cfg(test)]
 extern crate self as bakasync;
 
-/// Shared in-process test backend for unit tests (SYNC-188): the
+/// Shared in-process test backend for unit tests: the
 /// `tests/support/kevy_store.rs` file included once, so no `#[path]`
 /// duplicates and no `allow(dead_code)` / `allow(clippy::duplicate_mod)` are
 /// needed at the call sites. Integration tests use `support::kevy_store`

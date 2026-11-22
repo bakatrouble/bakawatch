@@ -22,11 +22,10 @@ use std::process::{Command, Stdio};
 
 mod support;
 
-use bakasync::cli::admin::{
-    AUDIT_ACTOR_CLI, AdminError, AdminOutcome, AdminStore as _, audit_entry, ensure_admin,
-};
+use bakasync::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
 use bakasync_api::auth::local::{hash_password, verify_password};
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::cli_admin::AdminStore as _;
 use support::kevy_store::KevyStore;
 
 /// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.
@@ -264,8 +263,8 @@ fn admin_create_without_valkey_url_is_exit_1() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_admin_create_binary() {
-    use bakasync::cli::admin::AdminStore as _;
     use bakasync_store::AuditLog as _;
+    use bakasync_store::cli_admin::AdminStore as _;
 
     fn run_create(url: &str, db_url: &str, username: &str, password: &str) -> std::process::Output {
         let mut child = bin();

@@ -1,24 +1,17 @@
-//! `admin create` bootstrap (`PLAN.md` §2.10): promote an existing account
+//! `admin create` bootstrap: promote an existing account
 //! to site admin, or create one and set its password.
 //!
 //! The decision logic ([`ensure_admin`]) is backend-agnostic over
-//! [`AdminStore`] and [`PasswordReader`], so unit tests run on the
+//! [`AdminStore`](bakasync_store::cli_admin::AdminStore) and [`PasswordReader`],
+//! so unit tests run on the
 //! the in-process test backend with no Valkey. [`Store`](bakasync_store::valkey::Store)
 //! is the production backend, built on the A01 account helpers (no second
 //! user schema). Exit codes: 0 success, 1 config or store error, 2 usage
 //! error.
-//!
-//! Moved to `bakasync-store` (SYNC-205 step 4): the [`AdminStore`] trait,
-//! its outcome type, and the site-role/audit constants live in
-//! [`bakasync_store::cli_admin`]; this module re-exports them so existing
-//! `crate::cli::admin::*` paths keep working.
 
 use bakasync_api::auth::local::{effective_password_min, hash_password, validate_username};
 use bakasync_domain::accounts::StoredAccount;
-
-pub use bakasync_store::cli_admin::{
-    AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT, AdminStore, CreateResult, SITE_ROLE_ADMIN,
-};
+use bakasync_store::cli_admin::{AdminStore, CreateResult, SITE_ROLE_ADMIN};
 
 /// Actor recorded in `audit:admin` entries: the local shell user,
 /// recorded as `"cli"`.
@@ -74,11 +67,11 @@ impl AdminError {
     }
 }
 
-/// One `audit:admin` JSON entry: actor, action, target, time (`PLAN.md` §4).
+/// One `audit:admin` JSON entry: actor, action, target, time.
 /// Built with `json!` + `Display` (like
 /// [`bakasync_api::routes::rest::admin_store::audit_entry`]): `Value::to_string` is
 /// infallible, so auditing never panics on serialization. Field order
-/// matches the historic struct layout.
+/// matches the established entry layout.
 #[must_use]
 pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
     serde_json::json!({
@@ -205,8 +198,8 @@ async fn append_audit<S: AdminStore>(
 
 #[cfg(test)]
 mod tests {
-    use super::{AUDIT_ADMIN_MAX_ENTRIES, AdminStore};
     use crate::test_support::KevyStore;
+    use bakasync_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AdminStore};
 
     #[tokio::test]
     async fn audit_append_is_capped_like_the_valkey_script() {

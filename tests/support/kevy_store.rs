@@ -8,7 +8,6 @@
 //! Unit tests reach it once through `crate::test_support` (SYNC-188);
 //! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
-use bakasync::cli::admin::AUDIT_APPEND_SCRIPT;
 use bakasync_domain::accounts::{
     AccountStore, ClaimOutcome, NewAccount, SITE_ROLE_USER, StoredAccount,
 };
@@ -17,6 +16,7 @@ use bakasync_domain::identities::{
 };
 use bakasync_domain::state::RoomState;
 use bakasync_store::accounts::CLAIM_ACCOUNT_SCRIPT;
+use bakasync_store::cli_admin::AUDIT_APPEND_SCRIPT;
 use bakasync_store::identities::CLAIM_OIDC_SCRIPT;
 use bakasync_store::valkey::keys;
 use kevy::{Argv, KevyCommands, KeyspaceStore as KevyKeyspace};

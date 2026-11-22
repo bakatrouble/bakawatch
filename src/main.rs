@@ -94,7 +94,7 @@ async fn run_serve(mut config: ServeConfig) {
             None
         }
     };
-    // yt-dlp resolve-lease reclaim (N05, PLAN §4): re-queue abandoned
+    // yt-dlp resolve-lease reclaim (N05): re-queue abandoned
     // resolves on `media:ytdlp:pending-resolves` every
     // `derivedResolveReclaimIntervalMs`. Only with live Valkey: the fake and
     // disabled backends hold no leases.
@@ -149,7 +149,7 @@ async fn run_serve(mut config: ServeConfig) {
     } else {
         tracing::warn!("media proxy disabled: valkey unavailable at startup");
     }
-    // Playlist thumbnails (SYNC-147): disk-cached JPEG frames at
+    // Playlist thumbnails: disk-cached JPEG frames at
     // `GET /api/thumbnails/{key}`. Needs no store; always mounted.
     app = app.merge(bakasync_api::routes::rest::thumbnails::router());
     // Local upload (T22): always 410; the provider browser holds the File.
@@ -177,7 +177,7 @@ async fn run_serve(mut config: ServeConfig) {
     // Valkey. Without a store the routes stay unmounted (health still
     // reports the outage).
     if let Some(store) = store {
-        // Metadata backend (SYNC-163, one place): accounts, identities,
+        // Metadata backend (one place): accounts, identities,
         // the room registry, and the audit log live in SQLite via
         // `SqlStore`; sessions, room state, presence, throttle counters,
         // and everything else stay in Valkey through the inner handle.
@@ -191,7 +191,7 @@ async fn run_serve(mut config: ServeConfig) {
                 });
         // Share the SQL registry with every WS clone (creation registers
         // it, deletion removes from it) and sweep from it: candidates
-        // from the registry, live Valkey recheck per room (SYNC-164).
+        // from the registry, live Valkey recheck per room.
         ws_state.set_meta(meta.clone());
         {
             let (registry, sweep) = (meta.clone(), store.clone());
@@ -261,7 +261,7 @@ async fn run_serve(mut config: ServeConfig) {
     } else {
         tracing::warn!("auth routes disabled: valkey unavailable at startup");
     }
-    // CSRF origin guard (SYNC-113): rejects cross-origin POST/PUT/PATCH/
+    // CSRF origin guard: rejects cross-origin POST/PUT/PATCH/
     // DELETE by Origin (Referer fallback) before session Valkey I/O.
     // Layered here it wraps every route merged so far (health, WS, proxy,
     // auth, rooms, admin). The OTLP proxy (merged below) and the SPA stay
@@ -273,7 +273,7 @@ async fn run_serve(mut config: ServeConfig) {
         origin_guard,
         bakasync_api::routes::rest::origin_guard::guard_middleware,
     ));
-    // OTLP browser proxy (SYNC-100): same-origin POST /api/otlp/v1/* to the
+    // OTLP browser proxy: same-origin POST /api/otlp/v1/* to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     if let Some(otlp) = bakasync_api::routes::rest::otlp::router(&config) {
         app = app.merge(otlp);
@@ -314,7 +314,7 @@ async fn run_serve(mut config: ServeConfig) {
     if let Err(err) = axum::serve(listener, svc)
         .with_graceful_shutdown(async move {
             wait_for_shutdown_signal().await;
-            // Drain-aware: every socket closes with a close frame (PLAN §2.2).
+            // Drain-aware: every socket closes with a close frame.
             ws_state.drain();
         })
         .await

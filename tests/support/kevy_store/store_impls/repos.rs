@@ -2,13 +2,13 @@
 //! [`KevyStore`](super::super::KevyStore).
 
 use super::*;
-use bakasync::cli::admin::{AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN};
 use bakasync_api::routes::rest::account_routes::TRACK_SESSION_SCRIPT;
 use bakasync_domain::accounts::{
     PasswordStore, RegisterOutcome, find_account_by_name, register_account,
 };
 use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
 use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
+use bakasync_store::cli_admin::{AdminStore as CliAdminStore, CreateResult, SITE_ROLE_ADMIN};
 use bakasync_store::identities::{LINK_IDENTITY_SCRIPT, UNLINK_IDENTITY_SCRIPT};
 use bakasync_store::throttle::ThrottleStore;
 use bakasync_store::valkey::INCR_WITH_TTL_SCRIPT;
