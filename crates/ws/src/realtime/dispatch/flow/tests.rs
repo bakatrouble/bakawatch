@@ -21,7 +21,7 @@ fn anon_payload(room: Option<&str>) -> Value {
 fn account() -> Caller {
     Caller::Account {
         user_id: "user-1".to_owned(),
-        site_role: crate::realtime::admission::SiteRole::User,
+        site_role: bakasync_domain::caller::SiteRole::User,
     }
 }
 

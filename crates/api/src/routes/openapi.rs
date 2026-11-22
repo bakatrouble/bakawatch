@@ -14,7 +14,7 @@
 //! operations reference, so WS-only types never appear here.
 //!
 //! Auth: the API authenticates by session cookie (`bakasync_session`, see
-//! [`crate::auth::sessions::SESSION_COOKIE_NAME`]), documented as the
+//! [`crate::session::layer::SESSION_COOKIE_NAME`]), documented as the
 //! `sessionCookie` apiKey-in-cookie scheme; protected operations require it.
 //! Errors are the real [`crate::routes::rest::schema::problem`] bodies (oas-forge
 //! `@problem` cannot express the `error`/`rooms` members), referenced as

@@ -11,10 +11,10 @@ use axum::{
 use tower_sessions::Session;
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
-use crate::auth::accounts::{AccountDisplayNameError, validate_account_display_name};
-use crate::auth::caller;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::account_display::DisplayNameBody;
+use bakasync_auth::accounts::{AccountDisplayNameError, validate_account_display_name};
+use bakasync_auth::caller;
 use bakasync_store::AccountRepo;
 
 fn invalid(code: &str, message: &str) -> Response {

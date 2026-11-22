@@ -11,9 +11,9 @@ use axum::{
 use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::auth::caller;
-use crate::auth::oidc_link::save_link_for;
-use crate::auth::sessions::session_user;
+use bakasync_auth::caller;
+use bakasync_auth::oidc_link::save_link_for;
+use bakasync_auth::sessions::session_user;
 use bakasync_domain::identities::{
     LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER, UnlinkOutcome,
 };

@@ -20,12 +20,12 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use crate::auth::caller;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::rooms::DeleteRequest;
+use bakasync_auth::caller;
+use bakasync_domain::caller::Caller;
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, AuditLog, RoomRegistry};
-use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::delete::{self, DeleteError};
 use bakasync_ws::realtime::delete_store::DeleteStore;
 use bakasync_ws::realtime::dispatch::s2c::room_deleted_event;

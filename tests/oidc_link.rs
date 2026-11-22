@@ -18,8 +18,8 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::auth::oidc_link::{save_link_for, take_link_for};
-use bakasync_api::auth::sessions::test_session;
+use bakasync_auth::oidc_link::{save_link_for, take_link_for};
+use bakasync_auth::sessions::test_session;
 use bakasync_domain::accounts::AccountStore;
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};

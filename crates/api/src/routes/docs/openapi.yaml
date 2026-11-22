@@ -2157,7 +2157,9 @@ components:
           description: 3–32 chars, `[a-zA-Z0-9_.-]`; matched case-insensitively.
         password:
           type: string
-          description: At least [`effective_password_min`](crate::auth::local::effective_password_min).
+          description: >-
+            At least
+            [`effective_password_min`](bakasync_auth::local::effective_password_min).
       required:
       - username
       - password

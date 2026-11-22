@@ -21,9 +21,9 @@ use crate::routes::rest::http_problem::problem_response;
 use tower_sessions::{Session, SessionStore, session::Id};
 
 use super::auth::AuthConfig;
-use crate::auth::caller;
-use crate::auth::local;
 use crate::routes::rest::schema::account_routes::PasswordRequest;
+use bakasync_auth::caller;
+use bakasync_auth::local;
 use bakasync_domain::accounts::{PasswordStore, StoredAccount};
 use bakasync_store::AccountRepo;
 use bakasync_ws::realtime::argon::{hash_account_password_async, verify_account_password_async};
@@ -204,7 +204,7 @@ where
 }
 
 /// Route for the account endpoints. The caller wraps the merged app in the
-/// [`session_layer`](super::sessions::session_layer) middleware.
+/// [`session_layer`](crate::session::layer::session_layer) middleware.
 pub fn router<A, T>(state: PasswordState<A, T>) -> Router
 where
     A: AccountRepo + PasswordStore + bakasync_store::RoomRegistry + Clone + Send + Sync + 'static,

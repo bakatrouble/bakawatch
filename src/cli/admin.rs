@@ -9,7 +9,7 @@
 //! user schema). Exit codes: 0 success, 1 config or store error, 2 usage
 //! error.
 
-use bakasync_api::auth::local::{effective_password_min, hash_password, validate_username};
+use bakasync_auth::local::{effective_password_min, hash_password, validate_username};
 use bakasync_domain::accounts::StoredAccount;
 use bakasync_store::cli_admin::{AdminStore, CreateResult, SITE_ROLE_ADMIN};
 

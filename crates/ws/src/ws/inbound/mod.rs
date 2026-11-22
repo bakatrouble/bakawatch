@@ -83,7 +83,7 @@ pub struct SocketState {
     pub role: Role,
     /// Caller proven at the last successful `room:join` (account or
     /// anonymous pair); used by `room:delete` for the ownership check.
-    pub caller: Option<crate::realtime::admission::Caller>,
+    pub caller: Option<bakasync_domain::caller::Caller>,
 }
 
 impl SocketState {

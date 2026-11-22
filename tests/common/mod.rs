@@ -6,23 +6,15 @@
 //! carrying the pending `nonce`. `state` comes from the login redirect URL;
 //! the `nonce` is read out of the session backend (the test owns the
 //! [`MemoryStore`]). Discovery and token calls run through the no-proxy
-//! [`oidc_client`](bakasync_api::auth::oidc::oidc_client) against the
+//! [`oidc_client`](bakasync_auth::oidc::oidc_client) against the
 //! `http://127.0.0.1:0`-bound server.
 
 use std::collections::HashMap;
 use std::str::FromStr as _;
-use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
-use axum::extract::State as AxumState;
 use axum::http::{HeaderMap, Request, StatusCode};
-use axum::response::Json as AxumJson;
-use axum::routing::{get, post};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hmac::{Hmac, KeyInit as _, Mac as _};
 use serde_json::{Value, json};
-use sha2::Sha256;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
@@ -31,91 +23,15 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 #[path = "../support/kevy_store.rs"]
 mod kevy_store;
 
-use bakasync_api::auth::oidc_flow::OidcConfig;
-use bakasync_api::auth::sessions::SESSION_COOKIE_NAME;
 use bakasync_api::routes::rest::auth::{AuthConfig, AuthState, router as local_router};
 use bakasync_api::routes::rest::oidc_routes::{OidcState, router as oidc_router};
+use bakasync_api::session::layer::SESSION_COOKIE_NAME;
+use bakasync_auth::oidc_flow::OidcConfig;
 pub use kevy_store::KevyStore;
 
-pub const CLIENT_ID: &str = "test-client";
-pub const CLIENT_SECRET: &str = "test-secret";
+pub use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
+
 pub const PASSWORD: &str = "correct-horse-123";
-
-/// Mutable fake-IdP knobs, shared with the token handler.
-#[derive(Debug, Clone, Default)]
-pub struct FakeIdp {
-    pub inner: Arc<Mutex<FakeIdpInner>>,
-}
-
-#[derive(Debug, Default)]
-pub struct FakeIdpInner {
-    /// Issuer base URL (set once the listener port is known).
-    pub issuer: String,
-    /// Token subject for the next mint.
-    pub sub: String,
-    /// `preferred_username` claim for the next mint, if any.
-    pub preferred_username: Option<String>,
-    /// Pending `nonce` copied from the app session after login.
-    pub nonce: Option<String>,
-}
-
-/// `GET /.well-known/openid-configuration`.
-async fn discovery(AxumState(idp): AxumState<FakeIdp>) -> AxumJson<Value> {
-    let base = idp.inner.lock().unwrap().issuer.clone();
-    AxumJson(json!({
-        "issuer": base,
-        "authorization_endpoint": format!("{base}/authorize"),
-        "token_endpoint": format!("{base}/token"),
-        "userinfo_endpoint": format!("{base}/userinfo"),
-        "jwks_uri": format!("{base}/jwks"),
-        "response_types_supported": ["code"],
-        "subject_types_supported": ["public"],
-        "id_token_signing_alg_values_supported": ["HS256"],
-    }))
-}
-
-/// `GET /jwks`: empty — HS256 verification uses the client secret.
-async fn jwks() -> AxumJson<Value> {
-    AxumJson(json!({ "keys": [] }))
-}
-
-/// `POST /token`: mint an HS256 ID token for the configured subject.
-async fn token(AxumState(idp): AxumState<FakeIdp>) -> AxumJson<Value> {
-    let inner = idp.inner.lock().unwrap();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let mut claims = serde_json::Map::new();
-    claims.insert("iss".to_owned(), json!(inner.issuer));
-    claims.insert("aud".to_owned(), json!(CLIENT_ID));
-    claims.insert("sub".to_owned(), json!(inner.sub));
-    claims.insert("iat".to_owned(), json!(now));
-    claims.insert("exp".to_owned(), json!(now + 3600));
-    if let Some(nonce) = &inner.nonce {
-        claims.insert("nonce".to_owned(), json!(nonce));
-    }
-    if let Some(name) = &inner.preferred_username {
-        claims.insert("preferred_username".to_owned(), json!(name));
-    }
-    AxumJson(json!({
-        "access_token": "fake-access-token",
-        "token_type": "Bearer",
-        "expires_in": 3600,
-        "id_token": hs256_jwt(CLIENT_SECRET, &Value::Object(claims)),
-    }))
-}
-
-fn hs256_jwt(secret: &str, claims: &Value) -> String {
-    let b64 = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
-    let signing_input = format!(
-        "{}.{}",
-        b64(br#"{"alg":"HS256","typ":"JWT"}"#),
-        b64(claims.to_string().as_bytes())
-    );
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes any key");
-    mac.update(signing_input.as_bytes());
-    format!("{signing_input}.{}", b64(&mac.finalize().into_bytes()))
-}
 
 pub fn oidc_config(issuer: &str) -> OidcConfig {
     OidcConfig {
@@ -233,22 +149,6 @@ async fn pending_state_and_nonce(
         .expect("pending login stored");
     let nonce = record.data.get("oidc_nonce").expect("nonce stored").clone();
     (state, nonce.as_str().expect("nonce is a string").to_owned())
-}
-
-/// Spawn the fake IdP on 127.0.0.1:0; returns its issuer base URL.
-pub async fn spawn_idp(idp: FakeIdp) -> String {
-    let app = axum::Router::new()
-        .route("/.well-known/openid-configuration", get(discovery))
-        .route("/jwks", get(jwks))
-        .route("/token", post(token))
-        .with_state(idp.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    idp.inner.lock().unwrap().issuer = base.clone();
-    tokio::spawn(async move {
-        axum::serve(listener, app).await.unwrap();
-    });
-    base
 }
 
 /// Register a local user over HTTP; returns (uid, cookie header).

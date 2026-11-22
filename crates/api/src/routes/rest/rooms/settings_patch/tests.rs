@@ -1,9 +1,9 @@
 use super::*;
 use crate::routes::rest::schema::room_settings::RoomSettingsPatch;
+use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::{
     OwnerKind, Participant, Role, RoomState, add_participant, create_room_state,
 };
-use bakasync_ws::realtime::admission::{Caller, SiteRole};
 
 fn owner_actor() -> Caller {
     Caller::Account {

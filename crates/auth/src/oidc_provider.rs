@@ -3,12 +3,15 @@
 //!
 //! All HTTP goes through the proxy-bypassing
 //! [`oidc_client`](super::oidc::oidc_client) via [`NoProxyAdapter`], never
-//! through `upstream_client`. Discovery runs per login (no metadata cache:
-//! correctness over one saved round-trip).
+//! through the media upstream client. Discovery runs per login (no metadata
+//! cache: correctness over one saved round-trip).
+//!
+//! The HTTP status mapping for [`OidcFailure`] lives in `bakasync-api`
+//! (`failure_status` in the OIDC routes): this crate must not depend on
+//! axum, so it exposes only the stable `code()` and the log-safe `detail()`.
 
 use std::pin::Pin;
 
-use axum::http::StatusCode;
 use oauth2::{AsyncHttpClient, HttpClientError, HttpRequest, HttpResponse};
 use openidconnect::{
     AuthorizationCode, ClientId, ClientSecret, EndpointMaybeSet, EndpointNotSet, EndpointSet,
@@ -24,14 +27,15 @@ use super::oidc_flow::OidcConfig;
 /// impl for `reqwest::Client` (written for reqwest 0.12) field for field.
 /// Discovery, token exchange, and JWKS fetches therefore never touch
 /// `HTTP(S)_PROXY`.
-pub(crate) struct NoProxyAdapter {
-    pub(crate) client: reqwest::Client,
+pub struct NoProxyAdapter {
+    /// Shared no-proxy client.
+    pub client: reqwest::Client,
 }
 
 impl NoProxyAdapter {
     /// Adapter over the shared no-proxy client. Fails only when the TLS
     /// backend cannot initialize; handlers map it to a 500.
-    pub(crate) fn new() -> Result<Self, reqwest::Error> {
+    pub fn new() -> Result<Self, reqwest::Error> {
         Ok(Self {
             client: oidc_client()?,
         })
@@ -64,7 +68,7 @@ impl<'c> AsyncHttpClient<'c> for NoProxyAdapter {
 
 /// What went wrong talking to the IdP or reading its answers.
 #[derive(Debug)]
-pub(crate) enum OidcFailure {
+pub enum OidcFailure {
     /// `OIDC_*` values do not parse as URLs.
     BadConfig(&'static str),
     /// Discovery (or the JWKS fetch) failed.
@@ -80,17 +84,9 @@ pub(crate) enum OidcFailure {
 }
 
 impl OidcFailure {
-    pub(crate) fn status(&self) -> StatusCode {
-        match self {
-            Self::BadConfig(_) | Self::Client(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            Self::Discovery(_) | Self::Exchange(_) | Self::MissingIdToken => {
-                StatusCode::BAD_GATEWAY
-            }
-            Self::InvalidToken(_) => StatusCode::UNAUTHORIZED,
-        }
-    }
-
-    pub(crate) fn code(&self) -> &'static str {
+    /// Stable wire code for the failure.
+    #[must_use]
+    pub fn code(&self) -> &'static str {
         match self {
             Self::BadConfig(_) => "oidc_misconfigured",
             Self::Client(_) => "oidc_client_error",
@@ -103,7 +99,8 @@ impl OidcFailure {
 
     /// Human-readable detail for logs and the response `message` (no
     /// secrets: verification and transport errors only).
-    pub(crate) fn detail(&self) -> Option<&str> {
+    #[must_use]
+    pub fn detail(&self) -> Option<&str> {
         match self {
             Self::BadConfig(key) => Some(key),
             Self::Discovery(detail) | Self::Exchange(detail) | Self::InvalidToken(detail) => {
@@ -119,7 +116,7 @@ impl OidcFailure {
 /// (discovery requires it); token and userinfo endpoints are
 /// set-when-present (a provider without a token endpoint fails the exchange
 /// with a configuration error, mapped to 502).
-pub(crate) type DiscoveredClient = CoreClient<
+pub type DiscoveredClient = CoreClient<
     EndpointSet,
     EndpointNotSet,
     EndpointNotSet,
@@ -129,7 +126,7 @@ pub(crate) type DiscoveredClient = CoreClient<
 >;
 
 /// Run discovery against `OIDC_ISSUER` and build the client.
-pub(crate) async fn discover_client(
+pub async fn discover_client(
     config: &OidcConfig,
     http: &NoProxyAdapter,
 ) -> Result<DiscoveredClient, OidcFailure> {
@@ -152,7 +149,7 @@ pub(crate) async fn discover_client(
 /// Exchange `code` (PKCE) and verify the ID token signature and `nonce`.
 /// Returns the token subject and the `preferred_username` claim, if any.
 /// Email is never read: account lookup uses `(provider, sub)` only.
-pub(crate) async fn exchange_code_for_claims(
+pub async fn exchange_code_for_claims(
     client: &DiscoveredClient,
     http: &NoProxyAdapter,
     code: String,
@@ -196,7 +193,6 @@ mod tests {
             OidcFailure::MissingIdToken,
             OidcFailure::InvalidToken("t".to_owned()),
         ] {
-            let _ = failure.status();
             assert_ne!(failure.code(), "");
         }
     }

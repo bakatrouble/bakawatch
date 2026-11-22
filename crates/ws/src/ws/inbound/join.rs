@@ -151,7 +151,10 @@ pub(crate) async fn handle_join(
     if msg.username.is_none()
         && let Some(profile) = state.account_profile(session).await
     {
-        let name = crate::auth::presence_name(profile.display_name.as_deref(), &profile.username);
+        let name = bakasync_auth::accounts::presence_name(
+            profile.display_name.as_deref(),
+            &profile.username,
+        );
         if !name.trim().is_empty() {
             msg.username = Some(name.to_owned());
         }

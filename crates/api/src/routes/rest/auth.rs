@@ -18,12 +18,12 @@ use axum::{
 use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::auth::local;
-use crate::auth::sessions;
 use crate::config::ServeConfig;
 use crate::ratelimit::throttle;
 use crate::routes::rest::http_problem::{problem_response, problem_response_with_headers};
 use crate::routes::rest::schema::auth::{AuthUser, Credentials};
+use bakasync_auth::local;
+use bakasync_auth::sessions;
 use bakasync_domain::accounts::{RegisterOutcome, SITE_ROLE_USER};
 use bakasync_store::AccountRepo;
 use bakasync_store::throttle::ThrottleStore;
@@ -345,7 +345,7 @@ async fn record_failure<S: ThrottleStore>(store: &S, ip: &str, username: &str) {
 }
 
 /// Routes for the three local-auth endpoints. The caller wraps the merged
-/// app in the [`session_layer`](sessions::session_layer) middleware.
+/// app in the [`session_layer`](crate::session::layer::session_layer) middleware.
 pub fn router<S>(state: AuthState<S>) -> Router
 where
     S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,

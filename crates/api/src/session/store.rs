@@ -1,4 +1,4 @@
-//! Session storage: a [`SessionStore`] over Valkey plus the cookie setup.
+//! `tower-sessions` session store backed by the shared Valkey [`Store`].
 //!
 //! No off-the-shelf store adapter is used.
 //! `tower-sessions-redis-store` speaks to Valkey through `fred`, a second
@@ -7,48 +7,24 @@
 //! of the existing [`Store`] helpers, so sessions share the one managed
 //! connection. Records are JSON (`serde_json`); the key TTL tracks the
 //! record's `expiry_date`, giving a sliding ~30-day expiry.
-
-// Only `test_session` (gated below) needs `Arc`.
-#[cfg(any(test, feature = "test-helpers"))]
-use std::sync::Arc;
+//!
+//! Valkey is touched only through the `bakasync-store` `Store` helpers
+//! (`session_create_record`, `session_save_record`, `get`, `del`,
+//! `session_delete_record`): no raw Valkey/SQL operations live here.
 
 use async_trait::async_trait;
 use serde::Deserialize;
 use time::OffsetDateTime;
 use tower_sessions::{
-    Expiry, Session, SessionManagerLayer, SessionStore,
-    cookie::SameSite,
+    SessionStore,
     session::{Id, Record},
     session_store,
 };
 
+use super::layer::SESSION_TTL_DAYS;
 use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
 use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
-
-/// Name of the session cookie.
-pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
-/// Session key in the login payload: the logged-in account uid.
-pub const SESSION_USER_KEY: &str = "uid";
-/// Sliding session lifetime in days (~30 days).
-pub const SESSION_TTL_DAYS: i64 = 30;
-
-/// Whether the session cookie gets the `Secure` flag.
-/// `Secure` is set whenever `PUBLIC_DOMAIN` points at production https:
-/// either an explicit `https://` URL or a bare production domain. It stays
-/// off when the domain is unset/empty (localhost dev) or explicitly
-/// `http://`, so plain-http dev servers still receive the cookie.
-#[must_use]
-pub fn cookie_secure(public_domain: Option<&str>) -> bool {
-    let Some(domain) = public_domain.map(str::trim).filter(|d| !d.is_empty()) else {
-        return false;
-    };
-    match domain.split_once("://") {
-        Some((scheme, _)) => scheme.eq_ignore_ascii_case("https"),
-        // A bare domain names the production host (served over TLS).
-        None => true,
-    }
-}
 
 fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
     session_store::Error::Backend(err.to_string())
@@ -57,7 +33,7 @@ fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
 /// Valkey key for one session record. Sessions are a `tower-sessions`
 /// concern with a sliding ~30-day expiry;
 /// the format lives in [`session_record`](bakasync_store::valkey::keys::session_record).
-fn session_key(id: &Id) -> String {
+pub(crate) fn session_key(id: &Id) -> String {
     session_record(&id.to_string())
 }
 
@@ -81,14 +57,17 @@ where
 }
 
 /// The logged-in uid carried inside a session record, if any.
-fn record_uid(record: &Record) -> Option<&str> {
-    let raw = record.data.get(SESSION_USER_KEY)?;
+pub(crate) fn record_uid(record: &Record) -> Option<&str> {
+    let raw = record.data.get(bakasync_auth::sessions::SESSION_USER_KEY)?;
     // Typed read through the session-data struct; a non-string uid
     // validates to `None` and the record counts as anonymous.
     let single = serde_json::Value::Object(
-        [(SESSION_USER_KEY.to_owned(), raw.clone())]
-            .into_iter()
-            .collect(),
+        [(
+            bakasync_auth::sessions::SESSION_USER_KEY.to_owned(),
+            raw.clone(),
+        )]
+        .into_iter()
+        .collect(),
     );
     let typed: SessionUid = serde_json::from_value(single).ok()?;
     if typed.uid.is_some() {
@@ -102,7 +81,7 @@ fn record_uid(record: &Record) -> Option<&str> {
 /// SESSION_TTL_DAYS + 1 day]` so clock skew or far-future dates cannot
 /// create an immortal key.
 #[allow(clippy::cast_sign_loss)] // clamped to [1, N] above; never negative.
-fn record_ttl_secs(record: &Record) -> u64 {
+pub(crate) fn record_ttl_secs(record: &Record) -> u64 {
     let left = (record.expiry_date - OffsetDateTime::now_utc()).whole_seconds();
     left.clamp(1, (SESSION_TTL_DAYS + 1) * 24 * 3600) as u64
 }
@@ -228,51 +207,3 @@ impl SessionStore for ValkeySessionStore {
         Ok(())
     }
 }
-
-/// Build the session middleware layer: `HttpOnly`, `SameSite=Lax`,
-/// `Secure` per [`cookie_secure`], sliding expiry of [`SESSION_TTL_DAYS`].
-#[must_use]
-pub fn session_layer(
-    store: &Store,
-    public_domain: Option<&str>,
-) -> SessionManagerLayer<ValkeySessionStore> {
-    SessionManagerLayer::new(ValkeySessionStore::new(store.clone()))
-        .with_name(SESSION_COOKIE_NAME)
-        .with_http_only(true)
-        .with_same_site(SameSite::Lax)
-        .with_secure(cookie_secure(public_domain))
-        .with_expiry(Expiry::OnInactivity(time::Duration::days(SESSION_TTL_DAYS)))
-}
-
-/// Session type used in tests: any [`SessionStore`] works with [`Session`].
-/// Behind the `test-helpers` feature so release builds never
-/// contain it: integration tests enable the feature via dev-dependencies.
-#[cfg(any(test, feature = "test-helpers"))]
-pub fn test_session<S: SessionStore>(store: S) -> Session {
-    Session::new(None, Arc::new(store), None)
-}
-
-/// Record the logged-in uid in the session (called after register/login).
-/// The session id is cycled first so a pre-login id cannot be reused.
-pub async fn login_session(
-    session: &Session,
-    uid: &str,
-) -> Result<(), tower_sessions::session::Error> {
-    session.cycle_id().await?;
-    session.insert(SESSION_USER_KEY, uid).await?;
-    Ok(())
-}
-
-/// The logged-in uid, or `None` for anonymous requests.
-pub async fn session_user(session: &Session) -> Option<String> {
-    session.get::<String>(SESSION_USER_KEY).await.ok().flatten()
-}
-
-/// Destroy the session: the record is removed from Valkey and the cookie
-/// is cleared on the response.
-pub async fn destroy_session(session: &Session) -> Result<(), tower_sessions::session::Error> {
-    session.delete().await
-}
-#[cfg(test)]
-#[path = "sessions_tests.rs"]
-mod tests;

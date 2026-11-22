@@ -2,8 +2,6 @@
 //! and username derivation.
 use tower_sessions::Session;
 
-use crate::config::ServeConfig;
-
 /// Session key for the pending login's `state` secret.
 const SESSION_STATE_KEY: &str = "oidc_state";
 /// Session key for the pending login's `nonce` secret.
@@ -11,9 +9,10 @@ const SESSION_NONCE_KEY: &str = "oidc_nonce";
 /// Session key for the pending login's PKCE verifier secret.
 const SESSION_VERIFIER_KEY: &str = "oidc_verifier";
 
-/// OIDC settings copied out of [`ServeConfig`] at startup. Enabled only when
-/// all four `OIDC_*` values are set (same rule as
-/// [`ServeConfig::oidc_enabled`]).
+/// OIDC settings copied out of the serve config at startup. Enabled only when
+/// all four `OIDC_*` values are set. The `From<&ServeConfig>` impl lives in
+/// `bakasync-api` (the config type is local to that crate); this struct
+/// carries only the copied values.
 #[derive(Debug, Clone)]
 pub struct OidcConfig {
     /// `OIDC_ISSUER` (also the discovery base URL).
@@ -26,19 +25,6 @@ pub struct OidcConfig {
     pub redirect_url: String,
     /// `true` when all four values are non-empty.
     pub enabled: bool,
-}
-
-impl From<&ServeConfig> for OidcConfig {
-    fn from(cfg: &ServeConfig) -> Self {
-        let enabled = cfg.oidc_enabled();
-        Self {
-            issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
-            client_id: cfg.oidc_client_id.clone().unwrap_or_default(),
-            client_secret: cfg.oidc_client_secret.clone().unwrap_or_default(),
-            redirect_url: cfg.oidc_redirect_url.clone().unwrap_or_default(),
-            enabled,
-        }
-    }
 }
 
 /// One pending login: secrets stored in the session by the login handler

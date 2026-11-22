@@ -23,7 +23,7 @@ use std::process::{Command, Stdio};
 mod support;
 
 use bakasync::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
-use bakasync_api::auth::local::{hash_password, verify_password};
+use bakasync_auth::local::{hash_password, verify_password};
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::cli_admin::AdminStore as _;
 use support::kevy_store::KevyStore;

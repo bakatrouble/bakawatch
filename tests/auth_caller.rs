@@ -16,15 +16,13 @@ mod support;
 use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::auth::caller::{
-    login_methods, session_account, session_caller, site_role_from_str,
-};
-use bakasync_api::auth::sessions::{login_session, test_session};
+use bakasync_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
+use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{
     AccountStore as _, RegisterOutcome, StoredAccount, register_account,
 };
+use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_store::admin::AdminBackend;
-use bakasync_ws::realtime::admission::{Caller, SiteRole};
 
 async fn stored(store: &KevyStore, username: &str, hash: &str) -> StoredAccount {
     let outcome = register_account(store, username, hash).await.unwrap();

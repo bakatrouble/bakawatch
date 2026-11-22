@@ -21,8 +21,8 @@ use std::fmt::Debug;
 
 use serde_json::json;
 
-use super::admission::{Caller, SiteRole};
 use super::delete_store::DeleteStore;
+use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::{OwnerKind, RoomState};
 use bakasync_store::valkey::keys;
 use bakasync_store::{AuditLog, RoomRegistry};

@@ -4,7 +4,7 @@
 use axum::http::StatusCode;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::auth::sessions::test_session;
+use bakasync_auth::sessions::test_session;
 use bakasync_store::admin::AdminBackend;
 
 use super::backend::FakeMyRoomsBackend;

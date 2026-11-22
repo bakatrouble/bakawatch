@@ -11,7 +11,7 @@
 
 use serde_json::Value;
 
-use super::super::admission::{Caller, create_room};
+use super::super::admission::create_room;
 use super::super::argon::verify_secret_async;
 use super::super::identity::store_identity;
 use super::join::{
@@ -22,6 +22,7 @@ use super::router::error_event;
 use super::snapshot::build_snapshot_value;
 use crate::config::WsConfig;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
+use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Participant, Role, RoomState, add_participant};
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::{Store, keys};
@@ -324,7 +325,7 @@ mod username_tests {
         let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
         let caller = Caller::Account {
             user_id: "acc".to_owned(),
-            site_role: super::super::super::admission::SiteRole::User,
+            site_role: bakasync_domain::caller::SiteRole::User,
         };
         assert_eq!(join_username(&state, &caller, None), None);
     }

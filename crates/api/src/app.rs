@@ -10,7 +10,6 @@
 use axum::Router;
 use axum::http::StatusCode;
 
-use crate::auth::sessions::{ValkeySessionStore, session_layer};
 use crate::config::ServeConfig;
 use crate::ratelimit::RateLimitMetrics;
 use crate::routes::openapi;
@@ -19,6 +18,7 @@ use crate::routes::rest::{
     account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
+use crate::session::{layer::session_layer, store::ValkeySessionStore};
 use bakasync_media::ytdlp::YtDlp;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;

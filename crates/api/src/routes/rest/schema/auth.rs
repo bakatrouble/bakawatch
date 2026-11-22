@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 pub struct Credentials {
     /// 3–32 chars, `[a-zA-Z0-9_.-]`; matched case-insensitively.
     pub username: String,
-    /// At least [`effective_password_min`](crate::auth::local::effective_password_min).
+    /// At least [`effective_password_min`](bakasync_auth::local::effective_password_min).
     pub password: String,
 }
 

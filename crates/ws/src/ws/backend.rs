@@ -15,7 +15,7 @@ use serde_json::Value;
 use tokio::sync::Mutex;
 
 use crate::config::WsConfig;
-use crate::realtime::admission::Caller;
+use bakasync_domain::caller::Caller;
 // `FakeStore`/`handle_join_fake` are test-only behind
 // `test-helpers`; `store_join` is the production path.
 use crate::realtime::dispatch::store_join;

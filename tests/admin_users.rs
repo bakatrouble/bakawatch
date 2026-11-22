@@ -28,10 +28,11 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie
 
 mod support;
 
-use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::routes::rest::admin::{AdminState, router};
 use bakasync_api::routes::rest::auth::{AuthConfig, AuthState, ClientIp, login};
 use bakasync_api::routes::rest::schema::auth::LoginRequest;
+use bakasync_api::session::layer::SESSION_COOKIE_NAME;
+use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{AccountStore, RegisterOutcome, StoredAccount, register_account};
 use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};

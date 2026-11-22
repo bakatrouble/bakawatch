@@ -28,10 +28,10 @@ use std::fmt::Debug;
 
 use tower_sessions::Session;
 
-use crate::auth::caller;
+use bakasync_auth::caller;
+use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Role, RoomState};
 use bakasync_store::AccountRepo;
-use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::dispatch::join::SessionKind;
 use bakasync_ws::realtime::gate::can_mutate;
 
@@ -168,7 +168,7 @@ mod tests {
     use tower_sessions::MemoryStore;
 
     use super::*;
-    use crate::auth::sessions::test_session;
+    use bakasync_auth::sessions::test_session;
     use bakasync_domain::accounts::{RegisterOutcome, StoredAccount};
     use bakasync_domain::state::{OwnerKind, Participant, create_room_state};
     use bakasync_ws::realtime::identity::hash_secret;

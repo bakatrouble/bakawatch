@@ -25,11 +25,11 @@ use axum::{
 use tower_sessions::{Session, SessionStore};
 
 use super::admin_store::{audit_entry, revoke_all_sessions};
-use crate::auth::caller;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::admin::{
     ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser,
 };
+use bakasync_auth::caller;
 use bakasync_domain::accounts::StoredAccount;
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::{AccountRepo, AuditLog};
@@ -274,7 +274,7 @@ where
 }
 
 /// Routes for the two admin endpoints. The caller wraps the merged app in
-/// the [`session_layer`](crate::auth::sessions::session_layer) middleware.
+/// the [`session_layer`](crate::session::layer::session_layer) middleware.
 pub fn router<A, T>(state: AdminState<A, T>) -> Router
 where
     A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,

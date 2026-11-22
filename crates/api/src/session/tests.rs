@@ -1,5 +1,12 @@
-use super::*;
-use tower_sessions::MemoryStore;
+use super::layer::{SESSION_TTL_DAYS, cookie_secure};
+use super::store::{ValkeySessionStore, record_ttl_secs, record_uid, session_key};
+use bakasync_auth::sessions::{destroy_session, login_session, session_user, test_session};
+use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
+use time::OffsetDateTime;
+use tower_sessions::{
+    MemoryStore, SessionStore,
+    session::{Id, Record},
+};
 
 #[test]
 fn user_sessions_key_shape() {
@@ -136,4 +143,15 @@ async fn live_valkey_revoke_sessions_fast() {
         .await
         .expect("index");
     assert_eq!(members, [] as [std::string::String; 0]);
+}
+
+#[test]
+fn session_key_and_ttl_helpers_shape() {
+    let record = Record {
+        id: Id::default(),
+        data: std::collections::HashMap::default(),
+        expiry_date: OffsetDateTime::now_utc() + time::Duration::days(SESSION_TTL_DAYS),
+    };
+    assert_ne!(session_key(&record.id), "");
+    assert!(record_ttl_secs(&record) > 0);
 }

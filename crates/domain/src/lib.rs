@@ -28,6 +28,7 @@
 
 pub mod accounts;
 pub mod actionlog;
+pub mod caller;
 pub mod envelope;
 pub mod fanout;
 pub mod identities;

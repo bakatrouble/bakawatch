@@ -12,7 +12,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::super::admission::{Caller, RejectReason};
+use super::super::admission::RejectReason;
+use bakasync_domain::caller::Caller;
 use bakasync_domain::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 use bakasync_domain::snapshot::RoomControlMessage;
 use bakasync_domain::state::{Role, RoomState};
@@ -237,7 +238,7 @@ mod tests {
         );
         let account = Caller::Account {
             user_id: "u1".to_owned(),
-            site_role: crate::realtime::admission::SiteRole::User,
+            site_role: bakasync_domain::caller::SiteRole::User,
         };
         assert!(resolve_caller(&bare, Some(account)).is_ok());
     }

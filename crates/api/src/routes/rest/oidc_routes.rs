@@ -3,14 +3,14 @@
 //!
 //! The login handler runs discovery from `OIDC_ISSUER`, builds an authorize
 //! URL (PKCE S256, fresh `state` + `nonce`), stores the pending secrets in
-//! the session ([`PendingLogin`](super::oidc_flow::PendingLogin)), and
+//! the session ([`PendingLogin`](bakasync_auth::oidc_flow::PendingLogin)), and
 //! redirects (302) to the IdP. The callback handler validates `state`,
 //! exchanges the code and verifies the ID token
-//! ([`exchange_code_for_claims`](super::oidc_provider::exchange_code_for_claims)),
+//! ([`exchange_code_for_claims`](bakasync_auth::oidc_provider::exchange_code_for_claims)),
 //! then finds the account by `user:identity:{provider}:{sub}` or creates one
-//! ([`find_or_create_account`](super::oidc_flow::find_or_create_account))
+//! ([`find_or_create_account`](bakasync_auth::oidc_flow::find_or_create_account))
 //! and creates the session — the same `bakasync_session` cookie as local
-//! login ([`login_session`](super::sessions::login_session)).
+//! login ([`login_session`](bakasync_auth::sessions::login_session)).
 //!
 //! When OIDC is disabled both routes answer 404.
 
@@ -27,20 +27,48 @@ use openidconnect::{
 use tower_sessions::Session;
 
 use super::oidc_link;
-use crate::auth::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
-use crate::auth::oidc_link::take_link_for;
-use crate::auth::oidc_provider::{
-    NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
-};
-use crate::auth::sessions::login_session;
+use crate::config::ServeConfig;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::auth::AuthUser;
 use crate::routes::rest::schema::oidc_routes::CallbackQuery;
+use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
+use bakasync_auth::oidc_link::take_link_for;
+use bakasync_auth::oidc_provider::{
+    NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
+};
+use bakasync_auth::sessions::login_session;
 use bakasync_domain::identities::OidcLinkStore;
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::identities::{FindOrCreateError, FindOrCreateOutcome, find_or_create_account};
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, IdentityRepo};
+
+impl From<&ServeConfig> for OidcConfig {
+    fn from(cfg: &ServeConfig) -> Self {
+        let enabled = cfg.oidc_enabled();
+        Self {
+            issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
+            client_id: cfg.oidc_client_id.clone().unwrap_or_default(),
+            client_secret: cfg.oidc_client_secret.clone().unwrap_or_default(),
+            redirect_url: cfg.oidc_redirect_url.clone().unwrap_or_default(),
+            enabled,
+        }
+    }
+}
+
+/// HTTP status for an [`OidcFailure`]: misconfiguration and client build
+/// failures are 500s, transport/exchange gaps are 502s, bad tokens are
+/// 401s. Lives here (not in `bakasync-auth`) because it maps to axum
+/// statuses.
+fn failure_status(failure: &OidcFailure) -> StatusCode {
+    match failure {
+        OidcFailure::BadConfig(_) | OidcFailure::Client(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        OidcFailure::Discovery(_) | OidcFailure::Exchange(_) | OidcFailure::MissingIdToken => {
+            StatusCode::BAD_GATEWAY
+        }
+        OidcFailure::InvalidToken(_) => StatusCode::UNAUTHORIZED,
+    }
+}
 
 /// Shared handler state: the account/identity backend plus OIDC config.
 #[derive(Debug, Clone)]
@@ -77,7 +105,7 @@ pub(crate) fn oidc_missing() -> OidcResponse {
 /// the failure detail as `detail`.
 fn failure_response(failure: &OidcFailure, fallback: &str) -> OidcResponse {
     let message = failure.detail().unwrap_or(fallback).to_owned();
-    err(failure.status(), failure.code(), &message)
+    err(failure_status(failure), failure.code(), &message)
 }
 
 /// Run discovery, build the IdP authorize URL (PKCE S256, fresh `state` +
@@ -305,7 +333,7 @@ where
 
 /// Routes for the OIDC endpoints: login, callback, and (for logged-in
 /// users) link/unlink. The caller wraps the merged app in the
-/// [`session_layer`](super::sessions::session_layer) middleware; the
+/// [`session_layer`](crate::session::layer::session_layer) middleware; the
 /// routes answer 404 themselves when OIDC is disabled.
 pub fn router<S>(state: OidcState<S>) -> Router
 where

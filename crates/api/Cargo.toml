@@ -8,6 +8,7 @@ bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-media.workspace = true
 bakasync-ws.workspace = true
+bakasync-auth.workspace = true
 axum.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -17,15 +18,12 @@ serde_json.workspace = true
 http.workspace = true
 url.workspace = true
 ipnet.workspace = true
-reqwest.workspace = true
 thiserror.workspace = true
 governor.workspace = true
 tower_governor.workspace = true
 tower.workspace = true
 tower-sessions.workspace = true
-argon2.workspace = true
 openidconnect.workspace = true
-oauth2.workspace = true
 time.workspace = true
 async-trait.workspace = true
 clap.workspace = true
@@ -39,6 +37,7 @@ rustls.workspace = true
 # SYNC-223: this crate's unit tests use the store's test helpers (the store
 # dependency builds without `cfg(test)`), so dev-dependencies enable them.
 [dev-dependencies]
+bakasync-auth = { workspace = true, features = ["test-helpers"] }
 bakasync-store = { workspace = true, features = ["test-helpers"] }
 
 # SYNC-223: test helpers and doubles behind a `test-helpers` feature, so

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use tokio::sync::broadcast;
 
-use super::super::admission::{Admission, Caller, SlugMode, decide};
+use super::super::admission::{Admission, SlugMode, decide};
 use super::super::identity;
 use super::super::slugs;
 use super::join::{
@@ -22,6 +22,7 @@ use super::join::{
 };
 use super::snapshot::build_snapshot_value;
 use crate::config::WsConfig;
+use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Participant, Role, RoomState, add_participant, create_room_state};
 
 /// In-memory room + identity store for tests (no network).

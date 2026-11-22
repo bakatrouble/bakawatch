@@ -14,8 +14,8 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
+use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
-use bakasync_ws::realtime::admission::{Caller, SiteRole};
 use bakasync_ws::realtime::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };

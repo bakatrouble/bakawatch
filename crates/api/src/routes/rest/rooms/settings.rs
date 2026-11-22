@@ -40,11 +40,11 @@ use tower_sessions::Session;
 
 use super::RoomsState;
 use super::settings_patch::{SettingsError, apply_patch, authorize_and_validate, err};
-use crate::auth::caller;
 use crate::routes::rest::schema::room_settings::RoomSettingsPatch;
+use bakasync_auth::caller;
+use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_store::{AccountRepo, RenameOutcome, RoomRegistry};
-use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::delete::{check_owner, is_site_admin};
 use bakasync_ws::realtime::delete_store::DeleteStore;
 use bakasync_ws::realtime::dispatch::s2c::admission_changed_event;

@@ -1,10 +1,11 @@
-//! HTTP API layer: auth, config, rate limits, telemetry, and the REST routes.
+//! HTTP API layer: session, config, rate limits, telemetry, and the REST routes.
 //!
 //! Everything here depends on [`bakasync_domain`], [`bakasync_store`], [`bakasync_media`], and
-//! [`bakasync_ws`] only.
+//! [`bakasync_ws`] only. Auth procedures (account rules, OIDC flows, caller
+//! resolution) live in `bakasync-auth`; this crate keeps the HTTP handlers,
+//! the session cookie layer, and the session store.
 //!
-//! * [`auth`]: local accounts, OIDC, sessions — the HTTP/session auth the
-//!   API layer and `main` use.
+//! * [`session`]: the session cookie layer and the Valkey session store.
 //! * [`routes`]: the REST handlers plus the served OpenAPI document.
 //! * [`config`]: [`config::ServeConfig`] and the clap CLI loader.
 //! * [`ratelimit`]: the HTTP governor machinery, the store-backed login
@@ -30,9 +31,9 @@
 )]
 
 pub mod app;
-pub mod auth;
 pub mod config;
 pub mod ratelimit;
 pub mod routes;
+pub mod session;
 pub mod telemetry;
 pub mod ws_config;

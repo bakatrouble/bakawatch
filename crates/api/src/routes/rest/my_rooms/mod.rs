@@ -16,8 +16,8 @@ use serde_json::json;
 use tower_sessions::Session;
 
 use super::admin::{err, internal_error};
-use crate::auth::caller;
 use crate::routes::rest::schema::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
+use bakasync_auth::caller;
 use bakasync_domain::state::{OwnerKind, RoomState};
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, LiveRoomState, RoomRegistry};

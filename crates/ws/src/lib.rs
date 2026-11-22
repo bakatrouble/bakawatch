@@ -18,13 +18,9 @@
 //!   [`ratelimit::RoomUser`] key. The generic governor/HTTP machinery lives
 //!   in `bakasync-api`; the router's bucket behaviour is unchanged.
 //! * `telemetry`: the per-inbound-message span helper, with its only
-//!   callers (the socket transport).
-//! * [`auth`]: the session → [`realtime::admission::Caller`] mapping the
-//!   engine needs ([`auth::account_caller`], [`auth::session_account`],
-//!   [`auth::presence_name`]) plus the argon2id account-password wrappers.
-//!   Backed by [`bakasync_store::AccountRepo`] and `tower-sessions` only;
-//!   the session-cookie layer and the HTTP auth routes live in
-//!   `bakasync-api`.
+//!   callers (the socket transport). Session → caller resolution lives in
+//!   `bakasync-auth` (`bakasync_auth::caller`); account-password hashing
+//!   lives in `bakasync_auth::local`.
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
 // while production builds warn on panicking helpers.
@@ -39,7 +35,6 @@
     )
 )]
 
-pub mod auth;
 pub mod config;
 pub mod ratelimit;
 pub mod realtime;

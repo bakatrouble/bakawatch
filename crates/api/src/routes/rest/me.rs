@@ -2,7 +2,7 @@
 //! rights.
 //!
 //! Identity comes from the session extractor in
-//! [`crate::auth::sessions`] — the same session mechanism as the A01 auth
+//! [`crate::session`] — the same session mechanism as the A01 auth
 //! routes, no second session system. A disabled account (or a missing row)
 //! is treated as anonymous. Store errors fail closed with `500`.
 //!
@@ -20,10 +20,10 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use crate::auth::caller;
 use crate::config::ServeConfig;
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::me::{MeResponse, MeUser};
+use bakasync_auth::caller;
 use bakasync_domain::identities::OidcStore;
 use bakasync_store::AccountRepo;
 use bakasync_store::valkey::Store;
@@ -113,7 +113,7 @@ fn backend_unavailable() -> Response {
 }
 
 /// Route for `GET /api/me`. The caller wraps the merged app in the
-/// [`session_layer`](crate::auth::sessions::session_layer) middleware.
+/// [`session_layer`](crate::session::layer::session_layer) middleware.
 pub fn router<S>(state: MeState<S>) -> Router
 where
     S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,

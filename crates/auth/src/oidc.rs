@@ -8,17 +8,9 @@
 //! the env-reading system matcher is never installed.
 //!
 //! This is a different builder from
-//! [`upstream_client`](crate::media::upstream::upstream_client): the two
+//! [`upstream_client`](bakasync_media::upstream::upstream_client): the two
 //! clients share no configuration or connection pool.
 //!
-//! The `openidconnect` crate itself is NOT added here (that is task A02).
-//! Dependency-graph note for A02: `openidconnect 4.1.0` depends on
-//! `oauth2 5.0.0`, whose `reqwest` dependency is version `0.12`
-//! (oauth2 5.0.0 `Cargo.toml`: `[dependencies.reqwest] version = "0.12"`).
-//! Our media client uses reqwest `0.13`, so adding `openidconnect` later
-//! will carry two reqwest copies (0.12 for OIDC, 0.13 for media), which is
-//! explicitly accepted; the OIDC `reqwest::Client` built here is for
-//! direct use and for whatever async HTTP client A02 wires up.
 
 /// Build the proxy-bypassing client for OIDC traffic.
 ///

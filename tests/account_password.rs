@@ -27,10 +27,11 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 mod support;
 
-use bakasync_api::auth::local;
-use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::routes::rest::account_routes::{PasswordState, router};
 use bakasync_api::routes::rest::auth::AuthConfig;
+use bakasync_api::session::layer::SESSION_COOKIE_NAME;
+use bakasync_auth::local;
+use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
 use bakasync_store::admin::AdminBackend;
@@ -331,7 +332,7 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 #[ignore = "needs live Valkey: set VALKEY_TEST_URL (docker run valkey/valkey:9.1-alpine)"]
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
-    use bakasync_api::auth::sessions::{ValkeySessionStore, session_layer};
+    use bakasync_api::session::{layer::session_layer, store::ValkeySessionStore};
     use bakasync_store::AccountRepo as _;
 
     let store = bakasync_store::test_helpers::connect_test_store()

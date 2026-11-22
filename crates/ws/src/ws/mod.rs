@@ -69,7 +69,7 @@ pub use fanout::{FANOUT_CAPACITY, Fanout, FanoutEvent};
 ///
 /// Room joins run through [`RoomBackend`]: Valkey in production, in-memory
 /// for tests. The logged-in account (when the session layer is mounted) is
-/// resolved per `room:join` through `auth::caller`.
+/// resolved per `room:join` through `bakasync_auth::caller`.
 #[derive(Clone, Debug)]
 pub struct WsState {
     fanout: Fanout,
@@ -227,15 +227,15 @@ impl WsState {
         self.backend.store()
     }
 
-    /// The session's account [`Caller`](crate::realtime::admission::Caller), or `None` when anonymous.
+    /// The session's account [`Caller`](bakasync_domain::caller::Caller), or `None` when anonymous.
     pub async fn account_caller(
         &self,
         session: Option<&Session>,
-    ) -> Option<crate::realtime::admission::Caller> {
+    ) -> Option<bakasync_domain::caller::Caller> {
         self.account_profile(session)
             .await
             .as_ref()
-            .map(crate::auth::account_caller)
+            .map(bakasync_auth::caller::account_caller)
     }
 
     /// The session's account row, or `None` for anonymous sockets. Used to
@@ -245,14 +245,14 @@ impl WsState {
         session: Option<&Session>,
     ) -> Option<bakasync_domain::accounts::StoredAccount> {
         if let (Some(session), Some(meta)) = (session, self.meta()) {
-            return crate::auth::session_account(meta, session)
+            return bakasync_auth::caller::session_account(meta, session)
                 .await
                 .unwrap_or(None);
         }
         let (Some(session), Some(store)) = (session, self.store()) else {
             return None;
         };
-        crate::auth::session_account(store, session)
+        bakasync_auth::caller::session_account(store, session)
             .await
             .unwrap_or(None)
     }

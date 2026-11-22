@@ -150,7 +150,7 @@ impl DeleteStore for Store {
 mod live_tests {
     use super::super::delete::{DeleteOutcome, delete_room};
     use super::*;
-    use crate::realtime::admission::{Caller, SiteRole};
+    use bakasync_domain::caller::{Caller, SiteRole};
     use bakasync_domain::state::{OwnerKind, create_room_state};
     use bakasync_store::test_helpers::connect_test_store;
     use bakasync_store::valkey::keys;

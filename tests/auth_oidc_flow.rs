@@ -16,8 +16,8 @@ mod support;
 use support::kevy_store::KevyStore;
 use tower_sessions::MemoryStore;
 
-use bakasync_api::auth::oidc_flow::{PendingLogin, save_pending, take_pending};
-use bakasync_api::auth::sessions::test_session;
+use bakasync_auth::oidc_flow::{PendingLogin, save_pending, take_pending};
+use bakasync_auth::sessions::test_session;
 use bakasync_domain::identities::{
     FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
 };

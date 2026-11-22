@@ -6,7 +6,7 @@
 //! [`tokio::task::spawn_blocking`] here, so callers only `.await` the
 //! result. The hash parameters and verify semantics are exactly the sync
 //! ones in [`super::identity`], [`super::room_security`], and
-//! [`crate::auth`] — this module only changes *where* they run.
+//! [`bakasync_auth`] — this module only changes *where* they run.
 //!
 //! A panicked or cancelled blocking task (the `JoinError` arm) maps to the
 //! domain's internal error, never to a successful verify: every verify
@@ -19,7 +19,7 @@ use super::identity::IdentityError;
 use bakasync_domain::room_security::RoomSecurityError;
 use bakasync_domain::state::RoomState;
 
-/// Hashing failure for account passwords. [`crate::auth`] has no
+/// Hashing failure for account passwords. [`bakasync_auth`] has no
 /// error type of its own (its sync fns return `String`/`bool`), so the
 /// async wrappers surface this one; HTTP callers map `Err` to `500`.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -137,12 +137,12 @@ pub async fn verify_join_password_async(
 }
 
 /// Hash an account password off-thread. Same parameters as
-/// [`crate::auth::hash_password`]; `Err` only when hashing or the
+/// [`bakasync_auth::local::hash_password`]; `Err` only when hashing or the
 /// blocking task fails.
 pub async fn hash_account_password_async(password: &str) -> Result<String, AccountArgonError> {
     let owned = password.to_owned();
     blocking(move || {
-        crate::auth::hash_password(&owned)
+        bakasync_auth::local::hash_password(&owned)
             .map_err(|error| AccountArgonError::Hash(format!("hashing failed: {error}")))
     })
     .await
@@ -151,14 +151,14 @@ pub async fn hash_account_password_async(password: &str) -> Result<String, Accou
 
 /// Verify an account password off-thread. `Ok(false)` for a wrong password
 /// and for a malformed hash, exactly like
-/// [`crate::auth::verify_password`]; `Err` only when the blocking
+/// [`bakasync_auth::local::verify_password`]; `Err` only when the blocking
 /// task fails (fail closed, never `Ok(true)`).
 pub async fn verify_account_password_async(
     password: &str,
     hash: &str,
 ) -> Result<bool, AccountArgonError> {
     let (password, hash) = (password.to_owned(), hash.to_owned());
-    blocking(move || crate::auth::verify_password(&password, &hash))
+    blocking(move || bakasync_auth::local::verify_password(&password, &hash))
         .await
         .map_err(|error| account_join_error(&error))
 }
@@ -274,13 +274,14 @@ mod tests {
 
     #[tokio::test]
     async fn account_wrappers_match_sync_hash_and_verify() {
-        let sync_hash = crate::auth::hash_password("correct horse battery staple").unwrap();
+        let sync_hash =
+            bakasync_auth::local::hash_password("correct horse battery staple").unwrap();
         let async_hash = hash_account_password_async("correct horse battery staple")
             .await
             .expect("hash");
         assert!(async_hash.starts_with("$argon2id$"));
         for hash in [&sync_hash, &async_hash] {
-            assert!(crate::auth::verify_password(
+            assert!(bakasync_auth::local::verify_password(
                 "correct horse battery staple",
                 hash
             ));
