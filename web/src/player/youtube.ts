@@ -1,4 +1,4 @@
-// YouTube IFrame helpers (SYNC-115): pure URL detection/id parsing and
+// YouTube IFrame helpers: pure URL detection/id parsing and
 // YouTube player-state → sync-event mapping. No DOM here; the component
 // owns the YT.Player instance. Numeric states match the IFrame Player API
 // reference (getPlayerState): -1 unstarted, 0 ended, 1 playing, 2 paused,

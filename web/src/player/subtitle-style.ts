@@ -1,4 +1,4 @@
-// Subtitle overlay style settings (SYNC-182): persisted user preferences for
+// Subtitle overlay style settings: persisted user preferences for
 // the Vue-rendered cue overlay (SkinSubtitles.vue). The native <track>
 // drawing is hidden globally (see style.css); this module owns the look of
 // the replacement box.

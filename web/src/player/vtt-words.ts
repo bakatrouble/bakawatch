@@ -1,4 +1,4 @@
-// WebVTT cue payloads as karaoke words (SYNC-181 follow-up). A payload is split at its timing tags
+// WebVTT cue payloads as karaoke words. A payload is split at its timing tags
 // (<hh:mm:ss.mmm> or <mm:ss.mmm>); every other tag (<c.class>, </c>, <v>, <i>) is dropped. Each
 // piece of text carries the time it starts at, and a word is "future" while that time is ahead of
 // the playhead. Pure: no DOM, so it runs under the node test environment.

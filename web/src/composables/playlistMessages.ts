@@ -1,8 +1,8 @@
-// Playlist message parsing (PLAN §2.3, §2.9): pure readers for the
+// Playlist message parsing: pure readers for the
 // playlist:* preview/import round-trips, snapshot rows, and room:error
 // text. Extracted from usePlaylist so the composable only owns the socket
 // subscription plus the preview/import round-trip state; every helper here
-// is re-exported through usePlaylist so existing imports keep working.
+// is re-exported through usePlaylist.
 import type { WireMessage } from '../realtime/ws';
 
 export interface PlaylistPreviewEntry {
@@ -44,7 +44,7 @@ export interface PlaylistSnapshotItem {
     isLive: boolean;
     sourceUrl: string;
     playableUrl: string;
-    // Server-grabbed frame for non-YouTube videos (SYNC-147); absent until
+    // Server-grabbed frame for non-YouTube videos; absent until
     // the generation finishes.
     thumbnailUrl: string | null;
     // Channel/uploader display name stamped by the resolver; null when the
@@ -102,7 +102,7 @@ function parsePreviewEntry(raw: unknown, fallbackIndex: number): PlaylistPreview
     };
 }
 
-// playlist:preview:result {previewId, entries[], truncated} (PLAN §2.9).
+// playlist:preview:result {previewId, entries[], truncated}.
 // The server sends no totalCount; the mock shape may carry one.
 export function parsePlaylistPreview(message: WireMessage): PlaylistPreviewState | null {
     const frame = unwrapPayload(message);
@@ -139,7 +139,7 @@ function parseIssue(raw: unknown): PlaylistImportIssue | null {
     return entryId && reason ? { entryId, reason } : null;
 }
 
-// playlist:import:result {outcome: {added[], skipped[], failed[]}} (PLAN §2.9).
+// playlist:import:result {outcome: {added[], skipped[], failed[]}}.
 // The server nests the per-entry outcome under `outcome`; accept the old
 // flat shape too so mixed deploys still parse.
 export function parsePlaylistImportResult(message: WireMessage): PlaylistImportResult | null {
@@ -185,7 +185,7 @@ export function parsePlaylistImportResult(message: WireMessage): PlaylistImportR
 }
 
 // One snapshot playlist row, tolerant of missing extras. The name may be
-// empty while metadata is fetching (SYNC-148); the row label falls back to
+// empty while metadata is fetching; the row label falls back to
 // the URL, so the id alone is required here.
 export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
     const record = asRecord(raw);
@@ -211,7 +211,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
     };
 }
 
-// room:error carries {code, reason?} inside payload (PLAN §2.3).
+// room:error carries {code, reason?} inside payload.
 export function parseRoomErrorText(message: WireMessage): string | null {
     const frame = unwrapPayload(message);
     if (frame.type !== 'room:error') {
@@ -272,7 +272,7 @@ export function snapshotDisplayNames(frame: WireMessage): Map<string, string> {
     return names;
 }
 
-// One playlist row's display state (SYNC-148): the label falls back to the
+// One playlist row's display state: the label falls back to the
 // URL while metadata is fetching, the status text is loading while
 // resolving and the ingest error when failed, and thumbnail/duration stay
 // hidden until the item is ready. Pure: the panel renders from this.

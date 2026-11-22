@@ -42,7 +42,7 @@ describe('qualityLabelFor', () => {
         expect(qualityLabelFor('hd720')).toBe('720p');
     });
 
-    it('maps legacy ids to p labels', () => {
+    it('maps itag ids to p labels', () => {
         expect(qualityLabelFor('large')).toBe('480p');
         expect(qualityLabelFor('medium')).toBe('360p');
         expect(qualityLabelFor('small')).toBe('240p');

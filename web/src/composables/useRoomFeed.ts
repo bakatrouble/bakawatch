@@ -1,4 +1,4 @@
-// Room live feed (PLAN §2.1, §2.3): thin facade over ClientRoomState.
+// Room live feed: thin facade over ClientRoomState.
 // Owns no state itself; it binds the page's player/self/fallback getters
 // to the room store and keeps the original return shape so Room.vue and
 // RoomPresence.vue stay unchanged. State, getters and handlers live in

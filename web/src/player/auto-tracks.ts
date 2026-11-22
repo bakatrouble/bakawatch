@@ -1,4 +1,4 @@
-// Auto-generated track split (SYNC-179): which audio/caption tracks the
+// Auto-generated track split: which audio/caption tracks the
 // skin hides behind the "Auto-generated" nested row. Captions split on the
 // store track kind (`captions` = automatic, `subtitles` = manual); audio
 // splits on the snapshot `autoDubbed` flag, matched by label below.

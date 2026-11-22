@@ -1,5 +1,5 @@
 // <youtube-media>: store-facing media facade over the YouTube IFrame
-// player (SYNC-170 follow-up). YoutubeIframePlayer owns the YT.Player and
+// player. YoutubeIframePlayer owns the YT.Player and
 // all room sync; this element mirrors provider state into the media surface
 // the video-player store reads (currentTime, duration, paused, volume,
 // muted, playbackRate, readyState, error, videoRenditions, textTracks) and

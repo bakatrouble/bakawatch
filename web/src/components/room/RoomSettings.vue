@@ -1,6 +1,6 @@
-// Owner room security settings (PLAN §2.4): join password set/clear, a // default join role select,
-and the read-only admission fields. Rendered // only for the owner (the room page gates it with
-v-if); all sends go // through the useRoomSecurity controller prop, like PlaylistPanel does.
+// Owner room security settings: join password set/clear, a // default join role select, and the
+read-only admission fields. Rendered // only for the owner (the room page gates it with v-if); all
+sends go // through the useRoomSecurity controller prop, like PlaylistPanel does.
 <script setup lang="ts">
     import UBadge from '@nuxt/ui/components/Badge.vue';
     import UButton from '@nuxt/ui/components/Button.vue';
@@ -30,9 +30,9 @@ v-if); all sends go // through the useRoomSecurity controller prop, like Playlis
     const youtubeDraft = ref<'on' | 'off' | 'default'>(
         toYoutubeDraft(props.controller.youtubeIframeOverride.value),
     );
-    // SYNC-150: pre-filled with the current name; blank clears to the slug.
+    // Pre-filled with the current name; blank clears to the slug.
     const nameDraft = ref(props.controller.displayName.value ?? '');
-    // SYNC-161: pre-filled with the current slug; saving moves the room and
+    // Pre-filled with the current slug; saving moves the room and
     // makes it permanent. Only the signed-in owner sees this field.
     const slugDraft = ref(props.controller.slug.value ?? '');
 

@@ -1,4 +1,4 @@
-// Shared player-skin helpers (SYNC-170): store lookup, time formatting and
+// Shared player-skin helpers: store lookup, time formatting and
 // the action wrappers the Vue controls call. Each control subscribes to the
 // video-player store itself.
 import {

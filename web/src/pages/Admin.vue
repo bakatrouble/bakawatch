@@ -1,5 +1,5 @@
-// Admin page (PLAN §2.1, §2.10): users table + all-rooms list. // Site admins only (router guard +
-/api/me siteRole): anyone else sees // the not-allowed message instead of the tables.
+// Admin page: users table + all-rooms list. // Site admins only (router guard + /api/me siteRole):
+anyone else sees // the not-allowed message instead of the tables.
 <script setup lang="ts">
     import { onMounted, ref } from 'vue';
     import AdminRooms from '../components/admin/AdminRooms.vue';

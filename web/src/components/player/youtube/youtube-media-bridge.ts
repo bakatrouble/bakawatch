@@ -1,5 +1,5 @@
-// Store→provider bridge for the youtube-media adapter (SYNC-170
-// follow-up): the controller the YoutubeMediaElement calls for
+// Store→provider bridge for the youtube-media adapter: the controller
+// the YoutubeMediaElement calls for
 // play/pause/seek/volume/mute/rate/quality/caption/cue, plus the
 // provider→adapter push (syncMedia) and the room-rate pin. The room sync
 // itself (local-* emits, suppressUntil, applyActions) stays in

@@ -1,4 +1,4 @@
-// Presence heartbeat sender (SYNC-94): participant:update {paused?, loading?,
+// Presence heartbeat sender: participant:update {paused?, loading?,
 // error?, currentTimeMs?} over the page RoomSocket. A single 500 ms poll
 // applies the presence cadence: a heartbeat at least every 2000 ms, an
 // immediate send when paused/loading/error flips, and an immediate send when

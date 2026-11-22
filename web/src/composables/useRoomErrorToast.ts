@@ -1,4 +1,4 @@
-// Room-error toast (PLAN §2.3): a small bottom-centre toast for every
+// Room-error toast: a small bottom-centre toast for every
 // room:error on the room socket, alongside the page's inline error line
 // (which stays untouched). Mounted by the room page; the toaster position
 // lives on `u-app` in web/src/App.vue.

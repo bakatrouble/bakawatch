@@ -1,4 +1,4 @@
-// YouTube IFrame API surface (SYNC-115): minimal typings for the parts of
+// YouTube IFrame API surface: minimal typings for the parts of
 // the official API this app uses (YT.Player constructor with
 // videoId/playerVars/events; playVideo, pauseVideo, seekTo, getCurrentTime
 // and friends from the IFrame Player API reference), the once-per-page
@@ -98,7 +98,7 @@ export function readPlayerState(player: YTPlayer | null): number {
     }
 }
 
-// Finite positive duration in seconds, or null when unknown (SYNC-143:
+// Finite positive duration in seconds, or null when unknown:
 // the sync decision clamps to it and stops replaying ended clips).
 export function readDuration(player: YTPlayer | null): number | null {
     try {

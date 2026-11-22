@@ -1,5 +1,5 @@
 /**
- * Browser telemetry (SYNC-101): OpenTelemetry traces and logs shipped to
+ * Browser telemetry: OpenTelemetry traces and logs shipped to
  * SigNoz through the backend's same-origin OTLP proxy.
  *
  * - Traces: WebTracerProvider + BatchSpanProcessor + OTLP/HTTP exporter at
@@ -198,7 +198,7 @@ function severityForLevel(level: TelemetryLevel): {
 }
 
 /**
- * Emit a SYNC-104 event log through the OTLP log pipeline. Every attribute
+ * Emit an event log through the OTLP log pipeline. Every attribute
  * and the body go through the redaction helpers; the event name stays a
  * static kebab-case constant from the caller. Debug events are dropped
  * unless VITE_OTEL_LEVEL=debug. Never throws; a no-op when telemetry is

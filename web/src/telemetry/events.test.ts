@@ -23,7 +23,7 @@ beforeEach(() => {
     emit.mockClear();
 });
 
-describe('room slug telemetry (SYNC-149)', () => {
+describe('room slug telemetry', () => {
     it('route navigation carries room.id equal to the slug and no room.id-hash', () => {
         logRouteNavigation('room', 12, 'breathlessly-affable-adjutant');
         const attrs = lastAttributes();

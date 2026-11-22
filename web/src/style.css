@@ -50,7 +50,7 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Player skin tokens (SYNC-177): every custom skin colour lives here and is
+/* Player skin tokens: every custom skin colour lives here and is
    used through named classes (bg-skin-surface, border-skin-edge, ...). */
 @theme {
     --color-skin-surface: #ffffff1a;
@@ -165,7 +165,7 @@
     }
 }
 
-/* SYNC-181: the native cue drawing is hidden; the Vue overlay
+/* The native cue drawing is hidden; the Vue overlay
    (SkinSubtitles.vue) renders active cues instead. Every property that hides
    text is set, since browsers differ in which ::cue properties they apply
    (MDN permitted list). activeCues keep firing. Safari draws cues in its

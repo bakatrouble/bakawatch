@@ -1,4 +1,4 @@
-// My rooms card helpers (SYNC-167): split rows into the Permanent and
+// My rooms card helpers: split rows into the Permanent and
 // Temporary sections (order preserved) and read the 'Currently playing'
 // label from the row's current item.
 import type { MyRoomRow } from '../api/http/rooms';

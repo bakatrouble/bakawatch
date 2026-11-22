@@ -39,7 +39,7 @@ function asParticipantString(value: unknown): string | null {
     return typeof value === 'string' && value !== '' ? value : null;
 }
 
-// Participants arrive as an id-keyed map or an array (PLAN §2.3); keep
+// Participants arrive as an id-keyed map or an array; keep
 // both the display names and the per-user name/role info.
 export function readParticipants(frame: WireMessage): ParticipantInfo {
     const info: ParticipantInfo = new Map();
@@ -72,7 +72,7 @@ export function readParticipants(frame: WireMessage): ParticipantInfo {
     return info;
 }
 
-// presence:batch entries nest the heartbeat under `presence` (SYNC-194);
+// presence:batch entries nest the heartbeat under `presence`;
 // the local contract predates it, so read it defensively with a flat
 // fallback for mixed deploys.
 type BatchEntry = PresenceEntry & {

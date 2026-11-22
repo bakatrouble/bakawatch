@@ -302,7 +302,7 @@ where
 }
 
 /// Log out.
-/// Destroys the session (record removed from Valkey, cookie cleared).
+/// Destroys the session.
 /// Always `200` while local auth is on.
 /// @route POST /api/auth/logout
 /// @tag Auth

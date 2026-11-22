@@ -1,4 +1,4 @@
-// Pure parsing for the room action log (PLAN §2.3): one snapshot actionLog row
+// Pure parsing for the room action log: one snapshot actionLog row
 // into an entry, plus the time label. Kept free of Vue and stores so the room
 // store can parse every room:snapshot without an import cycle.
 import type { WireMessage } from '../realtime/ws';

@@ -1,4 +1,4 @@
-// Per-viewer stream/caption choices (SYNC-96). Parses the snapshot item
+// Per-viewer stream/caption choices. Parses the snapshot item
 // extras (`mediaStreams`/`textTracks`) for the whole playlist plus the
 // viewer's own stored preferences (`participants[self].preferences`), sends
 // viewer:media:preferences {itemId, streamId?, textTrackId?} on change

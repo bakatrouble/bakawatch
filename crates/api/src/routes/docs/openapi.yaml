@@ -420,7 +420,7 @@ paths:
     post:
       summary: Log out.
       description: |-
-        Destroys the session (record removed from Valkey, cookie cleared).
+        Destroys the session.
         Always `200` while local auth is on.
       operationId: logout
       tags:

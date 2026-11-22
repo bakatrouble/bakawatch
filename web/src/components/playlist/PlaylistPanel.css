@@ -1,4 +1,4 @@
-/* Named classes for PlaylistPanel.vue (SYNC-178). This file lives next
+/* Named classes for PlaylistPanel.vue. This file lives next
    to the component because the extracted classes would push the component
    past the 400-line cap; it is imported by the component's <script setup>.
    Plain classes (not @utility): @utility definitions outside the Tailwind

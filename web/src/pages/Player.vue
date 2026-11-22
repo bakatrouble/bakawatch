@@ -36,7 +36,7 @@
 
     const error = ref('');
     const connected = ref(false);
-    // Join-password gate (PLAN §2.4, G10): set when room:join is rejected
+    // Join-password gate (G10): set when room:join is rejected
     // with password_required / invalid_password; submit resends room:join
     // with joinPassword through socket.retryJoin (same identity).
     const needsPassword = ref(false);

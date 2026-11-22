@@ -1,4 +1,4 @@
-// Local-file share provider (PLAN §2.3, §2.6, task G08/S06): the provider
+// Local-file share provider (task G08/S06): the provider
 // browser holds the File in memory (no upload), probes duration with a
 // hidden video element, queues it through the REST add:local route, answers the server's
 // local-media:read range requests with local-media:chunk (binary G03 frame
@@ -78,13 +78,13 @@ export function useLocalShare(socket: RoomSocket, getRoomId: () => string) {
     const sharing = ref(false);
     const shareError = ref('');
     const lastSharedId = ref<string | null>(null);
-    // Reload-restore flow (PLAN §2.6): persisted FSA handles from IndexedDB
+    // Reload-restore flow: persisted FSA handles from IndexedDB
     // need a fresh user gesture (requestPermission) before this tab can
     // answer range reads again.
     const restoreCandidates = ref<RestoreCandidate[]>([]);
     const restoreNotice = ref('');
     const regranting = ref(false);
-    // ABR multi-file publish (PLAN §2.6, ≤8 variants), composed here so the
+    // ABR multi-file publish (≤8 variants), composed here so the
     // share button needs only one controller.
     const abr = useLocalAbr(socket, getRoomId);
 

@@ -1,5 +1,5 @@
-// Password add/change form (PLAN §2.10): current password shown only when a // password is already
-set; minimum length from a shared constant.
+// Password add/change form: current password shown only when a // password is already set; minimum
+length from a shared constant.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UInput from '@nuxt/ui/components/Input.vue';

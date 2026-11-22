@@ -1,4 +1,4 @@
-// Custom video skin root (SYNC-170): Vue + Tailwind replacement for the // packaged video skin. The
+// Custom video skin root: Vue + Tailwind replacement for the // packaged video skin. The
 video-player element owns the store; this div is // the layout container (media-root container
 queries are driven by a // ResizeObserver into breakpoint flags). The default slot carries the media
 // element from VideoJsPlayer.

@@ -1,4 +1,4 @@
-// Local-source 403 recovery (SYNC-120): a range request that answers 403
+// Local-source 403 recovery: a range request that answers 403
 // means the viewer capability expired or was rotated. Probe the resolved
 // local source where it is set; on a 403 send viewer:remint once per source
 // load, then let the rotated session:capabilities rebuild the URL for the

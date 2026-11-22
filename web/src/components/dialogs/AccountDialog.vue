@@ -1,7 +1,6 @@
-// Account dialog (PLAN §2.1, §2.10): read-only username, editable // display name (POST
-/api/account/display-name), OIDC link/unlink, add or // change password, delete account (DELETE
-/api/account), logout. Mounted // once in App.vue; opened from the header Profile item or /account
-route.
+// Account dialog: read-only username, editable // display name (POST /api/account/display-name),
+OIDC link/unlink, add or // change password, delete account (DELETE /api/account), logout. Mounted
+// once in App.vue; opened from the header Profile item or /account route.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UInput from '@nuxt/ui/components/Input.vue';
@@ -59,7 +58,7 @@ route.
     // The password form shows when the account has a local password
     // (change) or when adding one is allowed: /api/me reports 'local' in
     // loginMethods exactly when a password is set, so any logged-in user
-    // without it is an OIDC-only account that may add one (§2.10).
+    // without it is an OIDC-only account that may add one.
     const showPasswordForm = computed(
         () => session.value.hasPassword || !session.value.loginMethods.includes('local'),
     );

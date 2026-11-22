@@ -1,8 +1,7 @@
-// Searchable audio/caption track list (SYNC-154/156) as pure Vue radio // items. Lists the player
-store's tracks in server order, filters by label // and language code, keeps arrow-key navigation
-and shows empty states. // Automatic tracks (SYNC-179: caption kind 'captions', auto-dubbed audio //
-labels) hide behind an "Auto-generated" nested row; search resets on // view switches so each view
-filters its own list.
+// Searchable audio/caption track list as pure Vue radio // items. Lists the player store's tracks
+in server order, filters by label // and language code, keeps arrow-key navigation and shows empty
+states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // labels) hide behind an
+"Auto-generated" nested row; search resets on // view switches so each view filters its own list.
 <script setup lang="ts">
     import { selectAudioTrack, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';

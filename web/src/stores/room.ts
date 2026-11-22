@@ -1,4 +1,4 @@
-// ClientRoomState (PLAN §7 M2): the room page's client state as a Pinia
+// ClientRoomState: the room page's client state as a Pinia
 // store. Snapshot/control/presence handlers live here as actions; the
 // player-sync math stays in src/player/ and is only called from here.
 // Presence parsing helpers live in ./room-presence.
@@ -41,7 +41,7 @@ import {
 
 export type { PresenceUser } from './room-presence';
 
-// Viewer capability for local-file playback (PLAN §2.2): the range route
+// Viewer capability for local-file playback: the range route
 // needs ?vt=<viewerToken>&uid=<userId>, both from session:capabilities
 // (minted on join, rotated by viewer:remint). Stored raw, never guessed.
 export interface ViewerCapability {
@@ -69,7 +69,7 @@ export function buildLocalSource(path: string, capability: ViewerCapability | nu
     return `${path}${sep}vt=${encodeURIComponent(capability.token)}&uid=${encodeURIComponent(capability.uid)}`;
 }
 
-// Another viewer's live scrub (SYNC-95): shown as "<name> is seeking to
+// Another viewer's live scrub: shown as "<name> is seeking to
 // m:ss" until cleared or 5 s after the last update.
 export interface ActiveSeekPreview {
     userId: string;
@@ -128,7 +128,7 @@ export const useRoomStore = defineStore('room', () => {
         () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
     );
 
-    // Queue advance (SYNC-144/146): the current item's id when end-of-media
+    // Queue advance: the current item's id when end-of-media
     // should advance the queue (a next item exists), else null. The room page
     // passes it to the player as `advance-on-ended`.
     const advanceOnEndedId = computed<string | null>(() => {
@@ -172,11 +172,11 @@ export const useRoomStore = defineStore('room', () => {
 
     const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
     const roomRate = computed(() => playback.value?.playbackRate ?? 1);
-    // SYNC-115: effective IFrame flag (room override over the server
+    // Effective IFrame flag (room override over the server
     // default) and the raw per-room override from the latest snapshot.
     const youtubeIframe = ref(false);
     const youtubeIframeOverride = ref<boolean | null>(null);
-    // SYNC-150: optional room display name from the latest snapshot (null
+    // Optional room display name from the latest snapshot (null
     // means the slug shows). Never logged; the slug stays the telemetry key.
     const displayName = ref<string | null>(null);
 
@@ -258,7 +258,7 @@ export const useRoomStore = defineStore('room', () => {
     }
 
     // room:snapshot carries its fields inside `payload` on the wire
-    // (PLAN §2.3); accept top-level fields too for forward compatibility.
+    // Accept top-level fields too for forward compatibility.
     // Returns the snapshot room id so the page can adopt a
     // server-generated slug after a random create. The first snapshot per
     // room logs the accepted join plus counts; every snapshot logs counts.
@@ -278,7 +278,7 @@ export const useRoomStore = defineStore('room', () => {
         ) {
             youtubeIframeOverride.value = frame.youtubeIframeOverride;
         }
-        // SYNC-150: blank or missing display names fall back to the slug.
+        // Blank or missing display names fall back to the slug.
         displayName.value =
             typeof frame.displayName === 'string' && frame.displayName.trim() !== ''
                 ? frame.displayName

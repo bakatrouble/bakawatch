@@ -1,6 +1,6 @@
-// Room action-log section (PLAN §2.4): owns the useActionLog controller // for the room socket and
-renders the read-only LogPanel inside a // collapsible section, so Room.vue stays under the 400-line
-cap. When // embedded as the side-panel Logs tab the page passes default-open.
+// Room action-log section: owns the useActionLog controller // for the room socket and renders the
+read-only LogPanel inside a // collapsible section, so Room.vue stays under the 400-line cap. When
+// embedded as the side-panel Logs tab the page passes default-open.
 <script setup lang="ts">
     import { ref } from 'vue';
     import { useActionLog } from '../../composables/useActionLog';

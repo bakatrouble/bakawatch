@@ -1,8 +1,8 @@
-// ABR publish from the provider browser (PLAN §2.6, task S06): the owner
+// ABR publish from the provider browser (task S06): the owner
 // picks up to 8 files of different heights in one dialog (first file is
 // the parent). Each file is shared like a single file (playlist:add:local
 // + local-media:ready), then local-media:abr:publish ties the renditions
-// to the parent (PLAN §2.3: {parentLocalMediaId, durationSec,
+// to the parent ({parentLocalMediaId, durationSec,
 // variants[1..8] {localMediaId, height, bandwidth, label, mimeType,
 // sizeBytes, name}}). Heights come from the metadata probe, bandwidth
 // from size and the parent duration, labels from height (720p). Transcode

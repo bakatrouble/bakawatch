@@ -38,7 +38,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     const accountDialog = useAccountDialogStore();
     const myRooms = useMyRoomsStore();
     const roomStore = useRoomStore();
-    // SYNC-150: the display name when set, otherwise the slug.
+    // The display name when set, otherwise the slug.
     const title = computed(() => roomTitle(props.slug, roomStore.displayName));
     // Current media author for the header suffix; null hides the suffix.
     const authorName = computed(() => headerAuthor(props.mediaAuthor));

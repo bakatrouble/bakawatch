@@ -1,5 +1,5 @@
-// YouTube IFrame player (SYNC-115): official IFrame Player API instead of the proxy/HLS path. // //
-The provider surface is exposed to the shared skin (skin/VideoSkin.vue) through a youtube-media //
+// YouTube IFrame player: official IFrame Player API instead of the proxy/HLS path. // // The
+provider surface is exposed to the shared skin (skin/VideoSkin.vue) through a youtube-media //
 adapter: the video-player store reads currentTime/duration/paused/volume/muted/playbackRate/ //
 readyState/quality/captions off the adapter and drives it back through the controller below, so //
 the YouTube path renders the same skin as the HTML video path. Room sync (local-* emits, //
@@ -32,11 +32,11 @@ bar moved into the skin.
         videoId: string;
         playbackRate: number;
         remoteSeeker?: string | null;
-        // Queue advance (SYNC-144/146): the current item's id when a next item
+        // Queue advance: the current item's id when a next item
         // exists, else null. Ended media emits `local-ended` with this id
         // instead of the seek+pause stop.
         advanceOnEnded?: string | null;
-        // Room slug attached to player.transition telemetry (SYNC-149).
+        // Room slug attached to player.transition telemetry.
         roomId?: string | null;
     }>();
 
@@ -73,7 +73,7 @@ bar moved into the skin.
     let lastProgressAt = 0;
     const SEEK_PROGRESS_THROTTLE_MS = 250;
 
-    // Every player transition carries the parent player's room slug (SYNC-149).
+    // Every player transition carries the parent player's room slug.
     function logTransition(
         transition: PlayerTransition,
         timeSec: number,

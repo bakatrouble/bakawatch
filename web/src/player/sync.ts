@@ -39,7 +39,7 @@ export interface LocalPlayback {
     durationSec: number | null;
 }
 
-// Local presence heartbeat snapshot (SYNC-94): what the player reports via
+// Local presence heartbeat snapshot: what the player reports via
 // participant:update. `error` is null while the player is healthy.
 export interface PresenceSnapshot {
     paused: boolean;
@@ -92,7 +92,7 @@ export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
     };
 }
 
-// session:capabilities decides who may mutate (PLAN §2.4): owner and
+// session:capabilities decides who may mutate: owner and
 // moderator may, guests may not. Unknown shapes fail closed to null.
 export function toRoomRole(message: WireMessage): RoomRole | null {
     const role = asString(message.role) ?? asString(message.roomRole);

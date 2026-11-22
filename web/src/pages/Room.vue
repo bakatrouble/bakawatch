@@ -1,4 +1,4 @@
-// Room page (PLAN §2.1/§2.10): WS player, playlist/logs panel, users strip, owner/admin delete.
+// Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
@@ -59,7 +59,7 @@
             }
             return { userId: identity.uid, userSecret: identity.secret };
         },
-        // SYNC-161: the rename answer carries the new room id; move the URL
+        // The rename answer carries the new room id; move the URL
         // with it the way the snapshot fan-out did for the WS path.
         onRoomRenamed: (nextId) => {
             room.value =
@@ -92,7 +92,7 @@
     const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
     // Playback changes (play, pause, seek, speed) are server-gated to the same roles.
     providePlaybackRights(canMutate);
-    // Owners, moderators (SYNC-150 display name), and admins (YouTube) may open settings.
+    // Owners, moderators (display name), and admins (YouTube) may open settings.
     const canSettings = computed(
         () => room.value !== null && (canMutate.value || session.value.role === 'admin'),
     );
@@ -188,7 +188,7 @@
         canSend: () => canMutate.value,
     });
     const playerSrc = computed(() => preferredSrc.value ?? currentSrc.value);
-    // SYNC-120: a 403 on the local source remints the viewer capability once
+    // A 403 on the local source remints the viewer capability once
     // per source load; the rotated token rebuilds the URL for the retry.
     useLocalSourceRetry(
         socket,
@@ -205,7 +205,7 @@
             creationPending.value = false;
             void router.replace({ name: 'room', params: { id: createdId } });
         } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
-            // SYNC-161: the room moved (slug upgrade). Adopt the new slug so
+            // The room moved (slug upgrade). Adopt the new slug so
             // later sends address the room, and move the URL with it.
             room.value = { ...room.value, id: createdId, slug: createdId };
             void router.replace({ name: 'room', params: { id: createdId } });

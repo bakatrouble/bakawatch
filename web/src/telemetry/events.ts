@@ -1,4 +1,4 @@
-// SYNC-104 verbose frontend telemetry: one small helper per key point so
+// Verbose frontend telemetry: one small helper per key point so
 // pages, stores and composables log without touching frame handling. Every
 // attribute goes through the redaction helpers via emitTelemetryEvent; room
 // ids are sent raw as `room.id` (the slug is also the room's join link),
@@ -19,7 +19,7 @@ export function hashId(value: string): string {
     return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Raw room slug attribute (SYNC-149): omitted when the room is unknown. */
+/** Raw room slug attribute: omitted when the room is unknown. */
 function roomAttr(roomId?: string): Record<string, string> {
     return roomId !== undefined && roomId !== '' ? { 'room.id': roomId } : {};
 }

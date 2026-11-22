@@ -1,9 +1,9 @@
-// Inline playlist-import section (PLAN §2.9): rendered under the panel's // Add Media form once it
-routes a playlist link to playlist:preview. One // checkbox per entry, checked by default when the
-entry is available; // duplicates and unavailable entries are disabled with their reason. Import //
-sends playlist:import with the preview id and the selected entry ids; // Cancel (or a finished
-import's dismiss) clears the section via // controller.clearPreview. Results arrive on the
-controller via the W03 // client subscription.
+// Inline playlist-import section: rendered under the panel's // Add Media form once it routes a
+playlist link to playlist:preview. One // checkbox per entry, checked by default when the entry is
+available; // duplicates and unavailable entries are disabled with their reason. Import // sends
+playlist:import with the preview id and the selected entry ids; // Cancel (or a finished import's
+dismiss) clears the section via // controller.clearPreview. Results arrive on the controller via the
+W03 // client subscription.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import { computed, ref, watch } from 'vue';
@@ -25,7 +25,7 @@ controller via the W03 // client subscription.
 
     const entries = computed(() => preview.value?.entries ?? []);
 
-    // A fresh preview checks every entry that can be imported (PLAN §2.9).
+    // A fresh preview checks every entry that can be imported.
     watch(
         () => preview.value?.previewId,
         () => {

@@ -1,6 +1,5 @@
-// Admin all-rooms list with slug-confirmed delete (PLAN §2.10). Both the // table (GET
-/api/admin/rooms, paged until total) and the delete action // (DELETE /api/rooms/ { id}) hit the
-real backend.
+// Admin all-rooms list with slug-confirmed delete. Both the // table (GET /api/admin/rooms, paged
+until total) and the delete action // (DELETE /api/rooms/ { id}) hit the real backend.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import { computed, ref } from 'vue';
@@ -26,7 +25,7 @@ real backend.
     const busy = ref(false);
     const deleteError = ref('');
 
-    // DELETE /api/rooms/{id} responses (PLAN §2.10): 204 clears the dialog
+    // DELETE /api/rooms/{id} responses: 204 clears the dialog
     // and the invalidated table refetches; 400/401/403/404 stay inline in
     // the dialog, which stays open.
     async function onConfirmDelete(typed: string): Promise<void> {

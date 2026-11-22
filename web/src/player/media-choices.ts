@@ -1,4 +1,4 @@
-// Snapshot media-choice parsing (SYNC-96): the per-item stream variants and
+// Snapshot media-choice parsing: the per-item stream variants and
 // caption tracks the resolver stores in the item extras, plus the viewer's
 // own stored preferences from the snapshot participants map. Pure helpers;
 // the preferences composable owns the socket traffic.

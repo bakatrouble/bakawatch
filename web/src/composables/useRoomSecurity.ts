@@ -1,4 +1,4 @@
-// Owner room security (PLAN §2.4): join password set/clear, default join
+// Owner room security: join password set/clear, default join
 // role, and the public roomSecurity state. The room page owns one instance
 // (subscriptions register on the W03 client there, like usePlaylist) and
 // passes it to RoomSettings. Settings go through
@@ -17,7 +17,7 @@ import { parseRoomErrorText, unwrapPayload } from './usePlaylist';
 
 export type DefaultJoinRole = 'guest' | 'moderator';
 
-// SYNC-115: per-room YouTube IFrame override. Null means "server default".
+// Per-room YouTube IFrame override. Null means "server default".
 export type YoutubeIframeOverride = boolean | null;
 
 export interface RoomSecurity {
@@ -41,7 +41,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 // Public roomSecurity from a room:snapshot or room:admission:changed frame
-// (PLAN §2.3, §2.4): either a nested `roomSecurity` object, the admission
+// Either a nested `roomSecurity` object, the admission
 // `security` object, or the same fields flat. Partial so snapshots and
 // admission frames merge; unknown shapes yield no update, never a reset.
 export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
@@ -77,13 +77,13 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
     const security = ref<RoomSecurity>({ ...defaultRoomSecurity });
     const settingsError = ref('');
     const settingsPending = ref(false);
-    // SYNC-115: effective IFrame value + raw override from room:snapshot.
+    // Effective IFrame value + raw override from room:snapshot.
     const youtubeIframe = ref(false);
     const youtubeIframeOverride = ref<YoutubeIframeOverride>(null);
-    // SYNC-150: room display name from room:snapshot (null when unset). The
+    // Room display name from room:snapshot (null when unset). The
     // slug stays the room id; the name never leaves this tab.
     const displayName = ref<string | null>(null);
-    // SYNC-161: current room slug from room:snapshot (the rename target moves
+    // Current room slug from room:snapshot (the rename target moves
     // here, so the page can navigate after an upgrade).
     const slug = ref<string | null>(null);
 
@@ -97,13 +97,13 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         if (Object.keys(partial).length > 0) {
             security.value = { ...security.value, ...partial };
         }
-        // SYNC-161: track the room slug so the settings form pre-fills it and
+        // Track the room slug so the settings form pre-fills it and
         // the page can navigate after an upgrade.
         const frame = unwrapPayload(message);
         if (typeof frame.roomId === 'string' && frame.roomId !== '') {
             slug.value = frame.roomId;
         }
-        // SYNC-115: snapshot-only fields (admission frames carry no change).
+        // Snapshot-only fields (admission frames carry no change).
         if (typeof frame.youtubeIframe === 'boolean') {
             youtubeIframe.value = frame.youtubeIframe;
         }
@@ -113,7 +113,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         ) {
             youtubeIframeOverride.value = frame.youtubeIframeOverride;
         }
-        // SYNC-150: displayName rides room:snapshot (null when unset). A blank
+        // displayName rides room:snapshot (null when unset). A blank
         // name falls back to the slug, same as the header helper.
         if (typeof frame.displayName === 'string') {
             displayName.value = frame.displayName.trim() === '' ? null : frame.displayName;
@@ -122,7 +122,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         }
     }
 
-    // room:admission:changed (PLAN §2.3): the owner op landed, so resolve the
+    // room:admission:changed: the owner op landed, so resolve the
     // pending send and clear any rejection shown inline.
     function onAdmissionChanged(message: WireMessage): void {
         mergeSecurity(message);
@@ -163,7 +163,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         } as unknown as WireMessage);
     }
 
-    // PATCH /api/rooms/{id}/settings (PLAN §2.4): absent fields stay, null
+    // PATCH /api/rooms/{id}/settings: absent fields stay, null
     // clears the tri-state ones. Returns false without sending when the
     // call is offline-busy; rejections land in settingsError.
     async function sendPatch(fields: {
@@ -203,7 +203,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return true;
     }
 
-    // joinPassword set (PLAN §2.3): null clears, a string sets.
+    // joinPassword set: null clears, a string sets.
     async function setPassword(password: string): Promise<boolean> {
         if (password === '') {
             return false;
@@ -216,7 +216,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ joinPassword: null });
     }
 
-    // defaultRole set (PLAN §2.3): guest or moderator only.
+    // defaultRole set: guest or moderator only.
     async function setDefaultRole(role: DefaultJoinRole): Promise<boolean> {
         if (role === security.value.defaultJoinRole) {
             return false;
@@ -224,7 +224,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ defaultRole: role });
     }
 
-    // youtubeIframe set (SYNC-115): true/false pins the room, null clears
+    // youtubeIframe set: true/false pins the room, null clears
     // back to the server default.
     async function setYoutubeIframe(enabled: YoutubeIframeOverride): Promise<boolean> {
         if (enabled === youtubeIframeOverride.value) {
@@ -233,7 +233,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ youtubeIframe: enabled });
     }
 
-    // displayName set (SYNC-150): owner or moderator. The trimmed value goes
+    // displayName set: owner or moderator. The trimmed value goes
     // on the wire; a blank name clears back to the slug.
     async function setDisplayName(name: string): Promise<boolean> {
         const trimmed = name.trim();
@@ -243,7 +243,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ displayName: trimmed === '' ? null : trimmed });
     }
 
-    // slug set (SYNC-161): signed-in owner only. Moves the room to the new
+    // slug set: signed-in owner only. Moves the room to the new
     // slug and makes it permanent; the page navigates to the new id.
     async function setSlug(next: string): Promise<boolean> {
         const trimmed = next.trim();

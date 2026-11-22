@@ -1,4 +1,4 @@
-// Identity handover for /player and /control (PLAN §2.1, §5): the
+// Identity handover for /player and /control: the
 // anonymous `userId` + `userSecret` pair travels in the URL hash
 // (`#uid=&secret=`), never in the query string, and is stripped from the
 // address bar with history.replaceState right after reading so a later

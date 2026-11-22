@@ -1,4 +1,4 @@
-// Playlist controller (PLAN §2.3, §2.9): the preview round-trip over the
+// Playlist controller: the preview round-trip over the
 // W03 RoomSocket plus the playlist mutations over REST. The room page owns
 // one instance and passes it to PlaylistPanel (which renders the inline
 // import section); both components stay presentational. Every inbound type
@@ -8,9 +8,8 @@
 // room's sockets after every mutation, and the room page's snapshot
 // subscription stays the source of truth.
 //
-// Pure message parsing lives in ./playlistMessages (re-exported below so
-// existing imports keep working); this module owns the socket subscription
-// and the preview/import state.
+// Pure message parsing lives in ./playlistMessages (re-exported below);
+// this module owns the socket subscription and the preview/import state.
 import { onUnmounted, ref } from 'vue';
 import {
     addPlaylistLocal,
@@ -112,7 +111,7 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
 
     onUnmounted(dispose);
 
-    // playlist:preview {url} (PLAN §2.9 step 2).
+    // playlist:preview {url}.
     function requestPreview(url: string): boolean {
         if (url.trim() === '') {
             return false;
@@ -204,12 +203,12 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         }
     }
 
-    // playlist:select {index} — removed (SYNC-144): the playlist is a
+    // playlist:select {index} — removed: the playlist is a
     // queue and row clicks must never switch the playing item (the server
     // rejects select with `selection_locked`).
 
     // playlist:advance {itemId, reason} — the only playing-item switch
-    // (SYNC-144/145/146). Skip from the panel, ended from end-of-media.
+    // Skip from the panel, ended from end-of-media.
     function advanceItem(itemId: string, reason: 'skip' | 'ended'): boolean {
         return itemId === '' || (reason !== 'skip' && reason !== 'ended')
             ? false

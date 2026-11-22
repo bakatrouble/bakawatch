@@ -1,4 +1,4 @@
-// Thin facade over the Pinia session store; callers keep using useSession().
+// Thin wrapper over the Pinia session store; callers use useSession().
 import { storeToRefs } from 'pinia';
 import { type Session, useSessionStore } from '../stores/session';
 

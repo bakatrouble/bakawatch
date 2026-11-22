@@ -1,6 +1,5 @@
 // Settings button + menu (quality, audio, speed, captions rows with hints, // sliding submenus with
-radio groups). Search + empty states for audio and // captions lists are kept from SYNC-154/156 via
-SkinTrackMenu.
+radio groups). Search + empty states for audio and // captions lists are kept via SkinTrackMenu.
 <script setup lang="ts">
     import {
         selectAudioTrack,

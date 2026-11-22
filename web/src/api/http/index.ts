@@ -1,4 +1,4 @@
-// Real HTTP client for the backend routes that exist (PLAN §2.2).
+// Real HTTP client for the backend routes that exist.
 // Split by area; this barrel re-exports every name the original http.ts
 // module exported so nothing outside this folder changes.
 

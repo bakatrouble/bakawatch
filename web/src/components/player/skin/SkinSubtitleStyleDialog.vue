@@ -1,7 +1,6 @@
-// Subtitle style dialog (SYNC-182): a Nuxt UI modal that edits the shared subtitle overlay style //
-live (persisted to localStorage). It portals to the body, so its blurred backdrop covers the whole
-// page; while the player is fullscreen it portals into the fullscreen element, the only thing
-shown.
+// Subtitle style dialog: a Nuxt UI modal that edits the shared subtitle overlay style // live
+(persisted to localStorage). It portals to the body, so its blurred backdrop covers the whole //
+page; while the player is fullscreen it portals into the fullscreen element, the only thing shown.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UColorPicker from '@nuxt/ui/components/ColorPicker.vue';

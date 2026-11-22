@@ -1,4 +1,4 @@
-// Queue advance target for end-of-media (SYNC-144/145/146).
+// Queue advance target for end-of-media.
 //
 // The playlist is a queue: only skip and end-of-media move the playing
 // item. When the ended item is still current and a next item exists, the

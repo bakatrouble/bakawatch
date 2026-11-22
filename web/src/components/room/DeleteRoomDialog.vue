@@ -1,6 +1,6 @@
-// Confirmation dialog for room deletion (PLAN §2.10): the typed text must // equal the room slug
-before confirming. The typed value is emitted so the // caller sends exactly what the user typed; a
-server 400 confirm_mismatch // comes back as `serverError` and keeps the dialog open.
+// Confirmation dialog for room deletion: the typed text must // equal the room slug before
+confirming. The typed value is emitted so the // caller sends exactly what the user typed; a server
+400 confirm_mismatch // comes back as `serverError` and keeps the dialog open.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UInput from '@nuxt/ui/components/Input.vue';

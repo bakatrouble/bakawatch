@@ -43,7 +43,7 @@
         Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
     );
 
-    // Mutations leave this surface only for owner/moderator identities (§2.4).
+    // Mutations leave this surface only for owner/moderator identities.
     const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
 
     // Room clock rendered as of the last display tick, so the readout advances

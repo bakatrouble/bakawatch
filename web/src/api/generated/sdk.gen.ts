@@ -183,7 +183,7 @@ export const login = <ThrowOnError extends boolean = false>(options: Options<Log
 /**
  * Log out.
  *
- * Destroys the session (record removed from Valkey, cookie cleared).
+ * Destroys the session.
  * Always `200` while local auth is on.
  */
 export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({ url: '/api/auth/logout', ...options });

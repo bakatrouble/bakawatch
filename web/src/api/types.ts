@@ -1,5 +1,5 @@
 // Shared contracts for the mock API client.
-// Shapes mirror PLAN §2.2 HTTP endpoints and §2.3 WS messages so the real
+// Shapes mirror HTTP endpoints and WS messages so the real
 // client can replace the mock without changing call sites.
 
 export type SiteRole = 'user' | 'admin';
@@ -25,7 +25,7 @@ export interface MediaCheckResult {
     message?: string;
 }
 
-// playlist:preview:result entry (PLAN §2.9)
+// playlist:preview:result entry
 export interface PlaylistPreviewEntry {
     entryId: string;
     index: number;
@@ -36,7 +36,7 @@ export interface PlaylistPreviewEntry {
     unavailable?: string;
 }
 
-// playlist:preview:result (PLAN §2.9)
+// playlist:preview:result
 export interface PlaylistPreview {
     previewId: string;
     entries: PlaylistPreviewEntry[];
@@ -70,7 +70,7 @@ export interface AdminUser {
     loginMethods: string[];
 }
 
-// GET /api/me (PLAN §2.2)
+// GET /api/me
 export interface MeResponse {
     userId: string | null;
     username: string | null;

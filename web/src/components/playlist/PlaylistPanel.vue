@@ -1,8 +1,8 @@
-// Playlist panel (PLAN §2.9): the room playlist from room:snapshot with // ingestStatus badges,
-mutation actions for owner/moderator (read-only for // guests), a single-URL add form, and the
-inline playlist-import section. // All sends go through the usePlaylist controller prop; snapshot
-fan-out // refreshes the list, so the panel emits no change events. Local-file // shares go through
-the useLocalShare controller prop.
+// Playlist panel: the room playlist from room:snapshot with // ingestStatus badges, mutation
+actions for owner/moderator (read-only for // guests), a single-URL add form, and the inline
+playlist-import section. // All sends go through the usePlaylist controller prop; snapshot fan-out
+// refreshes the list, so the panel emits no change events. Local-file // shares go through the
+useLocalShare controller prop.
 <script setup lang="ts">
     import {
         CheckIcon,
@@ -124,7 +124,7 @@ the useLocalShare controller prop.
         return describePlaylistRow(item).label;
     }
 
-    // Server or YouTube frame only once the item is ready (SYNC-148):
+    // Server or YouTube frame only once the item is ready:
     // resolving rows keep the placeholder + spinner, never a thumbnail.
     function rowThumbnail(item: PlaylistSnapshotItem): string | null {
         if (!describePlaylistRow(item).showThumbnail) {

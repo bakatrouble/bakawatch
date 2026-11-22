@@ -1,4 +1,4 @@
-// DELETE /api/rooms/{id} (src/routes/rooms.rs, PLAN §2.10) through the
+// DELETE /api/rooms/{id} (src/routes/rooms.rs) through the
 // generated SDK.
 
 import { logApiFailure } from '../../telemetry/events';
@@ -25,18 +25,18 @@ export interface MyRoomCurrentItem {
 
 export interface MyRoomRow {
     roomId: string;
-    // SYNC-150: optional display name (null when unset); the header helper
+    // Optional display name (null when unset); the header helper
     // falls back to the slug.
     displayName?: string | null;
     createdAt: number;
     hasPassword: boolean;
     defaultJoinRole: string;
-    // SYNC-160: custom-slug rooms are permanent; random-slug rooms without it
+    // Custom-slug rooms are permanent; random-slug rooms without it
     // are temporary and cleaned up after 24 h empty.
     permanent: boolean;
-    // SYNC-167: the current playlist item, null when nothing is queued.
+    // The current playlist item, null when nothing is queued.
     currentItem: MyRoomCurrentItem | null;
-    // SYNC-167: joined viewers, from the live room state.
+    // Joined viewers, from the live room state.
     viewerCount: number;
 }
 
@@ -152,7 +152,7 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
 }
 
 // PUT /api/rooms/{id}/participants/{userId}/role: owner-only participant
-// role change (PLAN §2.4). Replaces the old `participant:role:update`
+// role change.
 // socket message. Logged-in callers authenticate with the session cookie;
 // anonymous owners pass their browser-kept userId + userSecret pair, which
 // the server ignores when a session is present. Success resolves with the

@@ -1,4 +1,4 @@
-// Room delete dialog flow (PLAN §2.10): DELETE /api/rooms/{id} responses —
+// Room delete dialog flow: DELETE /api/rooms/{id} responses —
 // 204 navigates to the landing page; 400/403/404 stay inline in the dialog,
 // which stays open.
 import { ref } from 'vue';

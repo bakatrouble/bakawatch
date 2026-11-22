@@ -1,7 +1,6 @@
 // Active API client. This file is the single swap point: the real fetch
 // client (./http) serves every HTTP endpoint, and room creation plus the
-// playlist preview/import round-trips go over the WS RoomSocket
-// (PLAN §2.3), so the mock layer is gone.
+// playlist preview/import round-trips go over the WS RoomSocket.
 import {
     changePassword,
     checkMedia,
@@ -35,7 +34,7 @@ export const api = {
     // POST /api/media/check is real (through ./http/media).
     playlist: { checkMedia },
     // DELETE /api/rooms/{id} is real (T25). Creation has no HTTP route:
-    // room:join with no roomId creates with a server-generated slug (§2.8).
+    // room:join with no roomId creates with a server-generated slug.
     rooms: { deleteRoom, listMyRooms },
 };
 

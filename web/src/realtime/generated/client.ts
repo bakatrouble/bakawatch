@@ -5,7 +5,7 @@
 export type ParticipantUpdateMessage = { readonly type: "participant:update" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -25,7 +25,7 @@ export type ParticipantUpdateMessage = { readonly type: "participant:update" } &
 export type SeekPreviewMessage = { readonly type: "seek:preview" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -41,7 +41,7 @@ export type SeekPreviewMessage = { readonly type: "seek:preview" } & ({
 export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:preferences" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -74,7 +74,7 @@ export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {
 export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -96,7 +96,7 @@ export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publish" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -128,7 +128,7 @@ export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publ
 export type ViewerRemintMessage = { readonly type: "viewer:remint" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -140,7 +140,7 @@ export type ViewerRemintMessage = { readonly type: "viewer:remint" } & ({
 export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -169,7 +169,7 @@ export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
 export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -183,7 +183,7 @@ export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
 export type PlaybackPauseMessage = { readonly type: "playback:pause" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -197,7 +197,7 @@ export type PlaybackPauseMessage = { readonly type: "playback:pause" } & ({
 export type PlaybackSeekMessage = { readonly type: "playback:seek" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -206,14 +206,14 @@ export type PlaybackSeekMessage = { readonly type: "playback:seek" } & ({
   type?: "playback:seek";
   /** Seek target in ms, `0..=86400000`; clamped to the item duration. */
   targetMs: number;
-  /** `true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent, like the old handler. */
+  /** `true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent. */
   inProgress?: (boolean | null);
 });
 
 export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -227,7 +227,7 @@ export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
 export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -241,7 +241,7 @@ export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } 
 export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playlist" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -255,21 +255,21 @@ export type PlaybackLoopPlaylistMessage = { readonly type: "playback:loop:playli
 export type PlaylistSelectMessage = { readonly type: "playlist:select" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
 } & {
   /** Message name, fixed to `playlist:select`. */
   type?: "playlist:select";
-  /** 0-based playlist position. The select op is rejected with `selection_locked` without reading the position, so an absent index defaults (the old handler never touched the payload either). */
+  /** 0-based playlist position. The select op is rejected with `selection_locked` without reading the position, so an absent index defaults (the payload is never touched either). */
   index?: number;
 });
 
 export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -285,7 +285,7 @@ export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & ({
 export type PlaylistItemErrorMessage = { readonly type: "playlist:item:error" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -301,7 +301,7 @@ export type PlaylistItemErrorMessage = { readonly type: "playlist:item:error" } 
 export type PlaylistItemDurationMessage = { readonly type: "playlist:item:duration" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -321,7 +321,7 @@ export type PlaylistItemDurationMessage = { readonly type: "playlist:item:durati
 export type PlaylistItemTitleMessage = { readonly type: "playlist:item:title" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -337,7 +337,7 @@ export type PlaylistItemTitleMessage = { readonly type: "playlist:item:title" } 
 export type PlaylistPreviewMessage = { readonly type: "playlist:preview" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -351,7 +351,7 @@ export type PlaylistPreviewMessage = { readonly type: "playlist:preview" } & ({
 export type RoomJoinMessage = { readonly type: "room:join" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
@@ -368,7 +368,7 @@ export type RoomJoinMessage = { readonly type: "room:join" } & ({
   username?: (string | null);
   /** Avatar style key. */
   avatarStyle?: (string | null);
-  /** Session kind from `room:join` (§2.3). Defaults to `room`. */
+  /** Session kind from `room:join`. Defaults to `room`. */
   sessionKind?: ("room" | "player" | "control" | "embed");
   /** Seed media URL for new rooms (stripped after join). */
   initialMediaUrl?: (string | null);
@@ -377,14 +377,14 @@ export type RoomJoinMessage = { readonly type: "room:join" } & ({
 export type RoomDeleteMessage = { readonly type: "room:delete" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
-  /** Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent. */
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
   roomId?: (string | null);
   /** Sender identity, when present. */
   sourceUserId?: (string | null);
 } & {
   /** Message name, fixed to `room:delete`. */
   type?: "room:delete";
-  /** Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A wrongly typed value reads as absent (then mismatches), like the old `confirm` read did. */
+  /** Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A wrongly typed value reads as absent (then mismatches). */
   confirm?: (string | null);
 });
 
@@ -430,7 +430,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           videoLoop: ("off" | "once" | "always");
           /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
           playlistLoop: ("off" | "once" | "always");
-          /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+          /** Live seek-bar probe; `None` while nobody previews. */
           seekPreview?: ({
             userId: string;
             targetMs: number;
@@ -460,11 +460,11 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           };
         };
       } & {
-        /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+        /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
         role: ("owner" | "moderator" | "guest");
         username?: (string | null);
         avatarStyle?: (string | null);
-        /** Join time in unix millis; decides prune succession order (§2.4). */
+        /** Join time in unix millis; decides prune succession order. */
         connectedAt: number;
       });
     };
@@ -483,7 +483,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       joinPasswordEnabled: boolean;
       joinPasswordUpdatedAt?: (number | null);
       admissionVersion: number;
-      /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
     };
     /** Effective YouTube IFrame value (room override over server default). */
@@ -533,7 +533,7 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           videoLoop: ("off" | "once" | "always");
           /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
           playlistLoop: ("off" | "once" | "always");
-          /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+          /** Live seek-bar probe; `None` while nobody previews. */
           seekPreview?: ({
             userId: string;
             targetMs: number;
@@ -562,7 +562,7 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         videoLoop: ("off" | "once" | "always");
         /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
         playlistLoop: ("off" | "once" | "always");
-        /** Live seek-bar probe; `None` while nobody previews (SYNC-95). */
+        /** Live seek-bar probe; `None` while nobody previews. */
         seekPreview?: ({
           userId: string;
           targetMs: number;
@@ -618,7 +618,7 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
       joinPasswordEnabled: boolean;
       joinPasswordUpdatedAt?: (number | null);
       admissionVersion: number;
-      /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
     };
     /** Structure revision that moved. */
@@ -637,7 +637,7 @@ export type SessionCapabilitiesMessage = { readonly type: "session:capabilities"
     roomId: string;
     /** Joined user id. */
     userId: string;
-    /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+    /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
     role: ("owner" | "moderator" | "guest");
     /** Whether the user may mutate (false for guests). */
     canMutate: boolean;
@@ -668,7 +668,7 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
     roomId: string;
     entries: ({
       userId: string;
-      /** Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only. */
+      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       role: ("owner" | "moderator" | "guest");
       username?: (string | null);
       avatarStyle?: (string | null);

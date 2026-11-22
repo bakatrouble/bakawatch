@@ -28,7 +28,7 @@ Playback corrections arrive imperatively // through applyActions.
             remoteSeeker?: string | null;
             youtubeIframe?: boolean;
             sourceUrl?: string;
-            // Viewer media choices (SYNC-96); each control-bar picker hides when
+            // Viewer media choices; each control-bar picker hides when
             // its list is empty.
             streams?: StreamChoice[];
             captions?: CaptionChoice[];
@@ -36,11 +36,11 @@ Playback corrections arrive imperatively // through applyActions.
             captionId?: string | null;
             // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
             mimeType?: string | null;
-            // Queue advance (SYNC-144/146): the current item's id when a next
+            // Queue advance: the current item's id when a next
             // item exists, else null. End-of-media emits `local-ended` instead
             // of the seek+pause stop; Embed/Player omit it (no queue advance there).
             advanceOnEnded?: string | null;
-            // Room slug attached to player.transition telemetry (SYNC-149).
+            // Room slug attached to player.transition telemetry.
             roomId?: string | null;
         }>(),
         {
@@ -71,7 +71,7 @@ Playback corrections arrive imperatively // through applyActions.
 
     const player = ref<VideoJsPlayerApi | null>(null);
     const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer');
-    // SYNC-115: IFrame path only for YouTube items (detected on the source URL).
+    // IFrame path only for YouTube items (detected on the source URL).
     const youtubeVideoId = computed(() =>
         props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
     );
@@ -96,7 +96,7 @@ Playback corrections arrive imperatively // through applyActions.
     // pause is sent, even right after a remote one.
     let echoKind: 'play' | 'pause' | null = null;
     let echoUntil = 0;
-    // Every player transition carries the page's room slug (SYNC-149).
+    // Every player transition carries the page's room slug.
     function logTransition(
         transition: PlayerTransition,
         timeSec: number,

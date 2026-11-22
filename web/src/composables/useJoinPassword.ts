@@ -1,4 +1,4 @@
-// Join-password gate (PLAN §2.4, G10): set when room:join is rejected with
+// Join-password gate (G10): set when room:join is rejected with
 // password_required / invalid_password; submit resends room:join with
 // joinPassword through socket.retryJoin (same identity, memory only).
 import { ref } from 'vue';
@@ -26,7 +26,7 @@ export function useJoinPassword(
             logRoomJoin(reason, undefined, getRoomId?.());
             return;
         }
-        // Creation rejects (PLAN §2.8): anonymous creation is disabled
+        // Creation rejects: anonymous creation is disabled
         // (create_forbidden), custom slugs need a login, and the custom slug
         // rules report taken/invalid.
         if (reason === 'create_forbidden') {

@@ -1,2 +1,2 @@
-// Shared frontend constants (PLAN §2.8, §2.10).
+// Shared frontend constants.
 export const PASSWORD_MIN_LENGTH = 12;

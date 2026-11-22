@@ -5,7 +5,7 @@ export type ClientOptions = {
 };
 
 /**
- * `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+ * `room:snapshot` view of one log entry (the `actionLog` field).
  *
  * Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
  */
@@ -20,7 +20,7 @@ export type ActionLogSnapshotEntry = {
 };
 
 /**
- * `POST /api/rooms/{id}/playlist/items/local` JSON body: queue a provider-held local file previously announced with `local-media:ready`.
+ * `POST /api/rooms/{id}/playlist/items/local` JSON body: queue a provider-held local file announced with `local-media:ready`.
  */
 export type AddLocalRequest = {
     /**
@@ -123,11 +123,11 @@ export type AdminUserRow = {
      */
     username: string;
     /**
-     * Site role (`user` or `admin`, §2.10).
+     * Site role (`user` or `admin`).
      */
     siteRole: string;
     /**
-     * Disabled accounts cannot log in (§2.10).
+     * Disabled accounts cannot log in.
      */
     disabled: boolean;
     /**
@@ -167,7 +167,7 @@ export type AuthUser = {
      */
     username: string;
     /**
-     * Site role (`user` here; `admin` is set elsewhere, §2.10).
+     * Site role (`user` here; `admin` is set elsewhere).
      */
     siteRole: string;
 };
@@ -213,7 +213,7 @@ export type Credentials = {
 };
 
 /**
- * The current playlist item of one `GET /api/me/rooms` row (SYNC-167): the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued.
+ * The current playlist item of one `GET /api/me/rooms` row: the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued.
  */
 export type CurrentItem = {
     /**
@@ -406,7 +406,7 @@ export type MeResponse = {
      */
     canCreateRooms: boolean;
     /**
-     * `false` for anonymous callers, `true` when logged in (§2.8).
+     * `false` for anonymous callers, `true` when logged in.
      */
     canChooseSlug: boolean;
 };
@@ -428,7 +428,7 @@ export type MeUser = {
      */
     displayName: string | null;
     /**
-     * Site role (`user` or `admin`, §2.10).
+     * Site role (`user` or `admin`).
      */
     siteRole: string;
 };
@@ -456,7 +456,7 @@ export type MyRoomRow = {
      */
     roomId: string;
     /**
-     * Optional display name (SYNC-150); null when unset.
+     * Optional display name; null when unset.
      */
     displayName?: string;
     /**
@@ -468,7 +468,7 @@ export type MyRoomRow = {
      */
     hasPassword: boolean;
     /**
-     * Room permanence (SYNC-160): custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (custom-slug rooms read as permanent via `is_permanent`).
+     * Room permanence: custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (custom-slug rooms read as permanent via `is_permanent`).
      */
     permanent: boolean;
     /**
@@ -476,11 +476,11 @@ export type MyRoomRow = {
      */
     defaultJoinRole: string;
     /**
-     * Current playlist item (SYNC-167); null when nothing is queued.
+     * Current playlist item; null when nothing is queued.
      */
     currentItem: CurrentItem | null;
     /**
-     * Joined viewers (SYNC-167): the live participant count.
+     * Joined viewers: the live participant count.
      */
     viewerCount: number;
 };
@@ -503,7 +503,7 @@ export type Participant = PresenceFields & {
     username?: string | null;
     avatarStyle?: string | null;
     /**
-     * Join time in unix millis; decides prune succession order (§2.4).
+     * Join time in unix millis; decides prune succession order.
      */
     connectedAt: number;
 };
@@ -523,7 +523,7 @@ export type ParticipantRoleRequest = {
 };
 
 /**
- * `POST /api/account/password` request body (camelCase, §2.10).
+ * `POST /api/account/password` request body (camelCase).
  */
 export type PasswordRequest = {
     /**
@@ -561,7 +561,7 @@ export type Playback = {
     videoLoop: LoopMode;
     playlistLoop: LoopMode;
     /**
-     * Live seek-bar probe; `None` while nobody previews (SYNC-95).
+     * Live seek-bar probe; `None` while nobody previews.
      */
     seekPreview?: SeekPreview | null;
 };
@@ -596,7 +596,7 @@ export type PlaylistAuthBody = {
 };
 
 /**
- * One playlist entry. Core fields from §2.4; anything future milestones add rides along in `extra`.
+ * One playlist entry. Core fields; anything future milestones add rides along in `extra`.
  */
 export type PlaylistItem = {
     id: string;
@@ -711,7 +711,7 @@ export type RenameRequest = {
 };
 
 /**
- * Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only.
+ * Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
  */
 export type Role = 'owner' | 'moderator' | 'guest';
 

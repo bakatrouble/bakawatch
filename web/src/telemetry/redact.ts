@@ -1,5 +1,5 @@
 /**
- * Redaction helpers for browser telemetry (SYNC-101).
+ * Redaction helpers for browser telemetry.
  *
  * Pure functions with no browser or OpenTelemetry dependencies so the logic
  * stays unit-testable. The browser pipeline never records:

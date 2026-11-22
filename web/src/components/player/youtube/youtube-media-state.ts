@@ -1,5 +1,5 @@
 // Pure YouTube→media-snapshot mapping for the <youtube-media> adapter
-// (SYNC-170 follow-up): reads the YT.Player through the existing readers in
+// Reads the YT.Player through the existing readers in
 // player/youtube-api and produces the store-facing snapshot plus the DOM
 // events the media element must dispatch on each transition. No DOM here so
 // the mapping stays unit-testable in the node test env.

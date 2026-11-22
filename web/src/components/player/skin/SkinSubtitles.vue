@@ -1,4 +1,4 @@
-// Vue-rendered subtitle overlay (SYNC-181): reads the active cues of the media element's showing //
+// Vue-rendered subtitle overlay: reads the active cues of the media element's showing //
 caption/subtitle tracks and draws them centred above the control bar. Words whose WebVTT timing //
 tag has not been reached yet are greyed out (karaoke reveal). The native drawing is hidden //
 (video::cue in style.css and the shadow-root copy below); track selection still flows through // the

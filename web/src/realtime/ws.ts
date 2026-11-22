@@ -1,5 +1,5 @@
 // Room WebSocket client: GET /api/ws with the flat envelope
-// `{type, requestId?, sourceUserId?, ...fields}` (PLAN §2.2, §2.3).
+// `{type, requestId?, sourceUserId?, ...fields}`.
 // Transport is the generated client; RoomSocket keeps its reconnect loop,
 // room:join protocol, requestId stamping, and flat-envelope narrowing.
 
@@ -21,15 +21,15 @@ export interface WireMessage {
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
 export interface RoomJoinInput {
-    // Absent or blank: the server generates a random slug (PLAN §2.8).
+    // Absent or blank: the server generates a random slug.
     roomId?: string | null;
     userId?: string | null;
     userSecret?: string | null;
     username?: string | null;
-    // Join password (PLAN §2.4): create-seed or explicit retry only; in memory only.
+    // Join password: create-seed or explicit retry only; in memory only.
     joinPassword?: string | null;
     sessionKind?: 'room' | 'player' | 'control' | 'embed';
-    // Seed media URL for new rooms (PLAN §2.1, §2.8); ignored on join.
+    // Seed media URL for new rooms; ignored on join.
     initialMediaUrl?: string | null;
 }
 
@@ -70,7 +70,7 @@ function randomSecret(): string {
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// Anonymous identity (PLAN §5): a userId + userSecret pair kept in
+// Anonymous identity: a userId + userSecret pair kept in
 // localStorage (session-cookie users never send this pair).
 export function ensureAnonymousIdentity(): { uid: string; secret: string } {
     let uid = window.localStorage.getItem(ANON_UID_KEY);
@@ -106,7 +106,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // `payload.position.playback` (playback-mutation shape) or
 // `payload.state.position.playback` (join/ticker shape); hoist that too,
 // mapping `timelineAnchorMs` to `positionMs`. Shared views nest one level
-// deeper after SYNC-194, so hoist `position`, `state`, `security`, and
+// deeper, so hoist `position`, `state`, `security`, and
 // `outcome` as well.
 function flattenMessage(message: WireMessage): WireMessage {
     const payload = message.payload;
@@ -302,7 +302,7 @@ export class RoomSocket {
         this.client = null;
     }
 
-    // Re-send room:join with a join password after a rejection (PLAN §2.4); memory only.
+    // Re-send room:join with a join password after a rejection; memory only.
     retryJoin(joinPassword: string): boolean {
         if (!this.joinInput) {
             return false;
@@ -415,7 +415,7 @@ export class RoomSocket {
         if (target !== '') {
             envelope.roomId = target;
         }
-        // Anonymous callers prove ownership with the stored pair (PLAN §5).
+        // Anonymous callers prove ownership with the stored pair.
         if (join.userId && join.userSecret) {
             envelope.userId = join.userId;
             envelope.userSecret = join.userSecret;

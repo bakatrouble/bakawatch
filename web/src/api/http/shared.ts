@@ -1,4 +1,4 @@
-// Shared setup for the generated SDK client (PLAN §3). Every request goes
+// Shared setup for the generated SDK client. Every request goes
 // through the generated client with session cookies attached. Failed
 // answers are read through problem.ts (RFC 9457 problem details).
 

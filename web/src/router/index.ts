@@ -69,7 +69,7 @@ export const routes: RouteRecordRaw[] = [
         name: 'docs-redoc-ws',
         component: () => import('../pages/DocsRedocWs.vue'),
     },
-    // Former URLs, kept so existing links keep working.
+    // Former URLs redirect to their replacements.
     { path: '/docs/rest', redirect: '/docs/scalar/rest' },
     { path: '/docs/ws', redirect: '/docs/scalar/ws' },
     { path: '/docs2', redirect: '/docs/redoc/rest' },

@@ -1,5 +1,5 @@
 // List facades behind the youtube-media element's videoRenditions and
-// textTracks (SYNC-170 follow-up): iterable, indexable EventTargets with
+// textTracks: iterable, indexable EventTargets with
 // stable identity across polls, so the player store keeps its listeners.
 // Mode/index writes forward to the provider through the onSelect callbacks;
 // list refreshes apply silently. No DOM here (EventTarget only), so the

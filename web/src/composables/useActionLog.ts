@@ -1,4 +1,4 @@
-// Action-log controller (PLAN §2.3, §2.4): the room action log is read from the
+// Action-log controller: the room action log is read from the
 // room store, which parses every room:snapshot. A panel mounted after the join
 // (for example the Logs tab opened later) therefore shows the current log at
 // once, not only the next snapshot. No filters: every room action is listed.

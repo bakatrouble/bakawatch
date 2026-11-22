@@ -1,4 +1,4 @@
-// Admin users table (PLAN §2.10): role and disabled toggles.
+// Admin users table: role and disabled toggles.
 <script setup lang="ts">
     import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
     import USelect from '@nuxt/ui/components/Select.vue';
