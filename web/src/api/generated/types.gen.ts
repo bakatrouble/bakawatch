@@ -596,7 +596,7 @@ export type PlaylistAuthBody = {
 };
 
 /**
- * One playlist entry. Core fields; anything future milestones add rides along in `extra`.
+ * One playlist entry. Anything beyond the core fields rides along in `extra`.
  */
 export type PlaylistItem = {
     id: string;
@@ -889,106 +889,6 @@ export type YtDlpMetricsBody = {
      */
     postprocessFailed: number;
 };
-
-export type ProxyHandlerGetApiMediaProxyTokenData = {
-    body?: never;
-    path: {
-        /**
-         * Proxy token minted at join time
-         */
-        token: string;
-    };
-    query?: never;
-    url: '/api/media/proxy/{token}';
-};
-
-export type ProxyHandlerGetApiMediaProxyTokenErrors = {
-    /**
-     * Unknown token or deleted room
-     */
-    404: ProblemBody;
-    /**
-     * Signed upstream URL expired; refresh runs async
-     */
-    409: ProblemBody;
-    /**
-     * Over the IP or per-token rate limit
-     */
-    429: ProblemBody;
-    /**
-     * Store or upstream failure
-     */
-    500: ProblemBody;
-    /**
-     * Upstream fetch failed
-     */
-    502: ProblemBody;
-};
-
-export type ProxyHandlerGetApiMediaProxyTokenError = ProxyHandlerGetApiMediaProxyTokenErrors[keyof ProxyHandlerGetApiMediaProxyTokenErrors];
-
-export type ProxyHandlerGetApiMediaProxyTokenResponses = {
-    /**
-     * Upstream bytes (full body or HLS playlist)
-     */
-    200: Blob | File;
-    /**
-     * Upstream byte range
-     */
-    206: Blob | File;
-};
-
-export type ProxyHandlerGetApiMediaProxyTokenResponse = ProxyHandlerGetApiMediaProxyTokenResponses[keyof ProxyHandlerGetApiMediaProxyTokenResponses];
-
-export type ProxyHandlerHeadApiMediaProxyTokenData = {
-    body?: never;
-    path: {
-        /**
-         * Proxy token minted at join time
-         */
-        token: string;
-    };
-    query?: never;
-    url: '/api/media/proxy/{token}';
-};
-
-export type ProxyHandlerHeadApiMediaProxyTokenErrors = {
-    /**
-     * Unknown token or deleted room
-     */
-    404: ProblemBody;
-    /**
-     * Signed upstream URL expired; refresh runs async
-     */
-    409: ProblemBody;
-    /**
-     * Over the IP or per-token rate limit
-     */
-    429: ProblemBody;
-    /**
-     * Store or upstream failure
-     */
-    500: ProblemBody;
-    /**
-     * Upstream fetch failed
-     */
-    502: ProblemBody;
-};
-
-export type ProxyHandlerHeadApiMediaProxyTokenError = ProxyHandlerHeadApiMediaProxyTokenErrors[keyof ProxyHandlerHeadApiMediaProxyTokenErrors];
-
-export type ProxyHandlerHeadApiMediaProxyTokenResponses = {
-    /**
-     * Upstream bytes (full body or HLS playlist)
-     */
-    200: Blob | File;
-    /**
-     * Upstream byte range
-     */
-    206: Blob | File;
-};
-
-export type ProxyHandlerHeadApiMediaProxyTokenResponse = ProxyHandlerHeadApiMediaProxyTokenResponses[keyof ProxyHandlerHeadApiMediaProxyTokenResponses];
 
 export type DeleteAccountData = {
     /**
@@ -2409,3 +2309,103 @@ export type PatchRoomSettingsResponses = {
 };
 
 export type PatchRoomSettingsResponse = PatchRoomSettingsResponses[keyof PatchRoomSettingsResponses];
+
+export type ProxyHandlerGetApiMediaProxyTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Proxy token minted at join time
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/media/proxy/{token}';
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenErrors = {
+    /**
+     * Unknown token or deleted room
+     */
+    404: ProblemBody;
+    /**
+     * Signed upstream URL expired; refresh runs async
+     */
+    409: ProblemBody;
+    /**
+     * Over the IP or per-token rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store or upstream failure
+     */
+    500: ProblemBody;
+    /**
+     * Upstream fetch failed
+     */
+    502: ProblemBody;
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenError = ProxyHandlerGetApiMediaProxyTokenErrors[keyof ProxyHandlerGetApiMediaProxyTokenErrors];
+
+export type ProxyHandlerGetApiMediaProxyTokenResponses = {
+    /**
+     * Upstream bytes (full body or HLS playlist)
+     */
+    200: Blob | File;
+    /**
+     * Upstream byte range
+     */
+    206: Blob | File;
+};
+
+export type ProxyHandlerGetApiMediaProxyTokenResponse = ProxyHandlerGetApiMediaProxyTokenResponses[keyof ProxyHandlerGetApiMediaProxyTokenResponses];
+
+export type ProxyHandlerHeadApiMediaProxyTokenData = {
+    body?: never;
+    path: {
+        /**
+         * Proxy token minted at join time
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/media/proxy/{token}';
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenErrors = {
+    /**
+     * Unknown token or deleted room
+     */
+    404: ProblemBody;
+    /**
+     * Signed upstream URL expired; refresh runs async
+     */
+    409: ProblemBody;
+    /**
+     * Over the IP or per-token rate limit
+     */
+    429: ProblemBody;
+    /**
+     * Store or upstream failure
+     */
+    500: ProblemBody;
+    /**
+     * Upstream fetch failed
+     */
+    502: ProblemBody;
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenError = ProxyHandlerHeadApiMediaProxyTokenErrors[keyof ProxyHandlerHeadApiMediaProxyTokenErrors];
+
+export type ProxyHandlerHeadApiMediaProxyTokenResponses = {
+    /**
+     * Upstream bytes (full body or HLS playlist)
+     */
+    200: Blob | File;
+    /**
+     * Upstream byte range
+     */
+    206: Blob | File;
+};
+
+export type ProxyHandlerHeadApiMediaProxyTokenResponse = ProxyHandlerHeadApiMediaProxyTokenResponses[keyof ProxyHandlerHeadApiMediaProxyTokenResponses];

@@ -19,24 +19,6 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * Fetch media bytes through a one-time proxy token.
- *
- * Mints nothing: the token was minted at join time. Serves upstream bytes
- * (full body or rewritten HLS playlist), honoring range requests.
- * Crate-visible so the route constructors can live in their own module.
- */
-export const proxyHandlerGetApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerGetApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
-
-/**
- * Fetch media bytes through a one-time proxy token.
- *
- * Mints nothing: the token was minted at join time. Serves upstream bytes
- * (full body or rewritten HLS playlist), honoring range requests.
- * Crate-visible so the route constructors can live in their own module.
- */
-export const proxyHandlerHeadApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerHeadApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).head<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
-
-/**
  * Delete your account.
  *
  * Refused while the user still owns rooms (the response lists them).
@@ -531,3 +513,21 @@ export const patchRoomSettings = <ThrowOnError extends boolean = false>(options:
         ...options.headers
     }
 });
+
+/**
+ * Fetch media bytes through a one-time proxy token.
+ *
+ * Mints nothing: the token was minted at join time. Serves upstream bytes
+ * (full body or rewritten HLS playlist), honoring range requests.
+ * Crate-visible so the route constructors can live in their own module.
+ */
+export const proxyHandlerGetApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerGetApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
+
+/**
+ * Fetch media bytes through a one-time proxy token.
+ *
+ * Mints nothing: the token was minted at join time. Serves upstream bytes
+ * (full body or rewritten HLS playlist), honoring range requests.
+ * Crate-visible so the route constructors can live in their own module.
+ */
+export const proxyHandlerHeadApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerHeadApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).head<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
