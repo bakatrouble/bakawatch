@@ -9,9 +9,9 @@
 
 use super::playlist_access::PlaylistAuthStore;
 use crate::config::ServeConfig;
+use bakasync_domain::state::RoomState;
 use bakasync_media::resolve::ResolvedMedia;
 use bakasync_ws::realtime::delete_store::DeleteStore;
-use bakasync_ws::realtime::state::RoomState;
 
 /// Storage seam for `POST/PATCH/DELETE /api/rooms/{id}/playlist/...`.
 pub trait PlaylistStore: PlaylistAuthStore {
@@ -61,8 +61,8 @@ impl PlaylistAuthStore for bakasync_store::valkey::Store {
 impl PlaylistStore for bakasync_store::valkey::Store {
     async fn save_state(&self, state: &RoomState) -> Result<(), Self::Error> {
         self.put_room_state(state).await.map_err(|err| match err {
-            bakasync_ws::realtime::store::RoomStoreError::Store(err) => err,
-            bakasync_ws::realtime::store::RoomStoreError::Json(_) => {
+            bakasync_store::room_state::RoomStoreError::Store(err) => err,
+            bakasync_store::room_state::RoomStoreError::Json(_) => {
                 bakasync_store::valkey::StoreError::client_msg("corrupt room state")
             }
         })

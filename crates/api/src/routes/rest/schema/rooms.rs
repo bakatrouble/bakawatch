@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use super::shared::AnonymousIdentity;
-use bakasync_ws::realtime::state::Role;
+use bakasync_domain::state::Role;
 
 /// `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new
 /// role for one participant (`moderator` or `guest`; `owner` is rejected

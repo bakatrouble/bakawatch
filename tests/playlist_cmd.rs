@@ -18,6 +18,8 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use bakasync_domain::playlist_msg::AdvanceReason;
+use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakasync_media::resolve::{
     ExtractFailure, Extractor, PlaybackMode, ResolveInput, ResolvedMedia, SourceKind,
@@ -26,12 +28,11 @@ use bakasync_media::resolve::{
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::{FormatInfo, VideoInfo};
-use bakasync_ws::realtime::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
+use bakasync_ws::realtime::playlist_advance::{AdvanceOutcome, advance};
 use bakasync_ws::realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
-use bakasync_ws::realtime::state::{OwnerKind, RoomState, create_room_state};
 
 struct FakeDns;
 
@@ -235,7 +236,7 @@ fn remove_current_item_adjusts_index() {
     remove(&mut s, &cc, &c).expect("remove last");
     assert_eq!(s.current_index, 0, "index clamps to the remaining item");
     remove(&mut s, &a, &c).expect("remove only");
-    assert_eq!(s.playlist, [] as [bakasync_ws::realtime::PlaylistItem; 0]);
+    assert_eq!(s.playlist, [] as [bakasync_domain::state::PlaylistItem; 0]);
     assert_eq!(s.current_index, 0);
 }
 

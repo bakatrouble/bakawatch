@@ -1,13 +1,13 @@
-//! Anonymous identity: the `userId` + `userSecret` pair (`PLAN.md` §5).
+//! Anonymous identity: the `userId` + `userSecret` pair.
 //!
 //! The browser keeps the secret (localStorage, or the `#uid=` + `secret=`
 //! hash on `/player` and `/control`). The server stores only an argon2id
 //! hash of the secret in the `room:{id}:identity` HASH (`userId` → secret
-//! hash, `PLAN.md` §4), so a leaked database does not expose the secrets
+//! hash), so a leaked database does not expose the secrets
 //! and a lost secret cannot be recovered.
 //!
 //! This pair is for anonymous participants only. Logged-in users identify
-//! by session cookie and never use it (`PLAN.md` §5). There is no login
+//! by session cookie and never use it. There is no login
 //! session involved here: possession of the secret *is* the identity.
 //!
 //! Hashing uses the same primitive as account and room passwords

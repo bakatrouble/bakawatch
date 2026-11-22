@@ -48,7 +48,7 @@ pub const CLOSE_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
 pub struct SocketConfig {
     /// Ping interval and pong timeout.
     pub heartbeat: HeartbeatConfig,
-    /// Outbound queue slots (PLAN §2.2: 64).
+    /// Outbound queue slots (64).
     pub outbound_cap: usize,
     /// Remembered `requestId`s per socket.
     pub dedupe_cap: usize,
@@ -87,7 +87,7 @@ pub async fn ws_handler(
 }
 
 /// Reply `invalid_payload` for a text frame whose `type` is present but
-/// whose body does not parse (unknown or retired type, or a bad shape).
+/// whose body does not parse (unknown or removed type, or a bad shape).
 /// Returns `false` when the outbound queue overflowed and the socket must
 /// close with 1013. Duplicate `requestId`s are silently ignored: no ack, no
 /// dispatch — the same dedupe the typed path runs.
@@ -182,14 +182,14 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         };
                         // Inbound frames parse once into the typed union. A
                         // failed parse answers `invalid_payload` when a
-                        // `type` is present (unknown or retired types land
-                        // here too) and is ignored otherwise, like the old
-                        // envelope parse which required `type`.
+                        // `type` is present (unknown or removed types land
+                        // here too) and is ignored otherwise, like the
+                        // envelope parse which requires `type`.
                         let msg: ClientMessage = if let Ok(msg) = serde_json::from_value(value.clone()) { msg } else {
-                            // Unknown or retired types, or a bad shape:
+                            // Unknown or removed types, or a bad shape:
                             // today's `invalid_payload` reply. Frames
-                            // without a `type` stay ignored, like the old
-                            // envelope parse which required it.
+                            // without a `type` stay ignored, as the
+                            // envelope parse requires it.
                             let Some(msg_type) =
                                 value.get("type").and_then(Value::as_str)
                             else {
@@ -296,7 +296,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                 match event {
                     Ok(event) => {
                         // Room-filtered fan-out: broadcast events reach every
-                        // socket, room events only their members (PLAN §1),
+                        // socket, room events only their members,
                         // and targeted events only the target user's sockets.
                         if !event.delivers_to(&sock.rooms, sock.user_id.as_deref()) {
                             continue;
@@ -344,7 +344,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
     };
 
     state.registry().leave_all(sock.id).await;
-    state.note_rooms_quiet(&sock.rooms).await; // SYNC-160: stamp emptied rooms.
+    state.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
     tracing::info!(
         socket_id = sock.id,
         close_code = reason.code,

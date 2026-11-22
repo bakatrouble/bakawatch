@@ -18,10 +18,10 @@ use tower_sessions::Session;
 use super::admin::{err, internal_error};
 use crate::auth::caller;
 use crate::routes::rest::schema::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
+use bakasync_domain::state::{OwnerKind, RoomState};
 use bakasync_store::valkey::Store;
 use bakasync_store::{AccountRepo, LiveRoomState, RoomRegistry};
 use bakasync_ws::realtime::playlist_thumbnail::item_thumbnail_url;
-use bakasync_ws::realtime::state::{OwnerKind, RoomState};
 
 /// Build the card's current-item projection from live room state: the item
 /// at `current_index`, with the name falling back to the source URL and
@@ -100,7 +100,7 @@ where
             display_name: saved.display_name.clone(),
             created_at: saved.owner_updated_at,
             has_password: saved.room_security.join_password_hash.is_some(),
-            permanent: bakasync_ws::realtime::state::is_permanent(&saved),
+            permanent: bakasync_domain::state::is_permanent(&saved),
             // `Role` serializes to a plain string in practice; anything else
             // (or a serialization failure) reads as `"guest"`, never panics.
             default_join_role: serde_json::to_value(saved.room_security.default_join_role)

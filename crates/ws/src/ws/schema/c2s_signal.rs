@@ -1,4 +1,4 @@
-//! Flat C2S P2P signaling messages (L02, PLAN §2.3, §2.6, §2.7).
+//! Flat C2S P2P signaling messages (L02).
 //!
 //! Signaling is never gated so a guest viewer can offer/answer the provider.
 //! The same wire name travels S2C as the forwarded echo

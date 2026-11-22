@@ -1,4 +1,4 @@
-//! Thumbnail trigger and write-back for resolved items (SYNC-147).
+//! Thumbnail trigger and write-back for resolved items.
 //!
 //! [`thumbnail_job_for`] decides — purely — whether a freshly resolved item
 //! needs a server thumbnail: the item is `ready`, carries no `thumbnailUrl`
@@ -12,17 +12,17 @@
 
 use serde_json::{Value, json};
 
-use super::state::{PlaylistItem, RoomState, now_ms};
 use super::store::room_state_update;
 use crate::config::WsConfig;
 use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::state::{PlaylistItem, RoomState, now_ms};
 use bakasync_domain::thumbnail::{thumbnail_key, thumbnail_url};
 use bakasync_media::thumbnail::{ThumbnailCache, generate_thumbnail};
 use bakasync_store::valkey::Store;
 
 /// Extra key carrying the served thumbnail on a playlist item. The snapshot
 /// serializes `extra` flattened, so this surfaces as `thumbnailUrl` with no
-/// struct change (old records simply lack it).
+/// struct change (records stored without it simply lack it).
 pub const THUMBNAIL_URL_EXTRA: &str = "thumbnailUrl";
 
 /// One pending generation: the room/item to stamp, the cache key derived
@@ -137,7 +137,7 @@ pub async fn run_thumbnail_job(
                 Ok(source) => source,
                 Err(e) => {
                     tracing::debug!(
-                        room = %crate::telemetry::redact("roomId", &job.room_id),
+                        room = %bakasync_domain::redact::redact("roomId", &job.room_id),
                         item = %job.item_id,
                         error = ?e,
                         "thumbnail generation failed; leaving the item without a thumbnail"
@@ -146,7 +146,7 @@ pub async fn run_thumbnail_job(
                 }
             };
         tracing::debug!(
-            room = %crate::telemetry::redact("roomId", &job.room_id),
+            room = %bakasync_domain::redact::redact("roomId", &job.room_id),
             item = %job.item_id,
             source = ?source,
             "thumbnail generated"

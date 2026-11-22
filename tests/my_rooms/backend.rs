@@ -18,17 +18,17 @@ use bakasync_store::admin::AdminBackend;
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FakeMyRoomsBackend {
     pub(crate) accounts: KevyStore,
-    rooms: Arc<Mutex<HashMap<String, bakasync_ws::realtime::state::RoomState>>>,
+    rooms: Arc<Mutex<HashMap<String, bakasync_domain::state::RoomState>>>,
     owner_rooms: Arc<Mutex<HashMap<String, std::collections::HashSet<String>>>>,
 }
 
 impl FakeMyRoomsBackend {
-    pub(crate) fn put_room(&self, state: &bakasync_ws::realtime::state::RoomState) {
+    pub(crate) fn put_room(&self, state: &bakasync_domain::state::RoomState) {
         self.rooms
             .lock()
             .expect("fake rooms lock")
             .insert(state.room_id.clone(), state.clone());
-        if state.owner_kind == bakasync_ws::realtime::state::OwnerKind::User {
+        if state.owner_kind == bakasync_domain::state::OwnerKind::User {
             self.owner_rooms
                 .lock()
                 .expect("fake owner index lock")
@@ -104,7 +104,7 @@ impl AdminBackend for FakeMyRoomsBackend {
 
     async fn list_room_states(
         &self,
-    ) -> Result<Vec<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
         Ok(self
             .rooms
             .lock()
@@ -117,7 +117,7 @@ impl AdminBackend for FakeMyRoomsBackend {
     async fn list_owned_room_states(
         &self,
         uid: &str,
-    ) -> Result<Vec<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
         // Mirrors the production path: the owner index set, then only
         // those states in one pass.
         let ids: Vec<String> = self
@@ -127,9 +127,8 @@ impl AdminBackend for FakeMyRoomsBackend {
             .get(uid)
             .map_or_default(|set| set.iter().cloned().collect());
         let rooms = self.rooms.lock().expect("fake rooms lock");
-        let is_owned = |saved: &&bakasync_ws::realtime::state::RoomState| {
-            saved.owner_kind == bakasync_ws::realtime::state::OwnerKind::User
-                && saved.owner_id == uid
+        let is_owned = |saved: &&bakasync_domain::state::RoomState| {
+            saved.owner_kind == bakasync_domain::state::OwnerKind::User && saved.owner_id == uid
         };
         Ok(ids
             .iter()
@@ -204,7 +203,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
     async fn register_room(
         &self,
         reg: bakasync_store::RoomRegistration<'_>,
-    ) -> Result<Option<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Option<bakasync_domain::state::RoomState>, Self::Error> {
         let slug = reg.slug.trim().to_lowercase();
         if slug.is_empty() || slug.len() > 128 {
             return Ok(None);
@@ -213,7 +212,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
         if rooms.contains_key(&slug) {
             return Ok(None);
         }
-        let mut state = bakasync_ws::realtime::state::create_room_state(
+        let mut state = bakasync_domain::state::create_room_state(
             &slug,
             reg.owner_id,
             reg.owner_kind,
@@ -223,7 +222,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
         state.display_name = reg.display_name.map(str::to_owned);
         rooms.insert(slug.clone(), state.clone());
         drop(rooms);
-        if reg.owner_kind == bakasync_ws::realtime::state::OwnerKind::User {
+        if reg.owner_kind == bakasync_domain::state::OwnerKind::User {
             self.owner_rooms
                 .lock()
                 .expect("fake owner index lock")
@@ -237,7 +236,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
     async fn find_room(
         &self,
         slug: &str,
-    ) -> Result<Option<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Option<bakasync_domain::state::RoomState>, Self::Error> {
         Ok(self
             .rooms
             .lock()
@@ -249,7 +248,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
     async fn list_owned_rooms(
         &self,
         uid: &str,
-    ) -> Result<Vec<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
         AdminBackend::list_owned_room_states(self, uid).await
     }
 
@@ -259,7 +258,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
             .lock()
             .expect("fake rooms lock")
             .get(room_id)
-            .filter(|state| state.owner_kind == bakasync_ws::realtime::state::OwnerKind::User)
+            .filter(|state| state.owner_kind == bakasync_domain::state::OwnerKind::User)
             .map(|state| state.owner_id.clone());
         self.rooms.lock().expect("fake rooms lock").remove(room_id);
         if let Some(uid) = owner
@@ -303,7 +302,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
             return Ok(bakasync_store::RenameOutcome::Taken);
         }
         let mut state = rooms.remove(&old_slug).expect("room exists");
-        let owner_uid = (state.owner_kind == bakasync_ws::realtime::state::OwnerKind::User)
+        let owner_uid = (state.owner_kind == bakasync_domain::state::OwnerKind::User)
             .then(|| state.owner_id.clone());
         state.room_id = new_slug.clone();
         state.permanent = true;
@@ -323,7 +322,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
     async fn sweep_candidates(
         &self,
         empty_older_than_ms: i64,
-    ) -> Result<Vec<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
         Ok(self
             .rooms
             .lock()
@@ -346,7 +345,7 @@ impl bakasync_store::LiveRoomState for FakeMyRoomsBackend {
     async fn live_room_state(
         &self,
         slug: &str,
-    ) -> Result<Option<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Option<bakasync_domain::state::RoomState>, Self::Error> {
         // The fake has no stale half: the stored states are the live ones.
         Ok(self
             .rooms

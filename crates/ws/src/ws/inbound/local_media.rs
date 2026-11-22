@@ -7,8 +7,8 @@ use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
 use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_local;
-use crate::realtime::state::{RoomState, now_ms};
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
+use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
 };
@@ -53,7 +53,7 @@ pub(crate) async fn handle_local_chunk(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // The message already parsed once at the transport; a shape violation
-    // nacks `invalid_payload` there, like the old field reads did.
+    // nacks `invalid_payload` there.
     match parse_chunk_payload(ChunkMessage {
         request_id: &msg.request_id,
         local_media_id: msg.local_media_id.as_deref(),
@@ -100,7 +100,7 @@ pub(crate) async fn handle_local_ready(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // The message already parsed once at the transport; a shape violation
-    // nacks `invalid_payload` there, like the old field reads did.
+    // nacks `invalid_payload` there.
     let media_id = msg.local_media_id.trim().to_owned();
     if media_id.is_empty() {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
@@ -118,7 +118,7 @@ pub(crate) async fn handle_local_ready(
             && let Some(store) = state.store()
             && let Err(err) = invalidate_room_viewers(store, &room).await
         {
-            tracing::warn!(room = %crate::telemetry::redact("room", &room), %err, "local-media: viewer invalidation failed");
+            tracing::warn!(room = %bakasync_domain::redact::redact("room", &room), %err, "local-media: viewer invalidation failed");
         }
         return true;
     }

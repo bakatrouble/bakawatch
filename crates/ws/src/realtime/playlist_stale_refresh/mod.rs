@@ -1,4 +1,4 @@
-//! Stale upstream refresh for the media proxy (SYNC-168).
+//! Stale upstream refresh for the media proxy.
 //!
 //! YouTube-style signed URLs die after a few hours, so a proxied item starts
 //! answering upstream 401/403. The proxy handler answers that first request
@@ -32,11 +32,11 @@ use super::playlist_cmd::{PlaylistCtx, touch};
 use super::playlist_live::{allowlist, run_resolver};
 use super::playlist_mint::{MintTarget, mint_playable_url};
 use super::playlist_reclaim::ReclaimRoomStore;
-use super::state::{RoomState, now_ms};
 use crate::config::WsConfig;
 use bakasync_domain::fanout::{Fanout, FanoutEvent};
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::{AllowList, DnsLookup};
+use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_domain::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
 use bakasync_store::valkey::Store;
 

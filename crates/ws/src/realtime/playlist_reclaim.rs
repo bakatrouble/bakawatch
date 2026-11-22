@@ -1,4 +1,4 @@
-//! Re-queue handler for abandoned resolve leases (N05, PLAN §4).
+//! Re-queue handler for abandoned resolve leases.
 //!
 //! [`spawn_reclaim_task`](bakasync_media::ytdlp::spawn_reclaim_task) finds
 //! members of `media:ytdlp:pending-resolves` whose lease key is gone and hands
@@ -19,12 +19,12 @@ use std::time::Duration;
 
 use super::playlist_cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_live::{allowlist, run_resolver};
-use super::state::{RoomState, now_ms};
-use super::store::RoomStoreError;
 use crate::config::WsConfig;
 use bakasync_domain::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::SystemDns;
+use bakasync_domain::state::{RoomState, now_ms};
+use bakasync_store::room_state::RoomStoreError;
 use bakasync_store::valkey::Store;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
@@ -164,8 +164,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
     use bakasync_domain::media::{PlaybackMode, SourceKind};
+    use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 
     #[derive(Default)]
     struct FakeRooms {

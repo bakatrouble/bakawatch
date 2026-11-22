@@ -1,4 +1,4 @@
-//! Playlist import over WS (`PLAN.md` §2.9 steps 5–7, T24).
+//! Playlist import over WS.
 //!
 //! `playlist:import {previewId, entryIds[]}` (owner or moderator only; the
 //! gate runs in the router before this module): the preview is loaded by id
@@ -31,13 +31,13 @@ use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
 use super::playlist_preview::{PreviewRecord, canonical_video_url};
-use super::state::RoomState;
 use bakasync_domain::import_views::{AddedItemView, EntryIssueView, ImportResultMessage};
 use bakasync_domain::safety::{AllowList, DnsLookup};
+use bakasync_domain::state::RoomState;
 
-/// C2S message type handled here (§2.3).
+/// C2S message type handled here.
 pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";
-/// S2C result type (§2.3).
+/// S2C result type.
 pub const IMPORT_RESULT_TYPE: &str = "playlist:import:result";
 /// `room:error` code when the preview id is unknown or expired.
 pub const PREVIEW_NOT_FOUND_CODE: &str = "preview_not_found";

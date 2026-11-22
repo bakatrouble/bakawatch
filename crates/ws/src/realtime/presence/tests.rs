@@ -7,10 +7,10 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::realtime::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_domain::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
+use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 
 fn room() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
@@ -20,7 +20,7 @@ fn room() -> RoomState {
         Participant::new(Role::Owner, 100),
         100,
     );
-    state.playlist.push(crate::realtime::state::PlaylistItem {
+    state.playlist.push(bakasync_domain::state::PlaylistItem {
         id: "item-1".to_owned(),
         ..Default::default()
     });
@@ -179,7 +179,7 @@ fn seek_preview_typed_decoding_rejects_bad_envelopes() {
 fn viewer_preferences_bound_oldest_first() {
     let mut state = room();
     for index in 0..=MAX_VIEWER_PREFERENCES {
-        state.playlist.push(crate::realtime::state::PlaylistItem {
+        state.playlist.push(bakasync_domain::state::PlaylistItem {
             id: format!("item-{index}"),
             ..Default::default()
         });

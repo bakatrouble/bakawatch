@@ -1,8 +1,8 @@
-//! Flat C2S playback commands (T11, PLAN §2.3).
+//! Flat C2S playback commands (T11).
 //!
-//! Thin re-export of [`bakasync_domain::playback_msg`] (SYNC-204 step 3)
+//! Thin re-export of [`bakasync_domain::playback_msg`]
 //! plus the typed-message conversion (needs the [`ClientMessage`] union).
-//! Owner or moderator only (§2.4); guests are nacked before the handler runs.
+//! Owner or moderator only; guests are nacked before the handler runs.
 //! Success answers nothing directly — the sender learns the new state through
 //! the fanned-out `room:control`, like every other member.
 

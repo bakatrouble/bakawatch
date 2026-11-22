@@ -1,9 +1,9 @@
-//! Playback commands: play / pause / seek / rate / loop (`PLAN.md` §2.3, T11).
+//! Playback commands: play / pause / seek / rate / loop.
 //!
-//! Pure mutations over [`RoomState`](super::state::RoomState). Parsing from
+//! Pure mutations over [`RoomState`](bakasync_domain::state::RoomState). Parsing from
 //! the flat envelope fields lives in the `parse_*` helpers; persistence and
 //! `room:control` fan-out stay with the WS transport. The gate rejects guests
-//! first; the `playback:seek` WS bucket (§2.7) runs in the router.
+//! first; the `playback:seek` WS bucket runs in the router.
 //! Semantics: play/pause reanchor from the projected
 //! playhead (client `currentTimeMs` is advisory, only logged), seeks clamp to
 //! the item duration when known, `serverNowMs` never moves backwards, and
@@ -11,14 +11,10 @@
 
 use serde_json::{Value, json};
 
-use super::actionlog::append_with_limit;
-use super::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
+use bakasync_domain::actionlog::append_with_limit;
 use bakasync_domain::playback_msg::PlaybackCommand;
 use bakasync_domain::snapshot::RoomControlMessage;
-
-pub use bakasync_domain::playback_msg::{
-    MAX_PLAYBACK_RATE, MAX_POSITION_MS, MIN_PLAYBACK_RATE, PlaybackError, PlaybackOp,
-};
+use bakasync_domain::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
 /// elapsed wall-clock × rate, capped at the
@@ -276,7 +272,7 @@ pub fn apply_command(
     }
 }
 
-/// `room:control` after a playback mutation (`PLAN.md` §2.3): generation,
+/// `room:control` after a playback mutation: generation,
 /// playback state, current index, update time, and the wall-clock publish
 /// time — never the playback timeline stamp.
 #[must_use]

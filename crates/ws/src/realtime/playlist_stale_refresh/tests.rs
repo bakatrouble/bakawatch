@@ -9,9 +9,9 @@ use std::time::Duration;
 use tokio::time::timeout;
 
 use super::*;
-use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_domain::media::{PlaybackMode, SourceKind, TextTrack};
 use bakasync_domain::safety::DnsLookupError;
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 
 use bakasync_store::valkey::Store;
 
@@ -198,7 +198,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
     let playable = saved_playable(&f.rooms);
     assert_ne!(playable, "/api/media/proxy/old-token");
     assert!(
-        playable.starts_with(super::super::playlist_mint::PROXY_PATH_PREFIX),
+        playable.starts_with(bakasync_domain::tokens::PROXY_PATH_PREFIX),
         "same-origin proxy playable: {playable}"
     );
     assert_eq!(event["type"], "room:snapshot");
@@ -289,7 +289,7 @@ async fn refreshed_token_is_served() {
         .expect("fanout live");
     let playable = saved_playable(&f.rooms);
     let token = playable
-        .strip_prefix(super::super::playlist_mint::PROXY_PATH_PREFIX)
+        .strip_prefix(bakasync_domain::tokens::PROXY_PATH_PREFIX)
         .expect("same-origin proxy playable");
     // The proxy handler loads this key: present means the token is served.
     let payload = f

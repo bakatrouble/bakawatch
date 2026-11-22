@@ -1,4 +1,5 @@
 use super::*;
+use bakasync_domain::slugs::{RESERVED_SLUGS, is_valid_slug};
 use bakasync_store::valkey::keys;
 
 #[test]
@@ -53,7 +54,7 @@ fn validation_table() {
 /// [`bakasync_store::valkey::ops::RELEASE_SLUG_SCRIPT`]).
 #[test]
 fn claim_scripts_owner_field_contract() {
-    use crate::realtime::state::{OwnerKind, create_room_state};
+    use bakasync_domain::state::{OwnerKind, create_room_state};
     let owned = create_room_state("r1", "u1", OwnerKind::User, 7);
     let json = serde_json::to_string(&owned).expect("serialize");
     let value: serde_json::Value = serde_json::from_str(&json).expect("parse");

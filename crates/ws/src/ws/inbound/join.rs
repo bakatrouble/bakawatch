@@ -9,10 +9,10 @@ use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::s2c::room_deleted_event;
 use crate::realtime::dispatch::{parse_join_payload, resolve_caller};
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
-use crate::realtime::state::{Role, now_ms};
 use crate::ws::schema::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 use crate::ws::schema::s2c::{RoomControlMessage, RoomSnapshotMessage};
 use crate::ws::schema::s2c_notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakasync_domain::state::{Role, now_ms};
 use bakasync_media::local::viewer::issue_viewer_capability;
 
 /// Run `room:delete` from the owner only (T25): confirm check, store
@@ -61,7 +61,7 @@ pub(crate) async fn handle_room_delete(
                 .publish(FanoutEvent::room(&room, room_deleted_event(&room)));
             state.registry().remove_room(&room).await;
             tracing::info!(
-                room = %crate::telemetry::redact("roomId", &room),
+                room = %bakasync_domain::redact::redact("roomId", &room),
                 "room deleted"
             );
             true
@@ -224,7 +224,7 @@ pub(crate) async fn handle_join(
     state.registry().join(&room, sock.id).await;
     tracing::debug!(
         outcome = "joined",
-        room = %crate::telemetry::redact("roomId", &room),
+        room = %bakasync_domain::redact::redact("roomId", &room),
         session_kind = ?sock.session_kind,
         role = ?sock.role,
         "room join"

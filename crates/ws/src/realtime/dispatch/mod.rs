@@ -1,4 +1,4 @@
-//! WS dispatch: `room:join` + room fan-out (`PLAN.md` §2.3, §2.7, T09).
+//! WS dispatch: `room:join` + room fan-out.
 //!
 //! [`join`] validates `room:join` and builds its S2C events,
 //! [`snapshot`] projects the snapshot, [`s2c`] adds the remaining S2C
@@ -9,7 +9,7 @@
 //! S2C envelope constructors. Callers publish the returned values through the
 //! `ws` [`Fanout`](crate::ws::Fanout) broadcast wrapper so every socket in the
 //! room receives `room:*` and `presence:batch` events (in-process fan-out,
-//! no Valkey pub/sub per §1). [`store_join`] runs the same flow against
+//! no Valkey pub/sub). [`store_join`] runs the same flow against
 //! Valkey for the production transport; [`flow`] mirrors it on [`FakeStore`](flow::FakeStore)
 //! for tests.
 //!
@@ -18,7 +18,7 @@
 //! `playlist:*` preview/import results (T10–T12), and `room:deleted` emission
 //! itself (T25; the message constructor and the socket close live here).
 
-// SYNC-223: the whole fake join flow (`FakeStore`, `handle_join_fake` and
+// The whole fake join flow (`FakeStore`, `handle_join_fake` and
 // their private helpers) is behind `test-helpers` so release builds never
 // contain it. Integration tests enable the feature via dev-dependencies;
 // unit tests see it through `cfg(test)`.
@@ -45,7 +45,7 @@ use serde_json::Value;
 
 use bakasync_domain::snapshot::{PresenceBatchMessage, PresenceEntry};
 
-/// `presence:batch` cadence in millis (§2.3: ~250 ms clocks).
+/// `presence:batch` cadence in millis (~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
 
 /// Whether a `presence:batch` is due. Pure over a fake-able clock: `None`
@@ -94,9 +94,9 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
-        use crate::realtime::presence::PresenceFields;
-        use crate::realtime::state::Role;
+        use bakasync_domain::presence::PresenceFields;
         use bakasync_domain::snapshot::PresenceEntry;
+        use bakasync_domain::state::Role;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),
             role: Role::Guest,

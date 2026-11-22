@@ -151,7 +151,9 @@ impl AdminBackend for Backend {
         PasswordStore::forget_session(&self.accounts, uid, sid).await
     }
 
-    async fn list_room_states(&self) -> Result<Vec<bakasync_ws::realtime::RoomState>, Self::Error> {
+    async fn list_room_states(
+        &self,
+    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
         Ok(Vec::new())
     }
 

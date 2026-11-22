@@ -1,4 +1,4 @@
-//! Local-file playlist add + ready flip (G04, `PLAN.md` §2.3/§2.6).
+//! Local-file playlist add + ready flip (G04).
 //!
 //! C2S `playlist:add:local {localMediaId, name, mimeType, sizeBytes,
 //! durationSeconds?}` (owner or moderator only; the gate runs in the router
@@ -18,9 +18,9 @@
 use serde_json::json;
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
-use super::state::RoomState;
+use bakasync_domain::state::RoomState;
 
-/// C2S message type handled here (§2.3).
+/// C2S message type handled here.
 pub const ADD_LOCAL_MESSAGE_TYPE: &str = "playlist:add:local";
 /// `name` bound from `mediaTitleSchema` (1–256 chars after sanitizing).
 pub const MAX_NAME_CHARS: usize = 256;
@@ -176,7 +176,7 @@ pub fn add_local(
     if let Some(secs) = parsed.duration_secs {
         extra.insert("durationSeconds".to_owned(), json!(secs));
     }
-    state.playlist.push(super::state::PlaylistItem {
+    state.playlist.push(bakasync_domain::state::PlaylistItem {
         id: id.clone(),
         name: parsed.name.clone(),
         source_kind: "local_file".to_owned(),
@@ -188,9 +188,10 @@ pub fn add_local(
     });
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
-    let mut entry = super::state::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);
+    let mut entry =
+        bakasync_domain::state::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);
     entry.detail = Some(json!({"itemId": id, "localMediaId": parsed.local_media_id}));
-    super::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
+    bakasync_domain::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     Ok(id)
 }
 
@@ -227,10 +228,11 @@ pub fn apply_local_ready(
     }
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
-    let mut entry = super::state::ActionLogEntry::new("playlist.resolve", ctx.actor_id, ctx.now_ms);
+    let mut entry =
+        bakasync_domain::state::ActionLogEntry::new("playlist.resolve", ctx.actor_id, ctx.now_ms);
     entry.detail =
         Some(json!({"itemId": item_id, "status": "ready", "localMediaId": local_media_id}));
-    super::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
+    bakasync_domain::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     true
 }
 

@@ -1,5 +1,5 @@
-use super::super::state::{OwnerKind, create_room_state};
 use super::*;
+use bakasync_domain::state::{OwnerKind, create_room_state, state_publish_payload};
 
 #[test]
 fn room_state_key_has_no_ttl_semantics() {

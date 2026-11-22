@@ -1,4 +1,4 @@
-//! Room slug validation, generation, and atomic claim (`PLAN.md` §2.8, §4).
+//! Room slug validation, generation, and atomic claim.
 //!
 //! Custom slugs are trimmed, lowercased, and restricted to `[a-z0-9_-]`,
 //! `1..=128` chars, excluding the reserved route names. Random slugs are
@@ -13,11 +13,8 @@
 
 use thiserror::Error;
 
-use crate::realtime::store::RoomStoreError;
-pub use bakasync_domain::slugs::{
-    MAX_SLUG_LENGTH, RANDOM_SLUG_SEPARATOR, RANDOM_SLUG_WORDS, RESERVED_SLUGS,
-    generate_random_slug, is_valid_slug, looks_like_random_slug,
-};
+use bakasync_domain::slugs::{generate_random_slug, is_valid_slug};
+use bakasync_store::room_state::RoomStoreError;
 use bakasync_store::valkey::{Store, StoreError};
 
 /// Random-claim attempts before giving up.
@@ -46,7 +43,7 @@ pub enum SlugError {
 }
 
 impl SlugError {
-    /// Wire code for `room:join:rejected` (PLAN §2.3).
+    /// Wire code for `room:join:rejected`.
     #[must_use]
     pub fn reason(&self) -> &'static str {
         match self {
@@ -58,7 +55,7 @@ impl SlugError {
 }
 
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
-/// and the reserved list (PLAN §2.8). Pure check lives in
+/// and the reserved list. Pure check lives in
 /// [`bakasync_domain::slugs`]; this maps the failure to [`SlugError::Invalid`].
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
     bakasync_domain::slugs::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)

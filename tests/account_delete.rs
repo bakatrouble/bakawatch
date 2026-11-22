@@ -25,8 +25,8 @@ use bakasync_api::auth::local;
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::routes::rest::account_routes::{PasswordState, router};
 use bakasync_api::routes::rest::auth::AuthConfig;
+use bakasync_domain::state::OwnerKind;
 use bakasync_store::{AccountRepo, RoomRegistration, RoomRegistry};
-use bakasync_ws::realtime::state::OwnerKind;
 use support::kevy_store::KevyStore;
 
 fn config() -> AuthConfig {

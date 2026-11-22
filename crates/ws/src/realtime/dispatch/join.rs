@@ -1,4 +1,4 @@
-//! `room:join` payload, caller, and S2C events (`PLAN.md` §2.3, T09).
+//! `room:join` payload, caller, and S2C events.
 //!
 //! Validates the envelope payload with serde, resolves the caller (anonymous
 //! `userId` + `userSecret` via [`crate::realtime::identity`], or an account
@@ -13,13 +13,13 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::admission::{Caller, RejectReason};
-use super::super::state::{Role, RoomState};
 use bakasync_domain::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 use bakasync_domain::snapshot::RoomControlMessage;
+use bakasync_domain::state::{Role, RoomState};
 
 pub use bakasync_domain::join_msg::SessionKind;
 
-/// Validated `room:join` payload (§2.3). All wire names are camelCase.
+/// Validated `room:join` payload. All wire names are camelCase.
 /// Unknown fields (including the dropped `controlToken`) are ignored.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,7 +62,7 @@ pub fn parse_join_payload(payload: &Value) -> Result<JoinPayload, String> {
     serde_json::from_value(payload.clone()).map_err(|e| e.to_string())
 }
 
-/// `room:join:rejected` reasons (§2.3 plus the §2.8 addition).
+/// `room:join:rejected` reasons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JoinReject {
     PasswordRequired,
@@ -125,7 +125,7 @@ pub fn resolve_caller(
     }
 }
 
-/// Gate on the room password (§2.4): rooms without one admit everyone.
+/// Gate on the room password: rooms without one admit everyone.
 pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(), JoinReject> {
     if !state.room_security.join_password_enabled {
         return Ok(());
@@ -133,7 +133,7 @@ pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(
     let Some(password) = given.filter(|p| !p.is_empty()) else {
         return Err(JoinReject::PasswordRequired);
     };
-    if super::super::room_security::verify_join_password(state, password) {
+    if bakasync_domain::room_security::verify_join_password(state, password) {
         Ok(())
     } else {
         Err(JoinReject::InvalidPassword)
@@ -157,7 +157,7 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
 }
 
 /// `room:control` S2C envelope: emitted whenever the structure changes
-/// (join included). Instant, per §2.3.
+/// (join included). Instant.
 #[must_use]
 pub fn control_event(state: &RoomState) -> Value {
     serde_json::to_value(RoomControlMessage::structure(state)).unwrap_or(Value::Null)
@@ -170,7 +170,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn payload_parses_with_defaults_and_drops_control_token() {
+    fn ignores_unknown_fields_and_applies_defaults() {
         let payload = parse_join_payload(&json!({
             "roomId": "room-1",
             "userId": "u1",

@@ -1,4 +1,4 @@
-//! SYNC-151 tests: `playlist:advance` with reason `ended` is only accepted
+//! `playlist:advance` with reason `ended` is only accepted
 //! when the room's own projection has ended the current item.
 //!
 //! A guest's early `ended` report must nack `unauthorized` without changing
@@ -16,14 +16,14 @@ use serde_json::json;
 use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::playlist_live::SyncOutcome;
-use super::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_domain::playlist_msg::decode_playlist_command;
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 
 const NOW: i64 = 1_700_000_000_000;
 
 /// `false` is a guest (no mutation permission), `true` a mutator.
 fn ended(
-    state: &mut super::state::RoomState,
+    state: &mut bakasync_domain::state::RoomState,
     item_id: &str,
     can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
@@ -33,7 +33,7 @@ fn ended(
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
 fn run_advance(
-    state: &mut super::state::RoomState,
+    state: &mut bakasync_domain::state::RoomState,
     item_id: &str,
     reason: &str,
     can_mutate: bool,
@@ -76,7 +76,7 @@ fn item(id: &str, duration_secs: Option<f64>) -> PlaylistItem {
 
 /// Two-item room paused at `anchor_ms` on the head item (the projection is
 /// the anchor while paused, so the position is exact).
-fn paused_state(head_duration: Option<f64>, anchor_ms: i64) -> super::state::RoomState {
+fn paused_state(head_duration: Option<f64>, anchor_ms: i64) -> bakasync_domain::state::RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", head_duration));
     state.playlist.push(item("item-2", Some(20.0)));

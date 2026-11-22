@@ -1,4 +1,4 @@
-//! Playlist preview over WS (`PLAN.md` §2.9 steps 1–4, T23).
+//! Playlist preview over WS.
 //!
 //! `playlist:preview {url}` (owner or moderator only; the gate and the
 //! 30/min-per-user bucket run in the router before this module): the URL is
@@ -35,9 +35,9 @@ use bakasync_media::ytdlp::{YtDlp, YtDlpError};
 use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys;
 
-/// C2S message type handled here (§2.3).
+/// C2S message type handled here.
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
-/// S2C result type (§2.3).
+/// S2C result type.
 pub const PREVIEW_RESULT_TYPE: &str = "playlist:preview:result";
 /// `room:error` code when flat enumeration exceeds its wall-clock budget.
 pub const PREVIEW_TIMEOUT_CODE: &str = "preview_timeout";
@@ -99,8 +99,8 @@ pub struct PreviewEntry {
     /// Duration in seconds, when known.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub duration_secs: Option<f64>,
-    /// Always false: flat entries carry no live flag (§2.9 step 6 marks
-    /// live items during lazy resolution).
+    /// Always false: flat entries carry no live flag (live items are marked
+    /// during lazy resolution).
     #[serde(default)]
     pub is_live: bool,
     /// Same canonical URL already in the room playlist or repeated inside
@@ -323,8 +323,8 @@ impl PreviewStore for Store {
     }
 }
 
-/// Persist a preview record under `playlist:preview:{previewId}` with the
-/// §4 TTL of 900 s, indexed under `playlist:room:{room}:previews`.
+/// Persist a preview record under `playlist:preview:{previewId}` with a
+/// 900 s TTL, indexed under `playlist:room:{room}:previews`.
 pub async fn save_preview<S: PreviewStore + Sync>(
     store: &S,
     record: &PreviewRecord,

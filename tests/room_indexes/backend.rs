@@ -10,7 +10,7 @@ use crate::support::kevy_store::KevyStore;
 use bakasync_api::auth::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
 use bakasync_api::auth::oidc_identity::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync_api::routes::rest::admin_store::AdminBackend;
-use bakasync_ws::realtime::state::{OwnerKind, RoomState};
+use bakasync_domain::state::{OwnerKind, RoomState};
 
 /// In-memory [`AdminBackend`] over the index sets; `scans` counts SCAN-loop calls.
 #[derive(Debug, Clone, Default)]

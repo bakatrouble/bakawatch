@@ -1,24 +1,24 @@
-//! `room:snapshot` projection (`PLAN.md` §2.3, T09).
+//! `room:snapshot` projection.
 //!
 //! The snapshot serializes the room state through a public projection: the
 //! room-security block goes through
-//! [`crate::realtime::room_security::public_projection`] so
+//! [`bakasync_domain::room_security::public_projection`] so
 //! `joinPasswordHash` / `joinPasswordSalt` never leave the server, and the
 //! action log uses the T13 newest-first helper
-//! ([`crate::realtime::actionlog::action_log_newest_first`]).
+//! ([`bakasync_domain::actionlog::action_log_newest_first`]).
 
 use serde_json::Value;
 
-use super::super::state::RoomState;
 use bakasync_domain::snapshot::{RoomSnapshotMessage, snapshot_payload};
+use bakasync_domain::state::RoomState;
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///
 /// Shape: `{type: "room:snapshot", roomId, payload: {...}}`. The payload
 /// carries the public security view (no hash/salt), the effective YouTube
-/// IFrame value (room override over `youtube_iframe_default`, SYNC-115),
-/// the display name (null when unset, SYNC-150), the permanence flag
-/// (SYNC-160), and the action log newest-first. Unknown future state fields
+/// IFrame value (room override over `youtube_iframe_default`),
+/// the display name (null when unset), the permanence flag,
+/// and the action log newest-first. Unknown future state fields
 /// ride along via the normal struct serialization of the whitelisted fields
 /// below.
 #[must_use]
@@ -32,13 +32,13 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::state::{ActionLogEntry, OwnerKind, create_room_state};
     use super::*;
+    use bakasync_domain::state::{ActionLogEntry, OwnerKind, create_room_state};
 
     #[test]
     fn snapshot_never_contains_password_hash_or_salt() {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        super::super::super::room_security::set_join_password(&mut s, "s3cret-password", 101)
+        bakasync_domain::room_security::set_join_password(&mut s, "s3cret-password", 101)
             .expect("set password");
         let text = serde_json::to_string(&build_snapshot_value(&s, false)).expect("serialize");
         for leaked in ["joinPasswordHash", "joinPasswordSalt"] {
@@ -55,7 +55,7 @@ mod tests {
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], true);
         // Random shape: the flag decides.
-        s.room_id = crate::realtime::slugs::generate_random_slug();
+        s.room_id = bakasync_domain::slugs::generate_random_slug();
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], false);
         s.permanent = true;
@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn snapshot_carries_display_name_null_when_unset() {
-        use super::super::super::room_display_name::set_display_name;
+        use bakasync_domain::room_display_name::set_display_name;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         let snap = build_snapshot_value(&s, false);
         assert!(snap["payload"]["displayName"].is_null());
@@ -78,7 +78,7 @@ mod tests {
     fn snapshot_carries_item_author_when_stamped() {
         use std::collections::HashMap;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        s.playlist.push(super::super::super::state::PlaylistItem {
+        s.playlist.push(bakasync_domain::state::PlaylistItem {
             id: "item-1".to_owned(),
             name: "Some Video".to_owned(),
             source_kind: "remote_url".to_owned(),
@@ -99,7 +99,7 @@ mod tests {
     fn snapshot_action_log_is_newest_first() {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         for i in 0..3 {
-            super::super::super::state::append_action_log(
+            bakasync_domain::state::append_action_log(
                 &mut s,
                 ActionLogEntry::new(&format!("e{i}"), None, i),
                 500,
@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn snapshot_carries_effective_youtube_iframe() {
-        use super::super::super::room_security::set_youtube_iframe;
+        use bakasync_domain::room_security::set_youtube_iframe;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         // No override: the server default shines through.
         let snap = build_snapshot_value(&s, true);

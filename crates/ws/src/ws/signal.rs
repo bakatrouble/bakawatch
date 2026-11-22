@@ -1,9 +1,9 @@
-//! P2P WebRTC signaling passthrough (L02, PLAN §2.3, §2.6, §2.7).
+//! P2P WebRTC signaling passthrough (L02).
 //!
 //! C2S `local-media:webrtc:signal {localMediaId, targetUserId, signal}` is
 //! validated here and forwarded as S2C `local-media:webrtc:signal
 //! {localMediaId, fromUserId, signal}` to the target user's socket only —
-//! never fanned out to the room. Nothing is stored (PLAN §4: signals are
+//! never fanned out to the room. Nothing is stored (signals are
 //! ephemeral; there is no Valkey key for them).
 //!
 //! Gate deviation (from the T10 matrix): signaling is allowed for every role
@@ -195,7 +195,7 @@ pub async fn handle_webrtc_signal(
     msg: &LocalMediaSignalMessage,
 ) -> bool {
     // The message already parsed once at the transport; only the bound
-    // checks can still fail, nacking `invalid_payload` like the old reads.
+    // checks can still fail, nacking `invalid_payload` the same way.
     let Ok(parsed) = parse_signal_message(msg) else {
         return reply(out_tx, &error_event("invalid_payload", None));
     };

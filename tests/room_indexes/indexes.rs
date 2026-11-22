@@ -4,7 +4,7 @@
 use bakasync_api::auth::accounts::{RegisterOutcome, new_uid, register_account};
 use bakasync_api::auth::oidc_identity::{NewOidcAccount, OidcStore};
 use bakasync_api::routes::rest::admin_store::AdminBackend;
-use bakasync_ws::realtime::state::{OwnerKind, create_room_state};
+use bakasync_domain::state::{OwnerKind, create_room_state};
 
 use super::backend::*;
 

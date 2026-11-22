@@ -1,18 +1,18 @@
-//! Presence, seek-preview, and viewer-preference mutations (SYNC-94/95/96).
+//! Presence, seek-preview, and viewer-preference mutations.
 //!
-//! Pure `apply_*` functions over [`RoomState`](super::state::RoomState): the transport persists
+//! Pure `apply_*` functions over [`RoomState`](bakasync_domain::state::RoomState): the transport persists
 //! (CAS on live, direct on fake) and fans out. The gate restricts these to owner/moderator;
 //! the WS buckets for `seek:preview` and `participant:update` run in the router. Every failure
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
-use super::playback::MAX_POSITION_MS;
-use super::state::RoomState;
+use bakasync_domain::playback_msg::MAX_POSITION_MS;
 use bakasync_domain::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 use bakasync_domain::snapshot::PresenceEntry;
+use bakasync_domain::state::RoomState;
 
-pub use bakasync_domain::presence::{PresenceFields, SeekPreview, ViewerMediaPreference};
+use bakasync_domain::presence::SeekPreview;
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
 pub const MAX_VIEWER_PREFERENCES: usize = 50;

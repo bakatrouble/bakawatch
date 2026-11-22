@@ -22,9 +22,9 @@ use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::routes::rest::rooms::{RoomsState, router};
+use bakasync_domain::state::{OwnerKind, create_room_state};
 use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::identity::hash_secret;
-use bakasync_ws::realtime::state::{OwnerKind, create_room_state};
 
 mod support;
 
@@ -32,7 +32,7 @@ use support::kevy_store::KevyStore;
 
 /// Persist a room like the claim path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-fn put_room(store: &KevyStore, state: &bakasync_ws::realtime::state::RoomState) {
+fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
     store.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),

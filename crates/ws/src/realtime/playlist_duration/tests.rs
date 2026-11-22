@@ -1,4 +1,4 @@
-//! Pure coverage for the duration probe trigger and stamp (SYNC-152).
+//! Pure coverage for the duration probe trigger and stamp.
 
 use std::collections::HashMap;
 
@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::{apply_duration_result, duration_job_for, known_duration_secs};
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
-use crate::realtime::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 
 fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     PlaylistItem {
@@ -21,7 +21,7 @@ fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     }
 }
 
-fn state_with(item: PlaylistItem) -> crate::realtime::state::RoomState {
+fn state_with(item: PlaylistItem) -> bakasync_domain::state::RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     state.playlist.push(item);
     state

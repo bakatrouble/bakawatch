@@ -18,12 +18,12 @@ use super::playlist_advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, item_duration, item_error, item_title};
 use super::playlist_duration::{DurationJob, duration_job_for};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
-use super::state::RoomState;
 use super::store::{RoomStateUpdateError, room_state_update};
 use crate::config::WsConfig;
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::playlist_msg::PlaylistCommand;
 use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::state::RoomState;
 use bakasync_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakasync_media::resolve::{ResolveInput, resolve_media_source};
 use bakasync_media::ytdlp::YtDlp;
@@ -52,7 +52,7 @@ pub fn allowlist(serve: &WsConfig) -> AllowList {
 /// the caller. `can_mutate` is the sender's mutation permission (from
 /// [`super::gate::can_mutate`]): the `playlist:advance` op enforces it for
 /// `skip` and for uncorroborated `ended` reports, so both backends reject
-/// identically (SYNC-151).
+/// identically.
 pub fn apply_sync_op(
     state: &mut RoomState,
     cmd: &PlaylistCommand,
@@ -61,7 +61,7 @@ pub fn apply_sync_op(
 ) -> Result<SyncOutcome, PlaylistCmdError> {
     match cmd {
         PlaylistCommand::Select(_) => {
-            // The queue has no click-to-play (SYNC-144): the playing item
+            // The queue has no click-to-play: the playing item
             // moves only through `playlist:advance`. The type stays
             // registered so senders get `selection_locked`, and the
             // Rust gate (here, both backends) enforces it, not the UI.
@@ -122,7 +122,7 @@ pub fn apply_sync_op(
 /// Resolve one URL through the T19 pipeline. Returns the raw outcome;
 /// [`persist_outcome`] mints relay plans before applying.
 ///
-/// `pub` (not `pub(crate)`) so the monolith REST `PlaylistStore` can run the
+/// `pub` (not `pub(crate)`) so the API REST `PlaylistStore` can run the
 /// same resolver for add/retry follow-ups; the engine owns the signature.
 pub async fn run_resolver(
     serve: &WsConfig,
@@ -157,7 +157,7 @@ pub async fn run_resolver(
 /// plus whether a resolve must run. `Err` is the direct `room:error`.
 /// The caller fans out the resolving snapshot immediately and then awaits
 /// [`finish_playlist_resolve`]: that split is what makes a new `add:url` row
-/// appear before its metadata finishes (SYNC-148).
+/// appear before its metadata finishes.
 #[allow(clippy::too_many_arguments)]
 pub async fn begin_playlist_live(
     store: &Store,
@@ -181,7 +181,7 @@ pub async fn begin_playlist_live(
     match updated {
         Ok(ok) => {
             tracing::debug!(
-                room = %crate::telemetry::redact("roomId", room_id),
+                room = %bakasync_domain::redact::redact("roomId", room_id),
                 revision = ok.0.revision,
                 "playlist command"
             );
@@ -198,7 +198,7 @@ pub async fn begin_playlist_live(
 /// applied (ready or error, same id), `[]` when skipped, `[room:error]` when
 /// the store step failed. Single-flight through the N02 resolve lease. A
 /// resolved item with no known duration also yields a duration probe job
-/// (SYNC-152), and a frameable one a thumbnail job (SYNC-147): both run in
+///, and a frameable one a thumbnail job: both run in
 /// the background after this returns, without blocking the resolve or the
 /// add.
 pub async fn finish_playlist_resolve(

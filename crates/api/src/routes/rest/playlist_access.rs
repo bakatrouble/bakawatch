@@ -29,11 +29,11 @@ use std::fmt::Debug;
 use tower_sessions::Session;
 
 use crate::auth::caller;
+use bakasync_domain::state::{Role, RoomState};
 use bakasync_store::AccountRepo;
 use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::dispatch::join::SessionKind;
 use bakasync_ws::realtime::gate::can_mutate;
-use bakasync_ws::realtime::state::{Role, RoomState};
 
 /// Read surface the playlist auth decision needs: the room record plus the
 /// anonymous-identity check. Implemented for the production store (see
@@ -170,8 +170,8 @@ mod tests {
     use super::*;
     use crate::auth::accounts::{RegisterOutcome, StoredAccount};
     use crate::auth::sessions::test_session;
+    use bakasync_domain::state::{OwnerKind, Participant, create_room_state};
     use bakasync_ws::realtime::identity::hash_secret;
-    use bakasync_ws::realtime::state::{OwnerKind, Participant, create_room_state};
 
     /// Minimal in-memory [`PlaylistAuthStore`]: states plus identity hashes.
     #[derive(Default)]

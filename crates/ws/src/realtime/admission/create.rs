@@ -1,14 +1,14 @@
 //! Store-backed room creation: runs the admission decision, then claims the
 //! slug atomically through `slugs.rs` (T04) and persists ownership through
-//! T05's [`create_room_state`](super::super::state::create_room_state).
+//! T05's [`create_room_state`](bakasync_domain::state::create_room_state).
 
 use thiserror::Error;
 
 use super::{Admission, SlugMode, decide};
 use crate::config::WsConfig;
 use crate::realtime::slugs::{self, SlugError};
-use crate::realtime::state::{RoomState, create_room_state, now_ms};
-use crate::realtime::store::RoomStoreError;
+use bakasync_domain::state::{RoomState, create_room_state, now_ms};
+use bakasync_store::room_state::RoomStoreError;
 use bakasync_store::valkey::{Store, StoreError};
 
 /// A room [`create_room`] produced: freshly claimed (`created: true`) or an
@@ -67,12 +67,12 @@ impl From<SlugError> for AdmissionError {
 /// * Custom (account callers): an already-claimed slug joins
 ///   (`created: false`); a claim-race loss re-loads the winner and also
 ///   joins, and `slug_taken` is returned only when the winner's record is
-///   unexpectedly gone. Custom rooms are permanent (SYNC-160); anonymous
+///   unexpectedly gone. Custom rooms are permanent; anonymous
 ///   callers can never reach this arm (`decide` rejects them first).
 /// * Random: [`slugs::claim_random_slug`] generates and retries. Random
-///   rooms are temporary (SYNC-160): swept after 24 h empty.
+///   rooms are temporary: swept after 24 h empty.
 /// * The owner is the caller: account user id, or the anonymous `userId`
-///   ([`OwnerKind`](crate::realtime::state::OwnerKind) accordingly), stored
+///   ([`OwnerKind`](bakasync_domain::state::OwnerKind) accordingly), stored
 ///   via T05's [`create_room_state`].
 pub async fn create_room(
     store: &Store,
@@ -87,10 +87,10 @@ pub async fn create_room(
     };
     let owner_id = caller.user_id().to_owned();
     let owner_kind = caller.owner_kind();
-    // Custom slugs are permanent, random slugs temporary (SYNC-160). The
+    // Custom slugs are permanent, random slugs temporary. The
     // flag rides inside the claimed JSON so the winner's record reads back
-    // with it; old custom-slug records stay permanent via the migration
-    // rule in `is_permanent` even when the flag is absent.
+    // with it; custom-slug records stored without the flag stay permanent
+    // via the migration rule in `is_permanent`.
     let state_json = |slug: &str, permanent: bool| {
         let mut state = create_room_state(slug, &owner_id, owner_kind, now_ms());
         state.permanent = permanent;

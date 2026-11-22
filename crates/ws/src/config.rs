@@ -1,16 +1,15 @@
-//! WS engine config (SYNC-207 step 6): the subset of the serve config the
+//! WS engine config: the subset of the serve config the
 //! realtime engine and the socket transport read.
 //!
-//! The crate must not import the monolith config layer, so the monolith
-//! fills this struct from `WsConfig` (`ws_config_from_serve` in
-//! `bakasync::api::ws`). Tests use [`WsConfig::test_config`], which pins
-//! the same defaults the old `default_serve_config` literal carried.
+//! The crate must not import the API config layer, so `bakasync-api`
+//! fills this struct through `ws_config_from_serve`. Tests use
+//! [`WsConfig::test_config`], which pins the engine defaults.
 
 use bakasync_media::ytdlp::YtDlpConfig;
 
 /// Settings the WS engine reads. Field-for-field the subset of
-/// `WsConfig` the moved `realtime` + `api::ws` code touches; every other
-/// serve field (ports, OIDC, logging, session cookies) stays monolith-only.
+/// `ServeConfig` the realtime engine and socket transport touch; every other
+/// serve field (ports, OIDC, logging, session cookies) stays API-only.
 #[derive(Debug, Clone)]
 pub struct WsConfig {
     /// `ALLOW_ANONYMOUS`: anonymous callers may create random-slug rooms.
@@ -29,15 +28,15 @@ pub struct WsConfig {
     /// `PROXY_ALLOW_PRIVATE_HOSTS`: SSRF exemptions for the media gate.
     pub proxy_allow_private_hosts: Vec<String>,
     /// Media-pipeline config (yt-dlp binary, proxy, timeouts, Valkey URL),
-    /// filled from the same serve fields the old `ytdlp_config_from_serve`
-    /// helper read.
+    /// filled from the same serve fields the API `ws_config_from_serve`
+    /// helper reads.
     pub ytdlp: YtDlpConfig,
 }
 
 impl WsConfig {
     /// Test default: anonymous creation allowed, Valkey URL present (so
-    /// validation would pass), matching the old monolith test literal.
-    /// Production always overrides this via `ws_config_from_serve`.
+    /// validation would pass). Production always overrides this via
+    /// `ws_config_from_serve`.
     #[must_use]
     pub fn test_config() -> Self {
         Self {

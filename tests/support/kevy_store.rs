@@ -15,10 +15,10 @@ use bakasync_api::auth::accounts::{
 use bakasync_api::auth::oidc_identity::{
     ClaimOidcOutcome, NewOidcAccount, OIDC_IDENTITY_MEMBER, OidcStore,
 };
+use bakasync_domain::state::RoomState;
 use bakasync_store::accounts::CLAIM_ACCOUNT_SCRIPT;
 use bakasync_store::identities::CLAIM_OIDC_SCRIPT;
 use bakasync_store::valkey::keys;
-use bakasync_ws::realtime::state::RoomState;
 use kevy::{Argv, KevyCommands, KeyspaceStore as KevyKeyspace};
 use std::sync::{
     Arc, Mutex,

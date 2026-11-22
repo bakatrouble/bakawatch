@@ -1,13 +1,13 @@
-//! Message router: string dispatch over wire `type` (`PLAN.md` §2.3, T09).
+//! Message router: string dispatch over wire `type`.
 //!
 //! `room:join` and the six playback commands (T11) are matched here;
 //! playlist handlers land in T12 through the same match. Messages that fail
-//! the transport parse (unknown or retired `type` values) never reach
+//! the transport parse (unknown or removed `type` values) never reach
 //! this router: the transport answers them with `room:error` /
-//! `invalid_payload` directly. Every mutating §2.3 type is role-gated here
+//! `invalid_payload` directly. Every mutating type is role-gated here
 //! first (T10): unauthorized senders get `room:error` / `unauthorized`.
 //!
-//! Rate limits: the WS buckets from [`crate::ratelimit`] (§2.7) are
+//! Rate limits: the WS buckets from [`crate::ratelimit`] are
 //! checked in [`Router::route`] for the hot types below. A hot message that
 //! passes its bucket routes to its handler; one that exhausts its bucket
 //! ends in `rate_limited` — the mechanism runs before the handlers do.
@@ -24,9 +24,9 @@ use serde_json::Value;
 use crate::ratelimit::RoomUser;
 use crate::ratelimit::{WsMessageKind, WsRateLimits};
 use crate::realtime::gate::{self, UNAUTHORIZED_CODE};
-use crate::realtime::state::Role;
 use bakasync_domain::join_msg::SessionKind;
 use bakasync_domain::playback_msg::PlaybackOp;
+use bakasync_domain::state::Role;
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;
@@ -138,12 +138,12 @@ impl Router {
 
     /// Route one inbound message. Hot types are bucket-checked first (needs
     /// the sender's `(room, user)` key; without a key no check is possible
-    /// and the message flows on). Every mutating type in the §2.3 table is
+    /// and the message flows on). Every mutating type in the table is
     /// then role-gated in this one place (T10): unauthorized senders get
     /// `room:error` / `unauthorized`. Messages without a dispatch handler
     /// (`room:delete`, the local-media provider messages — all intercepted by
-    /// the transport before routing) nack `invalid_payload`, like the old
-    /// table's fallthrough. `room:join` is never gated.
+    /// the transport before routing) nack `invalid_payload`.
+    /// `room:join` is never gated.
     #[allow(clippy::cast_possible_truncation)] // retry backoff clamped to u64 range above.
     pub fn route(
         &self,

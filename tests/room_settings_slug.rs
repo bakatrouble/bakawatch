@@ -21,10 +21,8 @@ use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::routes::rest::admin_store::AdminBackend;
 use bakasync_api::routes::rest::rooms::{RoomsState, router};
+use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_store::valkey::keys;
-use bakasync_ws::realtime::state::{
-    OwnerKind, Participant, Role, add_participant, create_room_state,
-};
 use bakasync_ws::ws::WsState;
 
 mod support;
@@ -33,7 +31,7 @@ use support::kevy_store::KevyStore;
 
 /// Seed one room like the admission path does: state JSON, `room:index`,
 /// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-fn put_room(store: &KevyStore, state: &bakasync_ws::realtime::state::RoomState) {
+fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
     store.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
@@ -44,7 +42,7 @@ fn put_room(store: &KevyStore, state: &bakasync_ws::realtime::state::RoomState) 
     }
 }
 
-fn read_room(store: &KevyStore, room_id: &str) -> bakasync_ws::realtime::state::RoomState {
+fn read_room(store: &KevyStore, room_id: &str) -> bakasync_domain::state::RoomState {
     let json = store
         .get(&keys::room_state(room_id))
         .unwrap_or_else(|| panic!("room {room_id} stored"));
@@ -107,7 +105,7 @@ async fn patch(
     (status, body)
 }
 
-fn owner_room(owner_uid: &str) -> bakasync_ws::realtime::state::RoomState {
+fn owner_room(owner_uid: &str) -> bakasync_domain::state::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
     add_participant(&mut state, owner_uid, Participant::new(Role::Owner, 1), 1);
     state

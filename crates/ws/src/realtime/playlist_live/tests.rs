@@ -1,4 +1,4 @@
-//! SYNC-148: an `add:url` row appears while metadata is still fetching.
+//! An `add:url` row appears while metadata is still fetching.
 //! (Adds now arrive over REST; the sync half is the same `add_resolving`
 //! reducer both surfaces call.)
 use std::net::IpAddr;
@@ -7,9 +7,9 @@ use std::str::FromStr as _;
 use crate::realtime::playlist_cmd::{
     PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
 };
-use crate::realtime::{OwnerKind, create_room_state};
 use bakasync_domain::media::{PlaybackMode, ResolvedMedia, SourceKind, TextTrack};
 use bakasync_domain::safety::{AllowList, DnsLookup, DnsLookupError};
+use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use serde_json::json;
 
 struct PublicDns;
@@ -32,7 +32,7 @@ fn ctx() -> PlaylistCtx<'static> {
     }
 }
 
-fn add_url(state: &mut crate::realtime::RoomState) -> (String, String) {
+fn add_url(state: &mut RoomState) -> (String, String) {
     // The sync half the REST handler runs: validate + insert the
     // `resolving` row, then resolve out of band.
     let url = "https://example.com/v.mp4".to_owned();
@@ -157,7 +157,7 @@ fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
         decode_playlist_command(msg_type, &envelope(msg_type, fields.clone()))
             .unwrap_or_else(|_| panic!("valid {msg_type} decodes: {fields}"));
     }
-    // Each invalid shape fails the struct decode, and so do the retired
+    // Each invalid shape fails the struct decode, and so do the removed
     // socket commands: unknown types never decode.
     for (msg_type, fields) in [
         (

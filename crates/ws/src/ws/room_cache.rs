@@ -1,4 +1,4 @@
-//! Per-room state cache fed by Valkey pub/sub (SYNC-112).
+//! Per-room state cache fed by Valkey pub/sub.
 //!
 //! One subscriber task per room — one `SUBSCRIBE` connection each, dropped on
 //! exit — keeps the cached [`RoomState`] fresh, so the ticker's 250 ms loop
@@ -15,16 +15,16 @@ use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use tokio::sync::{RwLock, watch};
-// SYNC-223: `broadcast` only feeds the `Fake` subscriber (behind `test-helpers`).
+// `broadcast` only feeds the `Fake` subscriber (behind `test-helpers`).
 #[cfg(any(test, feature = "test-helpers"))]
 use tokio::sync::broadcast;
 
 use super::{RoomBackend, WsState};
-// SYNC-223: `FakeStore` is test-only behind `test-helpers`.
+// `FakeStore` is test-only behind `test-helpers`.
 #[cfg(any(test, feature = "test-helpers"))]
 use crate::realtime::dispatch::FakeStore;
-use crate::realtime::state::RoomState;
 use crate::realtime::store::decode_state_message;
+use bakasync_domain::state::RoomState;
 use bakasync_store::valkey::keys;
 
 /// Latest known room state per active room, plus each room's subscriber.
@@ -132,7 +132,7 @@ async fn apply_payload(room: &str, cache: &RoomCache, backend: &RoomBackend, pay
 }
 
 /// Fake subscriber: one resync GET on start and on lag, then bus messages.
-// SYNC-223: test-only behind `test-helpers` (drives the `Fake` backend).
+// Test-only behind `test-helpers` (drives the `Fake` backend).
 #[cfg(any(test, feature = "test-helpers"))]
 async fn fake_subscriber(
     room: &str,
@@ -229,8 +229,8 @@ async fn shutdown_sleep(shutdown: &mut watch::Receiver<bool>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::realtime::state::{OwnerKind, create_room_state};
-    use crate::realtime::store::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
+    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_domain::state::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
 
     fn sample(room: &str, revision: u64) -> RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
@@ -241,7 +241,7 @@ mod tests {
     /// State whose JSON exceeds the inline limit (revision-only publish).
     fn big(room: &str, revision: u64) -> RoomState {
         let mut state = sample(room, revision);
-        let item = crate::realtime::state::PlaylistItem {
+        let item = bakasync_domain::state::PlaylistItem {
             id: "big".to_owned(),
             extra: HashMap::from([(
                 "blob".to_owned(),

@@ -1,4 +1,4 @@
-//! `participant:update`, `seek:preview`, `viewer:media:preferences` (SYNC-94/95/96).
+//! `participant:update`, `seek:preview`, `viewer:media:preferences`.
 //!
 //! Presence heartbeat, live seek indicator, and per-viewer per-item choice.
 //! The gate and the WS buckets already ran in the router; only validation
@@ -19,11 +19,11 @@ use crate::realtime::playback::control_event;
 use crate::realtime::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
-use crate::realtime::state::now_ms;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 use crate::ws::schema::c2s_media::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
+use bakasync_domain::state::now_ms;
 
 /// Resolve the target room: the envelope's `roomId`, else the socket's
 /// joined room.
@@ -59,7 +59,7 @@ pub(crate) async fn handle_participant_update(
     // decode below only re-checks the already-typed shape; the room lookup
     // still runs first so `room_not_found` keeps its precedence over
     // `invalid_payload`.
-    let broadcast = |room_state: &crate::realtime::state::RoomState| {
+    let broadcast = |room_state: &bakasync_domain::state::RoomState| {
         state.fanout().publish(FanoutEvent::room(
             &room,
             presence_batch_event(&room, presence_entries(room_state)),

@@ -16,8 +16,8 @@ use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use thiserror::Error;
 
 use super::identity::IdentityError;
-use super::room_security::RoomSecurityError;
-use super::state::RoomState;
+use bakasync_domain::room_security::RoomSecurityError;
+use bakasync_domain::state::RoomState;
 
 /// Hashing failure for account passwords. [`crate::auth`] has no
 /// error type of its own (its sync fns return `String`/`bool`), so the
@@ -86,7 +86,7 @@ pub async fn verify_secret_async(secret: &str, hash: &str) -> Result<bool, Ident
 }
 
 /// Set the room join password off-thread. Same semantics as
-/// [`super::room_security::set_join_password`]: an empty password is
+/// [`bakasync_domain::room_security::set_join_password`]: an empty password is
 /// rejected before any hashing, and success writes the hash plus salt,
 /// enables the gate, stamps the time, and bumps `admissionVersion`.
 pub async fn set_join_password_async(
@@ -111,13 +111,13 @@ pub async fn set_join_password_async(
     security.join_password_salt = salt;
     security.join_password_enabled = true;
     security.join_password_updated_at = Some(now_ms);
-    super::room_security::bump_admission(state, now_ms);
+    bakasync_domain::room_security::bump_admission(state, now_ms);
     Ok(())
 }
 
 /// Check a join-password candidate off-thread. `Ok(false)` when no password
 /// is set or the hash does not verify, exactly like
-/// [`super::room_security::verify_join_password`]; `Err` only when the
+/// [`bakasync_domain::room_security::verify_join_password`]; `Err` only when the
 /// blocking task fails (fail closed, never `Ok(true)`).
 pub async fn verify_join_password_async(
     state: &RoomState,
@@ -165,8 +165,8 @@ pub async fn verify_account_password_async(
 
 #[cfg(test)]
 mod tests {
-    use super::super::state::{OwnerKind, create_room_state};
     use super::*;
+    use bakasync_domain::state::{OwnerKind, create_room_state};
 
     /// A real `JoinError` from a panicking blocking task. (Parking or aborting a
     /// blocking thread would never return: the runtime waits for blocking threads.)
@@ -264,7 +264,7 @@ mod tests {
             "same false as sync"
         );
         let mut unset = create_room_state("room-2", "owner-1", OwnerKind::User, 100);
-        super::super::room_security::clear_join_password(&mut unset, 300);
+        bakasync_domain::room_security::clear_join_password(&mut unset, 300);
         assert_eq!(
             verify_join_password_async(&unset, "s3cret-pw").await,
             Ok(false),

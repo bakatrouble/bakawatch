@@ -1,7 +1,7 @@
 //! Typed C2S playlist command union: decode the flat envelope into one of
 //! the five socket-kept `playlist:*` message structs.
 //!
-//! Thin re-export of [`bakasync_domain::playlist_msg`] (SYNC-204 step 3) for
+//! Thin re-export of [`bakasync_domain::playlist_msg`] for
 //! the command enum and the envelope decode; the typed-message conversion
 //! stays here — it needs the [`ClientMessage`] union.
 

@@ -1,4 +1,4 @@
-//! Timeline regression tests (SYNC-143): the room projection never passes
+//! Timeline regression tests: the room projection never passes
 //! the current item's known duration, and changing the playing item
 //! restarts the timeline at 0 while keeping the paused flag.
 
@@ -6,12 +6,14 @@ use std::collections::HashMap;
 
 use serde_json::json;
 
-use super::playback::{PlaybackOp, apply_pause, projected_ms};
-use super::playlist_advance::{AdvanceOutcome, AdvanceReason, advance};
+use super::playback::{apply_pause, projected_ms};
+use super::playlist_advance::{AdvanceOutcome, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
 use super::playlist_live::SyncOutcome;
-use super::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::playback_msg::PlaybackOp;
+use bakasync_domain::playlist_msg::AdvanceReason;
 use bakasync_domain::playlist_msg::decode_playlist_command;
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
 /// cap: the six C2S playback commands round-trip through their wire names.
@@ -30,7 +32,7 @@ const NOW: i64 = 1_700_000_000_000;
 /// run the pure op — the same path the transport handler takes.
 #[allow(clippy::too_many_arguments)]
 fn run_cmd(
-    state: &mut super::state::RoomState,
+    state: &mut bakasync_domain::state::RoomState,
     msg_type: &str,
     fields: serde_json::Value,
     can_mutate: bool,
@@ -137,7 +139,7 @@ fn advance_with_next_removes_current_and_plays_next() {
 }
 
 /// End-of-media advances exactly like skip once the room's own projection
-/// has reached the item's known duration (SYNC-151): here the unpaused room
+/// has reached the item's known duration: here the unpaused room
 /// clamps the projection at the 10 s item, so even a guest report applies.
 /// Permission (`skip` needs `can_mutate`, early/unknown-duration `ended`
 /// needs it too) lives in the op alongside the projection check.

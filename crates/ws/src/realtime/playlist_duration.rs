@@ -1,4 +1,4 @@
-//! Duration write-back for resolved items with no known length (SYNC-152).
+//! Duration write-back for resolved items with no known length.
 //!
 //! [`duration_job_for`] decides — purely — whether a freshly resolved item
 //! needs a server duration probe: the item is `ready`, carries no known
@@ -21,10 +21,10 @@
 use super::playback::item_duration_ms;
 use super::playlist_cmd::{PlaylistCtx, item_duration};
 use super::playlist_thumbnail::is_fetchable_playable;
-use super::state::{RoomState, now_ms};
 use super::store::room_state_update;
 use crate::config::WsConfig;
 use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::duration::probe_duration;
 use bakasync_store::valkey::Store;
 
@@ -51,7 +51,7 @@ pub struct DurationJob {
 /// and the `ended` check agree on what "known" means.
 #[must_use]
 #[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
-pub fn known_duration_secs(item: &super::state::PlaylistItem) -> Option<f64> {
+pub fn known_duration_secs(item: &bakasync_domain::state::PlaylistItem) -> Option<f64> {
     item_duration_ms(item).map(|ms| ms as f64 / 1000.0)
 }
 
@@ -121,7 +121,7 @@ pub async fn run_duration_job(
         Ok(secs) => secs,
         Err(e) => {
             tracing::debug!(
-                room = %crate::telemetry::redact("roomId", &job.room_id),
+                room = %bakasync_domain::redact::redact("roomId", &job.room_id),
                 item = %job.item_id,
                 error = %e,
                 "duration probe failed; leaving the item unchanged"

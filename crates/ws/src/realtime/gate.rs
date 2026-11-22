@@ -1,14 +1,14 @@
-//! Role gate for WS mutations (`PLAN.md` §2.4, T10).
+//! Role gate for WS mutations.
 //!
 //! Pure predicates over ([`SessionKind`], [`Role`]): owner and moderator may
 //! mutate, guests may not. `player` and `control` sessions are not
 //! token-gated — the identity's room role decides, exactly like `room`
 //! sessions. `embed` follows the `room` rule. Owner-only security ops stay
-//! owner-only. Ownership transfer (T05) lives in [`super::ownership`] and is
-//! untouched by this module.
+//! owner-only. Ownership transfer (T05) lives in
+//! [`bakasync_domain::ownership`] and is untouched by this module.
 
 use super::dispatch::join::SessionKind;
-use super::state::Role;
+use bakasync_domain::state::Role;
 
 /// `room:error` code for a message the sender's role may not send.
 pub const UNAUTHORIZED_CODE: &str = "unauthorized";
@@ -26,25 +26,25 @@ pub enum OpClass {
     ManageSecurity,
 }
 
-/// Classify a C2S message type (§2.3). Returns `None` for `room:join` and for
+/// Classify a C2S message type. Returns `None` for `room:join` and for
 /// unknown types, which the router nacks with `invalid_payload` as today.
 /// `playlist:advance` is also `None`: its `reason` field splits
 /// permission (`skip` needs [`can_mutate`], `ended` is open to every
 /// role), which the router cannot see, so [`authorize_advance`] runs in
-/// the transport instead (SYNC-144/146).
+/// the transport instead.
 #[must_use]
 pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
     match msg_type {
-        // Owner-only security op (§2.4). `room:delete` over WS is
-        // owner-only too: the admin path is `DELETE /api/rooms/{id}` (§2.10),
+        // Owner-only security op. `room:delete` over WS is
+        // owner-only too: the admin path is `DELETE /api/rooms/{id}`,
         // so a moderator must never delete through the socket. Room settings
-        // (passwords, default role, YouTube IFrame, display name, slug) moved
-        // to `PATCH /api/rooms/{id}/settings` (§2.4), and participant roles
-        // moved to `PUT /api/rooms/{id}/participants/{userId}/role`; the old
+        // (passwords, default role, YouTube IFrame, display name, slug) live at
+        // `PATCH /api/rooms/{id}/settings`, and participant roles live at
+        // `PUT /api/rooms/{id}/participants/{userId}/role`; the removed
         // WS message types are unknown here and nack with `invalid_payload`.
         "room:delete" => Some(OpClass::ManageSecurity),
-        // Playback state; playlist state, preview, and import (§2.9:
-        // owner/moderator only); preferences and local-media relay
+        // Playback state; playlist state, preview, and import
+        // (owner/moderator only); preferences and local-media relay
         // chunks/ready/abr.
         // `playlist:select` stays Mutate-gated (defense in depth: the op
         // itself also rejects with `selection_locked`); `playlist:advance`
@@ -88,8 +88,7 @@ pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
     matches!(role, Role::Owner | Role::Moderator)
 }
 
-/// Whether `role` may send `playlist:advance` with `reason` (SYNC-144/146,
-/// SYNC-151).
+/// Whether `role` may send `playlist:advance` with `reason`.
 ///
 /// The router cannot gate `playlist:advance` by role: `skip` needs the
 /// mutation permission while `ended` must reach the server from every
@@ -221,7 +220,7 @@ mod tests {
         assert!(!authorize_advance(Role::Guest, "skip"));
         // Ended reports come from every joined member, guests included
         // (each viewer's player reports; the op dedupes by item id and
-        // enforces the SYNC-151 projection rule). This coarse gate stays
+        // enforces the projection rule). This coarse gate stays
         // open; the op nacks uncorroborated reports as `unauthorized`.
         for role in ROLES {
             assert!(authorize_advance(role, "ended"), "{role:?} ended");
@@ -323,8 +322,8 @@ mod tests {
         }
         // The room settings moved to `PATCH /api/rooms/{id}/settings` and
         // participant roles moved to
-        // `PUT /api/rooms/{id}/participants/{userId}/role`: the old WS types
-        // classify as nothing here.
+        // `PUT /api/rooms/{id}/participants/{userId}/role`: the removed WS
+        // types classify as nothing here.
         for msg in [
             "room:password:set",
             "room:password:clear",

@@ -1,5 +1,5 @@
 //! Dispatch tests for `participant:update`, `seek:preview`, and
-//! `viewer:media:preferences` (SYNC-94/95/96).
+//! `viewer:media:preferences`.
 //!
 //! These run the full path through [`dispatch_inbound_envelope`]: the router
 //! gate and buckets first, then the presence handlers with persistence on
@@ -14,7 +14,7 @@ use super::ClientMessage;
 use super::inbound::SocketState;
 use super::{FanoutEvent, RoomBackend, WsState, dispatch_inbound_envelope};
 use crate::realtime::dispatch::join::SessionKind;
-use crate::realtime::state::{
+use bakasync_domain::state::{
     OwnerKind, Participant, PlaylistItem, Role, add_participant, create_room_state,
 };
 

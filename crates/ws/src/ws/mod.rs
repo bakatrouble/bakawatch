@@ -1,4 +1,4 @@
-//! WebSocket transport for `GET /api/ws` (PLAN §2.2, T08–T09).
+//! WebSocket transport for `GET /api/ws`.
 //!
 //! This module owns the upgrade route, the per-socket loop (ping/pong
 //! heartbeat with `session:clock`, outbound queue cap, `requestId` dedupe,
@@ -7,7 +7,7 @@
 //!
 //! Room join and message dispatch are wired in [`inbound`]: inbound frames
 //! arrive as the flat envelope shape `{type, requestId?, sourceUserId?,
-//! …fields inline}` (PLAN §2.3) and are routed through the dispatch
+//! …fields inline}` and are routed through the dispatch
 //! [`Router`](crate::realtime::dispatch::router::Router). Room-scoped S2C
 //! events travel on the fan-out with the room id attached; each socket
 //! forwards only its own rooms' events.
@@ -82,7 +82,7 @@ pub struct WsState {
     router: Arc<DispatchRouter>,
     pending: PendingChunks,
     providers: ProviderTable,
-    /// SQL room registry for creation/deletion dual-writes (SYNC-164).
+    /// SQL room registry for creation/deletion dual-writes.
     /// Shared across clones; set once in `main` after the metadata
     /// database connects, empty in tests. Creation registers it, deletion
     /// removes from it.
@@ -104,7 +104,7 @@ impl WsState {
     /// override with [`WsState::with_backend`]).
     #[must_use]
     pub fn new() -> Self {
-        // SYNC-223: `RoomBackend::fake` is test-only behind `test-helpers`.
+        // `RoomBackend::fake` is test-only behind `test-helpers`.
         // Production (`main`) always overrides this via `with_backend`.
         #[cfg(any(test, feature = "test-helpers"))]
         let backend = RoomBackend::fake();
@@ -195,7 +195,7 @@ impl WsState {
         &self.registry
     }
 
-    /// Per-room state cache fed by pub/sub (SYNC-112).
+    /// Per-room state cache fed by pub/sub.
     #[must_use]
     pub fn room_cache(&self) -> &RoomCache {
         &self.room_cache
@@ -281,12 +281,12 @@ impl WsState {
         let _ = self.shutdown_tx.send(true);
     }
 
-    /// SYNC-160 leave path: stamp the empty age on every room in
+    /// Leave path: stamp the empty age on every room in
     /// `sock_rooms` that has no members left (the caller already removed
     /// the socket from the registry). Rooms with members left are untouched;
     /// joins clear the stamp through `add_participant`.
     pub async fn note_rooms_quiet(&self, sock_rooms: &std::collections::HashSet<String>) {
-        let now = crate::realtime::state::now_ms();
+        let now = bakasync_domain::state::now_ms();
         for room in sock_rooms {
             if self.registry.is_empty(room).await {
                 self.backend.note_room_quiet(room, now).await;

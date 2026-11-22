@@ -1,4 +1,4 @@
-//! S2C events beyond the join triple (`PLAN.md` §2.3, T09 follow-up).
+//! S2C events beyond the join triple.
 //!
 //! [`super::join`] builds `room:snapshot`, `session:capabilities`, and
 //! `room:control` for the join flow itself. This module adds the constructors
@@ -11,11 +11,11 @@
 
 use serde_json::Value;
 
-use super::super::state::{Role, RoomState};
 use bakasync_domain::notices::{
     AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
 };
 use bakasync_domain::snapshot::PresenceEntry;
+use bakasync_domain::state::{Role, RoomState};
 
 /// `room:admission:changed`: emitted when the join password or the default
 /// role changes. Carries the public admission view only — never the
@@ -74,9 +74,9 @@ pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::room_security::set_join_password;
-    use super::super::super::state::{OwnerKind, create_room_state};
     use super::*;
+    use bakasync_domain::room_security::set_join_password;
+    use bakasync_domain::state::{OwnerKind, create_room_state};
 
     fn sample_state() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 100)
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn presence_entries_keep_join_order() {
-        use super::super::super::state::{Participant, add_participant};
+        use bakasync_domain::state::{Participant, add_participant};
         let mut state = sample_state();
         add_participant(&mut state, "u-late", Participant::new(Role::Guest, 30), 30);
         add_participant(&mut state, "u-early", Participant::new(Role::Guest, 10), 10);
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn presence_entries_list_participants() {
-        use super::super::super::state::{Participant, add_participant};
+        use bakasync_domain::state::{Participant, add_participant};
         let mut state = sample_state();
         add_participant(&mut state, "u1", Participant::new(Role::Guest, 10), 10);
         let entries = presence_entries(&state);

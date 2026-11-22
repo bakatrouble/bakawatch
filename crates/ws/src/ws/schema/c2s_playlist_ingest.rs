@@ -1,6 +1,6 @@
 //! Flat C2S playlist ingest: preview (T23).
 //!
-//! Owner or moderator only (§2.4, §2.9). Preview answers
+//! Owner or moderator only. Preview answers
 //! `playlist:preview:result` on the sender's socket only. Adds and import
 //! moved to REST (`src/rest/playlist.rs`); their reducers live in
 //! [`crate::realtime::playlist_cmd`], [`crate::realtime::playlist_local`],

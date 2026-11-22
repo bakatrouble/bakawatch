@@ -1,12 +1,7 @@
-//! WS telemetry helpers (SYNC-207 step 6).
+//! WS telemetry helpers.
 //!
-//! [`redact`] is the shared [`bakasync_domain::redact`] copy (moved to the
-//! domain crate in step 5), re-exported so the moved engine code keeps its
-//! `telemetry::redact` shape. [`ws_message_span`] is the per-inbound-message
-//! span helper, moved here with its only callers (the socket transport):
-//! the message type (never the payload) plus the room slug when known.
-
-pub use bakasync_domain::redact::redact;
+//! [`ws_message_span`] is the per-inbound-message span helper: the message
+//! type (never the payload) plus the room slug when known.
 
 /// One span per inbound WS message: the message type (never the payload)
 /// plus the room slug when the sender's room is known (the join payload for

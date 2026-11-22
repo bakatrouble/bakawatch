@@ -9,7 +9,7 @@
 use std::fmt::Debug;
 
 use super::identity::verify_secret;
-use super::state::RoomState;
+use bakasync_domain::state::RoomState;
 use bakasync_store::valkey::Store;
 
 /// Store seam for [`super::delete::delete_room`]: batched deletes,
@@ -84,8 +84,8 @@ impl DeleteStore for Store {
     async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, Self::Error> {
         match self.get_room_state(room_id).await {
             Ok(state) => Ok(state),
-            Err(crate::realtime::store::RoomStoreError::Store(err)) => Err(err),
-            Err(crate::realtime::store::RoomStoreError::Json(_)) => Err(
+            Err(bakasync_store::room_state::RoomStoreError::Store(err)) => Err(err),
+            Err(bakasync_store::room_state::RoomStoreError::Json(_)) => Err(
                 bakasync_store::valkey::StoreError::client_msg("corrupt room state"),
             ),
         }
@@ -149,9 +149,9 @@ impl DeleteStore for Store {
 #[cfg(test)]
 mod live_tests {
     use super::super::delete::{DeleteOutcome, delete_room};
-    use super::super::state::{OwnerKind, create_room_state};
     use super::*;
     use crate::realtime::admission::{Caller, SiteRole};
+    use bakasync_domain::state::{OwnerKind, create_room_state};
     use bakasync_store::test_helpers::connect_test_store;
     use bakasync_store::valkey::keys;
 

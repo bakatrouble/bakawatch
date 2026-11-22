@@ -43,13 +43,13 @@ use super::RoomsState;
 use super::settings_patch::{SettingsError, apply_patch, authorize_and_validate, err};
 use crate::auth::caller;
 use crate::routes::rest::schema::room_settings::RoomSettingsPatch;
+use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_store::{AccountRepo, RenameOutcome, RoomRegistry};
 use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::delete::{check_owner, is_site_admin};
 use bakasync_ws::realtime::delete_store::DeleteStore;
 use bakasync_ws::realtime::dispatch::s2c::admission_changed_event;
 use bakasync_ws::realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync_ws::realtime::state::{RoomState, now_ms};
 use bakasync_ws::realtime::store::SaveRoomState;
 use bakasync_ws::ws::schema::s2c::snapshot_payload;
 use bakasync_ws::ws::{FanoutEvent, WsState};
@@ -272,7 +272,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_ws::realtime::state::{
+    use bakasync_domain::state::{
         OwnerKind, Participant, Role, add_participant, create_room_state,
     };
 

@@ -1,17 +1,17 @@
-//! Room create/join admission rules (`PLAN.md` §2.8, §2.4, §2.3, §5).
+//! Room create/join admission rules.
 //!
 //! Pure decision logic ([`decide`]) plus the thin Store-backed entry point
 //! ([`create`] → [`create_room`]) that runs the decision and then claims the
 //! slug through the T04 slug module ([`super::slugs`]). No slug logic is
 //! duplicated here.
 //!
-//! Matrix (§2.8): an existing room is always [`Admission::Join`], for
+//! Matrix: an existing room is always [`Admission::Join`], for
 //! anonymous and account callers alike — joining never requires login. A
-//! missing room is a creation request (`room:join` with a new id creates,
-//! §2.3): anonymous callers create only with a server-generated random slug
+//! missing room is a creation request (`room:join` with a new id creates):
+//! anonymous callers create only with a server-generated random slug
 //! and only while `ALLOW_ANONYMOUS=true`; any custom slug from an anonymous
 //! caller is rejected with `custom_slug_requires_login` (a `slug_invalid`
-//! style reject, new wire reason documented in §2.8). Logged-in callers may
+//! style reject with its own wire reason). Logged-in callers may
 //! create with a random or a custom slug. `slug_taken` surfaces only from the
 //! atomic claim race, never from [`decide`].
 
@@ -22,8 +22,8 @@ mod tests;
 pub use create::{AdmissionError, RoomCreated, create_room};
 
 use super::slugs;
-use super::state::OwnerKind;
 use crate::config::WsConfig;
+use bakasync_domain::state::OwnerKind;
 
 /// Site role of a logged-in caller. Defined here so admission stays
 /// independent of how the account session (A04) is read.
@@ -36,7 +36,7 @@ pub enum SiteRole {
     Admin,
 }
 
-/// Who is asking: a browser-kept anonymous `userId + userSecret` pair (§5)
+/// Who is asking: a browser-kept anonymous `userId + userSecret` pair
 /// or a logged-in account.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Caller {
@@ -66,7 +66,7 @@ impl Caller {
         }
     }
 
-    /// Owner kind a created room records for this caller (§2.4).
+    /// Owner kind a created room records for this caller.
     #[must_use]
     pub fn owner_kind(&self) -> OwnerKind {
         match self {
@@ -88,7 +88,7 @@ pub enum SlugMode {
 /// Pure admission outcome for a `room:join` targeting `requested_slug`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Admission {
-    /// The room exists: join it (always allowed, §2.8).
+    /// The room exists: join it (always allowed).
     Join,
     /// The room is missing and creation is allowed: create it this way.
     Create {
@@ -99,7 +99,7 @@ pub enum Admission {
     Reject(RejectReason),
 }
 
-/// `room:join:rejected` reasons (§2.3 plus the §2.8 addition).
+/// `room:join:rejected` reasons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RejectReason {
     /// Anonymous creation while `ALLOW_ANONYMOUS=false`.
@@ -134,7 +134,7 @@ impl std::fmt::Display for RejectReason {
     }
 }
 
-/// Pure admission decision (§2.8).
+/// Pure admission decision.
 ///
 /// `requested_slug` is the target room id (`None` when the client did not
 /// pick one); blank input counts as absent. `room_exists` is whether the room

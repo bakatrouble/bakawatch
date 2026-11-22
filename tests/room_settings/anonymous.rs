@@ -7,11 +7,9 @@ use tower_sessions::MemoryStore;
 
 use crate::support::kevy_store::KevyStore;
 
+use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::identity::hash_secret;
-use bakasync_ws::realtime::state::{
-    OwnerKind, Participant, Role, add_participant, create_room_state,
-};
 
 use super::helpers::*;
 

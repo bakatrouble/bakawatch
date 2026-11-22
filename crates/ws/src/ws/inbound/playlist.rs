@@ -5,17 +5,17 @@ use super::{SocketState, send_values};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
 use crate::realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-// SYNC-223: `PlaylistCtx` is only built in the `Fake` arm (behind `test-helpers`).
+// `PlaylistCtx` is only built in the `Fake` arm (behind `test-helpers`).
 #[cfg(any(test, feature = "test-helpers"))]
 use crate::realtime::playlist_cmd::PlaylistCtx;
 use crate::realtime::playlist_live;
 use crate::realtime::playlist_preview;
-use crate::realtime::state::now_ms;
 use crate::ws::schema::ClientMessage;
 use crate::ws::schema::c2s_playlist::PlaylistCommand;
 use crate::ws::schema::c2s_playlist_cmd::command_from_message;
 use crate::ws::schema::c2s_playlist_ingest::PlaylistPreviewMessage;
 use crate::ws::schema::s2c_notices::RoomErrorMessage;
+use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
 use bakasync_media::ytdlp::YtDlp;
 
@@ -44,8 +44,8 @@ pub(crate) async fn handle_playlist(
     let now = now_ms();
     let serve = state.serve_config();
     // The message already parsed once at the transport; building the
-    // command from the typed variant keeps the `invalid_payload` nack where
-    // the old reads did.
+    // command from the typed variant keeps the `invalid_payload` nack for
+    // malformed reads.
     let Ok(cmd) = command_from_message(msg) else {
         return send_values(
             out_tx,
@@ -53,10 +53,10 @@ pub(crate) async fn handle_playlist(
         )
         .await;
     };
-    // `playlist:advance` is reason-gated, not role-gated (SYNC-144/146):
+    // `playlist:advance` is reason-gated, not role-gated:
     // `skip` needs the mutation permission, `ended` passes this coarse gate
     // for every role so each viewer's player can report end-of-media — the
-    // op itself then enforces the SYNC-151 rule (projection at the known
+    // op itself then enforces the projection rule (projection at the known
     // duration, or the mutation permission when the duration is unknown)
     // and nacks with the same `unauthorized` code. Unknown reasons never
     // reach the gate: the struct decode above already rejected them with
@@ -68,7 +68,7 @@ pub(crate) async fn handle_playlist(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // The sender's mutation permission, enforced by the advance op for
-    // `skip` and for uncorroborated `ended` reports (SYNC-151). Threaded
+    // `skip` and for uncorroborated `ended` reports. Threaded
     // into both backends so Fake and Live reject identically.
     let can_mutate = can_mutate(sock.session_kind, sock.role);
     match state.backend() {
@@ -86,7 +86,7 @@ pub(crate) async fn handle_playlist(
             };
             match playlist_live::apply_sync_op(room_state, &cmd, &ctx, can_mutate) {
                 Ok(_) => {
-                    tracing::debug!(msg_type = %msg.message_type(), room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playlist command");
+                    tracing::debug!(msg_type = %msg.message_type(), room = %bakasync_domain::redact::redact("roomId", &room), revision = room_state.revision, "playlist command");
                     state.fanout().publish(FanoutEvent::room(
                         &room,
                         build_snapshot_value(room_state, serve.youtube_iframe_default),
@@ -98,7 +98,7 @@ pub(crate) async fn handle_playlist(
             }
         }
         RoomBackend::Live(store) => {
-            // SYNC-148: the sync mutation fans out first so the new row (status
+            // The sync mutation fans out first so the new row (status
             // `resolving`, URL as name) appears before metadata finishes; the
             // resolve follow-up fans out the same id updated (ready) or
             // errored. `publish` is a non-blocking broadcast, so viewers see
@@ -124,8 +124,8 @@ pub(crate) async fn handle_playlist(
                     .await
                 }
             };
-            // A finished resolve may want a duration probe (SYNC-152) and/or
-            // a server frame (SYNC-147): both run in the background and fan
+            // A finished resolve may want a duration probe and/or
+            // a server frame: both run in the background and fan
             // out each stamped snapshot when it lands, the same way playlist
             // mutations fan out. The probe runs first so the thumbnail's
             // frame offset can use the probed duration; a failed probe falls

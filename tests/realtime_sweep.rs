@@ -17,11 +17,11 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
-use bakasync_store::valkey::keys;
-use bakasync_ws::realtime::slugs::generate_random_slug;
-use bakasync_ws::realtime::state::{
+use bakasync_domain::slugs::generate_random_slug;
+use bakasync_domain::state::{
     OwnerKind, Participant, Role, RoomState, add_participant, create_room_state, is_permanent,
 };
+use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::sweep::{
     DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };

@@ -1,12 +1,10 @@
-//! WS-only rate limiting (SYNC-207 step 6): the per-`(room, user)` GCRA
-//! buckets the dispatch router checks (PLAN §2.7).
+//! WS-only rate limiting: the per-`(room, user)` GCRA
+//! buckets the dispatch router checks.
 //!
-//! Moved from `bakasync::ratelimit::{keys::RoomUser, ws}` with no behaviour
-//! change: one [`governor`] keyed limiter per message kind, keyed by
-//! [`RoomUser`]. The monolith re-exports this module from its original
-//! `crate::ratelimit::ws` path (and `RoomUser` from `crate::ratelimit::keys`)
-//! so existing paths keep working. The generic governor/HTTP machinery
-//! (extractors, layers, metrics) stays in the monolith.
+//! One [`governor`] keyed limiter per message kind, keyed by [`RoomUser`].
+//! Re-exported from `bakasync-api` (`ratelimit::ws`, and [`RoomUser`] from
+//! `ratelimit::keys`). The generic governor/HTTP machinery (extractors,
+//! layers, metrics) lives in `bakasync-api`.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -17,7 +15,7 @@ use governor::{
     state::keyed::DashMapStateStore,
 };
 
-/// Key for the per-`(room, user)` WS buckets (PLAN §2.7).
+/// Key for the per-`(room, user)` WS buckets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RoomUser {
     /// Room id (slug).
@@ -36,7 +34,7 @@ impl RoomUser {
     }
 }
 
-/// `seek:preview`: 480 cells per 24 s (10x) (PLAN §2.7).
+/// `seek:preview`: 480 cells per 24 s (10x).
 pub const SEEK_PREVIEW_CELLS: u32 = 480;
 /// `seek:preview` replenishment period: 24 s / 48.
 pub const SEEK_PREVIEW_PERIOD: Duration = Duration::from_millis(50);
@@ -49,15 +47,15 @@ pub const SEEK_PREVIEW_PERIOD: Duration = Duration::from_millis(50);
 pub const PLAYBACK_SEEK_CELLS: u32 = 600;
 /// `playback:seek` replenishment period: 1 cell per 10 ms (sustained 100/s).
 pub const PLAYBACK_SEEK_PERIOD: Duration = Duration::from_millis(10);
-/// `participant:update`: 30 cells per 15 s (PLAN §2.7).
+/// `participant:update`: 30 cells per 15 s.
 pub const PARTICIPANT_UPDATE_CELLS: u32 = 30;
 /// `participant:update` replenishment period: 15 s / 30.
 pub const PARTICIPANT_UPDATE_PERIOD: Duration = Duration::from_millis(500);
-/// `webrtc:signal`: 60 cells per 20 s (PLAN §2.7).
+/// `webrtc:signal`: 60 cells per 20 s.
 pub const WEBRTC_SIGNAL_CELLS: u32 = 60;
 /// `webrtc:signal` replenishment period: 20 s / 60.
 pub const WEBRTC_SIGNAL_PERIOD: Duration = Duration::from_millis(20_000 / 60);
-/// `playlist:preview`: 30 cells per minute per `(room, user)` (PLAN §2.7).
+/// `playlist:preview`: 30 cells per minute per `(room, user)`.
 pub const PLAYLIST_PREVIEW_CELLS: u32 = 30;
 /// `playlist:preview` replenishment period: 60 s / 30.
 pub const PLAYLIST_PREVIEW_PERIOD: Duration = Duration::from_secs(2);
@@ -83,7 +81,7 @@ const PLAYLIST_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_CELLS);
 /// [`WEBRTC_SIGNAL_BATCH`] as a [`NonZeroU32`], evaluated at compile time.
 const WEBRTC_SIGNAL_BATCH_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_BATCH);
 
-/// Compile-time `u32` → [`NonZeroU32`] (mirrors the monolith helper: a zero
+/// Compile-time `u32` → [`NonZeroU32`] (mirrors the `bakasync-api` helper: a zero
 /// quota literal fails the build instead of panicking at runtime).
 const fn nonzero(value: u32) -> NonZeroU32 {
     match NonZeroU32::new(value) {
@@ -105,7 +103,7 @@ fn quota(cells: NonZeroU32, period: Duration) -> Quota {
     quota.allow_burst(cells)
 }
 
-/// WS message kinds with a per-`(room, user)` bucket (PLAN §2.7).
+/// WS message kinds with a per-`(room, user)` bucket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WsMessageKind {
     /// `seek:preview`: 480 per 24 s.
@@ -156,7 +154,7 @@ pub struct WsRateLimits {
 }
 
 impl WsRateLimits {
-    /// Build all four buckets with the PLAN §2.7 quotas.
+    /// Build all four buckets with the quotas above.
     #[must_use]
     pub fn new() -> Self {
         Self {

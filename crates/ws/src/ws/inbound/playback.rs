@@ -4,11 +4,12 @@ use super::super::{FanoutEvent, RoomBackend, WsState};
 use super::{SocketState, send_values};
 use crate::realtime::dispatch::router::error_event;
 use crate::realtime::dispatch::snapshot::build_snapshot_value;
-use crate::realtime::playback::{self, PlaybackOp};
-use crate::realtime::state::now_ms;
+use crate::realtime::playback;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
 use crate::ws::schema::ClientMessage;
 use crate::ws::schema::c2s_playback::command_from_message;
+use bakasync_domain::playback_msg::PlaybackOp;
+use bakasync_domain::state::now_ms;
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room
@@ -40,7 +41,7 @@ pub(crate) async fn handle_playback(
     let limit = serve.room_action_log_limit;
     let youtube_iframe_default = serve.youtube_iframe_default;
     // The message already parsed once at the transport; only the range
-    // checks can still fail, nacking `invalid_payload` like the old field
+    // checks can still fail, nacking `invalid_payload` the same way.
     // reads did. The room lookup still runs first in each branch below so
     // `room_not_found` keeps its precedence over `invalid_payload`.
     match state.backend() {
@@ -61,7 +62,7 @@ pub(crate) async fn handle_playback(
             };
             playback::apply_command(room_state, &cmd, &actor, now, limit);
             let control = playback::control_event(room_state, now);
-            tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
+            tracing::debug!(op = ?op, room = %bakasync_domain::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
             state.fanout().publish(FanoutEvent::room(&room, control));
             state.fanout().publish(FanoutEvent::room(
                 &room,
@@ -98,7 +99,7 @@ pub(crate) async fn handle_playback(
                 &room,
                 build_snapshot_value(&room_state, youtube_iframe_default),
             ));
-            tracing::debug!(op = ?op, room = %crate::telemetry::redact("roomId", &room), revision = room_state.revision, "playback command");
+            tracing::debug!(op = ?op, room = %bakasync_domain::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
             true
         }
         RoomBackend::Disabled => send_values(out_tx, &[error_event("internal", None)]).await,

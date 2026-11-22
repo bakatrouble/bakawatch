@@ -1,11 +1,12 @@
-//! Temporary-room sweeper (SYNC-160, SQL index in SYNC-164).
+//! Temporary-room sweeper.
 //!
 //! Random-slug rooms are temporary: once empty for at least
 //! [`TEMP_ROOM_EMPTY_TTL_MS`] (24 h) they are deleted. Candidates come from
 //! the SQL registry ([`RoomRegistry::sweep_candidates`] with a cutoff of
 //! `now - TTL`); permanence is the guard. Before deleting, each candidate is
 //! rechecked against live Valkey state (canonical): the room must still have
-//! no participants and its live `empty_since_ms` must still be old. A room
+//! no participants and its live `empty_since_ms` must still be past the
+//! cutoff. A room
 //! that gained a user since its registry write is kept (mechanism (b): the
 //! registry is an index, Valkey decides). Stale registry rows whose Valkey
 //! state is gone are removed from the registry without counting as
@@ -24,7 +25,7 @@ use std::time::Duration;
 
 use super::delete::remove_room_data;
 use super::delete_store::DeleteStore;
-use super::state::{RoomState, is_permanent, now_ms};
+use bakasync_domain::state::{RoomState, is_permanent, now_ms};
 use bakasync_store::RoomRegistry;
 
 /// Empty age after which a temporary room is swept: 24 h.
@@ -65,7 +66,7 @@ pub fn sweepable(state: &RoomState, now_ms: i64) -> bool {
     }
     match state.empty_since_ms {
         Some(since) => now_ms.saturating_sub(since) >= TEMP_ROOM_EMPTY_TTL_MS,
-        // Unknown empty age (pre-SYNC-160 record): keep.
+        // Unknown empty age (record without the field): keep.
         None => false,
     }
 }
@@ -122,7 +123,7 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
             .map_err(SweepError::Registry)?;
         outcome.deleted += 1;
         tracing::debug!(
-            room = %crate::telemetry::redact("roomId", room_id),
+            room = %bakasync_domain::redact::redact("roomId", room_id),
             "temporary room swept"
         );
     }

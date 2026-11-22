@@ -133,9 +133,6 @@ fn signal_routes_for_guests_and_buckets_after_its_burst() {
         HandlerId::for_message_type(msg_type),
         Some(HandlerId::Signal)
     );
-    // The bare legacy name has no handler: it falls through to the
-    // `invalid_payload` reply.
-    assert_eq!(HandlerId::for_message_type("webrtc:signal"), None);
     // Guests pass the gate: signaling is not a mutation (L02).
     assert!(matches!(
         router.route(

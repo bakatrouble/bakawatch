@@ -2,7 +2,7 @@
 //!
 //! Presence message types (`participant:update`, `seek:preview`,
 //! `viewer:media:preferences`) live in [`bakasync_domain::presence_msg`]
-//! (SYNC-204 step 3) and are re-exported here. The local-media provider
+//! and are re-exported here. The local-media provider
 //! messages stay here — realtime never decodes them.
 
 use serde::{Deserialize, Serialize};

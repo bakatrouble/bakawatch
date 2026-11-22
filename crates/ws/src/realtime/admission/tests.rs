@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::realtime::slugs;
-use crate::realtime::state::OwnerKind;
+use bakasync_domain::state::OwnerKind;
 use bakasync_store::test_helpers::connect_test_store;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
@@ -124,7 +124,7 @@ fn join_missing_room_by_anonymous_never_creates() {
     );
 }
 
-/// Wire codes for `room:join:rejected`, including the new §2.8 reason.
+/// Wire codes for `room:join:rejected`, including the custom-slug reason.
 #[test]
 fn reject_wire_codes() {
     assert_eq!(RejectReason::CreateForbidden.reason(), "create_forbidden");
@@ -141,7 +141,7 @@ fn reject_wire_codes() {
     );
 }
 
-/// Caller identity feeds room ownership (§2.4).
+/// Caller identity feeds room ownership.
 #[test]
 fn caller_owner_mapping() {
     assert_eq!(anon().user_id(), "anon-1");
@@ -196,7 +196,7 @@ async fn live_valkey_create_room_custom_slug_race() {
         .await
         .expect("random create");
     assert!(random.created);
-    assert!(slugs::is_valid_slug(&random.slug));
+    assert!(bakasync_domain::slugs::is_valid_slug(&random.slug));
     assert_eq!(random.state.owner_id, "anon-1");
     assert_eq!(random.state.owner_kind, OwnerKind::Anonymous);
 

@@ -2,10 +2,9 @@
 //!
 //! [`Store::get_room_state`] reads `room:{id}:state` (key from
 //! [`bakasync_store::valkey::keys`]); [`Store::put_room_state`] writes the whole JSON
-//! with one `SET` — atomic, no TTL, per `PLAN.md` §4. The inherent
+//! with one `SET` — atomic, no TTL. The inherent
 //! `impl Store` block (plus [`RoomStoreError`] and [`CasOutcome`]) lives in
-//! the `bakasync-store` crate (SYNC-205 step 4) and is re-exported here;
-//! this module keeps the CAS retry seam, the pub/sub decoder, and the
+//! the `bakasync-store` crate; this module keeps the CAS retry seam, the pub/sub decoder, and the
 //! `SaveRoomState` trait. Concurrent writers must use
 //! [`room_state_update`] instead: it fences the read-modify-write with the
 //! compare-and-set on [`RoomState::revision`],
@@ -17,29 +16,26 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use thiserror::Error;
 
-use super::ownership::OwnerKindResolver;
-use super::state::{OwnerKind, RoomState};
+use bakasync_domain::ownership::OwnerKindResolver;
+use bakasync_domain::state::{OwnerKind, RoomState};
+use bakasync_store::room_state::{CasOutcome, RoomStoreError};
 use bakasync_store::valkey::{Store, StoreError};
 
 #[cfg(test)]
 use bakasync_store::valkey::keys;
-
-pub use bakasync_store::room_state::{CasOutcome, RoomStoreError};
 
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —
 /// no new public error code is introduced for conflicts.
 pub const ROOM_STATE_CAS_MAX_ATTEMPTS: usize = 8;
 
-/// Encode a room-state pub/sub payload for `room:{id}:state` (SYNC-112):
+/// Encode a room-state pub/sub payload for `room:{id}:state`:
 /// `{"revision": N, "state": {...} | null}`. The state is inline when its
 /// JSON fits [`STATE_PUBLISH_MAX_BYTES`], otherwise `null` (revision only).
-pub use bakasync_domain::state::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
-
-/// Typed `room:{id}:state` pub/sub envelope (SYNC-112):
+/// Typed `room:{id}:state` pub/sub envelope:
 /// `{"revision": N, "state": {...} | null}`. The `state` field is lenient:
 /// a present-but-corrupt object decodes to `None` so the caller degrades
-/// to one `GET`, exactly like the previous field-by-field read.
+/// to one `GET`.
 #[derive(Debug, Deserialize)]
 struct StatePublishEnvelope {
     revision: u64,

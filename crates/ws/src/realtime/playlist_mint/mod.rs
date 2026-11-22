@@ -1,4 +1,4 @@
-//! Proxy-token mint for resolved relay playlist items (S05, PLAN §2.2).
+//! Proxy-token mint for resolved relay playlist items (S05).
 //!
 //! The T19 resolver returns relay plans with raw upstream URLs. Minting runs
 //! through the T20 path ([`mint_or_reuse`]: SSRF-gated, deduped by URL, 7 d
@@ -24,18 +24,17 @@ use std::future::Future;
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_reclaim::{ReclaimRoomStore, handle_abandoned_resolve};
-use super::state::RoomState;
 use crate::config::WsConfig;
 use bakasync_domain::leases::ReclaimDecision;
 use bakasync_domain::media::{
     PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url,
 };
 use bakasync_domain::safety::{AllowList, DnsLookup};
+use bakasync_domain::state::RoomState;
 use bakasync_domain::tokens::{
-    MintMeta, TokenStore, mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
+    MintMeta, TokenStore, mint_or_reuse, mint_synthetic_playlist, proxy_url,
+    rewrite_paired_master_body,
 };
-
-pub use bakasync_domain::tokens::{PROXY_PATH_PREFIX, proxy_url};
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the
 /// mint call sites so no function grows past the argument-count lint.

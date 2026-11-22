@@ -13,10 +13,10 @@ pub(crate) fn rate_kind(msg_type: &str) -> Option<WsMessageKind> {
 }
 
 #[test]
-fn unknown_and_retired_types_have_no_handler() {
-    // Unknown and retired `type` values never reach a handler: the router
+fn unknown_and_removed_types_have_no_handler() {
+    // Unknown and removed `type` values never reach a handler: the router
     // maps them to `None`, and `route` answers `room:error` /
-    // `invalid_payload`, the same reply the old table fallthrough gave.
+    // `invalid_payload`.
     for msg_type in [
         "unknown:type",
         "webrtc:signal",
@@ -254,9 +254,9 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
 }
 
 #[test]
-fn retired_socket_commands_have_no_handler() {
-    // The five WS room-setting messages (plus the slug upgrade) moved to
-    // `PATCH /api/rooms/{id}/settings`, and participant roles moved to
+fn removed_socket_commands_have_no_handler() {
+    // The five WS room-setting messages (plus the slug rename) live at
+    // `PATCH /api/rooms/{id}/settings`, and participant roles live at
     // `PUT /api/rooms/{id}/participants/{userId}/role`: none has a handler,
     // so every role gets `invalid_payload` from the router instead.
     let router = Router::new();
@@ -284,8 +284,8 @@ fn retired_socket_commands_have_no_handler() {
 }
 
 #[test]
-fn retired_playlist_mutations_have_no_handler() {
-    // add url, add local, reorder, rename, remove, and retry moved to REST:
+fn removed_playlist_mutations_have_no_handler() {
+    // add url, add local, reorder, rename, remove, and retry live at REST:
     // none has a handler on the socket, so every role gets
     // `invalid_payload` instead of a dispatch.
     let router = Router::new();
@@ -302,7 +302,7 @@ fn retired_playlist_mutations_have_no_handler() {
         "playlist:item:duration",
         "playlist:item:title",
     ] {
-        // Live commands route; retired ones do not.
+        // Live commands route; removed ones do not.
         let live = matches!(
             msg_type,
             "playlist:advance"
@@ -312,7 +312,7 @@ fn retired_playlist_mutations_have_no_handler() {
                 | "playlist:select"
         );
         // `playlist:select` is live too (checked below); the rest of the
-        // retired list must have no handler.
+        // removed list must have no handler.
         if matches!(
             msg_type,
             "playlist:add:url"

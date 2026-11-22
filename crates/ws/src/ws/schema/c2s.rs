@@ -1,12 +1,12 @@
-//! Typed inbound union: one variant per client message (SYNC-192).
+//! Typed inbound union: one variant per client message.
 //!
-//! The wire stays flat (`PLAN.md` §2.3): `{type, requestId?, roomId?,
+//! The wire stays flat: `{type, requestId?, roomId?,
 //! sourceUserId?, …fields inline}`. Each variant wraps its `ws::schema`
 //! struct, which flattens the shared [`Envelope`](super::Envelope), so a
-//! shape violation still nacks `invalid_payload` exactly where the old
-//! field reads did. Dispatch matches on this enum instead of the old
-//! string-keyed router table; unknown `type` values fail the parse and the
-//! transport answers `invalid_payload` like the router used to.
+//! shape violation still nacks `invalid_payload` at the same spot.
+//! Dispatch matches on this enum instead of a string-keyed router table;
+//! unknown `type` values fail the parse and the transport answers
+//! `invalid_payload`.
 //!
 //! `local-media:chunk` is the one variant that does not fit the shared
 //! envelope: its `requestId` doubles as the parked-read id and is required,
@@ -231,7 +231,7 @@ impl ClientMessage {
         }
     }
 
-    /// Hot-message WS bucket (§2.7), if any. `room:join` has no bucket.
+    /// Hot-message WS bucket, if any. `room:join` has no bucket.
     #[must_use]
     pub fn rate_limit_kind(&self) -> Option<WsMessageKind> {
         match self {

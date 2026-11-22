@@ -6,13 +6,12 @@ use axum::{http::StatusCode, response::Response};
 
 use crate::routes::rest::http_problem::problem_response;
 use crate::routes::rest::schema::room_settings::RoomSettingsPatch;
+use bakasync_domain::room_display_name::set_display_name;
+use bakasync_domain::room_security::{clear_join_password, set_default_role, set_youtube_iframe};
+use bakasync_domain::state::{OwnerKind, Role, RoomState, now_ms};
 use bakasync_ws::realtime::admission::Caller;
 use bakasync_ws::realtime::argon::set_join_password_async;
 use bakasync_ws::realtime::slugs::normalize_custom_slug;
-use bakasync_ws::realtime::state::{OwnerKind, Role, RoomState, now_ms};
-use bakasync_ws::realtime::{
-    clear_join_password, set_default_role, set_display_name, set_youtube_iframe,
-};
 
 /// Why `PATCH /api/rooms/{id}/settings` refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

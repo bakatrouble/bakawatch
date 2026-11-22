@@ -1,4 +1,4 @@
-//! Queue advance (`playlist:advance`, SYNC-144/145/146): the only way the
+//! Queue advance (`playlist:advance`): the only way the
 //! playing item changes besides removing it.
 //!
 //! The playlist is a queue: clicking a row never switches the playing item
@@ -14,14 +14,13 @@ use serde_json::json;
 
 use super::playback::{item_duration_ms, projected_ms};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
-use super::state::RoomState;
-
-pub use bakasync_domain::playlist_msg::AdvanceReason;
+use bakasync_domain::playlist_msg::AdvanceReason;
+use bakasync_domain::state::RoomState;
 
 pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
 
 /// How close to the known duration the server projection must be for an
-/// `ended` report to count (SYNC-151): 1.5 s covers end-of-media detection
+/// `ended` report to count: 1.5 s covers end-of-media detection
 /// drift between the reporter's player and the server clock.
 pub const ENDED_TOLERANCE_MS: i64 = 1_500;
 
@@ -44,8 +43,8 @@ pub enum AdvanceOutcome {
 /// item's known duration) to have reached that duration minus
 /// [`ENDED_TOLERANCE_MS`]. An `ended` report for an item whose duration is
 /// unknown on the server is only accepted from a member with the mutation
-/// permission — a guest must never advance the queue on its word alone
-/// (SYNC-151). Rejections are [`PlaylistCmdError::Unauthorized`] (`room:error`
+/// permission — a guest must never advance the queue on its word alone.
+/// Rejections are [`PlaylistCmdError::Unauthorized`] (`room:error`
 /// / `unauthorized`) and change nothing.
 #[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
 pub fn advance(

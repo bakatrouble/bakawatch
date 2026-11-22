@@ -1,6 +1,6 @@
 //! Flat S2C room events: snapshot, control, presence.
 //!
-//! Thin re-export of [`bakasync_domain::snapshot`] (SYNC-204 step 3).
+//! Thin re-export of [`bakasync_domain::snapshot`].
 //! Snapshot/control/presence ride the room fan-out (ticker and mutation
 //! paths); rejection and errors answer the sender's socket only.
 

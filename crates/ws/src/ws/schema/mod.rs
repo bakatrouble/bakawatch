@@ -1,4 +1,4 @@
-//! Flat WebSocket message schemas for the AsyncAPI document (`PLAN.md` §2.3).
+//! Flat WebSocket message schemas for the AsyncAPI document.
 //!
 //! The wire envelope is flat: `{type, requestId?, sourceUserId?, …fields
 //! inline}`. Every struct here models one message exactly that way — the

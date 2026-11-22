@@ -43,7 +43,7 @@ impl RoomRegistry {
     }
 
     /// Remove `socket` from every room. Called on disconnect; empty rooms
-    /// stay (rooms have no TTL, `PLAN.md` §2.4) but their ticker exits.
+    /// stay (rooms have no TTL) but their ticker exits.
     pub async fn leave_all(&self, socket: SocketId) {
         let mut inner = self.inner.write().await;
         inner.retain(|_, members| {
@@ -61,7 +61,7 @@ impl RoomRegistry {
             .is_none_or(HashSet::is_empty)
     }
 
-    /// Every room id with at least one member (SYNC-160 sweep liveness).
+    /// Every room id with at least one member.
     pub async fn live_rooms(&self) -> HashSet<String> {
         self.inner
             .read()
@@ -152,7 +152,7 @@ mod tests {
     }
 
     /// Leaving one room keeps the socket in the others; the last member
-    /// out drops the room entry (SYNC-161 slug upgrade moves one socket).
+    /// out drops the room entry.
     #[tokio::test]
     async fn leave_one_room_keeps_other_memberships() {
         let registry = RoomRegistry::default();

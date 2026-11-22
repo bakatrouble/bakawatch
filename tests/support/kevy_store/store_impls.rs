@@ -4,7 +4,7 @@
 
 use super::*;
 use bakasync_api::routes::rest::admin_store::AdminBackend;
-use bakasync_ws::realtime::state::OwnerKind;
+use bakasync_domain::state::OwnerKind;
 
 #[path = "store_impls/delete.rs"]
 mod delete;

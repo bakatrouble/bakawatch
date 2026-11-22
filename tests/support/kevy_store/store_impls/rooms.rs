@@ -3,9 +3,9 @@
 
 use super::*;
 use bakasync_api::routes::rest::admin_store::AdminBackend;
+use bakasync_domain::state::OwnerKind;
 use bakasync_store::RENAME_ROOM_SCRIPT;
 use bakasync_ws::realtime::identity::verify_secret;
-use bakasync_ws::realtime::state::OwnerKind;
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::RoomRegistry for KevyStore {
@@ -23,7 +23,7 @@ impl bakasync_store::RoomRegistry for KevyStore {
         if self.has_key(&keys::room_state(&slug)) {
             return Ok(None);
         }
-        let mut state = bakasync_ws::realtime::state::create_room_state(
+        let mut state = bakasync_domain::state::create_room_state(
             &slug,
             reg.owner_id,
             reg.owner_kind,
@@ -170,7 +170,7 @@ impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStor
     async fn load_state(
         &self,
         room_id: &str,
-    ) -> Result<Option<bakasync_ws::realtime::state::RoomState>, String> {
+    ) -> Result<Option<bakasync_domain::state::RoomState>, String> {
         Ok(self.read_state("playlist rest", room_id))
     }
     async fn identity_matches(
@@ -186,10 +186,7 @@ impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStor
 
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_api::routes::rest::playlist_store::PlaylistStore for KevyStore {
-    async fn save_state(
-        &self,
-        state: &bakasync_ws::realtime::state::RoomState,
-    ) -> Result<(), String> {
+    async fn save_state(&self, state: &bakasync_domain::state::RoomState) -> Result<(), String> {
         let json = serde_json::to_string(state).map_err(|_| "room state serializes".to_owned())?;
         self.set(&keys::room_state(&state.room_id), &json);
         Ok(())

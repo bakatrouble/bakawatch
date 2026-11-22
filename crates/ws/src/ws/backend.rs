@@ -6,7 +6,7 @@
 //! [`RoomBackend::Disabled`] fails joins closed when the server started
 //! without a store (auth routes are unmounted in that case too).
 
-// SYNC-223: `Arc`/`Mutex` only wrap the test-only `FakeStore`.
+// `Arc`/`Mutex` only wrap the test-only `FakeStore`.
 #[cfg(any(test, feature = "test-helpers"))]
 use std::sync::Arc;
 
@@ -16,12 +16,12 @@ use tokio::sync::Mutex;
 
 use crate::config::WsConfig;
 use crate::realtime::admission::Caller;
-// SYNC-223: `FakeStore`/`handle_join_fake` are test-only behind
+// `FakeStore`/`handle_join_fake` are test-only behind
 // `test-helpers`; `store_join` is the production path.
 use crate::realtime::dispatch::store_join;
 #[cfg(any(test, feature = "test-helpers"))]
 use crate::realtime::dispatch::{FakeStore, handle_join_fake};
-use crate::realtime::state::RoomState;
+use bakasync_domain::state::RoomState;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
 
@@ -29,7 +29,7 @@ use bakasync_store::valkey::Store;
 #[derive(Clone, Debug)]
 pub enum RoomBackend {
     /// In-memory rooms for tests (no network). Behind `test-helpers`
-    /// (SYNC-223) so release builds never contain the fake.
+    /// so release builds never contain the fake.
     #[cfg(any(test, feature = "test-helpers"))]
     Fake(Arc<Mutex<FakeStore>>),
     /// Valkey-backed rooms (production).
@@ -39,7 +39,7 @@ pub enum RoomBackend {
 }
 
 impl RoomBackend {
-    /// In-memory backend for tests. Behind `test-helpers` (SYNC-223).
+    /// In-memory backend for tests. Behind `test-helpers`.
     #[cfg(any(test, feature = "test-helpers"))]
     #[must_use]
     pub fn fake() -> Self {
@@ -70,7 +70,7 @@ impl RoomBackend {
     }
 
     /// Run the join flow and return the S2C events to answer with. The SQL
-    /// registry (SYNC-164) registers fresh claims; `None` (tests) skips it.
+    /// registry registers fresh claims; `None` (tests) skips it.
     pub async fn handle_join(
         &self,
         payload: &Value,
@@ -109,7 +109,7 @@ impl RoomBackend {
 
     /// Fake `GET` calls since creation (0 for live/disabled). Cache tests
     /// assert this stays flat during steady state. Test-only behind
-    /// `test-helpers` (SYNC-223): only the `Fake` arm reads the counter.
+    /// `test-helpers`: only the `Fake` arm reads the counter.
     #[cfg(any(test, feature = "test-helpers"))]
     pub async fn get_calls(&self) -> u64 {
         match self {
@@ -119,11 +119,11 @@ impl RoomBackend {
         }
     }
 
-    /// Mark `room_id` empty as of `now_ms` (SYNC-160 leave path): the caller
+    /// Mark `room_id` empty as of `now_ms`: the caller
     /// (socket disconnect) already verified no member is left. Fake mutates
     /// in place; Live persists through the fenced write, best-effort
     /// (a deleted room simply misses); Disabled is a no-op. Joins clear the
-    /// stamp through [`add_participant`](crate::realtime::add_participant).
+    /// stamp through [`add_participant`](bakasync_domain::state::add_participant).
     pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
         match self {
             #[cfg(any(test, feature = "test-helpers"))]
@@ -148,7 +148,7 @@ impl RoomBackend {
     }
 }
 
-// SYNC-223: the default backend is the fail-closed one when the fake is
+// The default backend is the fail-closed one when the fake is
 // compiled out; `main` always overrides it via `with_backend`, and tests
 // override it with `with_backend(RoomBackend::fake())`.
 #[cfg(any(test, feature = "test-helpers"))]
@@ -161,7 +161,7 @@ impl Default for RoomBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::realtime::state::{OwnerKind, create_room_state};
+    use bakasync_domain::state::{OwnerKind, create_room_state};
 
     #[tokio::test]
     async fn fake_note_room_quiet_stamps_empty_age() {

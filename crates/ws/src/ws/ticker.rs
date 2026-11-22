@@ -1,4 +1,4 @@
-//! Per-room background ticker: `presence:batch` + `room:control` (T09, SYNC-112).
+//! Per-room background ticker: `presence:batch` + `room:control` (T09).
 //!
 //! Started lazily by the first join in a room, stopped when the room goes
 //! quiet. The 250 ms interval drives emissions only — no Valkey reads: the
@@ -14,7 +14,7 @@ use crate::realtime::dispatch::{
     control_changed, presence_batch_event, should_emit_presence_batch,
 };
 use crate::realtime::dispatch::{control_event, s2c::presence_entries};
-use crate::realtime::state::now_ms;
+use bakasync_domain::state::now_ms;
 
 /// Start the ticker for `room` unless one is already running.
 pub fn ensure_started(room_id: &str, state: WsState) {
@@ -69,10 +69,10 @@ pub fn ensure_started(room_id: &str, state: WsState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::realtime::state::{OwnerKind, create_room_state};
     use crate::ws::RoomBackend;
+    use bakasync_domain::state::{OwnerKind, create_room_state};
 
-    fn sample(room: &str, revision: u64, structural: u64) -> crate::realtime::state::RoomState {
+    fn sample(room: &str, revision: u64, structural: u64) -> bakasync_domain::state::RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
         state.revision = revision;
         state.structural_revision = structural;
@@ -162,7 +162,7 @@ mod tests {
             let guard = fake.lock().await;
             let mut outdated = guard.rooms.get(room).expect("room").clone();
             outdated.revision = 2;
-            let payload = crate::realtime::store::state_publish_payload(&outdated);
+            let payload = bakasync_domain::state::state_publish_payload(&outdated);
             let _ = guard
                 .bus
                 .send((bakasync_store::valkey::keys::room_state(room), payload));

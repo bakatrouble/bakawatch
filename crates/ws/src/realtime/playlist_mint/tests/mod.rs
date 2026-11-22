@@ -2,11 +2,12 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use super::*;
-use crate::realtime::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_domain::media::{
     PairedAudio, PairedHls, PairedVideo, SourceKind, TextTrack, build_paired_master,
 };
 use bakasync_domain::safety::{DnsLookup, DnsLookupError};
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_domain::tokens::PROXY_PATH_PREFIX;
 use bakasync_domain::tokens::url_sha256_hex;
 
 use bakasync_store::valkey::Store;

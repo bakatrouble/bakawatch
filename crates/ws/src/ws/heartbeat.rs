@@ -45,7 +45,7 @@ pub fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis().min(u128::from(u64::MAX)) as u64)
 }
 
-/// Build the `session:clock` S2C envelope (PLAN §2.3) as a JSON text frame.
+/// Build the `session:clock` S2C envelope as a JSON text frame.
 ///
 /// Follows the shared envelope shape `{type, payload}`; `requestId` is absent
 /// because the clock is server-initiated.

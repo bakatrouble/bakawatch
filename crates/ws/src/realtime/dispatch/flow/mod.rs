@@ -1,4 +1,4 @@
-//! Join flow against an in-memory store (`PLAN.md` §2.8, §2.4, T09).
+//! Join flow against an in-memory store.
 //!
 //! [`handle_join_fake`] runs admission ([`decide`](crate::realtime::admission::decide)),
 //! the anonymous-identity check, the room-password gate, participant insert,
@@ -16,13 +16,13 @@ use tokio::sync::broadcast;
 use super::super::admission::{Admission, Caller, SlugMode, decide};
 use super::super::identity;
 use super::super::slugs;
-use super::super::state::{Participant, Role, RoomState, add_participant, create_room_state};
 use super::join::{
     JoinPayload, JoinReject, capabilities_event, check_password, control_event, parse_join_payload,
     rejected_event, resolve_caller,
 };
 use super::snapshot::build_snapshot_value;
 use crate::config::WsConfig;
+use bakasync_domain::state::{Participant, Role, RoomState, add_participant, create_room_state};
 
 /// In-memory room + identity store for tests (no network).
 #[derive(Debug)]
@@ -65,7 +65,7 @@ impl FakeStore {
             return;
         };
         state.revision = state.revision.saturating_add(1);
-        let payload = super::super::store::state_publish_payload(state);
+        let payload = bakasync_domain::state::state_publish_payload(state);
         let channel = bakasync_store::valkey::keys::room_state(room_id);
         let _ = self.bus.send((channel, payload));
     }
@@ -124,7 +124,7 @@ pub fn handle_join_fake(
         Ok(caller) => caller,
         Err(reason) => return vec![rejected_event(reason, requested)],
     };
-    // Existing rooms always join (§2.8); compare on the trimmed id.
+    // Existing rooms always join; compare on the trimmed id.
     let room_key = requested.unwrap_or_default();
     if !room_key.is_empty() && store.rooms.contains_key(room_key) {
         return join_existing(
@@ -167,8 +167,10 @@ pub fn handle_join_fake(
 /// [`slugs::claim_random_slug`](crate::realtime::slugs::claim_random_slug).
 fn claim_random_fake(store: &FakeStore) -> Option<String> {
     for _ in 0..slugs::CLAIM_MAX_ATTEMPTS {
-        let candidate = slugs::generate_random_slug();
-        if slugs::is_valid_slug(&candidate) && !store.rooms.contains_key(&candidate) {
+        let candidate = bakasync_domain::slugs::generate_random_slug();
+        if bakasync_domain::slugs::is_valid_slug(&candidate)
+            && !store.rooms.contains_key(&candidate)
+        {
             return Some(candidate);
         }
     }
@@ -229,7 +231,7 @@ fn join_existing(
 }
 
 /// Create a fresh room owned by the caller, then join it the same way.
-/// Custom slugs are permanent, random slugs temporary (SYNC-160, mirroring
+/// Custom slugs are permanent, random slugs temporary (mirroring
 /// the live [`create_room`](super::super::admission::create_room) path).
 fn create_and_join(
     store: &mut FakeStore,

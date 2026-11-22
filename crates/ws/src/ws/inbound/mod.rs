@@ -1,10 +1,10 @@
 //! Inbound dispatch: typed message → handler → room backend (T09).
 //!
-//! The wire envelope is flat (`PLAN.md` §2.3):
+//! The wire envelope is flat:
 //! `{type, requestId?, sourceUserId?, …fields inline}`. Inbound text frames
-//! parse once into the typed [`ClientMessage`] union (SYNC-192); a failed
+//! parse once into the typed [`ClientMessage`] union; a failed
 //! parse answers `invalid_payload` when a `type` is present (unknown or
-//! retired types land here too) and is ignored otherwise. Dispatch matches
+//! removed types land here too) and is ignored otherwise. Dispatch matches
 //! on the enum — no per-field peeks, no string-keyed router table.
 //!
 //! `room:join` resolves the account caller from the session (when the session
@@ -29,9 +29,9 @@ use super::{SocketId, WsState};
 use crate::ratelimit::RoomUser;
 use crate::realtime::dispatch::join::SessionKind;
 use crate::realtime::dispatch::router::{RouteOutcome, error_event};
-use crate::realtime::state::Role;
 use crate::ws::schema::ClientMessage;
 use crate::ws::schema::s2c_notices::RoomErrorMessage;
+use bakasync_domain::state::Role;
 
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;
@@ -77,9 +77,9 @@ pub struct SocketState {
     pub rooms: HashSet<String>,
     /// Identity for per-`(room, user)` buckets.
     pub user_id: Option<String>,
-    /// Surface the socket joined as (`PLAN.md` §2.3).
+    /// Surface the socket joined as.
     pub session_kind: SessionKind,
-    /// Room role of the socket's identity (§2.4).
+    /// Room role of the socket's identity.
     pub role: Role,
     /// Caller proven at the last successful `room:join` (account or
     /// anonymous pair); used by `room:delete` for the ownership check.
@@ -191,7 +191,7 @@ pub async fn dispatch_inbound_envelope(
     let started = std::time::Instant::now();
     // The `ws.inbound` span (created by the transport) carries the room slug
     // when it was known up front; fill it in here otherwise so every
-    // dispatched message records its room (SYNC-149).
+    // dispatched message records its room.
     if let Some(room) = room.as_deref() {
         tracing::Span::current().record("room", room);
     }
@@ -275,8 +275,8 @@ pub async fn dispatch_inbound_envelope(
         msg_type = %msg_type,
         outcome = %outcome,
         elapsed_ms = started.elapsed().as_millis(),
-        room = ?room.as_deref().map(|id| crate::telemetry::redact("roomId", id)),
-        user = ?user.as_deref().map(|id| crate::telemetry::redact("userId", id)),
+        room = ?room.as_deref().map(|id| bakasync_domain::redact::redact("roomId", id)),
+        user = ?user.as_deref().map(|id| bakasync_domain::redact::redact("userId", id)),
         "ws dispatch"
     );
     ok

@@ -17,11 +17,11 @@ mod support;
 
 use support::kevy_store::KevyStore;
 
+use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_ws::realtime::admission::{Caller, SiteRole};
 use bakasync_ws::realtime::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
-use bakasync_ws::realtime::state::{OwnerKind, RoomState, create_room_state};
 #[test]
 fn confirm_is_exact_slug_match() {
     let state = create_room_state("my-room", "u1", OwnerKind::User, 1);

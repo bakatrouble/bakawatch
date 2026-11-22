@@ -1,4 +1,4 @@
-//! Store-backed `room:join` flow (`PLAN.md` §2.8, §2.4, T09 follow-up).
+//! Store-backed `room:join` flow.
 //!
 //! Same decision order as [`super::flow::handle_join_fake`], but against the
 //! Valkey [`Store`](bakasync_store::valkey::Store): admission
@@ -14,8 +14,6 @@ use serde_json::Value;
 use super::super::admission::{Caller, create_room};
 use super::super::argon::verify_secret_async;
 use super::super::identity::store_identity;
-use super::super::slugs;
-use super::super::state::{Participant, Role, RoomState, add_participant};
 use super::join::{
     JoinPayload, JoinReject, capabilities_event, check_password, control_event, parse_join_payload,
     rejected_event, resolve_caller,
@@ -24,6 +22,7 @@ use super::router::error_event;
 use super::snapshot::build_snapshot_value;
 use crate::config::WsConfig;
 use crate::realtime::store::{RoomStateUpdateError, room_state_update};
+use bakasync_domain::state::{Participant, Role, RoomState, add_participant};
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::{Store, keys};
 use bakasync_store::{RoomRegistration, RoomRegistry};
@@ -37,7 +36,7 @@ fn internal_error() -> Value {
 ///
 /// Returns exactly one `room:join:rejected` (or `room:error`) on failure, or
 /// `room:snapshot` + `session:capabilities` + `room:control` on success.
-/// A fresh claim also registers the room in the SQL registry (SYNC-164)
+/// A fresh claim also registers the room in the SQL registry
 /// from its creation-time state, so My Rooms lists it and the sweeper sees
 /// it; registry failures fail closed. `None` (tests) skips the registration.
 pub async fn handle_join_live(
@@ -84,7 +83,7 @@ pub async fn handle_join_live(
         Ok(created) => {
             tracing::debug!(
                 outcome = if created.created { "created" } else { "joined" },
-                room = %crate::telemetry::redact("roomId", &created.slug),
+                room = %bakasync_domain::redact::redact("roomId", &created.slug),
                 admission_version = created.state.room_security.admission_version,
                 "room admission"
             );
@@ -140,7 +139,7 @@ fn join_username(state: &RoomState, caller: &Caller, requested: Option<&str>) ->
             .participants
             .get(user_id)
             .and_then(|existing| existing.username.clone())
-            .or_else(|| Some(slugs::generate_random_slug())),
+            .or_else(|| Some(bakasync_domain::slugs::generate_random_slug())),
         Caller::Account { .. } => None,
     }
 }
@@ -281,8 +280,8 @@ mod live_tests {
 
 #[cfg(test)]
 mod username_tests {
-    use super::super::super::state::{OwnerKind, create_room_state};
     use super::*;
+    use bakasync_domain::state::{OwnerKind, create_room_state};
 
     fn anon(user_id: &str) -> Caller {
         Caller::Anonymous {
@@ -304,7 +303,7 @@ mod username_tests {
     fn guest_without_name_gets_petname_slug_shape() {
         let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
         let name = join_username(&state, &anon("u1"), None).expect("guest name");
-        assert!(slugs::is_valid_slug(&name), "{name}");
+        assert!(bakasync_domain::slugs::is_valid_slug(&name), "{name}");
         assert!(name.chars().count() <= 64);
     }
 

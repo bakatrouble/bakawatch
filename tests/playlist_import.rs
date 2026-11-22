@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::Mutex;
 
+use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_ws::realtime::dispatch::snapshot::build_snapshot_value;
@@ -31,7 +32,6 @@ use bakasync_ws::realtime::playlist_import::{
 use bakasync_ws::realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, PreviewStore, load_preview, save_preview,
 };
-use bakasync_ws::realtime::state::{OwnerKind, RoomState, create_room_state};
 
 struct FakeDns;
 

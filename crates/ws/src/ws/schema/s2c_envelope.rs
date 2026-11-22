@@ -1,4 +1,4 @@
-//! Typed server-to-client union: one variant per server message (SYNC-189).
+//! Typed server-to-client union: one variant per server message.
 //!
 //! The wire stays exactly as the `s2c*` structs define (flat envelopes with
 //! a `type` discriminator): every emitter builds a [`ServerMessage`] variant
@@ -29,7 +29,7 @@ use super::s2c_notices::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
     SessionCapabilitiesMessage, SessionClockMessage,
 };
-use crate::realtime::state::{Role, RoomState};
+use bakasync_domain::state::{Role, RoomState};
 
 /// Every server-to-client message, one variant per wire `type`.
 ///
@@ -295,10 +295,10 @@ mod tests {
 
     #[test]
     fn every_variant_reports_its_wire_type() {
-        let state = crate::realtime::state::create_room_state(
+        let state = bakasync_domain::state::create_room_state(
             "room-1",
             "owner-1",
-            crate::realtime::state::OwnerKind::User,
+            bakasync_domain::state::OwnerKind::User,
             100,
         );
         let messages = [
@@ -358,10 +358,10 @@ mod tests {
 
     #[test]
     fn room_id_accessor_matches_envelope() {
-        let state = crate::realtime::state::create_room_state(
+        let state = bakasync_domain::state::create_room_state(
             "room-9",
             "owner-1",
-            crate::realtime::state::OwnerKind::User,
+            bakasync_domain::state::OwnerKind::User,
             100,
         );
         assert_eq!(

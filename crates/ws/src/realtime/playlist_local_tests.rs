@@ -1,6 +1,6 @@
 use super::*;
 use crate::realtime::gate;
-use crate::realtime::state::{OwnerKind, Role, create_room_state};
+use bakasync_domain::state::{OwnerKind, Role, create_room_state};
 
 const UUID: &str = "550e8400-e29b-41d4-a716-446655440000";
 
@@ -24,7 +24,7 @@ fn params() -> AddLocalParams {
 }
 
 /// Validate the transport-neutral params — the same path the REST handler
-/// takes (the socket used to decode its C2S struct into this shape).
+/// takes (the socket that decodes its C2S struct into this shape).
 fn decode(params: &AddLocalParams) -> Result<ParsedAddLocal, PlaylistCmdError> {
     parse_add_local(params)
 }
@@ -87,7 +87,7 @@ fn ready_flips_resolving_item_to_ready() {
 #[test]
 fn ready_leaves_non_local_items_alone() {
     let mut s = state();
-    s.playlist.push(super::super::state::PlaylistItem {
+    s.playlist.push(bakasync_domain::state::PlaylistItem {
         id: "item-0".to_owned(),
         name: "remote".to_owned(),
         source_kind: "url".to_owned(),

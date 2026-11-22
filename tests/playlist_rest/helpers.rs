@@ -14,9 +14,9 @@ use bakasync_api::auth::accounts::{RegisterOutcome, register_account};
 use bakasync_api::auth::sessions::{SESSION_COOKIE_NAME, login_session, test_session};
 use bakasync_api::config::Cli;
 use bakasync_api::routes::rest::playlist::{PlaylistState, router};
+use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_store::valkey::keys;
 use bakasync_ws::realtime::identity::hash_secret;
-use bakasync_ws::realtime::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_ws::ws::WsState;
 
 pub(crate) fn serve_config() -> bakasync_api::config::ServeConfig {
@@ -57,7 +57,7 @@ pub(crate) async fn register(
     )
 }
 
-pub(crate) fn put_room(store: &KevyStore, state: &bakasync_ws::realtime::state::RoomState) {
+pub(crate) fn put_room(store: &KevyStore, state: &bakasync_domain::state::RoomState) {
     store.set(
         &keys::room_state(&state.room_id),
         &serde_json::to_string(state).expect("state serializes"),
@@ -90,7 +90,7 @@ pub(crate) fn room_with_items(
     room: &str,
     owner: &str,
     items: Vec<PlaylistItem>,
-) -> bakasync_ws::realtime::state::RoomState {
+) -> bakasync_domain::state::RoomState {
     let mut state = create_room_state(room, owner, OwnerKind::User, 1);
     state.playlist = items;
     state

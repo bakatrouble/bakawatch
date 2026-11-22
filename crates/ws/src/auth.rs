@@ -1,5 +1,5 @@
 //! Session → [`Caller`](crate::realtime::admission::Caller) mapping for the
-//! WS engine (SYNC-207 step 6).
+//! WS engine.
 //!
 //! The `room:join` path resolves the logged-in side through
 //! [`session_account`]/[`session_caller`]; the anonymous
@@ -10,10 +10,10 @@
 //! `None` means anonymous: no session uid, an unknown uid, a disabled
 //! account, or a missing row. A disabled account is treated as anonymous.
 //! Backed by [`bakasync_store::AccountRepo`] and `tower-sessions` only; the
-//! session-cookie layer and the HTTP auth routes stay in the monolith.
-//! [`presence_name`] and the argon2id account-password helpers are the same
-//! semantics as the monolith `auth` copies (one pure function each, kept
-//! side by side so this crate never imports the auth layer).
+//! session-cookie layer and the HTTP auth routes live in `bakasync-api`.
+//! [`presence_name`] and the argon2id account-password helpers match the
+//! `bakasync-api` `auth` copies (one pure function each, kept side by side
+//! so this crate never imports the auth layer).
 
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
@@ -25,7 +25,7 @@ use bakasync_store::AccountRepo;
 use crate::realtime::admission::{Caller, SiteRole};
 
 /// Session record key carrying the logged-in account uid. Mirrors the
-/// monolith `auth::sessions::SESSION_USER_KEY` (`"uid"`); read directly so
+/// `bakasync-api` `auth::sessions::SESSION_USER_KEY` (`"uid"`); read directly so
 /// this crate never imports the session layer.
 const SESSION_USER_KEY: &str = "uid";
 
@@ -83,7 +83,7 @@ pub async fn session_caller<S: AccountRepo>(
 }
 
 /// Presence name for an account user: the display name when set (and
-/// non-blank), else the username. Same rule as the monolith
+/// non-blank), else the username. Same rule as the `bakasync-api`
 /// `auth::accounts::presence_name` copy.
 #[must_use]
 pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'a str {
@@ -93,7 +93,7 @@ pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'
 }
 
 /// Hash a password with argon2id (default parameters) and a fresh random
-/// salt. Same primitive and parameters as the monolith `auth::local` copy.
+/// salt. Same primitive and parameters as the `bakasync-api` `auth::local` copy.
 pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
     Argon2::default()
         .hash_password(password.as_bytes())
@@ -102,7 +102,7 @@ pub fn hash_password(password: &str) -> Result<String, argon2::password_hash::Er
 
 /// Check a candidate password against a stored PHC hash with the crate's
 /// constant-time verify. `false` for a wrong password and for a malformed
-/// hash. Same rule as the monolith `auth::local` copy.
+/// hash. Same rule as the `bakasync-api` `auth::local` copy.
 #[must_use]
 pub fn verify_password(password: &str, hash: &str) -> bool {
     let Ok(parsed) = PasswordHash::new(hash) else {

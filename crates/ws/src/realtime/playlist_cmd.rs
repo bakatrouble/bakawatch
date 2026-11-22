@@ -1,4 +1,4 @@
-//! Playlist commands (`PLAN.md` §2.3, T12): pure [`RoomState`] ops.
+//! Playlist commands: pure [`RoomState`] ops.
 //!
 //! Every mutation bumps `structural_revision` and appends one T13 action-log
 //! entry. The caller fans out `room:snapshot`. The socket path gates in
@@ -10,13 +10,13 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use super::actionlog::append_with_limit;
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use super::gate::UNAUTHORIZED_CODE;
-use super::state::{ActionLogEntry, PlaylistItem, RoomState};
+use bakasync_domain::actionlog::append_with_limit;
 use bakasync_domain::safety::{
     AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
 };
+use bakasync_domain::state::{ActionLogEntry, PlaylistItem, RoomState};
 
 /// `room:error` codes for playlist ops.
 pub const PLAYLIST_LIMIT_CODE: &str = "playlist_limit";
@@ -24,7 +24,7 @@ pub const SSRF_BLOCKED_CODE: &str = "ssrf_blocked";
 pub const RESOLVE_FAILED_CODE: &str = "resolve_failed";
 pub const ITEM_NOT_FOUND_CODE: &str = "item_not_found";
 /// The queue has no click-to-play: `playlist:select` is rejected with this
-/// code (SYNC-144). Only `playlist:advance` moves the playing item.
+/// code. Only `playlist:advance` moves the playing item.
 pub const SELECT_LOCKED_CODE: &str = "selection_locked";
 
 /// Playlist op failure, mapped to a `room:error` code.
@@ -35,10 +35,10 @@ pub enum PlaylistCmdError {
     NotFound,
     OutOfRange,
     BadPayload,
-    /// `playlist:select` no longer switches the playing item (SYNC-144).
+    /// `playlist:select` no longer switches the playing item.
     SelectLocked,
     /// The sender may not advance this way: guest `skip`, or an `ended`
-    /// report whose item has not ended on the server clock (SYNC-151).
+    /// report whose item has not ended on the server clock.
     /// Nacks as `room:error` / `unauthorized`, like the transport gate.
     Unauthorized,
 }
@@ -66,7 +66,7 @@ impl PlaylistCmdError {
 /// C2S message types handled by T12, registered in the dispatch
 /// [`Router`](super::dispatch::router::Router). `playlist:select` stays
 /// registered so senders get `selection_locked`, not `invalid_payload`;
-/// `playlist:advance` (SYNC-144/145/146) is the only playing-item switch.
+/// `playlist:advance` is the only playing-item switch.
 /// The user-driven mutations (add url, add local, reorder, rename, remove,
 /// retry, import) moved to REST; only the player write-backs and the
 /// select/advance queue ops stay on the socket.

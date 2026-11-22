@@ -34,9 +34,9 @@ use bakasync_api::auth::sessions::{login_session, test_session};
 use bakasync_api::routes::rest::admin::AdminState;
 use bakasync_api::routes::rest::admin_rooms::list_rooms;
 use bakasync_api::routes::rest::schema::admin::ListQuery;
+use bakasync_domain::state::{OwnerKind, Participant, Role, create_room_state};
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::{AccountRepo, AuditLog};
-use bakasync_ws::realtime::state::{OwnerKind, Participant, Role, create_room_state};
 
 /// In-memory [`AdminBackend`] for tests: accounts delegate to
 /// [`KevyStore`]; rooms live in the in-process test backend.
@@ -44,12 +44,12 @@ use bakasync_ws::realtime::state::{OwnerKind, Participant, Role, create_room_sta
 #[derive(Debug, Clone, Default)]
 struct FakeAdminBackend {
     accounts: KevyStore,
-    rooms: Arc<Mutex<HashMap<String, bakasync_ws::realtime::state::RoomState>>>,
+    rooms: Arc<Mutex<HashMap<String, bakasync_domain::state::RoomState>>>,
     index: Arc<Mutex<HashSet<String>>>,
 }
 
 impl FakeAdminBackend {
-    fn put_room(&self, state: &bakasync_ws::realtime::state::RoomState) {
+    fn put_room(&self, state: &bakasync_domain::state::RoomState) {
         self.rooms
             .lock()
             .expect("fake rooms lock")
@@ -134,7 +134,7 @@ impl AdminBackend for FakeAdminBackend {
 
     async fn list_room_states(
         &self,
-    ) -> Result<Vec<bakasync_ws::realtime::state::RoomState>, Self::Error> {
+    ) -> Result<Vec<bakasync_domain::state::RoomState>, Self::Error> {
         let ids: Vec<String> = self
             .index
             .lock()
@@ -350,13 +350,13 @@ async fn row_shape_matches_the_contract() {
         OwnerKind::Anonymous,
         1_700_000_000_111,
     );
-    bakasync_ws::realtime::state::add_participant(
+    bakasync_domain::state::add_participant(
         &mut saved,
         "owner-9",
         Participant::new(Role::Owner, 1_700_000_000_112),
         1_700_000_000_112,
     );
-    bakasync_ws::realtime::state::add_participant(
+    bakasync_domain::state::add_participant(
         &mut saved,
         "guest-1",
         Participant::new(Role::Guest, 1_700_000_000_113),

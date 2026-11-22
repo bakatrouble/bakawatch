@@ -1,7 +1,7 @@
 use serde_json::json;
 
-use super::super::super::room_security::set_join_password;
 use super::*;
+use bakasync_domain::room_security::set_join_password;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
     let mut config = WsConfig::test_config();
@@ -43,7 +43,7 @@ fn anonymous_join_creates_with_random_slug_then_rejoins() {
         vec!["room:snapshot", "session:capabilities", "room:control"]
     );
     let room_id = events[0]["roomId"].as_str().expect("room id").to_owned();
-    assert!(slugs::is_valid_slug(&room_id));
+    assert!(bakasync_domain::slugs::is_valid_slug(&room_id));
     assert_eq!(
         store.rooms.get(&room_id).expect("persisted").owner_id,
         "anon-1"

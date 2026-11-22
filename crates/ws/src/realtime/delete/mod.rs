@@ -1,4 +1,4 @@
-//! Room deletion (`PLAN.md` §2.10, T25).
+//! Room deletion.
 //!
 //! [`delete_room`] removes every key family of a room: the state JSON (which
 //! carries the playlist and action log), the identity hashes, the presence
@@ -23,7 +23,7 @@ use serde_json::json;
 
 use super::admission::{Caller, SiteRole};
 use super::delete_store::DeleteStore;
-use super::state::{OwnerKind, RoomState};
+use bakasync_domain::state::{OwnerKind, RoomState};
 use bakasync_store::valkey::keys;
 use bakasync_store::{AuditLog, RoomRegistry};
 
@@ -147,8 +147,8 @@ pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }
     tracing::info!(
-        room = %crate::telemetry::redact("roomId", room_id),
-        actor = %crate::telemetry::redact("userId", actor.user_id()),
+        room = %bakasync_domain::redact::redact("roomId", room_id),
+        actor = %bakasync_domain::redact::redact("userId", actor.user_id()),
         admin = admin,
         "room deleted"
     );
@@ -156,7 +156,7 @@ pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
 }
 
 /// Remove every key family of `room_id` plus its index entries without any
-/// ownership check (SYNC-160 temporary-room sweeper): the state JSON, the
+/// ownership check: the state JSON, the
 /// identity and presence hashes, the local-media meta/block/owner sets and
 /// playlist previews (swept via their per-room index sets, never SCAN), the
 /// `room:index` member, the owner's `user:{uid}:rooms` member for user-owned
@@ -199,8 +199,8 @@ fn store_error(err: &impl Debug) -> String {
 }
 
 /// Current Unix time in seconds, for audit entries. Local copy of the
-/// monolith `cli::admin::now_secs` helper (the crate never imports the CLI
-/// layer); second resolution matches the A06 entries.
+/// `bakasync_store::cli_admin::now_secs` helper, so the crate never imports
+/// the CLI layer; second resolution matches the A06 entries.
 fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

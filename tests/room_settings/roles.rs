@@ -7,7 +7,7 @@ use tower_sessions::MemoryStore;
 
 use crate::support::kevy_store::KevyStore;
 
-use bakasync_ws::realtime::state::{Participant, Role, add_participant};
+use bakasync_domain::state::{Participant, Role, add_participant};
 
 use super::helpers::*;
 

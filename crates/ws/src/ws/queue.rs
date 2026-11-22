@@ -6,7 +6,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
-/// Maximum queued but unsent outbound messages per socket (PLAN §2.2: 64).
+/// Maximum queued but unsent outbound messages per socket (64).
 /// The 65th `try_send` fails and the socket is dropped with close code 1013.
 pub const OUTBOUND_QUEUE_CAP: usize = 64;
 

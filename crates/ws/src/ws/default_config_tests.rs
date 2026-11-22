@@ -1,5 +1,5 @@
-//! Pin [`WsConfig::test_config`]: the test default pins the values the old
-//! monolith literal carried, so a drift in the engine defaults fails here.
+//! Pin [`WsConfig::test_config`]: the test default pins the engine values,
+//! so a drift in the engine defaults fails here.
 
 use super::WsConfig;
 
