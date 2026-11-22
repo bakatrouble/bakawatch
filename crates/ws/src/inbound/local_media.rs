@@ -1,46 +1,14 @@
-use tokio::sync::mpsc;
+//! Local-file media handlers: decode, gate, then hand the work to
+//! `bakasync_realtime::hub::{local_media, abr}` and send what comes back.
 
-use bakasync_wire::fanout::FanoutEvent;
+use tokio::sync::mpsc;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_domain::state::{RoomState, now_ms};
-use bakasync_media::local::relay::{
-    ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
-};
-use bakasync_media::local::viewer::issue_viewer_capability;
-use bakasync_media::local::{
-    AbrPublishFields, LocalMediaMeta, MediaMetaStore, abr_ready_event, apply_abr_to_meta,
-    invalidate_room_viewers, parse_abr_publish,
-};
 use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
-use bakasync_realtime::playlist_cmd::PlaylistCtx;
-use bakasync_realtime::playlist_local;
-use bakasync_realtime::store::RoomStateUpdateError;
-
-/// Deliver a parsed chunk to its parked `local-media:read` request. Shared
-/// by the JSON and binary paths so both complete a pending read the same
-/// way. Late or unknown `requestId`s are dropped silently.
-fn deliver_chunk_outcome(state: &WsState, outcome: ChunkOutcome) {
-    match outcome {
-        ChunkOutcome::Data(chunk) => {
-            state
-                .pending_chunks()
-                .complete(&chunk.request_id, Ok(chunk.bytes));
-        }
-        ChunkOutcome::ProviderError {
-            request_id,
-            message,
-        } => {
-            state.pending_chunks().complete(
-                &request_id,
-                Err(bakasync_media::local::ChunkError::Provider(message)),
-            );
-        }
-    }
-}
+use bakasync_realtime::hub::abr;
+use bakasync_realtime::hub::local_media::{self, ReadyMeta};
 
 /// Run a C2S `local-media:chunk` (L01): route the provider's answer to the
 /// parked `local-media:read` request. Late or unknown `requestId`s are
@@ -54,26 +22,18 @@ pub(crate) async fn handle_local_chunk(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    // The message already parsed once at the transport; a shape violation
-    // nacks `invalid_payload` there.
-    match parse_chunk_payload(ChunkMessage {
-        request_id: &msg.request_id,
-        local_media_id: msg.local_media_id.as_deref(),
-        data: msg.data.as_deref(),
-        error: msg.error.as_deref(),
-    }) {
-        Ok(outcome) => deliver_chunk_outcome(state, outcome),
-        Err(_) => {
-            return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-        }
-    }
-    true
+    let events = local_media::accept_chunk_json(
+        state.hub(),
+        &msg.request_id,
+        msg.local_media_id.as_deref(),
+        msg.data.as_deref(),
+        msg.error.as_deref(),
+    );
+    send_values(out_tx, &events).await
 }
 
-/// Run a binary-frame `local-media:chunk` (G03 fast path): parse the frame
-/// with [`parse_chunk_frame`] and deliver it through [`deliver_chunk_outcome`],
-/// the same function the JSON handler uses. Malformed frames are dropped
-/// (documented in [`bakasync_media::local::relay`]); the provider gets no reply.
+/// Run a binary-frame `local-media:chunk` (G03 fast path). Malformed frames
+/// are dropped; the provider gets no reply.
 pub(crate) async fn handle_binary_chunk(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -83,9 +43,7 @@ pub(crate) async fn handle_binary_chunk(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    if let Ok(chunk) = parse_chunk_frame(frame) {
-        deliver_chunk_outcome(state, ChunkOutcome::Data(chunk));
-    }
+    local_media::accept_chunk_frame(state.hub(), frame);
     true
 }
 
@@ -101,109 +59,30 @@ pub(crate) async fn handle_local_ready(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:ready") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    // The message already parsed once at the transport; a shape violation
-    // nacks `invalid_payload` there.
     let media_id = msg.local_media_id.trim().to_owned();
     if media_id.is_empty() {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     }
-    let room = msg
-        .envelope
-        .room_slug()
-        .or_else(|| sock.rooms.iter().next().cloned());
-    let (Some(room), Some(owner)) = (room, sock.user_id.clone()) else {
+    let Some((room, owner)) = room_and_owner(sock, msg.envelope.room_slug()) else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
-    let ready = msg.ready.unwrap_or(true);
-    if !ready {
-        if state.providers().mark_unready(&room, &media_id, sock.id)
-            && let Some(store) = state.store()
-            && let Err(err) = invalidate_room_viewers(store, &room).await
-        {
-            tracing::warn!(room = %bakasync_domain::redact::redact("room", &room), %err, "local-media: viewer invalidation failed");
-        }
+    if !msg.ready.unwrap_or(true) {
+        local_media::mark_unready(state.hub(), &room, &media_id, sock.id).await;
         return true;
     }
-    let meta = LocalMediaMeta {
-        id: media_id.clone(),
-        room_id: room.clone(),
-        owner_user_id: owner.clone(),
+    let meta = ReadyMeta {
         name: msg.name.clone().unwrap_or_default(),
-        // `sizeBytes` carries the file size; no wire alias remains.
         size_bytes: msg.size_bytes,
         content_type: msg.content_type.clone(),
-        ready: true,
-        abr: None,
     };
-    if let Some(store) = state.store()
-        && (store.meta_put(&meta).await.is_err()
-            || store.owner_add(&room, &owner, &media_id).await.is_err())
-    {
-        return send_values(out_tx, &[error_event("internal", None)]).await;
-    }
-    state
-        .providers()
-        .mark_ready(&room, &media_id, &owner, sock.id);
-    // G04: a `playlist:add:local` item for this id waits `resolving` until
-    // now. Flip it to `ready`, persist, and fan out `room:snapshot`. No
-    // matching item (or none still resolving) means nothing to flip.
-    let serve = state.serve_config();
-    let ctx = PlaylistCtx {
-        actor_id: (!owner.is_empty()).then_some(owner.as_str()),
-        now_ms: now_ms(),
-        playlist_limit: serve.room_playlist_limit,
-        action_log_limit: serve.room_action_log_limit,
-    };
-    let updated = state
-        .backend()
-        .update_room(&room, |room_state| {
-            if playlist_local::apply_local_ready(room_state, &media_id, &ctx) {
-                Ok(())
-            } else {
-                Err(())
-            }
-        })
-        .await;
-    match updated {
-        Ok((saved, ())) => {
-            state.fanout().publish(FanoutEvent::room(
-                &room,
-                build_snapshot_value(&saved, serve.youtube_iframe_default),
-            ));
-        }
-        Err(
-            RoomStateUpdateError::Mutate(())
-            | RoomStateUpdateError::NotFound
-            | RoomStateUpdateError::Unavailable,
-        ) => {}
-        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-    }
-    true
+    let events =
+        local_media::mark_ready(state.hub(), &room, &owner, sock.id, &media_id, meta).await;
+    send_values(out_tx, &events).await
 }
 
-/// Restamp the parent's playlist item to the HLS master path after an ABR
-/// publish: [`playlist_local::apply_local_ready`] stamped the single-file
-/// range path, but ABR playback serves the master at
-/// `/api/media/local/{id}/hls`. Only item(s) carrying this parent id move;
-/// the single-file path stays for everything else.
-fn restamp_abr_playable(state: &mut RoomState, parent_id: &str) {
-    let hls = format!("/api/media/local/{parent_id}/hls");
-    for item in state
-        .playlist
-        .iter_mut()
-        .filter(|item| item.source_kind == "local_file" && item.local_media_id() == Some(parent_id))
-    {
-        hls.clone_into(&mut item.playable_url);
-    }
-}
-
-/// Run a C2S `local-media:abr:publish` (L03): validate 1..=8 renditions,
-/// store the ABR record on the parent meta (the sender must be the file
-/// owner: the stored meta or the provider table must name them), restamp the
-/// parent playlist item to the HLS master path, bump the room's structural
-/// revision, fan out `room:snapshot`, and reply with `local-media:ready`
-/// for the parent.
-#[allow(clippy::too_many_lines)] // ABR validation pipeline; checks share the resolved meta and owner.
+/// Run a C2S `local-media:abr:publish` (L03): validate 1..=8 renditions and
+/// the sender's ownership, store the ABR record, and reply with
+/// `local-media:ready` for the parent.
 pub(crate) async fn handle_abr_publish(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -213,120 +92,47 @@ pub(crate) async fn handle_abr_publish(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:abr:publish") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    // The message already parsed once at the transport; a shape or bound
-    // violation nacks `invalid_payload` there and below, like before.
-    let Ok(publish) = parse_abr_publish(AbrPublishFields {
-        parent_local_media_id: &msg.parent_local_media_id,
-        duration_sec: msg.duration_sec,
-        variants: &msg.variants,
-    }) else {
+    let Some((room, owner)) = room_and_owner(sock, msg.envelope.room_slug()) else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
-    let room = msg
-        .envelope
-        .room_slug()
-        .or_else(|| sock.rooms.iter().next().cloned());
-    let (Some(room), Some(owner)) = (room, sock.user_id.clone()) else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-    };
-    let mut stored = None;
-    if let Some(store) = state.store() {
-        match store.meta_get(&publish.parent_id).await {
-            Ok(meta) => stored = meta,
-            Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-        }
-    }
-    if let Some(meta) = &stored
-        && meta.room_id != room
-    {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-    }
-    let owns = stored
-        .as_ref()
-        .is_some_and(|meta| meta.owner_user_id == owner)
-        || state
-            .providers()
-            .owner_of(&room, &publish.parent_id)
-            .as_deref()
-            == Some(owner.as_str());
-    if !owns {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
-    }
-    // Persist the ABR record on the parent meta. The Fake backend has no
-    // meta store (same deviation as `local-media:ready`, which only tracks
-    // presence there); the revision bump and snapshot below run on both.
-    if let Some(store) = state.store() {
-        let mut meta = stored.unwrap_or(LocalMediaMeta {
-            id: publish.parent_id.clone(),
-            room_id: room.clone(),
-            owner_user_id: owner.clone(),
-            name: String::new(),
-            size_bytes: None,
-            content_type: None,
-            ready: true,
-            abr: None,
-        });
-        apply_abr_to_meta(&mut meta, &publish);
-        if store.meta_put(&meta).await.is_err() {
-            return send_values(out_tx, &[error_event("internal", None)]).await;
-        }
-    }
-    let now = now_ms();
-    let youtube_iframe_default = state.serve_config().youtube_iframe_default;
-    let parent_id = publish.parent_id.clone();
-    let updated = state
-        .backend()
-        .update_room(&room, |room_state| {
-            room_state.structural_revision = room_state.structural_revision.saturating_add(1);
-            room_state.updated_at = now;
-            restamp_abr_playable(room_state, &parent_id);
-            Ok::<(), std::convert::Infallible>(())
-        })
-        .await;
-    match updated {
-        Ok((saved, ())) => {
-            state.fanout().publish(FanoutEvent::room(
-                &room,
-                build_snapshot_value(&saved, youtube_iframe_default),
-            ));
-        }
-        Err(RoomStateUpdateError::NotFound) => {
-            return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-        }
-        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
-    }
-    send_values(out_tx, &[abr_ready_event(&room, &publish.parent_id)]).await
+    let events = abr::publish(
+        state.hub(),
+        &room,
+        &owner,
+        &msg.parent_local_media_id,
+        msg.duration_sec,
+        &msg.variants,
+    )
+    .await;
+    send_values(out_tx, &events).await
 }
 
 /// Run a C2S `viewer:remint` (L01): rotate the range-route capability for the
 /// sender's identity and answer with `session:capabilities` + `viewerToken`.
-/// The message carries no fields; decoding through the C2S struct keeps the
-/// shape contract explicit.
 pub(crate) async fn handle_viewer_remint(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
     msg: &crate::schema::c2s_media::ViewerRemintMessage,
 ) -> bool {
-    // The message already parsed once at the transport; the shape contract
-    // stays explicit through the typed struct.
     let room = msg
         .envelope
         .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
-    let (Some(room), Some(user), Some(store)) = (room, sock.user_id.clone(), state.store()) else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-    };
-    match issue_viewer_capability(store, &room, &user).await {
-        Ok(vt) => {
-            let event = bakasync_realtime::dispatch::s2c::capabilities_event_full(
-                &room,
-                &user,
-                sock.role,
-                Some(&vt),
-            );
-            send_values(out_tx, &[event]).await
-        }
-        Err(_) => send_values(out_tx, &[error_event("internal", None)]).await,
-    }
+    let events = local_media::viewer_remint(
+        state.hub(),
+        room.as_deref(),
+        sock.user_id.as_deref(),
+        sock.role,
+    )
+    .await;
+    send_values(out_tx, &events).await
+}
+
+/// The room and the sender's identity for a local-media message, or `None`
+/// when either is missing.
+fn room_and_owner(sock: &SocketState, slug: Option<String>) -> Option<(String, String)> {
+    let room = slug.or_else(|| sock.rooms.iter().next().cloned())?;
+    let owner = sock.user_id.clone()?;
+    Some((room, owner))
 }

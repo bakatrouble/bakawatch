@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Envelope;
-use bakasync_media::local::hls::AbrVariant;
+use bakasync_wire::abr::AbrVariant;
 
 pub use bakasync_wire::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,

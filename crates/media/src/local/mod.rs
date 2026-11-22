@@ -35,9 +35,9 @@ pub use blocks::{BLOCK_BYTES, BlockCache, BlockError, blocks_for_range};
 pub use blocks::MemoryBlockCache;
 pub use hls::{
     ABR_PUBLISH_MESSAGE_TYPE, ABR_READY_MESSAGE_TYPE, AbrInfo, AbrPublish, AbrPublishError,
-    AbrPublishFields, AbrVariant, HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, MAX_VARIANTS, MIN_VARIANTS,
-    SEGMENT_SECS, abr_ready_event, apply_abr_to_meta, master_playlist_text, parse_abr_publish,
-    plan_segments, variant_playlist_text,
+    AbrPublishFields, HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, MAX_VARIANTS, MIN_VARIANTS, SEGMENT_SECS,
+    abr_ready_event, apply_abr_to_meta, master_playlist_text, parse_abr_publish, plan_segments,
+    variant_playlist_text,
 };
 pub use range::{
     MAX_AGE_SECS, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError, content_range_value,

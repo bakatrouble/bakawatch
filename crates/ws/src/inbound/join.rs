@@ -7,7 +7,6 @@ use crate::schema::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
 use crate::schema::s2c::{RoomControlMessage, RoomSnapshotMessage};
 use crate::schema::s2c_notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 use bakasync_domain::state::{Role, now_ms};
-use bakasync_media::local::viewer::issue_viewer_capability;
 use bakasync_realtime::delete::delete_room;
 use bakasync_realtime::dispatch::join::join_display_fields_valid;
 use bakasync_realtime::dispatch::router::error_event;
@@ -107,30 +106,6 @@ fn split_join_events(events: &[Value]) -> JoinReply {
     }
 }
 
-/// Mint the viewer capability for the joining identity and attach it to the
-/// direct `session:capabilities` event. The bound IP stays empty here (the
-/// join path never sees the peer address) and locks to the first
-/// range-request IP.
-async fn attach_viewer_token(state: &WsState, room: &str, user: &str, direct: &mut [Value]) {
-    let Some(store) = state.store() else {
-        return;
-    };
-    let Ok(viewer_token) = issue_viewer_capability(store, room, user).await else {
-        return;
-    };
-    for event in direct {
-        if let Ok(mut capabilities) =
-            serde_json::from_value::<SessionCapabilitiesMessage>(event.clone())
-            && capabilities.msg_type == "session:capabilities"
-        {
-            capabilities.payload.viewer_token = Some(viewer_token.clone());
-            if let Ok(rebuilt) = serde_json::to_value(&capabilities) {
-                *event = rebuilt;
-            }
-        }
-    }
-}
-
 /// Run `room:join`: resolve the account caller, run the backend flow, send
 /// the direct replies, register membership, and fan out `room:control`.
 pub(crate) async fn handle_join(
@@ -184,7 +159,13 @@ pub(crate) async fn handle_join(
             .map(|caller| caller.user_id().to_owned())
             .or_else(|| msg.user_id.clone());
         if let Some(user) = join_user {
-            attach_viewer_token(state, room, &user, &mut reply.direct).await;
+            bakasync_realtime::hub::local_media::attach_viewer_token(
+                state.hub(),
+                room,
+                &user,
+                &mut reply.direct,
+            )
+            .await;
         }
     }
     if !send_values(out_tx, &reply.direct).await {

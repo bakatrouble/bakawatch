@@ -24,10 +24,11 @@ use bakasync_api::routes::local_hls;
 use bakasync_api::routes::local_range::LocalRangeState;
 use bakasync_domain::state::{OwnerKind, Role, create_room_state};
 use bakasync_media::local::{
-    AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
+    AbrInfo, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
     apply_abr_to_meta, parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
 };
 use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_wire::abr::AbrVariant;
 use bakasync_wire::fanout::Fanout;
 use bakasync_ws::{ClientMessage, SocketState, WsState};
 

@@ -13,6 +13,7 @@
 //! `RESOLUTION` width is a 16:9 estimate from height; `CODECS` only when
 //! `mimeType` carries `codecs="..."` (RFC 6381).
 
+use bakasync_wire::abr::{AbrVariant, MAX_BANDWIDTH_BPS, MAX_VARIANT_BYTES};
 use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, VariantStream};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,9 +26,6 @@ pub const MIN_VARIANTS: usize = 1;
 pub const MAX_VARIANTS: usize = 8;
 /// `label` ≤ 64 chars.
 pub const MAX_LABEL_CHARS: usize = 64;
-/// Numeric schema bounds: bandwidth (bit/s), sizeBytes, height (px).
-pub const MAX_BANDWIDTH_BPS: u64 = 200_000_000;
-pub const MAX_VARIANT_BYTES: u64 = 1 << 43;
 pub const MAX_HEIGHT_PX: u32 = 4320;
 /// `durationSec`: finite, positive, at most one week.
 pub const MAX_DURATION_SECS: f64 = 7.0 * 24.0 * 3600.0;
@@ -37,30 +35,6 @@ pub const SEGMENT_SECS: f64 = 6.0;
 pub const HLS_MAX_AGE_SECS: u64 = 5;
 /// Content type of both HLS routes.
 pub const HLS_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl";
-
-/// One ABR rendition, as published by the provider browser.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AbrVariant {
-    /// Rendition file's own `media:local:{id}`.
-    pub local_media_id: String,
-    /// Height in px (width estimated 16:9, see module docs).
-    pub height: u32,
-    /// Bits per second (1..=[`MAX_BANDWIDTH_BPS`]).
-    pub bandwidth: u64,
-    /// Display label (≤64 chars).
-    #[serde(default)]
-    pub label: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mime_type: Option<String>,
-    /// Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size_bytes: Option<u64>,
-    /// Display name.
-    #[serde(default)]
-    pub name: String,
-}
 
 /// ABR record stored on the parent meta (`abr` field): `status` is always
 /// `"ready"`; `duration_sec` drives the 6 s segmentation.

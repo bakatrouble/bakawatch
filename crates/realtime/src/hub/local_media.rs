@@ -1,0 +1,198 @@
+//! Local-file media on the hub: provider chunks, readiness, and viewer
+//! capabilities. Functions return the events for the sender; room changes
+//! publish through the hub.
+
+use serde_json::Value;
+
+use bakasync_domain::state::{Role, now_ms};
+use bakasync_media::local::relay::{
+    ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
+};
+use bakasync_media::local::viewer::issue_viewer_capability;
+use bakasync_media::local::{LocalMediaMeta, MediaMetaStore, invalidate_room_viewers};
+use bakasync_wire::fanout::FanoutEvent;
+
+use super::RoomHub;
+use super::rooms::SocketId;
+use crate::dispatch::router::error_event;
+use crate::dispatch::s2c::capabilities_event_full;
+use crate::dispatch::snapshot::build_snapshot_value;
+use crate::playlist_cmd::PlaylistCtx;
+use crate::playlist_local;
+use crate::store::RoomStateUpdateError;
+
+/// The metadata a provider publishes with `local-media:ready`.
+pub struct ReadyMeta {
+    /// Display name (empty when the provider sent none).
+    pub name: String,
+    /// File size in bytes, when the provider sent one.
+    pub size_bytes: Option<u64>,
+    /// MIME type, when the provider sent one.
+    pub content_type: Option<String>,
+}
+
+/// Apply a JSON `local-media:chunk`: deliver it to the parked read. Returns
+/// `invalid_payload` for a malformed shape, nothing otherwise.
+#[must_use]
+pub fn accept_chunk_json(
+    hub: &RoomHub,
+    request_id: &str,
+    local_media_id: Option<&str>,
+    data: Option<&str>,
+    error: Option<&str>,
+) -> Vec<Value> {
+    match parse_chunk_payload(ChunkMessage {
+        request_id,
+        local_media_id,
+        data,
+        error,
+    }) {
+        Ok(outcome) => {
+            deliver(hub, outcome);
+            Vec::new()
+        }
+        Err(_) => vec![error_event("invalid_payload", None)],
+    }
+}
+
+/// Apply a binary `local-media:chunk` frame. Malformed frames are dropped
+/// silently; the provider gets no reply either way.
+pub fn accept_chunk_frame(hub: &RoomHub, frame: &[u8]) {
+    if let Ok(chunk) = parse_chunk_frame(frame) {
+        deliver(hub, ChunkOutcome::Data(chunk));
+    }
+}
+
+fn deliver(hub: &RoomHub, outcome: ChunkOutcome) {
+    match outcome {
+        ChunkOutcome::Data(chunk) => {
+            hub.pending_chunks()
+                .complete(&chunk.request_id, Ok(chunk.bytes));
+        }
+        ChunkOutcome::ProviderError {
+            request_id,
+            message,
+        } => {
+            hub.pending_chunks().complete(
+                &request_id,
+                Err(bakasync_media::local::ChunkError::Provider(message)),
+            );
+        }
+    }
+}
+
+/// `local-media:ready`: record the file, the provider socket, and the owner
+/// set, then flip a waiting `playlist:add:local` item to ready.
+pub async fn mark_ready(
+    hub: &RoomHub,
+    room: &str,
+    owner: &str,
+    sock: SocketId,
+    media_id: &str,
+    meta: ReadyMeta,
+) -> Vec<Value> {
+    let meta = LocalMediaMeta {
+        id: media_id.to_owned(),
+        room_id: room.to_owned(),
+        owner_user_id: owner.to_owned(),
+        name: meta.name,
+        // `sizeBytes` carries the file size; no wire alias remains.
+        size_bytes: meta.size_bytes,
+        content_type: meta.content_type,
+        ready: true,
+        abr: None,
+    };
+    if let Some(store) = hub.store()
+        && (store.meta_put(&meta).await.is_err()
+            || store.owner_add(room, owner, media_id).await.is_err())
+    {
+        return vec![error_event("internal", None)];
+    }
+    hub.providers().mark_ready(room, media_id, owner, sock);
+    // G04: a `playlist:add:local` item for this id waits `resolving` until
+    // now. Flip it to `ready`, persist, and fan out `room:snapshot`. No
+    // matching item (or none still resolving) means nothing to flip.
+    let serve = hub.serve_config();
+    let ctx = PlaylistCtx {
+        actor_id: (!owner.is_empty()).then_some(owner),
+        now_ms: now_ms(),
+        playlist_limit: serve.room_playlist_limit,
+        action_log_limit: serve.room_action_log_limit,
+    };
+    let updated = hub
+        .backend()
+        .update_room(room, |room_state| {
+            if playlist_local::apply_local_ready(room_state, media_id, &ctx) {
+                Ok(())
+            } else {
+                Err(())
+            }
+        })
+        .await;
+    match updated {
+        Ok((saved, ())) => {
+            hub.fanout().publish(FanoutEvent::room(
+                room,
+                build_snapshot_value(&saved, serve.youtube_iframe_default),
+            ));
+            Vec::new()
+        }
+        Err(
+            RoomStateUpdateError::Mutate(())
+            | RoomStateUpdateError::NotFound
+            | RoomStateUpdateError::Unavailable,
+        ) => Vec::new(),
+        Err(_) => vec![error_event("internal", None)],
+    }
+}
+
+/// `local-media:ready` with `ready: false`: unmark the socket and, at zero
+/// presence, invalidate the room's viewer capabilities.
+pub async fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: SocketId) {
+    if hub.providers().mark_unready(room, media_id, sock)
+        && let Some(store) = hub.store()
+        && let Err(err) = invalidate_room_viewers(store, room).await
+    {
+        tracing::warn!(room = %bakasync_domain::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
+    }
+}
+
+/// `viewer:remint`: rotate the range-route capability for the sender and
+/// answer with `session:capabilities` carrying the new `viewerToken`.
+pub async fn viewer_remint(
+    hub: &RoomHub,
+    room: Option<&str>,
+    user: Option<&str>,
+    role: Role,
+) -> Vec<Value> {
+    let (Some(room), Some(user), Some(store)) = (room, user, hub.store()) else {
+        return vec![error_event("invalid_payload", None)];
+    };
+    match issue_viewer_capability(store, room, user).await {
+        Ok(vt) => vec![capabilities_event_full(room, user, role, Some(&vt))],
+        Err(_) => vec![error_event("internal", None)],
+    }
+}
+
+/// Attach a fresh viewer capability to the `session:capabilities` events of
+/// a join reply. Does nothing without a store or when minting fails.
+pub async fn attach_viewer_token(hub: &RoomHub, room: &str, user: &str, direct: &mut [Value]) {
+    let Some(store) = hub.store() else {
+        return;
+    };
+    let Ok(viewer_token) = issue_viewer_capability(store, room, user).await else {
+        return;
+    };
+    for event in direct {
+        if let Ok(mut capabilities) = serde_json::from_value::<
+            bakasync_wire::notices::SessionCapabilitiesMessage,
+        >(event.clone())
+            && capabilities.msg_type == "session:capabilities"
+        {
+            capabilities.payload.viewer_token = Some(viewer_token.clone());
+            if let Ok(rebuilt) = serde_json::to_value(&capabilities) {
+                *event = rebuilt;
+            }
+        }
+    }
+}

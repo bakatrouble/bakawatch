@@ -14,6 +14,7 @@
     )
 )]
 
+pub mod abr;
 pub mod envelope;
 pub mod fanout;
 pub mod import_views;
