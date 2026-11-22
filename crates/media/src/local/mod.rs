@@ -195,7 +195,7 @@ impl MemoryLocalStore {
     pub fn advance(&self, secs: u64) {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .now_secs += secs;
     }
 
@@ -204,7 +204,7 @@ impl MemoryLocalStore {
     pub fn viewer_expires_at(&self, room_id: &str, user_id: &str) -> Option<u64> {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .viewers
             .get(&(room_id.to_owned(), user_id.to_owned()))
             .map(|(_, exp)| *exp)
@@ -215,7 +215,7 @@ impl MemoryLocalStore {
     pub fn viewer_touches(&self, room_id: &str, user_id: &str) -> u64 {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .touches
             .get(&(room_id.to_owned(), user_id.to_owned()))
             .copied()
@@ -224,12 +224,13 @@ impl MemoryLocalStore {
 }
 
 #[cfg(any(test, feature = "test-helpers"))]
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl MediaMetaStore for MemoryLocalStore {
     async fn meta_get(&self, id: &str) -> Result<Option<LocalMediaMeta>, MetaError> {
         Ok(self
             .inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .metas
             .get(id)
             .and_then(|json| serde_json::from_str::<LocalMediaMeta>(json).ok()))
@@ -238,7 +239,10 @@ impl MediaMetaStore for MemoryLocalStore {
     async fn meta_put(&self, meta: &LocalMediaMeta) -> Result<(), MetaError> {
         let json =
             serde_json::to_string(meta).map_err(|e| MetaError::Unavailable(e.to_string()))?;
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner.metas.insert(meta.id.clone(), json);
         inner
             .room_ids
@@ -254,7 +258,10 @@ impl MediaMetaStore for MemoryLocalStore {
         user_id: &str,
         media_id: &str,
     ) -> Result<(), MetaError> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .owner_sets
             .entry((room_id.to_owned(), user_id.to_owned()))
@@ -270,19 +277,23 @@ impl MediaMetaStore for MemoryLocalStore {
 }
 
 #[cfg(any(test, feature = "test-helpers"))]
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async cache trait; nothing to await.
 impl BlockCache for MemoryLocalStore {
     async fn block_get(&self, media_id: &str, start: u64) -> Result<Option<Vec<u8>>, BlockError> {
         Ok(self
             .inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .blocks
             .get(&(media_id.to_owned(), start))
             .cloned())
     }
 
     async fn block_put(&self, media_id: &str, start: u64, bytes: &[u8]) -> Result<(), BlockError> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .blocks
             .insert((media_id.to_owned(), start), bytes.to_vec());

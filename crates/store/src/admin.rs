@@ -116,10 +116,10 @@ fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccou
         match field.as_str() {
             "username" => username = Some(value.to_owned()),
             "displayName" => display_name = (!value.is_empty()).then(|| value.to_owned()),
-            "password_hash" => password_hash = value.to_owned(),
-            "site_role" => site_role = value.to_owned(),
+            "password_hash" => value.clone_into(&mut password_hash),
+            "site_role" => value.clone_into(&mut site_role),
             "disabled" => disabled = value == "true",
-            "created_at" => created_at = value.to_owned(),
+            "created_at" => value.clone_into(&mut created_at),
             _ => {}
         }
     }
@@ -156,19 +156,19 @@ impl AdminBackend for Store {
         }
         let user_keys: Vec<String> = uids.iter().map(|uid| keys::user(uid)).collect();
         let raws = self.hgetall_many(&user_keys).await?;
-        let mut rows = Vec::with_capacity(uids.len());
+        let mut accounts = Vec::with_capacity(uids.len());
         for (uid, flat) in uids.iter().zip(raws) {
             if let Some(row) = stored_account_from_hgetall(uid, &flat) {
-                rows.push(row);
+                accounts.push(row);
             }
         }
-        rows.sort_by(|a, b| {
+        accounts.sort_by(|a, b| {
             a.username
                 .to_lowercase()
                 .cmp(&b.username.to_lowercase())
                 .then(a.uid.cmp(&b.uid))
         });
-        Ok(rows)
+        Ok(accounts)
     }
 
     async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
@@ -198,6 +198,7 @@ impl AdminBackend for Store {
         Ok(())
     }
 
+    #[allow(clippy::cast_sign_loss)] // DEL count clamped non-negative above; never negative.
     async fn revoke_sessions_fast(&self, uid: &str) -> Result<Option<u64>, Self::Error> {
         // One round trip: DEL every member's `session:{sid}` record, then
         // the index. Stale members cost a no-op DEL and still leave.

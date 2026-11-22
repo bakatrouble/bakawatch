@@ -71,6 +71,7 @@ impl<S, A> PlaylistState<S, A> {
     }
 
     /// Attach the live socket handles so mutations notify member sockets.
+    #[must_use]
     pub fn with_ws(mut self, ws: WsState) -> Self {
         self.ws = Some(ws);
         self
@@ -192,7 +193,7 @@ fn ctx<'a>(access: &'a PlaylistAccess, now: i64, serve: &'a ServeConfig) -> Play
 /// room's sockets — the same fan-out the WS path emits.
 async fn save_and_fanout<R>(
     rooms: &R,
-    ws: &Option<WsState>,
+    ws: Option<&WsState>,
     youtube_iframe_default: bool,
     state: &RoomState,
 ) -> Result<(), RestError>
@@ -228,7 +229,7 @@ fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
 #[allow(clippy::too_many_arguments)]
 async fn finish_resolve<R>(
     rooms: &R,
-    ws: &Option<WsState>,
+    ws: Option<&WsState>,
     serve: &ServeConfig,
     state: &mut RoomState,
     actor_id: &str,

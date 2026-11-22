@@ -89,7 +89,7 @@ fn drain(rx: &mut broadcast::Receiver<FanoutEvent>) -> Vec<FanoutEvent> {
     out
 }
 
-fn nack_code(reply: axum::extract::ws::Message) -> String {
+fn nack_code(reply: &axum::extract::ws::Message) -> String {
     let text = reply.to_text().expect("text frame");
     let event: Value = serde_json::from_str(text).expect("error event");
     assert_eq!(event["type"], "room:error");
@@ -120,7 +120,7 @@ async fn participant_update_stored_and_broadcast_as_presence_batch() {
     let (out_tx, mut out_rx) = mpsc::channel(16);
     let mut sock = mod_sock();
 
-    let ok = dispatch_inbound_envelope(
+    let ok = Box::pin(dispatch_inbound_envelope(
         &state,
         &out_tx,
         &mut sock,
@@ -129,7 +129,7 @@ async fn participant_update_stored_and_broadcast_as_presence_batch() {
             "participant:update",
             json!({"roomId": "room-1", "paused": false, "loading": true, "currentTimeMs": 1234.0}),
         ),
-    )
+    ))
     .await;
     assert!(ok);
     assert!(
@@ -170,7 +170,7 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
         panic!("tests run on the fake backend");
     };
 
-    let ok = dispatch_inbound_envelope(
+    let ok = Box::pin(dispatch_inbound_envelope(
         &state,
         &out_tx,
         &mut sock,
@@ -179,7 +179,7 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
             "seek:preview",
             json!({"roomId": "room-1", "targetMs": 5000.0, "active": true}),
         ),
-    )
+    ))
     .await;
     assert!(ok);
     let events = drain(&mut rx);
@@ -194,13 +194,13 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
         "owner-1"
     );
 
-    let ok = dispatch_inbound_envelope(
+    let ok = Box::pin(dispatch_inbound_envelope(
         &state,
         &out_tx,
         &mut sock,
         &None,
         envelope("seek:preview", json!({"roomId": "room-1", "active": false})),
-    )
+    ))
     .await;
     assert!(ok);
     let events = drain(&mut rx);
@@ -234,17 +234,17 @@ async fn seek_preview_bad_target_nacks_invalid_payload() {
         json!({"roomId": "room-1", "active": true, "targetMs": -5.0}),
         json!({"roomId": "room-1", "active": true, "targetMs": 86_400_000.0 + 1.0}),
     ] {
-        let ok = dispatch_inbound_envelope(
+        let ok = Box::pin(dispatch_inbound_envelope(
             &state,
             &out_tx,
             &mut sock,
             &None,
             envelope("seek:preview", fields),
-        )
+        ))
         .await;
         assert!(ok, "the nack itself sends fine");
         assert_eq!(
-            nack_code(out_rx.try_recv().expect("nack")),
+            nack_code(&out_rx.try_recv().expect("nack")),
             "invalid_payload"
         );
     }
@@ -276,7 +276,7 @@ async fn viewer_preferences_stored_per_item_and_bounded() {
     let mut sock = owner_sock();
 
     for index in 1..=51 {
-        let ok = dispatch_inbound_envelope(
+        let ok = Box::pin(dispatch_inbound_envelope(
             &state,
             &out_tx,
             &mut sock,
@@ -285,7 +285,7 @@ async fn viewer_preferences_stored_per_item_and_bounded() {
                 "viewer:media:preferences",
                 json!({"roomId": "room-1", "itemId": format!("item-{index}"), "streamId": "s1"}),
             ),
-        )
+        ))
         .await;
         assert!(ok);
     }
@@ -309,7 +309,7 @@ async fn viewer_preferences_unknown_item_nacks_invalid_payload() {
     let (out_tx, mut out_rx) = mpsc::channel(16);
     let mut sock = owner_sock();
 
-    let ok = dispatch_inbound_envelope(
+    let ok = Box::pin(dispatch_inbound_envelope(
         &state,
         &out_tx,
         &mut sock,
@@ -318,11 +318,11 @@ async fn viewer_preferences_unknown_item_nacks_invalid_payload() {
             "viewer:media:preferences",
             json!({"roomId": "room-1", "itemId": "missing", "streamId": "s1"}),
         ),
-    )
+    ))
     .await;
     assert!(ok, "the nack itself sends fine");
     assert_eq!(
-        nack_code(out_rx.try_recv().expect("nack")),
+        nack_code(&out_rx.try_recv().expect("nack")),
         "invalid_payload"
     );
     assert!(drain(&mut rx).is_empty(), "rejected write fans out nothing");
@@ -344,17 +344,17 @@ async fn not_joined_rejected_without_fanout() {
             json!({"itemId": "item-1", "streamId": "s1"}),
         ),
     ] {
-        let ok = dispatch_inbound_envelope(
+        let ok = Box::pin(dispatch_inbound_envelope(
             &state,
             &out_tx,
             &mut sock,
             &None,
             envelope(msg_type, fields),
-        )
+        ))
         .await;
         assert!(ok, "the nack itself sends fine");
         assert_eq!(
-            nack_code(out_rx.try_recv().expect("nack")),
+            nack_code(&out_rx.try_recv().expect("nack")),
             "invalid_payload"
         );
     }

@@ -80,6 +80,7 @@ pub struct RateLimitSnapshot {
 
 impl RateLimitMetrics {
     /// Fresh zeroed counters.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -98,6 +99,7 @@ impl RateLimitMetrics {
     }
 
     /// Rejections recorded for `name` (0 for unknown names).
+    #[must_use]
     pub fn rejected(&self, name: &str) -> u64 {
         let load = |v: &AtomicU64| v.load(Ordering::Relaxed);
         match name {
@@ -111,6 +113,7 @@ impl RateLimitMetrics {
 
     /// `rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All
     /// four names are always present so the shape is stable.
+    #[must_use]
     pub fn snapshot(&self) -> Value {
         let snapshot = RateLimitSnapshot {
             limits: RateLimitLimits {
@@ -148,6 +151,7 @@ pub struct RejectionCounter {
 
 impl RejectionCounter {
     /// Count 429s into `metrics` under `name` (one of the `*_` constants).
+    #[must_use]
     pub fn new(metrics: RateLimitMetrics, name: &'static str) -> Self {
         Self { metrics, name }
     }

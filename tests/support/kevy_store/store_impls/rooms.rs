@@ -7,6 +7,7 @@ use bakasync_store::RENAME_ROOM_SCRIPT;
 use bakasync_ws::realtime::identity::verify_secret;
 use bakasync_ws::realtime::state::OwnerKind;
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::RoomRegistry for KevyStore {
     type Error = String;
     async fn register_room(
@@ -90,7 +91,7 @@ impl bakasync_store::RoomRegistry for KevyStore {
         if old_slug == new_slug {
             return Ok(bakasync_store::RenameOutcome::Renamed(fresh.into()));
         }
-        fresh.room_id = new_slug.to_owned();
+        fresh.room_id = new_slug.clone();
         fresh.permanent = true;
         fresh.updated_at = now_ms;
         fresh.revision = fresh.revision.saturating_add(1);
@@ -139,6 +140,7 @@ impl bakasync_store::RoomRegistry for KevyStore {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::AuditLog for KevyStore {
     type Error = String;
     async fn append_audit(&self, entry_json: &str) -> Result<(), String> {
@@ -150,6 +152,7 @@ impl bakasync_store::AuditLog for KevyStore {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_ws::realtime::store::SaveRoomState for KevyStore {
     type Error = String;
     async fn save_room_state(&self, state: &RoomState) -> Result<(), String> {
@@ -161,6 +164,7 @@ impl bakasync_ws::realtime::store::SaveRoomState for KevyStore {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStore {
     type Error = String;
     async fn load_state(
@@ -180,6 +184,7 @@ impl bakasync_api::routes::rest::playlist_access::PlaylistAuthStore for KevyStor
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_api::routes::rest::playlist_store::PlaylistStore for KevyStore {
     async fn save_state(
         &self,

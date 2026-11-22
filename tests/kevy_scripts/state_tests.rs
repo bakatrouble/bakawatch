@@ -74,11 +74,14 @@ async fn kevy_room_state_cas() {
         None
     );
 
-    let mut stale = state.clone();
-    stale.playback.paused = false;
-    stale.revision = 1;
+    let mut outdated = state.clone();
+    outdated.playback.paused = false;
+    outdated.revision = 1;
     assert!(matches!(
-        store.cas_room_state(&room_id, 9, stale).await.expect("cas"),
+        store
+            .cas_room_state(&room_id, 9, outdated)
+            .await
+            .expect("cas"),
         CasOutcome::Conflict(Some(_))
     ));
     state.playback.paused = false;

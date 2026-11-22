@@ -60,7 +60,12 @@ pub fn redact(key: &str, value: &str) -> String {
 
 fn pseudonym(kind: &str, value: &str) -> String {
     let digest = Sha256::digest(value.as_bytes());
-    let hex: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
+    let hex = digest[..4]
+        .iter()
+        .fold(String::with_capacity(8), |mut hex, b| {
+            let _ = std::fmt::Write::write_fmt(&mut hex, format_args!("{b:02x}"));
+            hex
+        });
     format!("{kind}:{hex}")
 }
 

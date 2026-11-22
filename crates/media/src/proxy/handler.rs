@@ -295,8 +295,7 @@ where
         .headers
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
-        .map(|(_, value)| value.clone())
-        .unwrap_or_default();
+        .map_or_default(|(_, value)| value.clone());
 
     // HLS rewrite seam (T21): passthrough today, body returned unchanged.
     if !head_only

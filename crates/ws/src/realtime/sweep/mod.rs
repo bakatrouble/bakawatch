@@ -174,7 +174,7 @@ where
             }
             tokio::select! {
                 _ = shutdown.changed() => break,
-                _ = tokio::time::sleep(interval) => {}
+                () = tokio::time::sleep(interval) => {}
             }
         }
     })

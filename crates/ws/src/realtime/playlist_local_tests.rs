@@ -4,7 +4,7 @@ use crate::realtime::state::{OwnerKind, Role, create_room_state};
 
 const UUID: &str = "550e8400-e29b-41d4-a716-446655440000";
 
-fn ctx<'a>(actor: Option<&'a str>) -> PlaylistCtx<'a> {
+fn ctx(actor: Option<&str>) -> PlaylistCtx<'_> {
     PlaylistCtx {
         actor_id: actor,
         now_ms: 1_700_000_000_000,
@@ -157,11 +157,11 @@ fn invalid_uuid_is_invalid_payload() {
 
 #[test]
 fn add_local_left_the_socket_but_keeps_its_gate() {
+    use crate::realtime::dispatch::join::SessionKind;
     // `playlist:add:local` moved to REST: the WS gate no longer classifies
     // it, and the REST path reuses the same mutation permission through
     // `authorize_playlist_mutation` (covered in tests/playlist_rest.rs).
     assert_eq!(gate::op_class_for(ADD_LOCAL_MESSAGE_TYPE), None);
-    use crate::realtime::dispatch::join::SessionKind;
     assert!(gate::can_mutate(SessionKind::Room, Role::Owner));
     assert!(gate::can_mutate(SessionKind::Room, Role::Moderator));
     assert!(!gate::can_mutate(SessionKind::Room, Role::Guest));

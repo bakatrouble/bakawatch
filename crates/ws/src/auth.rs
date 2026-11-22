@@ -85,6 +85,7 @@ pub async fn session_caller<S: AccountRepo>(
 /// Presence name for an account user: the display name when set (and
 /// non-blank), else the username. Same rule as the monolith
 /// `auth::accounts::presence_name` copy.
+#[must_use]
 pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'a str {
     display_name
         .filter(|s| !s.trim().is_empty())

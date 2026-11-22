@@ -45,7 +45,7 @@ pub fn validate_account_display_name(
     if name.chars().count() > MAX_ACCOUNT_DISPLAY_NAME_LEN {
         return Err(AccountDisplayNameError::TooLong);
     }
-    if name.chars().any(|c| c.is_control()) {
+    if name.chars().any(char::is_control) {
         return Err(AccountDisplayNameError::InvalidCharacters);
     }
     Ok(Some(name.to_owned()))
@@ -54,6 +54,7 @@ pub fn validate_account_display_name(
 /// Presence name for an account user: the display name when set (and
 /// non-blank), else the username. The header menu and `presence:batch`
 /// entries use this; telemetry still only sees the hashed user id.
+#[must_use]
 pub fn presence_name<'a>(display_name: Option<&'a str>, username: &'a str) -> &'a str {
     display_name
         .filter(|s| !s.trim().is_empty())

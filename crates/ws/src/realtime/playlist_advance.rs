@@ -47,6 +47,7 @@ pub enum AdvanceOutcome {
 /// permission — a guest must never advance the queue on its word alone
 /// (SYNC-151). Rejections are [`PlaylistCmdError::Unauthorized`] (`room:error`
 /// / `unauthorized`) and change nothing.
+#[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
 pub fn advance(
     state: &mut RoomState,
     item_id: &str,

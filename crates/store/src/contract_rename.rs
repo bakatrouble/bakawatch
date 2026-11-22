@@ -13,7 +13,6 @@ where
     R: RoomRegistry,
     <R as RoomRegistry>::Error: std::fmt::Debug,
 {
-    // --- Rename (SYNC-161): move to a new slug, mark permanent. ---
     repo.register_room(RoomRegistration {
         slug: "rename-src",
         owner_id: uid,
@@ -73,6 +72,16 @@ where
             ));
         }
     }
+    check_rename_upgrade(repo, uid).await
+}
+
+/// Upgrade half of [`check_room_rename`]: move the record, mark it
+/// permanent, and verify the old slug frees and the owner list follows.
+async fn check_rename_upgrade<R>(repo: &R, uid: &str) -> Result<(), String>
+where
+    R: RoomRegistry,
+    <R as RoomRegistry>::Error: std::fmt::Debug,
+{
     // The upgrade moves the record, marks it permanent, and frees the old
     // slug: the old name misses, the new one reads back, and the owner
     // list follows the move.

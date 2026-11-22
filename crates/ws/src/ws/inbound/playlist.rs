@@ -26,6 +26,7 @@ use bakasync_media::ytdlp::YtDlp;
 /// because the router cannot see the payload. `room:error` answers the
 /// sender only; snapshots fan out to the room. On the Fake backend the resolver never runs, so add/retry
 /// leave the item `resolving` (op-level tests cover the resolver run).
+#[allow(clippy::too_many_lines)] // command dispatch shares socket/outcome plumbing; splitting scatters the op table.
 pub(crate) async fn handle_playlist(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -45,15 +46,12 @@ pub(crate) async fn handle_playlist(
     // The message already parsed once at the transport; building the
     // command from the typed variant keeps the `invalid_payload` nack where
     // the old reads did.
-    let cmd = match command_from_message(msg) {
-        Ok(cmd) => cmd,
-        Err(_) => {
-            return send_values(
-                out_tx,
-                &[crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload.event()],
-            )
-            .await;
-        }
+    let Ok(cmd) = command_from_message(msg) else {
+        return send_values(
+            out_tx,
+            &[crate::realtime::playlist_cmd::PlaylistCmdError::BadPayload.event()],
+        )
+        .await;
     };
     // `playlist:advance` is reason-gated, not role-gated (SYNC-144/146):
     // `skip` needs the mutation permission, `ended` passes this coarse gate
@@ -120,8 +118,10 @@ pub(crate) async fn handle_playlist(
             let (final_events, duration_job, thumbnail_job) = match outcome {
                 playlist_live::SyncOutcome::Done => (vec![], None, None),
                 playlist_live::SyncOutcome::Resolve { item_id, .. } => {
-                    playlist_live::finish_playlist_resolve(store, serve, &room, actor_opt, &item_id)
-                        .await
+                    Box::pin(playlist_live::finish_playlist_resolve(
+                        store, serve, &room, actor_opt, &item_id,
+                    ))
+                    .await
                 }
             };
             // A finished resolve may want a duration probe (SYNC-152) and/or
@@ -172,8 +172,7 @@ pub(crate) async fn handle_playlist(
             let mut direct = Vec::new();
             for event in final_events {
                 let is_error = serde_json::from_value::<RoomErrorMessage>(event.clone())
-                    .map(|msg| msg.msg_type == "room:error")
-                    .unwrap_or(false);
+                    .is_ok_and(|msg| msg.msg_type == "room:error");
                 if is_error {
                     direct.push(event);
                 } else {
@@ -247,9 +246,8 @@ pub(crate) async fn handle_playlist_preview(
             return send_values(out_tx, &[error_event("internal", None)]).await;
         }
     };
-    let ytdlp = match YtDlp::build(&serve.ytdlp).await {
-        Ok(ytdlp) => ytdlp,
-        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+    let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
+        return send_values(out_tx, &[error_event("internal", None)]).await;
     };
     let raw = match playlist_preview::fetch_flat_entries(&ytdlp, &url).await {
         Ok(raw) => raw,

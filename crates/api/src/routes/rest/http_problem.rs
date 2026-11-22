@@ -40,7 +40,7 @@ pub fn problem_type(code: &str) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
             out.push(char::from(byte));
         } else {
-            out.push_str(&format!("%{byte:02X}"));
+            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("%{byte:02X}"));
         }
     }
     out
@@ -61,7 +61,7 @@ pub fn status_code(status: StatusCode) -> String {
 /// Build a problem response with no extra headers.
 #[must_use]
 pub fn problem_response(status: StatusCode, code: &str, detail: Option<&str>) -> Response {
-    problem_response_with_members(status, code, detail, &[], HeaderMap::new())
+    problem_response_with_members(status, code, detail, &[], &HeaderMap::new())
 }
 
 /// Build a problem response and add `headers` (for example `Retry-After`).
@@ -71,7 +71,7 @@ pub fn problem_response_with_headers(
     status: StatusCode,
     code: &str,
     detail: Option<&str>,
-    headers: HeaderMap,
+    headers: &HeaderMap,
 ) -> Response {
     problem_response_with_members(status, code, detail, &[], headers)
 }
@@ -87,7 +87,7 @@ pub fn problem_response_with_members(
     code: &str,
     detail: Option<&str>,
     members: &[(&str, Value)],
-    headers: HeaderMap,
+    headers: &HeaderMap,
 ) -> Response {
     let base = ProblemBody {
         ty: problem_type(code),
@@ -121,7 +121,7 @@ pub fn problem_response_with_members(
 pub fn problem_response_typed<T: Serialize>(
     status: StatusCode,
     body: &T,
-    headers: HeaderMap,
+    headers: &HeaderMap,
 ) -> Response {
     // All typed bodies used here are plain structs (see `ProblemBody`):
     // serialization cannot fail in practice; the empty-body fallback keeps
@@ -134,14 +134,18 @@ pub fn problem_response_typed<T: Serialize>(
 /// The problem `Content-Type` always wins over any in `headers`. Built by
 /// direct field assignment (no builder `Result`): `status` is already a
 /// `StatusCode` and the content type is a valid static, so this cannot fail.
-fn problem_response_from_bytes(status: StatusCode, bytes: Vec<u8>, headers: HeaderMap) -> Response {
+fn problem_response_from_bytes(
+    status: StatusCode,
+    bytes: Vec<u8>,
+    headers: &HeaderMap,
+) -> Response {
     let mut response = Response::new(Body::from(bytes));
     *response.status_mut() = status;
     response.headers_mut().insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static(PROBLEM_CONTENT_TYPE),
     );
-    for (name, value) in &headers {
+    for (name, value) in headers {
         if name != header::CONTENT_TYPE {
             response.headers_mut().append(name.clone(), value.clone());
         }
@@ -189,7 +193,7 @@ pub fn normalize_error_response(response: Response) -> Response {
             headers.append(name.clone(), value.clone());
         }
     }
-    problem_response_with_headers(status, &status_code(status), None, headers)
+    problem_response_with_headers(status, &status_code(status), None, &headers)
 }
 
 /// Paths whose JSON body is a status report, not an error envelope. They
@@ -267,7 +271,7 @@ mod tests {
             StatusCode::TOO_MANY_REQUESTS,
             "too_many_requests",
             None,
-            headers,
+            &headers,
         ))
         .await;
         assert_eq!(out[header::RETRY_AFTER], "7");
@@ -282,7 +286,7 @@ mod tests {
             "owned_rooms",
             None,
             &members,
-            HeaderMap::new(),
+            &HeaderMap::new(),
         ))
         .await;
         assert_eq!(body["rooms"], json!(["a"]));

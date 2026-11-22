@@ -117,19 +117,28 @@ impl MemoryBlockCache {
     /// Cache hits so far.
     #[must_use]
     pub fn hits(&self) -> u64 {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).hits
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .hits
     }
 
     /// Cache misses so far.
     #[must_use]
     pub fn misses(&self) -> u64 {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).misses
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .misses
     }
 
     /// Tracked starts for a media id (the `blocks:{id}` set equivalent).
     #[must_use]
     pub fn indexed(&self, media_id: &str) -> Vec<u64> {
-        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut starts: Vec<u64> = inner
             .index
             .iter()
@@ -142,9 +151,13 @@ impl MemoryBlockCache {
 }
 
 #[cfg(any(test, feature = "test-helpers"))]
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async cache trait; nothing to await.
 impl BlockCache for MemoryBlockCache {
     async fn block_get(&self, media_id: &str, start: u64) -> Result<Option<Vec<u8>>, BlockError> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let hit = inner.blocks.get(&(media_id.to_owned(), start)).cloned();
         if hit.is_some() {
             inner.hits += 1;
@@ -155,7 +168,10 @@ impl BlockCache for MemoryBlockCache {
     }
 
     async fn block_put(&self, media_id: &str, start: u64, bytes: &[u8]) -> Result<(), BlockError> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .blocks
             .insert((media_id.to_owned(), start), bytes.to_vec());
@@ -181,7 +197,7 @@ mod tests {
         assert_eq!(blocks_for_range(0, 99), vec![0]);
         assert_eq!(blocks_for_range(0, 262_144), vec![0, 262_144]);
         assert_eq!(blocks_for_range(100, 600_000), vec![0, 262_144, 524_288]);
-        assert!(blocks_for_range(9, 3).is_empty());
+        assert_eq!(blocks_for_range(9, 3), [] as [u64; 0]);
     }
 
     #[tokio::test]
@@ -194,6 +210,6 @@ mod tests {
         assert_eq!(cache.block_get("m1", 0).await.unwrap(), Some(vec![1, 2, 3]));
         assert_eq!(cache.hits(), 1);
         assert_eq!(cache.indexed("m1"), vec![0, 262_144]);
-        assert!(cache.indexed("m2").is_empty());
+        assert_eq!(cache.indexed("m2"), [] as [u64; 0]);
     }
 }

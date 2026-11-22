@@ -138,10 +138,13 @@ async fn live_valkey_room_state_cas() {
     ));
     store.put_room_state(&state).await.expect("put");
     // Stale expectation loses and reports the current record.
-    let mut stale = state.clone();
-    stale.playback.paused = false;
-    stale.revision = 1;
-    let conflict = store.cas_room_state(&room_id, 9, stale).await.expect("cas");
+    let mut outdated = state.clone();
+    outdated.playback.paused = false;
+    outdated.revision = 1;
+    let conflict = store
+        .cas_room_state(&room_id, 9, outdated)
+        .await
+        .expect("cas");
     assert!(matches!(conflict, CasOutcome::Conflict(Some(_))));
     // Fresh expectation wins.
     state.playback.paused = false;

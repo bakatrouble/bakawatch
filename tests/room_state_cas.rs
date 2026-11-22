@@ -67,10 +67,12 @@ impl Fake {
             .push(Box::new(external));
     }
 
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)] // fake mirrors the async store harness; the closure shape must stay a future.
     async fn load(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
         Ok(self.inner.lock().expect("lock").rooms.get(room_id).cloned())
     }
 
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)] // fake mirrors the async store harness; the closure shape must stay a future.
     async fn cas(&self, expected: u64, next: RoomState) -> Result<CasOutcome, RoomStoreError> {
         let mut inner = self.inner.lock().expect("lock");
         if let Some(external) = inner.inject.pop()
@@ -168,6 +170,7 @@ async fn exhausted_retries_return_conflict_error() {
 }
 
 #[tokio::test]
+#[allow(clippy::cast_possible_wrap)] // expected ranges over 1..=3; `as` cannot wrap.
 async fn revision_increments_on_every_successful_write() {
     let fake = Fake::default();
     fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));
@@ -191,6 +194,7 @@ async fn concurrent_play_and_playlist_rename_both_survive() {
     use bakasync_ws::realtime::playlist_cmd::rename;
     use bakasync_ws::ws::schema::decode_playlist_command;
 
+    type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());
     let mut seeded = create_room_state("r1", "u1", OwnerKind::User, 1000);
     // The rename needs an item to retitle.
@@ -206,7 +210,7 @@ async fn concurrent_play_and_playlist_rename_both_survive() {
     decode_playlist_command("playlist:add:url", &json!({"type": "playlist:add:url"}))
         .expect_err("retired socket command must not decode");
     // Winner: playlist:rename commits first (revision 0 -> 1).
-    let (after_add, _) = room_state_update_with(
+    let (after_add, ()) = room_state_update_with(
         || fake.load("r1"),
         |rev, next| fake.cas(rev, next),
         |state: &mut RoomState| {
@@ -221,7 +225,6 @@ async fn concurrent_play_and_playlist_rename_both_survive() {
     // conflicts and the retry replays the op on the winner's record.
     let stale = create_room_state("r1", "u1", OwnerKind::User, 1000);
     let stale_first = AtomicBool::new(true);
-    type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let (after_play, ()) = room_state_update_with(
         || -> LoadFut {
             if stale_first.swap(false, Ordering::SeqCst) {

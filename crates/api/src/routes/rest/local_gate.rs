@@ -18,6 +18,7 @@ use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 /// `OptionalFromRequestParts`.
 pub struct MaybePeer(pub Option<IpAddr>);
 
+#[allow(clippy::unused_async_trait_impl)] // axum extractor trait requires async; this one only reads extensions.
 impl<St> FromRequestParts<St> for MaybePeer
 where
     St: Send + Sync,

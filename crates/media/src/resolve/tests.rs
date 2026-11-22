@@ -66,6 +66,7 @@ impl FakeExtractor {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl Extractor for FakeExtractor {
     async fn extract(
         &self,
@@ -93,6 +94,7 @@ struct FakeProbe {
     verdict: Verdict,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl ProbeTransport for FakeProbe {
     async fn fetch(&self, _method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
         let (status, acao) = match self.verdict {

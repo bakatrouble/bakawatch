@@ -96,11 +96,12 @@ impl OriginGuard {
     #[must_use]
     pub fn from_public_domain(public_domain: Option<&str>) -> Self {
         let expected = expected_origin(public_domain);
-        match &expected {
-            Some(origin) => tracing::info!("origin guard enabled for {origin}"),
-            None => tracing::info!(
+        if let Some(origin) = &expected {
+            tracing::info!("origin guard enabled for {origin}");
+        } else {
+            tracing::info!(
                 "origin guard disabled: PUBLIC_DOMAIN unset or empty (local development)"
-            ),
+            );
         }
         Self { expected }
     }
@@ -170,10 +171,10 @@ mod tests {
     const DOMAIN: Option<&str> = Some("sync.example.com");
 
     fn app_for(domain: Option<&str>) -> Router {
-        let guard = OriginGuard::from_public_domain(domain);
         async fn ok() -> &'static str {
             "ok"
         }
+        let guard = OriginGuard::from_public_domain(domain);
         Router::new()
             .route(
                 "/api/test",

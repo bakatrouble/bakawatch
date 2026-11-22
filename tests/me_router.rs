@@ -148,6 +148,7 @@ enum FailMode {
 #[derive(Clone, Copy)]
 struct FailStore(FailMode);
 
+#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
 impl bakasync_api::auth::accounts::AccountStore for FailStore {
     type Error = String;
 
@@ -181,6 +182,7 @@ impl bakasync_api::auth::accounts::AccountStore for FailStore {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
 impl bakasync_api::auth::oidc_identity::OidcStore for FailStore {
     async fn lookup_identity(&self, _provider: &str, _sub: &str) -> Result<Option<String>, String> {
         Err("down".to_owned())
@@ -200,6 +202,7 @@ impl bakasync_api::auth::oidc_identity::OidcStore for FailStore {
 
 /// SYNC-162 repository over the same failing backend: the session-lookup
 /// path fails closed through the repository trait.
+#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
 impl AccountRepo for FailStore {
     type Error = String;
 

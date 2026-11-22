@@ -130,12 +130,13 @@ where
     if let Err(response) = require_admin(&state.backend, &session).await {
         return *response;
     }
-    let rows = match state.backend.list_accounts().await {
-        Ok(rows) => rows,
-        Err(_) => return internal_error(),
+    let Ok(rows) = state.backend.list_accounts().await else {
+        return internal_error();
     };
+    #[allow(clippy::cast_possible_truncation)]
+    // clamped to ADMIN_LIST_MAX_LIMIT (200) above; fits usize.
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT) as usize;
-    let offset = (query.offset as usize).min(rows.len());
+    let offset = usize::try_from(query.offset).map_or(rows.len(), |offset| offset.min(rows.len()));
     let end = offset.saturating_add(limit).min(rows.len());
     let mut out = Vec::with_capacity(end.saturating_sub(offset));
     for account in &rows[offset..end] {

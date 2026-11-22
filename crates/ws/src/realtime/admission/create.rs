@@ -111,11 +111,8 @@ pub async fn create_room(
                     // Won the claim but the row is unreadable (failover
                     // between the claim and the read): same code as the lost
                     // race below, per the function docs.
-                    let state = match store.get_room_state(&slug).await? {
-                        Some(state) => state,
-                        None => {
-                            return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
-                        }
+                    let Some(state) = store.get_room_state(&slug).await? else {
+                        return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
                     };
                     Ok(RoomCreated {
                         slug,
@@ -142,11 +139,8 @@ pub async fn create_room(
             let slug =
                 slugs::claim_random_slug(store, |candidate| state_json(candidate, false)).await?;
             // Same unreadable-winner rule as the custom arm above.
-            let state = match store.get_room_state(&slug).await? {
-                Some(state) => state,
-                None => {
-                    return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
-                }
+            let Some(state) = store.get_room_state(&slug).await? else {
+                return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
             };
             Ok(RoomCreated {
                 slug,

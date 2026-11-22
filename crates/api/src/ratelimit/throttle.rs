@@ -30,6 +30,8 @@ pub struct ThrottleDecision {
 }
 
 /// Pure throttle evaluation, shared by [`check_login_throttle`] and tests.
+#[must_use]
+#[allow(clippy::cast_sign_loss)] // TTLs filtered positive above; never negative.
 pub fn evaluate_login_throttle(
     ip_fails: u64,
     user_fails: u64,
@@ -47,8 +49,7 @@ pub fn evaluate_login_throttle(
         .flatten()
         .filter(|ttl| *ttl > 0)
         .max()
-        .map(|ttl| ttl as u64)
-        .unwrap_or(LOGIN_FAIL_WINDOW_SECS)
+        .map_or(LOGIN_FAIL_WINDOW_SECS, |ttl| ttl as u64)
         .max(1);
     ThrottleDecision {
         allowed: false,
@@ -104,6 +105,7 @@ mod tests {
         inner: Mutex<HashMap<String, (u64, Instant)>>,
     }
 
+    #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
     impl ThrottleStore for FakeThrottleStore {
         type Error = Infallible;
 
@@ -115,6 +117,7 @@ mod tests {
             }
         }
 
+        #[allow(clippy::cast_possible_wrap)] // window TTLs are seconds-scale; `as` cannot wrap.
         async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, Infallible> {
             let guard = self.inner.lock().unwrap();
             match guard.get(key) {

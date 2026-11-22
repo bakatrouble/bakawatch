@@ -99,6 +99,7 @@ struct FakeRooms {
     rooms: Mutex<HashMap<String, RoomState>>,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl ReclaimRoomStore for FakeRooms {
     type Error = String;
 
@@ -119,7 +120,7 @@ fn serve_config() -> WsConfig {
     WsConfig::test_config()
 }
 
-fn target<'a>(allow: &'a AllowList) -> MintTarget<'a> {
+fn target(allow: &AllowList) -> MintTarget<'_> {
     MintTarget {
         room_id: "r1".to_owned(),
         item_id: "i1".to_owned(),

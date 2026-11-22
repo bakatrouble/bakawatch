@@ -1,9 +1,8 @@
-//! Config tests. Process env is never mutated here (edition 2024 makes
-//! `set_var` unsafe, and tests run in parallel): flag-based behavior goes
-//! through `Cli::try_parse_from`, and env-var behavior (env names and the
-//! exit codes of `admin create` / config errors) is covered by
-//! `tests/config_cli.rs`, which spawns the binary with per-child env
-//! overrides.
+//! Config tests. Process env is never mutated here (edition 2024 makes `set_var`
+//! unsafe, and tests run in parallel): flag-based behavior goes through
+//! `Cli::try_parse_from`; env-var behavior (env names, exit codes of `admin create`
+//! and config errors) is covered by `tests/config_cli.rs`, which spawns the binary
+//! with per-child env overrides.
 
 use clap::Parser;
 
@@ -12,9 +11,9 @@ use super::{AdminCommand, Cli, Commands, ConfigError, ServeConfig};
 const VALKEY_URL: &str = "redis://valkey:6379";
 
 fn parse(args: &[&str]) -> Cli {
-    let mut argv = vec!["bakasync"];
-    argv.extend(args);
-    Cli::try_parse_from(argv).unwrap()
+    let mut command_line = vec!["bakasync"];
+    command_line.extend(args);
+    Cli::try_parse_from(command_line).unwrap()
 }
 
 /// Parse serve flags, then run the same post-parse steps as `main`.
@@ -46,7 +45,7 @@ fn defaults_match_plan_section_5() {
     assert_eq!(cfg.playlist_import_max_items, 50);
     assert_eq!(cfg.password_min_length, 12);
     assert_eq!(cfg.valkey_op_timeout_ms, 2000);
-    assert!(cfg.proxy_allow_private_hosts.is_empty());
+    assert_eq!(cfg.proxy_allow_private_hosts, [] as [String; 0]);
     assert_eq!(cfg.database_url, "sqlite://data/bakasync.db");
     assert_eq!(cfg.database_url_resolved(), "sqlite://data/bakasync.db");
     assert!(!cfg.oidc_enabled());

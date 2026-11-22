@@ -84,6 +84,7 @@ fn dedupe_key(format: &FormatInfo) -> String {
 /// pairable), duplicates keep the original over a dub and otherwise the
 /// later (higher-quality itag) entry, then the shared
 /// default-first/embedded-next/dubbed-last order applies.
+#[must_use]
 pub fn ordered_pairable_audio<'a>(
     formats: &'a [FormatInfo],
     video_language: Option<&str>,
@@ -92,20 +93,17 @@ pub fn ordered_pairable_audio<'a>(
     let mut picks: Vec<&'a FormatInfo> = Vec::new();
     for format in formats.iter().filter(|f| is_pairable_audio(f)) {
         let key = dedupe_key(format);
-        match keys.iter().position(|k| k == &key) {
-            Some(index) => {
-                // Prefer the original; same-signal duplicates keep the
-                // later (higher-quality itag) rendition.
-                if is_original_audio(format, video_language)
-                    || !is_original_audio(picks[index], video_language)
-                {
-                    picks[index] = format;
-                }
+        if let Some(index) = keys.iter().position(|k| k == &key) {
+            // Prefer the original; same-signal duplicates keep the
+            // later (higher-quality itag) rendition.
+            if is_original_audio(format, video_language)
+                || !is_original_audio(picks[index], video_language)
+            {
+                picks[index] = format;
             }
-            None => {
-                keys.push(key);
-                picks.push(format);
-            }
+        } else {
+            keys.push(key);
+            picks.push(format);
         }
     }
     let default_index = picks
@@ -119,13 +117,13 @@ pub fn ordered_pairable_audio<'a>(
         |f| {
             f.language
                 .as_deref()
-                .map(|l| l.trim().to_ascii_lowercase())
-                .unwrap_or_default()
+                .map_or_default(|l| l.trim().to_ascii_lowercase())
         },
     )
 }
 
 /// Build the snapshot `audioTracks[]` list (no count cap).
+#[must_use]
 pub fn build_audio_tracks(formats: &[FormatInfo], video_language: Option<&str>) -> Vec<AudioTrack> {
     ordered_pairable_audio(formats, video_language)
         .into_iter()

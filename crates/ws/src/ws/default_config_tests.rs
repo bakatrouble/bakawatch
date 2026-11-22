@@ -14,7 +14,10 @@ fn test_config_pins_engine_defaults() {
     assert_eq!(config.ytdlp_timeout_ms, 30_000);
     assert_eq!(config.ytdlp.timeout_ms, 30_000);
     assert_eq!(config.ytdlp.max_concurrent, 2);
-    assert!(config.proxy_allow_private_hosts.is_empty());
+    assert_eq!(
+        config.proxy_allow_private_hosts,
+        [] as [std::string::String; 0]
+    );
     assert_eq!(
         config.ytdlp.valkey_url.as_deref(),
         Some("redis://127.0.0.1:6379")

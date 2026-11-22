@@ -153,12 +153,12 @@ mod live_tests {
                 .expect("other room"),
             ValidateOutcome::Valid
         );
-        assert!(
+        assert_eq!(
             store
                 .smembers(&keys::viewer_room_members(&room_a))
                 .await
-                .expect("index a")
-                .is_empty()
+                .expect("index a"),
+            [] as [std::string::String; 0]
         );
         assert_eq!(
             store

@@ -29,11 +29,13 @@ pub struct ClientIpExtractor {
 
 impl ClientIpExtractor {
     /// Trust no proxy: always key on the socket peer address.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Trust `X-Forwarded-For` only from peers inside `proxies`.
+    #[must_use]
     pub fn with_trusted_proxies(proxies: Vec<IpNet>) -> Self {
         Self {
             trusted_proxies: proxies,

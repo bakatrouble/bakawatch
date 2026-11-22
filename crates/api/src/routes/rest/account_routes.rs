@@ -143,16 +143,15 @@ where
         }
     }
     let min = local::effective_password_min(state.config.password_min_length);
-    if (body.new_password.chars().count() as u32) < min {
+    if (min as usize) > body.new_password.chars().count() {
         return err(
             StatusCode::BAD_REQUEST,
             "password_too_short",
             &format!("password must be at least {min} characters"),
         );
     }
-    let hash = match hash_account_password_async(&body.new_password).await {
-        Ok(hash) => hash,
-        Err(_) => return internal_error(),
+    let Ok(hash) = hash_account_password_async(&body.new_password).await else {
+        return internal_error();
     };
     if PasswordStore::set_password_hash(&state.backend, &account.uid, &hash)
         .await
@@ -166,13 +165,12 @@ where
     let Some(current_id) = session.id() else {
         return internal_error();
     };
-    let current_sid = current_id.to_string();
-    let live = match state.backend.live_session_ids(&account.uid).await {
-        Err(_) => return internal_error(),
-        Ok(live) => live,
+    let keep = current_id.to_string();
+    let Ok(live) = state.backend.live_session_ids(&account.uid).await else {
+        return internal_error();
     };
     for sid in live {
-        if sid == current_sid {
+        if sid == keep {
             continue;
         }
         // Unparseable members are index litter: drop them from the set
@@ -195,7 +193,7 @@ where
     // the SET existed) or have been missed; it stays valid either way.
     if state
         .backend
-        .track_session(&account.uid, &current_sid)
+        .track_session(&account.uid, &keep)
         .await
         .is_err()
     {

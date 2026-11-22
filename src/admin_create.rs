@@ -15,6 +15,13 @@ use bakasync_api::config::ServeConfig;
 pub async fn run_admin_create(username: String, serve: ServeConfig) {
     use std::io::IsTerminal as _;
 
+    struct StdinLine;
+    impl bakasync::cli::admin::PasswordReader for StdinLine {
+        fn read_password(&self) -> Result<String, bakasync::cli::admin::AdminError> {
+            read_password_stdin()
+        }
+    }
+
     // Usage is checked before touching config or the store.
     if let Err(err) = validate_username(&username) {
         eprintln!("admin create: invalid username: {err}");
@@ -51,13 +58,6 @@ pub async fn run_admin_create(username: String, serve: ServeConfig) {
             eprintln!("admin create: metadata database unavailable: {err}");
             std::process::exit(1)
         });
-
-    struct StdinLine;
-    impl bakasync::cli::admin::PasswordReader for StdinLine {
-        fn read_password(&self) -> Result<String, bakasync::cli::admin::AdminError> {
-            read_password_stdin()
-        }
-    }
 
     // A non-terminal stdin means piped input for automation: one password
     // line, no second prompt. A terminal gets the no-echo double prompt.

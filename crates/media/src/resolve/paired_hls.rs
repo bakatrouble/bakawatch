@@ -115,7 +115,8 @@ pub fn pick_paired_hls(
     cap_height: u32,
     video_language: Option<&str>,
 ) -> Option<PairedHls> {
-    let mut by_height: std::collections::BTreeMap<u32, PairedVideo> = Default::default();
+    let mut by_height: std::collections::BTreeMap<u32, PairedVideo> =
+        std::collections::BTreeMap::default();
 
     for format in formats {
         if let Some(rung) = to_video_rung(format, cap_height) {

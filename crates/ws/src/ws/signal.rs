@@ -177,7 +177,7 @@ pub async fn target_in_room(state: &WsState, room: &str, target: &str) -> bool {
     }
 }
 
-async fn reply(out_tx: &mpsc::Sender<axum::extract::ws::Message>, event: Value) -> bool {
+fn reply(out_tx: &mpsc::Sender<axum::extract::ws::Message>, event: &Value) -> bool {
     use axum::extract::ws::Message;
     out_tx
         .try_send(Message::Text(event.to_string().into()))
@@ -196,19 +196,18 @@ pub async fn handle_webrtc_signal(
 ) -> bool {
     // The message already parsed once at the transport; only the bound
     // checks can still fail, nacking `invalid_payload` like the old reads.
-    let parsed = match parse_signal_message(msg) {
-        Ok(parsed) => parsed,
-        Err(_) => return reply(out_tx, error_event("invalid_payload", None)).await,
+    let Ok(parsed) = parse_signal_message(msg) else {
+        return reply(out_tx, &error_event("invalid_payload", None));
     };
     let room = msg
         .envelope
         .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let (Some(room), Some(sender)) = (room, sock.user_id.clone()) else {
-        return reply(out_tx, error_event("invalid_payload", None)).await;
+        return reply(out_tx, &error_event("invalid_payload", None));
     };
     if !target_in_room(state, &room, &parsed.target_user_id).await {
-        return reply(out_tx, error_event(TARGET_NOT_IN_ROOM_CODE, None)).await;
+        return reply(out_tx, &error_event(TARGET_NOT_IN_ROOM_CODE, None));
     }
     state.fanout().publish(FanoutEvent::room_target(
         &room,

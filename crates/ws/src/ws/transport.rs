@@ -91,7 +91,7 @@ pub async fn ws_handler(
 /// Returns `false` when the outbound queue overflowed and the socket must
 /// close with 1013. Duplicate `requestId`s are silently ignored: no ack, no
 /// dispatch — the same dedupe the typed path runs.
-async fn nack_unparsable(
+fn nack_unparsable(
     out_tx: &mpsc::Sender<Message>,
     sock: &SocketState,
     dedupe: &mut RequestIdDedupe,
@@ -130,6 +130,8 @@ async fn nack_unparsable(
 /// The writer task owns the sink; this task ends by sending the final close
 /// reason through a oneshot and dropping the queue sender, after which the
 /// writer emits the close frame and closes the socket.
+#[allow(clippy::cast_possible_truncation)] // RTT millis are clamped to u64 range above.
+#[allow(clippy::too_many_lines)] // socket state machine; arms share the sink/stream/dedupe locals.
 pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Session>) {
     let config = state.socket_config().clone();
     let (mut sink, mut stream) = socket.split();
@@ -183,28 +185,24 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // `type` is present (unknown or retired types land
                         // here too) and is ignored otherwise, like the old
                         // envelope parse which required `type`.
-                        let msg: ClientMessage = match serde_json::from_value(value.clone()) {
-                            Ok(msg) => msg,
-                            Err(_) => {
-                                // Unknown or retired types, or a bad shape:
-                                // today's `invalid_payload` reply. Frames
-                                // without a `type` stay ignored, like the old
-                                // envelope parse which required it.
-                                let Some(msg_type) =
-                                    value.get("type").and_then(Value::as_str)
-                                else {
-                                    continue;
-                                };
-                                if !nack_unparsable(&out_tx, &sock, &mut dedupe, &value, msg_type)
-                                    .await
-                                {
-                                    break (
-                                        close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                        true,
-                                    );
-                                }
+                        let msg: ClientMessage = if let Ok(msg) = serde_json::from_value(value.clone()) { msg } else {
+                            // Unknown or retired types, or a bad shape:
+                            // today's `invalid_payload` reply. Frames
+                            // without a `type` stay ignored, like the old
+                            // envelope parse which required it.
+                            let Some(msg_type) =
+                                value.get("type").and_then(Value::as_str)
+                            else {
                                 continue;
+                            };
+                            if !nack_unparsable(&out_tx, &sock, &mut dedupe, &value, msg_type)
+                            {
+                                break (
+                                    close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
+                                    true,
+                                );
                             }
+                            continue;
                         };
                         let fresh = match msg.request_id() {
                             Some(id) => dedupe.insert(id.to_owned()),
@@ -219,9 +217,9 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                             msg.message_type(),
                             room.as_deref(),
                         );
-                        if fresh && !dispatch_inbound_envelope(
+                        if fresh && !Box::pin(dispatch_inbound_envelope(
                             &state, &out_tx, &mut sock, &session, msg,
-                        )
+                        ))
                         .instrument(ws_span)
                         .await
                         {
@@ -261,8 +259,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                     Ok(Message::Pong(_)) => {
                         last_pong = Instant::now();
                         let rtt_ms = last_ping_at
-                            .map(|t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64)
-                            .unwrap_or(0);
+                            .map_or(0, |t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
                         let clock = Message::Text(
                             clock_message(now_ms(), rtt_ms).into(),
                         );
@@ -310,8 +307,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         let room_deleted = serde_json::from_value::<
                             crate::ws::schema::s2c_notices::RoomDeletedMessage,
                         >(event.value.clone())
-                        .map(|msg| msg.msg_type == "room:deleted")
-                        .unwrap_or(false);
+                        .is_ok_and(|msg| msg.msg_type == "room:deleted");
                         if room_deleted {
                             if out_tx
                                 .try_send(Message::Text(event.value.to_string().into()))

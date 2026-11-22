@@ -86,7 +86,7 @@ async fn session_record_json_roundtrip_shape() {
     // that survives serde keeps its payload and id.
     let record = Record {
         id: Id::default(),
-        data: Default::default(),
+        data: std::collections::HashMap::default(),
         expiry_date: OffsetDateTime::now_utc() + time::Duration::days(SESSION_TTL_DAYS),
     };
     let json = serde_json::to_string(&record).unwrap();
@@ -135,5 +135,5 @@ async fn live_valkey_revoke_sessions_fast() {
         .smembers(&user_sessions_key(&uid))
         .await
         .expect("index");
-    assert!(members.is_empty());
+    assert_eq!(members, [] as [std::string::String; 0]);
 }

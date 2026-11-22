@@ -31,7 +31,7 @@ async fn register_claims_name_once_case_insensitive() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("first claim must succeed"),
     };
-    assert!(!uid.is_empty());
+    assert_ne!(uid, "");
 
     // Exact duplicate and case variations are all rejected.
     for dup in ["Alice", "ALICE", "alice", "aLiCe"] {

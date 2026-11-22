@@ -17,6 +17,7 @@ mod rooms;
 #[path = "store_impls/tokens.rs"]
 mod tokens;
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AdminBackend for KevyStore {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, String> {
         let uids = self.set_members(keys::user_index());

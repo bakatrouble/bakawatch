@@ -311,7 +311,10 @@ async fn unlink_removes_only_the_caller_identity() {
 
     // u1's identity row and reverse-index member are gone.
     assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
-    assert!(store.set_members("user:u1:oidc").is_empty());
+    assert_eq!(
+        store.set_members("user:u1:oidc"),
+        [] as [std::string::String; 0]
+    );
     assert!(
         !store
             .load_identities("u1")

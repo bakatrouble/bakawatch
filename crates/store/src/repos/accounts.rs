@@ -147,9 +147,6 @@ impl AccountRepo for Store {
     }
 
     async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
-        let Some(row) = AccountStore::load_account(self, uid).await? else {
-            return Ok(false);
-        };
         const CLEANUP: &str = r#"local oidc = redis.call("SMEMBERS", KEYS[4])
 for _, m in ipairs(oidc) do redis.call("DEL", m) end
 redis.call("DEL", KEYS[2])
@@ -160,6 +157,9 @@ redis.call("DEL", KEYS[7])
 redis.call("SREM", KEYS[6], ARGV[2])
 redis.call("DEL", KEYS[1])
 return 1"#;
+        let Some(row) = AccountStore::load_account(self, uid).await? else {
+            return Ok(false);
+        };
         let user_key = keys::user(uid);
         let name_key = keys::user_name(&row.username);
         let ids_key = keys::user_identities(uid);

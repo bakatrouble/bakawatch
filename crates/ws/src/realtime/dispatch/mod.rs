@@ -109,7 +109,7 @@ mod tests {
                 error: None,
                 current_time_ms: 0.0,
                 updated_at: 10,
-                preferences: Default::default(),
+                preferences: std::collections::HashMap::default(),
             },
         };
         let event = presence_batch_event("room-1", vec![entry]);

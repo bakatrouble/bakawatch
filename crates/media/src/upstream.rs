@@ -97,7 +97,7 @@ mod tests {
         let a = upstream_client().unwrap();
         let b = upstream_client().unwrap();
         // Separate `Client` values share no connection pool.
-        assert!(!std::ptr::eq(&a, &b));
+        assert!(!std::ptr::eq(&raw const a, &raw const b));
     }
 
     #[test]

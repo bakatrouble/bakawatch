@@ -63,7 +63,7 @@ pub fn governor_problem(error: GovernorError) -> Response {
             StatusCode::TOO_MANY_REQUESTS,
             &status_code(StatusCode::TOO_MANY_REQUESTS),
             Some(&format!("Too Many Requests! Wait for {wait_time}s")),
-            headers.unwrap_or_default(),
+            &headers.unwrap_or_default(),
         ),
         GovernorError::UnableToExtractKey => problem_response(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -74,7 +74,7 @@ pub fn governor_problem(error: GovernorError) -> Response {
             code,
             &status_code(code),
             msg.as_deref(),
-            headers.unwrap_or_default(),
+            &headers.unwrap_or_default(),
         ),
     }
 }
@@ -125,18 +125,16 @@ where
     let mut config = GovernorConfigBuilder::default().key_extractor(extractor);
     config.period(period);
     config.burst_size(burst.get());
-    match config.finish() {
-        Some(config) => GovernorLayer::new(config).error_handler(governor_problem),
-        None => {
-            tracing::error!(
-                "rate-limit layer failed for nonzero quotas; refusing to run unlimited"
-            );
-            std::process::exit(1);
-        }
+    if let Some(config) = config.finish() {
+        GovernorLayer::new(config).error_handler(governor_problem)
+    } else {
+        tracing::error!("rate-limit layer failed for nonzero quotas; refusing to run unlimited");
+        std::process::exit(1);
     }
 }
 
 /// Proxy per-IP limit: 2400/min (10x PLAN §2.7 240/min) (PLAN §2.7).
+#[must_use]
 pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(PROXY_IP_BURST);
@@ -144,6 +142,7 @@ pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
 }
 
 /// Proxy per-token limit: 1200/min (10x) (PLAN §2.7).
+#[must_use]
 pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_TOKEN_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(PROXY_TOKEN_BURST);
@@ -151,6 +150,7 @@ pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
 }
 
 /// Media-check limit: 10/min per IP (PLAN §2.7).
+#[must_use]
 pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
@@ -159,6 +159,7 @@ pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
 
 /// OTLP browser proxy limit: 120/min per IP (browsers flush every few
 /// seconds per tab; same order as the media-proxy token limit).
+#[must_use]
 pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(OTLP_IP_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(OTLP_IP_BURST);
@@ -166,6 +167,7 @@ pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
 }
 
 /// Playlist-preview limit: 30/min per user (PLAN §2.7; number chosen here).
+#[must_use]
 pub fn playlist_preview_limit(
     session_cookie_name: &str,
 ) -> KeyedRateLimitLayer<SessionUserExtractor> {

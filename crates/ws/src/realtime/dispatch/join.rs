@@ -53,12 +53,8 @@ pub const JOIN_AVATAR_STYLE_MAX_CHARS: usize = 32;
 /// absent fields are left to serde: this is a length bound only.
 #[must_use]
 pub fn join_display_fields_valid(username: Option<&str>, avatar_style: Option<&str>) -> bool {
-    username
-        .map(|name| name.chars().count() <= JOIN_USERNAME_MAX_CHARS)
-        .unwrap_or(true)
-        && avatar_style
-            .map(|style| style.chars().count() <= JOIN_AVATAR_STYLE_MAX_CHARS)
-            .unwrap_or(true)
+    username.is_none_or(|name| name.chars().count() <= JOIN_USERNAME_MAX_CHARS)
+        && avatar_style.is_none_or(|style| style.chars().count() <= JOIN_AVATAR_STYLE_MAX_CHARS)
 }
 
 /// Parse a `room:join` payload value into [`JoinPayload`].
@@ -100,10 +96,9 @@ impl From<RejectReason> for JoinReject {
     fn from(reason: RejectReason) -> Self {
         match reason {
             RejectReason::CreateForbidden => Self::CreateForbidden,
-            RejectReason::SlugInvalid => Self::SlugInvalid,
+            RejectReason::SlugInvalid | RejectReason::Unknown => Self::SlugInvalid,
             RejectReason::SlugTaken => Self::SlugTaken,
             RejectReason::CustomSlugRequiresLogin => Self::CustomSlugRequiresLogin,
-            RejectReason::Unknown => Self::SlugInvalid,
         }
     }
 }

@@ -5,31 +5,37 @@
 //! never set expiry themselves.
 
 /// `room:{id}:state` — room JSON, no TTL.
+#[must_use]
 pub fn room_state(room_id: &str) -> String {
     format!("room:{room_id}:state")
 }
 
 /// `room:{id}:identity` — HASH userId → secret hash, no TTL.
+#[must_use]
 pub fn room_identity(room_id: &str) -> String {
     format!("room:{room_id}:identity")
 }
 
 /// `room:{id}:presence` — HASH userId → patch + clocks, ephemeral.
+#[must_use]
 pub fn room_presence(room_id: &str) -> String {
     format!("room:{room_id}:presence")
 }
 
 /// `room:index` — SET of room ids for slug collision checks and listing.
+#[must_use]
 pub fn room_index() -> &'static str {
     "room:index"
 }
 
 /// `room:pending-prunes` — ZSET, 60 s prune grace.
+#[must_use]
 pub fn room_pending_prunes() -> &'static str {
     "room:pending-prunes"
 }
 
 /// `user:{uid}` — account HASH, no TTL.
+#[must_use]
 pub fn user(uid: &str) -> String {
     format!("user:{uid}")
 }
@@ -38,6 +44,7 @@ pub fn user(uid: &str) -> String {
 /// Lua scripts (`accounts.rs`, `oidc_identity.rs`). The admin user listing
 /// reads this instead of `SCAN user:name:*`. Accounts created before this
 /// set existed have no member (backfill gap).
+#[must_use]
 pub fn user_index() -> &'static str {
     "user:index"
 }
@@ -47,17 +54,20 @@ pub fn user_index() -> &'static str {
 /// (`slugs.rs`) and cleared on delete (`delete_store.rs`). Anonymous-owned
 /// rooms are never members, so `/api/me/rooms` reads exactly this set.
 /// Rooms created before this set existed have no member (backfill gap).
+#[must_use]
 pub fn user_rooms(uid: &str) -> String {
     format!("user:{uid}:rooms")
 }
 
 /// `user:name:{lowercase}` — username → uid; the name is lowercased here so
 /// lookups stay case-insensitive per §2.8.
+#[must_use]
 pub fn user_name(name: &str) -> String {
     format!("user:name:{}", name.to_lowercase())
 }
 
 /// `user:{uid}:identities` — SET of linked login methods, no TTL.
+#[must_use]
 pub fn user_identities(uid: &str) -> String {
     format!("user:{uid}:identities")
 }
@@ -66,16 +76,19 @@ pub fn user_identities(uid: &str) -> String {
 /// keys linked to this uid, maintained atomically by the link/unlink Lua
 /// scripts (and the account-delete cleanup) so unlink needs no keyspace
 /// SCAN. No TTL.
+#[must_use]
 pub fn user_oidc_index(uid: &str) -> String {
     format!("user:{uid}:oidc")
 }
 
 /// `audit:admin` — LIST of admin action JSON entries, no TTL.
+#[must_use]
 pub fn audit_admin() -> &'static str {
     "audit:admin"
 }
 
 /// `viewer:{roomId}:{userId}` — viewer capability, TTL 3600 s.
+#[must_use]
 pub fn viewer_capability(room_id: &str, user_id: &str) -> String {
     format!("viewer:{room_id}:{user_id}")
 }
@@ -83,11 +96,13 @@ pub fn viewer_capability(room_id: &str, user_id: &str) -> String {
 /// `viewer:{roomId}:members` — SET of user ids holding a capability in the
 /// room, maintained by the capability scripts so room invalidation sweeps
 /// the index instead of the keyspace. Removed with the room.
+#[must_use]
 pub fn viewer_room_members(room_id: &str) -> String {
     format!("viewer:{room_id}:members")
 }
 
 /// `playlist:preview:{previewId}` — playlist preview, TTL 900 s.
+#[must_use]
 pub fn playlist_preview(preview_id: &str) -> String {
     format!("playlist:preview:{preview_id}")
 }
@@ -95,69 +110,82 @@ pub fn playlist_preview(preview_id: &str) -> String {
 /// `playlist:room:{room}:previews` — SET of preview ids saved for the room,
 /// maintained atomically by the preview-save Lua script so room deletion
 /// needs no keyspace SCAN. No TTL (members die with the room).
+#[must_use]
 pub fn playlist_room_previews(room_id: &str) -> String {
     format!("playlist:room:{room_id}:previews")
 }
 
 /// `media:proxy:{token}` — proxied media entry, 7 d sliding TTL.
+#[must_use]
 pub fn media_proxy(token: &str) -> String {
     format!("media:proxy:{token}")
 }
 
 /// `media:proxy:by-url:{sha256(url)}` — URL → token index, 7 d sliding TTL.
 /// Takes the precomputed lowercase hex SHA-256 of the URL.
+#[must_use]
 pub fn media_proxy_by_url(url_sha256_hex: &str) -> String {
     format!("media:proxy:by-url:{url_sha256_hex}")
 }
 
 /// `auth:fail:ip:{ip}` — per-IP failed-login counter, short TTL.
+#[must_use]
 pub fn auth_fail_ip(ip: &str) -> String {
     format!("auth:fail:ip:{ip}")
 }
 
 /// `auth:fail:user:{name}` — per-username failed-login counter, short TTL.
 /// The name is used verbatim; callers pass the already-normalized username.
+#[must_use]
 pub fn auth_fail_user(name: &str) -> String {
     format!("auth:fail:user:{name}")
 }
 
 /// `media:ytdlp:lock:{hash}` — resolve lock, heartbeat TTL 10–30 s.
+#[must_use]
 pub fn ytdlp_lock(hash: &str) -> String {
     format!("media:ytdlp:lock:{hash}")
 }
 
 /// `media:ytdlp:neg:{hash}` — negative failure cache, 60 s TTL (N02).
 /// Failures land here; successes never do (the crate caches those).
+#[must_use]
 pub fn ytdlp_neg(hash: &str) -> String {
     format!("media:ytdlp:neg:{hash}")
 }
 
 /// `media:ytdlp:resolve-lease:{room}:{item}` — in-flight resolve lease.
+#[must_use]
 pub fn ytdlp_resolve_lease(room_id: &str, item_id: &str) -> String {
     format!("media:ytdlp:resolve-lease:{room_id}:{item_id}")
 }
 
 /// `media:ytdlp:pending-resolves` — reclaim set for resolve leases.
+#[must_use]
 pub fn ytdlp_pending_resolves() -> &'static str {
     "media:ytdlp:pending-resolves"
 }
 
 /// `media:local:{id}` — local media meta, no TTL (removed with its room).
+#[must_use]
 pub fn local_media(id: &str) -> String {
     format!("media:local:{id}")
 }
 
 /// `media:local:block:{id}:{start}` — 256 KiB block cache, TTL 1 h.
+#[must_use]
 pub fn local_media_block(id: &str, start: u64) -> String {
     format!("media:local:block:{id}:{start}")
 }
 
 /// `media:local:blocks:{id}` — block index for a local media id.
+#[must_use]
 pub fn local_media_blocks(id: &str) -> String {
     format!("media:local:blocks:{id}")
 }
 
 /// `media:local:room:{room}:owner:{user}` — SET of a user's local media ids.
+#[must_use]
 pub fn local_media_room_owner(room_id: &str, user_id: &str) -> String {
     format!("media:local:room:{room_id}:owner:{user_id}")
 }
@@ -166,6 +194,7 @@ pub fn local_media_room_owner(room_id: &str, user_id: &str) -> String {
 /// SADDed atomically by the same Lua scripts that write the media meta and
 /// the per-user owner set, so room deletion needs no keyspace SCAN. No TTL
 /// (removed with the room).
+#[must_use]
 pub fn local_media_room_ids(room_id: &str) -> String {
     format!("media:local:room:{room_id}:ids")
 }
@@ -174,6 +203,7 @@ pub fn local_media_room_ids(room_id: &str) -> String {
 /// Canonical home of the builder previously shared through
 /// `bakasync_domain::sessions`: sessions are storage-owned state, and the
 /// TTL stays with the domain constant.
+#[must_use]
 pub fn user_sessions(uid: &str) -> String {
     format!("user:{uid}:sessions")
 }
@@ -182,16 +212,19 @@ pub fn user_sessions(uid: &str) -> String {
 /// Sessions are a `tower-sessions` concern and PLAN §4 fixes no exact
 /// format, only the sliding expiry; this builder keeps the format in one
 /// place instead of scattered `format!` calls.
+#[must_use]
 pub fn session_record(id: &str) -> String {
     format!("session:{id}")
 }
 
 /// `rate:{key}` — HTTP rate-limit token bucket, 5-min stale TTL.
+#[must_use]
 pub fn rate_limit(key: &str) -> String {
     format!("rate:{key}")
 }
 
 /// `app:alive` — 15 s liveness heartbeat.
+#[must_use]
 pub fn app_alive() -> &'static str {
     "app:alive"
 }
@@ -237,7 +270,7 @@ mod tests {
         assert_eq!(ytdlp_pending_resolves(), "media:ytdlp:pending-resolves");
         assert_eq!(local_media("m1"), "media:local:m1");
         assert_eq!(
-            local_media_block("m1", 262144),
+            local_media_block("m1", 262_144),
             "media:local:block:m1:262144"
         );
         assert_eq!(local_media_blocks("m1"), "media:local:blocks:m1");

@@ -121,7 +121,7 @@ pub async fn ensure_admin<S: AdminStore, P: PasswordReader>(
     }
     let password = reader.read_password()?;
     let min = effective_password_min(password_min_length);
-    if (password.chars().count() as u32) < min {
+    if (min as usize) > password.chars().count() {
         return Err(AdminError::Usage(format!(
             "password must be at least {min} characters"
         )));

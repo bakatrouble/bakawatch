@@ -43,6 +43,7 @@
 pub mod admin;
 pub mod cli_admin;
 pub mod contract;
+mod contract_checks;
 mod contract_rename;
 pub mod leases;
 pub mod password;

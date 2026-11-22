@@ -23,8 +23,8 @@ use tower::ServiceExt as _;
 use bakasync_api::routes::rest::local_hls;
 use bakasync_api::routes::rest::local_range::LocalRangeState;
 use bakasync_media::local::{
-    AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, apply_abr_to_meta,
-    parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
+    AbrInfo, AbrVariant, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
+    apply_abr_to_meta, parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
 };
 use bakasync_ws::realtime::{OwnerKind, Role, create_room_state};
 use bakasync_ws::ws::{ClientMessage, Fanout, RoomBackend, SocketState, WsState};
@@ -47,7 +47,7 @@ fn variant(id: &str, height: u32, bandwidth: u64, size: u64) -> Value {
     })
 }
 
-fn publish_payload(parent: &str, duration: f64, variants: Vec<Value>) -> Value {
+fn publish_payload(parent: &str, duration: f64, variants: &[Value]) -> Value {
     json!({
         "type": "local-media:abr:publish",
         "roomId": ROOM,
@@ -103,7 +103,7 @@ fn state() -> (LocalRangeState<MemoryLocalStore>, MemoryLocalStore) {
     let state = LocalRangeState {
         store: store.clone(),
         fanout: Fanout::new(64),
-        pending: Default::default(),
+        pending: PendingChunks::default(),
         providers: ProviderTable::default(),
         provider_timeout: std::time::Duration::from_secs(5),
     };

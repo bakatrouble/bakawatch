@@ -94,9 +94,11 @@ impl PlaylistStore for bakasync_store::valkey::Store {
         let engine = crate::ws_config::ws_config_from_serve(serve);
         let allow = bakasync_ws::realtime::playlist_live::allowlist(&engine);
         Some(
-            bakasync_ws::realtime::playlist_live::run_resolver(&engine, &allow, url, name)
-                .await
-                .map_err(|err| err.to_string()),
+            Box::pin(bakasync_ws::realtime::playlist_live::run_resolver(
+                &engine, &allow, url, name,
+            ))
+            .await
+            .map_err(|err| err.to_string()),
         )
     }
 }

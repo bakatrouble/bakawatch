@@ -30,6 +30,7 @@ fn meta() -> MintMeta {
 }
 
 #[tokio::test]
+#[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
 async fn mint_stores_payload_with_ttl() {
     let Some((_server, store)) = super::token_store().await else {
         return;
@@ -66,6 +67,7 @@ async fn mint_stores_payload_with_ttl() {
 }
 
 #[tokio::test]
+#[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
 async fn mint_dedupes_by_url_and_upgrades_meta() {
     let Some((_server, store)) = super::token_store().await else {
         return;

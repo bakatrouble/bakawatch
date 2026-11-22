@@ -178,9 +178,8 @@ where
         Ok(None) => return unauthenticated(),
         Ok(Some(row)) => row,
     };
-    let identities = match state.accounts.list_identities(&account.uid).await {
-        Err(_) => return internal_error(),
-        Ok(members) => members,
+    let Ok(identities) = state.accounts.list_identities(&account.uid).await else {
+        return internal_error();
     };
     let has_oidc = identities
         .iter()

@@ -183,6 +183,7 @@ pub fn apply_viewer_preferences(
 
 /// One `presence:batch` entry: identity plus the nested presence heartbeat.
 /// Built from the typed [`PresenceEntry`], so the wire matches the AsyncAPI schema.
+#[must_use]
 pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry> {
     let participant = state.participants.get(user_id)?;
     Some(PresenceEntry {

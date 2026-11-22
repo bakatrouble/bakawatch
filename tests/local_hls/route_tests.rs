@@ -146,7 +146,7 @@ async fn guest_publish_gets_unauthorized() {
     let state = WsState::new();
     let (tx, mut rx) = tokio::sync::mpsc::channel(8);
     let mut sock = SocketState::new(1);
-    let ok = bakasync_ws::ws::dispatch_inbound_envelope(
+    let ok = Box::pin(bakasync_ws::ws::dispatch_inbound_envelope(
         &state,
         &tx,
         &mut sock,
@@ -154,9 +154,9 @@ async fn guest_publish_gets_unauthorized() {
         envelope(publish_payload(
             PARENT,
             120.0,
-            vec![variant("a", 720, 1_000_000, 5_000_000)],
+            &[variant("a", 720, 1_000_000, 5_000_000)],
         )),
-    )
+    ))
     .await;
     assert!(ok);
     let event = recv_text(&mut rx).await;
@@ -182,7 +182,7 @@ async fn moderator_non_owner_publish_gets_unauthorized() {
     sock.rooms.insert(ROOM.to_owned());
     sock.user_id = Some("mod-1".to_owned());
     sock.role = Role::Moderator;
-    let ok = bakasync_ws::ws::dispatch_inbound_envelope(
+    let ok = Box::pin(bakasync_ws::ws::dispatch_inbound_envelope(
         &state,
         &tx,
         &mut sock,
@@ -190,9 +190,9 @@ async fn moderator_non_owner_publish_gets_unauthorized() {
         envelope(publish_payload(
             PARENT,
             120.0,
-            vec![variant("a", 720, 1_000_000, 5_000_000)],
+            &[variant("a", 720, 1_000_000, 5_000_000)],
         )),
-    )
+    ))
     .await;
     assert!(ok);
     let event = recv_text(&mut rx).await;
@@ -218,7 +218,7 @@ async fn owner_publish_bumps_revision_fans_snapshot_and_replies_ready() {
     sock.rooms.insert(ROOM.to_owned());
     sock.user_id = Some(OWNER.to_owned());
     sock.role = Role::Owner;
-    let ok = bakasync_ws::ws::dispatch_inbound_envelope(
+    let ok = Box::pin(bakasync_ws::ws::dispatch_inbound_envelope(
         &state,
         &tx,
         &mut sock,
@@ -226,9 +226,9 @@ async fn owner_publish_bumps_revision_fans_snapshot_and_replies_ready() {
         envelope(publish_payload(
             PARENT,
             120.0,
-            vec![variant("a", 720, 1_000_000, 5_000_000)],
+            &[variant("a", 720, 1_000_000, 5_000_000)],
         )),
-    )
+    ))
     .await;
     assert!(ok);
     let reply = recv_text(&mut rx).await;

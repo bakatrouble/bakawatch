@@ -50,9 +50,16 @@ impl AuditLog for Store {
     async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
         // One `LRANGE`; `start > stop` (empty page) reads back empty.
         const SCRIPT: &str = r#"return redis.call("LRANGE", KEYS[1], ARGV[1], ARGV[2])"#;
-        let start = (offset as i64).to_string();
-        let stop = (offset as i64) + (limit as i64) - 1;
-        let stop = stop.to_string();
+        // Offsets past the end read back empty (the documented page shape);
+        // absurd values saturate instead of wrapping into negative indexes.
+        let Ok(start) = i64::try_from(offset) else {
+            return Ok(Vec::new());
+        };
+        let Ok(limit) = i64::try_from(limit) else {
+            return Ok(Vec::new());
+        };
+        let stop = start.saturating_add(limit).saturating_sub(1).to_string();
+        let start = start.to_string();
         let key = crate::valkey::keys::audit_admin();
         self.eval(SCRIPT, &[key], &[start.as_str(), stop.as_str()])
             .await

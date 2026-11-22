@@ -181,6 +181,7 @@ where
 /// @return 409: $ProblemBody application/problem+json "Identity already linked to another account"
 /// @return 500: $ProblemBody application/problem+json "Backend or session failure"
 /// @return 502: $ProblemBody application/problem+json "Code exchange failed"
+#[allow(clippy::too_many_lines)] // OAuth callback stages share the pending login and link state.
 pub async fn callback<S>(
     State(state): State<OidcState<S>>,
     session: Session,
@@ -199,15 +200,12 @@ where
             "identity provider refused the login",
         );
     }
-    let (code, received_state) = match (query.code, query.state) {
-        (Some(code), Some(state)) => (code, state),
-        _ => {
-            return err(
-                StatusCode::BAD_REQUEST,
-                "invalid_request",
-                "missing code or state",
-            );
-        }
+    let (Some(code), Some(received_state)) = (query.code, query.state) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            "missing code or state",
+        );
     };
     // Consumed before the pending login: a failed callback must clear the
     // marker so a later plain login is never treated as a link.
@@ -261,7 +259,7 @@ where
     }
     let outcome = match find_or_create_account(&state.accounts, preferred.as_deref(), &sub).await {
         Ok(outcome) => outcome,
-        Err(FindOrCreateError::Store(_)) => {
+        Err(FindOrCreateError::Store(_) | FindOrCreateError::RowMissing) => {
             return err(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
@@ -273,13 +271,6 @@ where
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "internal_error",
                 "could not allocate a username",
-            );
-        }
-        Err(FindOrCreateError::RowMissing) => {
-            return err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                "authentication backend unavailable",
             );
         }
     };

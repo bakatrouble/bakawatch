@@ -63,7 +63,7 @@ impl Extractor for YtDlp {
     ) -> Result<VideoInfo, ExtractFailure> {
         let span = tracing::info_span!("ytdlp.extract", media_host = %bakasync_domain::redact::redact("mediaUrl", url));
         let _guard = span.enter();
-        match self.fetch_video_info(url, format_args).await {
+        match Box::pin(self.fetch_video_info(url, format_args)).await {
             Ok(info) => {
                 tracing::debug!(
                     outcome = "ok",

@@ -26,9 +26,8 @@ use crate::telemetry::{OTLP_BODY_LIMIT_BYTES, OTLP_LOGS_PATH, OTLP_TRACES_PATH};
 /// ever buffered per request.
 async fn cap_body(req: axum::extract::Request, next: middleware::Next) -> axum::response::Response {
     let (parts, body) = req.into_parts();
-    let bytes = match axum::body::to_bytes(body, OTLP_BODY_LIMIT_BYTES).await {
-        Ok(bytes) => bytes,
-        Err(_) => return problem_for_status(StatusCode::PAYLOAD_TOO_LARGE),
+    let Ok(bytes) = axum::body::to_bytes(body, OTLP_BODY_LIMIT_BYTES).await else {
+        return problem_for_status(StatusCode::PAYLOAD_TOO_LARGE);
     };
     next.run(axum::extract::Request::from_parts(parts, Body::from(bytes)))
         .await
@@ -173,7 +172,7 @@ mod tests {
 
     fn with_ip(mut req: Request<Body>) -> Request<Body> {
         req.extensions_mut().insert(ConnectInfo(SocketAddr::new(
-            IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)),
+            IpAddr::V4(Ipv4Addr::LOCALHOST),
             40000,
         )));
         req

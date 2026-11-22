@@ -72,7 +72,7 @@ fn parse_resp(reply: &[u8]) -> Result<Resp, String> {
                 if len < 0 {
                     return Ok((Resp::Nil, rest));
                 }
-                let len = len as usize;
+                let len = usize::try_from(len).map_err(|_| "kevy: bad bulk length".to_owned())?;
                 if rest.len() < len + 2 {
                     return Err("kevy: truncated bulk".to_owned());
                 }
@@ -88,7 +88,9 @@ fn parse_resp(reply: &[u8]) -> Result<Resp, String> {
                 if len < 0 {
                     return Ok((Resp::Nil, rest));
                 }
-                let mut items = Vec::with_capacity(len as usize);
+                let mut items = Vec::with_capacity(
+                    usize::try_from(len).map_err(|_| "kevy: bad array length".to_owned())?,
+                );
                 let mut tail = rest;
                 for _ in 0..len {
                     let (item, next) = parse_one(tail)?;
@@ -309,6 +311,7 @@ impl KevyStore {
         }
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AccountStore for KevyStore {
     type Error = String;
     async fn claim_account(&self, n: NewAccount<'_>) -> Result<ClaimOutcome, String> {
@@ -336,6 +339,7 @@ impl AccountStore for KevyStore {
         self.account_row(uid)
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl OidcStore for KevyStore {
     async fn lookup_identity(&self, provider: &str, sub: &str) -> Result<Option<String>, String> {
         Ok(self.get(&format!("user:identity:{provider}:{sub}")))

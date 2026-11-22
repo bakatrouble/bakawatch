@@ -137,7 +137,7 @@ async fn invalid_site_role_is_400_without_audit() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], serde_json::json!("invalid_site_role"));
-    assert!(backend.audit_entries().is_empty());
+    assert_eq!(backend.audit_entries(), [] as [std::string::String; 0]);
     let row = backend.load_account(&target).await.unwrap().unwrap();
     assert_eq!(row.site_role, "user");
 }
@@ -157,5 +157,5 @@ async fn unknown_uid_is_404() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["error"], serde_json::json!("user_not_found"));
-    assert!(backend.audit_entries().is_empty());
+    assert_eq!(backend.audit_entries(), [] as [std::string::String; 0]);
 }

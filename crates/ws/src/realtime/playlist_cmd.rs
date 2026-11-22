@@ -157,14 +157,14 @@ pub fn apply_resolved(
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
     item.name.clone_from(&resolved.title);
-    item.playback_mode = match resolved.playback_mode {
+    let mode = match resolved.playback_mode {
         bakasync_domain::media::PlaybackMode::Direct => "direct",
         bakasync_domain::media::PlaybackMode::Relay => "relay",
-    }
-    .to_owned();
-    item.source_kind = "remote_url".to_owned();
+    };
+    mode.clone_into(&mut item.playback_mode);
+    "remote_url".clone_into(&mut item.source_kind);
     item.playable_url.clone_from(&resolved.playable_url);
-    item.ingest_status = "ready".to_owned();
+    "ready".clone_into(&mut item.ingest_status);
     item.extra.remove("ingestError");
     item.extra
         .insert("mediaStreams".to_owned(), json!(resolved.streams));
@@ -206,7 +206,7 @@ pub fn apply_resolve_error(
     ctx: &PlaylistCtx<'_>,
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
-    item.ingest_status = "error".to_owned();
+    "error".clone_into(&mut item.ingest_status);
     item.extra.insert("ingestError".to_owned(), json!(message));
     touch(
         state,
@@ -266,7 +266,7 @@ pub fn rename(
     if name.trim().is_empty() {
         return Err(PlaylistCmdError::BadPayload);
     }
-    find(state, item_id)?.name = name.to_owned();
+    name.clone_into(&mut find(state, item_id)?.name);
     touch(
         state,
         ctx,
@@ -314,7 +314,7 @@ pub fn retry_reset(
     ctx: &PlaylistCtx<'_>,
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
-    item.ingest_status = "resolving".to_owned();
+    "resolving".clone_into(&mut item.ingest_status);
     item.extra.remove("ingestError");
     item.extra.remove("error");
     touch(state, ctx, "playlist.retry", json!({"itemId": item_id}));
@@ -369,7 +369,7 @@ pub fn item_title(
     title: &str,
     ctx: &PlaylistCtx<'_>,
 ) -> Result<(), PlaylistCmdError> {
-    find(state, item_id)?.name = title.to_owned();
+    title.clone_into(&mut find(state, item_id)?.name);
     touch(
         state,
         ctx,

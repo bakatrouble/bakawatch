@@ -53,7 +53,7 @@ async fn abr_publish_restamps_parent_playable_to_hls() {
     sock.rooms.insert(ROOM.to_owned());
     sock.user_id = Some(OWNER.to_owned());
     sock.role = Role::Owner;
-    let ok = bakasync_ws::ws::dispatch_inbound_envelope(
+    let ok = Box::pin(bakasync_ws::ws::dispatch_inbound_envelope(
         &state,
         &tx,
         &mut sock,
@@ -73,7 +73,7 @@ async fn abr_publish_restamps_parent_playable_to_hls() {
                 "name": "a.mp4",
             }],
         })),
-    )
+    ))
     .await;
     assert!(ok);
     let _ = rx.recv().await;

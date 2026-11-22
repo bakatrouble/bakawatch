@@ -256,22 +256,23 @@ impl ServerMessage {
 
     /// Room the message belongs to, when it carries one.
     #[must_use]
+    #[allow(clippy::match_same_arms)] // arms destructure different message types; bodies coincide because every message carries `room_id`.
     pub fn room_id(&self) -> Option<&str> {
         match self {
             Self::RoomSnapshot(msg) => Some(msg.room_id.as_str()),
             Self::RoomControl(msg) => Some(msg.room_id.as_str()),
             Self::RoomDeleted(msg) => Some(msg.room_id.as_str()),
-            Self::RoomJoinRejected(_) => None,
             Self::AdmissionChanged(msg) => Some(msg.room_id.as_str()),
             Self::SessionCapabilities(msg) => Some(msg.room_id.as_str()),
-            Self::SessionClock(_) => None,
             Self::PresenceBatch(msg) => Some(msg.room_id.as_str()),
-            Self::RoomError(_) => None,
-            Self::PreviewResult(_) => None,
-            Self::ImportResult(_) => None,
             Self::LocalMediaRead(msg) => Some(msg.room_id.as_str()),
             Self::LocalMediaReadyReply(msg) => Some(msg.room_id.as_str()),
             Self::LocalMediaSignalReceive(msg) => Some(msg.room_id.as_str()),
+            Self::RoomJoinRejected(_)
+            | Self::SessionClock(_)
+            | Self::RoomError(_)
+            | Self::PreviewResult(_)
+            | Self::ImportResult(_) => None,
         }
     }
 

@@ -71,15 +71,13 @@ pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> Respons
 where
     S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
 {
-    let account = match caller::session_account(&state.accounts, &session).await {
-        Ok(account) => account,
-        Err(_) => return backend_unavailable(),
+    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
+        return backend_unavailable();
     };
     let body = match account {
         Some(row) => {
-            let identities = match state.accounts.load_identities(&row.uid).await {
-                Ok(identities) => identities,
-                Err(_) => return backend_unavailable(),
+            let Ok(identities) = state.accounts.load_identities(&row.uid).await else {
+                return backend_unavailable();
             };
             MeResponse {
                 user: Some(MeUser {

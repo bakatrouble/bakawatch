@@ -74,7 +74,7 @@ where
     }
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -131,7 +131,7 @@ where
     }
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -190,11 +190,10 @@ where
         .playlist
         .iter()
         .find(|item| item.id == item_id)
-        .map(|item| (item.source_url.clone(), Some(item.name.clone())))
-        .unwrap_or_default();
+        .map_or_default(|item| (item.source_url.clone(), Some(item.name.clone())));
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -204,7 +203,7 @@ where
     }
     if let Err(error) = finish_resolve(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         &state.serve,
         &mut saved,
         access.caller.user_id(),
@@ -259,13 +258,11 @@ where
         Ok(ok) => ok,
         Err(error) => return error_response(error),
     };
-    let from = match saved.playlist.iter().position(|item| item.id == item_id) {
-        Some(index) => index,
-        None => return error_response(RestError::ItemNotFound),
+    let Some(from) = saved.playlist.iter().position(|item| item.id == item_id) else {
+        return error_response(RestError::ItemNotFound);
     };
-    let to = match usize::try_from(req.to_index) {
-        Ok(to) => to,
-        Err(_) => return error_response(RestError::InvalidPayload),
+    let Ok(to) = usize::try_from(req.to_index) else {
+        return error_response(RestError::InvalidPayload);
     };
     let now = now_ms();
     if let Err(error) = reorder(&mut saved, from, to, &ctx(&access, now, &state.serve)) {
@@ -273,7 +270,7 @@ where
     }
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )

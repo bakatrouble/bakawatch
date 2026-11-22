@@ -32,7 +32,7 @@ fn ffprobe_json_malformed_is_none() {
         None
     );
     // Missing / null / wrong-type `streams`.
-    assert_eq!(attached_pic_index_from_ffprobe_json(br#"{}"#), None);
+    assert_eq!(attached_pic_index_from_ffprobe_json(br"{}"), None);
     assert_eq!(
         attached_pic_index_from_ffprobe_json(br#"{"streams": null}"#),
         None
@@ -46,8 +46,8 @@ fn ffprobe_json_malformed_is_none() {
         None
     );
     // Not an object / not JSON at all.
-    assert_eq!(attached_pic_index_from_ffprobe_json(br#"[]"#), None);
-    assert_eq!(attached_pic_index_from_ffprobe_json(br#"null"#), None);
+    assert_eq!(attached_pic_index_from_ffprobe_json(br"[]"), None);
+    assert_eq!(attached_pic_index_from_ffprobe_json(br"null"), None);
     assert_eq!(attached_pic_index_from_ffprobe_json(b"not json"), None);
     assert_eq!(attached_pic_index_from_ffprobe_json(b""), None);
     // Missing or non-numeric `disposition` / `attached_pic` counts as no

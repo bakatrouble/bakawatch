@@ -25,6 +25,7 @@ pub use bakasync_domain::playback_msg::{
 /// current item's known duration so an unpaused room never runs past the end
 /// of the clip. Unknown durations (no `durationSeconds`/`durationMs` extra)
 /// behave as before.
+#[allow(clippy::cast_precision_loss)] // wall-clock ms fit exactly in f64 for millennia.
 pub(crate) fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     if state.playback.paused {
         return state.playback.timeline_anchor_ms as f64;
@@ -83,6 +84,7 @@ fn log(
 /// Shared play/pause body: reanchor from the projection, flip the flag,
 /// advance the clock, log. Client time is advisory only — trusting it caused
 /// cross-peer seek storms.
+#[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
 fn set_paused(
     state: &mut RoomState,
     paused: bool,
@@ -145,6 +147,7 @@ pub fn apply_seek(state: &mut RoomState, target_ms: f64, actor: &str, now_ms: i6
 /// Seek with an explicit log decision. `log_entry == false` is an in-progress
 /// scrub report: the position still moves for everyone (so the room follows the
 /// scrub), but no action-log entry is written, so one scrub is one entry at its end.
+#[allow(clippy::cast_possible_truncation)] // seeks clamped non-negative and to duration; `as` saturates on absurd inputs.
 pub fn apply_seek_logged(
     state: &mut RoomState,
     target_ms: f64,
@@ -177,6 +180,7 @@ pub fn apply_seek_logged(
 
 /// Rate change: freeze the projected playhead as the anchor first so time
 /// stays continuous. Infallible once parsed.
+#[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
 pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, limit: u32) {
     state.playback.timeline_anchor_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
     state.playback.server_now_ms = next_server_now_ms(state.playback.server_now_ms, now_ms);
@@ -257,7 +261,7 @@ pub fn apply_command(
     match cmd {
         PlaybackCommand::Play(msg) => apply_play(state, msg.current_time_ms, actor, now_ms, limit),
         PlaybackCommand::Pause(msg) => {
-            apply_pause(state, msg.current_time_ms, actor, now_ms, limit)
+            apply_pause(state, msg.current_time_ms, actor, now_ms, limit);
         }
         PlaybackCommand::Seek(msg) => {
             // `inProgress: true` marks a scrub report from the player (not logged).

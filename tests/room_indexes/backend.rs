@@ -88,6 +88,7 @@ impl OidcStore for FakeIndexedBackend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AdminBackend for FakeIndexedBackend {
     // Same shape as the `Store` impl: the index, then one batched read.
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
@@ -142,8 +143,7 @@ impl AdminBackend for FakeIndexedBackend {
             .lock()
             .unwrap()
             .get(uid)
-            .map(|set| set.iter().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|set| set.iter().cloned().collect());
         let rooms = self.rooms.lock().unwrap();
         Ok(ids
             .iter()

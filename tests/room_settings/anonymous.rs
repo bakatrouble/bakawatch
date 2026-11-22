@@ -31,7 +31,7 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     let pair = json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"} });
 
     let mut body = json!({ "joinPassword": "anon-pw", "displayName": "Anon Lounge" });
-    for (key, value) in pair.as_object().expect("object").iter() {
+    for (key, value) in pair.as_object().expect("object") {
         body[key] = value.clone();
     }
     let (status, response) = patch(
@@ -49,7 +49,7 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
 
     // The slug stays signed-in-owner-only for anonymous owners.
     let mut body = json!({ "slug": "anon-slug" });
-    for (key, value) in pair.as_object().expect("object").iter() {
+    for (key, value) in pair.as_object().expect("object") {
         body[key] = value.clone();
     }
     let (status, response) = patch(

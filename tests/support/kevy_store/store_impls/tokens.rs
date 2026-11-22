@@ -13,6 +13,7 @@ fn unavailable(err: String) -> TokenStoreError {
     TokenStoreError::Unavailable(err)
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl TokenStore for KevyStore {
     async fn token_get(&self, token: &str) -> Result<Option<ProxyPayload>, TokenStoreError> {
         Ok(self

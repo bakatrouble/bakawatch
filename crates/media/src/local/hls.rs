@@ -158,7 +158,7 @@ fn parse_variant(item: &AbrVariant) -> Result<AbrVariant, AbrPublishError> {
         return Err(AbrPublishError("bad_name"));
     }
     let mut variant = item.clone();
-    variant.local_media_id = local_media_id.to_owned();
+    local_media_id.clone_into(&mut variant.local_media_id);
     // Normalize the MIME: trim it, drop empty or over-128-char values.
     variant.mime_type = variant
         .mime_type
@@ -197,7 +197,7 @@ fn encode_query_value(value: &str) -> String {
         if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
             out.push(byte as char);
         } else {
-            out.push_str(&format!("%{byte:02X}"));
+            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("%{byte:02X}"));
         }
     }
     out
@@ -328,6 +328,11 @@ pub struct SegmentPlan {
 /// Split `size_bytes` into 6 s segments at the average bitrate, spread
 /// evenly so the last byte is exactly covered.
 #[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)] // guarded finite positive duration; counts saturate, f64 exact for real media lengths.
 pub fn plan_segments(size_bytes: u64, duration_sec: f64) -> Vec<SegmentPlan> {
     if size_bytes == 0 || !duration_sec.is_finite() || duration_sec <= 0.0 {
         return Vec::new();
@@ -354,6 +359,11 @@ pub fn plan_segments(size_bytes: u64, duration_sec: f64) -> Vec<SegmentPlan> {
 /// VOD media playlist: 6 s segments as byte ranges over the range route
 /// (`media_id` is the variant file, or the parent file for the fallback).
 #[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)] // 6 s segments: f32/f64 exact for real media lengths.
 pub fn variant_playlist_text(
     media_id: &str,
     size_bytes: u64,

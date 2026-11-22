@@ -20,6 +20,7 @@ struct FakeRooms {
     rooms: Arc<Mutex<HashMap<String, RoomState>>>,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl ReclaimRoomStore for FakeRooms {
     type Error = String;
 
@@ -63,6 +64,7 @@ struct FakeResolve {
     fresh_playable: String,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl StaleResolve for FakeResolve {
     async fn resolve(
         &self,

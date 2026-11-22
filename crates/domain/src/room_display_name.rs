@@ -45,7 +45,7 @@ pub fn set_display_name(
         if name.chars().count() > MAX_ROOM_DISPLAY_NAME_LEN {
             return Err(DisplayNameError::TooLong);
         }
-        if name.chars().any(|c| c.is_control()) {
+        if name.chars().any(char::is_control) {
             return Err(DisplayNameError::InvalidCharacters);
         }
         state.display_name = Some(name.to_owned());

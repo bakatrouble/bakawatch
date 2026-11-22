@@ -8,6 +8,7 @@ use bakasync_ws::realtime::delete_store::DeleteStore;
 use bakasync_ws::realtime::identity::verify_secret;
 use bakasync_ws::realtime::playlist_preview::PreviewStore;
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl DeleteStore for KevyStore {
     type Error = String;
     async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, String> {
@@ -60,6 +61,7 @@ impl DeleteStore for KevyStore {
     }
 }
 #[async_trait]
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl PreviewStore for KevyStore {
     async fn put_preview(
         &self,

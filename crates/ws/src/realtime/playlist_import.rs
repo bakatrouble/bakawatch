@@ -89,7 +89,7 @@ pub fn parse_import_payload(
     if preview_id.is_empty() {
         return None;
     }
-    if entry_ids.iter().any(|id| id.is_empty()) {
+    if entry_ids.iter().any(std::string::String::is_empty) {
         return None;
     }
     Some((preview_id.to_owned(), entry_ids))

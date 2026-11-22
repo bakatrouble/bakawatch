@@ -63,6 +63,7 @@ pub(crate) fn is_fetchable_playable(url: &str) -> bool {
 /// Build the generation job for a resolved item, or `None` when no
 /// thumbnail is needed (not ready, already stamped, or nothing fetchable).
 #[must_use]
+#[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
 pub fn thumbnail_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Option<ThumbnailJob> {
     let item = state.playlist.iter().find(|i| i.id == item_id)?;
     if item.ingest_status != "ready" || item_thumbnail_url(item).is_some() {

@@ -79,9 +79,8 @@ where
         }
         Err(_) => return internal_error(),
     };
-    let states = match state.backend.list_owned_rooms(&account.uid).await {
-        Ok(states) => states,
-        Err(_) => return internal_error(),
+    let Ok(states) = state.backend.list_owned_rooms(&account.uid).await else {
+        return internal_error();
     };
     // `list_owned_rooms` already returns only this account's
     // user-owned rooms; the filter re-asserts the contract below. The card

@@ -154,8 +154,7 @@ pub fn new_uid() -> String {
 pub fn utc_now_secs() -> String {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs().to_string())
-        .unwrap_or_default()
+        .map_or_default(|d| d.as_secs().to_string())
 }
 
 /// `user:name:{lowercase}` key builder (case-insensitive per §2.8).
@@ -203,7 +202,7 @@ pub async fn register_account<S: AccountStore>(
         {
             ClaimOutcome::Created => return Ok(RegisterOutcome::Created { uid }),
             ClaimOutcome::NameTaken => return Ok(RegisterOutcome::NameTaken),
-            ClaimOutcome::UidCollision => continue,
+            ClaimOutcome::UidCollision => {}
         }
     }
 }

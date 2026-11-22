@@ -56,7 +56,10 @@ impl RoomCache {
     /// Live subscriber count (tests).
     #[cfg(test)]
     pub(crate) fn sub_count(&self) -> usize {
-        self.subs.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.subs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     /// Spawn the room's subscriber unless one runs: fake bus or live Valkey,
@@ -65,7 +68,7 @@ impl RoomCache {
         if self
             .subs
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains_key(room_id)
         {
             return;
@@ -91,7 +94,7 @@ impl RoomCache {
         };
         self.subs
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(room_id.to_owned(), handle.abort_handle());
     }
 
@@ -100,7 +103,7 @@ impl RoomCache {
         if let Some(handle) = self
             .subs
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(room_id)
         {
             handle.abort();

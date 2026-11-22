@@ -135,7 +135,7 @@ pub async fn run_resolver(
         ReqwestTransport::with_upstream()
             .map_err(|e| ResolveFailure::MetadataFailed(format!("resolver unavailable: {e}")))?,
     );
-    match YtDlp::build(&serve.ytdlp).await {
+    match Box::pin(YtDlp::build(&serve.ytdlp)).await {
         Ok(extractor) => {
             resolve_media_source(ResolveInput {
                 url,
@@ -224,7 +224,7 @@ pub async fn finish_playlist_resolve(
         &SystemDns,
         &target,
         |url: String, name: Option<String>| async move {
-            run_resolver(serve, &resolve_allow, &url, name.as_deref()).await
+            Box::pin(run_resolver(serve, &resolve_allow, &url, name.as_deref())).await
         },
     )
     .await;

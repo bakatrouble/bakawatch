@@ -65,6 +65,7 @@ struct FakeRooms {
     rooms: Mutex<HashMap<String, RoomState>>,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async store trait for hermetic tests; nothing to await.
 impl ReclaimRoomStore for FakeRooms {
     type Error = String;
 

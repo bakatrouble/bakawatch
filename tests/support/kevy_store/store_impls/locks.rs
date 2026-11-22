@@ -7,6 +7,7 @@ use bakasync_media::ytdlp::lock::{LockBackend, RELEASE_SCRIPT, RENEW_SCRIPT};
 use bakasync_media::ytdlp::neg_cache::NegCacheBackend;
 use bakasync_store::valkey::YTDLP_NEG_TTL_SECS;
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl LockBackend for KevyStore {
     type Error = String;
     async fn try_acquire(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, String> {
@@ -26,6 +27,7 @@ impl LockBackend for KevyStore {
         Ok(())
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl LeaseBackend for KevyStore {
     async fn write_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<(), String> {
         self.set_ex(key, token, ttl_secs);
@@ -57,6 +59,7 @@ impl LeaseBackend for KevyStore {
         Ok(self.set_members(keys::ytdlp_pending_resolves()))
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl NegCacheBackend for KevyStore {
     type Error = String;
     async fn read_failure(&self, hash: &str) -> Result<Option<String>, String> {

@@ -67,7 +67,7 @@ async fn find_creates_then_finds_without_email() {
     let uid = match created {
         FindOrCreateOutcome::Created { account } => {
             assert_eq!(account.username, "Alice");
-            assert!(account.password_hash.is_empty());
+            assert_eq!(account.password_hash, "");
             account.uid
         }
         FindOrCreateOutcome::Found { .. } => panic!("first login must create"),
@@ -95,12 +95,10 @@ async fn find_or_create_suffixes_taken_names() {
     let second = find_or_create_account(&store, Some("Bob"), "sub-2")
         .await
         .unwrap();
-    let (a, b) = match (first, second) {
-        (
-            FindOrCreateOutcome::Created { account: a },
-            FindOrCreateOutcome::Created { account: b },
-        ) => (a, b),
-        _ => panic!("both logins must create"),
+    let (FindOrCreateOutcome::Created { account: a }, FindOrCreateOutcome::Created { account: b }) =
+        (first, second)
+    else {
+        panic!("both logins must create")
     };
     assert_eq!(a.username, "Bob");
     assert_eq!(b.username, "Bob-2");

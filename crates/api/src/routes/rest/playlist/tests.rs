@@ -60,20 +60,20 @@ fn reducer_errors_map_to_ws_nack_codes() {
 
 #[test]
 fn malformed_bodies_decode_to_invalid_payload() {
-    fn is_invalid<T>(result: Result<T, RestError>) -> bool {
+    fn is_invalid<T>(result: &Result<T, RestError>) -> bool {
         matches!(result, Err(RestError::InvalidPayload))
     }
 
-    assert!(is_invalid::<AddUrlRequest>(decode_body(Some(Json(
+    assert!(is_invalid::<AddUrlRequest>(&decode_body(Some(Json(
         serde_json::json!({"url": 42})
     )))));
-    assert!(is_invalid::<RenameRequest>(decode_body(None)));
+    assert!(is_invalid::<RenameRequest>(&decode_body(None)));
     assert!(
-        is_invalid::<MoveRequest>(decode_body(Some(Json(serde_json::json!({"toIndex": -1}))))),
+        is_invalid::<MoveRequest>(&decode_body(Some(Json(serde_json::json!({"toIndex": -1}))))),
         "negative index is not a u64"
     );
     assert!(
-        is_invalid::<ImportRequest>(decode_body(Some(Json(
+        is_invalid::<ImportRequest>(&decode_body(Some(Json(
             serde_json::json!({"previewId": "p"})
         )))),
         "entryIds is required"

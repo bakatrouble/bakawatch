@@ -96,11 +96,10 @@ fn internal_error() -> AuthResponse {
     )
 }
 
-fn client_ip(client: ClientIp) -> String {
+fn client_ip(client: &ClientIp) -> String {
     client
         .0
-        .map(|addr| addr.ip().to_string())
-        .unwrap_or_else(|| "unknown".to_owned())
+        .map_or_else(|| "unknown".to_owned(), |addr| addr.ip().to_string())
 }
 
 /// Client address that never rejects: `Some` when the server was built
@@ -109,6 +108,7 @@ fn client_ip(client: ClientIp) -> String {
 /// extractor, hence this wrapper.
 pub struct ClientIp(pub Option<SocketAddr>);
 
+#[allow(clippy::unused_async_trait_impl)] // axum extractor trait requires async; this one only reads extensions.
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = std::convert::Infallible;
 
@@ -155,20 +155,18 @@ where
         return err(StatusCode::BAD_REQUEST, "invalid_username", &e.to_string());
     }
     let min = local::effective_password_min(state.config.password_min_length);
-    if (body.password.chars().count() as u32) < min {
+    if (min as usize) > body.password.chars().count() {
         return err(
             StatusCode::BAD_REQUEST,
             "password_too_short",
             &format!("password must be at least {min} characters"),
         );
     }
-    let hash = match hash_account_password_async(&body.password).await {
-        Ok(hash) => hash,
-        Err(_) => return internal_error(),
+    let Ok(hash) = hash_account_password_async(&body.password).await else {
+        return internal_error();
     };
-    let outcome = match state.accounts.create_account(&body.username, &hash).await {
-        Ok(outcome) => outcome,
-        Err(_) => return internal_error(),
+    let Ok(outcome) = state.accounts.create_account(&body.username, &hash).await else {
+        return internal_error();
     };
     match outcome {
         RegisterOutcome::NameTaken => {
@@ -227,7 +225,7 @@ where
             "local accounts are disabled",
         );
     }
-    let ip = client_ip(client);
+    let ip = client_ip(&client);
     // Throttle before any lookup (fail-closed: a store error denies).
     match throttle::check_login_throttle(&state.accounts, &ip, &body.username).await {
         Err(_) => return internal_error(),
@@ -246,7 +244,7 @@ where
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_attempts",
                 Some("too many login attempts, try again later"),
-                headers,
+                &headers,
             );
         }
         Ok(_) => {}

@@ -138,19 +138,17 @@ async fn delete_removes_only_target_room_previews_and_media() {
 
     assert!(!store.has_key(&keys::room_state("r1")));
     assert!(!store.has_key(&keys::playlist_preview("p-r1")));
-    assert!(
-        store
-            .set_members(&keys::playlist_room_previews("r1"))
-            .is_empty()
+    assert_eq!(
+        store.set_members(&keys::playlist_room_previews("r1")),
+        [] as [std::string::String; 0]
     );
     assert!(!store.has_key(&keys::local_media("m-r1")));
     assert!(!store.has_key(&keys::local_media_blocks("m-r1")));
     assert!(!store.has_key(&keys::local_media_block("m-r1", 0)));
     assert!(!store.has_key(&keys::local_media_room_owner("r1", "owner-1")));
-    assert!(
-        store
-            .set_members(&keys::local_media_room_ids("r1"))
-            .is_empty()
+    assert_eq!(
+        store.set_members(&keys::local_media_room_ids("r1")),
+        [] as [std::string::String; 0]
     );
     assert!(!indexed(&store, "r1"));
 
@@ -198,10 +196,9 @@ async fn preview_saved_then_deleted_leaves_no_index_member() {
         Ok(DeleteOutcome::Deleted)
     );
     assert!(!store.has_key(&keys::playlist_preview("p-9")));
-    assert!(
-        store
-            .set_members(&keys::playlist_room_previews("r9"))
-            .is_empty()
+    assert_eq!(
+        store.set_members(&keys::playlist_room_previews("r9")),
+        [] as [std::string::String; 0]
     );
 }
 

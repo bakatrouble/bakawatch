@@ -14,18 +14,19 @@ pub use bakasync_domain::redact::redact;
 /// the outcome (`ok`, nack code, `queue_full`) into `ws_outcome` and fills
 /// in `room` when the transport could not resolve it yet.
 pub fn ws_message_span(msg_type: &str, room: Option<&str>) -> tracing::Span {
-    match room {
-        Some(room) => tracing::info_span!(
+    if let Some(room) = room {
+        tracing::info_span!(
             "ws.inbound",
             ws_message_type = %msg_type,
             room = %room,
             ws_outcome = tracing::field::Empty
-        ),
-        None => tracing::info_span!(
+        )
+    } else {
+        tracing::info_span!(
             "ws.inbound",
             ws_message_type = %msg_type,
             room = tracing::field::Empty,
             ws_outcome = tracing::field::Empty
-        ),
+        )
     }
 }

@@ -48,7 +48,7 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
     {
         FindOrCreateOutcome::Created { account } => {
             assert_eq!(account.username, "Olivia");
-            assert!(account.password_hash.is_empty());
+            assert_eq!(account.password_hash, "");
             account.uid
         }
         FindOrCreateOutcome::Found { .. } => panic!("first login must create"),
@@ -115,18 +115,15 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
 /// `postgres://user:pass@127.0.0.1:5432/bakasync_test`.
 #[tokio::test]
 async fn storage_contract_holds_for_postgres_backend() {
-    let base_url = match crate::test_helpers::postgres_test_base_url()
+    let Some(base_url) = crate::test_helpers::postgres_test_base_url()
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty())
-    {
-        Some(url) => url,
-        None => {
-            println!(
-                "SKIP postgres contract: BAKASYNC_TEST_POSTGRES_URL is unset; set it to e.g. \
-                 postgres://user:pass@127.0.0.1:5432/bakasync_test to run"
-            );
-            return;
-        }
+    else {
+        println!(
+            "SKIP postgres contract: BAKASYNC_TEST_POSTGRES_URL is unset; set it to e.g. \
+             postgres://user:pass@127.0.0.1:5432/bakasync_test to run"
+        );
+        return;
     };
     let scratch = format!(
         "bakasync_test_{}_{}",

@@ -95,18 +95,14 @@ const fn nonzero(value: u32) -> NonZeroU32 {
 type RoomLimiter = RateLimiter<RoomUser, DashMapStateStore<RoomUser>, QuantaClock>;
 
 fn quota(cells: NonZeroU32, period: Duration) -> Quota {
-    match Quota::with_period(period) {
-        Some(quota) => quota.allow_burst(cells),
+    let Some(quota) = Quota::with_period(period) else {
         // `period` is always one of the nonzero `*_PERIOD` consts;
         // `with_period` fails only on a zero period, so this arm is dead by
         // construction. Loud startup failure (fail-closed) instead of a panic.
-        None => {
-            tracing::error!(
-                "ws rate-limit quota failed for nonzero period; refusing to run unlimited"
-            );
-            std::process::exit(1);
-        }
-    }
+        tracing::error!("ws rate-limit quota failed for nonzero period; refusing to run unlimited");
+        std::process::exit(1);
+    };
+    quota.allow_burst(cells)
 }
 
 /// WS message kinds with a per-`(room, user)` bucket (PLAN §2.7).
@@ -161,6 +157,7 @@ pub struct WsRateLimits {
 
 impl WsRateLimits {
     /// Build all four buckets with the PLAN §2.7 quotas.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             seek_preview: RoomLimiter::dashmap(quota(SEEK_PREVIEW_CELLS_NZ, SEEK_PREVIEW_PERIOD)),
@@ -186,6 +183,7 @@ impl WsRateLimits {
     /// GCRA check for one message. `webrtc:signal` consumes
     /// [`WEBRTC_SIGNAL_BATCH`] cells per message; the rest consume one.
     /// A batch that can never fit (config bug) denies (fail-closed).
+    #[must_use]
     pub fn check(&self, kind: WsMessageKind, key: &RoomUser) -> WsCheck {
         // Every arm carries a nonzero cell count by construction
         // (`NonZeroU32::MIN` is 1; the batch const is compile-time checked),
@@ -214,6 +212,7 @@ impl WsRateLimits {
     }
 
     /// Number of live keys across all four buckets (estimate, for metrics).
+    #[must_use]
     pub fn key_count(&self) -> usize {
         self.seek_preview.len()
             + self.playback_seek.len()

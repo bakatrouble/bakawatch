@@ -61,6 +61,7 @@ impl<S, A> RoomsState<S, A> {
     }
 
     /// Attach the live socket handles so deletion notifies member sockets.
+    #[must_use]
     pub fn with_ws(mut self, ws: WsState) -> Self {
         self.ws = Some(ws);
         self
@@ -101,9 +102,8 @@ where
         Ok(None) => return err(StatusCode::NOT_FOUND, "room_not_found"),
         Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
     };
-    let account = match caller::session_account(&state.accounts, &session).await {
-        Ok(account) => account,
-        Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
     };
     let actor: Caller = match account {
         Some(row) => caller::account_caller(&row),
@@ -117,9 +117,8 @@ where
             _ => return err(StatusCode::FORBIDDEN, "forbidden"),
         },
     };
-    let owner = match delete::check_owner(&state.rooms, &saved, &actor).await {
-        Ok(owner) => owner,
-        Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+    let Ok(owner) = delete::check_owner(&state.rooms, &saved, &actor).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
     };
     if !owner && !delete::is_site_admin(&actor) {
         return err(StatusCode::FORBIDDEN, "forbidden");

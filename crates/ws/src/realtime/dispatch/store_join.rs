@@ -48,9 +48,8 @@ pub async fn handle_join_live(
     config: &WsConfig,
     now_ms: i64,
 ) -> Vec<Value> {
-    let parsed = match parse_join_payload(payload) {
-        Ok(parsed) => parsed,
-        Err(_) => return vec![rejected_event(JoinReject::SlugInvalid, None)],
+    let Ok(parsed) = parse_join_payload(payload) else {
+        return vec![rejected_event(JoinReject::SlugInvalid, None)];
     };
     let requested = parsed
         .room_id
@@ -191,7 +190,9 @@ async fn join_room(
         };
         let mut participant = Participant::new(role, now_ms);
         participant.username = join_username(state, caller, payload.username.as_deref());
-        participant.avatar_style = payload.avatar_style.clone();
+        payload
+            .avatar_style
+            .clone_into(&mut participant.avatar_style);
         add_participant(state, caller.user_id(), participant, now_ms);
         Ok::<Role, JoinReject>(role)
     })

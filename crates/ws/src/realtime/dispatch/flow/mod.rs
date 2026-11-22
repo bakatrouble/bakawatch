@@ -79,25 +79,22 @@ impl FakeStore {
         secret: &str,
     ) -> Result<(), identity::IdentityError> {
         let key = (room_id.to_owned(), user_id.to_owned());
-        match self.identities.get(&key) {
-            Some(hash) => {
-                if identity::verify_secret(secret, hash) {
-                    Ok(())
-                } else {
-                    // A wrong secret reuses the mismatch path: the hash
-                    // comparison is the only signal, nothing leaks.
-                    Err(identity::IdentityError::Internal(
-                        "anonymous identity mismatch".to_owned(),
-                    ))
-                }
-            }
-            None => {
-                let hash = identity::hash_secret(secret).map_err(|error| {
-                    identity::IdentityError::Internal(format!("secret hashing failed: {error}"))
-                })?;
-                self.identities.insert(key, hash);
+        if let Some(hash) = self.identities.get(&key) {
+            if identity::verify_secret(secret, hash) {
                 Ok(())
+            } else {
+                // A wrong secret reuses the mismatch path: the hash
+                // comparison is the only signal, nothing leaks.
+                Err(identity::IdentityError::Internal(
+                    "anonymous identity mismatch".to_owned(),
+                ))
             }
+        } else {
+            let hash = identity::hash_secret(secret).map_err(|error| {
+                identity::IdentityError::Internal(format!("secret hashing failed: {error}"))
+            })?;
+            self.identities.insert(key, hash);
+            Ok(())
         }
     }
 }
@@ -115,9 +112,8 @@ pub fn handle_join_fake(
     config: &WsConfig,
     now_ms: i64,
 ) -> Vec<Value> {
-    let parsed = match parse_join_payload(payload) {
-        Ok(parsed) => parsed,
-        Err(_) => return vec![rejected_event(JoinReject::SlugInvalid, None)],
+    let Ok(parsed) = parse_join_payload(payload) else {
+        return vec![rejected_event(JoinReject::SlugInvalid, None)];
     };
     let requested = parsed
         .room_id
@@ -219,8 +215,10 @@ fn join_existing(
         state.room_security.default_join_role
     };
     let mut participant = Participant::new(role, now_ms);
-    participant.username = payload.username.clone();
-    participant.avatar_style = payload.avatar_style.clone();
+    payload.username.clone_into(&mut participant.username);
+    payload
+        .avatar_style
+        .clone_into(&mut participant.avatar_style);
     add_participant(state, caller.user_id(), participant, now_ms);
     let snapshot = build_snapshot_value(state, youtube_iframe_default);
     let capabilities = capabilities_event(room_id, caller.user_id(), role);

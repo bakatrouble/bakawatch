@@ -89,7 +89,13 @@ impl StaleResolve for LiveStaleResolve {
         url: String,
         name: Option<String>,
     ) -> Result<ResolvedMedia, ResolveFailure> {
-        run_resolver(&self.serve, &self.allow, &url, name.as_deref()).await
+        Box::pin(run_resolver(
+            &self.serve,
+            &self.allow,
+            &url,
+            name.as_deref(),
+        ))
+        .await
     }
 }
 
@@ -193,7 +199,7 @@ where
             let mut tracked = self
                 .last_refresh_ms
                 .lock()
-                .unwrap_or_else(|e| e.into_inner());
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if tracked
                 .get(&(room_id.clone(), item_id.clone()))
                 .is_some_and(|prev| now.saturating_sub(*prev) < STALE_REFRESH_COOLDOWN_MS)

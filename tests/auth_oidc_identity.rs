@@ -46,13 +46,12 @@ async fn lookup_miss_then_claim_then_hit() {
     // The OIDC-only row has no password and advertises the OIDC method.
     let row = store.load_account("u1").await.unwrap().unwrap();
     assert_eq!(row.username, "Alice");
-    assert!(row.password_hash.is_empty());
+    assert_eq!(row.password_hash, "");
     assert_eq!(store.load_identities("u1").await.unwrap(), ["oidc"]);
 }
 
 #[tokio::test]
 async fn name_taken_identity_taken_and_uid_collision() {
-    let store = KevyStore::default();
     fn mk<'a>(
         name_key: &'a str,
         user_key: &'a str,
@@ -71,6 +70,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
             created_at: "0",
         }
     }
+    let store = KevyStore::default();
     assert_eq!(
         store
             .claim_oidc_account(mk(
@@ -127,5 +127,8 @@ async fn name_taken_identity_taken_and_uid_collision() {
         ClaimOidcOutcome::UidCollision
     );
     // Load of an unknown uid's identities is empty, not an error.
-    assert!(store.load_identities("nope").await.unwrap().is_empty());
+    assert_eq!(
+        store.load_identities("nope").await.unwrap(),
+        [] as [std::string::String; 0]
+    );
 }

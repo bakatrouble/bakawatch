@@ -80,11 +80,11 @@ impl PlaylistItem {
             == Some(true)
     }
 
-    /// Known item length in ms, if any: `durationSeconds` (preferred) or
-    /// `durationMs`. Non-positive/non-finite reads as unknown — the same
-    /// source the playback seek clamp, the `ended` rule, and the duration
-    /// probe agree on.
-    #[must_use]
+    /// Known item length in ms, if any: `durationSeconds` (preferred) or `durationMs`.
+    /// Non-positive/non-finite reads as unknown — the same source the playback seek
+    /// clamp, the `ended` rule, and the duration probe agree on.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    #[must_use] // guarded: finite positive ms within i64 range; `as` saturates.
     pub fn duration_ms(&self) -> Option<i64> {
         let seconds = self
             .extra
@@ -310,12 +310,12 @@ pub fn is_permanent(state: &RoomState) -> bool {
 }
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
-#[must_use]
+#[allow(clippy::cast_possible_truncation)]
+#[must_use] // clamped to i64 range before the cast; `as` saturates.
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis().min(i64::MAX as u128) as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_millis().min(i64::MAX as u128) as i64)
 }
 
 /// Build a fresh room state: the creator is also the first owner.

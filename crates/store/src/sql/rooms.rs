@@ -24,7 +24,7 @@ fn owner_kind_str(kind: OwnerKind) -> &'static str {
     }
 }
 
-fn parse_room(row: room::Model) -> Option<RoomState> {
+fn parse_room(row: &room::Model) -> Option<RoomState> {
     match serde_json::from_str::<RoomState>(&row.state_json) {
         Ok(state) => Some(state),
         Err(err) => {
@@ -41,9 +41,8 @@ impl RoomRegistry for SqlStore {
         &self,
         reg: RoomRegistration<'_>,
     ) -> Result<Option<RoomState>, Self::Error> {
-        let slug = match normalize_custom_slug(reg.slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(None),
+        let Ok(slug) = normalize_custom_slug(reg.slug) else {
+            return Ok(None);
         };
         let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
         fresh.permanent = reg.permanent;
@@ -68,14 +67,13 @@ impl RoomRegistry for SqlStore {
     }
 
     async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        let slug = match normalize_custom_slug(slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(None),
+        let Ok(slug) = normalize_custom_slug(slug) else {
+            return Ok(None);
         };
         Ok(room::Entity::find_by_id(slug)
             .one(&self.db)
             .await?
-            .and_then(parse_room))
+            .and_then(|row| parse_room(&row)))
     }
 
     async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
@@ -88,14 +86,13 @@ impl RoomRegistry for SqlStore {
             .all(&self.db)
             .await?
             .into_iter()
-            .filter_map(parse_room)
+            .filter_map(|row| parse_room(&row))
             .collect())
     }
 
     async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
-        let slug = match normalize_custom_slug(room_id) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(()),
+        let Ok(slug) = normalize_custom_slug(room_id) else {
+            return Ok(());
         };
         room::Entity::delete_by_id(slug).exec(&self.db).await?;
         Ok(())
@@ -112,13 +109,11 @@ impl RoomRegistry for SqlStore {
         // carries the moved record. Slugs normalize like the room-creation
         // path; the primary key stays unique, so a lost claim race surfaces
         // as a violation and the old row is untouched.
-        let old_slug = match normalize_custom_slug(old_slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(RenameOutcome::NotFound),
+        let Ok(old_slug) = normalize_custom_slug(old_slug) else {
+            return Ok(RenameOutcome::NotFound);
         };
-        let new_slug = match normalize_custom_slug(new_slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(RenameOutcome::Taken),
+        let Ok(new_slug) = normalize_custom_slug(new_slug) else {
+            return Ok(RenameOutcome::Taken);
         };
         let txn = self.db.begin().await?;
         let old = room::Entity::find_by_id(&old_slug).one(&txn).await?;
@@ -184,7 +179,7 @@ impl RoomRegistry for SqlStore {
             .all(&self.db)
             .await?
             .into_iter()
-            .filter_map(parse_room)
+            .filter_map(|row| parse_room(&row))
             .collect())
     }
 }

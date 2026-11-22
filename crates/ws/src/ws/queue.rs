@@ -26,6 +26,7 @@ pub struct RequestIdDedupe {
 
 impl RequestIdDedupe {
     /// Empty set holding up to `cap` ids.
+    #[must_use]
     pub fn new(cap: usize) -> Self {
         Self {
             seen: HashSet::new(),
@@ -50,11 +51,13 @@ impl RequestIdDedupe {
     }
 
     /// Number of ids currently remembered.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.seen.len()
     }
 
     /// Whether the set holds no ids.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.seen.is_empty()
     }

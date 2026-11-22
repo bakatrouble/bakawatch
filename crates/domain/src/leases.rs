@@ -42,8 +42,7 @@ pub fn fresh_lock_token() -> String {
     let start = *LOCK_START_NS.get_or_init(|| {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
+            .map_or(0, |d| d.as_nanos())
     });
     format!(
         "{start:x}-{}-{:x}",

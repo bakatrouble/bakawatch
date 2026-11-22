@@ -60,7 +60,7 @@ fn join_frame(user: &str, secret: &str, room: Option<&str>) -> Message {
     Message::Text(frame.to_string().into())
 }
 
-fn signal_frame(target: &str, signal: serde_json::Value) -> Message {
+fn signal_frame(target: &str, signal: &serde_json::Value) -> Message {
     Message::Text(
         serde_json::json!({
             "type": "local-media:webrtc:signal",
@@ -154,7 +154,7 @@ async fn guest_offer_reaches_provider_only() {
     // Guest bob offers to owner alice: P2P starts from a guest.
     bob.send(signal_frame(
         "alice",
-        serde_json::json!({"type": "offer", "sdp": "v=0"}),
+        &serde_json::json!({"type": "offer", "sdp": "v=0"}),
     ))
     .await
     .unwrap();
@@ -199,7 +199,7 @@ async fn unknown_target_nacks_and_oversize_sdp_nacks() {
 
     bob.send(signal_frame(
         "ghost",
-        serde_json::json!({"type": "offer", "sdp": "v=0"}),
+        &serde_json::json!({"type": "offer", "sdp": "v=0"}),
     ))
     .await
     .unwrap();
@@ -210,7 +210,7 @@ async fn unknown_target_nacks_and_oversize_sdp_nacks() {
 
     bob.send(signal_frame(
         "alice",
-        serde_json::json!({"type": "offer", "sdp": "x".repeat(257 * 1024)}),
+        &serde_json::json!({"type": "offer", "sdp": "x".repeat(257 * 1024)}),
     ))
     .await
     .unwrap();
@@ -239,7 +239,7 @@ async fn rate_limit_denies_after_the_burst_and_nothing_is_stored() {
 
     // 60 cells / 4 per message = 15 accepted; the 16th is rate-limited.
     for _ in 0..16 {
-        dave.send(signal_frame("erin", serde_json::json!({"type": "ice"})))
+        dave.send(signal_frame("erin", &serde_json::json!({"type": "ice"})))
             .await
             .unwrap();
     }

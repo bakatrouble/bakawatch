@@ -54,9 +54,10 @@ pub const THUMBNAIL_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 /// `bakasync-thumbnails` directory in the OS temp dir.
 #[must_use]
 pub fn cache_dir() -> PathBuf {
-    std::env::var("THUMBNAIL_CACHE_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir().join("bakasync-thumbnails"))
+    std::env::var("THUMBNAIL_CACHE_DIR").map_or_else(
+        |_| std::env::temp_dir().join("bakasync-thumbnails"),
+        PathBuf::from,
+    )
 }
 
 /// True when the `ffmpeg` binary runs (checked once per call; generation
@@ -125,6 +126,7 @@ impl ThumbnailCache {
     }
 
     /// Process-wide cache over [`cache_dir`].
+    #[must_use]
     pub fn shared() -> &'static Self {
         static SHARED: LazyLock<ThumbnailCache> =
             LazyLock::new(|| ThumbnailCache::new(cache_dir()));
@@ -159,7 +161,10 @@ impl ThumbnailCache {
     /// already running: the caller must not start a second one.
     #[must_use]
     pub fn try_acquire(&self, key: &str) -> Option<GenerationGuard> {
-        let mut inflight = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inflight = self
+            .inflight
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !inflight.insert(key.to_owned()) {
             return None;
         }
@@ -173,7 +178,7 @@ impl ThumbnailCache {
     pub fn release(&self, key: &str) {
         self.inflight
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(key);
     }
 }

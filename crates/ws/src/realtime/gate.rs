@@ -43,26 +43,15 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         // moved to `PUT /api/rooms/{id}/participants/{userId}/role`; the old
         // WS message types are unknown here and nack with `invalid_payload`.
         "room:delete" => Some(OpClass::ManageSecurity),
-        // Playback state.
-        "playback:play"
-        | "playback:pause"
-        | "playback:seek"
-        | "playback:rate"
-        | "playback:loop:video"
-        | "playback:loop:playlist" => Some(OpClass::Mutate),
-        // Playlist state, preview, and import (§2.9: owner/moderator only).
+        // Playback state; playlist state, preview, and import (§2.9:
+        // owner/moderator only); preferences and local-media relay
+        // chunks/ready/abr.
         // `playlist:select` stays Mutate-gated (defense in depth: the op
         // itself also rejects with `selection_locked`); `playlist:advance`
         // is reason-gated in the transport instead (see [`authorize_advance`]).
         // The user-driven mutations (add url, add local, reorder, rename,
         // remove, retry, import) moved to REST and gate through
         // `authorize_playlist_mutation`, which calls [`can_mutate`] here.
-        "playlist:select"
-        | "playlist:item:error"
-        | "playlist:item:duration"
-        | "playlist:item:title"
-        | "playlist:preview" => Some(OpClass::Mutate),
-        // Preferences and local-media relay chunks/ready/abr.
         // P2P signaling (`local-media:webrtc:signal`) is
         // deliberately NOT gated: it carries no room state, and a guest
         // viewer must be able to offer/answer to the provider or P2P never
@@ -71,7 +60,18 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         // `participant:update` is not gated: it patches only the sender's own
         // presence entry (time, paused, loading), so every joined viewer's state
         // reaches the room.
-        "seek:preview"
+        "playback:play"
+        | "playback:pause"
+        | "playback:seek"
+        | "playback:rate"
+        | "playback:loop:video"
+        | "playback:loop:playlist"
+        | "playlist:select"
+        | "playlist:item:error"
+        | "playlist:item:duration"
+        | "playlist:item:title"
+        | "playlist:preview"
+        | "seek:preview"
         | "viewer:media:preferences"
         | "local-media:chunk"
         | "local-media:ready"

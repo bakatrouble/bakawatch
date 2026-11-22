@@ -67,12 +67,9 @@ fn install_base(cfg: &ServeConfig) {
 /// The log filter comes from `BAKASYNC_LOG` (see [`ServeConfig`]).
 #[must_use]
 pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
-    let endpoint = match cfg.otlp_endpoint() {
-        Some(endpoint) => endpoint,
-        None => {
-            install_base(cfg);
-            return None;
-        }
+    let Some(endpoint) = cfg.otlp_endpoint() else {
+        install_base(cfg);
+        return None;
     };
     let service = cfg.otel_service_name.trim();
     let service = if service.is_empty() {
@@ -84,17 +81,14 @@ pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
         .with_attributes(vec![KeyValue::new("service.name", service.to_owned())])
         .build();
 
-    let span_exporter = match SpanExporter::builder()
+    let Ok(span_exporter) = SpanExporter::builder()
         .with_http()
         .with_endpoint(otlp_signal_url(&endpoint, "/v1/traces"))
         .with_headers(cfg.otlp_headers().into_iter().collect())
         .build()
-    {
-        Ok(exporter) => exporter,
-        Err(_) => {
-            install_base(cfg);
-            return None;
-        }
+    else {
+        install_base(cfg);
+        return None;
     };
     let tracer_provider = SdkTracerProvider::builder()
         .with_batch_exporter(span_exporter)
@@ -104,17 +98,14 @@ pub fn init(cfg: &ServeConfig) -> Option<TelemetryGuard> {
     let tracer = opentelemetry::global::tracer("bakasync");
     let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
 
-    let log_exporter = match LogExporter::builder()
+    let Ok(log_exporter) = LogExporter::builder()
         .with_http()
         .with_endpoint(otlp_signal_url(&endpoint, "/v1/logs"))
         .with_headers(cfg.otlp_headers().into_iter().collect())
         .build()
-    {
-        Ok(exporter) => exporter,
-        Err(_) => {
-            install_base(cfg);
-            return None;
-        }
+    else {
+        install_base(cfg);
+        return None;
     };
     let logger_provider = SdkLoggerProvider::builder()
         .with_batch_exporter(log_exporter)
@@ -162,8 +153,10 @@ where
             .fields
             .iter()
             .find(|(k, _)| k == "message")
-            .map(|(_, v)| redact("message", v))
-            .unwrap_or_else(|| event.metadata().target().to_owned());
+            .map_or_else(
+                || event.metadata().target().to_owned(),
+                |(_, v)| redact("message", v),
+            );
         let mut record = self.logger.create_log_record();
         let now = std::time::SystemTime::now();
         record.set_timestamp(now);
@@ -223,8 +216,7 @@ pub async fn http_span_middleware(req: Request, next: Next) -> Response {
     let route = req
         .extensions()
         .get::<MatchedPath>()
-        .map(|m| m.as_str().to_owned())
-        .unwrap_or_else(|| "unknown".to_owned());
+        .map_or_else(|| "unknown".to_owned(), |m| m.as_str().to_owned());
     let room = room_slug_for_route(&route, req.uri().path());
     let span = tracing::info_span!(
         "http.server",
@@ -260,19 +252,20 @@ fn room_slug_for_route(route: &str, path: &str) -> Option<String> {
 /// the outcome (`ok`, nack code, `queue_full`) into `ws_outcome` and fills
 /// in `room` when the transport could not resolve it yet.
 pub fn ws_message_span(msg_type: &str, room: Option<&str>) -> tracing::Span {
-    match room {
-        Some(room) => tracing::info_span!(
+    if let Some(room) = room {
+        tracing::info_span!(
             "ws.inbound",
             ws_message_type = %msg_type,
             room = %room,
             ws_outcome = tracing::field::Empty
-        ),
-        None => tracing::info_span!(
+        )
+    } else {
+        tracing::info_span!(
             "ws.inbound",
             ws_message_type = %msg_type,
             room = tracing::field::Empty,
             ws_outcome = tracing::field::Empty
-        ),
+        )
     }
 }
 

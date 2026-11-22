@@ -16,6 +16,7 @@ use bakasync_store::valkey::INCR_WITH_TTL_SCRIPT;
 
 /// SYNC-162 repositories over the same commands and scripts: the shared
 /// contract suite runs against this backend.
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::AccountRepo for KevyStore {
     type Error = String;
     async fn create_account(
@@ -68,6 +69,7 @@ impl bakasync_store::AccountRepo for KevyStore {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::IdentityRepo for KevyStore {
     type Error = String;
     async fn find_identity(&self, provider: &str, sub: &str) -> Result<Option<String>, String> {
@@ -93,6 +95,7 @@ impl bakasync_store::IdentityRepo for KevyStore {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl OidcLinkStore for KevyStore {
     async fn link_identity(
         &self,
@@ -100,12 +103,12 @@ impl OidcLinkStore for KevyStore {
         sub: &str,
         uid: &str,
     ) -> Result<LinkOutcome, String> {
-        let ids_key = keys::user_identities(uid);
+        let set_key = keys::user_identities(uid);
         let id_key = format!("user:identity:{provider}:{sub}");
         let index_key = format!("user:{uid}:oidc");
         let count = self.eval_int(
             LINK_IDENTITY_SCRIPT,
-            &[ids_key.as_str(), id_key.as_str(), index_key.as_str()],
+            &[set_key.as_str(), id_key.as_str(), index_key.as_str()],
             &[OIDC_IDENTITY_MEMBER, uid],
         )?;
         Ok(match count {
@@ -130,6 +133,7 @@ impl OidcLinkStore for KevyStore {
         })
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl PasswordStore for KevyStore {
     async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), String> {
         self.hset(&keys::user(uid), "password_hash", hash);
@@ -149,6 +153,7 @@ impl PasswordStore for KevyStore {
         Ok(())
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl ThrottleStore for KevyStore {
     type Error = String;
     async fn fail_count(&self, key: &str) -> Result<u64, String> {
@@ -157,12 +162,14 @@ impl ThrottleStore for KevyStore {
     async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, String> {
         Ok(self.ttl(key))
     }
+    #[allow(clippy::cast_sign_loss)] // script count clamped non-negative above; never negative.
     async fn record_fail(&self, key: &str, ttl_secs: u64) -> Result<u64, String> {
         Ok(self
             .eval_int(INCR_WITH_TTL_SCRIPT, &[key], &[&ttl_secs.to_string()])?
             .max(0) as u64)
     }
 }
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl CliAdminStore for KevyStore {
     type Error = String;
     async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, String> {

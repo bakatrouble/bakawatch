@@ -105,6 +105,7 @@ impl OidcStore for FakeAdminBackend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AdminBackend for FakeAdminBackend {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
         AdminBackend::list_accounts(&self.accounts).await
@@ -147,7 +148,7 @@ impl AdminBackend for FakeAdminBackend {
             match rooms.get(&id) {
                 Some(state) => out.push(state.clone()),
                 None => {
-                    tracing::warn!(room_id = %id, "admin rooms: index entry without state, skipping")
+                    tracing::warn!(room_id = %id, "admin rooms: index entry without state, skipping");
                 }
             }
         }
@@ -158,6 +159,7 @@ impl AdminBackend for FakeAdminBackend {
 /// SYNC-162 repositories: the account rows delegate to the in-process
 /// test backend; the audit list is a no-op like the [`AdminBackend`]
 /// writer above.
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AccountRepo for FakeAdminBackend {
     type Error = String;
 
@@ -212,6 +214,7 @@ impl AccountRepo for FakeAdminBackend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AuditLog for FakeAdminBackend {
     type Error = String;
 
@@ -323,7 +326,10 @@ async fn limit_clamps_to_max_and_offset_past_end_is_empty() {
     let (status, body) = call(backend, session, 50, 99).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 1);
-    assert!(body["rooms"].as_array().unwrap().is_empty());
+    assert_eq!(
+        body["rooms"].as_array().unwrap().as_slice(),
+        [] as [Value; 0]
+    );
 }
 
 #[tokio::test]

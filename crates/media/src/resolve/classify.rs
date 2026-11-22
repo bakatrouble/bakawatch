@@ -44,6 +44,7 @@ pub(crate) fn can_play_natively(raw_url: &str) -> bool {
 
 /// Progressive MPEG-TS top-level playback (not HLS segments). Browsers cannot
 /// play these.
+#[allow(clippy::case_sensitive_file_extension_comparisons)] // path lowercased above; lowercase literals already match case-insensitively.
 pub(crate) fn is_unsupported_mpeg_ts(raw_url: &str) -> bool {
     let Ok(url) = url::Url::parse(raw_url) else {
         return false;
@@ -58,8 +59,7 @@ pub(crate) fn is_unsupported_mpeg_ts(raw_url: &str) -> bool {
     let container = url
         .query_pairs()
         .find(|(k, _)| k.eq_ignore_ascii_case("container"))
-        .map(|(_, v)| v.to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|(_, v)| v.to_ascii_lowercase());
     path.ends_with("/stream") && (container == "m2ts" || container == "ts" || container == "mpegts")
 }
 

@@ -17,7 +17,7 @@ use crate::valkey::{Store, keys};
 /// matches: `KEYS[1]` is the room state key, `ARGV[1]` the expected revision,
 /// `ARGV[2]` the new JSON (already carrying `expected + 1`). Returns
 /// `{1, new}` on match, `{0, current}` on mismatch, `{0, ''}` when absent.
-const ROOM_STATE_CAS_SCRIPT: &str = r#"
+const ROOM_STATE_CAS_SCRIPT: &str = r"
 local cur = redis.call('GET', KEYS[1])
 if not cur then return {0, ''} end
 local ok, curj = pcall(cjson.decode, cur)
@@ -26,7 +26,7 @@ local rev = tonumber(curj['revision']) or 0
 if rev ~= tonumber(ARGV[1]) then return {0, cur} end
 redis.call('SET', KEYS[1], ARGV[2])
 return {1, ARGV[2]}
-"#;
+";
 
 /// Errors from room-state persistence.
 #[derive(Debug, Error)]

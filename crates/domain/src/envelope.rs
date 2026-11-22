@@ -6,6 +6,7 @@
 //! dependency. The monolith re-exports from `api::ws::schema`.
 
 /// Lenient optional string: anything that is not a string reads as absent.
+#[allow(clippy::unnecessary_wraps)] // serde `deserialize_with` requires a `Result` return.
 pub(crate) fn opt_string_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -19,6 +20,7 @@ where
 
 /// Lenient optional finite number: anything that is not a JSON number reads
 /// as absent.
+#[allow(clippy::unnecessary_wraps)] // serde `deserialize_with` requires a `Result` return.
 pub(crate) fn opt_finite_lenient<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -29,6 +31,7 @@ where
 /// Nullable optional string: absent reads as `None` (no change); an
 /// explicit `null` reads as `Some(None)` (clear); a string reads as
 /// `Some(Some(_))`.
+#[allow(clippy::option_option)] // serde three-state field (absent/null/value); the standard Option<Option<T>> pattern.
 pub(crate) fn opt_opt_string<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -39,6 +42,7 @@ where
 }
 
 /// Lenient optional bool: anything that is not a bool reads as absent.
+#[allow(clippy::unnecessary_wraps)] // serde `deserialize_with` requires a `Result` return.
 pub(crate) fn opt_bool_lenient<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
 where
     D: serde::Deserializer<'de>,

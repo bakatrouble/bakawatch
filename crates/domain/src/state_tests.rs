@@ -13,9 +13,9 @@ fn create_sets_owner_creator_and_counters() {
     assert_eq!(s.creator.kind, OwnerKind::User);
     assert_eq!(s.generation, 1);
     assert_eq!(s.structural_revision, 1);
-    assert!(s.playlist.is_empty());
+    assert_eq!(s.playlist, [] as [PlaylistItem; 0]);
     assert!(s.participants.is_empty());
-    assert!(s.action_log.is_empty());
+    assert_eq!(s.action_log, [] as [ActionLogEntry; 0]);
     assert_eq!(s.youtube_iframe, None, "override unset by default");
     assert!(
         !s.permanent,

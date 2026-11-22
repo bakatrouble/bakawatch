@@ -10,6 +10,7 @@
 //! wire names and serialization are unchanged.
 
 use serde::Serialize;
+use std::fmt::Write as _;
 
 /// How the source is expected to play.
 /// @openapi
@@ -226,10 +227,13 @@ pub fn is_youtube_timedtext_url(src: &str) -> bool {
 #[must_use]
 pub fn build_paired_master(videos: &[PairedVideo], audios: &[PairedAudio]) -> String {
     let mut out = String::from("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n");
-    let default_codec = audios.first().map(|a| a.codec.clone()).unwrap_or_else(|| {
-        // Unreachable: callers only build masters with at least one audio.
-        "mp4a.40.2".to_owned()
-    });
+    let default_codec = audios.first().map_or_else(
+        || {
+            // Unreachable: callers only build masters with at least one audio.
+            "mp4a.40.2".to_owned()
+        },
+        |a| a.codec.clone(),
+    );
     for (index, audio) in audios.iter().enumerate() {
         let name = audio.label.replace('"', "'");
         let name = if name.trim().is_empty() {
@@ -240,13 +244,13 @@ pub fn build_paired_master(videos: &[PairedVideo], audios: &[PairedAudio]) -> St
         let language = audio
             .language
             .as_deref()
-            .map(|l| format!(",LANGUAGE=\"{l}\""))
-            .unwrap_or_default();
+            .map_or_default(|l| format!(",LANGUAGE=\"{l}\""));
         let default = if index == 0 { "YES" } else { "NO" };
-        out.push_str(&format!(
-            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"{name}\"{language},DEFAULT={default},AUTOSELECT=YES,URI=\"{}\"\n",
+        let _ = writeln!(
+            out,
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"{name}\"{language},DEFAULT={default},AUTOSELECT=YES,URI=\"{}\"",
             audio.src
-        ));
+        );
     }
     let mut ordered: Vec<&PairedVideo> = videos.iter().collect();
     ordered.sort_by_key(|v| std::cmp::Reverse(v.height));
@@ -255,10 +259,11 @@ pub fn build_paired_master(videos: &[PairedVideo], audios: &[PairedAudio]) -> St
             Some(width) if width > 0 => format!(",RESOLUTION={width}x{}", video.height),
             _ => String::new(),
         };
-        out.push_str(&format!(
-            "#EXT-X-STREAM-INF:BANDWIDTH={}{resolution},CODECS=\"{},{}\",AUDIO=\"audio\"\n{}\n",
+        let _ = writeln!(
+            out,
+            "#EXT-X-STREAM-INF:BANDWIDTH={}{resolution},CODECS=\"{},{}\",AUDIO=\"audio\"\n{}",
             video.bandwidth, video.codec, default_codec, video.src
-        ));
+        );
     }
     out
 }

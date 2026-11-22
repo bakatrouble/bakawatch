@@ -51,6 +51,7 @@ use presence_media::{handle_participant_update, handle_seek_preview, handle_view
 /// and the socket joins anonymously only.
 pub struct MaybeSession(pub Option<tower_sessions::Session>);
 
+#[allow(clippy::unused_async_trait_impl)] // axum extractor trait requires async; this one only reads extensions.
 impl<S> FromRequestParts<S> for MaybeSession
 where
     S: Send + Sync,
@@ -87,6 +88,7 @@ pub struct SocketState {
 
 impl SocketState {
     /// Fresh unjoined socket state.
+    #[must_use]
     pub fn new(id: SocketId) -> Self {
         Self {
             id,
@@ -129,8 +131,7 @@ fn reply_code(events: &[Value]) -> String {
     events
         .first()
         .and_then(|event| serde_json::from_value::<RoomErrorMessage>(event.clone()).ok())
-        .map(|msg| msg.payload.code)
-        .unwrap_or_else(|| "reply".to_owned())
+        .map_or_else(|| "reply".to_owned(), |msg| msg.payload.code)
 }
 
 /// Route one validated, de-duplicated message and answer on this socket.
@@ -139,6 +140,7 @@ fn reply_code(events: &[Value]) -> String {
 /// joining socket receives them through its own fan-out subscription.
 /// Returns `false` when the outbound queue overflowed and the socket must
 /// close with 1013.
+#[allow(clippy::too_many_lines)] // dispatch table shares the socket/session/outcome plumbing.
 pub async fn dispatch_inbound_envelope(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -210,7 +212,7 @@ pub async fn dispatch_inbound_envelope(
                 return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
             };
             (
-                handle_join(state, out_tx, sock, session, inner).await,
+                handle_join(state, out_tx, sock, session.as_ref(), inner).await,
                 "join".to_owned(),
             )
         }
@@ -219,7 +221,7 @@ pub async fn dispatch_inbound_envelope(
             "playback".to_owned(),
         ),
         RouteOutcome::Playlist => (
-            handle_playlist(state, out_tx, sock, &msg).await,
+            Box::pin(handle_playlist(state, out_tx, sock, &msg)).await,
             "playlist".to_owned(),
         ),
         RouteOutcome::PlaylistPreview => {

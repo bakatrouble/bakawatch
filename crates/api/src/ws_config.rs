@@ -20,8 +20,7 @@ pub fn ws_config_from_serve(cfg: &ServeConfig) -> WsConfig {
     let ffmpeg_bin = ytdlp_bin
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .map(|p| p.join("ffmpeg"))
-        .unwrap_or_else(|| PathBuf::from("ffmpeg"));
+        .map_or_else(|| PathBuf::from("ffmpeg"), |p| p.join("ffmpeg"));
     let proxy_url = cfg
         .https_proxy
         .clone()

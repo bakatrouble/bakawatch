@@ -155,7 +155,7 @@ async fn short_password_is_rejected_and_stores_nothing() {
     assert_eq!(err.exit_code(), 2);
     assert!(err.message().contains("at least 12"), "{}", err.message());
     assert_eq!(store.find_by_name("Carol").await.unwrap(), None);
-    assert!(store.audit_entries().is_empty());
+    assert_eq!(store.audit_entries(), [] as [std::string::String; 0]);
 }
 
 #[tokio::test]
@@ -187,7 +187,7 @@ async fn invalid_username_is_usage_error_before_any_prompt() {
             .expect_err("bad username must fail");
         assert_eq!(err.exit_code(), 2, "input: {bad:?}");
     }
-    assert!(store.audit_entries().is_empty());
+    assert_eq!(store.audit_entries(), [] as [std::string::String; 0]);
 }
 
 #[tokio::test]
@@ -209,7 +209,7 @@ async fn prompt_failure_maps_to_its_exit_code() {
         .await
         .expect_err("unreadable input must fail");
     assert_eq!(err.exit_code(), 1);
-    assert!(store.audit_entries().is_empty());
+    assert_eq!(store.audit_entries(), [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -267,23 +267,6 @@ async fn live_valkey_admin_create_binary() {
     use bakasync::cli::admin::AdminStore as _;
     use bakasync_store::AuditLog as _;
 
-    let url = bakasync_store::test_helpers::valkey_test_url();
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos()
-        % 10_000_000_000;
-    let username = format!("a06u{stamp:010}");
-    let password = "live-admin-pw-123";
-    // The binary writes accounts and audit entries to SQL (like
-    // production); Valkey is only the session/throttle backend. The temp
-    // database is dropped with the dir, so no cleanup is needed.
-    let dir = tempfile::tempdir().expect("tempdir");
-    let db_url = format!(
-        "sqlite://{}?mode=rwc",
-        dir.path().join("admin-cli.db").display()
-    );
-
     fn run_create(url: &str, db_url: &str, username: &str, password: &str) -> std::process::Output {
         let mut child = bin();
         child
@@ -304,6 +287,23 @@ async fn live_valkey_admin_create_binary() {
             .expect("write password to stdin");
         child.wait_with_output().expect("wait for bakasync")
     }
+
+    let url = bakasync_store::test_helpers::valkey_test_url();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos()
+        % 10_000_000_000;
+    let username = format!("a06u{stamp:010}");
+    let password = "live-admin-pw-123";
+    // The binary writes accounts and audit entries to SQL (like
+    // production); Valkey is only the session/throttle backend. The temp
+    // database is dropped with the dir, so no cleanup is needed.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db_url = format!(
+        "sqlite://{}?mode=rwc",
+        dir.path().join("admin-cli.db").display()
+    );
 
     // Fresh account: created as admin, one stdout line, no password leak.
     let out = run_create(&url, &db_url, &username, password);

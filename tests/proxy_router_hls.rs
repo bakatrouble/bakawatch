@@ -64,6 +64,7 @@ impl FakeTransport {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
@@ -82,6 +83,7 @@ impl UpstreamTransport for FakeTransport {
 #[derive(Clone)]
 struct FakeRooms;
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl RoomExists for FakeRooms {
     async fn room_exists(&self, _room_id: &str) -> Result<bool, RoomCheckError> {
         Ok(true)
@@ -101,6 +103,7 @@ enum FakeHls {
     Rewrite { body: Vec<u8>, content_type: String },
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl HlsRewrite for FakeHls {
     async fn rewrite_playlist(
         &self,
@@ -255,10 +258,13 @@ async fn synthetic_playlist_body_is_served_without_upstream_fetch() {
         "application/vnd.apple.mpegurl; charset=utf-8"
     );
     assert_eq!(headers["access-control-allow-origin"], "*");
-    assert!(f.transport.seen().is_empty());
+    assert_eq!(
+        f.transport.seen(),
+        [] as [bakasync_media::proxy::UpstreamRequest; 0]
+    );
     let (status, _, head_body) = fetch(f.state, &token, true).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(head_body.is_empty());
+    assert_eq!(head_body, [] as [u8; 0]);
 }
 
 #[tokio::test]
@@ -284,10 +290,13 @@ async fn synthetic_body_with_raw_uri_is_refused_fail_closed() {
     let problem: serde_json::Value = serde_json::from_slice(&body).expect("problem JSON");
     assert_eq!(problem["type"], "bakasync:problem:proxy_body_invalid");
     assert_eq!(problem["error"], "proxy_body_invalid");
-    assert!(f.transport.seen().is_empty());
+    assert_eq!(
+        f.transport.seen(),
+        [] as [bakasync_media::proxy::UpstreamRequest; 0]
+    );
     let (status, _, head_body) = fetch(f.state, &token, true).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert!(head_body.is_empty());
+    assert_eq!(head_body, [] as [u8; 0]);
 }
 
 /// The real [`ProxyHls`] rewriter serves the rewritten master as MPEG-URL

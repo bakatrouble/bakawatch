@@ -15,7 +15,7 @@ async fn missing_token_is_404_with_json_for_get_and_empty_for_head() {
     assert_problem(&body, "Proxy%20token%20expired", "Proxy token expired");
     let (status, _, body) = fetch(f.state, "nope", true, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert!(body.is_empty());
+    assert_eq!(body, [] as [u8; 0]);
 }
 
 #[tokio::test]

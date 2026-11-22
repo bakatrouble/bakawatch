@@ -102,6 +102,7 @@ impl WsState {
     /// feature is compiled in, fail-closed
     /// [`RoomBackend::disabled`](RoomBackend::disabled) otherwise; tests
     /// override with [`WsState::with_backend`]).
+    #[must_use]
     pub fn new() -> Self {
         // SYNC-223: `RoomBackend::fake` is test-only behind `test-helpers`.
         // Production (`main`) always overrides this via `with_backend`.
@@ -130,83 +131,98 @@ impl WsState {
     }
 
     /// The SQL registry, once `main` has connected it (`None` in tests).
+    #[must_use]
     pub fn meta(&self) -> Option<&bakasync_store::sql::SqlStore> {
         self.meta.get()
     }
 
     /// Override the per-socket config (heartbeat intervals, caps).
     /// Tests use this to run the heartbeat fast.
+    #[must_use]
     pub fn with_socket_config(mut self, config: SocketConfig) -> Self {
         self.socket_config = config;
         self
     }
 
     /// Override the fan-out capacity (used by the queue-cap flood test).
+    #[must_use]
     pub fn with_fanout_capacity(mut self, capacity: usize) -> Self {
         self.fanout = Fanout::new(capacity);
         self
     }
 
     /// Override the room backend (production wires Valkey here).
+    #[must_use]
     pub fn with_backend(mut self, backend: RoomBackend) -> Self {
         self.backend = backend;
         self
     }
 
     /// Override the serve config (production wires the real config here).
+    #[must_use]
     pub fn with_serve_config(mut self, serve: WsConfig) -> Self {
         self.serve = serve;
         self
     }
 
     /// Per-socket config applied to new connections.
+    #[must_use]
     pub fn socket_config(&self) -> &SocketConfig {
         &self.socket_config
     }
 
     /// The in-process fan-out channel.
+    #[must_use]
     pub fn fanout(&self) -> &Fanout {
         &self.fanout
     }
 
     /// Where room joins read and write.
+    #[must_use]
     pub fn backend(&self) -> &RoomBackend {
         &self.backend
     }
 
     /// Serve config (creation rules) for the join flow.
+    #[must_use]
     pub fn serve_config(&self) -> &WsConfig {
         &self.serve
     }
 
     /// Room membership registry.
+    #[must_use]
     pub fn registry(&self) -> &RoomRegistry {
         &self.registry
     }
 
     /// Per-room state cache fed by pub/sub (SYNC-112).
+    #[must_use]
     pub fn room_cache(&self) -> &RoomCache {
         &self.room_cache
     }
 
     /// The dispatch router (message type → handler, WS buckets).
+    #[must_use]
     pub fn router(&self) -> &DispatchRouter {
         &self.router
     }
 
     /// In-flight local-file provider reads (L01), completed by
     /// `local-media:chunk` on the owner's socket.
+    #[must_use]
     pub fn pending_chunks(&self) -> &PendingChunks {
         &self.pending
     }
 
     /// Local-file provider presence (L01): which owner sockets serve which
     /// media id. Zero sockets means zero presence.
+    #[must_use]
     pub fn providers(&self) -> &ProviderTable {
         &self.providers
     }
 
     /// The Valkey store, when the backend has one.
+    #[must_use]
     pub fn store(&self) -> Option<&Store> {
         self.backend.store()
     }
@@ -214,7 +230,7 @@ impl WsState {
     /// The session's account [`Caller`](crate::realtime::admission::Caller), or `None` when anonymous.
     pub async fn account_caller(
         &self,
-        session: &Option<Session>,
+        session: Option<&Session>,
     ) -> Option<crate::realtime::admission::Caller> {
         self.account_profile(session)
             .await
@@ -226,14 +242,14 @@ impl WsState {
     /// resolve the presence display name (display name, else username).
     pub async fn account_profile(
         &self,
-        session: &Option<Session>,
+        session: Option<&Session>,
     ) -> Option<bakasync_domain::accounts::StoredAccount> {
-        if let (Some(session), Some(meta)) = (session.as_ref(), self.meta()) {
+        if let (Some(session), Some(meta)) = (session, self.meta()) {
             return crate::auth::session_account(meta, session)
                 .await
                 .unwrap_or(None);
         }
-        let (Some(session), Some(store)) = (session.as_ref(), self.store()) else {
+        let (Some(session), Some(store)) = (session, self.store()) else {
             return None;
         };
         crate::auth::session_account(store, session)
@@ -242,16 +258,19 @@ impl WsState {
     }
 
     /// Subscribe to server-to-client events.
+    #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<FanoutEvent> {
         self.fanout.subscribe()
     }
 
     /// Number of live fan-out subscribers (test synchronization).
+    #[must_use]
     pub fn receiver_count(&self) -> usize {
         self.fanout.receiver_count()
     }
 
     /// Watcher for the shared shutdown signal.
+    #[must_use]
     pub fn shutdown_watcher(&self) -> watch::Receiver<bool> {
         self.shutdown_tx.subscribe()
     }
@@ -275,6 +294,7 @@ impl WsState {
         }
     }
     /// Drain flag, readable by `/api/ready` later.
+    #[must_use]
     pub fn is_draining(&self) -> bool {
         *self.shutdown_tx.borrow()
     }

@@ -51,6 +51,7 @@ impl SettingsError {
 }
 
 /// The validated patch: owned values, slug already normalized.
+#[allow(clippy::option_option)] // serde three-state fields (absent/null/value); the standard Option<Option<T>> pattern.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ValidatedPatch {
     pub(crate) join_password: Option<Option<String>>,
@@ -75,8 +76,7 @@ pub(crate) fn authorize_and_validate(
         saved
             .participants
             .get(actor.user_id())
-            .map(|entry| entry.role)
-            .unwrap_or(Role::Guest)
+            .map_or(Role::Guest, |entry| entry.role)
     };
     // Every requested field needs its WS role first, so a refusal changes
     // nothing no matter how many fields were sent.

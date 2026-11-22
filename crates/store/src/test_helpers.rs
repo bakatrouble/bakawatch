@@ -109,8 +109,7 @@ pub fn unique_test_key(prefix: &str) -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_nanos());
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     format!("{prefix}-{}-{nanos:x}-{n:04x}", std::process::id() % 1000)
 }

@@ -90,11 +90,11 @@ async fn store_roundtrip_under_short_timeout_against_kevy() {
     )
     .await
     .expect("connect to kevy");
-    let key = format!("t-timeout-{}", std::process::id());
-    store.set(&key, "v").await.expect("set under bound");
+    let probe_key = format!("t-timeout-{}", std::process::id());
+    store.set(&probe_key, "v").await.expect("set under bound");
     assert_eq!(
-        store.get(&key).await.expect("get under bound"),
+        store.get(&probe_key).await.expect("get under bound"),
         Some("v".to_owned())
     );
-    store.del(&key).await.expect("del under bound");
+    store.del(&probe_key).await.expect("del under bound");
 }

@@ -144,6 +144,7 @@ impl Router {
     /// (`room:delete`, the local-media provider messages — all intercepted by
     /// the transport before routing) nack `invalid_payload`, like the old
     /// table's fallthrough. `room:join` is never gated.
+    #[allow(clippy::cast_possible_truncation)] // retry backoff clamped to u64 range above.
     pub fn route(
         &self,
         msg_type: &str,

@@ -46,6 +46,7 @@ async fn main() {
     }
 }
 
+#[allow(clippy::too_many_lines)] // startup wiring runs in dependency order; splitting would scatter init sequencing.
 async fn run_serve(mut config: ServeConfig) {
     config.normalize();
     if let Err(err) = config.validate() {
@@ -111,8 +112,10 @@ async fn run_serve(mut config: ServeConfig) {
                     let store = leases.clone();
                     let serve = serve_cfg.clone();
                     async move {
-                        bakasync_ws::realtime::playlist_reclaim::handle_abandoned_resolve_live(
-                            &store, &serve, room_id, item_id,
+                        Box::pin(
+                            bakasync_ws::realtime::playlist_reclaim::handle_abandoned_resolve_live(
+                                &store, &serve, room_id, item_id,
+                            ),
                         )
                         .await
                     }
@@ -120,12 +123,9 @@ async fn run_serve(mut config: ServeConfig) {
             );
         }
     }
-    let health_state = bakasync_api::routes::rest::HealthState::live(
-        store.clone(),
-        ws_state.clone(),
-        ytdlp.clone(),
-    )
-    .with_rate_metrics(rate_metrics.clone());
+    let health_state =
+        bakasync_api::routes::rest::HealthState::live(store.as_ref(), &ws_state, ytdlp.as_ref())
+            .with_rate_metrics(rate_metrics.clone());
     let mut app = bakasync_api::routes::rest::health::router(health_state)
         .merge(bakasync_api::routes::openapi::router())
         .merge(bakasync_ws::ws::router(ws_state.clone()));
@@ -136,7 +136,7 @@ async fn run_serve(mut config: ServeConfig) {
         let fanout = ws_state.fanout().clone();
         let metrics = rate_metrics.clone();
         match bakasync_api::routes::rest::proxy::router_with_metrics(
-            store, &config, fanout, metrics,
+            store, &config, &fanout, metrics,
         ) {
             Ok(proxy) => {
                 app = app.merge(proxy);
@@ -259,7 +259,7 @@ async fn run_serve(mut config: ServeConfig) {
             .merge(bakasync_api::routes::rest::admin_rooms::router(admin_state))
             .layer(session_layer);
     } else {
-        tracing::warn!("auth routes disabled: valkey unavailable at startup")
+        tracing::warn!("auth routes disabled: valkey unavailable at startup");
     }
     // CSRF origin guard (SYNC-113): rejects cross-origin POST/PUT/PATCH/
     // DELETE by Origin (Referer fallback) before session Valkey I/O.
@@ -278,7 +278,7 @@ async fn run_serve(mut config: ServeConfig) {
     if let Some(otlp) = bakasync_api::routes::rest::otlp::router(&config) {
         app = app.merge(otlp);
     } else {
-        tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset")
+        tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset");
     }
     // Web frontend (SPA): merged LAST so every API route above keeps
     // priority. Release serves the embedded `web/dist` bundle; debug

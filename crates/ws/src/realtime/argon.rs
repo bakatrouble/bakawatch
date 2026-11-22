@@ -38,18 +38,18 @@ fn blocking_failed(error: &tokio::task::JoinError) -> String {
 }
 
 /// Map a failed blocking task to the anonymous-identity error.
-fn identity_join_error(error: tokio::task::JoinError) -> IdentityError {
-    IdentityError::Internal(blocking_failed(&error))
+fn identity_join_error(error: &tokio::task::JoinError) -> IdentityError {
+    IdentityError::Internal(blocking_failed(error))
 }
 
 /// Map a failed blocking task to the room-security error.
-fn room_security_join_error(error: tokio::task::JoinError) -> RoomSecurityError {
-    RoomSecurityError::Hash(blocking_failed(&error))
+fn room_security_join_error(error: &tokio::task::JoinError) -> RoomSecurityError {
+    RoomSecurityError::Hash(blocking_failed(error))
 }
 
 /// Map a failed blocking task to the account-password error.
-fn account_join_error(error: tokio::task::JoinError) -> AccountArgonError {
-    AccountArgonError::Blocking(blocking_failed(&error))
+fn account_join_error(error: &tokio::task::JoinError) -> AccountArgonError {
+    AccountArgonError::Blocking(blocking_failed(error))
 }
 
 /// Run `f` on the blocking pool. `Err` only when the task panics or is
@@ -71,7 +71,7 @@ pub async fn hash_secret_async(secret: &str) -> Result<String, IdentityError> {
             .map_err(|error| IdentityError::Internal(format!("secret hashing failed: {error}")))
     })
     .await
-    .map_err(identity_join_error)?
+    .map_err(|error| identity_join_error(&error))?
 }
 
 /// Verify an anonymous identity secret off-thread. `Ok(false)` for a wrong
@@ -82,7 +82,7 @@ pub async fn verify_secret_async(secret: &str, hash: &str) -> Result<bool, Ident
     let (secret, hash) = (secret.to_owned(), hash.to_owned());
     blocking(move || super::identity::verify_secret(&secret, &hash))
         .await
-        .map_err(identity_join_error)
+        .map_err(|error| identity_join_error(&error))
 }
 
 /// Set the room join password off-thread. Same semantics as
@@ -105,7 +105,7 @@ pub async fn set_join_password_async(
             .map_err(|error| RoomSecurityError::Hash(error.to_string()))
     })
     .await
-    .map_err(room_security_join_error)??;
+    .map_err(|error| room_security_join_error(&error))??;
     let security = &mut state.room_security;
     security.join_password_hash = Some(hash);
     security.join_password_salt = salt;
@@ -133,7 +133,7 @@ pub async fn verify_join_password_async(
             .is_ok()
     })
     .await
-    .map_err(room_security_join_error)
+    .map_err(|error| room_security_join_error(&error))
 }
 
 /// Hash an account password off-thread. Same parameters as
@@ -146,7 +146,7 @@ pub async fn hash_account_password_async(password: &str) -> Result<String, Accou
             .map_err(|error| AccountArgonError::Hash(format!("hashing failed: {error}")))
     })
     .await
-    .map_err(account_join_error)?
+    .map_err(|error| account_join_error(&error))?
 }
 
 /// Verify an account password off-thread. `Ok(false)` for a wrong password
@@ -160,7 +160,7 @@ pub async fn verify_account_password_async(
     let (password, hash) = (password.to_owned(), hash.to_owned());
     blocking(move || crate::auth::verify_password(&password, &hash))
         .await
-        .map_err(account_join_error)
+        .map_err(|error| account_join_error(&error))
 }
 
 #[cfg(test)]
@@ -197,15 +197,15 @@ mod tests {
             "no secret or hash in: {message}"
         );
         let identity: Result<bool, IdentityError> =
-            Err(identity_join_error(real_join_error().await));
+            Err(identity_join_error(&real_join_error().await));
         assert!(identity.is_err());
         assert_ne!(identity.ok(), Some(true));
         let room: Result<bool, RoomSecurityError> =
-            Err(room_security_join_error(real_join_error().await));
+            Err(room_security_join_error(&real_join_error().await));
         assert!(room.is_err());
         assert_ne!(room.ok(), Some(true));
         let account: Result<bool, AccountArgonError> =
-            Err(account_join_error(real_join_error().await));
+            Err(account_join_error(&real_join_error().await));
         assert!(account.is_err());
         assert_ne!(account.ok(), Some(true));
     }

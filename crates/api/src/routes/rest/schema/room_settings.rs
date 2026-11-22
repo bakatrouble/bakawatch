@@ -12,6 +12,7 @@ use bakasync_ws::realtime::state::Role;
 /// `invalid_payload` exactly like the old WS field reads did. This is the
 /// standard serde `Option<Option<T>>` pattern behind
 /// `#[serde(default, deserialize_with = "opt_opt")]`.
+#[allow(clippy::option_option)] // serde three-state field (absent/null/value); the standard Option<Option<T>> pattern.
 fn opt_opt<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     T: Deserialize<'de>,

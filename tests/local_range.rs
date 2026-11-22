@@ -40,6 +40,7 @@ const VIEWER: &str = "u1";
 const SIZE: usize = 600_000;
 
 /// Deterministic fixture bytes: `i % 251`.
+#[allow(clippy::cast_possible_truncation)] // i % 251 < 251 fits u8.
 fn fixture() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
@@ -78,6 +79,7 @@ async fn seed_ready(store: &MemoryLocalStore, providers: &ProviderTable, socket:
 /// Fake provider: answers every `local-media:read` from `data`, counting
 /// reads. Returns the counter and a subscribed-ready signal the caller must
 /// wait on before sending requests (fan-out drops without receivers).
+#[allow(clippy::cast_possible_truncation)] // read offsets in tests are block-scale; fit usize.
 fn spawn_provider(
     state: &LocalRangeState<MemoryLocalStore>,
     data: Vec<u8>,
@@ -247,7 +249,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     )
     .await;
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
-    assert_eq!(body, data[599990..]);
+    assert_eq!(body, data[599_990..]);
 
     let app = local_range::router(state.clone());
     let (status, headers, body) = request(
@@ -294,10 +296,10 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
 
 #[tokio::test]
 async fn block_cache_hit_avoids_a_provider_read() {
-    let (state, store) = test_state(Duration::from_secs(5));
-    let vt = seed_ready(&store, &state.providers, 7).await;
+    let (state, backend) = test_state(Duration::from_secs(5));
+    let vt = seed_ready(&backend, &state.providers, 7).await;
     let data = fixture();
-    let (reads, ready) = spawn_provider(&state, data);
+    let (provider_calls, ready) = spawn_provider(&state, data);
     ready.await.unwrap();
 
     for _ in 0..2 {
@@ -314,7 +316,7 @@ async fn block_cache_hit_avoids_a_provider_read() {
         assert_eq!(body.len(), 100);
     }
     assert_eq!(
-        reads.load(Ordering::SeqCst),
+        provider_calls.load(Ordering::SeqCst),
         1,
         "second GET must hit the block cache"
     );
@@ -360,14 +362,14 @@ async fn head_returns_headers_without_body() {
         headers["content-range"],
         format!("bytes 0-99/{}", SIZE as u64)
     );
-    assert!(body.is_empty());
+    assert_eq!(body, [] as [u8; 0]);
 
     let app = local_range::router(state.clone());
     let (status, headers, body) =
         request(app, Method::HEAD, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["content-length"], SIZE.to_string());
-    assert!(body.is_empty());
+    assert_eq!(body, [] as [u8; 0]);
 }
 
 #[test]

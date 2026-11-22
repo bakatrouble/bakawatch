@@ -119,7 +119,7 @@ async fn live_ytdlp_handle_reports_non_null_statistics() {
             return;
         }
     };
-    let state = HealthState::live(None, bakasync_ws::ws::WsState::new(), Some(ytdlp));
+    let state = HealthState::live(None, &bakasync_ws::ws::WsState::new(), Some(&ytdlp));
     let (_, value) = get(router(state), "/api/health").await;
     assert!(
         value["ytDlp"]["statistics"].is_object(),
@@ -183,7 +183,7 @@ async fn live_valkey_probes_are_200() {
     let store = bakasync_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
-    let state = HealthState::live(Some(store), bakasync_ws::ws::WsState::new(), None);
+    let state = HealthState::live(Some(&store), &bakasync_ws::ws::WsState::new(), None);
     let (health_status, health) = get(router(state.clone()), "/api/health").await;
     assert_eq!(health_status, StatusCode::OK);
     assert_eq!(health["ok"], serde_json::json!(true));

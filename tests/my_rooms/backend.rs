@@ -76,6 +76,7 @@ impl OidcStore for FakeMyRoomsBackend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AdminBackend for FakeMyRoomsBackend {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
         Ok(Vec::new())
@@ -124,8 +125,7 @@ impl AdminBackend for FakeMyRoomsBackend {
             .lock()
             .expect("fake owner index lock")
             .get(uid)
-            .map(|set| set.iter().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|set| set.iter().cloned().collect());
         let rooms = self.rooms.lock().expect("fake rooms lock");
         let is_owned = |saved: &&bakasync_ws::realtime::state::RoomState| {
             saved.owner_kind == bakasync_ws::realtime::state::OwnerKind::User
@@ -142,6 +142,7 @@ impl AdminBackend for FakeMyRoomsBackend {
 
 /// SYNC-162 repositories: the account rows delegate to the in-process
 /// test backend, the rooms to the fake maps above.
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::AccountRepo for FakeMyRoomsBackend {
     type Error = String;
 
@@ -196,6 +197,7 @@ impl bakasync_store::AccountRepo for FakeMyRoomsBackend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
     type Error = String;
 
@@ -337,6 +339,7 @@ impl bakasync_store::RoomRegistry for FakeMyRoomsBackend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::LiveRoomState for FakeMyRoomsBackend {
     type Error = String;
 

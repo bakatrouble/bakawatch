@@ -54,13 +54,12 @@ static COUNTER: AtomicU64 = AtomicU64::new(0);
 pub fn unique_tag() -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_nanos());
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     format!(
         "{}-{:06x}-{}",
         std::process::id() % 1000,
-        nanos % 0xffffff,
+        nanos % 0x00ff_ffff,
         n % 1000
     )
 }

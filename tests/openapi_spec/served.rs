@@ -131,8 +131,6 @@ async fn openapi_yaml_names_the_session_cookie_scheme_and_its_use() {
 
 #[tokio::test]
 async fn openapi_yaml_has_no_dangling_refs() {
-    let doc = spec().await;
-    let mut refs = Vec::new();
     fn walk(value: &serde_json::Value, refs: &mut Vec<String>) {
         match value {
             serde_json::Value::Object(map) => {
@@ -154,6 +152,8 @@ async fn openapi_yaml_has_no_dangling_refs() {
             _ => {}
         }
     }
+    let doc = spec().await;
+    let mut refs = Vec::new();
     walk(&doc, &mut refs);
     assert!(!refs.is_empty(), "the document should reference schemas");
     for reference in refs {

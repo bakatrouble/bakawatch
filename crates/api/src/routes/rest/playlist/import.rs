@@ -58,17 +58,15 @@ where
     // Validate through the same parser the socket used (preview id
     // non-empty, entry ids an array of strings): the envelope `type` is
     // filled in here because REST has no wire type.
-    let (preview_id, entry_ids) =
-        match bakasync_ws::realtime::playlist_import::parse_import_payload_value(
-            &serde_json::json!({
-                "type": "playlist:import",
-                "previewId": req.preview_id,
-                "entryIds": req.entry_ids,
-            }),
-        ) {
-            Some(parsed) => parsed,
-            None => return error_response(RestError::InvalidPayload),
-        };
+    let Some((preview_id, entry_ids)) =
+        bakasync_ws::realtime::playlist_import::parse_import_payload_value(&serde_json::json!({
+            "type": "playlist:import",
+            "previewId": req.preview_id,
+            "entryIds": req.entry_ids,
+        }))
+    else {
+        return error_response(RestError::InvalidPayload);
+    };
     let (mut saved, access) = match load_and_authorize(
         &state.rooms,
         &state.accounts,
@@ -103,7 +101,7 @@ where
     );
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )

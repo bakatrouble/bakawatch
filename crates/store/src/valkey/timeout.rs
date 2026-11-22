@@ -21,6 +21,7 @@ use super::StoreError;
 /// Bound one Valkey round trip by `timeout`; see the module docs for the
 /// policy (exceptions, scripts, logging). Generic over the/backend error so
 /// tests can exercise the bound without naming client types.
+#[allow(clippy::cast_possible_truncation)] // timeouts are seconds-scale; millis fit u64.
 pub async fn with_timeout<T, E>(
     op: &'static str,
     key: Option<&str>,
@@ -30,14 +31,13 @@ pub async fn with_timeout<T, E>(
 where
     StoreError: From<E>,
 {
-    match tokio::time::timeout(timeout, fut).await {
-        Ok(outcome) => Ok(outcome?),
-        Err(_) => {
-            let timeout_ms = timeout.as_millis() as u64;
-            let key = key.map(|k| redact("key", k)).unwrap_or_default();
-            tracing::warn!(op, key = %key, timeout_ms, "valkey operation timed out");
-            Err(StoreError::Timeout { op, timeout_ms })
-        }
+    if let Ok(outcome) = tokio::time::timeout(timeout, fut).await {
+        Ok(outcome?)
+    } else {
+        let timeout_ms = timeout.as_millis() as u64;
+        let key = key.map_or_default(|k| redact("key", k));
+        tracing::warn!(op, key = %key, timeout_ms, "valkey operation timed out");
+        Err(StoreError::Timeout { op, timeout_ms })
     }
 }
 
@@ -86,7 +86,12 @@ pub(crate) fn redact(key: &str, value: &str) -> String {
 fn pseudonym(kind: &str, value: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(value.as_bytes());
-    let hex: String = digest[..4].iter().map(|b| format!("{b:02x}")).collect();
+    let hex = digest[..4]
+        .iter()
+        .fold(String::with_capacity(8), |mut hex, b| {
+            let _ = std::fmt::Write::write_fmt(&mut hex, format_args!("{b:02x}"));
+            hex
+        });
     format!("{kind}:{hex}")
 }
 

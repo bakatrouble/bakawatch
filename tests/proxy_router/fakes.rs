@@ -51,6 +51,7 @@ impl FakeTransport {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
@@ -72,6 +73,7 @@ pub(crate) struct FakeRooms {
     pub(crate) fail: bool,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl RoomExists for FakeRooms {
     async fn room_exists(&self, _room_id: &str) -> Result<bool, RoomCheckError> {
         if self.fail {
@@ -97,6 +99,7 @@ pub(crate) enum FakeHls {
     Passthrough,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl HlsRewrite for FakeHls {
     async fn rewrite_playlist(
         &self,
@@ -122,7 +125,7 @@ pub(crate) struct Fixture {
 pub(crate) fn fixture() -> Fixture {
     let store = KevyStore::default();
     let transport = FakeTransport::default();
-    let stale = RecordingStaleHook::default();
+    let recorder = RecordingStaleHook::default();
     let state = ProxyState {
         tokens: store.clone(),
         dns: FakeDns,
@@ -131,14 +134,14 @@ pub(crate) fn fixture() -> Fixture {
             exists: true,
             fail: false,
         },
-        stale_hook: stale.clone(),
+        stale_hook: recorder.clone(),
         hls: FakeHls::Passthrough,
         allow: AllowList::empty(),
     };
     Fixture {
         state,
         transport,
-        stale,
+        stale: recorder,
         store,
     }
 }

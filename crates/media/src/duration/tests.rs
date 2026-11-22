@@ -18,7 +18,7 @@ fn scratch_dir(name: &str) -> std::path::PathBuf {
 }
 
 /// False (with a loud skip, not a silent pass) when ffprobe is unavailable.
-async fn require_ffprobe() -> bool {
+fn require_ffprobe() -> bool {
     if !ffprobe_available() {
         eprintln!("SKIP duration fixture test: ffprobe not on PATH");
         return false;
@@ -107,7 +107,7 @@ async fn relay_path_never_reaches_ffprobe() {
 
 #[tokio::test]
 async fn served_fixture_reports_its_length() {
-    if !require_ffprobe().await {
+    if !require_ffprobe() {
         return;
     }
     let url = serve_bytes(render_video_bytes().await).await;
@@ -122,7 +122,7 @@ async fn served_fixture_reports_its_length() {
 
 #[tokio::test]
 async fn garbage_bytes_yield_unknown_not_a_duration() {
-    if !require_ffprobe().await {
+    if !require_ffprobe() {
         return;
     }
     let url = serve_bytes(b"this is not a media file".to_vec()).await;

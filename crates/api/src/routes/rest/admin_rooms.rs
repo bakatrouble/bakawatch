@@ -42,14 +42,15 @@ where
     if let Err(response) = require_admin(&state.backend, &session).await {
         return *response;
     }
-    let mut states = match state.backend.list_room_states().await {
-        Ok(states) => states,
-        Err(_) => return internal_error(),
+    let Ok(mut states) = state.backend.list_room_states().await else {
+        return internal_error();
     };
     states.sort_by(|a, b| a.room_id.cmp(&b.room_id));
     let total = states.len();
+    #[allow(clippy::cast_possible_truncation)]
+    // clamped to ADMIN_LIST_MAX_LIMIT (200) above; fits usize.
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT) as usize;
-    let offset = (query.offset as usize).min(total);
+    let offset = usize::try_from(query.offset).map_or(total, |offset| offset.min(total));
     let end = offset.saturating_add(limit).min(total);
     let rooms: Vec<AdminRoomRow> = states[offset..end]
         .iter()

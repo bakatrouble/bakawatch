@@ -96,6 +96,7 @@ pub struct Fanout {
 
 impl Fanout {
     /// Create a fan-out channel holding up to `capacity` pending events.
+    #[must_use]
     pub fn new(capacity: usize) -> Self {
         Self {
             tx: broadcast::channel(capacity.max(1)).0,
@@ -104,11 +105,13 @@ impl Fanout {
 
     /// Publish an event. Returns the number of live receivers.
     /// Messages are never blocked on: with no receivers the event is dropped.
+    #[allow(clippy::must_use_candidate)] // broadcast is fire-and-forget; the receiver count is informational.
     pub fn publish(&self, event: FanoutEvent) -> usize {
         self.tx.send(event).unwrap_or(0)
     }
 
     /// Subscribe a socket to server-to-client events.
+    #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<FanoutEvent> {
         self.tx.subscribe()
     }
@@ -116,6 +119,7 @@ impl Fanout {
     /// Number of live subscribers. Tests use this to wait until a socket
     /// has subscribed before publishing, so no event is dropped by a
     /// publish-before-subscribe race.
+    #[must_use]
     pub fn receiver_count(&self) -> usize {
         self.tx.receiver_count()
     }

@@ -248,6 +248,7 @@ mod tests {
         }
     }
 
+    #[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
     impl ProbeTransport for FakeTransport {
         async fn fetch(&self, method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
             self.calls.fetch_add(1, Ordering::SeqCst);
@@ -258,11 +259,11 @@ mod tests {
         }
     }
 
-    fn response(status: u16, acao: Option<&str>) -> Option<ProbeResponse> {
-        Some(ProbeResponse {
+    fn response(status: u16, acao: Option<&str>) -> ProbeResponse {
+        ProbeResponse {
             status,
             allow_origin: acao.map(str::to_owned),
-        })
+        }
     }
 
     #[test]
@@ -279,7 +280,7 @@ mod tests {
 
     #[tokio::test]
     async fn head_with_acao_is_allowed() {
-        let (transport, _) = FakeTransport::new(response(200, Some("*")), None);
+        let (transport, _) = FakeTransport::new(Some(response(200, Some("*"))), None);
         let probe = CorsProbe::new(transport);
         assert_eq!(
             probe.probe("https://cdn.example/v.mp4").await,
@@ -289,8 +290,10 @@ mod tests {
 
     #[tokio::test]
     async fn head_without_acao_falls_back_to_get() {
-        let (transport, calls) =
-            FakeTransport::new(response(200, None), response(206, Some(PROBE_ORIGIN)));
+        let (transport, calls) = FakeTransport::new(
+            Some(response(200, None)),
+            Some(response(206, Some(PROBE_ORIGIN))),
+        );
         let probe = CorsProbe::new(transport);
         assert_eq!(
             probe.probe("https://cdn.example/v.mp4").await,
@@ -301,7 +304,8 @@ mod tests {
 
     #[tokio::test]
     async fn success_without_acao_on_both_verbs_is_blocked() {
-        let (transport, _) = FakeTransport::new(response(200, None), response(200, None));
+        let (transport, _) =
+            FakeTransport::new(Some(response(200, None)), Some(response(200, None)));
         let probe = CorsProbe::new(transport);
         assert_eq!(
             probe.probe("https://cdn.example/v.mp4").await,
@@ -311,7 +315,7 @@ mod tests {
 
     #[tokio::test]
     async fn error_status_is_unreachable() {
-        let (transport, _) = FakeTransport::new(response(403, Some("*")), None);
+        let (transport, _) = FakeTransport::new(Some(response(403, Some("*"))), None);
         let probe = CorsProbe::new(transport);
         assert_eq!(
             probe.probe("https://cdn.example/v.mp4").await,
@@ -321,7 +325,8 @@ mod tests {
 
     #[tokio::test]
     async fn method_not_allowed_retries_with_get() {
-        let (transport, _) = FakeTransport::new(response(405, None), response(206, Some("*")));
+        let (transport, _) =
+            FakeTransport::new(Some(response(405, None)), Some(response(206, Some("*"))));
         let probe = CorsProbe::new(transport);
         assert_eq!(
             probe.probe("https://cdn.example/v.mp4").await,
@@ -331,7 +336,7 @@ mod tests {
 
     #[tokio::test]
     async fn verdict_is_cached_in_memory() {
-        let (transport, calls) = FakeTransport::new(response(200, Some("*")), None);
+        let (transport, calls) = FakeTransport::new(Some(response(200, Some("*"))), None);
         let probe = CorsProbe::new(transport);
         let url = "https://cdn.example/cached.mp4";
         assert_eq!(probe.probe(url).await, Verdict::Allowed);

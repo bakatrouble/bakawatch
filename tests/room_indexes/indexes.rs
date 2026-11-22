@@ -45,7 +45,10 @@ async fn account_list_comes_from_the_index_without_scan() {
     assert_eq!(backend.scan_count(), 0, "account listing must not SCAN");
     // The recorder works: a scan would have been counted.
     let probe = FakeIndexedBackend::default();
-    assert!(probe.scan_keys("user:name:*").is_empty());
+    assert_eq!(
+        probe.scan_keys("user:name:*"),
+        [] as [std::string::String; 0]
+    );
     assert_eq!(probe.scan_count(), 1);
 }
 
@@ -83,12 +86,9 @@ async fn owned_rooms_come_from_the_owner_index() {
         .map(|s| s.room_id.clone())
         .collect();
     assert_eq!(theirs, vec!["r2"]);
-    assert!(
-        backend
-            .list_owned_room_states("nobody")
-            .await
-            .unwrap()
-            .is_empty()
+    assert_eq!(
+        backend.list_owned_room_states("nobody").await.unwrap(),
+        [] as [bakasync_domain::state::RoomState; 0]
     );
     assert_eq!(backend.scan_count(), 0, "owner listing must not SCAN");
 }

@@ -160,9 +160,9 @@ mod tests {
         // An older revision is ignored.
         {
             let guard = fake.lock().await;
-            let mut stale = guard.rooms.get(room).expect("room").clone();
-            stale.revision = 2;
-            let payload = crate::realtime::store::state_publish_payload(&stale);
+            let mut outdated = guard.rooms.get(room).expect("room").clone();
+            outdated.revision = 2;
+            let payload = crate::realtime::store::state_publish_payload(&outdated);
             let _ = guard
                 .bus
                 .send((bakasync_store::valkey::keys::room_state(room), payload));

@@ -48,6 +48,7 @@ struct FakeExtractor {
     called: Arc<AtomicBool>,
 }
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl Extractor for FakeExtractor {
     async fn extract(
         &self,
@@ -81,6 +82,7 @@ impl Extractor for FakeExtractor {
 
 struct FakeProbe;
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl ProbeTransport for FakeProbe {
     async fn fetch(&self, _method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
         Some(ProbeResponse {
@@ -233,7 +235,7 @@ fn remove_current_item_adjusts_index() {
     remove(&mut s, &cc, &c).expect("remove last");
     assert_eq!(s.current_index, 0, "index clamps to the remaining item");
     remove(&mut s, &a, &c).expect("remove only");
-    assert!(s.playlist.is_empty());
+    assert_eq!(s.playlist, [] as [bakasync_ws::realtime::PlaylistItem; 0]);
     assert_eq!(s.current_index, 0);
 }
 

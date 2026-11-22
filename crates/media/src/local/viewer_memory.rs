@@ -11,13 +11,17 @@ use super::viewer::{
     ValidateOutcome, ViewerCapability, ViewerError, ViewerStore, hash_viewer_token,
 };
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl ViewerStore for MemoryLocalStore {
     async fn viewer_get(
         &self,
         room_id: &str,
         user_id: &str,
     ) -> Result<Option<ViewerCapability>, ViewerError> {
-        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let key = (room_id.to_owned(), user_id.to_owned());
         Ok(inner
             .viewers
@@ -35,7 +39,10 @@ impl ViewerStore for MemoryLocalStore {
     ) -> Result<(), ViewerError> {
         let json =
             serde_json::to_string(cap).map_err(|e| ViewerError::Unavailable(e.to_string()))?;
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let exp = inner.now_secs + ttl_secs;
         inner
             .viewer_members
@@ -54,7 +61,10 @@ impl ViewerStore for MemoryLocalStore {
         user_id: &str,
         ttl_secs: u64,
     ) -> Result<(), ViewerError> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let now = inner.now_secs;
         let key = (room_id.to_owned(), user_id.to_owned());
         if let Some((_, exp)) = inner.viewers.get_mut(&key) {
@@ -65,7 +75,10 @@ impl ViewerStore for MemoryLocalStore {
     }
 
     async fn viewer_delete(&self, room_id: &str, user_id: &str) -> Result<(), ViewerError> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner
             .viewers
             .remove(&(room_id.to_owned(), user_id.to_owned()));
@@ -80,7 +93,10 @@ impl ViewerStore for MemoryLocalStore {
 
     async fn viewer_delete_room(&self, room_id: &str) -> Result<(), ViewerError> {
         // Sweep via the members index, like the Valkey script.
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(members) = inner.viewer_members.remove(room_id) {
             for user_id in members {
                 inner.viewers.remove(&(room_id.to_owned(), user_id));
@@ -99,7 +115,10 @@ impl ViewerStore for MemoryLocalStore {
     ) -> Result<ValidateOutcome, ViewerError> {
         // One lock hold for check-bind-refresh, so concurrent first uses
         // serialize: exactly one IP wins, like the Lua step.
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let now = inner.now_secs;
         let key = (room_id.to_owned(), user_id.to_owned());
         let Some((json, exp)) = inner.viewers.get(&key).cloned() else {
@@ -114,7 +133,7 @@ impl ViewerStore for MemoryLocalStore {
             return Ok(ValidateOutcome::Invalid);
         }
         if cap.bound_ip.is_empty() {
-            cap.bound_ip = client_ip.to_owned();
+            client_ip.clone_into(&mut cap.bound_ip);
             let json =
                 serde_json::to_string(&cap).map_err(|e| ViewerError::Unavailable(e.to_string()))?;
             inner.viewers.insert(key, (json, now + ttl_secs));

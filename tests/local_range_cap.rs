@@ -32,10 +32,12 @@ use bakasync_ws::ws::Fanout;
 
 const SIZE: usize = 600_000;
 
+#[allow(clippy::cast_possible_truncation)] // i % 251 < 251 fits u8.
 fn data() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
 
+#[allow(clippy::cast_possible_truncation)] // fixture consts (600_000, 256 KiB) fit u64/usize.
 async fn ready_state() -> (LocalRangeState<MemoryLocalStore>, String, Vec<u8>) {
     let store = MemoryLocalStore::with_clock(1_000_000);
     let data = data();
@@ -100,6 +102,7 @@ async fn get(
 }
 
 #[tokio::test]
+#[allow(clippy::cast_possible_truncation)] // 256 KiB cap const fits usize.
 async fn huge_range_is_capped_to_one_block() {
     let max = MAX_SINGLE_READ_BYTES as usize;
     let size = SIZE as u64;
@@ -113,6 +116,7 @@ async fn huge_range_is_capped_to_one_block() {
 }
 
 #[tokio::test]
+#[allow(clippy::cast_possible_truncation)] // 256 KiB cap const fits usize.
 async fn open_ended_huge_range_is_capped_to_one_block() {
     let max = MAX_SINGLE_READ_BYTES as usize;
     let size = SIZE as u64;

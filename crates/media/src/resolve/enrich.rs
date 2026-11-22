@@ -96,6 +96,7 @@ mod tests {
         }
     }
 
+    #[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
     impl Extractor for FakeExtractor {
         async fn extract(
             &self,

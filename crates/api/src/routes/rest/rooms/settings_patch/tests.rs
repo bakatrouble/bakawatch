@@ -215,9 +215,10 @@ fn apply_patch_blocking(
     state: &mut RoomState,
     patch: &ValidatedPatch,
 ) -> Result<(), SettingsError> {
-    if patch.join_password.as_ref().is_some() || patch.slug.is_some() {
-        panic!("blocking apply covers only non-password fields");
-    }
+    assert!(
+        !(patch.join_password.as_ref().is_some() || patch.slug.is_some()),
+        "blocking apply covers only non-password fields"
+    );
     let now = now_ms();
     if let Some(Some(role)) = patch.default_role {
         set_default_role(state, role, now).map_err(|_| SettingsError::InvalidPayload)?;

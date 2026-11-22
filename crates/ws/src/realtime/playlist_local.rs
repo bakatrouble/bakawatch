@@ -222,7 +222,7 @@ pub fn apply_local_ready(
         return false;
     };
     if let Some(item) = state.playlist.iter_mut().find(|i| i.id == item_id) {
-        item.ingest_status = "ready".to_owned();
+        "ready".clone_into(&mut item.ingest_status);
         item.playable_url = format!("/api/media/local/{local_media_id}");
     }
     state.structural_revision = state.structural_revision.saturating_add(1);

@@ -12,7 +12,7 @@
 /// are never indexed). Returns `1` on claim, `0` when the slug is taken.
 /// Canonical home of the script previously duplicated in `ws::slugs` and
 /// `store::rooms`.
-pub const CLAIM_SLUG_SCRIPT: &str = r#"
+pub const CLAIM_SLUG_SCRIPT: &str = r"
 if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then
   return 0
 end
@@ -22,13 +22,13 @@ if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
   redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
 end
 return 1
-"#;
+";
 
 /// Atomically removes the id from `room:index` and from its owner's
 /// `user:{uid}:rooms` set (owner parsed from the stored state JSON), then
 /// deletes `room:{id}:state`. Canonical home of the `ws::slugs`
 /// `RELEASE_SCRIPT`.
-pub const RELEASE_SLUG_SCRIPT: &str = r#"
+pub const RELEASE_SLUG_SCRIPT: &str = r"
 local s = redis.call('GET', KEYS[1])
 redis.call('SREM', KEYS[2], ARGV[1])
 redis.call('DEL', KEYS[1])
@@ -39,19 +39,19 @@ if s then
   end
 end
 return 1
-"#;
+";
 
 /// Remove the id from `room:index` and, when a second key is given, from
 /// that owner's `user:{uid}:rooms` set. Canonical home of the script
 /// previously duplicated in `store::rooms` (`REMOVE_FROM_INDEX_SCRIPT`)
 /// and `ws::delete_store` (`SREM`).
-pub const INDEX_SREM_SCRIPT: &str = r#"redis.call('SREM', KEYS[1], ARGV[1])
+pub const INDEX_SREM_SCRIPT: &str = r"redis.call('SREM', KEYS[1], ARGV[1])
 if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
-return 1"#;
+return 1";
 
 /// Remove the id from `room:pending-prunes`. Canonical home of the `ZREM`
 /// script previously inline in `ws::delete_store`.
-pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r#"return redis.call('ZREM', KEYS[1], ARGV[1])"#;
+pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r"return redis.call('ZREM', KEYS[1], ARGV[1])";
 
 /// Preview-sweep script: read the `playlist:room:{room}:previews` index,
 /// `DEL` each preview key and the index, and return the swept ids.
@@ -119,13 +119,13 @@ pub const BLOCK_TRACK_SCRIPT: &str = SADD_SCRIPT;
 
 /// Single-key `SADD`: shared by `Store::sadd_member` and
 /// `Store::block_index_add`.
-pub(crate) const SADD_SCRIPT: &str = r#"return redis.call('SADD', KEYS[1], ARGV[1])"#;
+pub(crate) const SADD_SCRIPT: &str = r"return redis.call('SADD', KEYS[1], ARGV[1])";
 
 /// Single-key `EXISTS`: shared by `Store::key_exists`.
-pub(crate) const EXISTS_SCRIPT: &str = r#"return redis.call('EXISTS', KEYS[1])"#;
+pub(crate) const EXISTS_SCRIPT: &str = r"return redis.call('EXISTS', KEYS[1])";
 
 /// Single-key `SISMEMBER`: shared by `Store::set_contains`.
-pub(crate) const SET_CONTAINS_SCRIPT: &str = r#"return redis.call('SISMEMBER', KEYS[1], ARGV[1])"#;
+pub(crate) const SET_CONTAINS_SCRIPT: &str = r"return redis.call('SISMEMBER', KEYS[1], ARGV[1])";
 
 /// Viewer capability write: `SET` the capability with `EX`, then `SADD`
 /// the user into the room's viewer-members index, so a room sweep never
@@ -243,7 +243,7 @@ return uid"#;
 ///
 /// Canonical home of the script previously defined in
 /// `store::repos::rooms`; re-exported there so existing paths keep working.
-pub const RENAME_ROOM_SCRIPT: &str = r#"
+pub const RENAME_ROOM_SCRIPT: &str = r"
 if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
 if redis.call('EXISTS', KEYS[1]) == 0 then return -1 end
 redis.call('SET', KEYS[2], ARGV[3])
@@ -305,4 +305,4 @@ for _, user_id in ipairs(viewers) do
 end
 redis.call('DEL', KEYS[14])
 return 1
-"#;
+";

@@ -87,7 +87,7 @@ where
     };
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )
@@ -97,7 +97,7 @@ where
     }
     if let Err(error) = finish_resolve(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         &state.serve,
         &mut saved,
         access.caller.user_id(),
@@ -185,7 +185,7 @@ where
     };
     if let Err(error) = save_and_fanout(
         &state.rooms,
-        &state.ws,
+        state.ws.as_ref(),
         state.serve.youtube_iframe_default,
         &saved,
     )

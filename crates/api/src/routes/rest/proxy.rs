@@ -24,6 +24,7 @@ use bakasync_ws::ws::Fanout;
 /// RFC 9457 problem response for `GET`. This is the media crate's error
 /// rendering seam (the crate reports [`ProxyError`] and never imports the
 /// API layer); integration tests reuse it so they assert the real shape.
+#[must_use]
 pub fn proxy_error_response(err: ProxyError) -> Response {
     if err.head_only {
         let mut response = Response::new(axum::body::Body::empty());
@@ -37,7 +38,7 @@ pub fn proxy_error_response(err: ProxyError) -> Response {
 /// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud). The
 /// stale-refresh hook re-resolves expired items through the T19 resolver and
 /// fans out `room:snapshot` on `fanout`.
-pub fn router(store: Store, config: &ServeConfig, fanout: Fanout) -> Result<Router, String> {
+pub fn router(store: Store, config: &ServeConfig, fanout: &Fanout) -> Result<Router, String> {
     router_with_metrics(
         store,
         config,
@@ -51,7 +52,7 @@ pub fn router(store: Store, config: &ServeConfig, fanout: Fanout) -> Result<Rout
 pub fn router_with_metrics(
     store: Store,
     config: &ServeConfig,
-    fanout: Fanout,
+    fanout: &Fanout,
     metrics: crate::ratelimit::RateLimitMetrics,
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
@@ -65,7 +66,7 @@ pub fn router_with_metrics(
             rooms: store.clone(),
             stale_hook: StaleRefresh::live(
                 &store,
-                &fanout,
+                fanout,
                 &crate::ws_config::ws_config_from_serve(config),
             ),
             hls: ProxyHls::new(store, SystemDns, allow.clone()),

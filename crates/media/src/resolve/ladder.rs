@@ -107,14 +107,16 @@ pub struct Selectable {
 /// * Formats with an explicit `none` video or audio codec are skipped here
 ///   (split-AV HLS is handled by `paired_hls`, mirroring `hls-pairing.ts`).
 /// * At most one adaptive entry (`Auto`); one entry per ladder rung.
+#[must_use]
 pub fn build_selectable(
     formats: &[FormatInfo],
     fallback_playable_url: &str,
     cap_height: u32,
 ) -> Selectable {
     let mut adaptive: Option<MediaStream> = None;
-    let mut by_height: std::collections::BTreeMap<u32, MediaStream> = Default::default();
-    let mut seen_src: std::collections::HashSet<&str> = Default::default();
+    let mut by_height: std::collections::BTreeMap<u32, MediaStream> =
+        std::collections::BTreeMap::default();
+    let mut seen_src: std::collections::HashSet<&str> = std::collections::HashSet::default();
 
     for format in formats {
         let Some(url) = format.url.as_deref() else {
@@ -143,9 +145,8 @@ pub fn build_selectable(
             let audio_missing = is_missing_codec(format.audio_codec.as_deref());
             let master_shaped =
                 format.ext.eq_ignore_ascii_case("m3u8") || format.ext.eq_ignore_ascii_case("mpd");
-            let single_track = (video_missing && !audio_missing)
-                || (!video_missing && audio_missing && !master_shaped)
-                || (video_missing && audio_missing && !master_shaped);
+            let single_track =
+                (video_missing && !audio_missing) || (audio_missing && !master_shaped);
             if single_track {
                 continue;
             }
@@ -216,8 +217,7 @@ pub fn build_selectable(
     let default_id = streams.first().map(|s| s.id.clone());
     let playable_url = streams
         .first()
-        .map(|s| s.src.clone())
-        .unwrap_or_else(|| fallback_playable_url.to_owned());
+        .map_or_else(|| fallback_playable_url.to_owned(), |s| s.src.clone());
     Selectable {
         streams,
         default_id,
@@ -283,7 +283,10 @@ mod tests {
         let mut audio_only = format("a", "https://cdn.example/a.m3u8", None);
         audio_only.video_codec = Some("none".to_owned());
         let selected = build_selectable(&[video_only, audio_only], "", 1080);
-        assert!(selected.streams.is_empty());
+        assert_eq!(
+            selected.streams,
+            [] as [bakasync_domain::media::MediaStream; 0]
+        );
     }
 
     #[test]

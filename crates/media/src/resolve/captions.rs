@@ -78,18 +78,14 @@ pub fn build_text_tracks(
             if !is_fetchable_http(&candidate.url) {
                 continue;
             }
-            match by_language.iter().find(|(lang, _)| lang == code) {
-                Some((_, index)) => {
-                    let existing = &picks[*index];
-                    if candidate.extension == Extension::Vtt && existing.extension != Extension::Vtt
-                    {
-                        picks[*index] = candidate.clone();
-                    }
+            if let Some((_, index)) = by_language.iter().find(|(lang, _)| lang == code) {
+                let existing = &picks[*index];
+                if candidate.extension == Extension::Vtt && existing.extension != Extension::Vtt {
+                    picks[*index] = candidate.clone();
                 }
-                None => {
-                    by_language.push((code.to_owned(), picks.len()));
-                    picks.push(candidate.clone());
-                }
+            } else {
+                by_language.push((code.to_owned(), picks.len()));
+                picks.push(candidate.clone());
             }
         }
     }
@@ -317,7 +313,7 @@ mod tests {
         let mut no_lang = manual("fr", Extension::Vtt);
         no_lang.language_code = None;
         let tracks = build_text_tracks(&[bad, no_lang], None);
-        assert!(tracks.is_empty());
+        assert_eq!(tracks, [] as [bakasync_domain::media::TextTrack; 0]);
     }
 
     #[test]

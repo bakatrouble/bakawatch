@@ -107,6 +107,7 @@ pub(crate) fn publish_changed(ws: Option<&WsState>, room: &str, state: &RoomStat
 /// @return 404: $ProblemBody application/problem+json "Unknown room"
 /// @return 409: $ProblemBody application/problem+json "Slug already taken"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
+#[allow(clippy::too_many_lines)] // settings validation pipeline; phases share the loaded state and actor.
 pub async fn patch_room_settings<S, A>(
     State(state): State<RoomsState<S, A>>,
     session: Session,
@@ -136,9 +137,8 @@ where
     // Same identity source as `DELETE /api/rooms/{id}`: the session
     // account, or the anonymous pair in the body. No identity at all is
     // `forbidden`, like the delete path.
-    let account = match caller::session_account(&state.accounts, &session).await {
-        Ok(account) => account,
-        Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
     };
     let actor: Caller = match account {
         Some(row) => caller::account_caller(&row),
@@ -162,13 +162,12 @@ where
         user_secret,
     } = &actor
     {
-        let verified = match state
+        let Ok(verified) = state
             .rooms
             .identity_matches(&saved.room_id, user_id, user_secret)
             .await
-        {
-            Ok(verified) => verified,
-            Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+        else {
+            return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
         };
         if !verified {
             return SettingsError::Unauthorized.response();
@@ -176,9 +175,8 @@ where
     }
     // Owner check (id match, plus the secret check for anonymous owners)
     // reuses the delete seam; moderators read off the participant entry.
-    let owner = match check_owner(&state.rooms, &saved, &actor).await {
-        Ok(owner) => owner,
-        Err(_) => return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
+    let Ok(owner) = check_owner(&state.rooms, &saved, &actor).await else {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error");
     };
     let admin = is_site_admin(&actor);
     let patch = match authorize_and_validate(&saved, &actor, owner, admin, patch) {
@@ -222,8 +220,7 @@ where
                     let youtube_default = state
                         .ws
                         .as_ref()
-                        .map(|ws| ws.serve_config().youtube_iframe_default)
-                        .unwrap_or(false);
+                        .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
                     (
                         StatusCode::OK,
                         Json(snapshot_payload(&moved, youtube_default)),
@@ -262,8 +259,7 @@ where
             let youtube_default = state
                 .ws
                 .as_ref()
-                .map(|ws| ws.serve_config().youtube_iframe_default)
-                .unwrap_or(false);
+                .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
             (
                 StatusCode::OK,
                 Json(snapshot_payload(&next, youtube_default)),

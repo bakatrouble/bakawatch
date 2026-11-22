@@ -49,12 +49,12 @@ async fn kevy_viewer_bind_and_room_sweep() {
             .expect("other room"),
         ValidateOutcome::Valid
     );
-    assert!(
+    assert_eq!(
         store
             .smembers(&keys::viewer_room_members(&room_a))
             .await
-            .expect("index a")
-            .is_empty()
+            .expect("index a"),
+        [] as [std::string::String; 0]
     );
     assert_eq!(
         store
@@ -139,12 +139,12 @@ async fn kevy_session_delete_and_revoke() {
         Some(1)
     );
     assert!(vstore.load(&ids[1]).await.expect("load").is_none());
-    assert!(
+    assert_eq!(
         store
             .smembers(&user_sessions_key(&uid))
             .await
-            .expect("index")
-            .is_empty()
+            .expect("index"),
+        [] as [std::string::String; 0]
     );
 }
 
@@ -180,13 +180,13 @@ async fn kevy_take_room_previews_and_media() {
     }
     let swept = store.take_room_previews(&room_a).await.expect("sweep");
     assert_eq!(swept, vec![format!("pv-a-{tag}")]);
-    assert!(
+    assert_eq!(
         store
             .smembers(&keys::playlist_room_previews(&room_b))
             .await
             .expect("index b")
-            .len()
-            == 1
+            .len(),
+        1
     );
 
     for (room, id) in [
@@ -222,12 +222,12 @@ async fn kevy_take_room_previews_and_media() {
             "{key} must be gone"
         );
     }
-    assert!(
+    assert_eq!(
         store
             .smembers(&keys::local_media_room_ids(&room_b))
             .await
             .expect("index b")
-            .len()
-            == 1
+            .len(),
+        1
     );
 }

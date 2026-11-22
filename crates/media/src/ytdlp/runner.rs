@@ -59,6 +59,7 @@ pub struct YtDlpConfig {
 impl YtDlpConfig {
     /// Build the crate proxy config from the filled proxy settings.
     /// Returns `None` when neither proxy variable is set.
+    #[must_use]
     pub fn proxy_config(&self) -> Option<ProxyConfig> {
         let url = self.proxy_url.clone()?;
         let lower = url.to_ascii_lowercase();
@@ -212,13 +213,18 @@ impl YtDlp {
         let mut downloader = self.downloader.clone();
         downloader.set_args(format_args.to_vec());
         let url = url.to_owned();
-        with_slot(&self.semaphore, self.timeout, self.timeout_ms, async move {
-            downloader
-                .fetch_video_infos(url)
-                .await
-                .map(VideoInfo::from)
-                .map_err(|e| YtDlpError::Extract(format!("{e}")))
-        })
+        with_slot(
+            &self.semaphore,
+            self.timeout,
+            self.timeout_ms,
+            Box::pin(async move {
+                downloader
+                    .fetch_video_infos(url)
+                    .await
+                    .map(VideoInfo::from)
+                    .map_err(|e| YtDlpError::Extract(format!("{e}")))
+            }),
+        )
         .await
     }
 
@@ -245,11 +251,13 @@ impl YtDlp {
     }
 
     /// Hook counters for `/api/health`.
+    #[must_use]
     pub fn metrics(&self) -> YtDlpMetrics {
         self.hook.metrics()
     }
 
     /// The crate `statistics` tracker (totals, rates, bounded history).
+    #[must_use]
     pub fn statistics(&self) -> &yt_dlp::stats::StatisticsTracker {
         self.downloader.statistics()
     }
@@ -345,15 +353,14 @@ mod tests {
             eprintln!("NOTE: VALKEY_URL unset; running without the redis cache");
         }
         let ytdlp = YtDlp::build(&cfg).await.expect("wrapper builds");
-        let info = ytdlp
-            .fetch_video_info(
-                "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
-                &crate::resolve::ladder::ytdlp_selection_args(
-                    crate::resolve::ladder::PLAYBACK_MAX_HEIGHT,
-                ),
-            )
-            .await
-            .expect("real extract succeeds");
+        let info = Box::pin(ytdlp.fetch_video_info(
+            "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+            &crate::resolve::ladder::ytdlp_selection_args(
+                crate::resolve::ladder::PLAYBACK_MAX_HEIGHT,
+            ),
+        ))
+        .await
+        .expect("real extract succeeds");
         assert!(!info.title.is_empty(), "title must be present");
         assert!(!info.formats.is_empty(), "formats must be listed");
         eprintln!("title={:?} formats={}", info.title, info.formats.len());

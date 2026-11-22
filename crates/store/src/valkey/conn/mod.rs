@@ -53,6 +53,7 @@ impl StoreError {
     /// `redis::RedisError` construction so no other crate names the
     /// `redis` crate: callers report the condition, the store owns the
     /// client type.
+    #[must_use]
     pub fn client_msg(msg: &'static str) -> Self {
         Self::Redis(redis::RedisError::from((redis::ErrorKind::Client, msg)))
     }
@@ -226,6 +227,7 @@ impl Store {
 
     /// Refresh a sliding TTL (`EXPIRE`); returns `true` when the key exists.
     /// Used by the 7 d sliding proxy entries and the yt-dlp lock heartbeat.
+    #[allow(clippy::cast_possible_wrap)] // callers pass day-scale TTL consts; `as` cannot wrap.
     pub async fn touch(&self, key: &str, ttl_secs: u64) -> Result<bool, StoreError> {
         self.run("touch", Some(key), self.conn().expire(key, ttl_secs as i64))
             .await
@@ -296,12 +298,12 @@ impl Store {
     /// JSON strings), replacing one `GET` per room. Missing keys come back
     /// as `None`, in input order.
     pub async fn mget_many(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError> {
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
         const SCRIPT: &str = r#"local out = {}
         for i, k in ipairs(KEYS) do out[i] = redis.call("GET", k) end
         return out"#;
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
         let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
         self.eval(SCRIPT, &refs, &[]).await
     }
@@ -311,12 +313,12 @@ impl Store {
     /// replacing one `HGETALL` per account. Each entry is the flat
     /// field/value list, in input order; missing rows come back empty.
     pub async fn hgetall_many(&self, keys: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
         const SCRIPT: &str = r#"local out = {}
         for i, k in ipairs(KEYS) do out[i] = redis.call("HGETALL", k) end
         return out"#;
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
         let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
         self.eval(SCRIPT, &refs, &[]).await
     }

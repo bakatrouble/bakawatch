@@ -216,12 +216,12 @@ mod live_tests {
         );
         assert!(!live_exists(&store, &keys::playlist_preview(&format!("pv-a-{stamp}"))).await);
         assert!(live_exists(&store, &keys::playlist_preview(&format!("pv-b-{stamp}"))).await);
-        assert!(
+        assert_eq!(
             store
                 .smembers(&keys::playlist_room_previews(&room_a))
                 .await
-                .expect("index a")
-                .is_empty()
+                .expect("index a"),
+            [] as [std::string::String; 0]
         );
         assert_eq!(
             store

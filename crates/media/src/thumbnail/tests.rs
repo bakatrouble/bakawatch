@@ -23,7 +23,7 @@ fn scratch_dir(name: &str) -> PathBuf {
 }
 
 /// False (with a loud skip, not a silent pass) when ffmpeg is unavailable.
-async fn require_ffmpeg() -> bool {
+fn require_ffmpeg() -> bool {
     if !ffmpeg_available() {
         eprintln!("SKIP thumbnail fixture test: ffmpeg not on PATH");
         return false;
@@ -69,6 +69,7 @@ async fn serve_files(files: Vec<(String, Vec<u8>)>) -> String {
 }
 
 /// Average R/G/B of an image via ffmpeg rawvideo decode.
+#[allow(clippy::cast_precision_loss)] // channel sums from a seconds-long fixture fit f64 exactly.
 async fn average_rgb(image: &Path) -> (f64, f64, f64) {
     let out = tokio::process::Command::new("ffmpeg")
         .args([
@@ -289,7 +290,7 @@ async fn ssrf_gate_rejects_loopback_before_anything_runs() {
 /// reports the skip instead of passing silently.
 #[tokio::test]
 async fn falls_back_to_the_frame_without_cover_art() {
-    if !require_ffmpeg().await {
+    if !require_ffmpeg() {
         return;
     }
     let dir = scratch_dir("frame");
@@ -315,7 +316,7 @@ async fn falls_back_to_the_frame_without_cover_art() {
 /// thumbnail proves the cover won.
 #[tokio::test]
 async fn prefers_embedded_cover_art_over_the_frame() {
-    if !require_ffmpeg().await {
+    if !require_ffmpeg() {
         return;
     }
     let dir = scratch_dir("cover");
@@ -348,7 +349,7 @@ async fn prefers_embedded_cover_art_over_the_frame() {
 /// frame grab rather than leaving no thumbnail.
 #[tokio::test]
 async fn broken_cover_art_falls_back_to_the_frame() {
-    if !require_ffmpeg().await {
+    if !require_ffmpeg() {
         return;
     }
     let dir = scratch_dir("brokencover");

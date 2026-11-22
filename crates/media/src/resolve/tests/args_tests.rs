@@ -78,7 +78,10 @@ async fn extracted_path_fills_text_tracks_with_default() {
         .find(|t| t.language.as_deref() == Some("en"))
         .expect("en track");
     assert!(en.is_default);
-    assert!(resolved.text_tracks.iter().filter(|t| t.is_default).count() == 1);
+    assert_eq!(
+        resolved.text_tracks.iter().filter(|t| t.is_default).count(),
+        1
+    );
     assert!(resolved.text_tracks.iter().all(|t| t.needs_mint));
 }
 

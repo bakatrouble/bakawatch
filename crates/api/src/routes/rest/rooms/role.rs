@@ -118,9 +118,8 @@ where
     // Same identity source as `DELETE /api/rooms/{id}`: the session
     // account, or the anonymous pair in the body. No identity at all is
     // `forbidden`, like the delete path.
-    let account = match caller::session_account(&state.accounts, &session).await {
-        Ok(account) => account,
-        Err(_) => return RoleError::Internal.response(),
+    let Ok(account) = caller::session_account(&state.accounts, &session).await else {
+        return RoleError::Internal.response();
     };
     let actor: Caller = match account {
         Some(row) => caller::account_caller(&row),
@@ -143,13 +142,12 @@ where
         user_secret,
     } = &actor
     {
-        let verified = match state
+        let Ok(verified) = state
             .rooms
             .identity_matches(&saved.room_id, user_id, user_secret)
             .await
-        {
-            Ok(verified) => verified,
-            Err(_) => return RoleError::Internal.response(),
+        else {
+            return RoleError::Internal.response();
         };
         if !verified {
             return RoleError::Unauthorized.response();
@@ -157,9 +155,8 @@ where
     }
     // Owner only, like the old WS gate: the secret check for anonymous
     // owners reuses the delete seam.
-    let owner = match check_owner(&state.rooms, &saved, &actor).await {
-        Ok(owner) => owner,
-        Err(_) => return RoleError::Internal.response(),
+    let Ok(owner) = check_owner(&state.rooms, &saved, &actor).await else {
+        return RoleError::Internal.response();
     };
     if !owner {
         return RoleError::Unauthorized.response();
@@ -187,8 +184,7 @@ where
     let youtube_default = state
         .ws
         .as_ref()
-        .map(|ws| ws.serve_config().youtube_iframe_default)
-        .unwrap_or(false);
+        .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
     (
         StatusCode::OK,
         Json(snapshot_payload(&next, youtube_default)),

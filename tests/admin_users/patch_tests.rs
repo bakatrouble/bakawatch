@@ -24,7 +24,7 @@ async fn self_demote_and_self_disable_are_400() {
     let row = backend.load_account(&admin_uid).await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
     assert!(!row.disabled);
-    assert!(backend.audit_entries().is_empty());
+    assert_eq!(backend.audit_entries(), [] as [std::string::String; 0]);
 }
 
 #[tokio::test]
@@ -49,11 +49,11 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         let id: tower_sessions::session::Id = dead.parse().unwrap();
         assert!(sessions.load(&id).await.unwrap().is_none());
     }
-    assert!(
+    assert_eq!(
         PasswordStore::live_session_ids(&backend.accounts, &uid)
             .await
-            .unwrap()
-            .is_empty()
+            .unwrap(),
+        [] as [std::string::String; 0]
     );
     drop((cookie, cookie2));
     // A later login is refused with 403 (A01 behavior, verified here).
@@ -136,7 +136,7 @@ async fn no_op_patch_writes_no_audit() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["siteRole"], serde_json::json!("user"));
-    assert!(backend.audit_entries().is_empty());
+    assert_eq!(backend.audit_entries(), [] as [std::string::String; 0]);
 }
 
 /// Live-Valkey full cycle (list + patch + audit). Ignored by default.

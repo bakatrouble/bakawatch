@@ -182,6 +182,7 @@ async fn connect_db(database_url: &str) -> Result<DatabaseConnection, SqlStoreEr
 
 /// SQLite path: create the file and parent dirs when missing, then
 /// migrate.
+#[allow(clippy::unnecessary_debug_formatting)] // std::path::Path has no Display; Debug is required here.
 async fn connect_sqlite(url: &str) -> Result<DatabaseConnection, SqlStoreError> {
     if let Some(path) = sqlite_file_path(url)
         && let Some(parent) = path.parent()

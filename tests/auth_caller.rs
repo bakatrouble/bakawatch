@@ -124,7 +124,10 @@ fn login_methods_cover_local_and_oidc() {
         password_hash: String::new(),
         ..local_only.clone()
     };
-    assert!(login_methods(&oidc_only, &[]).is_empty());
+    assert_eq!(
+        login_methods(&oidc_only, &[]),
+        [] as [std::string::String; 0]
+    );
     assert_eq!(login_methods(&oidc_only, &["oidc".to_owned()]), ["oidc"]);
     local_only.password_hash = "argon2id-hash".to_owned();
     assert_eq!(

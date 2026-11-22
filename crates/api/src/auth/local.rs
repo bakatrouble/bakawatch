@@ -90,7 +90,7 @@ mod tests {
         // (input, expected)
         let cases: &[(String, Result<(), UsernameError>)] = &[
             ("ab".to_owned(), Err(UsernameError::TooShort)),
-            ("".to_owned(), Err(UsernameError::TooShort)),
+            (String::new(), Err(UsernameError::TooShort)),
             ("abc".to_owned(), Ok(())),
             ("alice_99.-x".to_owned(), Ok(())),
             ("ABC-_.9".to_owned(), Ok(())),

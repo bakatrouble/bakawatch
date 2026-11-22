@@ -31,6 +31,7 @@ impl DnsLookup for FakeDns {
 #[derive(Clone)]
 struct FakeExtractor;
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl Extractor for FakeExtractor {
     async fn extract(
         &self,
@@ -44,6 +45,7 @@ impl Extractor for FakeExtractor {
 #[derive(Clone)]
 struct FakeProbe;
 
+#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
 impl ProbeTransport for FakeProbe {
     async fn fetch(&self, _method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
         None
@@ -59,7 +61,7 @@ fn deps() -> MediaCheckDeps<FakeExtractor, FakeProbe, FakeDns> {
     }
 }
 
-fn post_check(ip: &str, body: serde_json::Value) -> Request<Body> {
+fn post_check(ip: &str, body: &serde_json::Value) -> Request<Body> {
     let mut req = Request::builder()
         .method("POST")
         .uri("/api/media/check")
@@ -98,7 +100,7 @@ async fn youtube_check_goes_through_ytdlp() {
     let response = router(deps())
         .oneshot(post_check(
             "192.0.2.1",
-            serde_json::json!({"url": "https://www.youtube.com/watch?v=abc123"}),
+            &serde_json::json!({"url": "https://www.youtube.com/watch?v=abc123"}),
         ))
         .await
         .unwrap();
@@ -115,7 +117,7 @@ async fn bare_host_is_normalized() {
     let response = router(deps())
         .oneshot(post_check(
             "192.0.2.2",
-            serde_json::json!({"url": "youtube.com/watch?v=abc123"}),
+            &serde_json::json!({"url": "youtube.com/watch?v=abc123"}),
         ))
         .await
         .unwrap();
@@ -129,7 +131,7 @@ async fn private_host_is_playable_false_with_failure_reason() {
     let response = router(deps())
         .oneshot(post_check(
             "192.0.2.3",
-            serde_json::json!({"url": "http://192.168.1.10/video.mp4"}),
+            &serde_json::json!({"url": "http://192.168.1.10/video.mp4"}),
         ))
         .await
         .unwrap();
@@ -143,7 +145,7 @@ async fn private_host_is_playable_false_with_failure_reason() {
 #[tokio::test]
 async fn invalid_body_is_400() {
     let response = router(deps())
-        .oneshot(post_check("192.0.2.4", serde_json::json!({"url": 42})))
+        .oneshot(post_check("192.0.2.4", &serde_json::json!({"url": 42})))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -151,7 +153,7 @@ async fn invalid_body_is_400() {
     let response = router(deps())
         .oneshot(post_check(
             "192.0.2.4",
-            serde_json::json!({"url": "not a url at all ***"}),
+            &serde_json::json!({"url": "not a url at all ***"}),
         ))
         .await
         .unwrap();
@@ -165,7 +167,7 @@ async fn overlong_url_is_rejected_with_400() {
     let over = format!("https://example.com/{}", "x".repeat(2029));
     assert_eq!(over.len(), MEDIA_CHECK_URL_MAX_BYTES + 1);
     let response = router(deps())
-        .oneshot(post_check("192.0.2.5", serde_json::json!({"url": over})))
+        .oneshot(post_check("192.0.2.5", &serde_json::json!({"url": over})))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -175,7 +177,7 @@ async fn overlong_url_is_rejected_with_400() {
     let response = router(deps())
         .oneshot(post_check(
             "192.0.2.5",
-            serde_json::json!({"url": at_bound}),
+            &serde_json::json!({"url": at_bound}),
         ))
         .await
         .unwrap();
@@ -190,7 +192,7 @@ async fn rate_limit_returns_429_after_burst_from_one_ip() {
             .clone()
             .oneshot(post_check(
                 "192.0.2.9",
-                serde_json::json!({"url": "https://www.youtube.com/watch?v=abc123"}),
+                &serde_json::json!({"url": "https://www.youtube.com/watch?v=abc123"}),
             ))
             .await
             .unwrap();
@@ -199,7 +201,7 @@ async fn rate_limit_returns_429_after_burst_from_one_ip() {
     let response = app
         .oneshot(post_check(
             "192.0.2.9",
-            serde_json::json!({"url": "https://www.youtube.com/watch?v=abc123"}),
+            &serde_json::json!({"url": "https://www.youtube.com/watch?v=abc123"}),
         ))
         .await
         .unwrap();

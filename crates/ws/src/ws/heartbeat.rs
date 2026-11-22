@@ -37,17 +37,19 @@ impl Default for HeartbeatConfig {
 }
 
 /// Current wall-clock time in milliseconds since the Unix epoch.
+#[must_use]
+#[allow(clippy::cast_possible_truncation)] // epoch millis fit u64 for millennia; the min is belt-and-braces.
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis().min(u128::from(u64::MAX)) as u64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_millis().min(u128::from(u64::MAX)) as u64)
 }
 
 /// Build the `session:clock` S2C envelope (PLAN §2.3) as a JSON text frame.
 ///
 /// Follows the shared envelope shape `{type, payload}`; `requestId` is absent
 /// because the clock is server-initiated.
+#[must_use]
 pub fn clock_message(server_now_ms: u64, rtt_ms: u64) -> String {
     ServerMessage::session_clock(server_now_ms, rtt_ms).into_text()
 }

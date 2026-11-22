@@ -104,15 +104,14 @@ where
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    let decision = match outcome {
-        Ok(media) => match apply_resolved(&mut state, &item_id, &media, &ctx) {
+    let decision = if let Ok(media) = outcome {
+        match apply_resolved(&mut state, &item_id, &media, &ctx) {
             Ok(()) => ReclaimDecision::Requeued,
             Err(_) => ReclaimDecision::MarkedError,
-        },
-        Err(_) => {
-            let _ = apply_resolve_error(&mut state, &item_id, RESOLVE_ABANDONED, &ctx);
-            ReclaimDecision::MarkedError
         }
+    } else {
+        let _ = apply_resolve_error(&mut state, &item_id, RESOLVE_ABANDONED, &ctx);
+        ReclaimDecision::MarkedError
     };
     if let Err(err) = store.save_room(&state).await {
         tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room save failed");
@@ -136,16 +135,22 @@ pub async fn handle_abandoned_resolve_live(
         allow: &allowlist(serve),
         now_ms: u64::try_from(now_ms()).unwrap_or(0),
     };
-    super::playlist_mint::handle_abandoned_resolve_with_mint(
+    Box::pin(super::playlist_mint::handle_abandoned_resolve_with_mint(
         store,
         store,
         &SystemDns,
         serve,
         target,
         |url: String, name: Option<String>| async move {
-            run_resolver(serve, &allowlist(serve), &url, name.as_deref()).await
+            Box::pin(run_resolver(
+                serve,
+                &allowlist(serve),
+                &url,
+                name.as_deref(),
+            ))
+            .await
         },
-    )
+    ))
     .await
 }
 
@@ -167,6 +172,7 @@ mod tests {
         rooms: Mutex<HashMap<String, RoomState>>,
     }
 
+    #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
     impl ReclaimRoomStore for FakeRooms {
         type Error = String;
 

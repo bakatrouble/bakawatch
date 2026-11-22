@@ -137,7 +137,7 @@ pub(crate) async fn handle_join(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    session: &Option<tower_sessions::Session>,
+    session: Option<&tower_sessions::Session>,
     msg: &RoomJoinMessage,
 ) -> bool {
     let account = state.account_caller(session).await;
@@ -210,8 +210,7 @@ pub(crate) async fn handle_join(
             serde_json::from_value::<SessionCapabilitiesMessage>(event.clone()).ok()
         })
         .find(|capabilities| capabilities.msg_type == "session:capabilities")
-        .map(|capabilities| capabilities.payload.role)
-        .unwrap_or(Role::Guest);
+        .map_or(Role::Guest, |capabilities| capabilities.payload.role);
     sock.user_id = account
         .as_ref()
         .map(|caller| caller.user_id().to_owned())

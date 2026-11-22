@@ -146,8 +146,9 @@ where
         state
             .participants
             .get(actor.user_id())
-            .map(|participant| participant.role)
-            .unwrap_or(state.room_security.default_join_role)
+            .map_or(state.room_security.default_join_role, |participant| {
+                participant.role
+            })
     };
     if !can_mutate(SessionKind::Room, role) {
         return Err(denied(
@@ -179,6 +180,7 @@ mod tests {
         identities: HashMap<(String, String), String>,
     }
 
+    #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
     impl PlaylistAuthStore for Fake {
         type Error = String;
 
@@ -205,6 +207,7 @@ mod tests {
     #[derive(Clone, Copy)]
     struct Accounts;
 
+    #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
     impl bakasync_store::AccountRepo for Accounts {
         type Error = String;
 
@@ -296,7 +299,7 @@ mod tests {
             .map(|access| access.role)
     }
 
-    fn denied(result: Result<Role, AuthDeny>) -> bool {
+    fn denied(result: &Result<Role, AuthDeny>) -> bool {
         matches!(result, Err(AuthDeny::Unauthorized(_)))
     }
 
@@ -320,12 +323,12 @@ mod tests {
         let state = rooms.load_state("room-1").await.unwrap().unwrap();
         // Stored guest participant: role denies.
         assert!(denied(
-            decide(&rooms, &accounts, &state, Some("guest-1"), Some("s-guest")).await
+            &decide(&rooms, &accounts, &state, Some("guest-1"), Some("s-guest")).await
         ));
         // Verified identity but no participant row: default join role
         // (guest) denies.
         assert!(denied(
-            decide(
+            &decide(
                 &rooms,
                 &accounts,
                 &state,
@@ -341,14 +344,14 @@ mod tests {
         let (rooms, accounts) = fake();
         let state = rooms.load_state("room-1").await.unwrap().unwrap();
         assert!(denied(
-            decide(&rooms, &accounts, &state, Some("mod-1"), Some("wrong")).await
+            &decide(&rooms, &accounts, &state, Some("mod-1"), Some("wrong")).await
         ));
-        assert!(denied(decide(&rooms, &accounts, &state, None, None).await));
+        assert!(denied(&decide(&rooms, &accounts, &state, None, None).await));
         assert!(denied(
-            decide(&rooms, &accounts, &state, Some("mod-1"), Some("")).await
+            &decide(&rooms, &accounts, &state, Some("mod-1"), Some("")).await
         ));
         assert!(denied(
-            decide(&rooms, &accounts, &state, Some("  "), Some("s-mod")).await
+            &decide(&rooms, &accounts, &state, Some("  "), Some("s-mod")).await
         ));
     }
 

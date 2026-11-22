@@ -22,6 +22,7 @@ use support::kevy_store::KevyStore;
 #[derive(Clone, Default)]
 struct ReleaseFails(KevyStore);
 
+#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
 impl LockBackend for ReleaseFails {
     type Error = String;
 

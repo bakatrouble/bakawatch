@@ -130,6 +130,7 @@ impl ThrottleStore for Store {
         self.incr_with_ttl(key, ttl_secs).await
     }
 
+    #[allow(clippy::cast_sign_loss)] // counters clamped non-negative; TTLs map negatives to None.
     async fn check_both(
         &self,
         ip_key: &str,
@@ -150,6 +151,7 @@ return {tonumber(a) or 0, tonumber(b) or 0, redis.call("TTL", KEYS[1]), redis.ca
         })
     }
 
+    #[allow(clippy::cast_sign_loss)] // INCR counts clamped non-negative; never negative.
     async fn record_both(
         &self,
         ip_key: &str,

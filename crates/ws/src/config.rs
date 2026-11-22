@@ -38,6 +38,7 @@ impl WsConfig {
     /// Test default: anonymous creation allowed, Valkey URL present (so
     /// validation would pass), matching the old monolith test literal.
     /// Production always overrides this via `ws_config_from_serve`.
+    #[must_use]
     pub fn test_config() -> Self {
         Self {
             allow_anonymous: true,
@@ -51,7 +52,7 @@ impl WsConfig {
                 ytdlp_bin: std::path::PathBuf::from("yt-dlp"),
                 ffmpeg_bin: std::path::PathBuf::from("ffmpeg"),
                 max_concurrent: 2,
-                timeout: std::time::Duration::from_millis(30_000),
+                timeout: std::time::Duration::from_secs(30),
                 timeout_ms: 30_000,
                 proxy_url: None,
                 no_proxy: Vec::new(),

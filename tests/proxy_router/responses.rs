@@ -68,12 +68,13 @@ async fn head_returns_headers_without_body() {
     });
     let (status, headers, body) = fetch(f.state.clone(), &token, true, None).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(body.is_empty());
+    assert_eq!(body, [] as [u8; 0]);
     assert_eq!(headers["content-length"], "999");
     assert!(f.transport.seen()[0].head);
 }
 
 #[tokio::test]
+#[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
 async fn successful_hit_slides_both_ttls() {
     let f = fixture();
     let token = mint(&f.state, MintMeta::default()).await;

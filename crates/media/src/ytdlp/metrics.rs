@@ -68,6 +68,7 @@ pub struct MetricsHook {
 
 impl MetricsHook {
     /// Create a hook writing into fresh (zeroed) counters.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             counters: Arc::new(HookCounters::default()),
@@ -75,6 +76,7 @@ impl MetricsHook {
     }
 
     /// Read the counters without going through the wrapper.
+    #[must_use]
     pub fn metrics(&self) -> YtDlpMetrics {
         self.counters.snapshot()
     }

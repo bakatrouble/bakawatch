@@ -73,6 +73,7 @@ enum FetchError {
     Store(String),
 }
 
+#[allow(clippy::cast_possible_truncation)] // caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize.
 async fn fetch_bytes<S: LocalStore>(
     state: &LocalRangeState<S>,
     meta: &LocalMediaMeta,
@@ -122,9 +123,7 @@ async fn read_block_from_provider<S: LocalStore>(
     let result = tokio::time::timeout(state.provider_timeout, rx).await;
     state.pending.cancel(&request_id);
     match result {
-        Err(_) => Err(FetchError::Timeout),
-        Ok(Err(_)) => Err(FetchError::Timeout),
-        Ok(Ok(Err(ChunkError::Timeout))) => Err(FetchError::Timeout),
+        Err(_) | Ok(Err(_) | Ok(Err(ChunkError::Timeout))) => Err(FetchError::Timeout),
         Ok(Ok(Err(ChunkError::Provider(message)))) => Err(FetchError::Provider(message)),
         Ok(Ok(Ok(bytes))) => {
             if bytes.is_empty() {
@@ -154,6 +153,7 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
 
 /// Serve one range request (`client_ip` `None` fails closed with 500).
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_lines)] // range parse/authorize/fetch/respond pipeline shares the resolved meta.
 pub async fn serve_local_range<S: LocalStore>(
     state: &LocalRangeState<S>,
     media_id: &str,
@@ -277,9 +277,10 @@ pub async fn serve_local_range<S: LocalStore>(
     // a `StatusCode`, the header names are literals, and the values come
     // from numeric sizes or provider meta. A corrupt provider content-type
     // would panic under `expect`, so it answers 500 here instead.
-    let body = match head_only {
-        true => builder.body(Body::empty()),
-        false => builder.body(Body::from(bytes)),
+    let body = if head_only {
+        builder.body(Body::empty())
+    } else {
+        builder.body(Body::from(bytes))
     };
     match body {
         Ok(response) => response,

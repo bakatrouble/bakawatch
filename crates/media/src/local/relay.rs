@@ -49,6 +49,7 @@ pub struct PendingChunks {
 
 impl PendingChunks {
     /// Park a request: returns its fresh `requestId` and the completion end.
+    #[must_use]
     pub fn begin(&self) -> (String, oneshot::Receiver<ChunkResult>) {
         let mut bytes = [0u8; 16];
         rand::rng().fill(&mut bytes[..]);
@@ -60,18 +61,19 @@ impl PendingChunks {
         let (tx, rx) = oneshot::channel();
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(id.clone(), tx);
         (id, rx)
     }
 
     /// Deliver a provider answer. Returns `false` when the request already
     /// timed out or is unknown (late/duplicate chunks are dropped).
+    #[allow(clippy::must_use_candidate)] // late-chunk delivery is best-effort; callers intentionally ignore `false`.
     pub fn complete(&self, request_id: &str, result: ChunkResult) -> bool {
         let sender = self
             .inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(request_id);
         sender.is_some_and(|tx| tx.send(result).is_ok())
     }
@@ -80,14 +82,17 @@ impl PendingChunks {
     pub fn cancel(&self, request_id: &str) {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(request_id);
     }
 
     /// In-flight request count. Tests use this to prove no request leaks.
     #[must_use]
     pub fn pending_count(&self) -> usize {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 }
 
@@ -109,10 +114,10 @@ impl ProviderTable {
     pub fn mark_ready(&self, room_id: &str, media_id: &str, owner_user_id: &str, socket: SocketId) {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .entry((room_id.to_owned(), media_id.to_owned()))
             .and_modify(|entry| {
-                entry.owner_user_id = owner_user_id.to_owned();
+                owner_user_id.clone_into(&mut entry.owner_user_id);
                 entry.sockets.insert(socket);
             })
             .or_insert_with(|| ProviderEntry {
@@ -122,8 +127,12 @@ impl ProviderTable {
     }
 
     /// Remove `socket` from one media. Returns `true` when presence hit zero.
+    #[must_use]
     pub fn mark_unready(&self, room_id: &str, media_id: &str, socket: SocketId) -> bool {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let key = (room_id.to_owned(), media_id.to_owned());
         let zero = inner.get_mut(&key).is_some_and(|entry| {
             entry.sockets.remove(&socket);
@@ -137,8 +146,12 @@ impl ProviderTable {
 
     /// Remove `socket` from every media. Returns the `(room, media, owner)`
     /// triples that hit zero presence and need viewer invalidation.
+    #[must_use]
     pub fn socket_gone(&self, socket: SocketId) -> Vec<(String, String, String)> {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut zeroed = Vec::new();
         inner.retain(|(room, media), entry| {
             entry.sockets.remove(&socket);
@@ -157,7 +170,7 @@ impl ProviderTable {
     pub fn is_online(&self, room_id: &str, media_id: &str) -> bool {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains_key(&(room_id.to_owned(), media_id.to_owned()))
     }
 
@@ -166,7 +179,7 @@ impl ProviderTable {
     pub fn owner_of(&self, room_id: &str, media_id: &str) -> Option<String> {
         self.inner
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&(room_id.to_owned(), media_id.to_owned()))
             .map(|entry| entry.owner_user_id.clone())
     }

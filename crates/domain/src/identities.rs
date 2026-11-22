@@ -146,6 +146,7 @@ pub fn derive_username(preferred_username: Option<&str>, sub: &str) -> String {
 /// Suffix a taken username: `alice` → `alice-2`, capped at 32 chars by
 /// truncating the base first.
 #[doc(hidden)]
+#[must_use]
 pub fn suffixed(base: &str, n: u32) -> String {
     let suffix = format!("-{n}");
     let keep = USERNAME_MAX_LEN.saturating_sub(suffix.len());
@@ -239,7 +240,7 @@ where
                     .ok_or(FindOrCreateError::RowMissing)?;
                 return Ok(FindOrCreateOutcome::Created { account });
             }
-            ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => continue,
+            ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => {}
             ClaimOidcOutcome::IdentityTaken => {
                 let uid = store
                     .lookup_identity(OIDC_PROVIDER, sub)

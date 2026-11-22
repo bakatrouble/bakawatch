@@ -116,6 +116,7 @@ impl OidcStore for Backend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AdminBackend for Backend {
     async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
         let uids: Vec<String> = self.uids.lock().unwrap().clone();
@@ -208,6 +209,7 @@ impl AccountRepo for Backend {
     }
 }
 
+#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl AuditLog for Backend {
     type Error = String;
 

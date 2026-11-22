@@ -152,7 +152,7 @@ async fn rows_carry_current_item_and_viewer_count() {
             source_url: "https://cdn.example/second.mp4".to_owned(),
             playable_url: "https://cdn.example/second.mp4".to_owned(),
             ingest_status: "resolving".to_owned(),
-            extra: Default::default(),
+            extra: std::collections::HashMap::default(),
         },
     ];
     state.current_index = 1;

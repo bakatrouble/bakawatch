@@ -62,10 +62,13 @@ where
         Ok(None) => return unauthenticated_response(),
         Ok(Some(row)) => row,
     };
-    let body = body.map(|b| b.0).unwrap_or(DeleteAccountRequest {
-        current_password: None,
-        typed_username: None,
-    });
+    let body = body.map_or(
+        DeleteAccountRequest {
+            current_password: None,
+            typed_username: None,
+        },
+        |b| b.0,
+    );
     // Owned rooms block deletion; list them so the dialog can name them.
     let owned: Vec<String> = match state.backend.list_owned_rooms(&account.uid).await {
         Err(_) => return internal_error_response(),
@@ -85,7 +88,7 @@ where
             error: "owned_rooms".to_owned(),
             rooms: Some(sorted),
         };
-        return problem_response_typed(StatusCode::BAD_REQUEST, &body, HeaderMap::new());
+        return problem_response_typed(StatusCode::BAD_REQUEST, &body, &HeaderMap::new());
     }
     if !account.password_hash.is_empty() {
         let Some(current) = body.current_password.as_deref() else {

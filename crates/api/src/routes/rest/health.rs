@@ -61,8 +61,9 @@ impl HealthState {
     /// of `store` and `ytdlp` may be `None` while later tickets wire them in:
     /// a missing store reads as Valkey down, a missing handle as zeroed
     /// metrics and a `null` statistics snapshot.
-    pub fn live(store: Option<Store>, ws: WsState, ytdlp: Option<YtDlp>) -> Self {
-        let ping_store = store.clone();
+    #[must_use]
+    pub fn live(store: Option<&Store>, ws: &WsState, ytdlp: Option<&YtDlp>) -> Self {
+        let ping_store = store.cloned();
         let ping_valkey = Arc::new(move || {
             let store = ping_store.clone();
             Box::pin(async move {
@@ -72,16 +73,15 @@ impl HealthState {
                 }
             }) as PingFuture
         });
-        let drain_ws = ws.clone();
+        let drain_ws = WsState::clone(ws);
         let is_draining = Arc::new(move || drain_ws.is_draining());
-        let metrics_ytdlp = ytdlp.clone();
+        let metrics_ytdlp = ytdlp.cloned();
         let ytdlp_metrics = Arc::new(move || {
             metrics_ytdlp
                 .clone()
-                .map(|handle| handle.metrics())
-                .unwrap_or_default()
+                .map_or_default(|handle| handle.metrics())
         });
-        let stats_ytdlp = ytdlp.clone();
+        let stats_ytdlp = ytdlp.cloned();
         let ytdlp_statistics = Arc::new(move || {
             let handle = stats_ytdlp.clone();
             Box::pin(async move {
@@ -109,6 +109,7 @@ impl HealthState {
     /// handle the limited routes count into, so `/api/health` reports live
     /// `rateLimit.limits`. Additive: [`HealthState::live`] defaults to an
     /// all-zero snapshot when this is not called.
+    #[must_use]
     pub fn with_rate_metrics(self, metrics: RateLimitMetrics) -> Self {
         Self {
             rate_limit: Arc::new(move || metrics.snapshot()),
@@ -118,6 +119,7 @@ impl HealthState {
 
     /// Test state: canned Valkey/drain results, caller-supplied metrics and
     /// statistics JSON.
+    #[must_use]
     pub fn fake(valkey_up: bool, draining: bool, metrics: YtDlpMetrics, statistics: Value) -> Self {
         let ping_valkey = Arc::new(move || Box::pin(async move { valkey_up }) as PingFuture);
         let is_draining = Arc::new(move || draining);

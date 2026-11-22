@@ -198,7 +198,7 @@ fn restamp_abr_playable(state: &mut RoomState, parent_id: &str) {
         .iter_mut()
         .filter(|item| item.source_kind == "local_file" && item.local_media_id() == Some(parent_id))
     {
-        item.playable_url = hls.clone();
+        hls.clone_into(&mut item.playable_url);
     }
 }
 
@@ -208,6 +208,7 @@ fn restamp_abr_playable(state: &mut RoomState, parent_id: &str) {
 /// parent playlist item to the HLS master path, bump the room's structural
 /// revision, fan out `room:snapshot`, and reply with `local-media:ready`
 /// for the parent.
+#[allow(clippy::too_many_lines)] // ABR validation pipeline; checks share the resolved meta and owner.
 pub(crate) async fn handle_abr_publish(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -219,13 +220,12 @@ pub(crate) async fn handle_abr_publish(
     }
     // The message already parsed once at the transport; a shape or bound
     // violation nacks `invalid_payload` there and below, like before.
-    let publish = match parse_abr_publish(AbrPublishFields {
+    let Ok(publish) = parse_abr_publish(AbrPublishFields {
         parent_local_media_id: &msg.parent_local_media_id,
         duration_sec: msg.duration_sec,
         variants: &msg.variants,
-    }) {
-        Ok(publish) => publish,
-        Err(_) => return send_values(out_tx, &[error_event("invalid_payload", None)]).await,
+    }) else {
+        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
     let room = msg
         .envelope

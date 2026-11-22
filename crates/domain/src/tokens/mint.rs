@@ -40,7 +40,7 @@ where
             Some(next) => {
                 store
                     .token_put(&existing_token, &next, MEDIA_PROXY_TTL_SECS)
-                    .await?
+                    .await?;
             }
             None => {
                 store

@@ -195,9 +195,8 @@ impl RoomRegistry for Store {
     ) -> Result<Option<RoomState>, Self::Error> {
         // Normalize exactly like the room-creation path: the stored record,
         // the state key, and the index all use the normalized slug.
-        let slug = match normalize_custom_slug(reg.slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(None),
+        let Ok(slug) = normalize_custom_slug(reg.slug) else {
+            return Ok(None);
         };
         let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
         fresh.permanent = reg.permanent;
@@ -243,18 +242,15 @@ impl RoomRegistry for Store {
         // Normalize exactly like the room-creation path; the handler already
         // validated, so an invalid new slug reads back as taken (taken and
         // invalid both refuse the move) and an invalid old slug misses.
-        let old_slug = match normalize_custom_slug(old_slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(RenameOutcome::NotFound),
+        let Ok(old_slug) = normalize_custom_slug(old_slug) else {
+            return Ok(RenameOutcome::NotFound);
         };
-        let new_slug = match normalize_custom_slug(new_slug) {
-            Ok(slug) => slug,
-            Err(_) => return Ok(RenameOutcome::Taken),
+        let Ok(new_slug) = normalize_custom_slug(new_slug) else {
+            return Ok(RenameOutcome::Taken);
         };
         // Same-slug sets are a no-op (the settings form is pre-filled).
-        let old_state = match read_room_state(self, &old_slug).await? {
-            Some(state) => state,
-            None => return Ok(RenameOutcome::NotFound),
+        let Some(old_state) = read_room_state(self, &old_slug).await? else {
+            return Ok(RenameOutcome::NotFound);
         };
         if old_slug == new_slug {
             return Ok(RenameOutcome::Renamed(old_state.into()));
@@ -262,7 +258,7 @@ impl RoomRegistry for Store {
         // The moved record keeps its owner and history, gains the new id
         // and permanence, and bumps the revision so caches pick it up.
         let mut fresh = old_state;
-        fresh.room_id = new_slug.to_owned();
+        fresh.room_id = new_slug.clone();
         fresh.permanent = true;
         fresh.updated_at = now_ms;
         fresh.revision = fresh.revision.saturating_add(1);

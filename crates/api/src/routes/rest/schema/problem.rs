@@ -48,7 +48,7 @@ pub type OwnedRoomsProblem = ProblemBody;
 
 #[cfg(test)]
 mod tests {
-    use axum::http::StatusCode;
+    use axum::http::{HeaderMap, StatusCode};
     use serde_json::{Value, json};
 
     use super::*;
@@ -98,7 +98,7 @@ mod tests {
             "owned_rooms",
             Some("delete or transfer owned rooms first"),
             &[("rooms", json!(["b", "a"]))],
-            Default::default(),
+            &HeaderMap::new(),
         ))
         .await;
         let typed = serde_json::to_value(OwnedRoomsProblem {

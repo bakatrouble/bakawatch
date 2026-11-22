@@ -19,6 +19,7 @@ pub fn otlp_signal_url(base: &str, path: &str) -> String {
 }
 
 /// Settings for `serve` (and the top-level flags when no subcommand is given).
+#[allow(clippy::struct_excessive_bools)] // clap CLI surface: one flag per field by design; grouping would churn every call site.
 #[derive(Debug, Clone, Args)]
 pub struct ServeConfig {
     #[arg(long, env = "PORT", default_value = "3000")]

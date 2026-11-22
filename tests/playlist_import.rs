@@ -24,9 +24,9 @@ use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 use bakasync_ws::realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_ws::realtime::playlist_cmd::PlaylistCtx;
 use bakasync_ws::realtime::playlist_import::{
-    DUPLICATE_REASON, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
-    authorize_import, import_entries, import_result_event, invalid_payload_event,
-    parse_import_payload_value, preview_not_found_event,
+    AddedItem, DUPLICATE_REASON, EntryIssue, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE,
+    UNKNOWN_ENTRY_REASON, authorize_import, import_entries, import_result_event,
+    invalid_payload_event, parse_import_payload_value, preview_not_found_event,
 };
 use bakasync_ws::realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, PreviewStore, load_preview, save_preview,
@@ -138,8 +138,8 @@ fn full_import_adds_everything_resolving_with_preview_id() {
         &dns,
         &allow(),
     );
-    assert!(outcome.skipped.is_empty());
-    assert!(outcome.failed.is_empty());
+    assert_eq!(outcome.skipped, [] as [EntryIssue; 0]);
+    assert_eq!(outcome.failed, [] as [EntryIssue; 0]);
     assert_eq!(outcome.added.len(), 3);
     assert_eq!(s.playlist.len(), 3);
     for item in &s.playlist {
@@ -217,7 +217,7 @@ fn one_failing_entry_does_not_stop_the_others() {
     );
     assert_eq!(outcome.added.len(), 2);
     assert_eq!(s.playlist.len(), 2);
-    assert!(outcome.skipped.is_empty());
+    assert_eq!(outcome.skipped, [] as [EntryIssue; 0]);
     assert_eq!(outcome.failed.len(), 2);
     assert_eq!(outcome.failed[0].entry_id, "entry-1");
     assert_eq!(outcome.failed[0].reason, "Private video");
@@ -249,7 +249,7 @@ fn duplicate_against_live_playlist_is_skipped() {
     // id) is a duplicate of the live playlist now.
     let rec2 = record(vec![entry("entry-0", 0, "https://videos.test/v1")]);
     let outcome = import_entries(&mut s, &rec2, &["entry-0".to_owned()], &c, &dns, &allow());
-    assert!(outcome.added.is_empty());
+    assert_eq!(outcome.added, [] as [AddedItem; 0]);
     assert_eq!(outcome.skipped.len(), 1);
     assert_eq!(outcome.skipped[0].reason, DUPLICATE_REASON);
     assert_eq!(s.playlist.len(), 1);
@@ -301,7 +301,7 @@ fn playlist_limit_mid_import_skips_the_rest() {
     assert_eq!(outcome.skipped.len(), 1);
     assert_eq!(outcome.skipped[0].entry_id, "entry-2");
     assert_eq!(outcome.skipped[0].reason, "playlist_limit");
-    assert!(outcome.failed.is_empty());
+    assert_eq!(outcome.failed, [] as [EntryIssue; 0]);
     assert_eq!(s.playlist.len(), 2);
 }
 
@@ -323,7 +323,7 @@ fn unknown_entry_id_is_skipped() {
     assert_eq!(outcome.skipped.len(), 1);
     assert_eq!(outcome.skipped[0].entry_id, "entry-9");
     assert_eq!(outcome.skipped[0].reason, UNKNOWN_ENTRY_REASON);
-    assert!(outcome.failed.is_empty());
+    assert_eq!(outcome.failed, [] as [EntryIssue; 0]);
 }
 
 #[test]
@@ -378,7 +378,7 @@ fn import_payload_parsing_rejects_bad_shapes() {
         &serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": []}),
     )
     .expect("empty list parses");
-    assert!(entry_ids.is_empty());
+    assert_eq!(entry_ids, [] as [String; 0]);
     for bad in [
         serde_json::json!({"type": "playlist:import"}),
         serde_json::json!({"type": "playlist:import", "previewId": "", "entryIds": []}),

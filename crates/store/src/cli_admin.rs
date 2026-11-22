@@ -28,8 +28,7 @@ pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 pub fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Append one JSON entry to `audit:admin` and keep only the newest

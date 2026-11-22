@@ -82,6 +82,7 @@ where
     S: TokenStore,
     D: DnsLookup + Clone + Send + Sync,
 {
+    #[allow(clippy::cast_possible_truncation)] // epoch millis fit u64 for millennia; `as` cannot wrap.
     async fn rewrite_playlist(
         &self,
         body: Vec<u8>,
@@ -100,7 +101,7 @@ where
         if let Some(hit) = self
             .cache
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&key, now)
         {
             return HlsRewriteOutcome::Rewritten {
@@ -124,8 +125,7 @@ where
         };
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
+            .map_or(0, |d| d.as_millis() as u64);
         let mut map = HashMap::new();
         let mut blocked = HashSet::new();
         for url in urls {
@@ -155,13 +155,16 @@ where
         }
         let rewritten = rewrite_body(text, &base, &map, &blocked);
         tracing::debug!(minted = map.len(), blocked = blocked.len(), "hls rewrite");
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).put(
-            key,
-            rewritten.clone().into_bytes(),
-            REWRITTEN_CONTENT_TYPE.to_owned(),
-            now,
-            self.ttl,
-        );
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(
+                key,
+                rewritten.clone().into_bytes(),
+                REWRITTEN_CONTENT_TYPE.to_owned(),
+                now,
+                self.ttl,
+            );
         HlsRewriteOutcome::Rewritten {
             body: rewritten.into_bytes(),
             content_type: REWRITTEN_CONTENT_TYPE.to_owned(),

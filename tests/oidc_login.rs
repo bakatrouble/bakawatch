@@ -99,8 +99,7 @@ async fn token(AxumState(idp): AxumState<FakeIdp>) -> AxumJson<Value> {
     let inner = idp.inner.lock().unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .map_or(0, |d| d.as_secs());
     let mut claims = serde_json::Map::new();
     claims.insert("iss".to_owned(), json!(inner.issuer));
     claims.insert("aud".to_owned(), json!(CLIENT_ID));
@@ -176,7 +175,7 @@ async fn http_get(
     let status = response.status();
     let headers = response.headers().clone();
     let mut cookies = HashMap::new();
-    for value in headers.get_all("set-cookie").iter() {
+    for value in &headers.get_all("set-cookie") {
         if let Ok(s) = value.to_str()
             && let Some(pair) = s.split(';').next()
             && let Some((k, v)) = pair.split_once('=')

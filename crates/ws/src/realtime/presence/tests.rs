@@ -175,6 +175,7 @@ fn seek_preview_typed_decoding_rejects_bad_envelopes() {
 }
 
 #[test]
+#[allow(clippy::cast_possible_wrap)] // tick bounded by MAX_VIEWER_PREFERENCES; fits i64.
 fn viewer_preferences_bound_oldest_first() {
     let mut state = room();
     for index in 0..=MAX_VIEWER_PREFERENCES {

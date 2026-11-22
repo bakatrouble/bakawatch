@@ -27,6 +27,7 @@ pub struct RoomRegistry {
 
 impl RoomRegistry {
     /// Allocate a fresh socket id.
+    #[must_use]
     pub fn alloc_socket(&self) -> SocketId {
         self.next_id.fetch_add(1, Ordering::Relaxed)
     }
@@ -97,10 +98,11 @@ impl RoomRegistry {
 
     /// Claim the per-room ticker: `true` when this caller must spawn it,
     /// `false` when one is already running.
+    #[must_use]
     pub fn claim_ticker(&self, room: &str) -> bool {
         self.tickers
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(room.to_owned())
     }
 
@@ -108,7 +110,7 @@ impl RoomRegistry {
     pub fn release_ticker(&self, room: &str) {
         self.tickers
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(room);
     }
 }

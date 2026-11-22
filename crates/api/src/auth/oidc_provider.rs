@@ -52,7 +52,7 @@ impl<'c> AsyncHttpClient<'c> for NoProxyAdapter {
             let mut builder = http::Response::builder()
                 .status(response.status())
                 .version(response.version());
-            for (name, value) in response.headers().iter() {
+            for (name, value) in response.headers() {
                 builder = builder.header(name, value);
             }
             builder
@@ -197,7 +197,7 @@ mod tests {
             OidcFailure::InvalidToken("t".to_owned()),
         ] {
             let _ = failure.status();
-            assert!(!failure.code().is_empty());
+            assert_ne!(failure.code(), "");
         }
     }
 

@@ -187,6 +187,7 @@ pub fn snapshot_entry(state: &RoomState, entry: &ActionLogEntry) -> ActionLogSna
 }
 
 /// Persisted entries, newest first (reverse of append order).
+#[must_use]
 pub fn persisted_newest_first(state: &RoomState) -> Vec<&ActionLogEntry> {
     state.action_log.iter().rev().collect()
 }
