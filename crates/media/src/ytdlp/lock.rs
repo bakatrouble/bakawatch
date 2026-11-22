@@ -1,4 +1,4 @@
-//! Single-flight extract lock for yt-dlp URLs (N02, PLAN §4).
+//! Single-flight extract lock for yt-dlp URLs.
 //!
 //! Before an extract, the winner takes `media:ytdlp:lock:{hash}` with
 //! `SET NX` and a TTL from [`lock_heartbeat_ttl_secs`]. Losers poll the

@@ -1,4 +1,4 @@
-//! Split-AV HLS pairing (T19, PLAN §2.5).
+//! Split-AV HLS pairing (T19).
 //!
 //! YouTube serves separate single-track HLS playlists (no muxed master), so
 //! one H.264 video rung per height is paired with every AAC audio rendition
@@ -7,8 +7,8 @@
 //! the player switches the rest per-viewer via hls.js, so room playback
 //! state never changes. Parsing uses `m3u8-rs`; nothing here is handrolled.
 //!
-//! The generated master is returned as content for T20 (proxy-token minting);
-//! this ticket returns source URLs and the plan, not tokens.
+//! The generated master is returned as content for proxy-token minting
+//! (T20); pairing returns source URLs and the plan, not tokens.
 
 use super::audio_tracks::{is_pairable_audio, ordered_pairable_audio};
 use super::ladder::Selectable;

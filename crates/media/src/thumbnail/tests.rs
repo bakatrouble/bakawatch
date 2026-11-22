@@ -1,4 +1,4 @@
-//! Unit + integration coverage for the thumbnail image cache (SYNC-147).
+//! Unit + integration coverage for the thumbnail image cache.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

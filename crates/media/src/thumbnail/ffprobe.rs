@@ -3,8 +3,7 @@
 //!
 //! Split from [`super`](super) to keep `mod.rs` under the 400-line cap.
 //! Every field is lenient so malformed input degrades to `None` (the caller
-//! falls back to the frame grab). [`super`](super) re-exports the two entry
-//! points so existing paths keep working.
+//! falls back to the frame grab).
 
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -12,8 +11,7 @@ use serde_json::Value;
 use super::{FFMPEG_IO_TIMEOUT_USEC, PROBE_TIMEOUT};
 
 /// Typed ffprobe `-of json` output. Every field is lenient so malformed
-/// input degrades to `None` (frame fallback), exactly like the previous
-/// field-by-field read: a missing `streams` array is empty, a stream with
+/// input degrades to `None` (frame fallback): a missing `streams` array is empty, a stream with
 /// a missing or non-numeric `index`/`attached_pic` is skipped, and a
 /// non-object `disposition` counts as no picture.
 #[derive(Debug, Deserialize)]

@@ -1,17 +1,17 @@
-//! Media proxy (T20, PLAN §2.2 + §4).
+//! Media proxy (T20).
 //!
 //! Token mint + 7 d sliding-TTL store ([`mint`], [`store`], [`token`]),
 //! production transport ([`transport`]), allowlisted response headers
 //! ([`headers`]), and the `GET`/`HEAD /api/media/proxy/{token}` handler
 //! ([`handler`]).
 //!
-//! Stubs for later tickets (each has a named seam, none fails silently):
+//! Seams (each has a named seam, none fails silently):
 //! - HLS rewrite is T21: [`hooks::HlsRewrite`] is implemented by
 //!   [`hls::ProxyHls`], which rewrites child URLs to proxy tokens.
 //! - Stale-upstream refresh is T21/T25: [`hooks::StaleRefreshHook`]
 //!   defaults to [`hooks::NoopStaleRefresh`]; the 409 is still returned.
-//! - Room deletion is T25: [`handler::RoomExists`] reads the room state key
-//!   today, and deletion plugs in by replacing that impl.
+//! - Room deletion is T25: [`handler::RoomExists`] reads the room state key,
+//!   and deletion plugs in by replacing that impl.
 
 pub mod handler;
 pub mod headers;

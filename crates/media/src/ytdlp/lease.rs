@@ -1,4 +1,4 @@
-//! Resolve lease for one playlist item (N02, PLAN §4).
+//! Resolve lease for one playlist item.
 //!
 //! While a resolve for `room`/`item` runs, the holder owns
 //! `media:ytdlp:resolve-lease:{room}:{item}` (same heartbeat rule as the

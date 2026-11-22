@@ -10,7 +10,7 @@ use crate::url_safety::dns::{DnsLookup, DnsLookupError};
 pub mod hls;
 pub mod mint;
 
-/// Spawned-kevy server for the proxy tests (SYNC-218): tests connect the
+/// Spawned-kevy server for the proxy tests: tests connect the
 /// store's Valkey-backed [`Store`](bakasync_store::valkey::Store) through
 /// [`bakasync_store::test_helpers`], never an in-memory map.
 #[path = "../../../../../tests/support/kevy_server.rs"]

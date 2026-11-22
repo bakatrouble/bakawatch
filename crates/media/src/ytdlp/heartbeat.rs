@@ -1,4 +1,4 @@
-//! Lock-TTL heartbeat (N02, PLAN §4).
+//! Lock-TTL heartbeat.
 //!
 //! [`HeartbeatGuard`] renews a held lock or resolve lease on a timer until
 //! it is dropped or stopped, so a finished extract or resolve never leaks

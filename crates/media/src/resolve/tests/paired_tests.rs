@@ -1,4 +1,4 @@
-// Paired-HLS regression tests: crate codec shapes and master body (SYNC-131).
+// Paired-HLS regression tests: crate codec shapes and master body.
 
 use super::super::paired_hls::{PairedAudio, PairedVideo, build_paired_master, pick_paired_hls};
 use super::*;

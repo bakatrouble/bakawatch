@@ -1,4 +1,4 @@
-//! Caption track list (N03, PLAN §2.5).
+//! Caption track list (N03).
 //!
 //! Builds the playlist-item `textTracks[]` list from yt-dlp subtitle
 //! metadata, and owns the [`TextTrack`] wire shape

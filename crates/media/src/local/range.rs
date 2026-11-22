@@ -1,13 +1,13 @@
-//! `Range` parsing for the local-file range route (L01, PLAN §2.2).
+//! `Range` parsing for the local-file range route (L01).
 //!
-//! One single range only (PLAN §2.6: 256 KiB blocks are an internal cache
+//! One single range only (256 KiB blocks are an internal cache
 //! detail, not multi-range responses). Semantics follow RFC 9110 §14.2:
 //! no header serves 200, a satisfiable byte range serves 206, an
 //! out-of-range start serves 416. A malformed or multi-range header is
 //! ignored and serves 200 — the RFC behavior for units the server does not
 //! understand — so players recover instead of erroring.
 
-/// `Cache-Control` max-age for range responses (PLAN §2.2: private, 15 s).
+/// `Cache-Control` max-age for range responses (private, 15 s).
 pub const MAX_AGE_SECS: u64 = 15;
 
 /// One range read serves at most this many bytes (one 256 KiB cache block).

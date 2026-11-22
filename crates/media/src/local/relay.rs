@@ -1,4 +1,4 @@
-//! Provider channel for the local-file relay (L01, PLAN §2.6).
+//! Provider channel for the local-file relay (L01).
 //!
 //! Missing blocks are read from the provider browser: the range route
 //! publishes S2C `local-media:read` on the room fan-out (addressed to the
@@ -9,7 +9,7 @@
 //! answer back. A request with no answer inside the route's timeout 504s.
 //!
 //! Provider presence for one media id lives in [`ProviderTable`] (in-process,
-//! owned by the monolith WS state): `local-media:ready` marks the owner's socket, disconnects unmark it. Zero sockets invalidates the room's
+//! owned by the WS state in `bakasync-ws`): `local-media:ready` marks the owner's socket, disconnects unmark it. Zero sockets invalidates the room's
 //! viewer capabilities (the range route then answers 410).
 //!
 //! Binary fast path (G03): [`encode_chunk_frame`] / [`parse_chunk_frame`]
@@ -25,7 +25,7 @@ use rand::RngExt as _;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-/// Provider socket id. Mirrors the monolith WS `SocketId`: both are `u64`,
+/// Provider socket id. Mirrors the WS `SocketId` in `bakasync-ws`: both are `u64`,
 /// so values cross the crate boundary unchanged.
 pub type SocketId = u64;
 
@@ -231,7 +231,7 @@ pub fn local_media_read_event_for(
 }
 
 /// Decoded C2S `local-media:chunk` fields the WS transport hands over.
-/// A media-owned view (plain borrows, no WS schema import): the monolith
+/// A media-owned view (plain borrows, no WS schema import): the WS transport
 /// adapts its `LocalMediaChunkMessage` into this before parsing. The
 /// provider-error form (`error`) completes the parked read without needing
 /// the media id or bytes; the data form requires a trimmed media id and
@@ -310,7 +310,7 @@ pub fn parse_chunk_payload(msg: ChunkMessage<'_>) -> Result<ChunkOutcome, ChunkP
     }))
 }
 
-/// Binary fast path for C2S `local-media:chunk` (PLAN §2.6): `u32 BE
+/// Binary fast path for C2S `local-media:chunk`: `u32 BE
 /// id-len || requestId (UTF-8) || raw block bytes`. Errors have no binary
 /// form; the provider answers those as JSON `{requestId, error}`.
 #[must_use]

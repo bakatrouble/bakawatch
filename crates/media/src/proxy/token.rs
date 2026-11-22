@@ -1,10 +1,9 @@
-//! Media proxy endpoint: token mint + token store (T20, PLAN §2.2 + §4).
+//! Media proxy endpoint: token mint + token store (T20).
 //!
-//! Thin re-export of [`bakasync_domain::tokens`] (SYNC-204 step 3): payload,
-//! meta, errors, helpers, and mint functions live in the domain crate. The
-//! `From<StoreError>` conversion lives in the `bakasync-store` crate
-//! (SYNC-205 step 4), next to the Valkey `TokenStore` impl — the domain
-//! crate must not depend on storage.
+//! Payload, meta, errors, helpers, and mint functions live in
+//! [`bakasync_domain::tokens`]. The `From<StoreError>` conversion lives in
+//! the `bakasync-store` crate, next to the Valkey `TokenStore` impl — the
+//! domain crate must not depend on storage.
 
 pub use bakasync_domain::tokens::{
     MintError, MintMeta, PROXY_TOKEN_BYTES, ProxyPayload, TokenStoreError, generate_token,

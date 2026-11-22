@@ -1,4 +1,4 @@
-//! Reclaim pass for abandoned resolve leases (N02, PLAN §4).
+//! Reclaim pass for abandoned resolve leases.
 //!
 //! Members of `media:ytdlp:pending-resolves` whose lease key is gone lost
 //! their holder (crash, no heartbeat past the TTL). The pass drops
@@ -91,7 +91,7 @@ where
 
 /// [`spawn_reclaim_task`] that stops on the server shutdown signal: the
 /// loop breaks as soon as `shutdown` fires (or is already fired), between
-/// passes as well as mid-sleep. The monolith passes its WS shutdown watcher.
+/// passes as well as mid-sleep. The binary passes its WS shutdown watcher.
 pub fn spawn_reclaim_task_with_shutdown<B, H, Fut>(
     backend: B,
     interval: Duration,

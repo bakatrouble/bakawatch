@@ -1,4 +1,4 @@
-//! Media-side egress HTTP client (PLAN §1, "Egress via proxy").
+//! Media-side egress HTTP client (egress via proxy).
 //!
 //! Every server-side media fetch (resolve, media proxy, HLS children, CORS
 //! probe, captions, playlist preview) goes through [`upstream_client`].
@@ -23,16 +23,16 @@
 //! top of the env vars, and this service targets Linux.
 //!
 //! Consequences, all deliberate (owner: no workarounds around libraries):
-//! - PLAN §1 names `Proxy::from_environment()`. That constructor does not
-//!   exist in reqwest 0.13: env handling is automatic and always on unless
-//!   [`reqwest::ClientBuilder::no_proxy`] is called. Nothing is added here.
+//! - `Proxy::from_environment()` does not exist in reqwest 0.13: env handling
+//!   is automatic and always on unless [`reqwest::ClientBuilder::no_proxy`]
+//!   is called. Nothing is added here.
 //! - Clap parses the uppercase `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` into
-//!   the monolith `ServeConfig` for logging and for yt-dlp
+//!   the API `ServeConfig` for logging and for yt-dlp
 //!   (`Downloader::builder().with_proxy`), but this client does NOT re-read
 //!   those fields. A second manual lookup would miss the lowercase
 //!   spellings and `ALL_PROXY`, so no config is threaded through at all:
 //!   reqwest honors the process environment on every `build()` by itself.
-//! - OIDC traffic must NOT use this client; the monolith's `auth::oidc`
+//! - OIDC traffic must NOT use this client; the API `auth::oidc`
 //!   module documents why.
 
 use std::time::Duration;
@@ -61,7 +61,7 @@ fn build_upstream_client(
 /// Honors the process proxy environment by default (see module docs):
 /// reqwest reads the variables itself, in both cases. Sets only a connect
 /// timeout; streaming callers manage their own read budgets. Takes no
-/// config argument: the monolith's `ServeConfig` carries nothing this
+/// config argument: the API `ServeConfig` carries nothing this
 /// client needs beyond what reqwest already reads.
 pub fn upstream_client() -> Result<reqwest::Client, reqwest::Error> {
     build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)

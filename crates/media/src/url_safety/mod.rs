@@ -1,9 +1,9 @@
-//! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve (PLAN §2.7).
+//! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve.
 //!
-//! Thin re-export of [`bakasync_domain::safety`] (SYNC-204 step 3): the pure
+//! Thin re-export of [`bakasync_domain::safety`]: the pure
 //! parsing, allowlist, and trait-gated DNS checks live in the domain crate
-//! with no I/O of their own. Behaviour is unchanged; `realtime` imports from
-//! the domain crate directly.
+//! with no I/O of their own. `bakasync-ws` imports from the domain crate
+//! directly.
 
 pub mod dns;
 pub mod ip;

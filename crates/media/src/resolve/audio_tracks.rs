@@ -1,4 +1,4 @@
-//! Multi-language audio track list (SYNC-154).
+//! Multi-language audio track list.
 //!
 //! YouTube multi-language videos list one audio rendition per language in
 //! yt-dlp order (dubbed tracks usually precede the original), so the paired

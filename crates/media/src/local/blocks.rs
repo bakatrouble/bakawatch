@@ -1,4 +1,4 @@
-//! 256 KiB block cache for the local-file range route (L01, PLAN §4).
+//! 256 KiB block cache for the local-file range route (L01).
 //!
 //! Blocks live at `media:local:block:{id}:{start}` with a 1 h TTL; the set
 //! `media:local:blocks:{id}` tracks which starts exist (room deletion scans
@@ -9,7 +9,7 @@ use base64::Engine as _;
 
 use bakasync_store::valkey::{Store, keys};
 
-/// Block size (PLAN §2.6: 256 KiB).
+/// Block size (256 KiB).
 pub const BLOCK_BYTES: u64 = 262_144;
 
 /// Backend errors for [`BlockCache`].
@@ -26,7 +26,7 @@ impl From<bakasync_store::valkey::StoreError> for BlockError {
     }
 }
 
-/// Block-cache backend (PLAN §4 `media:local:block:*` keys).
+/// Block-cache backend (`media:local:block:*` keys).
 pub trait BlockCache: Clone + Send + Sync {
     /// Load one block, or `Ok(None)` when absent or corrupt.
     fn block_get(
@@ -96,7 +96,7 @@ pub fn blocks_for_range(start: u64, end: u64) -> Vec<u64> {
 
 /// In-memory [`BlockCache`] for tests: no TTL, plus hit/miss counters so
 /// tests prove a cache hit avoids a provider read. Behind `test-helpers`
-/// (SYNC-223) so release builds never contain it.
+/// so release builds never contain it.
 #[cfg(any(test, feature = "test-helpers"))]
 #[derive(Clone, Debug, Default)]
 pub struct MemoryBlockCache {

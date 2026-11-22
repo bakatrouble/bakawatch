@@ -1,6 +1,6 @@
-//! Background caption enrichment (N03, PLAN §2.5).
+//! Background caption enrichment (N03).
 //!
-//! When `YOUTUBE_CAPTION_ENRICH` is true (monolith serve config,
+//! When `YOUTUBE_CAPTION_ENRICH` is true (API serve config,
 //! default false — datacenter IP blocks), native-provider URLs (YouTube,
 //! Vimeo) resolve via the iframe fast path with no yt-dlp extract, so their
 //! items carry no caption tracks. Enrichment runs one extra extract through

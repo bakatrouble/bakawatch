@@ -1,9 +1,9 @@
-//! Selectable-stream ladder (T19, PLAN §2.4).
+//! Selectable-stream ladder (T19).
 //!
 //! Heights are capped by [`PLAYBACK_MAX_HEIGHT`] (1080). The same constant drives [`ytdlp_format_args`], so the
 //! yt-dlp `-f`/`-S` selection and the ladder can never disagree.
 //!
-//! The format-args builder lives here, not in `src/media/ytdlp`: the ladder
+//! The format-args builder lives here, not in [`ytdlp`](crate::ytdlp): the ladder
 //! cap ([`PLAYBACK_MAX_HEIGHT`]) drives both the `-f`/`-S` selection and the
 //! rung filter, so the two can never disagree. T16 applies the selection
 //! args per extract on a cloned downloader (the crate takes args at builder
@@ -13,8 +13,8 @@
 use crate::resolve::MediaStream;
 use crate::ytdlp::FormatInfo;
 
-/// Cap for the selectable ladder and the yt-dlp format/sort target.
-/// PLAN §2.4: keep 1080 for v1; raising it needs new rungs + relay bandwidth.
+/// Cap for the selectable ladder and the yt-dlp format/sort target:
+/// 1080; raising it needs new rungs + relay bandwidth.
 pub const PLAYBACK_MAX_HEIGHT: u32 = 1080;
 
 /// Selectable ladder rungs (px heights).

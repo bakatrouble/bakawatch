@@ -1,21 +1,21 @@
-//! Local-file relay (L01, PLAN §2.6): HTTP range route + provider channel.
+//! Local-file relay (L01): HTTP range route + provider channel.
 //!
 //! The provider browser holds the `File`; the server never sees uploads
 //! (`POST /api/media/local` stays 410). Viewers fetch byte ranges through
-//! `GET/HEAD /api/media/local/{id}?vt=&uid=` (the monolith range route),
+//! `GET/HEAD /api/media/local/{id}?vt=&uid=` (the API range route),
 //! which validates a viewer capability ([`viewer`]), parses the `Range`
 //! header ([`range`]), serves 256 KiB blocks from the block cache
 //! ([`blocks`]), and reads missing blocks from the provider over the WS
 //! fan-out ([`relay`]).
 //!
-//! Wire shapes (§2.3): S2C `local-media:read
+//! Wire shapes: S2C `local-media:read
 //! {requestId,localMediaId,start,end}`, C2S `local-media:chunk
 //! {requestId,localMediaId,data?,error?}` (JSON with base64 `data`, or the
 //! binary-frame fast path `u32 BE id-len || requestId || raw bytes` via
 //! [`relay::encode_chunk_frame`] / [`relay::parse_chunk_frame`]), C2S
 //! `local-media:ready {localMediaId,name?,size?,contentType?,ready?}`.
 //!
-//! `playlist:add:local` inserts the item op in the monolith realtime layer,
+//! `playlist:add:local` inserts the item op in the WS realtime layer,
 //! so relay meta is published by `local-media:ready` and the matching item
 //! flips to `ready` there.
 
@@ -29,7 +29,7 @@ mod viewer_memory;
 mod viewer_valkey;
 
 pub use blocks::{BLOCK_BYTES, BlockCache, BlockError, blocks_for_range};
-// SYNC-223: in-memory block cache for tests, behind `test-helpers` so
+// In-memory block cache for tests, behind `test-helpers` so
 // release builds never contain it.
 #[cfg(any(test, feature = "test-helpers"))]
 pub use blocks::MemoryBlockCache;
@@ -102,7 +102,7 @@ impl From<bakasync_store::valkey::StoreError> for MetaError {
 }
 
 /// Meta + owner-set backend: `media:local:{id}` and
-/// `media:local:room:{room}:owner:{user}` (PLAN §4).
+/// `media:local:room:{room}:owner:{user}`
 pub trait MediaMetaStore: Clone + Send + Sync {
     /// Load the meta, or `Ok(None)` when absent or corrupt.
     fn meta_get(
@@ -154,7 +154,7 @@ impl<T: ViewerStore + MediaMetaStore + BlockCache> LocalStore for T {}
 
 /// In-memory [`LocalStore`] for tests (no network, fake clock for viewer
 /// TTLs). Blocks and metas never expire here; viewer entries do.
-/// Behind the `test-helpers` feature (SYNC-223) so release builds never
+/// Behind the `test-helpers` feature so release builds never
 /// contain it: integration tests enable the feature via dev-dependencies.
 #[cfg(any(test, feature = "test-helpers"))]
 #[derive(Clone, Debug, Default)]

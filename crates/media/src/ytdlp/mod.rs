@@ -1,7 +1,7 @@
 //! yt-dlp metadata wrapper (T16).
 //!
 //! Thin layer over the `yt-dlp =2.10` crate used by the remote media
-//! pipeline (PLAN §2.5). What this module owns:
+//! pipeline. What this module owns:
 //!
 //! * building the crate [`yt_dlp::Downloader`] from [`YtDlpConfig`], which
 //!   carries the already-parsed `ServeConfig` values (no second env lookup);
@@ -10,20 +10,20 @@
 //! * passing the proxy to the crate via [`yt_dlp::client::proxy::ProxyConfig`];
 //! * enabling the crate `cache-redis` backend against the Valkey URL. The
 //!   crate's own keys already live under `yt-dlp:*`, separate from the app
-//!   `room:`/`media:`/`user:` keys (PLAN §9 caveat);
+//!   `room:`/`media:`/`user:` keys;
 //! * registering a [`metrics::MetricsHook`] plus the crate `statistics`
-//!   tracker, exposed for `/api/health` later.
+//!   tracker, exposed for `/api/health`.
 //!
 //! What this module deliberately does NOT do:
 //!
-//! * no auto-install, no `update_downloader` (pinned `YTDLP_BIN`, PLAN §9);
+//! * no auto-install, no `update_downloader` (pinned `YTDLP_BIN`);
 //! * no ladder selection (T19) and no caption shaping (N03);
 //!   [`runner::VideoInfo`] only carries the fields those need;
 //! * single-flight extract locks ([`lock`]), the 60 s negative failure
 //!   cache ([`neg_cache`]), resolve leases ([`lease`]), and the reclaim
 //!   pass ([`reclaim`]) for `media:ytdlp:lock:{hash}` /
 //!   `media:ytdlp:resolve-lease:{room}:{item}` /
-//!   `media:ytdlp:pending-resolves` / `media:ytdlp:neg:{hash}` (PLAN §4).
+//!   `media:ytdlp:pending-resolves` / `media:ytdlp:neg:{hash}`.
 
 pub mod error;
 pub mod format_info;

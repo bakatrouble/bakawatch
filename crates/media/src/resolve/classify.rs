@@ -1,8 +1,8 @@
-//! URL classification for the resolve pipeline (PLAN §2.5): native-provider,
+//! URL classification for the resolve pipeline: native-provider,
 //! direct-extension, MPEG-TS, and Jellyfin/Emby shaping.
 //!
-//! Split from [`super`](super) to keep `mod.rs` under the 400-line cap.
-//! [`super`](super) re-exports the helpers so existing paths keep working.
+//! Split from [`super`](super) to keep `mod.rs` under the 400-line cap;
+//! the helpers are re-exported there.
 
 /// Native iframe providers (embedded, never proxied).
 pub(crate) const NATIVE_HOSTS: &[&str] = &[

@@ -2,8 +2,8 @@
 //!
 //! Two complementary sources feed `/api/health` later:
 //!
-//! * [`MetricsHook`]: a crate `EventHook` that counts the events named in
-//!   PLAN §9 (`VideoFetched`, `FormatSelected`, `PostProcess*`). Registered
+//! * [`MetricsHook`]: a crate `EventHook` that counts the events
+//!   (`VideoFetched`, `FormatSelected`, `PostProcess*`). Registered
 //!   on the `Downloader` at build time.
 //! * the crate `statistics` tracker (auto-subscribed to the event bus by
 //!   `DownloaderBuilder::build`), read via `Downloader::statistics()`.

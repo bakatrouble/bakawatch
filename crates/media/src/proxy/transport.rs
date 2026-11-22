@@ -59,8 +59,8 @@ pub trait UpstreamTransport: Clone + Send + Sync {
 ///
 /// Deviation from `upstream_client()` (documented, deliberate): reqwest's
 /// redirect policy is client-level, so the shared egress client (which
-/// follows up to 10) cannot serve this endpoint — PLAN §2.2 requires a
-/// manual single hop with an SSRF re-check. Env-proxy handling is identical:
+/// follows up to 10) cannot serve this endpoint — a manual single hop with
+/// an SSRF re-check is required. Env-proxy handling is identical:
 /// the builder's default `auto_sys_proxy` reads `HTTP(S)_PROXY`/`NO_PROXY`
 /// (both cases) exactly like [`crate::upstream::upstream_client`].
 #[derive(Clone, Debug)]

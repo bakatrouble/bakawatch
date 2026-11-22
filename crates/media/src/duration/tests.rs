@@ -1,4 +1,4 @@
-//! Unit + integration coverage for the ffprobe duration read (SYNC-152).
+//! Unit + integration coverage for the ffprobe duration read.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

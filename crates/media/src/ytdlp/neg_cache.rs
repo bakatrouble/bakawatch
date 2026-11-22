@@ -1,10 +1,10 @@
-//! 60 s negative failure cache for yt-dlp extracts (N02, PLAN §4).
+//! 60 s negative failure cache for yt-dlp extracts.
 //!
 //! After a failed extract for a URL hash, the failure reason is stored at
 //! `media:ytdlp:neg:{hash}` with a 60 s TTL. A fetch with a live negative
 //! entry returns the cached failure without calling yt-dlp. Successful
 //! results are never stored here — the crate's `cache-redis` backend owns
-//! those keys (PLAN §9).
+//! those keys.
 use std::fmt::{Debug, Display};
 use std::future::Future;
 

@@ -1,4 +1,4 @@
-//! Original-language audio preference (SYNC-153).
+//! Original-language audio preference.
 //!
 //! YouTube multi-language videos list one audio rendition per language, and
 //! yt-dlp order puts the first dubbed track ahead of the original, so a

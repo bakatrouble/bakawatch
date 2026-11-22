@@ -1,8 +1,8 @@
-//! ABR publish + HLS variant playlists (L03, PLAN §2.2/§2.6).
+//! ABR publish + HLS variant playlists (L03).
 //!
 //! C2S `local-media:abr:publish {parentLocalMediaId, durationSec,
 //! variants[1..8]}` stores the record on the parent meta (`media:local:{id}`
-//! field `abr`; PLAN §4, no TTL). `GET .../hls` serves the master playlist
+//! field `abr`; no TTL). `GET .../hls` serves the master playlist
 //! (single-variant fallback when ABR is not ready); `GET .../hls/{variantId}`
 //! serves a VOD media playlist of byte ranges over the range route. Written
 //! with `m3u8-rs` 6.0.1, never by hand.
@@ -20,7 +20,7 @@ use serde_json::Value;
 /// C2S publish message / S2C stored reply.
 pub const ABR_PUBLISH_MESSAGE_TYPE: &str = "local-media:abr:publish";
 pub const ABR_READY_MESSAGE_TYPE: &str = "local-media:ready";
-/// Variant count bounds per publish (PLAN §2.6: ≤8 ABR variants).
+/// Variant count bounds per publish (≤8 ABR variants).
 pub const MIN_VARIANTS: usize = 1;
 pub const MAX_VARIANTS: usize = 8;
 /// `label` ≤ 64 chars.
@@ -86,7 +86,7 @@ pub struct AbrPublishError(pub &'static str);
 
 /// Decoded C2S `local-media:abr:publish` fields the WS transport hands
 /// over. A media-owned view (the `variants` are the media-owned
-/// [`AbrVariant`]; no WS schema import): the monolith adapts its
+/// [`AbrVariant`]; no WS schema import): the WS transport adapts its
 /// `AbrPublishMessage` into this before parsing.
 #[derive(Clone, Copy, Debug)]
 pub struct AbrPublishFields<'a> {

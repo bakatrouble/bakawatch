@@ -1,4 +1,4 @@
-//! `GET`/`HEAD /api/media/proxy/{token}` handler (T20, PLAN §2.2).
+//! `GET`/`HEAD /api/media/proxy/{token}` handler (T20).
 //!
 //! Flow per request: load token → reject deleted rooms → SSRF re-check the
 //! upstream URL → slide both TTLs → serve a synthetic playlist directly, or
@@ -10,7 +10,7 @@
 //! returned unchanged.
 //!
 //! Rate limits live on the route ([`super::routes::router_with`], wired by
-//! the monolith: IP 240/min, token 120/min).
+//! the API crate: IP 240/min, token 120/min).
 
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode};
@@ -28,10 +28,10 @@ use crate::url_safety::dns::DnsLookup;
 use bakasync_store::valkey::Store;
 use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
-/// Proxy failure the monolith maps to an HTTP error: a bare status for
+/// Proxy failure the API crate maps to an HTTP error: a bare status for
 /// `HEAD`, an RFC 9457 problem response for `GET`. Carrying the rendering
 /// decision out keeps the API-layer `problem_response` out of this crate;
-/// the monolith mapping lives next to the production route.
+/// the API mapping lives next to the production route.
 #[derive(Clone, Copy, Debug)]
 pub struct ProxyError {
     /// HTTP status to answer.
@@ -46,15 +46,15 @@ fn is_stale_upstream_status(status: u16) -> bool {
     status == 401 || status == 403
 }
 
-/// Maximum redirect hops per proxy request (PLAN §2.2: 1 hop).
+/// Maximum redirect hops per proxy request (1 hop).
 const MAX_REDIRECT_HOPS: u8 = 1;
 
 /// Content type for directly served playlists.
 const PLAYLIST_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-8";
 
 /// Room-existence check for proxy tokens. The production impl reads the
-/// room state key; T25 (room deletion) plugs in by replacing the impl.
-/// Deleted rooms reject their tokens with 404 (PLAN §2.10).
+/// room state key; room deletion plugs in by replacing the impl.
+/// Deleted rooms reject their tokens with 404.
 pub trait RoomExists: Clone + Send + Sync {
     /// `true` when the room still exists.
     fn room_exists(
@@ -109,7 +109,7 @@ pub struct ProxyState<S, D, T, R, K, H> {
 
 /// Serve one proxy request. `head_only` selects `HEAD` semantics (status +
 /// headers, no body, and no JSON error bodies). Failures return
-/// [`ProxyError`] for the monolith to render.
+/// [`ProxyError`] for the API crate to render.
 #[allow(clippy::too_many_lines)]
 pub async fn serve_proxy<S, D, T, R, K, H>(
     state: &ProxyState<S, D, T, R, K, H>,
@@ -160,7 +160,7 @@ where
         return error(StatusCode::FORBIDDEN, "Forbidden upstream", head_only);
     }
 
-    // Sliding expiry: both keys live 7 d from every hit (PLAN §4).
+    // Sliding expiry: both keys live 7 d from every hit.
     let url_hash = url_sha256_hex(&payload.url);
     if state
         .tokens
@@ -333,7 +333,7 @@ where
     ))
 }
 
-/// Proxy failure for the monolith to render: bare status for `HEAD`, RFC
+/// Proxy failure for the API crate to render: bare status for `HEAD`, RFC
 /// 9457 problem body for `GET`. The message is the existing `error` value,
 /// unchanged.
 fn error(

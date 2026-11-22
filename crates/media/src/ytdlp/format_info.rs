@@ -1,4 +1,4 @@
-//! yt-dlp format metadata (SYNC-153 carrier).
+//! yt-dlp format metadata.
 //!
 //! [`FormatInfo`] is the ladder/pairing input: container, codecs, and — for
 //! the original-language audio rule — the `language` tag, `format_note`,

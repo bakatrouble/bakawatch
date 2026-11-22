@@ -1,4 +1,4 @@
-//! CORS probe for upstream playback (T19, PLAN §2.5).
+//! CORS probe for upstream playback (T19).
 //!
 //! A synthetic `Origin` request, HEAD+Range first with a tiny GET-Range
 //! first with a tiny GET-Range fallback, requiring a real ACAO match (`*` or
@@ -64,7 +64,7 @@ pub trait ProbeTransport {
     ) -> impl std::future::Future<Output = Option<ProbeResponse>> + Send;
 }
 
-/// [`ProbeTransport`] over `upstream_buffered_client()` (PLAN §1 egress).
+/// [`ProbeTransport`] over `upstream_buffered_client()`.
 pub struct ReqwestTransport {
     client: reqwest::Client,
 }

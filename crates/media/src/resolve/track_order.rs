@@ -1,4 +1,4 @@
-//! Shared track ordering (SYNC-154/156 user rule).
+//! Shared track ordering.
 //!
 //! Audio tracks and caption tracks share one order: the default track
 //! first, other embedded (manual / original-medium) tracks next, and

@@ -1,4 +1,4 @@
-// Ladder regression tests: single-track HLS is never Auto (SYNC-131).
+// Ladder regression tests: single-track HLS is never Auto.
 //
 // The Rust yt-dlp crate normalizes explicit `none` codecs to `None`, so
 // these tests use both spellings: the literal marker (homelab parity) and

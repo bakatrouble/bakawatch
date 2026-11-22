@@ -1,4 +1,4 @@
-//! Viewer capability: `vt=&uid=` tokens for the range route (L01, PLAN §4).
+//! Viewer capability: `vt=&uid=` tokens for the range route (L01).
 //!
 //! A capability binds a viewer (`room_id`, `user_id`) to a random token and
 //! to the IP that first uses it. It lives at `viewer:{room}:{user}` with a
@@ -19,17 +19,17 @@ use subtle::ConstantTimeEq as _;
 
 use bakasync_store::valkey::StoreError;
 
-/// Random bytes per viewer token (same size as the proxy tokens, PLAN §3).
+/// Random bytes per viewer token (same size as the proxy tokens).
 pub const VIEWER_TOKEN_BYTES: usize = 32;
 
-/// TTL for `viewer:{room}:{user}` (PLAN §4: 3600 s).
+/// TTL for `viewer:{room}:{user}` (3600 s).
 pub use bakasync_store::valkey::VIEWER_CAPABILITY_TTL_SECS;
 
 /// Stored capability: the token hash plus the viewer identity and bound IP.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ViewerCapability {
     /// Lowercase hex SHA-256 of the `vt` token (the token itself is never
-    /// stored, mirroring the anonymous identity-hash rule in §5).
+    /// stored, like the anonymous identity hash).
     pub token_hash: String,
     /// Viewer identity from `uid=`.
     pub user_id: String,
@@ -54,7 +54,7 @@ impl From<StoreError> for ViewerError {
     }
 }
 
-/// Viewer-capability backend (PLAN §4 `viewer:{room}:{user}` keys).
+/// Viewer-capability backend (`viewer:{room}:{user}` keys).
 pub trait ViewerStore: Clone + Send + Sync {
     /// Load the capability, or `Ok(None)` when absent, expired, or corrupt.
     fn viewer_get(

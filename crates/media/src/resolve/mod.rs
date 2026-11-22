@@ -1,4 +1,4 @@
-//! Remote media resolve pipeline (T19, PLAN §2.5).
+//! Remote media resolve pipeline (T19).
 //!
 //! Order: SSRF gate → `.ts` reject → Jellyfin/Emby HLS shape → native
 //! fast path → yt-dlp extract (T16) → ladder → paired HLS master → probe.
@@ -98,7 +98,7 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub cors: &'a CorsProbe<T>,
 }
 
-/// Run the PLAN §2.5 pipeline (network only via injected dependencies).
+/// Run the pipeline (network only via injected dependencies).
 pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     input: ResolveInput<'_, E, T>,
 ) -> Result<ResolvedMedia, ResolveFailure> {

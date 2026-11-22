@@ -1,4 +1,4 @@
-// SYNC-153: the paired audio choice prefers the video's original language
+// The paired audio choice prefers the video's original language
 // over auto-dubbed tracks (YouTube D4slpOsnXPY ships 20+ dubbed renditions).
 
 use super::super::audio_lang as audio_lang_mod;

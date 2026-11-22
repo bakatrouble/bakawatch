@@ -1,4 +1,4 @@
-//! Server-side thumbnails for non-YouTube video URLs (SYNC-147).
+//! Server-side thumbnails for non-YouTube video URLs.
 //!
 //! Playlist items from progressive video URLs (for example the Big Buck
 //! Bunny mp4) get no client-side thumbnail, so the server builds one JPEG

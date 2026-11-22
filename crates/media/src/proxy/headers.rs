@@ -1,4 +1,4 @@
-//! Response headers for the media proxy (T20, PLAN §2.2).
+//! Response headers for the media proxy (T20).
 //!
 //! Header list: only this set is ever forwarded, so
 //! upstream `set-cookie` and friends never leak to browsers. Every proxied

@@ -1,14 +1,14 @@
-//! `GET`/`HEAD /api/media/proxy/{token}` route with its PLAN §2.7 layers.
+//! `GET`/`HEAD /api/media/proxy/{token}` route with its rate-limit layers.
 //!
 //! Split out of [`super::handler`] to keep that file under the 400-line
-//! cap. The rate-limit layers live in the monolith (`ratelimit` module), so
+//! cap. The rate-limit layers live in the API crate (`ratelimit` module), so
 //! the route takes them as an injected closure: the production call site
 //! passes the per-IP 240/min + per-token 120/min governors with their 429
 //! counters (each counter middleware sits outer to its own governor, so the
 //! innermost rejection wins and an outer counter skips the marked response).
 //! Tests pass the identity closure. Error rendering is a second seam: the
 //! handler reports [`ProxyError`](super::handler::ProxyError) and the
-//! monolith maps it to its problem response, so this crate never imports
+//! API crate maps it to its problem response, so this crate never imports
 //! the API layer.
 
 use axum::extract::Path;
@@ -20,9 +20,9 @@ use super::store::TokenStore;
 use super::transport::UpstreamTransport;
 use crate::url_safety::dns::DnsLookup;
 
-/// Route with the monolith's PLAN §2.7 layers applied by `apply_rate_limits`
+/// Route with the API crate's rate-limit layers applied by `apply_rate_limits`
 /// and failures rendered by `map_error`. Tests use this with the identity
-/// closure plus the monolith error mapping.
+/// closure plus the API error mapping.
 pub fn router<S, D, T, R, K, H>(
     state: ProxyState<S, D, T, R, K, H>,
     map_error: fn(ProxyError) -> axum::response::Response,
@@ -39,7 +39,7 @@ where
 }
 
 /// Same route with `apply_rate_limits` installed outer to the proxy handler
-/// (the monolith passes its governors + 429 counters; tests pass `|r| r`).
+/// (the API crate passes its governors + 429 counters; tests pass `|r| r`).
 pub fn router_with<S, D, T, R, K, H, F>(
     state: ProxyState<S, D, T, R, K, H>,
     apply_rate_limits: F,

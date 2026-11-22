@@ -9,7 +9,7 @@
 //! from `resolve::ladder` is enforced at extraction time, not just in the
 //! ladder filter.
 //!
-//! Follow-ups live in the sibling modules (PLAN §4): single-flight locks
+//! Follow-ups live in the sibling modules: single-flight locks
 //! `media:ytdlp:lock:{sha256(url)}` ([`super::lock`]),
 //! `media:ytdlp:resolve-lease:{room}:{item}` + reclaim set
 //! `media:ytdlp:pending-resolves` ([`super::lease`], [`super::reclaim`]),
@@ -29,7 +29,7 @@ use super::error::YtDlpError;
 use super::gate::with_slot;
 use super::metrics::{MetricsHook, YtDlpMetrics};
 
-/// Settings for [`YtDlp`]: the small config struct the monolith fills from
+/// Settings for [`YtDlp`]: the small config struct the API crate fills from
 /// its already-parsed serve config (uppercase `HTTP_PROXY`/`HTTPS_PROXY`/
 /// `NO_PROXY` via clap; no second env lookup happens here).
 #[derive(Debug, Clone)]
@@ -161,7 +161,7 @@ pub struct YtDlp {
 
 impl YtDlp {
     /// Build the crate downloader with NO auto-install and NO
-    /// `update_downloader`: pinned `YTDLP_BIN` only (PLAN §9).
+    /// `update_downloader`: pinned `YTDLP_BIN` only.
     pub async fn build(cfg: &YtDlpConfig) -> Result<Self, YtDlpError> {
         let libraries = Libraries::new(cfg.ytdlp_bin.clone(), cfg.ffmpeg_bin.clone());
         // The crate requires an output dir for downloads; the metadata-only
@@ -170,7 +170,7 @@ impl YtDlp {
         let scratch = std::env::temp_dir().join("bakasync-ytdlp");
         let mut builder = yt_dlp::Downloader::builder(libraries, scratch.clone())
             .with_timeout(cfg.timeout)
-            // Stay playlist-safe: one URL resolves to one video (PLAN §2.9).
+            // Stay playlist-safe: one URL resolves to one video.
             .with_args(vec!["--no-playlist".to_owned()]);
         if let Some(proxy) = cfg.proxy_config() {
             builder = builder.with_proxy(proxy);
@@ -230,7 +230,7 @@ impl YtDlp {
 
     /// Flat playlist enumeration through the crate's playlist API
     /// (`Downloader::fetch_playlist_infos`; the crate runs yt-dlp with
-    /// `--flat-playlist` itself, PLAN §2.9 step 3). The shared downloader
+    /// `--flat-playlist` itself). The shared downloader
     /// carries `--no-playlist` for single-video extracts, so this runs on a
     /// clone with the custom args cleared. Same semaphore + timeout budget
     /// as [`fetch_video_info`](Self::fetch_video_info).

@@ -1,4 +1,4 @@
-//! Server-side duration probe for items with no known length (SYNC-152).
+//! Server-side duration probe for items with no known length.
 //!
 //! Direct-file playlist items resolved without metadata (the native fast
 //! path in [`crate::resolve`] sets `duration_secs: None`) leave the

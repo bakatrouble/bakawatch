@@ -1,4 +1,4 @@
-//! Bounded LRU cache of rewritten HLS playlists (T21, PLAN §4).
+//! Bounded LRU cache of rewritten HLS playlists (T21).
 //!
 //! Keyed by playlist URL hash (see
 //! [`url_sha256_hex`](super::token::url_sha256_hex)). Bounded at
