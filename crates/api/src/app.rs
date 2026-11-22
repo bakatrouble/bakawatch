@@ -2,11 +2,10 @@
 //!
 //! The binary owns Valkey/SQL/yt-dlp connections, the background tasks, the
 //! OTLP proxy, the SPA, and the outer layers. This module owns everything
-//! under `/api` (plus WS, which shares the session layer): it builds the
-//! nested API router with its own 404 fallback, merges the WS router at top
-//! level, then applies the session layer (when a store exists) and the
-//! origin guard. The caller merges OTLP and the SPA afterwards and adds the
-//! problem normalizer and span layers outermost.
+//! under `/api`: it builds the nested API router with its own 404 fallback,
+//! merges the WS router at top level, then applies the origin guard. The
+//! session layer wraps only the auth group. The caller merges OTLP and the
+//! SPA afterwards and adds the problem normalizer and span layers outermost.
 
 use axum::Router;
 use axum::http::StatusCode;
@@ -45,8 +44,7 @@ async fn api_not_found() -> axum::response::Response {
 }
 
 /// The nine session-gated mounts, merged into one router. The session layer
-/// itself is applied by [`build_api_router`] at the combined level (covering
-/// the API nest and WS) so logged-in WS upgrades keep their identity.
+/// wraps only this group.
 fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &WsState) -> Router {
     let auth_state = auth::AuthState::new(meta.clone(), config.into());
     let me_state = me::MeState::new(meta.clone(), config.into());
@@ -71,12 +69,13 @@ fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &W
         .merge(playlist::router(playlist_state))
         .merge(admin::router(admin_state.clone()))
         .merge(admin_rooms::router(admin_state))
+        .layer(session_layer(store, config.public_domain.as_deref()))
 }
 
 /// Build the combined API router: the `/api` nest (with its own 404
-/// fallback) plus the top-level WS route, wrapped in the session layer (only
-/// with a store) and the origin guard. No SPA, no outer layers: the binary
-/// merges OTLP and the SPA afterwards and adds the normalizer and span.
+/// fallback) plus the top-level WS route, wrapped in the origin guard. No
+/// SPA, no outer layers: the binary merges OTLP and the SPA afterwards and
+/// adds the normalizer and span.
 pub fn build_api_router(
     config: &ServeConfig,
     backends: &Backends,
@@ -108,7 +107,7 @@ pub fn build_api_router(
             Err(err) => return Err(format!("media check disabled: {err}")),
         }
     }
-    let session_layer_opt = if let Some(store) = backends.store.clone() {
+    if let Some(store) = backends.store.clone() {
         let Some(meta) = backends.meta.clone() else {
             return Err("metadata database unavailable: missing handle".to_owned());
         };
@@ -117,17 +116,12 @@ pub fn build_api_router(
             api = api.merge(local_hls::router(local_range));
         }
         api = api.merge(auth_group(config, &store, &meta, &ws_state));
-        Some(session_layer(&store, config.public_domain.as_deref()))
     } else {
         tracing::warn!("auth routes disabled: valkey unavailable at startup");
-        None
-    };
+    }
     api = api.fallback(api_not_found);
     let api_nested = Router::new().nest("/api", api);
     let mut combined = api_nested.merge(bakasync_ws::ws::router(ws_state));
-    if let Some(layer) = session_layer_opt {
-        combined = combined.layer(layer);
-    }
     let origin_guard =
         origin_guard::OriginGuard::from_public_domain(config.public_domain.as_deref());
     combined = combined.layer(axum::middleware::from_fn_with_state(
