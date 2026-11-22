@@ -1,14 +1,13 @@
-//! Proxy token mint + token store (T20, PLAN §2.2 + §4).
+//! Proxy token mint + token store (T20).
 //!
-//! Moved from `bakasync::media::proxy::{token, store, mint}` (SYNC-204 step
-//! 3): pure payload/meta types, the [`TokenStore`] trait, token helpers, and
+//! Pure payload/meta types, the [`TokenStore`] trait, token helpers, and
 //! the SSRF-gated mint functions ([`mint`]). All store access goes through
 //! [`TokenStore`]; all DNS through
 //! [`DnsLookup`](crate::safety::DnsLookup); the TTL is
-//! [`MEDIA_PROXY_TTL_SECS`]. The Valkey [`Store`](TODO) impl, the proxy
-//! transport/handler, and the HLS rewrite transport stay in the monolith —
-//! they need Valkey, reqwest, and the route layer. The monolith re-exports
-//! these items from their original `media::proxy::*` paths.
+//! [`MEDIA_PROXY_TTL_SECS`]. The Valkey store impl, the proxy
+//! transport/handler, and the HLS rewrite transport live in
+//! `bakasync-store` / `bakasync-media` — they need Valkey, reqwest, and the
+//! route layer.
 //!
 //! Domain holds no store implementation: the production backend is the
 //! Valkey [`TokenStore`] impl in `bakasync-store`, and tests use that same
@@ -28,13 +27,12 @@ use thiserror::Error;
 
 use crate::safety::UrlSafetyError;
 
-/// Sliding TTL for `media:proxy:*` keys (PLAN §4: 7 d).
+/// Sliding TTL for `media:proxy:*` keys (7 d).
 ///
-/// Single source of truth: `storage::valkey::conn::MEDIA_PROXY_TTL_SECS`
-/// re-exports this value.
+/// Single source of truth: `bakasync_store::valkey::conn` re-exports this value.
 pub const MEDIA_PROXY_TTL_SECS: u64 = 7 * 24 * 3600;
 
-/// Random bytes per proxy token (PLAN §3: `rand 0.10.4` + `base64 0.23.1`).
+/// Random bytes per proxy token (`rand` + `base64`).
 pub const PROXY_TOKEN_BYTES: usize = 32;
 
 /// Same-origin proxy path prefix (mirrors the axum route).

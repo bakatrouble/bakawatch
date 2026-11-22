@@ -1,9 +1,7 @@
-//! In-process fan-out for S2C events (PLAN §2.2).
+//! In-process fan-out for S2C events.
 //!
-//! Moved from `bakasync::api::ws::fanout` (SYNC-204 step 3): a thin wrapper
-//! around a `tokio::sync::broadcast` channel. Valkey pub/sub is explicitly
-//! not used (PLAN §8); fan-out stays in-process. The monolith re-exports
-//! these items from `api::ws::{Fanout, FanoutEvent, FANOUT_CAPACITY}`.
+//! A thin wrapper around a `tokio::sync::broadcast` channel. Valkey pub/sub
+//! is explicitly not used; fan-out stays in-process.
 
 use tokio::sync::broadcast;
 
@@ -88,7 +86,7 @@ impl FanoutEvent {
 
 /// In-process fan-out: a thin wrapper around a `broadcast` sender.
 ///
-/// Valkey pub/sub is explicitly not used (PLAN §8); fan-out stays in-process.
+/// Valkey pub/sub is explicitly not used; fan-out stays in-process.
 #[derive(Clone, Debug)]
 pub struct Fanout {
     tx: broadcast::Sender<FanoutEvent>,

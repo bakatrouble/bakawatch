@@ -4,14 +4,14 @@
 //!
 //! Everything here is pure types and functions: no storage, Valkey, reqwest,
 //! yt-dlp, ffmpeg, WS transport, telemetry, config, or CLI dependency. The
-//! monolith (`bakasync`) re-exports these items from their original
-//! `bakasync::{realtime, media, api::ws::schema}::*` paths, so callers and
-//! tests keep working while `realtime` stops importing from `media`/`api`.
+//! split-out crates (`bakasync-store`, `bakasync-media`, `bakasync-ws`,
+//! `bakasync-api`) and the binary own the I/O; they depend on this crate,
+//! never the reverse.
 //!
-//! I/O stays in the monolith: the Valkey `Store` impls, the yt-dlp
+//! I/O lives outside this crate: the Valkey `Store` impls, the yt-dlp
 //! extractor/runner, the CORS prober transport, the ffprobe/ffmpeg
 //! generators, the proxy/route handlers, and the WS transport/router. See
-//! the step-3 report for the per-module reason.
+//! each module for which crate owns its counterpart.
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
 // while production builds warn on panicking helpers.

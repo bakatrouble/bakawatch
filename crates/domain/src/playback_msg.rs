@@ -1,11 +1,8 @@
-//! Typed C2S playback commands (T11, PLAN §2.3).
+//! Typed C2S playback commands (T11).
 //!
-//! Moved from `bakasync::{api::ws::schema::c2s_playback,
-//! realtime::{playback::PlaybackOp, playback_decode}}` (SYNC-204 step 3):
-//! pure serde message types plus the validated decode. The monolith
-//! re-exports these items from their original paths; the transport-level
-//! `command_from_message(&ClientMessage)` helper stays in `api::ws` — it
-//! needs the `ClientMessage` union, which stays in the monolith.
+//! Pure serde message types plus the validated decode. The transport-level
+//! `command_from_message(&ClientMessage)` helper lives in `bakasync-ws`
+//! (`ws::schema`) — it needs the `ClientMessage` union.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +16,7 @@ pub const MIN_PLAYBACK_RATE: f64 = 0.25;
 /// `playback:rate` upper bound.
 pub const MAX_PLAYBACK_RATE: f64 = 3.0;
 
-/// The six C2S playback commands (`PLAN.md` §2.3).
+/// The six C2S playback commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlaybackOp {
     Play,
@@ -108,7 +105,7 @@ pub struct PlaybackPauseMessage {
     pub current_time_ms: Option<f64>,
 }
 
-/// Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
+/// Seek the playhead (T11). Bucketed at 30 cells per 15 s.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -127,7 +124,7 @@ pub struct PlaybackSeekMessage {
     /// `true` for a scrub report made while the seek is still in progress. The
     /// room position moves, but no action-log entry is written; the final seek
     /// (without this flag) is logged once. Only `true` counts; any other
-    /// shape reads as absent, like the old handler.
+    /// shape reads as absent.
     #[serde(
         default,
         deserialize_with = "opt_bool_lenient",

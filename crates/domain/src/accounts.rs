@@ -1,20 +1,19 @@
 //! Account rows: the `user:{uid}` record plus the claim/store traits.
 //!
-//! Moved from `bakasync::auth::accounts` (SYNC-203 step 2): the row type,
-//! the atomic-claim inputs/outcomes, the [`AccountStore`] / [`PasswordStore`]
-//! traits, the site role, and the pure account helpers (`account_keys`,
-//! `new_uid`, `utc_now_secs`, `register_account`, `find_account_by_name`).
-//! All key strings are built inline with the same formats as
-//! `bakasync::storage::valkey::keys` so this crate stays dependency-free of
-//! storage. The Valkey `impl`s stay in the monolith (`auth::accounts` and
-//! `api::rest::account_routes`); they now implement these domain traits.
+//! The row type, the atomic-claim inputs/outcomes, the [`AccountStore`] /
+//! [`PasswordStore`] traits, the site role, and the pure account helpers
+//! (`account_keys`, `new_uid`, `utc_now_secs`, `register_account`,
+//! `find_account_by_name`). All key strings are built inline with the same
+//! formats as `bakasync_store::valkey::keys` so this crate stays
+//! dependency-free of storage. The Valkey `impl`s live in `bakasync-store`;
+//! the REST routes use these domain traits.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
-/// Site role assigned to every account created here (`PLAN.md` §2.10:
-/// the admin role is set by the CLI or an admin, never here).
+/// Site role assigned to every account created here (the admin role is set
+/// by the CLI or an admin, never here).
 pub const SITE_ROLE_USER: &str = "user";
 
 /// One account row: the `user:{uid}` HASH fields plus its uid.
@@ -28,9 +27,9 @@ pub struct StoredAccount {
     pub display_name: Option<String>,
     /// argon2id PHC string; empty for OIDC-only users (no password set).
     pub password_hash: String,
-    /// Site role: `user` or `admin` (`PLAN.md` §2.10).
+    /// Site role: `user` or `admin`.
     pub site_role: String,
-    /// Disabled accounts cannot log in (`PLAN.md` §2.10; set by A07).
+    /// Disabled accounts cannot log in (set by A07).
     pub disabled: bool,
     /// Unix seconds at creation, stored as a string.
     pub created_at: String,
@@ -122,7 +121,7 @@ pub trait PasswordStore: AccountStore {
 
 /// The three keys for one account: name claim, user row, identities set.
 /// The name key is lowercased here, so claims and lookups stay
-/// case-insensitive per §2.8. Formats match `storage::valkey::keys`.
+/// case-insensitive. Formats match `bakasync_store::valkey::keys`.
 #[must_use]
 pub fn account_keys(username: &str, uid: &str) -> (String, String, String) {
     (
@@ -157,8 +156,8 @@ pub fn utc_now_secs() -> String {
         .map_or_default(|d| d.as_secs().to_string())
 }
 
-/// `user:name:{lowercase}` key builder (case-insensitive per §2.8).
-/// Format matches `storage::valkey::keys::user_name`.
+/// `user:name:{lowercase}` key builder (case-insensitive).
+/// Format matches `bakasync_store::valkey::keys::user_name`.
 #[must_use]
 pub fn user_name_key(name: &str) -> String {
     format!("user:name:{}", name.to_lowercase())

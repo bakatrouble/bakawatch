@@ -1,11 +1,10 @@
-//! Flat C2S presence messages (SYNC-94/95/96).
+//! Flat C2S presence messages.
 //!
-//! Moved from `bakasync::api::ws::schema::c2s_media` (SYNC-204 step 3): the
-//! three presence-related message types only (`participant:update`,
+//! The three presence-related message types only (`participant:update`,
 //! `seek:preview`, `viewer:media:preferences`). The local-media provider
-//! messages (`local-media:chunk/ready/abr:publish`, `viewer:remint`) stay in
-//! the monolith — realtime never decodes them. The monolith re-exports from
-//! `api::ws::schema::c2s_media`.
+//! messages (`local-media:chunk`, `local-media:ready`,
+//! `local-media:abr:publish`, `viewer:remint`) live in `bakasync-ws` —
+//! realtime never decodes them.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,10 +1,8 @@
-//! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve (PLAN §2.7).
+//! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve.
 //!
-//! Moved from `bakasync::media::url_safety` (SYNC-204 step 3): pure parsing,
-//! allowlist, and trait-gated DNS checks with no I/O of their own. The
-//! production DNS implementation ([`SystemDns`]) resolves over the system
-//! resolver only. The monolith re-exports these items from their original
-//! `media::url_safety::*` paths, so behaviour is unchanged.
+//! Pure parsing, allowlist, and trait-gated DNS checks with no I/O of their
+//! own. The production DNS implementation ([`SystemDns`]) resolves over the
+//! system resolver only.
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr};
@@ -15,7 +13,7 @@ use ipnet::IpNet;
 use thiserror::Error;
 use url::{Host, Url};
 
-/// Cloud metadata endpoint. Always blocked, never allowlistable (PLAN §2.7).
+/// Cloud metadata endpoint. Always blocked, never allowlistable.
 pub const METADATA_IPV4: Ipv4Addr = Ipv4Addr::new(169, 254, 169, 254);
 
 /// CIDRs that are never public routable targets.

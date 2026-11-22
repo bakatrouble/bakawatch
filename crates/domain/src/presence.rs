@@ -2,11 +2,10 @@
 //! [`Participant`](crate::state::Participant) and the live seek-bar probe on
 //! [`Playback`](crate::state::Playback).
 //!
-//! Moved from `bakasync::realtime::presence` (SYNC-202 step 1): these three
-//! structs are pure serde value types with no wire-schema dependency. The
-//! `apply_*` mutation functions, [`PresenceError`], the validation bounds,
-//! and the presence tests stay in the monolith — they decode the WS C2S
-//! message types.
+//! These three structs are pure serde value types with no wire-schema
+//! dependency. The `apply_*` mutation functions, [`PresenceError`], the
+//! validation bounds, and the presence tests live in `bakasync-ws`
+//! (`realtime::presence`) — they decode the WS C2S message types.
 
 use std::collections::HashMap;
 

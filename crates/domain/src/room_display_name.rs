@@ -1,4 +1,4 @@
-//! Room display name (SYNC-150): the optional name shown in the header and
+//! Room display name: the optional name shown in the header and
 //! My rooms instead of the slug.
 //!
 //! The slug stays the room id, the URL, and the telemetry key. The name is

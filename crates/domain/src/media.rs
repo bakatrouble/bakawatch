@@ -1,13 +1,10 @@
-//! Media model types the playback model needs (SYNC-204 step 3).
+//! Media model types the playback model needs.
 //!
-//! Moved from `bakasync::media::resolve` (and its `captions`, `audio_tracks`,
-//! `paired_hls` submodules): pure serde value types with no I/O, no yt-dlp,
-//! no reqwest, no Valkey dependency. The pipeline builders
-//! (`build_text_tracks`, `build_audio_tracks`, `pick_paired_hls`,
-//! `resolve_media_source`, …) stay in the monolith — they need the
-//! extractor, the CORS prober, and the yt-dlp model types. The monolith
-//! re-exports these items from their original `media::resolve::*` paths, so
-//! wire names and serialization are unchanged.
+//! Pure serde value types with no I/O, no yt-dlp, no reqwest, no Valkey
+//! dependency. The pipeline builders (`build_text_tracks`,
+//! `build_audio_tracks`, `pick_paired_hls`, `resolve_media_source`, …) live
+//! in `bakasync-media` — they need the extractor, the CORS prober, and the
+//! yt-dlp model types. Wire names and serialization are unchanged.
 
 use serde::Serialize;
 use std::fmt::Write as _;

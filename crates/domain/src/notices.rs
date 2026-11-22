@@ -1,8 +1,6 @@
 //! S2C notices: deletion, rejection, admission, capabilities, clock, errors.
 //!
-//! Moved from `bakasync::api::ws::schema::s2c_notices` (SYNC-204 step 3):
-//! pure serde notices with no transport dependency. The monolith re-exports
-//! from `api::ws::schema::s2c_notices`.
+//! Pure serde notices with no transport dependency.
 
 use serde::{Deserialize, Serialize};
 
@@ -67,7 +65,7 @@ pub struct RoomJoinRejectedPayload {
     pub room_id: Option<String>,
 }
 
-/// Join rejection (PLAN §2.3 plus the §2.8 addition).
+/// Join rejection.
 ///
 /// Reasons: `password_required`, `invalid_password`, `create_forbidden`,
 /// `slug_taken`, `slug_invalid`, `custom_slug_requires_login`,
@@ -284,7 +282,7 @@ pub struct RoomErrorPayload {
     pub retry_after_ms: Option<u64>,
 }
 
-/// Server-to-client room error (PLAN §2.3).
+/// Server-to-client room error.
 ///
 /// Codes include `invalid_payload`, `unauthorized`, `rate_limited`,
 /// `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,

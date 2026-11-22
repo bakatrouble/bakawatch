@@ -1,4 +1,4 @@
-//! Action-log helpers (`PLAN.md` §2.4, ticket T13).
+//! Action-log helpers (ticket T13).
 //!
 //! [`crate::state::ActionLogEntry`] and [`crate::state::append_action_log`]
 //! (from T05) are the persisted shape and stay untouched. This module adds:
@@ -10,7 +10,7 @@
 //! - [`transfer_entry_with_reason`] / [`record_ownership_transfer`]:
 //!   constructors that include old owner id, new owner id, and reason.
 //! - [`ActionLogSnapshotEntry`] + [`action_log_newest_first`]: the
-//!   `room:snapshot` `actionLog` view (PLAN §2.3), newest entry first.
+//!   `room:snapshot` `actionLog` view, newest entry first.
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
@@ -103,7 +103,7 @@ pub fn record_ownership_transfer(
     );
 }
 
-/// `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+/// `room:snapshot` view of one log entry (the `actionLog` field).
 ///
 /// Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`,
 /// `actorUserId`, `actorUsername?`, `action`, `payload` (always an object),

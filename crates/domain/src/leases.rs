@@ -1,12 +1,10 @@
-//! Single-flight resolve lease + reclaim helpers (N02/N05, PLAN §4).
+//! Single-flight resolve lease + reclaim helpers.
 //!
-//! Moved from `bakasync::media::ytdlp::{lock, lease, reclaim}` (SYNC-204 step
-//! 3): the [`LockBackend`]/[`LeaseBackend`] storage seams, the pure TTL and
-//! member helpers, and the [`ReclaimDecision`] outcome. The Valkey impls, the
-//! heartbeat guard, the extract-lock runner, and the reclaim scan/spawn tasks
-//! stay in the monolith — they need the store, the key layout, tokio timers,
-//! and tracing. The monolith re-exports these items from their original
-//! `media::ytdlp::*` paths.
+//! The [`LockBackend`]/[`LeaseBackend`] storage seams, the pure TTL and
+//! member helpers, and the [`ReclaimDecision`] outcome. The Valkey impls,
+//! the heartbeat guard, the extract-lock runner, and the reclaim
+//! scan/spawn tasks live in `bakasync-media` / `bakasync-store` — they need
+//! the store, the key layout, tokio timers, and tracing.
 
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};

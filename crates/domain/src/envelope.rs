@@ -1,9 +1,8 @@
-//! Shared inbound envelope for WS client messages (PLAN §2.3, flat).
+//! Shared inbound envelope for WS client messages.
 //!
-//! Moved from `bakasync::api::ws::schema` (SYNC-204 step 3): the flat
-//! `{type, requestId, roomId, sourceUserId}` envelope plus the lenient
-//! decoders shared by the C2S structs. Pure serde with no transport
-//! dependency. The monolith re-exports from `api::ws::schema`.
+//! The flat `{type, requestId, roomId, sourceUserId}` envelope plus the
+//! lenient decoders shared by the C2S structs. Pure serde with no transport
+//! dependency.
 
 /// Lenient optional string: anything that is not a string reads as absent.
 #[allow(clippy::unnecessary_wraps)] // serde `deserialize_with` requires a `Result` return.
@@ -50,14 +49,14 @@ where
     Ok(<Option<bool> as serde::Deserialize>::deserialize(deserializer).unwrap_or(None))
 }
 
-/// Shared inbound envelope for every client message (PLAN §2.3, flat).
+/// Shared inbound envelope for every client message.
 ///
 /// The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields
 /// inline}`. Each C2S struct flattens this so the three meta fields are
 /// declared once; [`ClientMessage`](c2s::ClientMessage) exposes them
 /// per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id`
-/// stays lenient like the old field reads: a wrongly typed value reads as
-/// absent and the socket's joined room applies.
+/// stays lenient: a wrongly typed value reads as absent and the socket's
+/// joined room applies.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -65,7 +64,7 @@ pub struct Envelope {
     /// Client-supplied id used for `requestId` dedupe.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_id: Option<String>,
-    /// Room slug the message targets (SYNC-186: the wire keeps the slug);
+    /// Room slug the message targets (the wire keeps the slug);
     /// falls back to the socket's joined room when absent.
     #[serde(
         default,

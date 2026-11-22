@@ -1,11 +1,11 @@
-//! Pure room-slug validation and generation (`PLAN.md` §2.8, §4).
+//! Pure room-slug validation and generation.
 //!
-//! Moved from `bakasync::realtime::slugs` (SYNC-202 step 1): the charset rule,
-//! the random `petname` generation, and the random-shape check are pure —
-//! no store, no JSON errors. The atomic Valkey claims (`claim_custom_slug`,
-//! `claim_random_slug`, `release_slug`), [`SlugError`], and
-//! `normalize_custom_slug` stay in the monolith: normalizing returns the
-//! store-flavored error and claiming touches Valkey.
+//! The charset rule, the random `petname` generation, and the random-shape
+//! check are pure — no store, no JSON errors. The atomic Valkey claims
+//! (`claim_custom_slug`, `claim_random_slug`, `release_slug`),
+//! `SlugError`, and the store-flavored `normalize_custom_slug` live in
+//! `bakasync-ws` (`realtime::slugs`): normalizing returns the store-flavored
+//! error and claiming touches Valkey.
 //!
 //! Custom slugs are trimmed, lowercased, and restricted to `[a-z0-9_-]`,
 //! `1..=128` chars, excluding the reserved route names. Random slugs are
@@ -13,14 +13,14 @@
 //! word lists are lowercase `[a-z]` only, so output always satisfies the
 //! custom charset.
 
-/// Maximum slug length (PLAN §2.8: 1–128 chars, same bound as `roomId`).
+/// Maximum slug length (1–128 chars, same bound as `roomId`).
 pub const MAX_SLUG_LENGTH: usize = 128;
 /// Words per random slug (adverb–adjective–noun).
 pub const RANDOM_SLUG_WORDS: u8 = 3;
 /// Separator for random slugs; `-` is inside the custom slug charset.
 pub const RANDOM_SLUG_SEPARATOR: &str = "-";
 
-/// Slugs that are never claimable (PLAN §2.8): route and API names.
+/// Slugs that are never claimable: route and API names.
 pub const RESERVED_SLUGS: &[&str] = &[
     "api", "room", "login", "register", "account", "admin", "privacy", "terms", "imprint", "_next",
 ];
@@ -44,9 +44,8 @@ pub fn generate_random_slug() -> String {
 }
 
 /// `true` when `slug` has the random-petname shape: adverb–adjective–noun
-/// from the bundled `petname` word lists (SYNC-160 migration: old room
-/// records without the permanence flag count as permanent unless they look
-/// like this). Membership-tested against the default (medium) lists, so a
+/// from the bundled `petname` word lists (records without the permanence
+/// flag count as permanent unless they look like this). Membership-tested against the default (medium) lists, so a
 /// custom slug that merely has two dashes (`my-cool-room`) still counts as
 /// custom unless its words happen to be petname words in order.
 #[must_use]
@@ -73,7 +72,7 @@ pub enum SlugNormalizeError {
 }
 
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
-/// and the reserved list (`PLAN.md` §2.8). Pure: the monolith maps this to
+/// and the reserved list. Pure: `bakasync-ws` maps this to
 /// its store-flavored `SlugError::Invalid`.
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugNormalizeError> {
     let slug = raw.trim().to_lowercase();

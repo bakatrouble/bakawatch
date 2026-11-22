@@ -1,6 +1,6 @@
 //! Persisted room state record and pure state helpers.
 //!
-//! Mirrors `PLAN.md` §4 (`room:{id}:state` JSON). All wire names are camelCase
+//! Mirrors the stored `room:{id}:state` JSON. All wire names are camelCase
 //! via `serde(rename_all)`. Ownership transfer itself lives in
 //! [`crate::ownership`]; the helpers here never change owner fields.
 
@@ -21,7 +21,7 @@ pub enum OwnerKind {
     Anonymous,
 }
 
-/// Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only.
+/// Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -40,7 +40,7 @@ pub struct Creator {
     pub kind: OwnerKind,
 }
 
-/// One playlist entry. Core fields from §2.4; anything future milestones add rides along in `extra`.
+/// One playlist entry. Anything beyond the core fields rides along in `extra`.
 /// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,7 +137,7 @@ pub struct Playback {
     pub server_now_ms: i64,
     pub video_loop: LoopMode,
     pub playlist_loop: LoopMode,
-    /// Live seek-bar probe; `None` while nobody previews (SYNC-95).
+    /// Live seek-bar probe; `None` while nobody previews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seek_preview: Option<SeekPreview>,
 }
@@ -166,9 +166,9 @@ pub struct Participant {
     pub username: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar_style: Option<String>,
-    /// Join time in unix millis; decides prune succession order (§2.4).
+    /// Join time in unix millis; decides prune succession order.
     pub connected_at: i64,
-    /// Presence write-back (SYNC-94/96), flattened so snapshots keep the flat participant shape.
+    /// Presence write-back, flattened so snapshots keep the flat participant shape.
     #[serde(default, flatten)]
     pub presence: PresenceFields,
 }
@@ -186,7 +186,7 @@ impl Participant {
     }
 }
 
-/// One action-log entry (no chat; filters only, §2.4).
+/// One action-log entry (no chat; filters only).
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -212,7 +212,7 @@ impl ActionLogEntry {
     }
 }
 
-/// Public room-security block (§2.4): secrets persist server-side, never reach clients.
+/// Public room-security block: secrets persist server-side, never reach clients.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoomSecurity {
@@ -254,26 +254,27 @@ pub struct RoomState {
     pub owner_updated_at: i64,
     /// Who created the room (audit); stable across ownership transfers.
     pub creator: Creator,
-    /// Per-room YouTube IFrame override (SYNC-115): `Some(on/off)` pins the
+    /// Per-room YouTube IFrame override: `Some(on/off)` pins the
     /// room, `None` falls back to the `YOUTUBE_IFRAME_DEFAULT` server
-    /// setting. Absent in older records (`serde(default)` backfills `None`).
+    /// setting. Absent in stored records without the field (`serde(default)`
+    /// backfills `None`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_iframe: Option<bool>,
-    /// Optional room display name (SYNC-150): shown in the header and My
+    /// Optional room display name: shown in the header and My
     /// rooms instead of the slug. The slug stays the room id, the URL, and
-    /// the telemetry key. `None` (or absent in older records) falls back to
-    /// the slug. Never logged or shipped to telemetry.
+    /// the telemetry key. `None` (or absent in stored records without the
+    /// field) falls back to the slug. Never logged or shipped to telemetry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
-    /// `true` for rooms created with a custom slug (SYNC-160): they are
-    /// never swept. Random-slug rooms are temporary. Absent in older
-    /// records (`serde(default)` backfills `false`); the migration rule in
-    /// [`is_permanent`] treats custom-slug records as permanent anyway.
+    /// `true` for rooms created with a custom slug: they are never swept.
+    /// Random-slug rooms are temporary. Absent in stored records without the
+    /// field (`serde(default)` backfills `false`); [`is_permanent`] treats
+    /// custom-slug records as permanent anyway.
     #[serde(default)]
     pub permanent: bool,
-    /// Unix millis when the room last became empty (SYNC-160): set when the
-    /// last participant leaves (or at creation, which has no participants),
-    /// cleared when someone joins. Absent in older records (`serde(default)`
+    /// Unix millis when the room last became empty: set when the last
+    /// participant leaves (or at creation), cleared when someone joins.
+    /// Absent in stored records without the field (`serde(default)`
     /// backfills `None`, which the sweeper treats as "unknown, keep").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_since_ms: Option<i64>,
@@ -286,13 +287,13 @@ pub struct RoomState {
     pub updated_at: i64,
     pub generation: u64,
     pub structural_revision: u64,
-    /// CAS fencing counter: `0` for pre-fencing records (`serde(default)` backfills); bumped on
-    /// every [`room_state_update`](super::store::room_state_update) write.
+    /// CAS fencing counter: `0` for records stored before fencing (`serde(default)` backfills); bumped on
+    /// every `bakasync_ws::realtime::store::room_state_update` write.
     #[serde(default)]
     pub revision: u64,
 }
 
-/// Effective YouTube IFrame playback for a room (SYNC-115): the per-room
+/// Effective YouTube IFrame playback for a room: the per-room
 /// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
 /// setting applies.
 #[must_use]
@@ -300,8 +301,8 @@ pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
     state.youtube_iframe.unwrap_or(default)
 }
 
-/// Effective permanence (SYNC-160 migration): the stored flag, or a
-/// custom (non-random-petname) slug. Old records predate the flag and parse
+/// Effective permanence: the stored flag, or a
+/// custom (non-random-petname) slug. Records stored before the flag parse
 /// it as `false`, so custom-slug rooms stay permanent without a rewrite;
 /// only random-shaped slugs rely on the flag.
 #[must_use]
@@ -338,7 +339,7 @@ pub fn create_room_state(
         youtube_iframe: None,
         display_name: None,
         permanent: false,
-        // Created with no participants: empty from the start (SYNC-160).
+        // Created with no participants: empty from the start.
         // The creator's join clears this through `add_participant`.
         empty_since_ms: Some(now_ms),
         playlist: Vec::new(),
@@ -358,7 +359,7 @@ pub fn create_room_state(
 }
 
 /// Insert or replace a participant. Never touches owner fields. Someone
-/// joined, so the room is not empty (SYNC-160 clears `empty_since_ms`).
+/// joined, so the room is not empty (joining clears `empty_since_ms`).
 pub fn add_participant(
     state: &mut RoomState,
     user_id: &str,
@@ -371,7 +372,7 @@ pub fn add_participant(
 }
 
 /// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
-/// When the last participant leaves, the room becomes empty (SYNC-160 stamps `empty_since_ms`).
+/// When the last participant leaves, the room becomes empty (leaving stamps `empty_since_ms`).
 pub fn remove_participant(
     state: &mut RoomState,
     user_id: &str,
@@ -396,15 +397,14 @@ pub fn append_action_log(state: &mut RoomState, entry: ActionLogEntry, limit: us
     }
 }
 
-/// Full state rides the pub/sub message only up to this JSON size (SYNC-112);
+/// Full state rides the pub/sub message only up to this JSON size;
 /// bigger rooms publish the revision alone and subscribers fetch with one GET.
 pub const STATE_PUBLISH_MAX_BYTES: usize = 64 * 1024;
 
-/// Encode a room-state pub/sub payload for `room:{id}:state` (SYNC-112):
+/// Encode a room-state pub/sub payload for `room:{id}:state`:
 /// `{"revision": N, "state": {...} | null}`. The state is inline when its
 /// JSON fits [`STATE_PUBLISH_MAX_BYTES`], otherwise `null` (revision only).
-/// Pure: moved from `bakasync::realtime::store` so storage can publish
-/// without depending on realtime.
+/// Pure: this lives here so storage can publish without depending on realtime.
 #[must_use]
 pub fn state_publish_payload(state: &RoomState) -> String {
     let json = serde_json::to_string(state).unwrap_or_default();

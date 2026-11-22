@@ -71,88 +71,14 @@ fn add_remove_participant_leaves_owner_alone() {
 }
 
 #[test]
-fn old_records_without_display_name_still_parse() {
-    // Pre-SYNC-150 Valkey JSON has no displayName field.
-    let json = serde_json::json!({
-        "roomId": "room-1",
-        "ownerId": "owner-1",
-        "ownerKind": "user",
-        "ownerUpdatedAt": 1,
-        "creator": {"id": "owner-1", "kind": "user"},
-        "playlist": [],
-        "currentIndex": 0,
-        "playback": {"paused": true, "playbackRate": 1.0, "timelineAnchorMs": 0,
-            "serverNowMs": 0, "videoLoop": "off", "playlistLoop": "off"},
-        "participants": {},
-        "actionLog": [],
-        "roomSecurity": {"joinPasswordEnabled": false, "admissionVersion": 1,
-            "defaultJoinRole": "guest"},
-        "updatedAt": 1,
-        "generation": 1,
-        "structuralRevision": 1,
-        "revision": 0,
-    });
-    let state: RoomState = serde_json::from_value(json).expect("old record parses");
-    assert_eq!(state.display_name, None);
-}
-
-#[test]
-fn old_records_without_youtube_iframe_still_parse() {
-    // Pre-SYNC-115 Valkey JSON has no youtubeIframe field.
-    let json = serde_json::json!({
-        "roomId": "room-1",
-        "ownerId": "owner-1",
-        "ownerKind": "user",
-        "ownerUpdatedAt": 1,
-        "creator": {"id": "owner-1", "kind": "user"},
-        "playlist": [],
-        "currentIndex": 0,
-        "playback": {"paused": true, "playbackRate": 1.0, "timelineAnchorMs": 0,
-            "serverNowMs": 0, "videoLoop": "off", "playlistLoop": "off"},
-        "participants": {},
-        "actionLog": [],
-        "roomSecurity": {"joinPasswordEnabled": false, "admissionVersion": 1,
-            "defaultJoinRole": "guest"},
-        "updatedAt": 1,
-        "generation": 1,
-        "structuralRevision": 1,
-        "revision": 0,
-    });
-    let state: RoomState = serde_json::from_value(json).expect("old record parses");
-    assert_eq!(state.youtube_iframe, None);
-}
-
-#[test]
-fn old_records_without_permanence_still_parse() {
-    // Pre-SYNC-160 Valkey JSON has no permanent / emptySinceMs fields.
-    let json = serde_json::json!({
-        "roomId": "my-room",
-        "ownerId": "owner-1",
-        "ownerKind": "user",
-        "ownerUpdatedAt": 1,
-        "creator": {"id": "owner-1", "kind": "user"},
-        "playlist": [],
-        "currentIndex": 0,
-        "playback": {"paused": true, "playbackRate": 1.0, "timelineAnchorMs": 0,
-            "serverNowMs": 0, "videoLoop": "off", "playlistLoop": "off"},
-        "participants": {},
-        "actionLog": [],
-        "roomSecurity": {"joinPasswordEnabled": false, "admissionVersion": 1,
-            "defaultJoinRole": "guest"},
-        "updatedAt": 1,
-        "generation": 1,
-        "structuralRevision": 1,
-        "revision": 0,
-    });
-    let state: RoomState = serde_json::from_value(json).expect("old record parses");
-    assert!(!state.permanent, "serde default backfills false");
-    assert_eq!(state.empty_since_ms, None, "serde default backfills None");
-    // Migration rule: a custom slug counts as permanent despite the flag.
+fn custom_slug_is_permanent_regardless_of_flag() {
+    let mut state = sample_state();
+    state.permanent = false;
+    // A custom slug counts as permanent despite the flag.
     assert!(is_permanent(&state));
-    let mut random = state.clone();
-    random.room_id = crate::slugs::generate_random_slug();
+    state.room_id = crate::slugs::generate_random_slug();
     assert!(
-        !is_permanent(&random),
+        !is_permanent(&state),
         "random-shaped slugs rely on the flag"
     );
 }

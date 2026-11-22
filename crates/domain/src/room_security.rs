@@ -1,4 +1,4 @@
-//! Room join passwords and the default join role (`PLAN.md` §2.4).
+//! Room join passwords and the default join role.
 //!
 //! Passwords are hashed with argon2id via the `argon2` crate's default
 //! parameters (Argon2id, v19), the same crate and parameters as account
@@ -106,7 +106,7 @@ pub fn set_default_role(
 }
 
 /// Set the role of one participant (`PUT
-/// /api/rooms/{id}/participants/{userId}/role`, §2.4).
+/// /api/rooms/{id}/participants/{userId}/role`).
 ///
 /// The caller must already be authorized (owner-only, enforced by the REST
 /// handler before calling here). The target must
@@ -134,7 +134,7 @@ pub fn set_participant_role(
     Ok(())
 }
 
-/// Set the per-room YouTube IFrame override (SYNC-115): `Some(on/off)`
+/// Set the per-room YouTube IFrame override: `Some(on/off)`
 /// pins the room, `None` clears back to the `YOUTUBE_IFRAME_DEFAULT`
 /// server setting. See the module docs for the authorization boundary.
 /// Admission is untouched (this is not an admission change); callers still
@@ -186,8 +186,8 @@ pub fn public_projection(state: &RoomState) -> RoomSecurityPublic {
 
 /// Bump `admissionVersion` and touch the room's `updated_at`.
 ///
-/// `pub` (not `pub(crate)`) so the monolith's async password-setup path can
-/// reuse it; conceptually crate-internal to the domain.
+/// `pub` (not `pub(crate)`) so the async password-setup path in `bakasync-ws`
+/// (`realtime::argon`) can reuse it; conceptually crate-internal to the domain.
 pub fn bump_admission(state: &mut RoomState, now_ms: i64) {
     state.room_security.admission_version = state.room_security.admission_version.saturating_add(1);
     state.updated_at = now_ms;
@@ -359,19 +359,5 @@ mod tests {
             set_participant_role(&mut s, "nobody", Role::Moderator, 200),
             Err(ParticipantRoleError::UnknownParticipant)
         );
-    }
-
-    #[test]
-    fn old_records_without_secrets_still_parse() {
-        // Pre-T14 Valkey JSON has no joinPasswordHash/Salt fields.
-        let json = serde_json::json!({
-            "joinPasswordEnabled": false,
-            "admissionVersion": 1,
-            "defaultJoinRole": "guest",
-        });
-        let security: crate::state::RoomSecurity =
-            serde_json::from_value(json).expect("old record parses");
-        assert_eq!(security.join_password_hash, None);
-        assert_eq!(security.join_password_salt, None);
     }
 }

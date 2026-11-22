@@ -1,10 +1,8 @@
-//! Server thumbnail cache-key helpers (SYNC-147).
+//! Server thumbnail cache-key helpers.
 //!
-//! Moved from `bakasync::media::thumbnail` (SYNC-204 step 3): pure key/URL/
-//! offset helpers with no fs, process, or network dependency. Generation
-//! (`generate_thumbnail`), the disk cache ([`ThumbnailCache`](TODO)), and
-//! the route stay in the monolith. The monolith re-exports these items from
-//! `media::thumbnail::*`.
+//! Pure key/URL/offset helpers with no fs, process, or network dependency.
+//! Generation (`generate_thumbnail`), the disk cache, and the route live in
+//! `bakasync-media`.
 
 use crate::tokens::url_sha256_hex;
 

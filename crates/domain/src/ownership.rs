@@ -1,10 +1,10 @@
 //! Persisted ownership: the only path that changes a room's owner.
 //!
-//! `PLAN.md` §2.4: ownership lives in the room record and moves to the
-//! earliest connected moderator, then the earliest connected guest, on
-//! prune/cleanup — never on transient disconnect, never derived from
-//! presence. [`transfer_ownership`] rewrites the owner fields and appends
-//! the action-log entry in one mutation so callers persist a single record.
+//! Ownership lives in the room record and moves to the earliest connected
+//! moderator, then the earliest connected guest, on prune/cleanup — never
+//! on transient disconnect, never derived from presence.
+//! [`transfer_ownership`] rewrites the owner fields and appends the
+//! action-log entry in one mutation so callers persist a single record.
 
 use serde_json::json;
 
@@ -52,7 +52,7 @@ pub fn transfer_ownership(
 }
 
 /// Pick the prune successor: earliest connected moderator first, then
-/// earliest connected guest (§2.4). The current owner never succeeds itself.
+/// earliest connected guest. The current owner never succeeds itself.
 /// Returns `None` when no other participant can take ownership.
 #[must_use]
 pub fn prune_successor(state: &RoomState) -> Option<String> {
@@ -78,7 +78,7 @@ pub fn prune_successor(state: &RoomState) -> Option<String> {
 /// Resolves a participant identity to its [`OwnerKind`] from the accounts
 /// schema: an identity with a `user:{uid}` row is a user, otherwise
 /// anonymous. Kept as a trait so tests use a fake and production reads
-/// Valkey through the monolith store.
+/// Valkey through the store (`bakasync-ws` `realtime::store`).
 pub trait OwnerKindResolver {
     /// Lookup failure type.
     type Error;

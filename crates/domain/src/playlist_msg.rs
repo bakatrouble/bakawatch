@@ -1,11 +1,8 @@
 //! Flat C2S playlist queue and write-back commands (T12).
 //!
-//! Moved from `bakasync::{api::ws::schema::{c2s_playlist,
-//! c2s_playlist_cmd}, realtime::playlist_advance::AdvanceReason}` (SYNC-204
-//! step 3): pure serde message types plus the validated decode. The
-//! transport-level `command_from_message(&ClientMessage)` helper stays in
-//! `api::ws` — it needs the `ClientMessage` union. The monolith re-exports
-//! from the original paths.
+//! Pure serde message types plus the validated decode. The transport-level
+//! `command_from_message(&ClientMessage)` helper lives in `bakasync-ws`
+//! (`ws::schema`) — it needs the `ClientMessage` union.
 
 use serde::{Deserialize, Serialize};
 
@@ -35,9 +32,9 @@ impl AdvanceReason {
 
 /// Point `currentIndex` at `index` (bounds-checked).
 ///
-/// Rejected since SYNC-144: the playlist is a queue and row clicks must
-/// never switch the playing item. The server answers `room:error` /
-/// `selection_locked`; use `playlist:advance` to move the playing item.
+/// Rejected: the playlist is a queue and row clicks must never switch the
+/// playing item. The server answers `room:error` / `selection_locked`; use
+/// `playlist:advance` to move the playing item.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -53,12 +50,12 @@ pub struct PlaylistSelectMessage {
     pub envelope: Envelope,
     /// 0-based playlist position. The select op is rejected with
     /// `selection_locked` without reading the position, so an absent index
-    /// defaults (the old handler never touched the payload either).
+    /// defaults (the payload is never touched either).
     #[serde(default)]
     pub index: u64,
 }
 
-/// Advance the queue past its current item (SYNC-144/145/146).
+/// Advance the queue past its current item.
 ///
 /// Applies only when `itemId` is the current item's id (duplicates and
 /// stale reports are no-ops); the last item is never removed. `reason` is
@@ -80,7 +77,7 @@ pub struct PlaylistAdvanceMessage {
     /// Id of the item expected to be current.
     pub item_id: String,
     /// `skip` or `ended`. Serde enforces the spelling; anything else nacks
-    /// `invalid_payload` like the old `reason` read did.
+    /// `invalid_payload`.
     pub reason: AdvanceReason,
 }
 

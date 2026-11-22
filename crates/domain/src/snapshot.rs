@@ -1,11 +1,9 @@
 //! Flat S2C room events: snapshot, control, presence.
 //!
-//! Moved from `bakasync::api::ws::schema::s2c` (SYNC-204 step 3): pure
-//! serde projections over [`RoomState`](crate::state::RoomState) with no
+//! Pure serde projections over [`RoomState`](crate::state::RoomState) with no
 //! transport dependency. Realtime builds its `room:snapshot` /
 //! `room:control` / `presence:batch` envelopes from these structs directly;
-//! `api::ws::schema::ServerMessage` wraps them for the wire. The monolith
-//! re-exports from `api::ws::schema::s2c`.
+//! `ServerMessage` (in `bakasync-ws`) wraps them for the wire.
 
 use std::collections::HashMap;
 
@@ -125,7 +123,7 @@ pub fn snapshot_payload(state: &RoomState, youtube_iframe_default: bool) -> Room
     }
 }
 
-/// Room structure snapshot (PLAN §2.3).
+/// Room structure snapshot.
 ///
 /// The payload carries the public security view (never hash/salt) and the
 /// action log newest-first. Emitted on join and after every mutation.
@@ -221,7 +219,7 @@ pub enum RoomControlPayload {
     Playback(RoomPlaybackPayload),
 }
 
-/// Room structure-change notice (PLAN §2.3).
+/// Room structure-change notice.
 ///
 /// Emitted whenever `structural_revision` moves (join included). The join
 /// and ticker shape carries `{roomId, state: {playlist, position:
@@ -309,7 +307,7 @@ impl PresenceBatchBody {
     }
 }
 
-/// Per-user clock batch (~250 ms cadence, PLAN §2.3).
+/// Per-user clock batch (~250 ms cadence).
 ///
 /// Entries carry per-user clocks plus `localPlayback` state once presence
 /// write-back lands; the ticker builds them from room participants.

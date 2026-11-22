@@ -164,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn hls_hint_matches_old_playlist_target_hint() {
+    fn hls_hint_targets() {
         assert!(hls_target_hint("https://cdn.example/live.m3u8", ""));
         assert!(hls_target_hint(
             "https://cdn.example/seg",

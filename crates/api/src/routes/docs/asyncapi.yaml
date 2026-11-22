@@ -690,7 +690,7 @@ components:
       - roomId
       - action
       description: |-
-        `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+        `room:snapshot` view of one log entry (the `actionLog` field).
 
         Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
     AddedItemView:
@@ -777,16 +777,18 @@ components:
           type:
           - string
           - "null"
-          description: "Room slug the message targets (SYNC-186: the wire keeps the slug); falls back to the socket's joined room when absent."
+          description: >-
+            Room slug the message targets (the wire keeps the slug); falls back to the
+            socket's joined room when absent.
         sourceUserId:
           type:
           - string
           - "null"
           description: Sender identity, when present.
       description: |-
-        Shared inbound envelope for every client message (PLAN §2.3, flat).
+        Shared inbound envelope for every client message.
 
-        The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient like the old field reads: a wrongly typed value reads as absent and the socket's joined room applies.
+        The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient: a wrongly typed value reads as absent and the socket's joined room applies.
     ImportOutcome:
       type: object
       properties:
@@ -1048,7 +1050,7 @@ components:
         connectedAt:
           type: integer
           format: int64
-          description: Join time in unix millis; decides prune succession order (§2.4).
+          description: Join time in unix millis; decides prune succession order.
       required:
       - role
       - connectedAt
@@ -1113,7 +1115,7 @@ components:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
           - type: "null"
-          description: Live seek-bar probe; `None` while nobody previews (SYNC-95).
+          description: Live seek-bar probe; `None` while nobody previews.
       required:
       - paused
       - playbackRate
@@ -1230,12 +1232,12 @@ components:
           type:
           - boolean
           - "null"
-          description: "`true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent, like the old handler."
+          description: "`true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent."
       required:
       - targetMs
       allOf:
       - $ref: "#/components/schemas/Envelope"
-      description: Seek the playhead (T11). Bucketed at 30 cells per 15 s (§2.7).
+      description: Seek the playhead (T11). Bucketed at 30 cells per 15 s.
     PlaylistAdvanceMessage:
       type: object
       properties:
@@ -1248,14 +1250,14 @@ components:
           description: Id of the item expected to be current.
         reason:
           $ref: "#/components/schemas/AdvanceReason"
-          description: "`skip` or `ended`. Serde enforces the spelling; anything else nacks `invalid_payload` like the old `reason` read did."
+          description: "`skip` or `ended`. Serde enforces the spelling; anything else nacks `invalid_payload`."
       required:
       - itemId
       - reason
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Advance the queue past its current item (SYNC-144/145/146).
+        Advance the queue past its current item.
 
         Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/moderator only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
     PlaylistItem:
@@ -1278,9 +1280,7 @@ components:
       required:
       - id
       additionalProperties: {}
-      description: >-
-        One playlist entry. Core fields from §2.4; anything future milestones add rides
-        along in `extra`.
+      description: One playlist entry. Anything beyond the core fields rides along in `extra`.
     PlaylistItemDurationMessage:
       type: object
       properties:
@@ -1383,14 +1383,14 @@ components:
           minimum: 0
           description: >-
             0-based playlist position. The select op is rejected with `selection_locked`
-            without reading the position, so an absent index defaults (the old handler never
-            touched the payload either).
+            without reading the position, so an absent index defaults (the payload is never
+            touched either).
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
         Point `currentIndex` at `index` (bounds-checked).
 
-        Rejected since SYNC-144: the playlist is a queue and row clicks must never switch the playing item. The server answers `room:error` / `selection_locked`; use `playlist:advance` to move the playing item.
+        Rejected: the playlist is a queue and row clicks must never switch the playing item. The server answers `room:error` / `selection_locked`; use `playlist:advance` to move the playing item.
     PresenceBatchBody:
       type: object
       properties:
@@ -1422,7 +1422,7 @@ components:
       - roomId
       - payload
       description: |-
-        Per-user clock batch (~250 ms cadence, PLAN §2.3).
+        Per-user clock batch (~250 ms cadence).
 
         Entries carry per-user clocks plus `localPlayback` state once presence write-back lands; the ticker builds them from room participants.
     PresenceEntry:
@@ -1546,7 +1546,7 @@ components:
       - moderator
       - guest
       default: guest
-      description: "Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only."
+      description: "Room role: owner/moderator may mutate, guest may not; security ops stay owner-only."
     RoomControlMessage:
       type: object
       properties:
@@ -1565,7 +1565,7 @@ components:
       - roomId
       - payload
       description: |-
-        Room structure-change notice (PLAN §2.3).
+        Room structure-change notice.
 
         Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, state: {playlist, position: {playback, currentIndex}, structuralRevision}}`; the playback-mutation shape carries `{generation, position: {playback, currentIndex}, updatedAt, serverWallNowMs}`.
     RoomControlPayload:
@@ -1588,12 +1588,11 @@ components:
           - "null"
           description: >-
             Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A
-            wrongly typed value reads as absent (then mismatches), like the old `confirm` read
-            did.
+            wrongly typed value reads as absent (then mismatches).
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Owner-only room deletion over WS (T25, §2.10).
+        Owner-only room deletion over WS (T25).
 
         The caller proves ownership from the last `room:join`; success fans out `room:deleted` and the transport closes member sockets.
     RoomDeletedMessage:
@@ -1640,7 +1639,7 @@ components:
       - type
       - payload
       description: |-
-        Server-to-client room error (PLAN §2.3).
+        Server-to-client room error.
 
         Codes include `invalid_payload`, `unauthorized`, `rate_limited`, `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`, `confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`, `playlist_limit`, `ssrf_blocked`, `resolve_failed`, `cannot_change_owner`, and `item_not_found`. `retryAfterMs` rides along on `rate_limited` only; `reason` carries the resolver/preview detail.
     RoomErrorPayload:
@@ -1708,9 +1707,9 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Client-to-server room join / room creation request (PLAN §2.3).
+        Client-to-server room join / room creation request.
 
-        A new `roomId` performs room creation (§2.8). Anonymous sockets send `userId` + `userSecret`; logged-in session-cookie users omit both.
+        A new `roomId` performs room creation. Anonymous sockets send `userId` + `userSecret`; logged-in session-cookie users omit both.
     RoomJoinRejectedMessage:
       type: object
       properties:
@@ -1725,7 +1724,7 @@ components:
       - type
       - payload
       description: |-
-        Join rejection (PLAN §2.3 plus the §2.8 addition).
+        Join rejection.
 
         Reasons: `password_required`, `invalid_password`, `create_forbidden`, `slug_taken`, `slug_invalid`, `custom_slug_requires_login`, `rate_limited`, `identity_mismatch`.
     RoomJoinRejectedPayload:
@@ -1806,7 +1805,7 @@ components:
       - roomId
       - payload
       description: |-
-        Room structure snapshot (PLAN §2.3).
+        Room structure snapshot.
 
         The payload carries the public security view (never hash/salt) and the action log newest-first. Emitted on join and after every mutation.
     RoomSnapshotPayload:
@@ -2043,7 +2042,7 @@ components:
       - control
       - embed
       default: room
-      description: Session kind from `room:join` (§2.3). Defaults to `room`.
+      description: Session kind from `room:join`. Defaults to `room`.
     SignalBody:
       type: object
       properties:

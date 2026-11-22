@@ -1,4 +1,4 @@
-//! SSRF-gated, deduped proxy-token mint (T20, PLAN §2.2 + §4).
+//! SSRF-gated, deduped proxy-token mint (T20).
 //!
 //! Pure policy over the [`TokenStore`](super::TokenStore) trait: no backend
 //! types appear here. The Valkey backend lives in `bakasync-store`; tests

@@ -1,15 +1,12 @@
 //! Flat C2S room messages: join and delete.
 //!
-//! Moved from `bakasync::api::ws::schema::c2s_room` plus
-//! `bakasync::realtime::dispatch::join::SessionKind` (SYNC-204 step 3): pure
-//! serde join/delete types with no transport dependency. The monolith
-//! re-exports from both original paths.
+//! Pure serde join/delete types with no transport dependency.
 
 use serde::{Deserialize, Serialize};
 
 use crate::envelope::{Envelope, opt_string_lenient};
 
-/// Session kind from `room:join` (§2.3). Defaults to `room`.
+/// Session kind from `room:join`. Defaults to `room`.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -21,9 +18,9 @@ pub enum SessionKind {
     Embed,
 }
 
-/// Client-to-server room join / room creation request (PLAN §2.3).
+/// Client-to-server room join / room creation request.
 ///
-/// A new `roomId` performs room creation (§2.8). Anonymous sockets send
+/// A new `roomId` performs room creation. Anonymous sockets send
 /// `userId` + `userSecret`; logged-in session-cookie users omit both.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,7 +58,7 @@ pub struct RoomJoinMessage {
     pub initial_media_url: Option<String>,
 }
 
-/// Owner-only room deletion over WS (T25, §2.10).
+/// Owner-only room deletion over WS (T25).
 ///
 /// The caller proves ownership from the last `room:join`; success fans out
 /// `room:deleted` and the transport closes member sockets.
@@ -79,8 +76,7 @@ pub struct RoomDeleteMessage {
     #[serde(flatten)]
     pub envelope: Envelope,
     /// Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.
-    /// A wrongly typed value reads as absent (then mismatches), like the old
-    /// `confirm` read did.
+    /// A wrongly typed value reads as absent (then mismatches).
     #[serde(
         default,
         deserialize_with = "opt_string_lenient",

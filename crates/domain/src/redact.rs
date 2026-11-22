@@ -1,14 +1,13 @@
-//! Telemetry value redaction (SYNC-149): one helper for every span field
+//! Telemetry value redaction: one helper for every span field
 //! and log attribute shipped to the collector.
 //!
-//! Moved to the domain crate in SYNC-206 step 5: the media pipeline and the
-//! store-adjacent spans redact through this single copy instead of each
-//! crate carrying its own. Room ids are petname slugs (see [`crate::slugs`])
-//! and pass through as the raw slug: the slug is also the room's join link,
-//! so it carries no more secrecy than the URL the browser already shows. Item ids
-//! stay hashed client-side; usernames hash to a stable `user:<sha256-8>`
-//! pseudonym here. Secrets, proxy tokens, emails, and media URLs (beyond
-//! scheme://host) never leave the process.
+//! The media pipeline and the store-adjacent spans redact through this
+//! single copy instead of each crate carrying its own. Room ids are petname
+//! slugs (see [`crate::slugs`]) and pass through as the raw slug: the slug
+//! is also the room's join link, so it carries no more secrecy than the URL
+//! the browser already shows. Item ids stay hashed client-side; usernames
+//! hash to a stable `user:<sha256-8>` pseudonym here. Secrets, proxy tokens,
+//! emails, and media URLs (beyond scheme://host) never leave the process.
 
 use sha2::{Digest, Sha256};
 
@@ -39,7 +38,7 @@ pub fn redact(key: &str, value: &str) -> String {
         return redact_proxy_path(value);
     }
     // User ids and usernames hash to a stable pseudonym. Room display names
-    // (SYNC-150) never ship raw either: the slug is the telemetry key, so
+    // never ship raw either: the slug is the telemetry key, so
     // every key spelling (`displayName`, `display_name`, `roomDisplayName`)
     // pseudonymizes. Separators are stripped before matching so snake_case
     // spellings cannot leak.
@@ -109,7 +108,7 @@ mod tests {
 
     #[test]
     fn room_display_name_never_raw() {
-        // SYNC-150: the display name never reaches telemetry or logs; the
+        // The display name never reaches telemetry or logs; the
         // slug (`roomId`) is the only room key that ships raw. Every key
         // spelling pseudonymizes (separators are stripped before matching),
         // and the ws dispatch log fields carry no display-name field at

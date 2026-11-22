@@ -1,9 +1,8 @@
 //! Flat S2C media events: preview/import results.
 //!
-//! Moved from `bakasync::api::ws::schema::s2c_media` (SYNC-204 step 3): the
-//! preview/import view types only. The local-media relay reads, ABR replies,
-//! and P2P signal echoes stay in the monolith — realtime never builds them.
-//! The monolith re-exports from `api::ws::schema::s2c_media`.
+//! The preview/import view types only. The local-media relay reads, ABR
+//! replies, and P2P signal echoes live in `bakasync-ws` — realtime never
+//! builds them.
 
 use serde::{Deserialize, Serialize};
 

@@ -1914,7 +1914,7 @@ components:
       - roomId
       - action
       description: |-
-        `room:snapshot` view of one log entry (PLAN §2.3 `actionLog` field).
+        `room:snapshot` view of one log entry (the `actionLog` field).
 
         Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
     AddLocalRequest:
@@ -2471,7 +2471,7 @@ components:
         connectedAt:
           type: integer
           format: int64
-          description: Join time in unix millis; decides prune succession order (§2.4).
+          description: Join time in unix millis; decides prune succession order.
       required:
       - role
       - connectedAt
@@ -2540,7 +2540,7 @@ components:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
           - type: "null"
-          description: Live seek-bar probe; `None` while nobody previews (SYNC-95).
+          description: Live seek-bar probe; `None` while nobody previews.
       required:
       - paused
       - playbackRate
@@ -2597,9 +2597,7 @@ components:
       required:
       - id
       additionalProperties: {}
-      description: >-
-        One playlist entry. Core fields from §2.4; anything future milestones add rides
-        along in `extra`.
+      description: One playlist entry. Anything beyond the core fields rides along in `extra`.
     PlaylistStateResponse:
       type: object
       properties:
@@ -2722,7 +2720,7 @@ components:
       - moderator
       - guest
       default: guest
-      description: "Room role: owner/moderator may mutate, guest may not (§2.4); security ops stay owner-only."
+      description: "Room role: owner/moderator may mutate, guest may not; security ops stay owner-only."
     RoomSecurityPublic:
       type: object
       properties:

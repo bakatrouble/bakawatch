@@ -317,7 +317,7 @@ mod tests {
     }
 
     #[test]
-    fn wire_shape_matches_old_schema_keys() {
+    fn wire_shape_keys() {
         let tracks = build_text_tracks(&[manual("en", Extension::Vtt)], Some("en"));
         let value = serde_json::to_value(&tracks).expect("serializes");
         let track = &value[0];

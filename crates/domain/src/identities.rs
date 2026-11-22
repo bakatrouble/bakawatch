@@ -1,12 +1,11 @@
 //! OIDC identity rows and the login find-or-create flow.
 //!
-//! Moved from `bakasync::auth::{oidc_identity, oidc_link, oidc_flow, local}`
-//! (SYNC-203 step 2): the provider/member constants, the OIDC claim
-//! inputs/outcomes, the [`OidcStore`] / [`OidcLinkStore`] traits, the link
-//! outcomes, the username rules, and [`find_or_create_account`]. Key strings
-//! are built inline with the same formats as `storage::valkey::keys` so this
-//! crate stays dependency-free of storage. The Valkey `impl`s and the
-//! session-marker helpers stay in the monolith.
+//! The provider/member constants, the OIDC claim inputs/outcomes, the
+//! [`OidcStore`] / [`OidcLinkStore`] traits, the link outcomes, the username
+//! rules, and [`find_or_create_account`]. Key strings are built inline with
+//! the same formats as `bakasync_store::valkey::keys` so this crate stays
+//! dependency-free of storage. The Valkey `impl`s and the session-marker
+//! helpers live in `bakasync-ws` / `bakasync-api`.
 
 use super::accounts::{AccountStore, StoredAccount, account_keys, new_uid, utc_now_secs};
 
@@ -15,9 +14,9 @@ pub const OIDC_PROVIDER: &str = "oidc";
 /// Identities SET member recorded for an OIDC link.
 pub const OIDC_IDENTITY_MEMBER: &str = "oidc";
 
-/// Minimum username length (`PLAN.md` §2.8: 3–32 chars).
+/// Minimum username length (3–32 chars).
 pub const USERNAME_MIN_LEN: usize = 3;
-/// Maximum username length (`PLAN.md` §2.8: 3–32 chars).
+/// Maximum username length (3–32 chars).
 pub const USERNAME_MAX_LEN: usize = 32;
 
 /// Inputs for one atomic OIDC account claim
@@ -114,7 +113,7 @@ pub trait OidcLinkStore: OidcStore {
     ) -> impl std::future::Future<Output = Result<UnlinkOutcome, Self::Error>> + Send;
 }
 
-/// Keep only §2.8 username characters, capped at 32 chars (char-boundary
+/// Keep only username characters, capped at 32 chars (char-boundary
 /// safe).
 fn sanitize_candidate(raw: &str) -> String {
     raw.chars()
@@ -124,7 +123,7 @@ fn sanitize_candidate(raw: &str) -> String {
 }
 
 /// Derive the first-choice username for a new OIDC account: the sanitized
-/// `preferred_username` when it fits §2.8, else `oidc-{sub}` (sanitized and
+/// `preferred_username` when it fits the username charset, else `oidc-{sub}` (sanitized and
 /// capped), else the constant `oidc-user`. The caller appends `-2`, `-3`, …
 /// on collision.
 #[must_use]
