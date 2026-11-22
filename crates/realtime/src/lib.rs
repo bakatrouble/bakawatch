@@ -44,6 +44,7 @@ pub mod playlist_live;
 pub mod playlist_local;
 pub mod playlist_mint;
 pub mod playlist_stale_refresh;
+pub mod room_settings;
 
 pub mod playlist_preview;
 pub mod playlist_reclaim;

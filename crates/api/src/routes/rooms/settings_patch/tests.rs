@@ -1,8 +1,15 @@
 use super::*;
 use crate::schema::room_settings::RoomSettingsPatch;
 use bakasync_domain::caller::{Caller, SiteRole};
+use bakasync_domain::room_display_name::set_display_name;
+use bakasync_domain::room_security::{set_default_role, set_youtube_iframe};
+use bakasync_domain::state::now_ms;
 use bakasync_domain::state::{
     OwnerKind, Participant, Role, RoomState, add_participant, create_room_state,
+};
+use bakasync_realtime::room_settings::SettingsRefusal as SettingsError;
+use bakasync_realtime::room_settings::validate::{
+    ValidatedPatch, apply_patch, authorize_and_validate,
 };
 
 fn owner_actor() -> Caller {
@@ -29,6 +36,7 @@ fn sample_state() -> RoomState {
     state
 }
 
+#[allow(clippy::needless_pass_by_value)] // tests build the body inline and hand it over.
 fn validate(
     saved: &RoomState,
     actor: &Caller,
@@ -36,7 +44,7 @@ fn validate(
     admin: bool,
     patch: RoomSettingsPatch,
 ) -> Result<ValidatedPatch, SettingsError> {
-    authorize_and_validate(saved, actor, owner, admin, patch)
+    authorize_and_validate(saved, actor, owner, admin, into_settings_patch(&patch))
 }
 
 fn patch(json: serde_json::Value) -> RoomSettingsPatch {

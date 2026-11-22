@@ -18,3 +18,32 @@ pub fn publish_room_changed(hub: &RoomHub, room: &str, state: &RoomState) {
     hub.fanout()
         .publish(FanoutEvent::room(room, admission_changed_event(state)));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bakasync_domain::state::{
+        OwnerKind, Participant, Role, add_participant, create_room_state,
+    };
+
+    #[tokio::test]
+    async fn publish_carries_snapshot_and_admission() {
+        let hub = RoomHub::new();
+        let mut rx = hub.subscribe();
+        let mut saved = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
+        add_participant(
+            &mut saved,
+            "owner-1",
+            Participant::new(Role::Owner, 100),
+            100,
+        );
+        publish_room_changed(&hub, "room-1", &saved);
+        let mut events = Vec::new();
+        while let Ok(event) = rx.try_recv() {
+            events.push(event.value);
+        }
+        assert_eq!(events.len(), 2, "snapshot plus admission_changed");
+        assert_eq!(events[0]["type"], "room:snapshot");
+        assert_eq!(events[1]["type"], "room:admission:changed");
+    }
+}

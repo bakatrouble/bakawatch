@@ -27,5 +27,4 @@ pub mod proxy;
 pub mod rooms;
 pub mod thumbnails;
 
-use crate::schema;
 pub use health::HealthState;
