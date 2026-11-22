@@ -23,6 +23,7 @@
     )
 )]
 
+pub mod admin_rooms;
 pub mod admission;
 pub mod argon;
 pub mod config;

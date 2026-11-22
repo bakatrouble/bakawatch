@@ -43,30 +43,27 @@ where
     if let Err(response) = require_admin(&state.backend, &session).await {
         return *response;
     }
-    let Ok(mut states) = state.backend.list_room_states().await else {
+    let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
+    let Some(page) =
+        bakasync_realtime::admin_rooms::list_rooms(&state.backend, limit, query.offset).await
+    else {
         return internal_error();
     };
-    states.sort_by(|a, b| a.room_id.cmp(&b.room_id));
-    let total = states.len();
-    #[allow(clippy::cast_possible_truncation)]
-    // clamped to ADMIN_LIST_MAX_LIMIT (200) above; fits usize.
-    let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT) as usize;
-    let offset = usize::try_from(query.offset).map_or(total, |offset| offset.min(total));
-    let end = offset.saturating_add(limit).min(total);
-    let rooms: Vec<AdminRoomRow> = states[offset..end]
-        .iter()
-        .map(|saved| AdminRoomRow {
-            id: saved.room_id.clone(),
-            slug: saved.room_id.clone(),
-            owner_id: saved.owner_id.clone(),
-            owner_kind: saved.owner_kind,
-            participant_count: saved.participants.len(),
-            created_at: saved.owner_updated_at,
+    let rooms: Vec<AdminRoomRow> = page
+        .rooms
+        .into_iter()
+        .map(|room| AdminRoomRow {
+            slug: room.room_id.clone(),
+            id: room.room_id,
+            owner_id: room.owner_id,
+            owner_kind: room.owner_kind,
+            participant_count: room.participant_count,
+            created_at: room.created_at,
         })
         .collect();
     (
         StatusCode::OK,
-        Json(json!({ "rooms": rooms, "total": total })),
+        Json(json!({ "rooms": rooms, "total": page.total })),
     )
         .into_response()
 }
