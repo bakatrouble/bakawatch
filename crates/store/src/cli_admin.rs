@@ -1,15 +1,13 @@
-//! CLI admin backend seam: [`AdminStore`] plus the Valkey and SQL
-//! implementations.
+//! CLI admin backend seam: [`AdminStore`] and its SQL implementation.
 //!
 //! The trait, its outcome type, the site-role and audit constants, and the
-//! append script live here together so both backends share one seam. The
-//! `admin create` decision logic (`ensure_admin`) lives in the binary
-//! (`bakasync::cli::admin`), generic over [`AdminStore`].
+//! append script live here together. The `admin create` decision logic
+//! (`ensure_admin`) lives in the binary (`bakasync::cli::admin`), generic
+//! over [`AdminStore`].
 
 use bakasync_domain::accounts::{RegisterOutcome, StoredAccount};
 
 use crate::sql::{SqlStore, SqlStoreError};
-use crate::valkey::{Store, keys};
 
 /// Site role written by the `admin create` command.
 pub const SITE_ROLE_ADMIN: &str = "admin";
@@ -79,42 +77,6 @@ pub enum CreateResult {
     NameTaken,
 }
 
-impl AdminStore for Store {
-    type Error = crate::valkey::StoreError;
-
-    async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync_domain::accounts::find_account_by_name(self, username).await
-    }
-
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        self.hset(&keys::user(uid), "site_role", role).await
-    }
-
-    async fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<CreateResult, Self::Error> {
-        // Reuse the A01 atomic claim (which always writes role `user`),
-        // then overwrite the role on the fresh row: HTTP auth reads the row
-        // per request, so the gap is not observable as a login.
-        match bakasync_domain::accounts::register_account(self, username, password_hash).await? {
-            RegisterOutcome::Created { uid } => {
-                self.hset(&keys::user(&uid), "site_role", SITE_ROLE_ADMIN)
-                    .await?;
-                Ok(CreateResult::Created { uid })
-            }
-            RegisterOutcome::NameTaken => Ok(CreateResult::NameTaken),
-        }
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        self.eval::<i64>(AUDIT_APPEND_SCRIPT, &[keys::audit_admin()], &[entry_json])
-            .await
-            .map(|_| ())
-    }
-}
-
 impl AdminStore for SqlStore {
     type Error = SqlStoreError;
 
@@ -145,8 +107,8 @@ impl AdminStore for SqlStore {
         username: &str,
         password_hash: &str,
     ) -> Result<CreateResult, Self::Error> {
-        // Same shape as the Valkey impl: the A01 atomic claim (which always
-        // writes role `user`), then the role overwrite on the fresh row.
+        // Reuse the A01 atomic claim (which always writes role `user`),
+        // then overwrite the role on the fresh row.
         match bakasync_domain::accounts::register_account(self, username, password_hash).await? {
             RegisterOutcome::Created { uid } => {
                 self.set_site_role(&uid, SITE_ROLE_ADMIN).await?;

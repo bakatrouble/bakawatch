@@ -110,7 +110,7 @@ async fn session_record_json_roundtrip_shape() {
 /// session records plus the index disappear, and the count comes back.
 #[tokio::test]
 async fn live_valkey_revoke_sessions_fast() {
-    use bakasync_store::admin::AdminBackend;
+    use bakasync_store::admin::AdminSessions;
 
     let store = bakasync_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()

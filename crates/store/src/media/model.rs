@@ -62,7 +62,7 @@ pub struct ViewerCapability {
     pub bound_ip: String,
 }
 
-/// Backend errors for [`MediaMetaStore`].
+/// Backend errors for [`MediaMetaStore`](crate::media::seams::MediaMetaStore).
 #[derive(Debug, thiserror::Error)]
 pub enum MetaError {
     /// The store is unreachable or misbehaving.
@@ -76,7 +76,7 @@ impl From<StoreError> for MetaError {
     }
 }
 
-/// Backend errors for [`ViewerStore`].
+/// Backend errors for [`ViewerStore`](crate::media::seams::ViewerStore).
 #[derive(Debug, thiserror::Error)]
 pub enum ViewerError {
     /// The store is unreachable or misbehaving.
@@ -90,7 +90,7 @@ impl From<StoreError> for ViewerError {
     }
 }
 
-/// Backend errors for [`BlockCache`].
+/// Backend errors for [`BlockCache`](crate::media::seams::BlockCache).
 #[derive(Debug, thiserror::Error)]
 pub enum BlockError {
     /// The store is unreachable or misbehaving.

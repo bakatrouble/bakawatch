@@ -13,17 +13,17 @@
 //!   the repos hold the inner Valkey and SQL handles and implement the
 //!   traits, so callers never touch a backend directly.
 //! * [`valkey`]: the Valkey [`Store`](valkey::Store), key builders, and
-//!   timeouts, plus the [`Store`](valkey::Store) impls of the domain traits
-//!   (`AccountStore`, `OidcStore`, `PasswordStore`, `TokenStore`,
-//!   `LockBackend`, `LeaseBackend`) — inherent `impl Store` blocks and
-//!   trait impls live in the defining crate.
+//!   timeouts, plus its inherent blocks (the per-user session index) and the
+//!   domain-trait impls it owns (`TokenStore`, `LockBackend`,
+//!   `LeaseBackend`). Account rows and OIDC links live in SQL only.
 //! * [`room_state`]: the room-record error and CAS outcome types, and the
 //!   revision CAS script the ephemeral half runs.
 //! * [`sql`]: the SeaORM [`SqlStore`](sql::SqlStore) (SQLite and Postgres)
 //!   implementing every repository trait.
 //! * [`admin`], [`cli_admin`], [`throttle`]: the storage-facing backend
-//!   seams (`AdminBackend`, CLI `AdminStore`, `ThrottleStore`) the storage
-//!   backends implement for both Valkey and SQL.
+//!   seams — admin accounts and the CLI `AdminStore` (SQL), admin sessions
+//!   (Valkey), admin room listings (the registry), and `ThrottleStore`
+//!   (Valkey).
 //!
 //! I/O lives here: Valkey commands and SQL queries. Pure policy (throttle
 //! evaluation in `bakasync-api`, admin decision logic in the binary's
@@ -71,7 +71,7 @@ pub use cli_admin::{AdminStore as CliAdminStore, CreateResult};
 pub use repos::audit::AuditLog;
 pub use repos::identities::IdentityRepo;
 pub use repos::rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
-pub use repos::{accounts, audit, identities, rooms};
+pub use repos::{audit, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
 pub use store::Store;
 pub use throttle::{ThrottleSnapshot, ThrottleStore};

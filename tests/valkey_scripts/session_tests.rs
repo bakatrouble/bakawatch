@@ -106,7 +106,7 @@ async fn valkey_session_delete_and_revoke() {
     use bakasync_auth::session_store::ValkeySessionStore;
     use bakasync_auth::sessions::SESSION_TTL_DAYS;
     use bakasync_domain::accounts::PasswordStore as _;
-    use bakasync_store::admin::AdminBackend as _;
+    use bakasync_store::admin::AdminSessions as _;
 
     let store = bakasync_store::test_helpers::live_store().await;
     let uid = format!("revoke-valkey-{}", stamp());

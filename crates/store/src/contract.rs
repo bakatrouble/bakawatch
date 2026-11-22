@@ -4,7 +4,7 @@
 //! audit log through the repository traits only, so SQLite and Postgres
 //! prove the same behaviour. Failures return a `String` naming the check;
 //! tests assert on `Ok`. The per-area checks live in
-//! [`super::contract_checks`] to keep both files under the 400-line cap.
+//! `contract_checks` to keep both files under the 400-line cap.
 
 use super::contract_checks::{
     check_accounts, check_audit, check_identities, check_remove, check_rooms, check_sweep,

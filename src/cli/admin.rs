@@ -198,15 +198,18 @@ async fn append_audit<S: AdminStore>(
 
 #[cfg(test)]
 mod tests {
-    use bakasync_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AdminStore};
+    use bakasync_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT};
     use bakasync_store::test_helpers::live_valkey;
+    use bakasync_store::valkey::keys;
 
     #[tokio::test]
     async fn audit_append_is_capped_like_the_valkey_script() {
         let valkey = live_valkey().await;
         let store = valkey.store.clone();
         for n in 0..(AUDIT_ADMIN_MAX_ENTRIES + 50) {
-            AdminStore::append_audit(&store, &format!("entry-{n}"))
+            let entry = format!("entry-{n}");
+            let _: i64 = store
+                .eval(AUDIT_APPEND_SCRIPT, &[keys::audit_admin()], &[&entry])
                 .await
                 .unwrap();
         }

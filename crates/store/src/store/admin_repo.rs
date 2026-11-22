@@ -7,7 +7,7 @@ use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync_domain::state::RoomState;
 
 use super::Admin;
-use crate::admin::{AdminBackend, AdminRoomList};
+use crate::admin::{AdminBackend, AdminRoomList, AdminSessions};
 use crate::repos::audit::AuditLog;
 use crate::sql::SqlStoreError;
 use bakasync_domain::accounts::{AccountRepo, RegisterOutcome};
@@ -70,20 +70,24 @@ impl AdminBackend for Admin {
         AdminBackend::set_disabled(&self.sql, uid, disabled).await
     }
 
+    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
+        AdminBackend::append_audit(&self.sql, entry_json).await
+    }
+}
+
+impl AdminSessions for Admin {
+    type Error = SqlStoreError;
+
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(AdminBackend::live_session_ids(&self.cache, uid).await?)
+        Ok(AdminSessions::live_session_ids(&self.cache, uid).await?)
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(AdminBackend::forget_session(&self.cache, uid, sid).await?)
+        Ok(AdminSessions::forget_session(&self.cache, uid, sid).await?)
     }
 
     async fn revoke_sessions_fast(&self, uid: &str) -> Result<Option<u64>, Self::Error> {
-        Ok(AdminBackend::revoke_sessions_fast(&self.cache, uid).await?)
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AdminBackend::append_audit(&self.sql, entry_json).await
+        Ok(AdminSessions::revoke_sessions_fast(&self.cache, uid).await?)
     }
 }
 

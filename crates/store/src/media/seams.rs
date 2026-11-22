@@ -95,8 +95,8 @@ pub trait BlockCache: Clone + Send + Sync {
     ) -> impl Future<Output = Result<(), BlockError>> + Send;
 }
 
-/// Storage seam for the negative cache. Implemented for [`Store`];
-/// tests use the in-process test backend.
+/// Storage seam for the negative cache. Implemented by the
+/// [`MediaCache`](crate::store::MediaCache) repo over the Valkey cache.
 pub trait NegCacheBackend: Sync {
     /// Backend error; any error fails the caller (never silent).
     type Error: Debug + Send;
@@ -105,7 +105,7 @@ pub trait NegCacheBackend: Sync {
         &self,
         hash: &str,
     ) -> impl Future<Output = Result<Option<String>, Self::Error>> + Send;
-    /// Store `reason` for [`YTDLP_NEG_TTL_SECS`].
+    /// Store `reason` for [`YTDLP_NEG_TTL_SECS`](crate::valkey::YTDLP_NEG_TTL_SECS).
     fn write_failure(
         &self,
         hash: &str,

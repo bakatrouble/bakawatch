@@ -6,7 +6,7 @@ use tower_sessions::{Session, SessionStore, session::Id};
 
 use bakasync_domain::accounts::{AccountRepo, StoredAccount};
 use bakasync_store::AuditLog;
-use bakasync_store::admin::AdminBackend;
+use bakasync_store::admin::{AdminBackend, AdminSessions};
 
 use crate::caller::login_methods;
 use crate::sessions::session_user;
@@ -118,7 +118,7 @@ pub async fn update_user<A, T>(
     change: &UserChange,
 ) -> Result<UserView, UpdateError>
 where
-    A: AdminBackend + AccountRepo + AuditLog,
+    A: AdminBackend + AccountRepo + AuditLog + AdminSessions,
     T: SessionStore,
 {
     if let Some(role) = change.site_role.as_deref()
@@ -219,7 +219,7 @@ pub fn audit_entry(actor: &str, action: &str, target: &str) -> String {
 ///
 /// # Errors
 /// [`UpdateError::Internal`] when a store or session step fails.
-pub async fn revoke_all_sessions<A: AdminBackend, T: SessionStore>(
+pub async fn revoke_all_sessions<A: AdminSessions, T: SessionStore>(
     backend: &A,
     sessions: &T,
     uid: &str,

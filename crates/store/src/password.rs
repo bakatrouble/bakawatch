@@ -1,31 +1,26 @@
-//! [`PasswordStore`] implementations for [`Store`].
+//! The per-user session index in Valkey (`user:{uid}:sessions`).
 //!
-//! The trait itself lives in [`bakasync_domain::accounts`]; the inherent
-//! session-index script lives with the impl because no other module needs
-//! it. (The SQL impl lives in [`crate::sql`], next to the other `SqlStore`
-//! repository impls.)
+//! The index is ephemeral, so the Valkey [`Store`] owns it behind inherent
+//! helpers: the password change backfill, the session store, and admin
+//! revocation all reach it through here. The `PasswordStore` trait itself
+//! lives in [`bakasync_domain::accounts`]; the SQL implementation calls
+//! these helpers with its inner cache handle.
 
-use crate::valkey::keys::user_sessions;
-use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
 
-use crate::valkey::{Store, keys};
+use crate::valkey::keys::user_sessions;
+use crate::valkey::{Store, StoreError};
 
-/// Account writes plus the per-user session index the password change
-/// needs. `SADD` the session id, then refresh the
-/// index TTL (best-effort liveness signal; the session record is the
-/// source of truth).
+/// `SADD` the session id, then refresh the index TTL (best-effort liveness
+/// signal; the session record is the source of truth).
 #[doc(hidden)]
 pub const TRACK_SESSION_SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
 redis.call("EXPIRE", KEYS[1], ARGV[2])
 return 1"#;
 
-impl PasswordStore for Store {
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        self.hset(&keys::user(uid), "password_hash", hash).await
-    }
-
-    async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
+impl Store {
+    /// Record `sid` as live for `uid`.
+    pub(crate) async fn session_index_add(&self, uid: &str, sid: &str) -> Result<(), StoreError> {
         // The backfill write also refreshes the index TTL, like the
         // session-store scripts, so a live account's index never expires.
         let key = user_sessions(uid);
@@ -36,14 +31,20 @@ impl PasswordStore for Store {
         Ok(())
     }
 
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
+    /// Live session ids tracked for `uid`.
+    pub(crate) async fn session_index_ids(&self, uid: &str) -> Result<Vec<String>, StoreError> {
         const SCRIPT: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
         let key = user_sessions(uid);
         let empty: &[&str] = &[];
         self.eval(SCRIPT, &[key.as_str()], empty).await
     }
 
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
+    /// Drop `sid` from `uid`'s index; no-op when absent.
+    pub(crate) async fn session_index_remove(
+        &self,
+        uid: &str,
+        sid: &str,
+    ) -> Result<(), StoreError> {
         const SCRIPT: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
         let key = user_sessions(uid);
         let _: i64 = self.eval(SCRIPT, &[key.as_str()], &[sid]).await?;

@@ -1,29 +1,23 @@
-//! Admin backend seam: [`AdminBackend`] plus the Valkey and SQL
-//! implementations.
+//! Admin seams: accounts ([`AdminBackend`], SQL), live sessions
+//! ([`AdminSessions`], Valkey), and room listings ([`AdminRoomList`], the
+//! durable registry). Splitting them keeps each backend to what it owns.
 //!
-//! The trait, its Valkey impl, and its SQL impl live here together so both
-//! backends share one seam.
-//!
-//! [`AdminBackend`] covers the account reads and writes the admin endpoints
-//! need behind one trait so handlers run unchanged against [`Store`] and
-//! [`SqlStore`]. The audit append delegates to the A06 writer
+//! The audit append delegates to the A06 writer
 //! ([`AdminStore`](crate::cli_admin::AdminStore)), not a second one, and
 //! revocation deletes through the `user:{uid}:sessions` index shared with
 //! the A05 password change.
 
 use crate::cli_admin::AdminStore;
-use crate::sql::SqlStore;
+use crate::sql::{SqlStore, SqlStoreError};
+use crate::valkey::Store;
 use crate::valkey::keys::user_sessions;
-use crate::valkey::{Store, keys};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{AccountStore, StoredAccount};
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::state::RoomState;
 
-/// Account reads and writes the admin endpoints need. Implemented for
-/// [`Store`] (Valkey) and [`SqlStore`] (SQL); tests use a wrapper around
-/// the in-process test backend that also
-/// records audit entries.
+/// Account reads and writes the admin endpoints need. Implemented by
+/// [`SqlStore`] and by the [`Admin`](crate::store::Admin) repo that wraps it.
 pub trait AdminBackend: AccountStore + OidcStore {
     /// Every account row, sorted by lowercase username then uid.
     fn list_accounts(&self)
@@ -40,20 +34,35 @@ pub trait AdminBackend: AccountStore + OidcStore {
         uid: &str,
         disabled: bool,
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Live session ids tracked for `uid` (`user:{uid}:sessions`).
+    /// Append one JSON entry to `audit:admin` (the A06 writer for [`Store`]).
+    fn append_audit(
+        &self,
+        entry_json: &str,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+}
+
+/// The live session index behind admin revocation: the `user:{uid}:sessions`
+/// set shared with the A05 password change. Ephemeral, so Valkey owns it.
+pub trait AdminSessions: Sync {
+    /// Backend error; surfaces as an internal failure.
+    type Error: std::fmt::Debug + Send;
+
+    /// Live session ids tracked for `uid`.
     fn live_session_ids(
         &self,
         uid: &str,
     ) -> impl Future<Output = Result<Vec<String>, Self::Error>> + Send;
+
     /// Drop `sid` from `uid`'s index; no-op when absent.
     fn forget_session(
         &self,
         uid: &str,
         sid: &str,
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Drop every session of `uid` plus the index in one step, returning
+
+    /// Revoke every session of `uid` plus the index in one step, returning
     /// the revoked count. The default is `None` (no fast path) and the
-    /// caller loops; [`Store`] runs one Lua script.
+    /// caller loops; a Valkey-backed store runs one Lua script.
     fn revoke_sessions_fast(
         &self,
         uid: &str,
@@ -63,11 +72,6 @@ pub trait AdminBackend: AccountStore + OidcStore {
             Ok(None)
         }
     }
-    /// Append one JSON entry to `audit:admin` (the A06 writer for [`Store`]).
-    fn append_audit(
-        &self,
-        entry_json: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
 }
 
 /// Room listings behind the admin endpoints: the durable registry rows,
@@ -81,42 +85,6 @@ pub trait AdminRoomList: Sync {
     fn list_room_states(&self) -> impl Future<Output = Result<Vec<RoomState>, Self::Error>> + Send;
 }
 
-/// Build an account row from one flat `HGETALL` field/value list.
-/// Returns `None` when the row is gone (empty) or has no username, mirroring
-/// [`AccountStore::load_account`]'s `None` for the same cases.
-fn stored_account_from_hgetall(uid: &str, flat: &[String]) -> Option<StoredAccount> {
-    if flat.is_empty() {
-        return None;
-    }
-    let mut username = None;
-    let mut display_name: Option<String> = None;
-    let mut password_hash = String::new();
-    let mut site_role = bakasync_domain::accounts::SITE_ROLE_USER.to_owned();
-    let mut disabled = false;
-    let mut created_at = String::new();
-    for pair in flat.chunks(2) {
-        let (field, value) = (&pair[0], pair.get(1).map_or("", String::as_str));
-        match field.as_str() {
-            "username" => username = Some(value.to_owned()),
-            "displayName" => display_name = (!value.is_empty()).then(|| value.to_owned()),
-            "password_hash" => value.clone_into(&mut password_hash),
-            "site_role" => value.clone_into(&mut site_role),
-            "disabled" => disabled = value == "true",
-            "created_at" => value.clone_into(&mut created_at),
-            _ => {}
-        }
-    }
-    Some(StoredAccount {
-        uid: uid.to_owned(),
-        username: username?,
-        display_name,
-        password_hash,
-        site_role,
-        disabled,
-        created_at,
-    })
-}
-
 /// Session-revocation sweep: `DEL` every member's `session:{sid}` record,
 /// then the index. Stale members cost a no-op `DEL` and still leave.
 /// Returns the member count.
@@ -128,57 +96,15 @@ end
 redis.call("DEL", KEYS[1])
 return #members"#;
 
-impl AdminBackend for Store {
-    async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
-        // `SMEMBERS user:index`, then one batched `HGETALL` per uid. Uids
-        // whose row is gone (or has no username) are skipped, as before.
-        let mut uids: Vec<String> = self.smembers(keys::user_index()).await?;
-        uids.sort();
-        if uids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let user_keys: Vec<String> = uids.iter().map(|uid| keys::user(uid)).collect();
-        let raws = self.hgetall_many(&user_keys).await?;
-        let mut accounts = Vec::with_capacity(uids.len());
-        for (uid, flat) in uids.iter().zip(raws) {
-            if let Some(row) = stored_account_from_hgetall(uid, &flat) {
-                accounts.push(row);
-            }
-        }
-        accounts.sort_by(|a, b| {
-            a.username
-                .to_lowercase()
-                .cmp(&b.username.to_lowercase())
-                .then(a.uid.cmp(&b.uid))
-        });
-        Ok(accounts)
-    }
-
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        self.hset(&keys::user(uid), "site_role", role).await
-    }
-
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        self.hset(
-            &keys::user(uid),
-            "disabled",
-            if disabled { "true" } else { "false" },
-        )
-        .await
-    }
+impl AdminSessions for Store {
+    type Error = crate::valkey::StoreError;
 
     async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        const MEMBERS: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
-        let key = user_sessions(uid);
-        let empty: &[&str] = &[];
-        self.eval(MEMBERS, &[key.as_str()], empty).await
+        self.session_index_ids(uid).await
     }
 
     async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        const SREM: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
-        let key = user_sessions(uid);
-        let _: i64 = self.eval(SREM, &[key.as_str()], &[sid]).await?;
-        Ok(())
+        self.session_index_remove(uid, sid).await
     }
 
     #[allow(clippy::cast_sign_loss)] // DEL count clamped non-negative above; never negative.
@@ -190,10 +116,6 @@ impl AdminBackend for Store {
             .eval(REVOKE_SESSIONS_SCRIPT, &[key.as_str()], &[])
             .await?;
         Ok(Some(count.max(0) as u64))
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AdminStore::append_audit(self, entry_json).await
     }
 }
 
@@ -235,44 +157,23 @@ impl AdminBackend for SqlStore {
         AccountRepo::set_disabled(self, uid, disabled).await
     }
 
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(AdminBackend::live_session_ids(self.valkey()?, uid).await?)
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(AdminBackend::forget_session(self.valkey()?, uid, sid).await?)
-    }
-
     async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
         crate::sql::audit_log::append_entry(self.db(), entry_json).await
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+impl AdminSessions for SqlStore {
+    type Error = SqlStoreError;
 
-    use bakasync_domain::accounts::SITE_ROLE_USER;
-
-    #[test]
-    fn hgetall_parse_skips_gone_and_nameless_rows() {
-        assert_eq!(stored_account_from_hgetall("u1", &[]), None);
-        assert_eq!(
-            stored_account_from_hgetall("u1", &["disabled".to_owned(), "false".to_owned()]),
-            None
-        );
-        let row = stored_account_from_hgetall(
-            "u1",
-            &[
-                "username".to_owned(),
-                "Amy".to_owned(),
-                "disabled".to_owned(),
-                "true".to_owned(),
-            ],
-        )
-        .expect("row");
-        assert_eq!(row.username, "Amy");
-        assert!(row.disabled);
-        assert_eq!(row.site_role, SITE_ROLE_USER);
+    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
+        Ok(AdminSessions::live_session_ids(self.valkey()?, uid).await?)
     }
+
+    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
+        Ok(AdminSessions::forget_session(self.valkey()?, uid, sid).await?)
+    }
+
+    // No fast path: the SQL store keeps no session records of its own, so
+    // the caller loops over the live ids and deletes through its session
+    // store.
 }

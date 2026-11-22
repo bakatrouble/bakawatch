@@ -2,7 +2,7 @@
 //! outcome types every record path reports through, and the revision CAS
 //! script the ephemeral half runs.
 //!
-//! The storage itself lives in [`crate::store::room_record`]: the durable
+//! The storage itself lives in the store's room-record module: the durable
 //! half in SQL, the ephemeral half in the `room:{id}:state` Valkey key.
 //! Nothing here touches an inner handle.
 
