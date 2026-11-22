@@ -18,15 +18,13 @@ use axum::{
 };
 
 use crate::routes::http_problem::problem_response;
-use tower_sessions::{Session, SessionStore, session::Id};
+use tower_sessions::{Session, SessionStore};
 
 use super::auth::AuthConfig;
 use crate::schema::account_routes::PasswordRequest;
-use bakasync_auth::caller;
-use bakasync_auth::local;
-use bakasync_auth::local_async::{hash_account_password_async, verify_account_password_async};
+use bakasync_auth::account::ChangeError;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::{PasswordStore, StoredAccount};
+use bakasync_domain::accounts::PasswordStore;
 
 pub use bakasync_store::password::TRACK_SESSION_SCRIPT;
 
@@ -77,6 +75,28 @@ pub(crate) fn unauthenticated_response() -> Response {
     )
 }
 
+fn change_error_response(error: &ChangeError) -> Response {
+    match error {
+        ChangeError::Unauthenticated => unauthenticated_response(),
+        ChangeError::CurrentPasswordRequired => err(
+            StatusCode::BAD_REQUEST,
+            "current_password_required",
+            "current password is required",
+        ),
+        ChangeError::InvalidCurrentPassword => err(
+            StatusCode::FORBIDDEN,
+            "invalid_current_password",
+            "current password is incorrect",
+        ),
+        ChangeError::PasswordTooShort { min } => err(
+            StatusCode::BAD_REQUEST,
+            "password_too_short",
+            &format!("password must be at least {min} characters"),
+        ),
+        ChangeError::Internal => internal_error(),
+    }
+}
+
 /// Add or change your password.
 /// Adds one for OIDC-only accounts, changes it for local ones. `204` on
 /// success; the current session survives, every other session of the user
@@ -107,100 +127,19 @@ where
             "local accounts are disabled",
         );
     }
-    // Disabled accounts and missing rows resolve to anonymous (a disabled
-    // account cannot act), hence `401` like an absent session.
-    let account: StoredAccount = match caller::session_account(&state.backend, &session).await {
-        Err(_) => return internal_error(),
-        Ok(None) => {
-            return err(
-                StatusCode::UNAUTHORIZED,
-                "unauthenticated",
-                "authentication required",
-            );
-        }
-        Ok(Some(row)) => row,
-    };
-    if !account.password_hash.is_empty() {
-        let Some(current) = body.current_password.as_deref() else {
-            return err(
-                StatusCode::BAD_REQUEST,
-                "current_password_required",
-                "current password is required",
-            );
-        };
-        match verify_account_password_async(current, &account.password_hash).await {
-            Ok(true) => {}
-            Ok(false) => {
-                tracing::debug!(outcome = "invalid_current_password", user = %bakasync_domain::redact::redact("username", &account.username), "password change");
-                return err(
-                    StatusCode::FORBIDDEN,
-                    "invalid_current_password",
-                    "current password is incorrect",
-                );
-            }
-            // Blocking failure: fail closed with 500, never a change.
-            Err(_) => return internal_error(),
-        }
+    let result = bakasync_auth::account::change_password(
+        &state.backend,
+        &state.sessions,
+        &session,
+        body.current_password.as_deref(),
+        &body.new_password,
+        state.config.password_min_length,
+    )
+    .await;
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => change_error_response(&error),
     }
-    let min = local::effective_password_min(state.config.password_min_length);
-    if (min as usize) > body.new_password.chars().count() {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "password_too_short",
-            &format!("password must be at least {min} characters"),
-        );
-    }
-    let Ok(hash) = hash_account_password_async(&body.new_password).await else {
-        return internal_error();
-    };
-    if PasswordStore::set_password_hash(&state.backend, &account.uid, &hash)
-        .await
-        .is_err()
-    {
-        return internal_error();
-    }
-    // The current session id must be known: revoking without it could
-    // delete the caller's own session. Middleware sessions always carry
-    // one (login cycles the id); `None` is a backend failure.
-    let Some(current_id) = session.id() else {
-        return internal_error();
-    };
-    let keep = current_id.to_string();
-    let Ok(live) = state.backend.live_session_ids(&account.uid).await else {
-        return internal_error();
-    };
-    for sid in live {
-        if sid == keep {
-            continue;
-        }
-        // Unparseable members are index litter: drop them from the set
-        // even though no record can be deleted for them.
-        if let Ok(id) = sid.parse::<Id>()
-            && state.sessions.delete(&id).await.is_err()
-        {
-            return internal_error();
-        }
-        if state
-            .backend
-            .forget_session(&account.uid, &sid)
-            .await
-            .is_err()
-        {
-            return internal_error();
-        }
-    }
-    // Backfill: the current session may predate the index (created before
-    // the SET existed) or have been missed; it stays valid either way.
-    if state
-        .backend
-        .track_session(&account.uid, &keep)
-        .await
-        .is_err()
-    {
-        return internal_error();
-    }
-    tracing::info!(outcome = "changed", user = %bakasync_domain::redact::redact("userId", &account.uid), "password change");
-    StatusCode::NO_CONTENT.into_response()
 }
 
 /// Route for the account endpoints. The caller wraps the merged app in the

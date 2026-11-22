@@ -1,0 +1,194 @@
+//! Signed-in account operations: change the password (revoking every other
+//! session) and delete the account (refused while it owns rooms). The api
+//! maps the outcomes to HTTP.
+
+use tower_sessions::{Session, SessionStore, session::Id};
+
+use bakasync_domain::accounts::{AccountRepo, PasswordStore};
+use bakasync_domain::redact::redact;
+use bakasync_store::RoomRegistry;
+
+use crate::caller::session_account;
+use crate::local::effective_password_min;
+use crate::local_async::{hash_account_password_async, verify_account_password_async};
+
+/// Why a password change was refused or failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeError {
+    /// No logged-in account.
+    Unauthenticated,
+    /// The account has a password and none was sent as the current one.
+    CurrentPasswordRequired,
+    /// The current password does not match.
+    InvalidCurrentPassword,
+    /// The new password is shorter than the configured minimum.
+    PasswordTooShort {
+        /// Minimum length in characters.
+        min: u32,
+    },
+    /// A hashing, store, or session failure (fail closed).
+    Internal,
+}
+
+/// Why an account deletion was refused or failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeleteError {
+    /// No logged-in account.
+    Unauthenticated,
+    /// The account has a password and none was sent as the current one.
+    CurrentPasswordRequired,
+    /// The current password does not match.
+    InvalidCurrentPassword,
+    /// An account without a password must type its username to confirm.
+    ConfirmationMismatch,
+    /// The account owns these rooms; delete or transfer them first.
+    OwnedRooms(Vec<String>),
+    /// A store or session failure.
+    Internal,
+}
+
+/// Change the signed-in account's password and revoke its other sessions.
+///
+/// # Errors
+/// [`ChangeError`] for the refusal or failure the api maps to a status.
+pub async fn change_password<A, T>(
+    backend: &A,
+    sessions: &T,
+    session: &Session,
+    current_password: Option<&str>,
+    new_password: &str,
+    password_min_length: u32,
+) -> Result<(), ChangeError>
+where
+    A: AccountRepo + PasswordStore,
+    T: SessionStore,
+{
+    let account = match session_account(backend, session).await {
+        Err(_) => return Err(ChangeError::Internal),
+        Ok(None) => return Err(ChangeError::Unauthenticated),
+        Ok(Some(row)) => row,
+    };
+    if !account.password_hash.is_empty() {
+        let Some(current) = current_password else {
+            return Err(ChangeError::CurrentPasswordRequired);
+        };
+        match verify_account_password_async(current, &account.password_hash).await {
+            Ok(true) => {}
+            Ok(false) => {
+                tracing::debug!(outcome = "invalid_current_password", user = %redact("username", &account.username), "password change");
+                return Err(ChangeError::InvalidCurrentPassword);
+            }
+            Err(_) => return Err(ChangeError::Internal),
+        }
+    }
+    let min = effective_password_min(password_min_length);
+    if (min as usize) > new_password.chars().count() {
+        return Err(ChangeError::PasswordTooShort { min });
+    }
+    let hash = hash_account_password_async(new_password)
+        .await
+        .map_err(|_| ChangeError::Internal)?;
+    PasswordStore::set_password_hash(backend, &account.uid, &hash)
+        .await
+        .map_err(|_| ChangeError::Internal)?;
+    // The current session id must be known: revoking without it could delete
+    // the caller's own session.
+    let Some(current_id) = session.id() else {
+        return Err(ChangeError::Internal);
+    };
+    let keep = current_id.to_string();
+    let live = backend
+        .live_session_ids(&account.uid)
+        .await
+        .map_err(|_| ChangeError::Internal)?;
+    for sid in live {
+        if sid == keep {
+            continue;
+        }
+        // Unparseable members are index litter: drop them from the set even
+        // though no record can be deleted for them.
+        if let Ok(id) = sid.parse::<Id>()
+            && sessions.delete(&id).await.is_err()
+        {
+            return Err(ChangeError::Internal);
+        }
+        backend
+            .forget_session(&account.uid, &sid)
+            .await
+            .map_err(|_| ChangeError::Internal)?;
+    }
+    // Backfill: the current session may predate the index.
+    backend
+        .track_session(&account.uid, &keep)
+        .await
+        .map_err(|_| ChangeError::Internal)?;
+    tracing::info!(outcome = "changed", user = %redact("userId", &account.uid), "password change");
+    Ok(())
+}
+
+/// Delete the signed-in account, its sessions, and its data. Refused while
+/// the account owns rooms.
+///
+/// # Errors
+/// [`DeleteError`] for the refusal or failure the api maps to a status.
+pub async fn delete_account<A, T>(
+    backend: &A,
+    sessions: &T,
+    session: &Session,
+    current_password: Option<&str>,
+    typed_username: Option<&str>,
+) -> Result<(), DeleteError>
+where
+    A: AccountRepo + PasswordStore + RoomRegistry,
+    T: SessionStore,
+{
+    let account = match session_account(backend, session).await {
+        Err(_) => return Err(DeleteError::Internal),
+        Ok(None) => return Err(DeleteError::Unauthenticated),
+        Ok(Some(row)) => row,
+    };
+    let owned = backend
+        .list_owned_rooms(&account.uid)
+        .await
+        .map_err(|_| DeleteError::Internal)?;
+    if !owned.is_empty() {
+        let mut rooms: Vec<String> = owned.into_iter().map(|r| r.room_id).collect();
+        rooms.sort();
+        return Err(DeleteError::OwnedRooms(rooms));
+    }
+    if !account.password_hash.is_empty() {
+        let Some(current) = current_password else {
+            return Err(DeleteError::CurrentPasswordRequired);
+        };
+        match verify_account_password_async(current, &account.password_hash).await {
+            Ok(true) => {}
+            Ok(false) => return Err(DeleteError::InvalidCurrentPassword),
+            Err(_) => return Err(DeleteError::Internal),
+        }
+    } else if typed_username.unwrap_or("").trim().to_lowercase() != account.username.to_lowercase()
+    {
+        return Err(DeleteError::ConfirmationMismatch);
+    }
+    let live = backend
+        .live_session_ids(&account.uid)
+        .await
+        .map_err(|_| DeleteError::Internal)?;
+    for sid in &live {
+        if let Ok(id) = sid.parse::<Id>()
+            && sessions.delete(&id).await.is_err()
+        {
+            return Err(DeleteError::Internal);
+        }
+        backend
+            .forget_session(&account.uid, sid)
+            .await
+            .map_err(|_| DeleteError::Internal)?;
+    }
+    match backend.delete_account(&account.uid).await {
+        Err(_) | Ok(false) => return Err(DeleteError::Internal),
+        Ok(true) => {}
+    }
+    let _ = session.delete().await;
+    tracing::info!(outcome = "deleted", user = %redact("userId", &account.uid), "account delete");
+    Ok(())
+}

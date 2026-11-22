@@ -11,18 +11,18 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use tower_sessions::{Session, SessionStore, session::Id};
+use tower_sessions::{Session, SessionStore};
+
+use bakasync_auth::account::DeleteError;
+use bakasync_domain::accounts::AccountRepo;
+use bakasync_domain::accounts::PasswordStore;
+use bakasync_store::RoomRegistry;
 
 use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::schema::account_delete::DeleteAccountRequest;
 use crate::schema::problem::ProblemBody;
-use bakasync_auth::caller;
-use bakasync_auth::local_async::verify_account_password_async;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::PasswordStore;
-use bakasync_store::RoomRegistry;
 
 /// Success body for `DELETE /api/account`.
 /// @openapi
@@ -34,6 +34,42 @@ pub struct DeleteAccountResponse {
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
     problem_response(status, code, Some(message))
+}
+
+fn delete_error_response(error: DeleteError) -> Response {
+    match error {
+        DeleteError::Unauthenticated => unauthenticated_response(),
+        DeleteError::CurrentPasswordRequired => err(
+            StatusCode::BAD_REQUEST,
+            "current_password_required",
+            "current password is required",
+        ),
+        DeleteError::InvalidCurrentPassword => err(
+            StatusCode::FORBIDDEN,
+            "invalid_current_password",
+            "current password is incorrect",
+        ),
+        DeleteError::ConfirmationMismatch => err(
+            StatusCode::FORBIDDEN,
+            "confirmation_mismatch",
+            "typed name does not match the account",
+        ),
+        DeleteError::OwnedRooms(rooms) => {
+            let body = ProblemBody {
+                ty: problem_type("owned_rooms"),
+                title: StatusCode::BAD_REQUEST
+                    .canonical_reason()
+                    .unwrap_or("Unknown")
+                    .to_owned(),
+                status: StatusCode::BAD_REQUEST.as_u16(),
+                detail: Some("delete or transfer owned rooms first".to_owned()),
+                error: "owned_rooms".to_owned(),
+                rooms: Some(rooms),
+            };
+            problem_response_typed(StatusCode::BAD_REQUEST, &body, &HeaderMap::new())
+        }
+        DeleteError::Internal => internal_error_response(),
+    }
 }
 
 /// Delete your account.
@@ -58,11 +94,6 @@ where
     A: AccountRepo + PasswordStore + RoomRegistry + Clone + Send + Sync + 'static,
     T: SessionStore + Clone + Send + Sync + 'static,
 {
-    let account = match caller::session_account(&state.backend, &session).await {
-        Err(_) => return internal_error_response(),
-        Ok(None) => return unauthenticated_response(),
-        Ok(Some(row)) => row,
-    };
     let body = body.map_or(
         DeleteAccountRequest {
             current_password: None,
@@ -70,85 +101,16 @@ where
         },
         |b| b.0,
     );
-    // Owned rooms block deletion; list them so the dialog can name them.
-    let owned: Vec<String> = match state.backend.list_owned_rooms(&account.uid).await {
-        Err(_) => return internal_error_response(),
-        Ok(rooms) => rooms.into_iter().map(|r| r.room_id).collect(),
-    };
-    if !owned.is_empty() {
-        let mut sorted = owned;
-        sorted.sort();
-        let body = ProblemBody {
-            ty: problem_type("owned_rooms"),
-            title: StatusCode::BAD_REQUEST
-                .canonical_reason()
-                .unwrap_or("Unknown")
-                .to_owned(),
-            status: StatusCode::BAD_REQUEST.as_u16(),
-            detail: Some("delete or transfer owned rooms first".to_owned()),
-            error: "owned_rooms".to_owned(),
-            rooms: Some(sorted),
-        };
-        return problem_response_typed(StatusCode::BAD_REQUEST, &body, &HeaderMap::new());
+    let result = bakasync_auth::account::delete_account(
+        &state.backend,
+        &state.sessions,
+        &session,
+        body.current_password.as_deref(),
+        body.typed_username.as_deref(),
+    )
+    .await;
+    match result {
+        Ok(()) => (StatusCode::OK, Json(DeleteAccountResponse { ok: true })).into_response(),
+        Err(error) => delete_error_response(error),
     }
-    if !account.password_hash.is_empty() {
-        let Some(current) = body.current_password.as_deref() else {
-            return err(
-                StatusCode::BAD_REQUEST,
-                "current_password_required",
-                "current password is required",
-            );
-        };
-        match verify_account_password_async(current, &account.password_hash).await {
-            Ok(true) => {}
-            Ok(false) => {
-                return err(
-                    StatusCode::FORBIDDEN,
-                    "invalid_current_password",
-                    "current password is incorrect",
-                );
-            }
-            Err(_) => return internal_error_response(),
-        }
-    } else if body
-        .typed_username
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .to_lowercase()
-        != account.username.to_lowercase()
-    {
-        return err(
-            StatusCode::FORBIDDEN,
-            "confirmation_mismatch",
-            "typed name does not match the account",
-        );
-    }
-    // Revoke every session record, then drop the account data.
-    let live: Vec<String> = match state.backend.live_session_ids(&account.uid).await {
-        Err(_) => return internal_error_response(),
-        Ok(live) => live,
-    };
-    for sid in &live {
-        if let Ok(id) = sid.parse::<Id>()
-            && state.sessions.delete(&id).await.is_err()
-        {
-            return internal_error_response();
-        }
-        if state
-            .backend
-            .forget_session(&account.uid, sid)
-            .await
-            .is_err()
-        {
-            return internal_error_response();
-        }
-    }
-    match state.backend.delete_account(&account.uid).await {
-        Err(_) | Ok(false) => return internal_error_response(),
-        Ok(true) => {}
-    }
-    let _ = session.delete().await;
-    tracing::info!(outcome = "deleted", user = %bakasync_domain::redact::redact("userId", &account.uid), "account delete");
-    (StatusCode::OK, Json(DeleteAccountResponse { ok: true })).into_response()
 }
