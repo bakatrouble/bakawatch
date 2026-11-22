@@ -91,11 +91,7 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     // comes from SQL; without this, sockets resolve callers against the
     // (empty) Valkey fallback.
     ws_state.set_meta(meta.clone());
-    let backends = Backends {
-        store: Some(store.clone()),
-        meta: Some(meta),
-        ytdlp: None,
-    };
+    let backends = Backends::new(Some(store.clone()), Some(meta), None);
     let app = build_api_router(&serve, &backends, ws_state, &RateLimitMetrics::new())
         .expect("test router builds");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

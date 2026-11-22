@@ -165,11 +165,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     } else {
         tracing::warn!("auth routes disabled: valkey unavailable at startup");
     }
-    let backends = Backends {
-        store: store.clone(),
-        meta: meta.clone(),
-        ytdlp: ytdlp.clone(),
-    };
+    let backends = Backends::new(store.clone(), meta.clone(), ytdlp.clone());
     let mut app = match build_api_router(&config, &backends, ws_state.clone(), &rate_metrics) {
         Ok(app) => app,
         Err(err) => {

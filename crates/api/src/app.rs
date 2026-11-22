@@ -39,6 +39,14 @@ pub struct Backends {
     pub ytdlp: Option<YtDlp>,
 }
 
+impl Backends {
+    /// Bundle the optional backends the binary resolved at startup.
+    #[must_use]
+    pub fn new(store: Option<Store>, meta: Option<SqlStore>, ytdlp: Option<YtDlp>) -> Self {
+        Self { store, meta, ytdlp }
+    }
+}
+
 async fn api_not_found() -> axum::response::Response {
     problem_for_status(StatusCode::NOT_FOUND)
 }
