@@ -1,5 +1,5 @@
-//! Temporary-room sweeper tests over the in-process [`SqlStore`],
-//! against the real store instead of a second fake.
+//! Temporary-room sweeper tests over the real store (live Valkey plus
+//! in-memory SQLite), instead of a second fake.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -17,33 +17,43 @@ use bakasync_domain::state::{
 use bakasync_realtime::sweep::{
     DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::Kv;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::Store;
+use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakasync_store::valkey::keys;
 
 const T0: i64 = 1_700_000_000_000;
 const HOUR_MS: i64 = 60 * 60 * 1000;
 
-/// Persist a room like the claim path does: state JSON, `room:index`, and
-/// the owner's `user:{uid}:rooms` entry for user-owned rooms.
-async fn put_room(kv: &Kv, state: &RoomState) {
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
-    if state.owner_kind == OwnerKind::User {
-        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
-            .await;
-    }
+/// A store on a fresh keyspace, plus the raw handle on the same keyspace for
+/// the one check no repo reads: the owner's `user:{uid}:rooms` set.
+async fn fixture() -> (Store, Kv) {
+    let valkey = live_valkey().await;
+    let sql = live_sql(&valkey.store).await;
+    (Store::from_parts(valkey.store, sql), valkey.kv)
+}
+
+/// Persist a room like the claim path does: the state record, the
+/// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
+/// user-owned rooms. A second put of the same room replaces it.
+async fn put_room(store: &Store, state: &RoomState) {
+    store
+        .live
+        .release_slug(&state.room_id)
+        .await
+        .expect("release previous record");
+    let json = serde_json::to_string(state).expect("state serializes");
+    let claimed = store
+        .live
+        .claim_slug(&state.room_id, &json)
+        .await
+        .expect("claim slug");
+    assert!(claimed, "slug is free for the fixture room");
 }
 
 /// Register a room in the SQL registry (the sweep's candidate source).
-async fn register(sql: &SqlStore, state: &RoomState) {
+async fn register(store: &Store, state: &RoomState) {
     let _ = bakasync_store::RoomRegistry::register_room(
-        sql,
+        &store.rooms,
         bakasync_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
@@ -54,6 +64,16 @@ async fn register(sql: &SqlStore, state: &RoomState) {
         },
     )
     .await;
+}
+
+/// Whether the live room record exists.
+async fn has_state(store: &Store, room: &str) -> bool {
+    store
+        .live
+        .get_state(room)
+        .await
+        .expect("read room state")
+        .is_some()
 }
 
 fn nobody_live(_: &str) -> bool {
@@ -99,18 +119,17 @@ async fn sweepable_table() {
 
 #[tokio::test]
 async fn empty_temporary_room_kept_until_24h_then_deleted() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, kv) = fixture().await;
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     temp.empty_since_ms = Some(T0);
-    put_room(&valkey.kv, &temp).await;
+    put_room(&store, &temp).await;
     register(&store, &temp).await;
     let room = temp.room_id.clone();
 
     // Before the cutoff the SQL index returns no candidate.
     let kept = sweep_once(
-        &store,
-        &valkey.store,
+        &store.rooms,
+        &store.live,
         T0 + TEMP_ROOM_EMPTY_TTL_MS - 1,
         &nobody_live,
     )
@@ -123,14 +142,11 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
             deleted: 0
         }
     );
-    assert!(
-        valkey.kv.has_key(&keys::room_state(&room)).await,
-        "kept before 24 h"
-    );
+    assert!(has_state(&store, &room).await, "kept before 24 h");
 
     let swept = sweep_once(
-        &store,
-        &valkey.store,
+        &store.rooms,
+        &store.live,
         T0 + TEMP_ROOM_EMPTY_TTL_MS,
         &nobody_live,
     )
@@ -143,36 +159,28 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
             deleted: 1
         }
     );
+    assert!(!has_state(&store, &room).await, "deleted at 24 h");
     assert!(
-        !valkey.kv.has_key(&keys::room_state(&room)).await,
-        "deleted at 24 h"
-    );
-    assert!(
-        valkey.kv.set_members(keys::room_index()).await.is_empty(),
+        !store.live.slug_indexed(&room).await.expect("index read"),
         "index freed"
     );
     assert!(
-        valkey
-            .kv
-            .set_members(&keys::user_rooms("u1"))
-            .await
-            .is_empty(),
+        kv.set_members(&keys::user_rooms("u1")).await.is_empty(),
         "owner index cleaned"
     );
 }
 
 #[tokio::test]
 async fn temporary_room_with_users_is_kept() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     add_participant(&mut temp, "u1", Participant::new(Role::Owner, T0), T0 + 1);
-    put_room(&valkey.kv, &temp).await;
+    put_room(&store, &temp).await;
     register(&store, &temp).await;
 
     // The registry still carries the creation-time empty age, so the row is a
     // candidate; the live Valkey state has users and keeps the room.
-    let outcome = sweep_once(&store, &valkey.store, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -182,25 +190,24 @@ async fn temporary_room_with_users_is_kept() {
             deleted: 0
         }
     );
-    assert!(valkey.kv.has_key(&keys::room_state(&temp.room_id)).await);
+    assert!(has_state(&store, &temp.room_id).await);
 }
 
 #[tokio::test]
 async fn permanent_room_never_swept_even_empty_25h() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     // Flagged permanent (custom slug) and migrated permanent (custom slug,
     // flag off, as parsed from a stored record).
     let mut flagged = create_room_state("my-room", "u1", OwnerKind::User, T0);
     flagged.permanent = true;
     let migrated = create_room_state("other-room", "u1", OwnerKind::User, T0);
     assert!(is_permanent(&migrated));
-    put_room(&valkey.kv, &flagged).await;
+    put_room(&store, &flagged).await;
     register(&store, &flagged).await;
-    put_room(&valkey.kv, &migrated).await;
+    put_room(&store, &migrated).await;
     register(&store, &migrated).await;
 
-    let outcome = sweep_once(&store, &valkey.store, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -210,27 +217,26 @@ async fn permanent_room_never_swept_even_empty_25h() {
             deleted: 0
         }
     );
-    assert!(valkey.kv.has_key(&keys::room_state("my-room")).await);
-    assert!(valkey.kv.has_key(&keys::room_state("other-room")).await);
+    assert!(has_state(&store, "my-room").await);
+    assert!(has_state(&store, "other-room").await);
 }
 
 #[tokio::test]
 async fn live_rooms_are_kept_and_passes_are_idempotent() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     let mut a = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     a.empty_since_ms = Some(T0);
     let mut b = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     b.empty_since_ms = Some(T0);
-    put_room(&valkey.kv, &a).await;
+    put_room(&store, &a).await;
     register(&store, &a).await;
-    put_room(&valkey.kv, &b).await;
+    put_room(&store, &b).await;
     register(&store, &b).await;
     let b_id = b.room_id.clone();
 
     // `a` still has a connected socket: kept despite its empty age.
     let is_live = |room: &str| room == a.room_id;
-    let first = sweep_once(&store, &valkey.store, T0 + 25 * HOUR_MS, &is_live)
+    let first = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &is_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -240,12 +246,12 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
             deleted: 1
         }
     );
-    assert!(valkey.kv.has_key(&keys::room_state(&a.room_id)).await);
-    assert!(!valkey.kv.has_key(&keys::room_state(&b_id)).await);
+    assert!(has_state(&store, &a.room_id).await);
+    assert!(!has_state(&store, &b_id).await);
 
     // Second run with no live rooms sweeps `a` too; a third run over the
     // empty index deletes nothing (idempotent).
-    let second = sweep_once(&store, &valkey.store, T0 + 26 * HOUR_MS, &nobody_live)
+    let second = sweep_once(&store.rooms, &store.live, T0 + 26 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -255,7 +261,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
             deleted: 1
         }
     );
-    let third = sweep_once(&store, &valkey.store, T0 + 27 * HOUR_MS, &nobody_live)
+    let third = sweep_once(&store.rooms, &store.live, T0 + 27 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -272,13 +278,12 @@ async fn stale_registry_row_with_live_user_is_kept() {
     // The registry still carries the creation-time empty age, but the live
     // room gained a user since (mechanism (b): Valkey decides, so the room
     // must survive the pass).
-    let valkey = live_valkey().await;
-    let registry = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     let slug = generate_random_slug();
     let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
     snap.empty_since_ms = Some(T0);
-    put_room(&valkey.kv, &snap).await;
-    register(&registry, &snap).await;
+    put_room(&store, &snap).await;
+    register(&store, &snap).await;
     let mut current = snap.clone();
     add_participant(
         &mut current,
@@ -286,10 +291,10 @@ async fn stale_registry_row_with_live_user_is_kept() {
         Participant::new(Role::Owner, T0 + HOUR_MS),
         T0 + HOUR_MS,
     );
-    put_room(&valkey.kv, &current).await;
-    register(&registry, &current).await;
+    put_room(&store, &current).await;
+    register(&store, &current).await;
 
-    let outcome = sweep_once(&registry, &valkey.store, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -300,11 +305,11 @@ async fn stale_registry_row_with_live_user_is_kept() {
         }
     );
     assert!(
-        valkey.kv.has_key(&keys::room_state(&slug)).await,
+        has_state(&store, &slug).await,
         "live room with a user is kept"
     );
     assert!(
-        valkey.kv.has_key(&keys::room_state(&slug)).await,
+        has_state(&store, &slug).await,
         "stale index row is kept for the next pass"
     );
 }
@@ -313,14 +318,13 @@ async fn stale_registry_row_with_live_user_is_kept() {
 async fn stale_registry_row_without_live_state_is_cleaned() {
     // Valkey state is gone (deleted without registry cleanup): the row is
     // dropped from the registry but counts as skipped, not deleted.
-    let valkey = live_valkey().await;
-    let registry = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     let slug = generate_random_slug();
     let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
     snap.empty_since_ms = Some(T0);
-    register(&registry, &snap).await;
+    register(&store, &snap).await;
 
-    let outcome = sweep_once(&registry, &valkey.store, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -330,62 +334,59 @@ async fn stale_registry_row_without_live_state_is_cleaned() {
             deleted: 0
         }
     );
-    assert!(
-        !valkey.kv.has_key(&keys::room_state(&slug)).await,
-        "stale row is cleaned"
-    );
+    assert!(!has_state(&store, &slug).await, "stale row is cleaned");
 }
 
 #[tokio::test]
 async fn upgraded_room_is_not_swept_but_control_is() {
     use bakasync_store::{RenameOutcome, RoomRegistry};
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     // An empty temporary room, old enough to sweep...
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     temp.empty_since_ms = Some(T0);
     let old = temp.room_id.clone();
-    put_room(&valkey.kv, &temp).await;
+    put_room(&store, &temp).await;
     register(&store, &temp).await;
     // ... plus one that stays temporary as the control.
     let mut control = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     control.empty_since_ms = Some(T0);
     let control_id = control.room_id.clone();
-    put_room(&valkey.kv, &control).await;
+    put_room(&store, &control).await;
     register(&store, &control).await;
 
     // The slug upgrade moves the record and marks it permanent.
-    let outcome = store
-        .rename_room(&old, "upgraded-room", T0 + 1)
+    let outcome = RoomRegistry::rename_room(&store.rooms, &old, "upgraded-room", T0 + 1)
         .await
         .expect("rename");
     assert!(
         matches!(outcome, RenameOutcome::Renamed(_)),
         "rename must succeed"
     );
-    let moved_state = valkey
-        .store
-        .rename_room(&old, "upgraded-room", T0 + 1)
+    let moved_state = store
+        .live
+        .rename_record(&old, "upgraded-room", T0 + 1)
         .await
         .expect("valkey rename");
     assert!(matches!(moved_state, RenameOutcome::Renamed(_)));
-    let moved = store
-        .find_room("upgraded-room")
+    let moved = RoomRegistry::find_room(&store.rooms, "upgraded-room")
         .await
         .expect("find")
         .expect("renamed room reads back");
     assert!(is_permanent(&moved), "upgraded room is permanent");
     assert!(
-        store.find_room(&old).await.expect("find").is_none(),
+        RoomRegistry::find_room(&store.rooms, &old)
+            .await
+            .expect("find")
+            .is_none(),
         "previous slug stops resolving"
     );
 
     // Past the TTL only the control is deleted: the upgraded room is
     // permanent, and the previous slug is no candidate.
     let outcome = sweep_once(
-        &store,
-        &valkey.store,
+        &store.rooms,
+        &store.live,
         T0 + TEMP_ROOM_EMPTY_TTL_MS + 1,
         &nobody_live,
     )
@@ -399,11 +400,11 @@ async fn upgraded_room_is_not_swept_but_control_is() {
         }
     );
     assert!(
-        valkey.kv.has_key(&keys::room_state("upgraded-room")).await,
+        has_state(&store, "upgraded-room").await,
         "upgraded room survives the sweep"
     );
     assert!(
-        !valkey.kv.has_key(&keys::room_state(&control_id)).await,
+        !has_state(&store, &control_id).await,
         "temporary control is swept"
     );
 }

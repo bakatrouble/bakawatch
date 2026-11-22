@@ -111,8 +111,9 @@ pub async fn register<S: AccountRepo>(
 ///
 /// # Errors
 /// [`LoginRefusal`] for the refusal or failure the api maps to a status.
-pub async fn login<S: AccountRepo + ThrottleStore>(
+pub async fn login<S: AccountRepo>(
     accounts: &S,
+    throttles: &bakasync_store::store::Throttles,
     session: &Session,
     enabled: bool,
     client_ip: &str,
@@ -123,7 +124,7 @@ pub async fn login<S: AccountRepo + ThrottleStore>(
         return Err(LoginRefusal::Disabled);
     }
     // Throttle before any lookup (fail-closed: a store error denies).
-    match throttle::check_login_throttle(accounts, client_ip, username).await {
+    match throttle::check_login_throttle(throttles, client_ip, username).await {
         Err(_) => return Err(LoginRefusal::Internal),
         Ok(decision) if !decision.allowed => {
             tracing::debug!(outcome = "throttled", retry_after_secs = decision.retry_after_secs, user = %redact("username", username), "auth login");
@@ -136,19 +137,19 @@ pub async fn login<S: AccountRepo + ThrottleStore>(
     let account = match accounts.find_by_username(username).await {
         Err(_) => return Err(LoginRefusal::Internal),
         Ok(None) => {
-            record_failure(accounts, client_ip, username).await;
+            record_failure(throttles, client_ip, username).await;
             tracing::debug!(outcome = "invalid_credentials", user = %redact("username", username), "auth login");
             return Err(LoginRefusal::InvalidCredentials);
         }
         Ok(Some(account)) => account,
     };
     if account.disabled {
-        record_failure(accounts, client_ip, username).await;
+        record_failure(throttles, client_ip, username).await;
         tracing::debug!(outcome = "account_disabled", user = %redact("username", username), "auth login");
         return Err(LoginRefusal::AccountDisabled);
     }
     if account.password_hash.is_empty() {
-        record_failure(accounts, client_ip, username).await;
+        record_failure(throttles, client_ip, username).await;
         tracing::debug!(outcome = "invalid_credentials", user = %redact("username", username), "auth login");
         return Err(LoginRefusal::InvalidCredentials);
     }
@@ -156,7 +157,7 @@ pub async fn login<S: AccountRepo + ThrottleStore>(
     match local_async::verify_account_password_async(password, &account.password_hash).await {
         Ok(true) => {}
         Ok(false) => {
-            record_failure(accounts, client_ip, username).await;
+            record_failure(throttles, client_ip, username).await;
             tracing::debug!(outcome = "invalid_credentials", user = %redact("username", username), "auth login");
             return Err(LoginRefusal::InvalidCredentials);
         }

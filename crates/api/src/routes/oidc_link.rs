@@ -12,9 +12,7 @@ use serde::Serialize;
 use tower_sessions::Session;
 
 use bakasync_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OIDC_PROVIDER;
-use bakasync_store::IdentityRepo;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
 use crate::schema::oidc_link::ProviderSelect;
@@ -80,14 +78,11 @@ fn unlink_error_response(error: &UnlinkError) -> OidcResponse {
 /// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"
 /// @return 500: $ProblemBody application/problem+json "Session unwritable"
 /// @return 502: $ProblemBody application/problem+json "Identity provider unreachable"
-pub async fn link<S>(State(state): State<OidcState<S>>, session: Session) -> Response
-where
-    S: AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
-{
+pub async fn link(State(state): State<OidcState>, session: Session) -> Response {
     if !state.config.enabled {
         return oidc_missing().into_response();
     }
-    match begin_link(&state.accounts, &session).await {
+    match begin_link(&state.store, &session).await {
         Ok(()) => begin_authorize(&state.config, &session).await,
         Err(CallbackError::UnknownAccount) => unauthenticated().into_response(),
         Err(_) => internal_error().into_response(),
@@ -109,15 +104,12 @@ where
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 404: $ProblemBody application/problem+json "Nothing linked, or OIDC disabled"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn unlink<S>(
-    State(state): State<OidcState<S>>,
+pub async fn unlink(
+    State(state): State<OidcState>,
     session: Session,
     Query(query): Query<ProviderSelect>,
     body: Option<Json<ProviderSelect>>,
-) -> OidcResponse
-where
-    S: AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
-{
+) -> OidcResponse {
     if !state.config.enabled {
         return oidc_missing();
     }
@@ -125,7 +117,7 @@ where
         .provider
         .or_else(|| body.and_then(|b| b.0.provider))
         .unwrap_or_else(|| OIDC_PROVIDER.to_owned());
-    match bakasync_auth::oidc_complete::unlink(&state.accounts, &session, &provider).await {
+    match bakasync_auth::oidc_complete::unlink(&state.store, &session, &provider).await {
         Ok(()) => (StatusCode::OK, Json(UnlinkResponse { ok: true })).into_response(),
         Err(error) => unlink_error_response(&error),
     }

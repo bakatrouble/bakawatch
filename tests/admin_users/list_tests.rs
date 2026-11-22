@@ -2,14 +2,13 @@ use super::*;
 
 #[tokio::test]
 async fn list_returns_sorted_rows_with_login_methods() {
-    let (_valkey, backend) = fresh().await;
-    let sessions = MemoryStore::default();
+    let backend = fresh().await;
     register_user(&backend, "Zara", "argon2id-hash").await;
     register_user(&backend, "amy", "argon2id-hash").await;
     register_user(&backend, "Mike", "").await;
-    let (admin_cookie, _) = admin(&backend, &sessions, "Root").await;
+    let (admin_cookie, _) = admin(&backend, "Root").await;
     let (status, body) = request(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         "GET",
         "/api/admin/users",
         None,
@@ -48,14 +47,13 @@ async fn list_returns_sorted_rows_with_login_methods() {
 
 #[tokio::test]
 async fn list_paginates_with_limit_and_offset() {
-    let (_valkey, backend) = fresh().await;
-    let sessions = MemoryStore::default();
+    let backend = fresh().await;
     for name in ["ann", "bob", "cat", "dan", "eve"] {
         register_user(&backend, name, "hash").await;
     }
-    let (admin_cookie, _) = admin(&backend, &sessions, "Root").await;
+    let (admin_cookie, _) = admin(&backend, "Root").await;
     let (status, body) = request(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         "GET",
         "/api/admin/users?limit=2&offset=1",
         None,
@@ -72,7 +70,7 @@ async fn list_paginates_with_limit_and_offset() {
     assert_eq!(names, ["bob", "cat"]);
     // Past the end is an empty list, not an error.
     let (status, body) = request(
-        test_app(backend, &sessions),
+        test_app(backend),
         "GET",
         "/api/admin/users?limit=2&offset=99",
         None,
@@ -85,12 +83,11 @@ async fn list_paginates_with_limit_and_offset() {
 
 #[tokio::test]
 async fn promote_and_demote_roundtrip_with_audit() {
-    let (_valkey, backend) = fresh().await;
-    let sessions = MemoryStore::default();
+    let backend = fresh().await;
     let target = register_user(&backend, "Bob", "hash").await;
-    let (admin_cookie, admin_uid) = admin(&backend, &sessions, "Root").await;
+    let (admin_cookie, admin_uid) = admin(&backend, "Root").await;
     let (status, body) = request(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         "PATCH",
         &format!("/api/admin/users/{target}"),
         Some(serde_json::json!({ "siteRole": "admin" })),
@@ -101,7 +98,7 @@ async fn promote_and_demote_roundtrip_with_audit() {
     assert_eq!(body["siteRole"], serde_json::json!("admin"));
     assert_eq!(body["id"], serde_json::json!(target));
     let (status, body) = request(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         "PATCH",
         &format!("/api/admin/users/{target}"),
         Some(serde_json::json!({ "siteRole": "user" })),
@@ -123,12 +120,11 @@ async fn promote_and_demote_roundtrip_with_audit() {
 
 #[tokio::test]
 async fn invalid_site_role_is_400_without_audit() {
-    let (_valkey, backend) = fresh().await;
-    let sessions = MemoryStore::default();
+    let backend = fresh().await;
     let target = register_user(&backend, "Bob", "hash").await;
-    let (admin_cookie, _) = admin(&backend, &sessions, "Root").await;
+    let (admin_cookie, _) = admin(&backend, "Root").await;
     let (status, body) = request(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         "PATCH",
         &format!("/api/admin/users/{target}"),
         Some(serde_json::json!({ "siteRole": "superuser" })),
@@ -141,17 +137,19 @@ async fn invalid_site_role_is_400_without_audit() {
         audit_entries(&backend).await,
         [] as [std::string::String; 0]
     );
-    let row = backend.load_account(&target).await.unwrap().unwrap();
+    let row = AccountStore::load_account(&backend.accounts, &target)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.site_role, "user");
 }
 
 #[tokio::test]
 async fn unknown_uid_is_404() {
-    let (_valkey, backend) = fresh().await;
-    let sessions = MemoryStore::default();
-    let (admin_cookie, _) = admin(&backend, &sessions, "Root").await;
+    let backend = fresh().await;
+    let (admin_cookie, _) = admin(&backend, "Root").await;
     let (status, body) = request(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         "PATCH",
         "/api/admin/users/no-such-uid",
         Some(serde_json::json!({ "disabled": true })),

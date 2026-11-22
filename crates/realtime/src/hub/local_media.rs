@@ -5,11 +5,13 @@
 use serde_json::Value;
 
 use bakasync_domain::state::{Role, now_ms};
+use bakasync_media::local::invalidate_room_viewers;
 use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
 };
 use bakasync_media::local::viewer::issue_viewer_capability;
-use bakasync_media::local::{LocalMediaMeta, MediaMetaStore, invalidate_room_viewers};
+use bakasync_store::media::model::LocalMediaMeta;
+use bakasync_store::media::seams::MediaMetaStore;
 use bakasync_wire::fanout::FanoutEvent;
 
 use super::RoomHub;
@@ -102,9 +104,9 @@ pub async fn mark_ready(
         ready: true,
         abr: None,
     };
-    if let Some(store) = hub.store()
-        && (store.meta_put(&meta).await.is_err()
-            || store.owner_add(room, owner, media_id).await.is_err())
+    let store = hub.store();
+    if store.media.meta_put(&meta).await.is_err()
+        || store.media.owner_add(room, owner, media_id).await.is_err()
     {
         return vec![error_event("internal", None)];
     }
@@ -150,8 +152,7 @@ pub async fn mark_ready(
 /// presence, invalidate the room's viewer capabilities.
 pub async fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: SocketId) {
     if hub.providers().mark_unready(room, media_id, sock)
-        && let Some(store) = hub.store()
-        && let Err(err) = invalidate_room_viewers(store, room).await
+        && let Err(err) = invalidate_room_viewers(&hub.store().media, room).await
     {
         tracing::warn!(room = %bakasync_domain::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
     }
@@ -165,10 +166,10 @@ pub async fn viewer_remint(
     user: Option<&str>,
     role: Role,
 ) -> Vec<Value> {
-    let (Some(room), Some(user), Some(store)) = (room, user, hub.store()) else {
+    let (Some(room), Some(user)) = (room, user) else {
         return vec![error_event("invalid_payload", None)];
     };
-    match issue_viewer_capability(store, room, user).await {
+    match issue_viewer_capability(&hub.store().media, room, user).await {
         Ok(vt) => vec![capabilities_event_full(room, user, role, Some(&vt))],
         Err(_) => vec![error_event("internal", None)],
     }
@@ -177,10 +178,7 @@ pub async fn viewer_remint(
 /// Attach a fresh viewer capability to the `session:capabilities` events of
 /// a join reply. Does nothing without a store or when minting fails.
 pub async fn attach_viewer_token(hub: &RoomHub, room: &str, user: &str, direct: &mut [Value]) {
-    let Some(store) = hub.store() else {
-        return;
-    };
-    let Ok(viewer_token) = issue_viewer_capability(store, room, user).await else {
+    let Ok(viewer_token) = issue_viewer_capability(&hub.store().media, room, user).await else {
         return;
     };
     for event in direct {

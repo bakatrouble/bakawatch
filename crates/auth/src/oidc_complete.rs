@@ -10,9 +10,10 @@ use tower_sessions::Session;
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::{
     FindOrCreateError, FindOrCreateOutcome, LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
-    OidcLinkStore, OidcStore, UnlinkOutcome, find_or_create_account,
+    UnlinkOutcome, find_or_create_account,
 };
 use bakasync_store::IdentityRepo;
+use bakasync_store::Store;
 
 use crate::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
 use crate::oidc_link::take_link_for;
@@ -98,15 +99,12 @@ pub enum UnlinkError {
 ///
 /// # Errors
 /// [`CallbackError`] for the refusal or failure the api maps to a status.
-pub async fn complete_callback<S>(
+pub async fn complete_callback(
     config: &OidcConfig,
-    accounts: &S,
+    store: &Store,
     session: &Session,
     query: CallbackInput,
-) -> Result<CallbackSuccess, CallbackError>
-where
-    S: OidcStore + OidcLinkStore + AccountRepo + IdentityRepo,
-{
+) -> Result<CallbackSuccess, CallbackError> {
     if query.provider_error {
         return Err(CallbackError::ProviderRefused);
     }
@@ -147,11 +145,11 @@ where
         fallback: "code exchange failed",
     })?;
     if let Some(link_uid) = link_for_uid {
-        return link_identity(accounts, session, &link_uid, &sub)
+        return link_identity(store, session, &link_uid, &sub)
             .await
             .map(CallbackSuccess::Linked);
     }
-    let outcome = find_or_create_account(accounts, preferred.as_deref(), &sub)
+    let outcome = find_or_create_account(&store.identities, preferred.as_deref(), &sub)
         .await
         .map_err(|error| match error {
             FindOrCreateError::Store(_) | FindOrCreateError::RowMissing => CallbackError::Store,
@@ -177,20 +175,17 @@ where
 
 /// The link branch: attach `sub` to `link_uid` when the session still belongs
 /// to that account.
-async fn link_identity<S>(
-    accounts: &S,
+async fn link_identity(
+    store: &Store,
     session: &Session,
     link_uid: &str,
     sub: &str,
-) -> Result<SignedIn, CallbackError>
-where
-    S: AccountRepo + IdentityRepo,
-{
+) -> Result<SignedIn, CallbackError> {
     // A mid-flow logout must not attach the identity to a stale uid.
     if session_user(session).await.as_deref() != Some(link_uid) {
         return Err(CallbackError::SessionChanged);
     }
-    let account = match accounts.find_by_uid(link_uid).await {
+    let account = match store.accounts.find_by_uid(link_uid).await {
         Err(_) => return Err(CallbackError::Store),
         Ok(None) => return Err(CallbackError::UnknownAccount),
         Ok(Some(row)) => row,
@@ -198,7 +193,7 @@ where
     if account.disabled {
         return Err(CallbackError::AccountDisabled);
     }
-    match IdentityRepo::link_identity(accounts, OIDC_PROVIDER, sub, link_uid).await {
+    match IdentityRepo::link_identity(&store.identities, OIDC_PROVIDER, sub, link_uid).await {
         Err(_) => Err(CallbackError::Store),
         Ok(LinkOutcome::Conflict) => Err(CallbackError::IdentityConflict),
         Ok(LinkOutcome::Linked | LinkOutcome::AlreadyLinked) => Ok(SignedIn {
@@ -215,11 +210,8 @@ where
 /// # Errors
 /// [`CallbackError::Store`] when the account lookup or the session write fails;
 /// [`CallbackError::UnknownAccount`] when no account is signed in.
-pub async fn begin_link<A: AccountRepo>(
-    accounts: &A,
-    session: &Session,
-) -> Result<(), CallbackError> {
-    let account = match caller::session_account(accounts, session).await {
+pub async fn begin_link(store: &Store, session: &Session) -> Result<(), CallbackError> {
+    let account = match caller::session_account(&store.accounts, session).await {
         Err(_) => return Err(CallbackError::Store),
         Ok(None) => return Err(CallbackError::UnknownAccount),
         Ok(Some(row)) => row,
@@ -245,19 +237,16 @@ pub async fn remember_pending(
 ///
 /// # Errors
 /// [`UnlinkError`] for the refusal or failure the api maps to a status.
-pub async fn unlink<A>(accounts: &A, session: &Session, provider: &str) -> Result<(), UnlinkError>
-where
-    A: AccountRepo + IdentityRepo,
-{
+pub async fn unlink(store: &Store, session: &Session, provider: &str) -> Result<(), UnlinkError> {
     if provider != OIDC_PROVIDER {
         return Err(UnlinkError::UnknownProvider);
     }
-    let account = match caller::session_account(accounts, session).await {
+    let account = match caller::session_account(&store.accounts, session).await {
         Err(_) => return Err(UnlinkError::Store),
         Ok(None) => return Err(UnlinkError::Unauthenticated),
         Ok(Some(row)) => row,
     };
-    let identities = IdentityRepo::list_identities(accounts, &account.uid)
+    let identities = IdentityRepo::list_identities(&store.identities, &account.uid)
         .await
         .map_err(|_| UnlinkError::Store)?;
     if !identities
@@ -271,7 +260,7 @@ where
     if !other_method_remains {
         return Err(UnlinkError::LastLoginMethod);
     }
-    match IdentityRepo::unlink_identity(accounts, provider, &account.uid).await {
+    match IdentityRepo::unlink_identity(&store.identities, provider, &account.uid).await {
         Err(_) => Err(UnlinkError::Store),
         Ok(UnlinkOutcome::NoLink) => Err(UnlinkError::NotLinked),
         Ok(UnlinkOutcome::Removed) => Ok(()),

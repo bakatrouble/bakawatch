@@ -7,60 +7,82 @@ use serde_json::Value;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::Kv;
-
 use bakasync_api::routes::rooms::{RoomsState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
-use bakasync_store::valkey::keys;
+use bakasync_store::Store;
 
-/// Seed one room like the admission path does: state JSON, `room:index`,
-/// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-pub(crate) async fn put_room(kv: &Kv, state: &bakasync_domain::state::RoomState) {
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
-    if state.owner_kind == OwnerKind::User {
-        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
-            .await;
-    }
-}
-
-pub(crate) async fn read_room(kv: &Kv, room_id: &str) -> bakasync_domain::state::RoomState {
-    let json = kv
-        .get(&keys::room_state(room_id))
+/// Seed one room like the admission path does: the state record, the
+/// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
+/// user-owned rooms.
+pub(crate) async fn put_room(store: &Store, state: &bakasync_domain::state::RoomState) {
+    store
+        .live
+        .release_slug(&state.room_id)
         .await
-        .unwrap_or_else(|| panic!("room {room_id} stored"));
-    serde_json::from_str(&json).expect("state parses")
+        .expect("release previous record");
+    let json = serde_json::to_string(state).expect("state serializes");
+    let claimed = store
+        .live
+        .claim_slug(&state.room_id, &json)
+        .await
+        .expect("claim slug");
+    assert!(claimed, "slug is free for the fixture room");
+    let _ = bakasync_store::RoomRegistry::register_room(
+        &store.rooms,
+        bakasync_store::RoomRegistration {
+            slug: &state.room_id,
+            owner_id: &state.owner_id,
+            owner_kind: state.owner_kind,
+            permanent: state.permanent,
+            display_name: state.display_name.as_deref(),
+            now_ms: state.owner_updated_at,
+        },
+    )
+    .await
+    .expect("register room");
 }
 
-pub(crate) fn app(
-    rooms: bakasync_store::valkey::Store,
-    accounts: SqlStore,
-    sessions: &MemoryStore,
-) -> axum::Router {
+pub(crate) async fn has_state(store: &Store, room_id: &str) -> bool {
+    store
+        .live
+        .get_state(room_id)
+        .await
+        .expect("read room state")
+        .is_some()
+}
+
+pub(crate) async fn read_room(store: &Store, room_id: &str) -> bakasync_domain::state::RoomState {
+    store
+        .live
+        .get_state(room_id)
+        .await
+        .expect("read room state")
+        .unwrap_or_else(|| panic!("room {room_id} stored"))
+}
+
+pub(crate) fn app(store: Store, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     axum::Router::new()
-        .nest("/api", router(RoomsState::new(rooms, accounts)))
+        .nest("/api", router(RoomsState::new(store)))
         .layer(layer)
 }
 
 pub(crate) async fn register(
     sessions: &MemoryStore,
-    accounts: &SqlStore,
+    store: &Store,
     username: &str,
 ) -> (String, String) {
-    let uid = match register_account(accounts, username, "hash").await.unwrap() {
+    let uid = match register_account(&store.accounts, username, "hash")
+        .await
+        .unwrap()
+    {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };

@@ -17,30 +17,43 @@ use bakasync_domain::identities::{NewOidcAccount, OidcStore};
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_realtime::delete::{DeleteOutcome, delete_room};
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{Kv, LiveValkey, live_sql, live_valkey};
+use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakasync_store::valkey::keys;
-use bakasync_store::{RoomRegistration, RoomRegistry};
+use bakasync_store::{RoomRegistration, RoomRegistry, Store};
 
 /// Write a room's state and its Valkey index entries the way the claim path
 /// does: state JSON, `room:index`, and the owner member for user-owned rooms.
-async fn put_room(kv: &Kv, state: &RoomState) {
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
-    if state.owner_kind == OwnerKind::User {
-        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
-            .await;
-    }
+async fn put_room(store: &Store, state: &RoomState) {
+    store
+        .live
+        .release_slug(&state.room_id)
+        .await
+        .expect("release previous record");
+    let json = serde_json::to_string(state).expect("state serializes");
+    let claimed = store
+        .live
+        .claim_slug(&state.room_id, &json)
+        .await
+        .expect("claim slug");
+    assert!(claimed, "slug is free for the fixture room");
+}
+
+/// Whether `room_id` is in the SQL owner list for `uid` (the canonical
+/// owner membership).
+async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
+    store
+        .rooms
+        .list_owned_rooms(uid)
+        .await
+        .expect("list owned rooms")
+        .iter()
+        .any(|room| room.room_id == room_id)
 }
 
 /// Register a room in the SQL registry (My Rooms and owner listings read it).
-async fn register(sql: &SqlStore, state: &RoomState) {
-    RoomRegistry::register_room(
-        sql,
+async fn register(store: &Store, state: &RoomState) {
+    let _ = RoomRegistry::register_room(
+        &store.rooms,
         RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
@@ -54,24 +67,28 @@ async fn register(sql: &SqlStore, state: &RoomState) {
     .expect("register room");
 }
 
-/// Both stores for one test; the Valkey guard lives as long as the value.
-async fn stores() -> (LiveValkey, SqlStore) {
+/// The full store on a fresh keyspace, plus the raw handle on the same
+/// keyspace for the sets no repo reads (owner sets, stale index members).
+async fn stores() -> (Store, Kv) {
     let valkey = live_valkey().await;
     let sql = live_sql(&valkey.store).await;
-    (valkey, sql)
+    (Store::from_parts(valkey.store, sql), valkey.kv)
 }
 
 #[tokio::test]
 async fn account_list_comes_from_the_store() {
-    let (_valkey, backend) = stores().await;
+    let (store, _kv) = stores().await;
     for name in ["Zed", "amy"] {
         assert!(matches!(
-            register_account(&backend, name, "hash").await.unwrap(),
+            register_account(&store.accounts, name, "hash")
+                .await
+                .unwrap(),
             RegisterOutcome::Created { .. }
         ));
     }
     let uid = new_uid();
-    backend
+    store
+        .identities
         .claim_oidc_account(NewOidcAccount {
             name_key: "user:name:moe",
             user_key: &format!("user:{uid}"),
@@ -84,14 +101,14 @@ async fn account_list_comes_from_the_store() {
         })
         .await
         .unwrap();
-    let rows = backend.list_accounts().await.unwrap();
+    let rows = store.admin.list_accounts().await.unwrap();
     let names: Vec<&str> = rows.iter().map(|row| row.username.as_str()).collect();
     assert_eq!(names, vec!["amy", "Moe", "Zed"]);
 }
 
 #[tokio::test]
 async fn owned_rooms_come_from_the_registry() {
-    let (valkey, backend) = stores().await;
+    let (store, _kv) = stores().await;
     let rooms = [
         create_room_state("r1", "u1", OwnerKind::User, 1000),
         create_room_state("r4", "u1", OwnerKind::User, 4000),
@@ -99,11 +116,10 @@ async fn owned_rooms_come_from_the_registry() {
         create_room_state("r3", "u1", OwnerKind::Anonymous, 3000),
     ];
     for state in &rooms {
-        put_room(&valkey.kv, state).await;
-        register(&backend, state).await;
+        put_room(&store, state).await;
+        register(&store, state).await;
     }
-    let mut mine: Vec<String> = backend
-        .list_owned_rooms("u1")
+    let mut mine: Vec<String> = RoomRegistry::list_owned_rooms(&store.rooms, "u1")
         .await
         .unwrap()
         .iter()
@@ -115,8 +131,7 @@ async fn owned_rooms_come_from_the_registry() {
         vec!["r1", "r4"],
         "anonymous rooms are not owner-listed"
     );
-    let theirs: Vec<String> = backend
-        .list_owned_rooms("u2")
+    let theirs: Vec<String> = RoomRegistry::list_owned_rooms(&store.rooms, "u2")
         .await
         .unwrap()
         .iter()
@@ -124,8 +139,7 @@ async fn owned_rooms_come_from_the_registry() {
         .collect();
     assert_eq!(theirs, vec!["r2"]);
     let none: Vec<String> = Vec::new();
-    let nobody: Vec<String> = backend
-        .list_owned_rooms("nobody")
+    let nobody: Vec<String> = RoomRegistry::list_owned_rooms(&store.rooms, "nobody")
         .await
         .unwrap()
         .iter()
@@ -136,11 +150,12 @@ async fn owned_rooms_come_from_the_registry() {
 
 #[tokio::test]
 async fn room_list_skips_index_entries_without_state() {
-    let (valkey, backend) = stores().await;
+    let (store, kv) = stores().await;
     let state = create_room_state("r1", "u1", OwnerKind::User, 1000);
-    put_room(&valkey.kv, &state).await;
-    valkey.kv.sadd(keys::room_index(), "gone-room").await;
-    let mut ids: Vec<String> = backend
+    put_room(&store, &state).await;
+    kv.sadd(keys::room_index(), "gone-room").await;
+    let mut ids: Vec<String> = store
+        .admin
         .list_room_states()
         .await
         .unwrap()
@@ -153,29 +168,19 @@ async fn room_list_skips_index_entries_without_state() {
 
 #[tokio::test]
 async fn delete_clears_the_room_and_its_owner_index_member() {
-    let (valkey, backend) = stores().await;
+    let (store, _kv) = stores().await;
     let rooms = [
         create_room_state("r1", "u1", OwnerKind::User, 1000),
         create_room_state("r2", "u1", OwnerKind::User, 2000),
         create_room_state("r3", "a9", OwnerKind::Anonymous, 3000),
     ];
     for state in &rooms {
-        put_room(&valkey.kv, state).await;
-        register(&backend, state).await;
+        put_room(&store, state).await;
+        register(&store, state).await;
     }
+    assert!(owner_listed(&store, "u1", "r1").await);
     assert!(
-        valkey
-            .kv
-            .set_members(&keys::user_rooms("u1"))
-            .await
-            .contains(&"r1".to_owned())
-    );
-    assert!(
-        !valkey
-            .kv
-            .set_members(&keys::user_rooms("a9"))
-            .await
-            .contains(&"r3".to_owned()),
+        !owner_listed(&store, "a9", "r3").await,
         "anonymous rooms are never indexed"
     );
 
@@ -184,32 +189,18 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         site_role: SiteRole::User,
     };
     assert_eq!(
-        delete_room(&valkey.store, &backend, "r1", &actor)
+        delete_room(&store.live, &store.rooms, &store.audit, "r1", &actor)
             .await
             .unwrap(),
         DeleteOutcome::Deleted
     );
+    assert!(!store.live.slug_indexed("r1").await.expect("index read"));
     assert!(
-        !valkey
-            .kv
-            .set_members(keys::room_index())
-            .await
-            .contains(&"r1".to_owned())
-    );
-    assert!(
-        !valkey
-            .kv
-            .set_members(&keys::user_rooms("u1"))
-            .await
-            .contains(&"r1".to_owned()),
+        !owner_listed(&store, "u1", "r1").await,
         "delete removes the owner member"
     );
     assert!(
-        valkey
-            .kv
-            .set_members(&keys::user_rooms("u1"))
-            .await
-            .contains(&"r2".to_owned()),
+        owner_listed(&store, "u1", "r2").await,
         "other rooms of the owner stay"
     );
 }

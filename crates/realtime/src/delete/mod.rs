@@ -16,16 +16,17 @@
 //! be the owner (session account, or the anonymous `userId + userSecret`
 //! pair, T06) or a site admin; an admin deleting someone else's room writes
 //! one entry through the [`AuditLog`](bakasync_store::AuditLog) trait (SQL
-//! in production). The Valkey seam lives in [`super::delete_store`].
+//! in production). The Valkey seam is [`bakasync_store::seams::DeleteStore`].
 pub mod request;
 
 use std::fmt::Debug;
 
 use serde_json::json;
 
-use super::delete_store::DeleteStore;
+use crate::identity::stored_identity_matches;
 use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::{OwnerKind, RoomState};
+use bakasync_store::seams::DeleteStore;
 use bakasync_store::valkey::keys;
 use bakasync_store::{AuditLog, RoomRegistry};
 
@@ -107,10 +108,13 @@ pub async fn check_owner<S: DeleteStore>(
         Caller::Anonymous {
             user_id,
             user_secret,
-        } => store
-            .identity_matches(&state.room_id, user_id, user_secret)
-            .await
-            .map_err(|err| DeleteError::Store(format!("{err:?}"))),
+        } => {
+            let hash = store
+                .identity_hash(&state.room_id, user_id)
+                .await
+                .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
+            Ok(stored_identity_matches(hash.as_deref(), user_secret))
+        }
     }
 }
 
@@ -119,9 +123,10 @@ pub async fn check_owner<S: DeleteStore>(
 /// the slug via `room:index`, removes the SQL registry row, and audits an
 /// admin deleting someone else's room through [`AuditLog`] (SQL in
 /// production, so the admin audit readers see it).
-pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
-    store: &S,
-    meta: &M,
+pub async fn delete_room<L: DeleteStore, R: RoomRegistry, A: AuditLog>(
+    store: &L,
+    rooms: &R,
+    audit: &A,
     room_id: &str,
     actor: &Caller,
 ) -> Result<DeleteOutcome, DeleteError> {
@@ -139,12 +144,12 @@ pub async fn delete_room<S: DeleteStore, M: RoomRegistry + AuditLog>(
         .await
         .map_err(|err| DeleteError::Store(store_error(&err)))?;
     // The SQL registry mirrors the Valkey index; absent rows are ignored.
-    RoomRegistry::remove_room(meta, room_id)
+    RoomRegistry::remove_room(rooms, room_id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     if admin && actor.user_id() != state.owner_id {
         let entry = delete_audit_entry(actor.user_id(), room_id, now_secs());
-        AuditLog::append_audit(meta, &entry)
+        AuditLog::append_audit(audit, &entry)
             .await
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }

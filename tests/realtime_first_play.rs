@@ -1,5 +1,5 @@
-//! Resolve-on-first-play tests over the in-process [`Store`] leases,
-//! against the real store instead of a second fake.
+//! Resolve-on-first-play tests over the real store leases (live Valkey
+//! plus in-memory SQLite), instead of a second fake.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -22,9 +22,8 @@ use bakasync_realtime::config::WsConfig;
 use bakasync_realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakasync_realtime::playlist_live::{SyncOutcome, apply_sync_op};
-use bakasync_realtime::playlist_reclaim::ReclaimRoomStore;
-use bakasync_store::test_helpers::live_valkey;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 use bakasync_wire::playlist_msg::decode_playlist_command;
 use std::collections::HashMap;
 
@@ -114,9 +113,7 @@ fn ready_media() -> ResolvedMedia {
 }
 
 async fn drive_with<F, Fut>(
-    rooms: &Store,
-    leases: &Store,
-    tokens: &Store,
+    store: &Store,
     serve: &WsConfig,
     allow: &AllowList,
     resolve: F,
@@ -132,22 +129,26 @@ where
         room_id: "r1",
         item_id: "i1",
     };
-    resolve_item_once(rooms, leases, tokens, &FakeDns, &target, resolve).await
+    resolve_item_once(
+        &store.live,
+        &store.leases,
+        &store.tokens,
+        &FakeDns,
+        &target,
+        resolve,
+    )
+    .await
 }
 
 fn drive<'a>(
-    rooms: &'a Store,
-    leases: &'a Store,
-    tokens: &'a Store,
+    store: &'a Store,
     serve: &'a WsConfig,
     allow: &'a AllowList,
     calls: &'a Arc<AtomicU64>,
 ) -> impl Future<Output = ResolveOnce> + 'a {
     let hit = calls.clone();
     drive_with(
-        rooms,
-        leases,
-        tokens,
+        store,
         serve,
         allow,
         move |url: String, _name: Option<String>| {
@@ -158,8 +159,10 @@ fn drive<'a>(
     )
 }
 
-async fn saved_item(rooms: &Store) -> PlaylistItem {
-    ReclaimRoomStore::load_room(rooms, "r1")
+async fn saved_item(store: &Store) -> PlaylistItem {
+    store
+        .live
+        .get_state("r1")
         .await
         .expect("load")
         .expect("room saved")
@@ -182,70 +185,49 @@ async fn advance_onto_resolving_item_resolves_once_and_ends_ready() {
     assert_eq!(name.as_deref(), Some("seed"));
     assert_eq!(state.current_index, 0);
 
-    let valkey = live_valkey().await;
-    let rooms = valkey.store.clone();
-    rooms.save_room(&state).await.expect("seed");
-    let leases = valkey.store.clone();
-    let tokens = valkey.store.clone();
+    let store = live_store().await;
+    store.live.put_state(&state).await.expect("seed");
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));
-    let first = drive(&rooms, &leases, &tokens, &serve, &allow, &calls).await;
+    let first = drive(&store, &serve, &allow, &calls).await;
     assert!(matches!(first, ResolveOnce::Applied(_)), "resolve must run");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    let item = saved_item(&rooms).await;
+    let item = saved_item(&store).await;
     assert_eq!(item.ingest_status, "ready");
     assert_eq!(item.name, "Ready Title");
     assert_eq!(item.playable_url, "https://cdn.example/x.mp4");
 
     // Sequential second resolve sees `ready` and resolves nothing.
-    let second = drive(&rooms, &leases, &tokens, &serve, &allow, &calls).await;
+    let second = drive(&store, &serve, &allow, &calls).await;
     assert!(matches!(second, ResolveOnce::Skipped));
     assert_eq!(calls.load(Ordering::SeqCst), 1, "no second resolve");
 }
 
 #[tokio::test]
 async fn advance_onto_ready_item_does_not_resolve() {
-    let valkey = live_valkey().await;
+    let store = live_store().await;
     let mut state = seeded_state("ready");
     let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
-    let rooms = valkey.store.clone();
-    rooms.save_room(&state).await.expect("seed");
+    store.live.put_state(&state).await.expect("seed");
     let calls = Arc::new(AtomicU64::new(0));
-    let got = drive(
-        &rooms,
-        &valkey.store.clone(),
-        &valkey.store.clone(),
-        &serve_config(),
-        &AllowList::empty(),
-        &calls,
-    )
-    .await;
+    let got = drive(&store, &serve_config(), &AllowList::empty(), &calls).await;
     assert!(matches!(got, ResolveOnce::Skipped));
     assert_eq!(calls.load(Ordering::SeqCst), 0, "ready items never resolve");
 }
 
 #[tokio::test]
 async fn advance_onto_error_item_does_not_resolve() {
-    let valkey = live_valkey().await;
+    let store = live_store().await;
     let mut state = seeded_state("error");
     let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));
 
-    let rooms = valkey.store.clone();
-    rooms.save_room(&state).await.expect("seed");
+    store.live.put_state(&state).await.expect("seed");
     let calls = Arc::new(AtomicU64::new(0));
-    let got = drive(
-        &rooms,
-        &valkey.store.clone(),
-        &valkey.store.clone(),
-        &serve_config(),
-        &AllowList::empty(),
-        &calls,
-    )
-    .await;
+    let got = drive(&store, &serve_config(), &AllowList::empty(), &calls).await;
     assert!(matches!(got, ResolveOnce::Skipped));
     assert_eq!(calls.load(Ordering::SeqCst), 0, "error items need retry");
 }
@@ -261,14 +243,12 @@ async fn advance_onto_local_resolving_item_without_url_does_not_resolve() {
 
 #[tokio::test]
 async fn concurrent_resolves_run_only_once() {
-    let valkey = live_valkey().await;
-    let rooms = valkey.store.clone();
-    rooms
-        .save_room(&seeded_state("resolving"))
+    let store = live_store().await;
+    store
+        .live
+        .put_state(&seeded_state("resolving"))
         .await
         .expect("seed");
-    let leases = valkey.store.clone();
-    let tokens = valkey.store.clone();
     let serve = serve_config();
     let allow = AllowList::empty();
     let calls = Arc::new(AtomicU64::new(0));
@@ -292,17 +272,17 @@ async fn concurrent_resolves_run_only_once() {
     };
     let (first, second) = tokio::join!(
         resolve_item_once(
-            &rooms,
-            &leases,
-            &tokens,
+            &store.live,
+            &store.leases,
+            &store.tokens,
             &FakeDns,
             &target,
             slow(calls.clone()),
         ),
         resolve_item_once(
-            &rooms,
-            &leases,
-            &tokens,
+            &store.live,
+            &store.leases,
+            &store.tokens,
             &FakeDns,
             &target,
             slow(calls.clone()),
@@ -314,5 +294,5 @@ async fn concurrent_resolves_run_only_once() {
         .count();
     assert_eq!(applied, 1, "exactly one resolve applies");
     assert_eq!(calls.load(Ordering::SeqCst), 1, "one resolve total");
-    assert_eq!(saved_item(&rooms).await.ingest_status, "ready");
+    assert_eq!(saved_item(&store).await.ingest_status, "ready");
 }

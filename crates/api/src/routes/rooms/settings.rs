@@ -43,11 +43,7 @@ use super::settings_patch::into_settings_patch;
 use crate::routes::http_problem::problem_response;
 use crate::schema::room_settings::RoomSettingsPatch;
 use bakasync_auth::caller;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_realtime::room_settings::{SettingsAttempt, SettingsRefusal, patch_settings};
-use bakasync_realtime::store::SaveRoomState;
-use bakasync_store::RoomRegistry;
 use bakasync_wire::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 
@@ -86,16 +82,12 @@ fn refusal_response(refusal: SettingsRefusal) -> Response {
 /// @return 409: $ProblemBody application/problem+json "Slug already taken"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
 #[allow(clippy::too_many_lines)] // settings validation pipeline; phases share the loaded state and actor.
-pub async fn patch_room_settings<S, A>(
-    State(state): State<RoomsState<S, A>>,
+pub async fn patch_room_settings(
+    State(state): State<RoomsState>,
     session: Session,
     Path(room_id): Path<String>,
     body: Bytes,
-) -> Response
-where
-    S: DeleteStore + RoomRegistry + SaveRoomState + Clone + Send + Sync + 'static,
-    A: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
-{
+) -> Response {
     // An empty body reads as `{}`; anything that is not a JSON object body
     // is `invalid_payload`, like the other shape violations.
     let raw = body.as_ref();
@@ -108,7 +100,7 @@ where
         }
     };
     let session_actor = async {
-        caller::session_account(&state.accounts, &session)
+        caller::session_account(&state.store.accounts, &session)
             .await
             .map(|account| account.as_ref().map(caller::account_caller))
             .map_err(|_| ())
@@ -124,7 +116,7 @@ where
         anonymous,
     };
     let hub = state.ws.as_ref().map(WsState::hub);
-    match patch_settings(&state.rooms, &state.accounts, hub, attempt).await {
+    match patch_settings(&state.store.live, &state.store.rooms, hub, attempt).await {
         Ok(next) => {
             let youtube_default = state
                 .ws

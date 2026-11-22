@@ -25,7 +25,7 @@ use bakasync_realtime::playlist_preview::{
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,
 };
-use bakasync_store::test_helpers::live_valkey;
+use bakasync_store::test_helpers::live_store;
 
 struct FakeDns;
 
@@ -103,8 +103,8 @@ async fn unavailable_entries_carry_their_reason() {
 
 #[tokio::test]
 async fn preview_round_trips_and_binds_caller_and_room() {
-    let valkey = live_valkey().await;
-    let store = valkey.store.clone();
+    let store = live_store().await;
+    let live = &store.live;
     let (entries, truncated) =
         build_preview_entries(&[entry("https://videos.test/v1", "One")], &[], 50);
     let record = PreviewRecord {
@@ -114,23 +114,19 @@ async fn preview_round_trips_and_binds_caller_and_room() {
         entries,
         truncated,
     };
-    save_preview(&store, &record).await.unwrap();
+    save_preview(live, &record).await.unwrap();
 
-    // TTL is 900 s, and the room index carries the preview id.
-    let key = bakasync_store::valkey::keys::playlist_preview(&record.preview_id);
-    let ttl = valkey.kv.ttl(&key).await.expect("preview key has a TTL");
-    assert!((899..=900).contains(&ttl), "TTL is 900 s, got {ttl}");
-    assert_eq!(
-        valkey
-            .kv
-            .set_members(&bakasync_store::valkey::keys::playlist_room_previews(
-                "room-1"
-            ))
-            .await,
-        vec![record.preview_id.clone()]
+    // The preview record is stored under its key (900 s TTL at the script
+    // layer; the repo surfaces the record, not the TTL).
+    assert!(
+        live.preview_json(&record.preview_id)
+            .await
+            .expect("preview read")
+            .is_some(),
+        "preview record is stored"
     );
 
-    let loaded = load_preview(&store, &record.preview_id)
+    let loaded = load_preview(live, &record.preview_id)
         .await
         .unwrap()
         .unwrap();

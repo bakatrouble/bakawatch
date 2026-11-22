@@ -23,7 +23,7 @@
 use std::future::Future;
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
-use super::playlist_reclaim::{ReclaimRoomStore, handle_abandoned_resolve};
+use super::playlist_reclaim::handle_abandoned_resolve;
 use crate::config::WsConfig;
 use bakasync_domain::leases::ReclaimDecision;
 use bakasync_domain::media::{
@@ -35,6 +35,7 @@ use bakasync_domain::tokens::{
     MintMeta, TokenStore, mint_or_reuse, mint_synthetic_playlist, proxy_url,
     rewrite_paired_master_body,
 };
+use bakasync_store::seams::ReclaimRoomStore;
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the
 /// mint call sites so no function grows past the argument-count lint.

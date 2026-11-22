@@ -1,5 +1,5 @@
-//! Fakes and call plumbing for the `proxy_router` scenarios: DNS,
-//! upstream transport, room checks, the stale hook, and HLS rewriting.
+//! Plumbing for the `proxy_router` scenarios: DNS, upstream transport,
+//! the stale hook, HLS rewriting, and the live-store fixture.
 
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
@@ -11,14 +11,13 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
 use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyPayload, ProxyState, RoomCheckError, RoomExists,
-    StaleRefreshHook, UpstreamRequest, UpstreamResponse, UpstreamTransport, mint_or_reuse,
+    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyPayload, ProxyState, StaleRefreshHook,
+    UpstreamRequest, UpstreamResponse, UpstreamTransport, mint_or_reuse,
 };
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
 
-use bakasync_store::test_helpers::{LiveValkey, live_valkey};
-use bakasync_store::valkey::Store;
+use bakasync_store::store::{LiveRooms, Tokens};
 
 #[derive(Clone, Default)]
 pub(crate) struct FakeDns;
@@ -68,22 +67,6 @@ impl UpstreamTransport for FakeTransport {
     }
 }
 
-#[derive(Clone)]
-pub(crate) struct FakeRooms {
-    pub(crate) exists: bool,
-    pub(crate) fail: bool,
-}
-
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
-impl RoomExists for FakeRooms {
-    async fn room_exists(&self, _room_id: &str) -> Result<bool, RoomCheckError> {
-        if self.fail {
-            return Err(RoomCheckError::Store("down".to_owned()));
-        }
-        Ok(self.exists)
-    }
-}
-
 #[derive(Clone, Default)]
 pub(crate) struct RecordingStaleHook {
     pub(crate) calls: Arc<Mutex<Vec<ProxyPayload>>>,
@@ -114,35 +97,28 @@ impl HlsRewrite for FakeHls {
 }
 
 pub(crate) type TestState =
-    ProxyState<Store, FakeDns, FakeTransport, FakeRooms, RecordingStaleHook, FakeHls>;
+    ProxyState<Tokens, FakeDns, FakeTransport, LiveRooms, RecordingStaleHook, FakeHls>;
 
 pub(crate) struct Fixture {
-    /// Holds the database lock for the whole test.
-    pub(crate) valkey: LiveValkey,
     pub(crate) state: TestState,
     pub(crate) transport: FakeTransport,
     pub(crate) stale: RecordingStaleHook,
 }
 
 pub(crate) async fn fixture() -> Fixture {
-    let valkey = live_valkey().await;
-    let store = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
     let transport = FakeTransport::default();
     let recorder = RecordingStaleHook::default();
     let state = ProxyState {
-        tokens: store.clone(),
+        tokens: store.tokens.clone(),
         dns: FakeDns,
         upstream: transport.clone(),
-        rooms: FakeRooms {
-            exists: true,
-            fail: false,
-        },
+        rooms: store.live.clone(),
         stale_hook: recorder.clone(),
         hls: FakeHls::Passthrough,
         allow: AllowList::empty(),
     };
     Fixture {
-        valkey,
         state,
         transport,
         stale: recorder,

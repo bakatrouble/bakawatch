@@ -1,6 +1,5 @@
 use super::*;
 use bakasync_domain::slugs::{RESERVED_SLUGS, is_valid_slug};
-use bakasync_store::valkey::keys;
 
 #[test]
 fn validation_table() {
@@ -74,12 +73,8 @@ fn unique_tag() -> String {
     format!("{}-{}", std::process::id(), nanos % 1_000_000_000)
 }
 
-async fn is_indexed(store: &Store, slug: &str) -> bool {
-    use bakasync_store::valkey::keys;
-    store
-        .set_contains(keys::room_index(), slug)
-        .await
-        .expect("sismember")
+async fn is_indexed(store: &bakasync_store::store::LiveRooms, slug: &str) -> bool {
+    store.slug_indexed(slug).await.expect("sismember")
 }
 
 /// Live-Valkey race: N concurrent claims for one slug yield exactly one
@@ -87,9 +82,7 @@ async fn is_indexed(store: &Store, slug: &str) -> bool {
 /// Valkey, e.g.: `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
 #[tokio::test]
 async fn live_valkey_slug_claim_race() {
-    let store = bakasync_store::test_helpers::connect_test_store()
-        .await
-        .expect("connect");
+    let store = bakasync_store::test_helpers::live_store().await.live;
     let tag = unique_tag();
     let slug = format!("race-{tag}");
     release_slug(&store, &slug).await.expect("pre-clean");
@@ -122,17 +115,11 @@ async fn live_valkey_slug_claim_race() {
         .expect("random claim");
     assert!(is_valid_slug(&random));
     release_slug(&store, &random).await.expect("release random");
-    assert_eq!(
-        store.get(&keys::room_state(&random)).await.expect("get"),
-        None
-    );
+    assert!(store.get_state(&random).await.expect("get").is_none());
     assert!(!is_indexed(&store, &random).await);
 
     release_slug(&store, &slug).await.expect("cleanup");
-    assert_eq!(
-        store.get(&keys::room_state(&slug)).await.expect("get"),
-        None
-    );
+    assert!(store.get_state(&slug).await.expect("get").is_none());
     assert!(!is_indexed(&store, &slug).await);
 }
 
@@ -140,31 +127,35 @@ async fn live_valkey_slug_claim_race() {
 /// release allows an immediate re-claim of the same slug.
 #[tokio::test]
 async fn live_valkey_slug_reclaim_after_release() {
-    let store = bakasync_store::test_helpers::connect_test_store()
-        .await
-        .expect("connect");
+    use bakasync_domain::state::{OwnerKind, create_room_state};
+
+    let store = bakasync_store::test_helpers::live_store().await.live;
     let slug = format!("reclaim-{}", unique_tag());
     release_slug(&store, &slug).await.expect("pre-clean");
+    let mut winner = create_room_state(&slug, "u1", OwnerKind::User, 1_000);
+    winner.display_name = Some("winner".to_owned());
+    let winner_json = serde_json::to_string(&winner).expect("winner json");
 
-    claim_custom_slug(&store, &slug, r#"{"v":1}"#)
+    claim_custom_slug(&store, &slug, &winner_json)
         .await
         .expect("first");
-    assert!(
-        claim_custom_slug(&store, &slug, r#"{"v":2}"#)
-            .await
-            .is_err()
-    );
+    let mut loser = winner.clone();
+    loser.display_name = Some("loser".to_owned());
+    let loser_json = serde_json::to_string(&loser).expect("loser json");
+    assert!(claim_custom_slug(&store, &slug, &loser_json).await.is_err());
     assert_eq!(
         store
-            .get(&keys::room_state(&slug))
+            .get_state(&slug)
             .await
             .expect("get")
+            .expect("room stored")
+            .display_name
             .as_deref(),
-        Some(r#"{"v":1}"#),
+        Some("winner"),
         "loser must not overwrite the winner's state"
     );
     release_slug(&store, &slug).await.expect("release");
-    claim_custom_slug(&store, &slug, r#"{"v":3}"#)
+    claim_custom_slug(&store, &slug, &loser_json)
         .await
         .expect("re-claim");
     release_slug(&store, &slug).await.expect("cleanup");

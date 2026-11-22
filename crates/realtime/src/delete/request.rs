@@ -9,9 +9,9 @@ use bakasync_store::{AuditLog, RoomRegistry};
 use bakasync_wire::fanout::FanoutEvent;
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
-use crate::delete_store::DeleteStore;
 use crate::dispatch::s2c::room_deleted_event;
 use crate::hub::RoomHub;
+use bakasync_store::seams::DeleteStore;
 
 /// Why a deletion request was refused or failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -44,18 +44,20 @@ pub struct DeleteAttempt<'a, F> {
 ///
 /// # Errors
 /// [`RequestError`] for the refusal or failure the api maps to a status.
-pub async fn request_delete<S, M, F>(
-    rooms: &S,
-    meta: &M,
+pub async fn request_delete<L, R, A, F>(
+    live: &L,
+    rooms: &R,
+    audit: &A,
     hub: Option<&RoomHub>,
     attempt: DeleteAttempt<'_, F>,
 ) -> Result<(), RequestError>
 where
-    S: DeleteStore,
-    M: RoomRegistry + AuditLog,
+    L: DeleteStore,
+    R: RoomRegistry,
+    A: AuditLog,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let saved = match rooms.load_state(attempt.room_id).await {
+    let saved = match live.load_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(RequestError::NotFound),
         Err(_) => return Err(RequestError::Internal),
@@ -76,7 +78,7 @@ where
             _ => return Err(RequestError::Forbidden),
         },
     };
-    let owner = check_owner(rooms, &saved, &actor)
+    let owner = check_owner(live, &saved, &actor)
         .await
         .map_err(|_| RequestError::Internal)?;
     if !owner && !is_site_admin(&actor) {
@@ -85,7 +87,7 @@ where
     if !confirm_matches(&saved, attempt.confirm) {
         return Err(RequestError::ConfirmMismatch);
     }
-    match delete_room(rooms, meta, attempt.room_id, &actor).await {
+    match delete_room(live, rooms, audit, attempt.room_id, &actor).await {
         Ok(_) => {
             if let Some(hub) = hub {
                 hub.fanout().publish(FanoutEvent::room(

@@ -7,7 +7,7 @@ use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::SESSION_TTL_DAYS;
-use bakasync_store::valkey::Store;
+use bakasync_store::store::Sessions;
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
@@ -32,10 +32,10 @@ pub fn cookie_secure(public_domain: Option<&str>) -> bool {
 /// `Secure` per [`cookie_secure`], sliding expiry of [`SESSION_TTL_DAYS`].
 #[must_use]
 pub fn session_layer(
-    store: &Store,
+    sessions: &Sessions,
     public_domain: Option<&str>,
 ) -> SessionManagerLayer<ValkeySessionStore> {
-    SessionManagerLayer::new(ValkeySessionStore::new(store.clone()))
+    SessionManagerLayer::new(ValkeySessionStore::new(sessions.clone()))
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)

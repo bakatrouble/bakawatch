@@ -1,10 +1,11 @@
 use super::*;
+use bakasync_domain::state::RoomState;
 
 // --- master route ---
 
 #[tokio::test]
 async fn master_lists_variants_with_bandwidth_resolution_uri() {
-    let (state, store) = state();
+    let (state, store) = state().await;
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
     let app = axum::Router::new().nest("/api", local_hls::router(state));
@@ -33,7 +34,7 @@ async fn master_lists_variants_with_bandwidth_resolution_uri() {
 
 #[tokio::test]
 async fn master_falls_back_to_single_variant_without_abr() {
-    let (state, store) = state();
+    let (state, store) = state().await;
     let vt = seed_parent(&store, None).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
     let app = axum::Router::new().nest("/api", local_hls::router(state));
@@ -58,7 +59,7 @@ async fn master_falls_back_to_single_variant_without_abr() {
 
 #[tokio::test]
 async fn variant_playlist_is_valid_m3u8_with_byte_ranges() {
-    let (state, store) = state();
+    let (state, store) = state().await;
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
     let app = axum::Router::new().nest("/api", local_hls::router(state));
@@ -95,7 +96,7 @@ async fn variant_playlist_is_valid_m3u8_with_byte_ranges() {
 
 #[tokio::test]
 async fn variant_unknown_id_is_404_and_bad_vt_is_403() {
-    let (state, store) = state();
+    let (state, store) = state().await;
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
     let app = axum::Router::new().nest("/api", local_hls::router(state.clone()));
@@ -113,7 +114,7 @@ async fn variant_unknown_id_is_404_and_bad_vt_is_403() {
 
 #[tokio::test]
 async fn hls_routes_answer_410_when_provider_offline() {
-    let (state, store) = state();
+    let (state, store) = state().await;
     let vt = seed_parent(&store, Some(abr_info())).await;
     state.providers.mark_ready(ROOM, PARENT, OWNER, 7);
     assert!(state.providers.mark_unready(ROOM, PARENT, 7));
@@ -121,7 +122,9 @@ async fn hls_routes_answer_410_when_provider_offline() {
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::GONE);
     // The 410 invalidated the room's viewers, so mint a fresh capability.
-    let vt = issue_viewer_capability(&store, ROOM, VIEWER).await.unwrap();
+    let vt = issue_viewer_capability(&store.media, ROOM, VIEWER)
+        .await
+        .unwrap();
     let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls/v720", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::GONE);
@@ -141,9 +144,17 @@ async fn recv_text(rx: &mut tokio::sync::mpsc::Receiver<axum::extract::ws::Messa
     }
 }
 
+async fn live_ws(room: Option<RoomState>) -> WsState {
+    let store = bakasync_store::test_helpers::live_store().await;
+    if let Some(state) = room {
+        store.live.put_state(&state).await.unwrap();
+    }
+    WsState::new(RoomHub::new(store))
+}
+
 #[tokio::test]
 async fn guest_publish_gets_unauthorized() {
-    let state = WsState::new();
+    let state = live_ws(None).await;
     let (tx, mut rx) = tokio::sync::mpsc::channel(8);
     let mut sock = SocketState::new(1);
     let ok = Box::pin(bakasync_ws::dispatch_inbound_envelope(
@@ -166,15 +177,13 @@ async fn guest_publish_gets_unauthorized() {
 
 #[tokio::test]
 async fn moderator_non_owner_publish_gets_unauthorized() {
-    let state = WsState::new();
-    if let RoomBackend::Fake(fake) = state.backend() {
-        fake.lock().await.rooms.insert(
-            ROOM.to_owned(),
-            create_room_state(ROOM, OWNER, OwnerKind::User, 1_700_000_000_000),
-        );
-    } else {
-        panic!("expected the fake backend");
-    }
+    let state = live_ws(Some(create_room_state(
+        ROOM,
+        OWNER,
+        OwnerKind::User,
+        1_700_000_000_000,
+    )))
+    .await;
     // Provider presence names the file owner, not this moderator.
     state.providers().mark_ready(ROOM, PARENT, OWNER, 9);
     let (tx, mut rx) = tokio::sync::mpsc::channel(8);
@@ -202,15 +211,13 @@ async fn moderator_non_owner_publish_gets_unauthorized() {
 
 #[tokio::test]
 async fn owner_publish_bumps_revision_fans_snapshot_and_replies_ready() {
-    let state = WsState::new();
-    if let RoomBackend::Fake(fake) = state.backend() {
-        fake.lock().await.rooms.insert(
-            ROOM.to_owned(),
-            create_room_state(ROOM, OWNER, OwnerKind::User, 1_700_000_000_000),
-        );
-    } else {
-        panic!("expected the fake backend");
-    }
+    let state = live_ws(Some(create_room_state(
+        ROOM,
+        OWNER,
+        OwnerKind::User,
+        1_700_000_000_000,
+    )))
+    .await;
     state.providers().mark_ready(ROOM, PARENT, OWNER, 7);
     let mut fanout = state.subscribe();
     let (tx, mut rx) = tokio::sync::mpsc::channel(8);

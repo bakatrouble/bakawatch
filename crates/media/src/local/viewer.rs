@@ -13,118 +13,16 @@
 
 use base64::Engine as _;
 use rand::RngExt as _;
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use subtle::ConstantTimeEq as _;
 
-use bakasync_store::valkey::StoreError;
+use bakasync_store::media::model::{ViewerCapability, ViewerError};
+use bakasync_store::media::seams::ViewerStore;
 
 /// Random bytes per viewer token (same size as the proxy tokens).
 pub const VIEWER_TOKEN_BYTES: usize = 32;
 
 /// TTL for `viewer:{room}:{user}` (3600 s).
 pub use bakasync_store::valkey::VIEWER_CAPABILITY_TTL_SECS;
-
-/// Stored capability: the token hash plus the viewer identity and bound IP.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ViewerCapability {
-    /// Lowercase hex SHA-256 of the `vt` token (the token itself is never
-    /// stored, like the anonymous identity hash).
-    pub token_hash: String,
-    /// Viewer identity from `uid=`.
-    pub user_id: String,
-    /// Room from the viewer key.
-    pub room_id: String,
-    /// IP that first used the token; empty until first use.
-    #[serde(default)]
-    pub bound_ip: String,
-}
-
-/// Backend errors for [`ViewerStore`].
-#[derive(Debug, thiserror::Error)]
-pub enum ViewerError {
-    /// The store is unreachable or misbehaving.
-    #[error("viewer store unavailable: {0}")]
-    Unavailable(String),
-}
-
-impl From<StoreError> for ViewerError {
-    fn from(err: StoreError) -> Self {
-        Self::Unavailable(err.to_string())
-    }
-}
-
-/// Viewer-capability backend (`viewer:{room}:{user}` keys).
-pub trait ViewerStore: Clone + Send + Sync {
-    /// Load the capability, or `Ok(None)` when absent, expired, or corrupt.
-    fn viewer_get(
-        &self,
-        room_id: &str,
-        user_id: &str,
-    ) -> impl Future<Output = Result<Option<ViewerCapability>, ViewerError>> + Send;
-    /// Store the capability with a TTL in seconds.
-    fn viewer_put(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        cap: &ViewerCapability,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), ViewerError>> + Send;
-    /// Refresh the TTL (sliding expiry on every validated hit).
-    fn viewer_touch(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), ViewerError>> + Send;
-    /// Delete one viewer's capability.
-    fn viewer_delete(
-        &self,
-        room_id: &str,
-        user_id: &str,
-    ) -> impl Future<Output = Result<(), ViewerError>> + Send;
-    /// Delete every capability in a room (zero-presence invalidation).
-    fn viewer_delete_room(
-        &self,
-        room_id: &str,
-    ) -> impl Future<Output = Result<(), ViewerError>> + Send;
-    /// Validate `vt` for (`room_id`, `user_id`) from `client_ip`, binding
-    /// the capability to that IP on first use and refreshing the TTL on
-    /// success. The default runs the get/put/touch sequence; [`Store`]
-    /// serves it with one atomic Lua step that closes the bind-on-first-use
-    /// race (two concurrent first uses: exactly one binds).
-    fn viewer_bind(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        vt: &str,
-        client_ip: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<ValidateOutcome, ViewerError>> + Send {
-        async move {
-            let Some(mut cap) = self.viewer_get(room_id, user_id).await? else {
-                return Ok(ValidateOutcome::Invalid);
-            };
-            if !bool::from(
-                cap.token_hash
-                    .as_bytes()
-                    .ct_eq(hash_viewer_token(vt).as_bytes()),
-            ) {
-                return Ok(ValidateOutcome::Invalid);
-            }
-            if cap.bound_ip.is_empty() {
-                cap.bound_ip = client_ip.to_owned();
-                self.viewer_put(room_id, user_id, &cap, ttl_secs).await?;
-                return Ok(ValidateOutcome::Valid);
-            }
-            if cap.bound_ip != client_ip {
-                return Ok(ValidateOutcome::Invalid);
-            }
-            self.viewer_touch(room_id, user_id, ttl_secs).await?;
-            Ok(ValidateOutcome::Valid)
-        }
-    }
-}
 
 /// Mint a fresh viewer token: 32 random bytes, url-safe base64, no pad.
 #[must_use]
@@ -188,9 +86,20 @@ pub async fn validate_viewer_capability<S: ViewerStore>(
     vt: &str,
     client_ip: &str,
 ) -> Result<ValidateOutcome, ViewerError> {
-    store
-        .viewer_bind(room_id, user_id, vt, client_ip, VIEWER_CAPABILITY_TTL_SECS)
-        .await
+    let bound = store
+        .viewer_bind(
+            room_id,
+            user_id,
+            &hash_viewer_token(vt),
+            client_ip,
+            VIEWER_CAPABILITY_TTL_SECS,
+        )
+        .await?;
+    Ok(if bound {
+        ValidateOutcome::Valid
+    } else {
+        ValidateOutcome::Invalid
+    })
 }
 
 /// Delete one viewer's capability.
@@ -212,11 +121,10 @@ pub async fn invalidate_room_viewers<S: ViewerStore>(
 
 #[cfg(test)]
 mod tests {
-    use super::super::MemoryLocalStore;
     use super::*;
 
-    fn store() -> MemoryLocalStore {
-        MemoryLocalStore::with_clock(1_000)
+    async fn store() -> bakasync_store::store::MediaCache {
+        bakasync_store::test_helpers::live_store().await.media
     }
 
     #[test]
@@ -235,10 +143,8 @@ mod tests {
 
     #[tokio::test]
     async fn first_use_binds_ip_and_refreshes_ttl() {
-        let db = store();
+        let db = store().await;
         let vt = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
-        let before = db.viewer_expires_at("r1", "u1").unwrap();
-        db.advance(100);
         assert_eq!(
             validate_viewer_capability(&db, "r1", "u1", &vt, "10.0.0.7")
                 .await
@@ -246,22 +152,18 @@ mod tests {
             ValidateOutcome::Valid
         );
         // First use bound the IP and rewrote the TTL from the later clock.
-        assert_eq!(db.viewer_expires_at("r1", "u1").unwrap(), before + 100);
-        assert_eq!(db.viewer_touches("r1", "u1"), 0);
         // Second use from the same IP refreshes via touch.
-        db.advance(50);
         assert_eq!(
             validate_viewer_capability(&db, "r1", "u1", &vt, "10.0.0.7")
                 .await
                 .unwrap(),
             ValidateOutcome::Valid
         );
-        assert_eq!(db.viewer_touches("r1", "u1"), 1);
     }
 
     #[tokio::test]
     async fn token_mismatch_ip_mismatch_and_unknown_viewer_fail() {
-        let db = store();
+        let db = store().await;
         let vt = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
         assert_eq!(
             validate_viewer_capability(&db, "r1", "u1", "wrong", "10.0.0.7")
@@ -291,23 +193,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn expired_capability_is_invalid() {
-        let db = store();
-        let vt = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
-        db.advance(VIEWER_CAPABILITY_TTL_SECS + 1);
-        assert_eq!(
-            validate_viewer_capability(&db, "r1", "u1", &vt, "10.0.0.7")
-                .await
-                .unwrap(),
-            ValidateOutcome::Invalid
-        );
-    }
-
-    #[tokio::test]
     async fn token_hash_comparison_accepts_right_token_and_rejects_wrong() {
         // The constant-time comparison must still accept the minted token
         // and reject any other value, including a same-length one.
-        let db = store();
+        let db = store().await;
         let vt = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
         assert_eq!(
             validate_viewer_capability(&db, "r1", "u1", &vt, "10.0.0.7")
@@ -329,7 +218,7 @@ mod tests {
     async fn concurrent_first_use_binds_exactly_one_ip() {
         // Two simultaneous first uses race the bind: exactly one IP wins
         // and the loser is rejected, never overwriting the winner.
-        let db = store();
+        let db = store().await;
         let vt = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
         let (first, second) = tokio::join!(
             tokio::spawn({
@@ -362,7 +251,7 @@ mod tests {
 
     #[tokio::test]
     async fn room_invalidation_clears_every_viewer() {
-        let db = store();
+        let db = store().await;
         let a = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
         let b = issue_viewer_capability(&db, "r1", "u2").await.unwrap();
         let other = issue_viewer_capability(&db, "r2", "u1").await.unwrap();

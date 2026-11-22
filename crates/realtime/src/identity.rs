@@ -60,6 +60,13 @@ pub fn hash_secret(secret: &str) -> Result<String, argon2::password_hash::Error>
 /// Check a candidate secret against a stored PHC hash with the crate's
 /// constant-time verify. Returns `false` for a wrong secret and for a
 /// malformed hash (no error detail leaks to the caller).
+/// Whether `secret` verifies against the stored identity `hash`; `None`
+/// (no stored row) never matches.
+#[must_use]
+pub fn stored_identity_matches(hash: Option<&str>, secret: &str) -> bool {
+    hash.is_some_and(|hash| verify_secret(secret, hash))
+}
+
 #[must_use]
 pub fn verify_secret(secret: &str, hash: &str) -> bool {
     let Ok(parsed) = PasswordHash::new(hash) else {
@@ -75,19 +82,13 @@ pub fn verify_secret(secret: &str, hash: &str) -> bool {
 /// secret never touches Valkey. Hashing runs on the blocking pool via
 /// [`super::argon::hash_secret_async`].
 pub async fn store_identity(
-    store: &bakasync_store::valkey::Store,
+    live: &bakasync_store::store::LiveRooms,
     room_id: &str,
     user_id: &str,
     secret: &str,
 ) -> Result<(), IdentityError> {
     let hash = super::argon::hash_secret_async(secret).await?;
-    store
-        .hset(
-            &bakasync_store::valkey::keys::room_identity(room_id),
-            user_id,
-            &hash,
-        )
-        .await?;
+    live.set_identity_hash(room_id, user_id, &hash).await?;
     Ok(())
 }
 
@@ -98,17 +99,12 @@ pub async fn store_identity(
 /// [`super::argon::verify_secret_async`]; a blocking failure is `Err`
 /// (fail closed), never `Ok(false)`.
 pub async fn verify_identity(
-    store: &bakasync_store::valkey::Store,
+    live: &bakasync_store::store::LiveRooms,
     room_id: &str,
     user_id: &str,
     secret: &str,
 ) -> Result<bool, IdentityError> {
-    let stored: Option<String> = store
-        .hget(
-            &bakasync_store::valkey::keys::room_identity(room_id),
-            user_id,
-        )
-        .await?;
+    let stored: Option<String> = live.identity_hash(room_id, user_id).await?;
     match stored {
         Some(hash) => super::argon::verify_secret_async(secret, &hash).await,
         None => Ok(false),
@@ -161,9 +157,7 @@ mod tests {
     /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
     #[tokio::test]
     async fn live_valkey_identity_roundtrip() {
-        let store = bakasync_store::test_helpers::connect_test_store()
-            .await
-            .expect("connect to Valkey");
+        let live = bakasync_store::test_helpers::live_store().await.live;
 
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -173,18 +167,18 @@ mod tests {
         let secret = generate_secret();
 
         assert!(
-            !verify_identity(&store, &room_id, "u1", &secret)
+            !verify_identity(&live, &room_id, "u1", &secret)
                 .await
                 .expect("verify unknown user"),
             "unknown user verifies false"
         );
 
-        store_identity(&store, &room_id, "u1", &secret)
+        store_identity(&live, &room_id, "u1", &secret)
             .await
             .expect("store identity");
 
-        let stored: Option<String> = store
-            .hget(&bakasync_store::valkey::keys::room_identity(&room_id), "u1")
+        let stored: Option<String> = live
+            .identity_hash(&room_id, "u1")
             .await
             .expect("read back hash");
         let stored = stored.expect("hash present after store");
@@ -192,26 +186,21 @@ mod tests {
         assert!(stored.starts_with("$argon2id$"));
 
         assert!(
-            verify_identity(&store, &room_id, "u1", &secret)
+            verify_identity(&live, &room_id, "u1", &secret)
                 .await
                 .expect("verify correct secret")
         );
         assert!(
-            !verify_identity(&store, &room_id, "u1", "wrong-secret")
+            !verify_identity(&live, &room_id, "u1", "wrong-secret")
                 .await
                 .expect("verify wrong secret"),
             "wrong secret verifies false"
         );
         assert!(
-            !verify_identity(&store, &room_id, "nobody", &secret)
+            !verify_identity(&live, &room_id, "nobody", &secret)
                 .await
                 .expect("verify unknown user again"),
             "unknown user still verifies false"
         );
-
-        store
-            .del(&bakasync_store::valkey::keys::room_identity(&room_id))
-            .await
-            .expect("cleanup");
     }
 }

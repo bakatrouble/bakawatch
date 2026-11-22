@@ -79,5 +79,5 @@ async fn owner_pause_fans_out_guest_pause_rejected() {
     assert_eq!(error["payload"]["code"], "unauthorized");
 
     h::cleanup_room(&e2e.store, &slug).await;
-    h::cleanup_user(&e2e.store, &uid, &username).await;
+    h::cleanup_user(&e2e.store, &uid, &username);
 }

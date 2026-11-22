@@ -15,11 +15,12 @@
 use axum::extract::Path;
 use axum::http::{HeaderMap, Method};
 
-use super::handler::{ProxyError, ProxyState, RoomExists, proxy_handler};
+use super::handler::{ProxyError, ProxyState, proxy_handler};
 use super::hooks::{HlsRewrite, StaleRefreshHook};
 use super::store::TokenStore;
 use super::transport::UpstreamTransport;
 use crate::url_safety::dns::DnsLookup;
+use bakasync_store::media::seams::RoomExists;
 
 /// Route with the API crate's rate-limit layers applied by `apply_rate_limits`
 /// and failures rendered by `map_error`. Tests use this with the identity

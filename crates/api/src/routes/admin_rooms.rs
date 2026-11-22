@@ -10,14 +10,10 @@ use axum::{
     routing::get,
 };
 use serde_json::json;
-use tower_sessions::SessionStore;
 
 use super::admin::{AdminState, internal_error, require_admin};
 use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, ListQuery};
 use crate::schema::admin_rooms::AdminRoomRow;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_store::AuditLog;
-use bakasync_store::admin::AdminBackend;
 
 /// List rooms (admin only).
 /// Paginated admin-only room list sorted by slug.
@@ -31,21 +27,17 @@ use bakasync_store::admin::AdminBackend;
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Admin role required"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn list_rooms<A, T>(
-    State(state): State<AdminState<A, T>>,
+pub async fn list_rooms(
+    State(state): State<AdminState>,
     session: tower_sessions::Session,
     Query(query): Query<ListQuery>,
-) -> Response
-where
-    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
-    if let Err(response) = require_admin(&state.backend, &session).await {
+) -> Response {
+    if let Err(response) = require_admin(&state.store.admin, &session).await {
         return *response;
     }
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
     let Some(page) =
-        bakasync_realtime::admin_rooms::list_rooms(&state.backend, limit, query.offset).await
+        bakasync_realtime::admin_rooms::list_rooms(&state.store.admin, limit, query.offset).await
     else {
         return internal_error();
     };
@@ -69,12 +61,8 @@ where
 }
 
 /// Route for `GET /api/admin/rooms`, mounted under the session layer.
-pub fn router<A, T>(state: AdminState<A, T>) -> Router
-where
-    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
+pub fn router(state: AdminState) -> Router {
     Router::new()
-        .route("/admin/rooms", get(list_rooms::<A, T>))
+        .route("/admin/rooms", get(list_rooms))
         .with_state(state)
 }

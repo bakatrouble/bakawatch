@@ -1,13 +1,11 @@
 //! Admin user management end-to-end (A07):
 //! `GET /api/admin/users`, `PATCH /api/admin/users/{uid}`.
 //!
-//! HTTP tests run against a wrapper around [`SqlStore`] (account
-//! rows plus a recorded audit list) and a real `SessionManagerLayer` over
-//! [`MemoryStore`]. Sessions are created directly (register +
-//! [`login_session`] + save) and passed as cookies. Login refusal for a
-//! disabled account calls the shared A01 [`login`] handler directly. The
-//! ignored live-Valkey test needs a real Valkey:
-//! `VALKEY_TEST_URL=redis://127.0.0.1:<free port>` (then `docker stop <id>`).
+//! HTTP tests run against the live [`Store`] (account rows plus a recorded
+//! audit list) and a real `SessionManagerLayer` over the store's session
+//! backend. Sessions are created directly (register + [`login_session`] +
+//! save) and passed as cookies. Login refusal for a disabled account calls
+//! the shared A01 [`login`] handler directly.
 
 #![allow(
     clippy::unwrap_used,
@@ -22,29 +20,28 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
-use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore as _, cookie::SameSite};
+use tower_sessions::{SessionManagerLayer, SessionStore as _, cookie::SameSite};
 
 use bakasync_api::routes::admin::{AdminState, router};
 use bakasync_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
 use bakasync_api::schema::auth::LoginRequest;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
+use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::PasswordStore;
 use bakasync_domain::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::AuditLog;
+use bakasync_store::Store;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::sql::SqlStore;
 
-/// Live Valkey (held for the test) and a SQL store on it: the admin backend.
-async fn fresh() -> (bakasync_store::test_helpers::LiveValkey, SqlStore) {
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
-    let sql = bakasync_store::test_helpers::live_sql(&valkey.store).await;
-    (valkey, sql)
+/// A fresh live store: the admin backend.
+async fn fresh() -> Store {
+    bakasync_store::test_helpers::live_store().await
 }
 
 /// Register `username` and return its uid.
-async fn register_user(backend: &SqlStore, username: &str, password_hash: &str) -> String {
-    match register_account(backend, username, password_hash)
+async fn register_user(backend: &Store, username: &str, password_hash: &str) -> String {
+    match register_account(&backend.accounts, username, password_hash)
         .await
         .unwrap()
     {
@@ -54,20 +51,21 @@ async fn register_user(backend: &SqlStore, username: &str, password_hash: &str) 
 }
 
 /// Audit entries, as the admin API reads them.
-async fn audit_entries(backend: &SqlStore) -> Vec<String> {
-    AuditLog::list_audit(backend, 0, 1000)
+async fn audit_entries(backend: &Store) -> Vec<String> {
+    AuditLog::list_audit(&backend.admin, 0, 1000)
         .await
         .expect("list audit")
 }
 
-fn test_app(backend: SqlStore, sessions: &MemoryStore) -> axum::Router {
+fn test_app(backend: Store) -> axum::Router {
+    let sessions = ValkeySessionStore::new(backend.sessions.clone());
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     axum::Router::new()
-        .nest("/api", router(AdminState::new(backend, sessions.clone())))
+        .nest("/api", router(AdminState::new(backend, sessions)))
         .layer(layer)
 }
 
@@ -103,35 +101,32 @@ async fn request(
 }
 
 /// A saved, tracked session cookie for an existing uid.
-async fn cookie_for(backend: &SqlStore, sessions: &MemoryStore, uid: &str) -> (String, String) {
-    let session = test_session(sessions.clone());
+async fn cookie_for(backend: &Store, uid: &str) -> (String, String) {
+    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let session = test_session(sessions);
     login_session(&session, uid).await.unwrap();
     session.save().await.unwrap();
     let sid = session.id().expect("cycle_id assigns an id").to_string();
-    PasswordStore::track_session(backend, uid, &sid)
+    PasswordStore::track_session(&backend.accounts, uid, &sid)
         .await
         .unwrap();
     (format!("{SESSION_COOKIE_NAME}={sid}"), sid)
 }
 
 /// Register `username` (local) and return a tracked session cookie + uid.
-async fn logged_in(
-    backend: &SqlStore,
-    sessions: &MemoryStore,
-    username: &str,
-) -> (String, String, String) {
+async fn logged_in(backend: &Store, username: &str) -> (String, String, String) {
     let uid = register_user(backend, username, "argon2id-hash").await;
-    let (cookie, sid) = cookie_for(backend, sessions, &uid).await;
+    let (cookie, sid) = cookie_for(backend, &uid).await;
     (cookie, sid, uid)
 }
 
 /// An admin account with a tracked session cookie.
-async fn admin(backend: &SqlStore, sessions: &MemoryStore, username: &str) -> (String, String) {
-    let (_, _, uid) = logged_in(backend, sessions, username).await;
-    AdminBackend::set_site_role(backend, &uid, "admin")
+async fn admin(backend: &Store, username: &str) -> (String, String) {
+    let (_, _, uid) = logged_in(backend, username).await;
+    AdminBackend::set_site_role(&backend.admin, &uid, "admin")
         .await
         .unwrap();
-    let (cookie, _) = cookie_for(backend, sessions, &uid).await;
+    let (cookie, _) = cookie_for(backend, &uid).await;
     (cookie, uid)
 }
 

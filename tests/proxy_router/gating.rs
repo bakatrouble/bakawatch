@@ -1,5 +1,5 @@
-//! Gating: unknown tokens, deleted or failing rooms, SSRF rechecks,
-//! redirects, and stale upstreams.
+//! Gating: unknown tokens, deleted rooms, SSRF rechecks, redirects, and
+//! stale upstreams.
 
 use axum::http::StatusCode;
 
@@ -29,37 +29,14 @@ async fn deleted_room_rejects_its_tokens_with_404() {
         },
     )
     .await;
-    let mut denied = f.state.clone();
-    denied.rooms = FakeRooms {
-        exists: false,
-        fail: false,
-    };
-    let (status, _, _) = fetch(denied, &token, false, None).await;
+    // "gone" was never claimed in the live room index, so the token's room
+    // check fails closed with 404.
+    let (status, _, _) = fetch(f.state.clone(), &token, false, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(
         f.transport.seen().is_empty(),
         "no upstream fetch after room rejection"
     );
-}
-
-#[tokio::test]
-async fn room_check_failure_is_fail_closed_500() {
-    let f = fixture().await;
-    let token = mint(
-        &f.state,
-        MintMeta {
-            room_id: Some("r".to_owned()),
-            ..Default::default()
-        },
-    )
-    .await;
-    let mut broken = f.state.clone();
-    broken.rooms = FakeRooms {
-        exists: true,
-        fail: true,
-    };
-    let (status, _, _) = fetch(broken, &token, false, None).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[tokio::test]

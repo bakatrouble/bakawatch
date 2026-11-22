@@ -2,9 +2,9 @@
 //! drive it over HTTP (`reqwest`) plus real WebSocket (`tokio-tungstenite`).
 //!
 //! The composition follows `bakasync_api::app::build_api_router` (the same
-//! builder `run_serve` uses): SQL metadata (fresh temp database per server)
-//! plus the live Valkey room backend. Media check stays unmounted (no
-//! yt-dlp handle in tests); the proxy mounts when Valkey is present.
+//! builder `run_serve` uses): a fresh live store per server (own Valkey
+//! keyspace plus in-memory SQL). Media check stays unmounted (no yt-dlp
+//! handle in tests).
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -19,11 +19,10 @@ use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
 use bakasync_api::app::build_api_router;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_backends::Backends;
 use bakasync_config::Cli;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
-use bakasync_realtime::hub::backend::RoomBackend;
-use bakasync_store::valkey::{Store, keys};
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
 use bakasync_ws::WsState;
 
 /// Real socket stream type for the scenario files.
@@ -32,7 +31,7 @@ pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net
 /// Password used for every e2e account (above the default 12-char minimum).
 pub const E2E_PASSWORD: &str = "live-e2e-password-1";
 
-/// Live server under test: HTTP base URL plus the Valkey store.
+/// Live server under test: HTTP base URL plus the store.
 pub struct E2e {
     /// Base HTTP URL, e.g. `http://127.0.0.1:41233`.
     pub http_base: String,
@@ -40,12 +39,8 @@ pub struct E2e {
     pub addr: SocketAddr,
     /// Plain HTTP client; cookies are handled manually below.
     pub client: reqwest::Client,
-    /// Live Valkey store (slug claims, cleanup).
+    /// Fresh live store backing this server (own keyspace + SQL db).
     pub store: Store,
-    /// Temp SQL metadata database (accounts, room registry); dropped with
-    /// the test. Kept here so the file outlives the requests.
-    #[allow(dead_code)]
-    db_dir: tempfile::TempDir,
 }
 
 /// Monotonic suffix so parallel tests never share rooms or users.
@@ -72,32 +67,19 @@ pub fn unique_tag() -> String {
 /// When `VALKEY_TEST_URL` is unset or Valkey is unreachable.
 pub async fn spawn(allow_anonymous: bool) -> E2e {
     let url = bakasync_store::test_helpers::valkey_test_url();
-    // Own keyspace for this server, so parallel scenarios never share keys.
-    let store = bakasync_store::test_helpers::connect_test_store()
-        .await
-        .expect("connect to Valkey");
-    // Metadata lives in SQL like production (fresh temp database per
-    // server); room state, sessions, and throttles stay on live Valkey.
-    let db_dir = tempfile::tempdir().expect("temp database dir");
-    let db_url = bakasync_store::test_helpers::sqlite_test_url(&db_dir.path().join("e2e.db"));
-    let meta = bakasync_store::test_helpers::connect_sql(&db_url, store.clone())
-        .await
-        .expect("connect to SQL metadata");
+    // Fresh store for this server, so parallel scenarios never share keys.
+    let store = bakasync_store::test_helpers::live_store().await;
     let flag = format!("--allow-anonymous={allow_anonymous}");
     let serve = Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str(), flag.as_str()])
         .expect("test config args")
         .serve;
-    let ws_state = WsState::new()
-        .with_serve_config(bakasync_api::ws_config::ws_config_from_serve(&serve))
-        .with_backend(RoomBackend::live(store.clone()));
-    // Same as production (`run_serve`): the registry/deletion metadata
-    // comes from SQL; without this, sockets resolve callers against the
-    // (empty) Valkey fallback.
-    ws_state.set_meta(meta.clone());
-    let backends = Backends::new(Some(store.clone()), Some(meta), None);
+    // Same as production (`run_serve`): the hub owns the store.
+    let ws_state = WsState::new(RoomHub::new(store.clone()))
+        .with_serve_config(bakasync_api::ws_config::ws_config_from_serve(&serve));
     let app = build_api_router(
         &serve,
-        &backends,
+        &store,
+        None,
         ws_state,
         &RateLimitMetrics::new(),
         bakasync::openapi::router(),
@@ -113,7 +95,6 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
         addr,
         client: reqwest::Client::new(),
         store,
-        db_dir,
     }
 }
 
@@ -245,27 +226,20 @@ pub async fn drain_control_generation(ws: &mut WsStream, timeout: Duration) -> i
     max
 }
 
-/// Remove a room's Valkey keys (state, identity, presence). Best-effort.
+/// Remove a room's live keys (state, identity, presence). Best-effort.
+/// Each server owns its keyspace, so this only tidies within the test.
 pub async fn cleanup_room(store: &Store, room: &str) {
-    for key in [
-        keys::room_state(room),
-        keys::room_identity(room),
-        keys::room_presence(room),
-    ] {
-        let _ = store.del(&key).await;
-    }
+    use bakasync_store::valkey::keys;
+    let _ = store
+        .live
+        .delete_keys(&[
+            keys::room_state(room),
+            keys::room_identity(room),
+            keys::room_presence(room),
+        ])
+        .await;
 }
 
-/// Remove an account's Valkey keys (best-effort: accounts live in the
-/// temp SQL database, which is dropped with the server; these keys only
-/// exist for rows created before the SQL migration). Sessions expire on
-/// their own; the unique usernames make leftovers harmless.
-pub async fn cleanup_user(store: &Store, uid: &str, username_lower: &str) {
-    for key in [
-        keys::user(uid),
-        keys::user_name(username_lower),
-        keys::user_identities(uid),
-    ] {
-        let _ = store.del(&key).await;
-    }
-}
+/// No-op: accounts live in the per-server SQL database and sessions expire
+/// on their own; the unique usernames make leftovers harmless.
+pub fn cleanup_user(_store: &Store, _uid: &str, _username_lower: &str) {}

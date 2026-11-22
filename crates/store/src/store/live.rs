@@ -4,6 +4,8 @@
 
 use bakasync_domain::state::RoomState;
 
+use crate::media::model::RoomCheckError;
+use crate::media::seams::RoomExists;
 use crate::room_state::{CasOutcome, RoomStoreError};
 use crate::seams::{DeleteStore, PlaylistAuthStore, ReclaimRoomStore, SaveRoomState};
 use crate::sql::SqlStoreError;
@@ -93,14 +95,21 @@ impl LiveRooms {
         self.cache.claim_room_slug(slug, state_json).await
     }
 
-    /// Open a subscription to the room state channels (the cache's
-    /// invalidation feed).
+    /// Subscribe to one room's state channel (the cache's invalidation
+    /// feed). The channel name carries the cache's key prefix.
     ///
     /// # Errors
     ///
-    /// A Valkey connection failure.
-    pub async fn state_updates(&self) -> Result<redis::aio::PubSub, StoreError> {
-        self.cache.state_pubsub().await
+    /// A Valkey connection or subscribe failure.
+    pub async fn subscribe_room_state(
+        &self,
+        room_id: &str,
+    ) -> Result<redis::aio::PubSub, StoreError> {
+        let mut pubsub = self.cache.state_pubsub().await?;
+        pubsub
+            .subscribe(self.cache.prefixed(&keys::room_state(room_id)))
+            .await?;
+        Ok(pubsub)
     }
 
     /// The raw JSON of a stored playlist preview, or `None` when expired or
@@ -111,6 +120,68 @@ impl LiveRooms {
     /// A Valkey failure.
     pub async fn preview_json(&self, preview_id: &str) -> Result<Option<String>, StoreError> {
         self.cache.get(&keys::playlist_preview(preview_id)).await
+    }
+
+    /// Move the live record to a new slug (the Valkey half of a rename; the
+    /// SQL registry moves separately through [`super::Rooms`]).
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn rename_record(
+        &self,
+        old_slug: &str,
+        new_slug: &str,
+        now_ms: i64,
+    ) -> Result<crate::repos::rooms::RenameOutcome, StoreError> {
+        crate::repos::rooms::RoomRegistry::rename_room(&self.cache, old_slug, new_slug, now_ms)
+            .await
+    }
+
+    /// Free a slug: drop it from `room:index` and delete its state record.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn release_slug(&self, slug: &str) -> Result<(), StoreError> {
+        self.cache.release_room_slug(slug).await
+    }
+
+    /// Store a playlist preview and index it under its room.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn preview_put_indexed(
+        &self,
+        preview_id: &str,
+        room_id: &str,
+        value: &str,
+        ttl_secs: u64,
+    ) -> Result<(), StoreError> {
+        self.cache
+            .preview_put_indexed(preview_id, room_id, value, ttl_secs)
+            .await
+    }
+
+    /// Read a raw key from the cache (playlist preview records).
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn preview_get(&self, key: &str) -> Result<Option<String>, StoreError> {
+        self.cache.get(key).await
+    }
+
+    /// Whether `slug` is currently in the room index.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn slug_indexed(&self, slug: &str) -> Result<bool, StoreError> {
+        self.cache
+            .set_contains(crate::valkey::keys::room_index(), slug)
+            .await
     }
 
     /// Delete keys; absent keys are ignored.
@@ -199,5 +270,16 @@ impl ReclaimRoomStore for LiveRooms {
 
     async fn save_room(&self, state: &RoomState) -> Result<(), Self::Error> {
         Ok(self.put_state(state).await?)
+    }
+}
+
+impl RoomExists for LiveRooms {
+    async fn room_exists(&self, room_id: &str) -> Result<bool, RoomCheckError> {
+        Ok(self
+            .cache
+            .get(&keys::room_state(room_id))
+            .await
+            .map_err(RoomCheckError::from)?
+            .is_some())
     }
 }

@@ -23,9 +23,7 @@ use crate::routes::http_problem::{problem_response, problem_response_with_header
 use crate::schema::auth::{AuthUser, Credentials};
 use bakasync_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
 use bakasync_config::ServeConfig;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_store::throttle::ThrottleStore;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 
 /// Shared `invalid username or password` error code: identical for unknown
 /// users and wrong passwords.
@@ -50,19 +48,20 @@ impl From<&ServeConfig> for AuthConfig {
     }
 }
 
-/// Shared handler state: the account/throttle backend plus config.
+/// Shared handler state: the connected store plus config.
 #[derive(Debug, Clone)]
-pub struct AuthState<S = Store> {
-    /// Account rows and login-throttle counters (Valkey in prod, fake in tests).
-    pub accounts: S,
+pub struct AuthState {
+    /// The store: accounts and the login throttle counters.
+    pub store: Store,
     /// Copied from [`ServeConfig`] at startup.
     pub config: AuthConfig,
 }
 
-impl<S> AuthState<S> {
-    /// Build handler state from a backend and config.
-    pub fn new(accounts: S, config: AuthConfig) -> Self {
-        Self { accounts, config }
+impl AuthState {
+    /// Build handler state from the store and config.
+    #[must_use]
+    pub fn new(store: Store, config: AuthConfig) -> Self {
+        Self { store, config }
     }
 }
 
@@ -134,16 +133,13 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 /// @return 403: $ProblemBody application/problem+json "Local accounts are disabled"
 /// @return 409: $ProblemBody application/problem+json "Username is already taken"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn register<S>(
-    State(state): State<AuthState<S>>,
+pub async fn register(
+    State(state): State<AuthState>,
     session: Session,
     Json(body): Json<Credentials>,
-) -> AuthResponse
-where
-    S: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> AuthResponse {
     let result = local_flow::register(
-        &state.accounts,
+        &state.store.accounts,
         &session,
         state.config.local_auth_enabled,
         state.config.password_min_length,
@@ -179,18 +175,16 @@ where
 /// @return 429: $ProblemBody application/problem+json "Too many login attempts"
 /// @return-header 429 Retry-After: String required "Seconds until the client may retry"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn login<S>(
-    State(state): State<AuthState<S>>,
+pub async fn login(
+    State(state): State<AuthState>,
     session: Session,
     client: ClientIp,
     Json(body): Json<Credentials>,
-) -> AuthResponse
-where
-    S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,
-{
+) -> AuthResponse {
     let ip = client_ip(&client);
     let result = local_flow::login(
-        &state.accounts,
+        &state.store.accounts,
+        &state.store.throttles,
         &session,
         state.config.local_auth_enabled,
         &ip,
@@ -221,10 +215,7 @@ where
 /// @return 200: $LogoutResponse "Logged out"
 /// @return 403: $ProblemBody application/problem+json "Local accounts are disabled"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn logout<S>(State(state): State<AuthState<S>>, session: Session) -> AuthResponse
-where
-    S: AccountRepo + Clone + Send + Sync + 'static,
-{
+pub async fn logout(State(state): State<AuthState>, session: Session) -> AuthResponse {
     if !state.config.local_auth_enabled {
         return err(
             StatusCode::FORBIDDEN,
@@ -306,13 +297,10 @@ fn uniform_denial() -> AuthResponse {
 
 /// Routes for the three local-auth endpoints. The caller wraps the merged
 /// app in the [`session_layer`](crate::session::layer::session_layer) middleware.
-pub fn router<S>(state: AuthState<S>) -> Router
-where
-    S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,
-{
+pub fn router(state: AuthState) -> Router {
     Router::new()
-        .route("/auth/register", post(register::<S>))
-        .route("/auth/login", post(login::<S>))
-        .route("/auth/logout", post(logout::<S>))
+        .route("/auth/register", post(register))
+        .route("/auth/login", post(login))
+        .route("/auth/logout", post(logout))
         .with_state(state)
 }

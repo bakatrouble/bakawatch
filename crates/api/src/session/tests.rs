@@ -112,15 +112,13 @@ async fn session_record_json_roundtrip_shape() {
 async fn live_valkey_revoke_sessions_fast() {
     use bakasync_store::admin::AdminBackend;
 
-    let store = bakasync_store::test_helpers::connect_test_store()
-        .await
-        .expect("connect to Valkey");
+    let store = bakasync_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
         .as_nanos();
     let uid = format!("revoke-{stamp}");
-    let vstore = ValkeySessionStore::new(store.clone());
+    let vstore = ValkeySessionStore::new(store.sessions.clone());
     let mut ids = Vec::new();
     for _ in 0..2 {
         let mut data = std::collections::HashMap::new();
@@ -133,15 +131,16 @@ async fn live_valkey_revoke_sessions_fast() {
         vstore.save(&record).await.expect("save");
         ids.push(record.id);
     }
-    let revoked = store.revoke_sessions_fast(&uid).await.expect("revoke");
+    let revoked = store
+        .admin
+        .revoke_sessions_fast(&uid)
+        .await
+        .expect("revoke");
     assert_eq!(revoked, Some(2));
     for id in &ids {
         assert!(vstore.load(id).await.expect("load").is_none());
     }
-    let members = store
-        .smembers(&user_sessions_key(&uid))
-        .await
-        .expect("index");
+    let members = store.admin.live_session_ids(&uid).await.expect("index");
     assert_eq!(members, [] as [std::string::String; 0]);
 }
 

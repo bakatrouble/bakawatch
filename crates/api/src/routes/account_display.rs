@@ -14,7 +14,6 @@ use super::account_routes::{PasswordState, internal_error_response, unauthentica
 use crate::routes::http_problem::problem_response;
 use crate::schema::account_display::DisplayNameBody;
 use bakasync_auth::account::DisplayNameError;
-use bakasync_domain::accounts::AccountRepo;
 
 fn invalid(code: &str, message: &str) -> Response {
     problem_response(StatusCode::BAD_REQUEST, code, Some(message))
@@ -32,17 +31,13 @@ fn invalid(code: &str, message: &str) -> Response {
 /// @return 400: $ProblemBody application/problem+json "Invalid display name"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn set_display_name<A, T>(
-    State(state): State<PasswordState<A, T>>,
+pub async fn set_display_name(
+    State(state): State<PasswordState>,
     session: Session,
     Json(body): Json<DisplayNameBody>,
-) -> Response
-where
-    A: AccountRepo + Clone + Send + Sync + 'static,
-    T: Clone + Send + Sync + 'static,
-{
+) -> Response {
     let result = bakasync_auth::account::set_display_name(
-        &state.backend,
+        &state.store.accounts,
         &session,
         body.display_name.as_deref(),
     )

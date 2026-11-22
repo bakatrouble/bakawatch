@@ -9,7 +9,7 @@ use crate::config::WsConfig;
 use crate::slugs::{self, SlugError};
 use bakasync_domain::state::{RoomState, create_room_state, now_ms};
 use bakasync_store::room_state::RoomStoreError;
-use bakasync_store::valkey::{Store, StoreError};
+use bakasync_store::{Store, valkey::StoreError};
 
 /// A room [`create_room`] produced: freshly claimed (`created: true`) or an
 /// already-claimed room the caller now joins (`created: false`).
@@ -99,19 +99,19 @@ pub async fn create_room(
 
     match slug_mode {
         SlugMode::Custom(slug) => {
-            if let Some(state) = store.get_room_state(&slug).await? {
+            if let Some(state) = store.live.get_state(&slug).await? {
                 return Ok(RoomCreated {
                     slug,
                     state,
                     created: false,
                 });
             }
-            match slugs::claim_custom_slug(store, &slug, &state_json(&slug, true)?).await {
+            match slugs::claim_custom_slug(&store.live, &slug, &state_json(&slug, true)?).await {
                 Ok(slug) => {
                     // Won the claim but the row is unreadable (failover
                     // between the claim and the read): same code as the lost
                     // race below, per the function docs.
-                    let Some(state) = store.get_room_state(&slug).await? else {
+                    let Some(state) = store.live.get_state(&slug).await? else {
                         return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
                     };
                     Ok(RoomCreated {
@@ -122,7 +122,7 @@ pub async fn create_room(
                 }
                 Err(SlugError::Taken) => {
                     // Lost the race: the winner's record is authoritative.
-                    if let Some(state) = store.get_room_state(&slug).await? {
+                    if let Some(state) = store.live.get_state(&slug).await? {
                         Ok(RoomCreated {
                             slug,
                             state,
@@ -137,9 +137,10 @@ pub async fn create_room(
         }
         SlugMode::Random => {
             let slug =
-                slugs::claim_random_slug(store, |candidate| state_json(candidate, false)).await?;
+                slugs::claim_random_slug(&store.live, |candidate| state_json(candidate, false))
+                    .await?;
             // Same unreadable-winner rule as the custom arm above.
-            let Some(state) = store.get_room_state(&slug).await? else {
+            let Some(state) = store.live.get_state(&slug).await? else {
                 return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));
             };
             Ok(RoomCreated {

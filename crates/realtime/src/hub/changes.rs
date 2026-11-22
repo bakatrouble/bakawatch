@@ -28,7 +28,7 @@ mod tests {
 
     #[tokio::test]
     async fn publish_carries_snapshot_and_admission() {
-        let hub = RoomHub::new();
+        let hub = RoomHub::new(bakasync_store::test_helpers::live_store().await);
         let mut rx = hub.subscribe();
         let mut saved = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         add_participant(

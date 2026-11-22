@@ -18,33 +18,33 @@ use axum::{
 };
 
 use crate::routes::http_problem::problem_response;
-use tower_sessions::{Session, SessionStore};
+use tower_sessions::Session;
 
 use super::auth::AuthConfig;
 use crate::schema::account_routes::PasswordRequest;
 use bakasync_auth::account::ChangeError;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::PasswordStore;
+use bakasync_auth::session_store::ValkeySessionStore;
+use bakasync_store::Store;
 
 pub use bakasync_store::password::TRACK_SESSION_SCRIPT;
 
-/// Shared handler state: account rows + session index, live session
-/// records, and config. `T` deletes the revoked records.
+/// Handler state: the connected store, the session records, and config.
 #[derive(Debug, Clone)]
-pub struct PasswordState<A, T> {
-    /// Account rows and the `user:{uid}:sessions` index.
-    pub backend: A,
+pub struct PasswordState {
+    /// The store: accounts and password rows.
+    pub store: Store,
     /// Live session records (deleted on revoke).
-    pub sessions: T,
+    pub sessions: ValkeySessionStore,
     /// Copied from [`ServeConfig`](bakasync_config::ServeConfig) at startup.
     pub config: AuthConfig,
 }
 
-impl<A, T> PasswordState<A, T> {
-    /// Build handler state from a backend, a session store, and config.
-    pub fn new(backend: A, sessions: T, config: AuthConfig) -> Self {
+impl PasswordState {
+    /// Build handler state from the store, a session store, and config.
+    #[must_use]
+    pub fn new(store: Store, sessions: ValkeySessionStore, config: AuthConfig) -> Self {
         Self {
-            backend,
+            store,
             sessions,
             config,
         }
@@ -111,15 +111,11 @@ fn change_error_response(error: &ChangeError) -> Response {
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Local accounts disabled, or wrong current password"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn change_password<A, T>(
-    State(state): State<PasswordState<A, T>>,
+pub async fn change_password(
+    State(state): State<PasswordState>,
     session: Session,
     Json(body): Json<PasswordRequest>,
-) -> Response
-where
-    A: AccountRepo + PasswordStore + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
+) -> Response {
     if !state.config.local_auth_enabled {
         return err(
             StatusCode::FORBIDDEN,
@@ -128,7 +124,7 @@ where
         );
     }
     let result = bakasync_auth::account::change_password(
-        &state.backend,
+        &state.store.accounts,
         &state.sessions,
         &session,
         body.current_password.as_deref(),
@@ -144,20 +140,13 @@ where
 
 /// Route for the account endpoints. The caller wraps the merged app in the
 /// [`session_layer`](crate::session::layer::session_layer) middleware.
-pub fn router<A, T>(state: PasswordState<A, T>) -> Router
-where
-    A: AccountRepo + PasswordStore + bakasync_store::RoomRegistry + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
+pub fn router(state: PasswordState) -> Router {
     Router::new()
-        .route("/account/password", post(change_password::<A, T>))
+        .route("/account/password", post(change_password))
         .route(
             "/account/display-name",
-            post(super::account_display::set_display_name::<A, T>),
+            post(super::account_display::set_display_name),
         )
-        .route(
-            "/account",
-            delete(super::account_delete::delete_account::<A, T>),
-        )
+        .route("/account", delete(super::account_delete::delete_account))
         .with_state(state)
 }

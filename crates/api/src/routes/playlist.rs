@@ -27,20 +27,17 @@ use serde_json::Value;
 use crate::routes::http_problem::problem_response;
 use crate::schema::playlist::PlaylistStateResponse;
 use bakasync_config::ServeConfig;
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::RoomState;
-use bakasync_realtime::playlist_rest::{PlaylistRestError, PlaylistStore};
-use bakasync_store::valkey::Store;
+use bakasync_realtime::playlist_rest::PlaylistRestError;
+use bakasync_store::Store;
 use bakasync_ws::WsState;
 
-/// Shared handler state: the room backend, the account backend, the serve
-/// config (limits + snapshot flags), and the live socket handles for fan-out.
+/// Handler state: the connected store, the serve config (limits and snapshot
+/// flags), and the live socket handles for fan-out.
 #[derive(Debug, Clone)]
-pub struct PlaylistState<S = Store, A = Store> {
-    /// Room backend (Valkey in prod, fake in tests).
-    pub rooms: S,
-    /// Account backend for the session → caller mapping.
-    pub accounts: A,
+pub struct PlaylistState {
+    /// The store: the live room record (playlist pipeline) and accounts.
+    pub store: Store,
     /// Copied from [`ServeConfig`] at startup.
     pub serve: ServeConfig,
     /// Live socket handles (fan-out). `None` in unit tests: mutations still
@@ -50,13 +47,12 @@ pub struct PlaylistState<S = Store, A = Store> {
     pub ws: Option<WsState>,
 }
 
-impl<S, A> PlaylistState<S, A> {
-    /// Build handler state from a room backend, an account backend, and the
-    /// serve config.
-    pub fn new(rooms: S, accounts: A, serve: ServeConfig) -> Self {
+impl PlaylistState {
+    /// Build handler state from the store and the serve config.
+    #[must_use]
+    pub fn new(store: Store, serve: ServeConfig) -> Self {
         Self {
-            rooms,
-            accounts,
+            store,
             serve,
             ws: None,
         }
@@ -130,35 +126,25 @@ mod import;
 mod tests;
 
 /// Routes for the playlist REST surface. Mounted under the session layer.
-pub fn router<S, A>(state: PlaylistState<S, A>) -> Router
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+pub fn router(state: PlaylistState) -> Router {
     Router::new()
-        .route(
-            "/rooms/{id}/playlist/items",
-            post(add::add_url_handler::<S, A>),
-        )
+        .route("/rooms/{id}/playlist/items", post(add::add_url_handler))
         .route(
             "/rooms/{id}/playlist/items/local",
-            post(add::add_local_handler::<S, A>),
+            post(add::add_local_handler),
         )
         .route(
             "/rooms/{id}/playlist/items/{itemId}",
-            patch(edit::rename_handler::<S, A>).delete(edit::remove_handler::<S, A>),
+            patch(edit::rename_handler).delete(edit::remove_handler),
         )
         .route(
             "/rooms/{id}/playlist/items/{itemId}/retry",
-            post(edit::retry_handler::<S, A>),
+            post(edit::retry_handler),
         )
         .route(
             "/rooms/{id}/playlist/items/{itemId}/move",
-            post(edit::move_handler::<S, A>),
+            post(edit::move_handler),
         )
-        .route(
-            "/rooms/{id}/playlist/import",
-            post(import::import_handler::<S, A>),
-        )
+        .route("/rooms/{id}/playlist/import", post(import::import_handler))
         .with_state(state)
 }

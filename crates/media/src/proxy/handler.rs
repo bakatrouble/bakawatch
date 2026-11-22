@@ -15,7 +15,6 @@
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use thiserror::Error;
 use url::Url;
 
 use super::headers::{DEFAULT_FETCH_UA, hls_target_hint, passthrough_headers, playlist_headers};
@@ -25,7 +24,7 @@ use super::token::url_sha256_hex;
 use super::transport::{UpstreamRequest, UpstreamTransport};
 use crate::url_safety::AllowList;
 use crate::url_safety::dns::DnsLookup;
-use bakasync_store::valkey::Store;
+use bakasync_store::media::seams::RoomExists;
 use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
 /// Proxy failure the API crate maps to an HTTP error: a bare status for
@@ -51,41 +50,6 @@ const MAX_REDIRECT_HOPS: u8 = 1;
 
 /// Content type for directly served playlists.
 const PLAYLIST_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-8";
-
-/// Room-existence check for proxy tokens. The production impl reads the
-/// room state key; room deletion plugs in by replacing the impl.
-/// Deleted rooms reject their tokens with 404.
-pub trait RoomExists: Clone + Send + Sync {
-    /// `true` when the room still exists.
-    fn room_exists(
-        &self,
-        room_id: &str,
-    ) -> impl Future<Output = Result<bool, RoomCheckError>> + Send;
-}
-
-/// Room-check failures (store unreachable: fail closed with 500).
-#[derive(Debug, Error)]
-pub enum RoomCheckError {
-    /// The store could not answer.
-    #[error("room check unavailable: {0}")]
-    Store(String),
-}
-
-impl From<bakasync_store::valkey::StoreError> for RoomCheckError {
-    fn from(err: bakasync_store::valkey::StoreError) -> Self {
-        Self::Store(err.to_string())
-    }
-}
-
-impl RoomExists for Store {
-    async fn room_exists(&self, room_id: &str) -> Result<bool, RoomCheckError> {
-        Ok(self
-            .get(&bakasync_store::valkey::keys::room_state(room_id))
-            .await
-            .map_err(RoomCheckError::from)?
-            .is_some())
-    }
-}
 
 /// Shared proxy state. Generic over the/backend traits so tests inject fakes
 /// (fake clock/store, fake DNS, scripted upstream) with zero network.

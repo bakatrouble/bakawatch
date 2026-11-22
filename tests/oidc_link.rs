@@ -21,11 +21,11 @@ use tower_sessions::MemoryStore;
 use bakasync_auth::oidc_link::{save_link_for, take_link_for};
 use bakasync_auth::sessions::test_session;
 use bakasync_auth::test_helpers::{FakeIdp, spawn_idp};
-use bakasync_domain::accounts::AccountStore;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OidcStore;
 use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::test_helpers::live_store;
 
 use common::{http_get, http_json, link_flow, oidc_config, oidc_login, register, test_app};
 
@@ -40,30 +40,53 @@ async fn link_marker_is_one_time() {
 
 #[tokio::test]
 async fn store_link_reports_conflict_then_unlink() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     assert_eq!(
-        store.link_identity("oidc", "s1", "u1").await.unwrap(),
+        store
+            .identities
+            .link_identity("oidc", "s1", "u1")
+            .await
+            .unwrap(),
         LinkOutcome::Linked
     );
     assert_eq!(
-        store.link_identity("oidc", "s1", "u1").await.unwrap(),
+        store
+            .identities
+            .link_identity("oidc", "s1", "u1")
+            .await
+            .unwrap(),
         LinkOutcome::AlreadyLinked
     );
     assert_eq!(
-        store.link_identity("oidc", "s1", "u2").await.unwrap(),
+        store
+            .identities
+            .link_identity("oidc", "s1", "u2")
+            .await
+            .unwrap(),
         LinkOutcome::Conflict
     );
     assert_eq!(
-        store.unlink_identity("oidc", "u9").await.unwrap(),
+        store
+            .identities
+            .unlink_identity("oidc", "u9")
+            .await
+            .unwrap(),
         UnlinkOutcome::NoLink
     );
     assert_eq!(
-        store.unlink_identity("oidc", "u1").await.unwrap(),
+        store
+            .identities
+            .unlink_identity("oidc", "u1")
+            .await
+            .unwrap(),
         UnlinkOutcome::Removed
     );
     assert_eq!(
-        store.unlink_identity("oidc", "u1").await.unwrap(),
+        store
+            .identities
+            .unlink_identity("oidc", "u1")
+            .await
+            .unwrap(),
         UnlinkOutcome::NoLink
     );
 }
@@ -75,15 +98,14 @@ async fn link_attaches_identity_without_changing_the_account() {
     idp.inner.lock().unwrap().preferred_username = Some("SomeoneElse".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
     let (uid, cookie) = register(app.clone(), "Alice").await;
     // An admin linking OIDC must stay an admin: the link changes nothing
     // but the identity rows.
-    AdminBackend::set_site_role(&store, &uid, "admin")
+    AdminBackend::set_site_role(&store.admin, &uid, "admin")
         .await
         .unwrap();
 
@@ -93,16 +115,26 @@ async fn link_attaches_identity_without_changing_the_account() {
     assert_eq!(body["username"], json!("Alice"));
     assert_eq!(body["siteRole"], json!("admin"));
 
-    let row = store.load_account(&uid).await.unwrap().expect("row exists");
+    let row = store
+        .accounts
+        .find_by_uid(&uid)
+        .await
+        .unwrap()
+        .expect("row exists");
     assert_eq!(row.username, "Alice");
     assert_eq!(row.site_role, "admin");
     assert!(!row.password_hash.is_empty(), "password untouched");
     assert_eq!(
-        store.lookup_identity("oidc", "link-sub-1").await.unwrap(),
+        store
+            .identities
+            .lookup_identity("oidc", "link-sub-1")
+            .await
+            .unwrap(),
         Some(uid.clone())
     );
     assert!(
         store
+            .identities
             .load_identities(&uid)
             .await
             .unwrap()
@@ -120,8 +152,7 @@ async fn link_conflict_is_409_for_a_second_account() {
     idp.inner.lock().unwrap().sub = "shared-sub".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -136,11 +167,16 @@ async fn link_conflict_is_409_for_a_second_account() {
 
     // Alice keeps the link; Bob gains nothing.
     assert_eq!(
-        store.lookup_identity("oidc", "shared-sub").await.unwrap(),
+        store
+            .identities
+            .lookup_identity("oidc", "shared-sub")
+            .await
+            .unwrap(),
         Some(alice_uid)
     );
     assert!(
         !store
+            .identities
             .load_identities(&bob_uid)
             .await
             .unwrap()
@@ -153,8 +189,7 @@ async fn link_and_unlink_require_a_session() {
     let idp = FakeIdp::default();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 
@@ -180,8 +215,7 @@ async fn unlink_refused_as_last_login_method() {
     idp.inner.lock().unwrap().sub = "oidc-only-sub".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -200,6 +234,7 @@ async fn unlink_refused_as_last_login_method() {
     // The link survives the refusal.
     assert_eq!(
         store
+            .identities
             .lookup_identity("oidc", "oidc-only-sub")
             .await
             .unwrap(),
@@ -213,8 +248,7 @@ async fn unlink_allowed_when_a_local_password_exists() {
     idp.inner.lock().unwrap().sub = "linked-sub".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -234,17 +268,27 @@ async fn unlink_allowed_when_a_local_password_exists() {
     assert_eq!(body, json!({ "ok": true }));
 
     assert_eq!(
-        store.lookup_identity("oidc", "linked-sub").await.unwrap(),
+        store
+            .identities
+            .lookup_identity("oidc", "linked-sub")
+            .await
+            .unwrap(),
         None
     );
     assert!(
         !store
+            .identities
             .load_identities(&uid)
             .await
             .unwrap()
             .contains(&"oidc".to_owned())
     );
-    let row = store.load_account(&uid).await.unwrap().expect("row kept");
+    let row = store
+        .accounts
+        .find_by_uid(&uid)
+        .await
+        .unwrap()
+        .expect("row kept");
     assert_eq!(row.username, "Carol");
     assert!(!row.password_hash.is_empty(), "password login remains");
 
@@ -266,8 +310,7 @@ async fn unlink_body_provider_and_unknown_provider() {
     let idp = FakeIdp::default();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 
@@ -300,25 +343,44 @@ async fn unlink_body_provider_and_unknown_provider() {
 
 #[tokio::test]
 async fn unlink_removes_only_the_caller_identity() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     assert_eq!(
-        store.link_identity("oidc", "sub-1", "u1").await.unwrap(),
+        store
+            .identities
+            .link_identity("oidc", "sub-1", "u1")
+            .await
+            .unwrap(),
         LinkOutcome::Linked
     );
     assert_eq!(
-        store.link_identity("oidc", "sub-2", "u2").await.unwrap(),
+        store
+            .identities
+            .link_identity("oidc", "sub-2", "u2")
+            .await
+            .unwrap(),
         LinkOutcome::Linked
     );
     assert_eq!(
-        store.unlink_identity("oidc", "u1").await.unwrap(),
+        store
+            .identities
+            .unlink_identity("oidc", "u1")
+            .await
+            .unwrap(),
         UnlinkOutcome::Removed
     );
 
     // u1's identity row and reverse-index member are gone.
-    assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
+    assert_eq!(
+        store
+            .identities
+            .lookup_identity("oidc", "sub-1")
+            .await
+            .unwrap(),
+        None
+    );
     assert!(
         !store
+            .identities
             .load_identities("u1")
             .await
             .unwrap()
@@ -327,11 +389,16 @@ async fn unlink_removes_only_the_caller_identity() {
 
     // u2's link is untouched: row, index member, and login method remain.
     assert_eq!(
-        store.lookup_identity("oidc", "sub-2").await.unwrap(),
+        store
+            .identities
+            .lookup_identity("oidc", "sub-2")
+            .await
+            .unwrap(),
         Some("u2".to_owned())
     );
     assert!(
         store
+            .identities
             .load_identities("u2")
             .await
             .unwrap()
@@ -339,6 +406,7 @@ async fn unlink_removes_only_the_caller_identity() {
     );
     assert!(
         store
+            .identities
             .load_identities("u2")
             .await
             .unwrap()

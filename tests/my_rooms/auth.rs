@@ -4,28 +4,25 @@
 use axum::http::StatusCode;
 use tower_sessions::MemoryStore;
 
+use super::helpers::stores;
+use super::helpers::{account_in, call};
 use bakasync_auth::sessions::test_session;
 use bakasync_store::admin::AdminBackend;
 
-use super::helpers::stores;
-use super::helpers::{account_in, call};
-
 #[tokio::test]
 async fn anonymous_request_is_401() {
-    let (_valkey, backend) = stores().await;
-    let (status, body) = call(backend, test_session(MemoryStore::default())).await;
+    let store = stores().await;
+    let (status, body) = call(store, test_session(MemoryStore::default())).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "unauthenticated");
 }
 
 #[tokio::test]
 async fn disabled_account_is_401() {
-    let (_valkey, backend) = stores().await;
-    let (session, uid) = account_in(&backend, "Dave").await;
-    AdminBackend::set_disabled(&backend, &uid, true)
-        .await
-        .unwrap();
-    let (status, body) = call(backend, session).await;
+    let store = stores().await;
+    let (session, uid) = account_in(&store, "Dave").await;
+    store.admin.set_disabled(&uid, true).await.unwrap();
+    let (status, body) = call(store, session).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "unauthenticated");
 }

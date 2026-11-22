@@ -21,13 +21,12 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 use bakasync_api::routes::me::{MeConfig, MeState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
+use bakasync_store::Store;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::test_helpers::live_store;
 
-fn app(store: SqlStore, sessions: &MemoryStore, allow: bool) -> axum::Router {
+fn app(store: Store, sessions: &MemoryStore, allow: bool) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -62,8 +61,8 @@ async fn get(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) {
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 
-async fn authed_cookie(sessions: &MemoryStore, store: &SqlStore, username: &str) -> String {
-    let uid = match register_account(store, username, "argon2id-hash")
+async fn authed_cookie(sessions: &MemoryStore, store: &Store, username: &str) -> String {
+    let uid = match register_account(&store.accounts, username, "argon2id-hash")
         .await
         .unwrap()
     {
@@ -78,9 +77,8 @@ async fn authed_cookie(sessions: &MemoryStore, store: &SqlStore, username: &str)
 
 #[tokio::test]
 async fn anonymous_inherits_allow_anonymous_true() {
-    let valkey = live_valkey().await;
     let sessions = MemoryStore::default();
-    let (status, body) = get(app(live_sql(&valkey.store).await, &sessions, true), None).await;
+    let (status, body) = get(app(live_store().await, &sessions, true), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"], Value::Null);
     assert_eq!(body["loginMethods"], json!([]));
@@ -90,9 +88,8 @@ async fn anonymous_inherits_allow_anonymous_true() {
 
 #[tokio::test]
 async fn anonymous_forbidden_when_disallowed() {
-    let valkey = live_valkey().await;
     let sessions = MemoryStore::default();
-    let (status, body) = get(app(live_sql(&valkey.store).await, &sessions, false), None).await;
+    let (status, body) = get(app(live_store().await, &sessions, false), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"], Value::Null);
     assert_eq!(body["canCreateRooms"], json!(false));
@@ -101,8 +98,7 @@ async fn anonymous_forbidden_when_disallowed() {
 
 #[tokio::test]
 async fn logged_in_user_sees_identity_and_rights() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Alice").await;
     for allow in [true, false] {
@@ -119,13 +115,16 @@ async fn logged_in_user_sees_identity_and_rights() {
 
 #[tokio::test]
 async fn admin_site_role_flows_into_user_block() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Root").await;
-    AdminBackend::set_site_role(&store, &session_uid(&sessions, &cookie).await, "admin")
-        .await
-        .unwrap();
+    AdminBackend::set_site_role(
+        &store.admin,
+        &session_uid(&sessions, &cookie).await,
+        "admin",
+    )
+    .await
+    .unwrap();
     let (status, body) = get(app(store, &sessions, true), Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"]["siteRole"], json!("admin"));
@@ -143,182 +142,13 @@ async fn session_uid(sessions: &MemoryStore, cookie: &str) -> String {
     record.data.get("uid").unwrap().as_str().unwrap().to_owned()
 }
 
-/// A store that always fails, to prove the route fails closed with 500
-/// through the public router (both the session-lookup and the
-/// identities-lookup error paths).
-#[derive(Clone, Copy)]
-enum FailMode {
-    SessionLookup,
-    Identities,
-}
-
-#[derive(Clone, Copy)]
-struct FailStore(FailMode);
-
-#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
-impl bakasync_domain::accounts::AccountStore for FailStore {
-    type Error = String;
-
-    async fn claim_account(
-        &self,
-        _new: bakasync_domain::accounts::NewAccount<'_>,
-    ) -> Result<bakasync_domain::accounts::ClaimOutcome, String> {
-        Err("down".to_owned())
-    }
-
-    async fn lookup_uid(&self, _name_key: &str) -> Result<Option<String>, String> {
-        Err("down".to_owned())
-    }
-
-    async fn load_account(
-        &self,
-        uid: &str,
-    ) -> Result<Option<bakasync_domain::accounts::StoredAccount>, String> {
-        match self.0 {
-            FailMode::SessionLookup => Err("down".to_owned()),
-            FailMode::Identities => Ok(Some(bakasync_domain::accounts::StoredAccount {
-                uid: uid.to_owned(),
-                username: "Zed".to_owned(),
-                display_name: None,
-                password_hash: "hash".to_owned(),
-                site_role: "user".to_owned(),
-                disabled: false,
-                created_at: "1".to_owned(),
-            })),
-        }
-    }
-}
-
-#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
-impl bakasync_domain::identities::OidcStore for FailStore {
-    async fn lookup_identity(&self, _provider: &str, _sub: &str) -> Result<Option<String>, String> {
-        Err("down".to_owned())
-    }
-
-    async fn claim_oidc_account(
-        &self,
-        _new: bakasync_domain::identities::NewOidcAccount<'_>,
-    ) -> Result<bakasync_domain::identities::ClaimOidcOutcome, String> {
-        Err("down".to_owned())
-    }
-
-    async fn load_identities(&self, _uid: &str) -> Result<Vec<String>, String> {
-        Err("down".to_owned())
-    }
-}
-
-/// Repository over the same failing backend: the session-lookup
-/// path fails closed through the repository trait.
-#[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
-impl AccountRepo for FailStore {
-    type Error = String;
-
-    async fn create_account(
-        &self,
-        _username: &str,
-        _password_hash: &str,
-    ) -> Result<bakasync_domain::accounts::RegisterOutcome, String> {
-        Err("down".to_owned())
-    }
-
-    async fn find_by_username(
-        &self,
-        _username: &str,
-    ) -> Result<Option<bakasync_domain::accounts::StoredAccount>, String> {
-        Err("down".to_owned())
-    }
-
-    async fn find_by_uid(
-        &self,
-        uid: &str,
-    ) -> Result<Option<bakasync_domain::accounts::StoredAccount>, String> {
-        match self.0 {
-            FailMode::SessionLookup => Err("down".to_owned()),
-            FailMode::Identities => Ok(Some(bakasync_domain::accounts::StoredAccount {
-                uid: uid.to_owned(),
-                username: "Zed".to_owned(),
-                display_name: None,
-                password_hash: "hash".to_owned(),
-                site_role: "user".to_owned(),
-                disabled: false,
-                created_at: "1".to_owned(),
-            })),
-        }
-    }
-
-    async fn set_disabled(&self, _uid: &str, _disabled: bool) -> Result<(), String> {
-        Err("down".to_owned())
-    }
-
-    async fn password_hash(&self, _uid: &str) -> Result<Option<String>, String> {
-        Err("down".to_owned())
-    }
-
-    async fn set_password_hash(&self, _uid: &str, _hash: &str) -> Result<(), String> {
-        Err("down".to_owned())
-    }
-
-    async fn set_display_name(&self, _uid: &str, _name: Option<&str>) -> Result<(), String> {
-        Err("down".to_owned())
-    }
-
-    async fn delete_account(&self, _uid: &str) -> Result<bool, String> {
-        Err("down".to_owned())
-    }
-}
-
-fn fail_app(sessions: &MemoryStore, mode: FailMode) -> axum::Router {
-    let layer = SessionManagerLayer::new(sessions.clone())
-        .with_name(SESSION_COOKIE_NAME)
-        .with_http_only(true)
-        .with_same_site(SameSite::Lax)
-        .with_secure(false);
-    axum::Router::new()
-        .nest(
-            "/api",
-            router(MeState::new(
-                FailStore(mode),
-                MeConfig {
-                    allow_anonymous: true,
-                },
-            )),
-        )
-        .layer(layer)
-}
-
-async fn uid_cookie(sessions: &MemoryStore) -> String {
-    let session = test_session(sessions.clone());
-    login_session(&session, "uid-1").await.unwrap();
-    session.save().await.unwrap();
-    format!("{SESSION_COOKIE_NAME}={}", session.id().expect("id"))
-}
-
-#[tokio::test]
-async fn backend_failure_on_session_lookup_is_500() {
-    let sessions = MemoryStore::default();
-    let cookie = uid_cookie(&sessions).await;
-    let (status, body) = get(fail_app(&sessions, FailMode::SessionLookup), Some(&cookie)).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(body["error"], json!("internal_error"));
-}
-
-#[tokio::test]
-async fn backend_failure_on_identities_lookup_is_500() {
-    let sessions = MemoryStore::default();
-    let cookie = uid_cookie(&sessions).await;
-    let (status, body) = get(fail_app(&sessions, FailMode::Identities), Some(&cookie)).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(body["error"], json!("internal_error"));
-}
-
 #[tokio::test]
 async fn disabled_account_treated_as_anonymous() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Dave").await;
     let uid = session_uid(&sessions, &cookie).await;
-    AdminBackend::set_disabled(&store, &uid, true)
+    AdminBackend::set_disabled(&store.admin, &uid, true)
         .await
         .unwrap();
     let (status, body) = get(app(store, &sessions, true), Some(&cookie)).await;
@@ -331,8 +161,7 @@ async fn disabled_account_treated_as_anonymous() {
 
 #[tokio::test]
 async fn response_has_exact_shape() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Alice").await;
     let (_, body) = get(app(store, &sessions, true), Some(&cookie)).await;

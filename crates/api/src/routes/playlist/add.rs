@@ -17,14 +17,13 @@ use tower_sessions::Session;
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{AddLocalRequest, AddUrlRequest};
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
 use bakasync_realtime::playlist_cmd::add_resolving;
 use bakasync_realtime::playlist_live::allowlist;
 use bakasync_realtime::playlist_local::{AddLocalParams, add_local, parse_add_local};
 use bakasync_realtime::playlist_rest::{
-    FollowUp, PlaylistRestError, PlaylistStore, RestIdentity, RestMutation, mutate,
+    FollowUp, PlaylistRestError, RestIdentity, RestMutation, mutate,
 };
 use bakasync_ws::WsState;
 
@@ -45,16 +44,12 @@ use bakasync_ws::WsState;
 /// @return 404: $ProblemBody application/problem+json "Unknown room or item"
 /// @return 409: $ProblemBody application/problem+json "playlist_limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn add_url_handler<S, A>(
-    State(state): State<PlaylistState<S, A>>,
+pub async fn add_url_handler(
+    State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
     body: Option<Json<Value>>,
-) -> Response
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let req: AddUrlRequest = match decode_body(body) {
         Ok(req) => req,
         Err(error) => return error_response(error),
@@ -63,7 +58,7 @@ where
     let mutation = RestMutation {
         hub: state.ws.as_ref().map(WsState::hub),
         serve: &engine,
-        session_actor: session_actor(&state.accounts, &session),
+        session_actor: session_actor(&state.store.accounts, &session),
     };
     let url = req.url.clone();
     let name = req.name.clone();
@@ -73,7 +68,7 @@ where
     };
     let allow = allowlist(&engine);
     let result = mutate(
-        &state.rooms,
+        &state.store.live,
         mutation,
         &room_id,
         identity,
@@ -123,16 +118,12 @@ where
 /// @return 404: $ProblemBody application/problem+json "Unknown room"
 /// @return 409: $ProblemBody application/problem+json "playlist_limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn add_local_handler<S, A>(
-    State(state): State<PlaylistState<S, A>>,
+pub async fn add_local_handler(
+    State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
     body: Option<Json<Value>>,
-) -> Response
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let req: AddLocalRequest = match decode_body(body) {
         Ok(req) => req,
         Err(error) => return error_response(error),
@@ -148,14 +139,14 @@ where
     let mutation = RestMutation {
         hub: state.ws.as_ref().map(WsState::hub),
         serve: &engine,
-        session_actor: session_actor(&state.accounts, &session),
+        session_actor: session_actor(&state.store.accounts, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.rooms,
+        &state.store.live,
         mutation,
         &room_id,
         identity,

@@ -26,11 +26,16 @@ use crate::sql::{SqlStore, SqlStoreError};
 use crate::throttle::{ThrottleSnapshot, ThrottleStore};
 use crate::valkey;
 
+mod admin_repo;
 mod live;
 mod media_cache;
+mod media_repo;
+mod sessions;
 
 pub use live::LiveRooms;
 pub use media_cache::{Leases, Tokens};
+pub use media_repo::MediaCache;
+pub use sessions::Sessions;
 
 /// The storage handle: one repo struct per repository. Both backends are
 /// required, so the constructor fails when either is unreachable.
@@ -54,9 +59,18 @@ pub struct Store {
     pub leases: Leases,
     /// Media proxy tokens (ephemeral, Valkey).
     pub tokens: Tokens,
+    /// Local media meta, blocks, viewer capabilities, negative cache.
+    pub media: MediaCache,
+    /// Session records and the per-user session index (ephemeral, Valkey).
+    pub sessions: Sessions,
 }
 
 impl Store {
+    /// Whether the Valkey half answers a ping (the health probe).
+    pub async fn is_healthy(&self) -> bool {
+        self.throttles.cache.is_healthy().await
+    }
+
     /// Connect both backends and build the repos.
     ///
     /// # Errors
@@ -91,8 +105,13 @@ impl Store {
             live: LiveRooms::new(cache.clone()),
             leases: Leases::new(cache.clone()),
             tokens: Tokens::new(cache.clone()),
+            media: MediaCache::new(cache.clone()),
+            sessions: Sessions::new(cache.clone()),
             audit: Audit { sql: sql.clone() },
-            admin: Admin { sql },
+            admin: Admin {
+                sql,
+                cache: cache.clone(),
+            },
             throttles: Throttles { cache },
         }
     }
@@ -123,10 +142,11 @@ pub struct Audit {
     sql: SqlStore,
 }
 
-/// CLI admin repo, durable in SQL.
+/// Admin repo: accounts and the admin view over sessions and rooms.
 #[derive(Clone, Debug)]
 pub struct Admin {
     sql: SqlStore,
+    cache: valkey::Store,
 }
 
 /// Login throttle repo, ephemeral in Valkey.

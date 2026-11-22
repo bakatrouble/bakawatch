@@ -14,22 +14,15 @@ async fn live_valkey_register_login_logout() {
     use bakasync_api::session::layer::session_layer;
     use bakasync_domain::accounts::AccountRepo as _;
 
-    let store = bakasync_store::test_helpers::connect_test_store()
-        .await
-        .expect("connect to Valkey");
-    let dir = tempfile::tempdir().expect("tempdir");
-    let db_url = bakasync_store::test_helpers::sqlite_test_url(&dir.path().join("auth-local.db"));
-    let meta = bakasync_store::test_helpers::connect_sql(&db_url, store.clone())
-        .await
-        .expect("connect to SQL metadata");
+    let store = bakasync_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
         .as_nanos()
         % 1_000_000_000_000;
     let username = format!("a01u{stamp:012}");
-    let state = AuthState::new(meta.clone(), enabled_config());
-    let layer = session_layer(&store, Some("sync.example.com"));
+    let state = AuthState::new(store.clone(), enabled_config());
+    let layer = session_layer(&store.sessions, Some("sync.example.com"));
     let app = axum::Router::new().nest("/api", router(state)).layer(layer);
 
     let (status, reg_headers, body) = post(
@@ -86,10 +79,22 @@ async fn live_valkey_register_login_logout() {
     assert_eq!(body["ok"], serde_json::json!(true));
 
     // Cleanup: the SQL account plus both session records (throttle
-    // counters expire on their own; the temp database goes with the dir).
-    meta.delete_account(&uid).await.expect("cleanup account");
+    // counters expire on their own).
+    store
+        .accounts
+        .delete_account(&uid)
+        .await
+        .expect("cleanup account");
     let reg_id = session_id(&session_cookie(&reg_headers));
     let login_id = session_id(&session_cookie(&headers));
-    store.del(&format!("session:{reg_id}")).await.unwrap();
-    store.del(&format!("session:{login_id}")).await.unwrap();
+    store
+        .sessions
+        .delete_key(&format!("session:{reg_id}"))
+        .await
+        .unwrap();
+    store
+        .sessions
+        .delete_key(&format!("session:{login_id}"))
+        .await
+        .unwrap();
 }

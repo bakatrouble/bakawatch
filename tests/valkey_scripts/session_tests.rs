@@ -8,59 +8,61 @@ async fn valkey_viewer_bind_and_room_sweep() {
         ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
         validate_viewer_capability,
     };
-    use bakasync_store::valkey::keys;
+    use bakasync_store::media::seams::ViewerStore as _;
 
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
-    let store = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let media = &store.media;
     let tag = format!("t-viewer-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
-    let vt_a = issue_viewer_capability(&store, &room_a, "u1")
+    let vt_a = issue_viewer_capability(media, &room_a, "u1")
         .await
         .expect("issue");
-    let vt_b = issue_viewer_capability(&store, &room_b, "u1")
+    let vt_b = issue_viewer_capability(media, &room_b, "u1")
         .await
         .expect("issue");
 
     assert_eq!(
-        validate_viewer_capability(&store, &room_a, "u1", &vt_a, "10.0.0.7")
+        validate_viewer_capability(media, &room_a, "u1", &vt_a, "10.0.0.7")
             .await
             .expect("bind"),
         ValidateOutcome::Valid
     );
     assert_eq!(
-        validate_viewer_capability(&store, &room_a, "u1", &vt_a, "10.0.0.9")
+        validate_viewer_capability(media, &room_a, "u1", &vt_a, "10.0.0.9")
             .await
             .expect("rebind"),
         ValidateOutcome::Invalid
     );
-    invalidate_room_viewers(&store, &room_a)
+    invalidate_room_viewers(media, &room_a)
         .await
         .expect("sweep");
     assert_eq!(
-        validate_viewer_capability(&store, &room_a, "u1", &vt_a, "10.0.0.7")
+        validate_viewer_capability(media, &room_a, "u1", &vt_a, "10.0.0.7")
             .await
             .expect("swept"),
         ValidateOutcome::Invalid
     );
     assert_eq!(
-        validate_viewer_capability(&store, &room_b, "u1", &vt_b, "10.0.0.7")
+        validate_viewer_capability(media, &room_b, "u1", &vt_b, "10.0.0.7")
             .await
             .expect("other room"),
         ValidateOutcome::Valid
     );
-    assert_eq!(
-        store
-            .smembers(&keys::viewer_room_members(&room_a))
+    assert!(
+        media
+            .viewer_get(&room_a, "u1")
             .await
-            .expect("index a"),
-        [] as [std::string::String; 0]
+            .expect("read a")
+            .is_none(),
+        "swept room loses its capability"
     );
-    assert_eq!(
-        store
-            .smembers(&keys::viewer_room_members(&room_b))
+    assert!(
+        media
+            .viewer_get(&room_b, "u1")
             .await
-            .expect("index b"),
-        vec!["u1".to_owned()]
+            .expect("read b")
+            .is_some(),
+        "other room keeps its capability"
     );
 }
 
@@ -68,32 +70,27 @@ async fn valkey_viewer_bind_and_room_sweep() {
 #[tokio::test]
 async fn valkey_login_throttle() {
     use bakasync_auth::throttle::{check_login_throttle, record_login_failure};
-    use bakasync_store::throttle::{LOGIN_MAX_FAILS_PER_USER, login_throttle_keys};
+    use bakasync_store::throttle::LOGIN_MAX_FAILS_PER_USER;
 
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
-    let store = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let throttles = &store.throttles;
     let tag = format!("t15-valkey-{}", stamp());
-    let (ip_key, user_key) = login_throttle_keys("203.0.113.9", &tag);
-    store.del(&ip_key).await.unwrap();
-    store.del(&user_key).await.unwrap();
 
     assert!(
-        check_login_throttle(&store, "203.0.113.9", &tag)
+        check_login_throttle(throttles, "203.0.113.9", &tag)
             .await
             .unwrap()
             .allowed
     );
     for _ in 0..LOGIN_MAX_FAILS_PER_USER {
-        record_login_failure(&store, "203.0.113.9", &tag)
+        record_login_failure(throttles, "203.0.113.9", &tag)
             .await
             .unwrap();
     }
-    let denied = check_login_throttle(&store, "203.0.113.9", &tag)
+    let denied = check_login_throttle(throttles, "203.0.113.9", &tag)
         .await
         .unwrap();
     assert!(!denied.allowed, "per-user cap must deny");
-    store.del(&ip_key).await.unwrap();
-    store.del(&user_key).await.unwrap();
 }
 
 /// Valkey runs the session write/save scripts and the delete script (nested
@@ -108,13 +105,12 @@ async fn valkey_session_delete_and_revoke() {
 
     use bakasync_auth::session_store::ValkeySessionStore;
     use bakasync_auth::sessions::SESSION_TTL_DAYS;
+    use bakasync_domain::accounts::PasswordStore as _;
     use bakasync_store::admin::AdminBackend as _;
-    use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
 
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
-    let store = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
     let uid = format!("revoke-valkey-{}", stamp());
-    let vstore = ValkeySessionStore::new(store.clone());
+    let vstore = ValkeySessionStore::new(store.sessions.clone());
     let mut ids = Vec::new();
     for _ in 0..2 {
         let mut data = HashMap::new();
@@ -133,16 +129,17 @@ async fn valkey_session_delete_and_revoke() {
     assert!(vstore.load(&ids[1]).await.expect("load").is_some());
     // The revoke sweep takes the rest plus the index.
     assert_eq!(
-        store.revoke_sessions_fast(&uid).await.expect("revoke"),
+        store
+            .admin
+            .revoke_sessions_fast(&uid)
+            .await
+            .expect("revoke"),
         Some(1)
     );
     assert!(vstore.load(&ids[1]).await.expect("load").is_none());
     assert_eq!(
-        store
-            .smembers(&user_sessions_key(&uid))
-            .await
-            .expect("index"),
-        [] as [std::string::String; 0]
+        store.accounts.live_session_ids(&uid).await.expect("index"),
+        Vec::<String>::new()
     );
 }
 
@@ -151,19 +148,18 @@ async fn valkey_session_delete_and_revoke() {
 /// Valkey validation of the `remove_from_index` script.
 #[tokio::test]
 async fn valkey_take_room_previews_and_media() {
-    use bakasync_media::local::{BlockCache as _, LocalMediaMeta, MediaMetaStore as _};
-    use bakasync_realtime::delete_store::DeleteStore as _;
-    use bakasync_realtime::playlist_preview::{PreviewRecord, save_preview};
-    use bakasync_store::valkey::keys;
+    use bakasync_realtime::playlist_preview::{PreviewRecord, load_preview, save_preview};
+    use bakasync_store::media::model::LocalMediaMeta;
+    use bakasync_store::media::seams::{BlockCache as _, MediaMetaStore as _};
+    use bakasync_store::seams::DeleteStore as _;
 
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
-    let store = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
     let tag = format!("t25-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
 
     for (room, pid) in [(&room_a, "pv-a"), (&room_b, "pv-b")] {
         save_preview(
-            &store,
+            &store.live,
             &PreviewRecord {
                 preview_id: format!("{pid}-{tag}"),
                 room_id: room.clone(),
@@ -175,15 +171,14 @@ async fn valkey_take_room_previews_and_media() {
         .await
         .expect("save preview");
     }
-    let swept = store.take_room_previews(&room_a).await.expect("sweep");
+    let swept = store.live.take_room_previews(&room_a).await.expect("sweep");
     assert_eq!(swept, vec![format!("pv-a-{tag}")]);
-    assert_eq!(
-        store
-            .smembers(&keys::playlist_room_previews(&room_b))
+    assert!(
+        load_preview(&store.live, &format!("pv-b-{tag}"))
             .await
-            .expect("index b")
-            .len(),
-        1
+            .expect("read b")
+            .is_some(),
+        "other room keeps its preview"
     );
 
     for (room, id) in [
@@ -191,6 +186,7 @@ async fn valkey_take_room_previews_and_media() {
         (&room_b, format!("m-b-{tag}")),
     ] {
         store
+            .media
             .meta_put(&LocalMediaMeta {
                 id: id.clone(),
                 room_id: room.clone(),
@@ -203,28 +199,40 @@ async fn valkey_take_room_previews_and_media() {
             })
             .await
             .expect("meta");
-        store.owner_add(room, "owner-1", &id).await.expect("owner");
-        store.block_put(&id, 0, &[1, 2, 3]).await.expect("block");
-    }
-    let swept = store.take_room_media(&room_a).await.expect("sweep");
-    assert_eq!(swept, vec![format!("m-a-{tag}")]);
-    for key in [
-        keys::local_media(&format!("m-a-{tag}")),
-        keys::local_media_blocks(&format!("m-a-{tag}")),
-        keys::local_media_block(&format!("m-a-{tag}"), 0),
-        keys::local_media_room_ids(&room_a),
-    ] {
-        assert!(
-            store.get(&key).await.expect("get").is_none(),
-            "{key} must be gone"
-        );
-    }
-    assert_eq!(
         store
-            .smembers(&keys::local_media_room_ids(&room_b))
+            .media
+            .owner_add(room, "owner-1", &id)
             .await
-            .expect("index b")
-            .len(),
-        1
+            .expect("owner");
+        store
+            .media
+            .block_put(&id, 0, &[1, 2, 3])
+            .await
+            .expect("block");
+    }
+    let swept = store.live.take_room_media(&room_a).await.expect("sweep");
+    assert_eq!(swept, vec![format!("m-a-{tag}")]);
+    let gone = format!("m-a-{tag}");
+    assert!(
+        store.media.meta_get(&gone).await.expect("meta a").is_none(),
+        "swept meta must be gone"
+    );
+    assert!(
+        store
+            .media
+            .block_get(&gone, 0)
+            .await
+            .expect("block a")
+            .is_none(),
+        "swept block must be gone"
+    );
+    assert!(
+        store
+            .media
+            .meta_get(&format!("m-b-{tag}"))
+            .await
+            .expect("meta b")
+            .is_some(),
+        "other room keeps its media"
     );
 }

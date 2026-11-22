@@ -6,22 +6,26 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
+use bakasync_realtime::hub::RoomHub;
 use bakasync_realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 use bakasync_ws::WsState;
 
 use super::helpers::*;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+
+fn plain_ws(store: &Store) -> WsState {
+    WsState::new(RoomHub::new(store.clone()))
+}
 
 #[tokio::test]
 async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (owner, cookie) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
     put_room(
-        &valkey.kv,
+        &store,
         &room_with_items(
             "room-1",
             &owner,
@@ -29,7 +33,7 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
         ),
     )
     .await;
-    let build = || app(rooms.clone(), accounts.clone(), &sessions, WsState::new());
+    let build = || app(store.clone(), &sessions, plain_ws(&store));
 
     // Move item-0 to the end.
     let (status, body) = call(
@@ -99,12 +103,10 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
 #[tokio::test]
 async fn import_adds_entries_and_enforces_binding() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (owner, cookie) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &room_with_items("room-1", &owner, vec![])).await;
+    put_room(&store, &room_with_items("room-1", &owner, vec![])).await;
     let record = PreviewRecord {
         preview_id: "preview-1".to_owned(),
         room_id: "room-1".to_owned(),
@@ -133,12 +135,14 @@ async fn import_adds_entries_and_enforces_binding() {
         ],
         truncated: false,
     };
-    save_preview(&rooms, &record).await.expect("preview saves");
-    let ws = WsState::new();
+    save_preview(&store.live, &record)
+        .await
+        .expect("preview saves");
+    let ws = plain_ws(&store);
     let mut rx = ws.subscribe();
 
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, ws),
+        app(store.clone(), &sessions, ws),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
@@ -161,7 +165,7 @@ async fn import_adds_entries_and_enforces_binding() {
 
     // Unknown preview is 404.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
@@ -173,7 +177,7 @@ async fn import_adds_entries_and_enforces_binding() {
 
     // Malformed body is 400.
     let (status, _) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
@@ -183,10 +187,10 @@ async fn import_adds_entries_and_enforces_binding() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     // A preview bound to another caller is 403 without leaking the record.
-    let (other, other_cookie) = register(&sessions, &accounts, "Other").await;
+    let (other, other_cookie) = register(&sessions, &store, "Other").await;
     let _ = other;
     let (status, body) = call(
-        app(rooms, accounts, &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&other_cookie),

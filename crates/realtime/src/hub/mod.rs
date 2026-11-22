@@ -15,13 +15,12 @@ pub mod room_cache;
 pub mod rooms;
 pub mod ticker;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use tokio::sync::{broadcast, watch};
 
 use bakasync_media::local::relay::{PendingChunks, ProviderTable};
-use bakasync_store::sql::SqlStore;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 use bakasync_wire::fanout::{FANOUT_CAPACITY, Fanout, FanoutEvent};
 
 use crate::config::WsConfig;
@@ -51,25 +50,14 @@ pub struct RoomHub {
     providers: ProviderTable,
     /// Server-wide drain flag: every socket closes once it is set.
     shutdown_tx: watch::Sender<bool>,
-    /// SQL room registry for creation/deletion dual-writes.
-    /// Shared across clones; set once in `main` after the metadata
-    /// database connects, empty in tests. Creation registers it, deletion
-    /// removes from it.
-    meta: Arc<OnceLock<SqlStore>>,
 }
 
 impl RoomHub {
-    /// Default hub: 1024-event fan-out, the room backend (in-memory
-    /// [`RoomBackend::fake`] when the `test-helpers` feature is compiled in,
-    /// fail-closed [`RoomBackend::disabled`] otherwise), and test config.
+    /// Hub over the connected store: 1024-event fan-out and the test config
+    /// by default.
     #[must_use]
-    pub fn new() -> Self {
-        // `RoomBackend::fake` is test-only behind `test-helpers`.
-        // Production (`main`) always overrides this via `with_backend`.
-        #[cfg(any(test, feature = "test-helpers"))]
-        let backend = RoomBackend::fake();
-        #[cfg(not(any(test, feature = "test-helpers")))]
-        let backend = RoomBackend::disabled();
+    pub fn new(store: Store) -> Self {
+        let backend = RoomBackend::new(store);
         Self {
             fanout: Fanout::new(FANOUT_CAPACITY),
             backend,
@@ -80,32 +68,13 @@ impl RoomHub {
             pending: PendingChunks::default(),
             providers: ProviderTable::default(),
             shutdown_tx: watch::channel(false).0,
-            meta: Arc::new(OnceLock::new()),
         }
-    }
-
-    /// Share the SQL registry with all clones (called once in `main`).
-    pub fn set_meta(&self, meta: SqlStore) {
-        let _ = self.meta.set(meta);
-    }
-
-    /// The SQL registry, once `main` has connected it (`None` in tests).
-    #[must_use]
-    pub fn meta(&self) -> Option<&SqlStore> {
-        self.meta.get()
     }
 
     /// Override the fan-out capacity (used by the queue-cap flood test).
     #[must_use]
     pub fn with_fanout_capacity(mut self, capacity: usize) -> Self {
         self.fanout = Fanout::new(capacity);
-        self
-    }
-
-    /// Override the room backend (production wires Valkey here).
-    #[must_use]
-    pub fn with_backend(mut self, backend: RoomBackend) -> Self {
-        self.backend = backend;
         self
     }
 
@@ -166,9 +135,9 @@ impl RoomHub {
         &self.providers
     }
 
-    /// The Valkey store, when the backend has one.
+    /// The connected store.
     #[must_use]
-    pub fn store(&self) -> Option<&Store> {
+    pub fn store(&self) -> &Store {
         self.backend.store()
     }
 
@@ -213,11 +182,5 @@ impl RoomHub {
                 self.backend.note_room_quiet(room, now).await;
             }
         }
-    }
-}
-
-impl Default for RoomHub {
-    fn default() -> Self {
-        Self::new()
     }
 }

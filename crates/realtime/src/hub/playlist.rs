@@ -46,14 +46,18 @@ pub async fn run_playlist_command(
         room,
         build_snapshot_value(&room_state, serve.youtube_iframe_default),
     ));
-    let (final_events, duration_job, thumbnail_job) = match (outcome, hub.store()) {
-        (SyncOutcome::Resolve { item_id, .. }, Some(store)) => {
+    let (final_events, duration_job, thumbnail_job) = match outcome {
+        SyncOutcome::Resolve { item_id, .. } => {
             Box::pin(playlist_live::finish_playlist_resolve(
-                store, serve, room, actor, &item_id,
+                hub.store(),
+                serve,
+                room,
+                actor,
+                &item_id,
             ))
             .await
         }
-        _ => (vec![], None, None),
+        SyncOutcome::Done => (vec![], None, None),
     };
     if duration_job.is_some() || thumbnail_job.is_some() {
         spawn_background_jobs(hub, serve, room, duration_job, thumbnail_job);
@@ -82,9 +86,7 @@ fn spawn_background_jobs(
     duration_job: Option<DurationJob>,
     thumbnail_job: Option<ThumbnailJob>,
 ) {
-    let Some(store) = hub.store().cloned() else {
-        return;
-    };
+    let store = hub.store().clone();
     let fanout = hub.fanout().clone();
     let serve = serve.clone();
     let room = room.to_owned();

@@ -12,33 +12,32 @@ use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::RoomState;
 use bakasync_store::RoomRegistration;
 use bakasync_store::RoomRegistry;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{Kv, LiveValkey, live_sql, live_valkey};
-use bakasync_store::valkey::keys;
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 
-/// Both stores for one test; the Valkey guard lives as long as the value.
-pub(crate) async fn stores() -> (LiveValkey, SqlStore) {
-    let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
-    (valkey, sql)
+/// The full store for one test, on a fresh keyspace and registry.
+pub(crate) async fn stores() -> Store {
+    live_store().await
 }
 
-/// Write a room the way the claim path does (state JSON, `room:index`, the
-/// owner's index member) and register it in the SQL registry My Rooms reads.
-pub(crate) async fn put_room(valkey: &LiveValkey, sql: &SqlStore, state: &RoomState) {
-    let kv: &Kv = &valkey.kv;
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
-    if state.owner_kind == bakasync_domain::state::OwnerKind::User {
-        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
-            .await;
-    }
-    RoomRegistry::register_room(
-        sql,
+/// Write a room the way the claim path does (state record, `room:index`,
+/// the owner's index member) and register it in the SQL registry My Rooms
+/// reads.
+pub(crate) async fn put_room(store: &Store, state: &RoomState) {
+    store
+        .live
+        .release_slug(&state.room_id)
+        .await
+        .expect("release previous record");
+    let json = serde_json::to_string(state).expect("state serializes");
+    let claimed = store
+        .live
+        .claim_slug(&state.room_id, &json)
+        .await
+        .expect("claim slug");
+    assert!(claimed, "slug is free for the fixture room");
+    let _ = RoomRegistry::register_room(
+        &store.rooms,
         RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
@@ -52,8 +51,11 @@ pub(crate) async fn put_room(valkey: &LiveValkey, sql: &SqlStore, state: &RoomSt
     .expect("register room");
 }
 
-pub(crate) async fn account_in(backend: &SqlStore, username: &str) -> (Session, String) {
-    let uid = match register_account(backend, username, "hash").await.unwrap() {
+pub(crate) async fn account_in(store: &Store, username: &str) -> (Session, String) {
+    let uid = match register_account(&store.accounts, username, "hash")
+        .await
+        .unwrap()
+    {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
@@ -62,8 +64,8 @@ pub(crate) async fn account_in(backend: &SqlStore, username: &str) -> (Session, 
     (session, uid)
 }
 
-pub(crate) async fn call(backend: SqlStore, session: Session) -> (StatusCode, Value) {
-    let state = MyRoomsState::new(backend);
+pub(crate) async fn call(store: Store, session: Session) -> (StatusCode, Value) {
+    let state = MyRoomsState::new(store);
     let response = list_my_rooms(axum::extract::State(state), session).await;
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)

@@ -1,37 +1,9 @@
 use crate::identity::hash_secret;
-use crate::playlist_rest::PlaylistAuthStore;
 use crate::playlist_rest::{AuthDeny, authorize_playlist_mutation};
 use bakasync_domain::state::Role;
 use bakasync_domain::state::RoomState;
 use bakasync_domain::state::{OwnerKind, Participant, create_room_state};
-use std::collections::HashMap;
-
-#[derive(Default)]
-struct Fake {
-    states: HashMap<String, RoomState>,
-    identities: HashMap<(String, String), String>,
-}
-
-#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl PlaylistAuthStore for Fake {
-    type Error = String;
-
-    async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, String> {
-        Ok(self.states.get(room_id).cloned())
-    }
-
-    async fn identity_matches(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        secret: &str,
-    ) -> Result<bool, String> {
-        Ok(self
-            .identities
-            .get(&(room_id.to_owned(), user_id.to_owned()))
-            .is_some_and(|hash| crate::identity::verify_secret(secret, hash)))
-    }
-}
+use bakasync_store::seams::PlaylistAuthStore;
 
 fn state_with_roles() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
@@ -44,31 +16,27 @@ fn state_with_roles() -> RoomState {
     state
 }
 
-fn fake() -> Fake {
-    let state = state_with_roles();
-    let mut rooms = Fake::default();
-    rooms.identities.insert(
-        ("room-1".to_owned(), "owner-1".to_owned()),
-        hash_secret("s-owner").unwrap(),
-    );
-    rooms.identities.insert(
-        ("room-1".to_owned(), "mod-1".to_owned()),
-        hash_secret("s-mod").unwrap(),
-    );
-    rooms.identities.insert(
-        ("room-1".to_owned(), "guest-1".to_owned()),
-        hash_secret("s-guest").unwrap(),
-    );
-    rooms.identities.insert(
-        ("room-1".to_owned(), "stranger".to_owned()),
-        hash_secret("s-stranger").unwrap(),
-    );
-    rooms.states.insert("room-1".to_owned(), state);
-    rooms
+/// Live store with the room and the identity hashes the cases below use.
+async fn fake() -> bakasync_store::store::LiveRooms {
+    let live = bakasync_store::test_helpers::live_store().await.live;
+    live.put_state(&state_with_roles())
+        .await
+        .expect("seed room");
+    for (user, secret) in [
+        ("owner-1", "s-owner"),
+        ("mod-1", "s-mod"),
+        ("guest-1", "s-guest"),
+        ("stranger", "s-stranger"),
+    ] {
+        live.set_identity_hash("room-1", user, &hash_secret(secret).unwrap())
+            .await
+            .expect("seed identity");
+    }
+    live
 }
 
 async fn decide(
-    rooms: &Fake,
+    rooms: &bakasync_store::store::LiveRooms,
     state: &RoomState,
     user_id: Option<&str>,
     user_secret: Option<&str>,
@@ -84,8 +52,11 @@ fn denied(result: &Result<Role, AuthDeny>) -> bool {
 
 #[tokio::test]
 async fn anonymous_owner_and_moderator_are_allowed() {
-    let rooms = fake();
-    let state = rooms.load_state("room-1").await.unwrap().unwrap();
+    let rooms = fake().await;
+    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         decide(&rooms, &state, Some("owner-1"), Some("s-owner")).await,
         Ok(Role::Owner)
@@ -98,8 +69,11 @@ async fn anonymous_owner_and_moderator_are_allowed() {
 
 #[tokio::test]
 async fn anonymous_guest_and_stranger_are_denied() {
-    let rooms = fake();
-    let state = rooms.load_state("room-1").await.unwrap().unwrap();
+    let rooms = fake().await;
+    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
+        .await
+        .unwrap()
+        .unwrap();
     // Stored guest participant: role denies.
     assert!(denied(
         &decide(&rooms, &state, Some("guest-1"), Some("s-guest")).await
@@ -113,8 +87,11 @@ async fn anonymous_guest_and_stranger_are_denied() {
 
 #[tokio::test]
 async fn wrong_secret_and_missing_pair_are_denied() {
-    let rooms = fake();
-    let state = rooms.load_state("room-1").await.unwrap().unwrap();
+    let rooms = fake().await;
+    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
+        .await
+        .unwrap()
+        .unwrap();
     assert!(denied(
         &decide(&rooms, &state, Some("mod-1"), Some("wrong")).await
     ));
@@ -134,8 +111,11 @@ async fn denials_carry_the_shared_gate_rule() {
 
     // The helper decides through the shared gate function, not a copy:
     // whatever `can_mutate` says for the derived role is the answer.
-    let rooms = fake();
-    let state = rooms.load_state("room-1").await.unwrap().unwrap();
+    let rooms = fake().await;
+    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
+        .await
+        .unwrap()
+        .unwrap();
     for (user, secret, role) in [
         ("owner-1", "s-owner", Role::Owner),
         ("mod-1", "s-mod", Role::Moderator),

@@ -11,16 +11,12 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use tower_sessions::{Session, SessionStore};
+use tower_sessions::Session;
 
 use bakasync_auth::account::DeleteError;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::PasswordStore;
-use bakasync_store::RoomRegistry;
-
-use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
+use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
 use crate::schema::account_delete::DeleteAccountRequest;
 use crate::schema::problem::ProblemBody;
 
@@ -85,15 +81,11 @@ fn delete_error_response(error: DeleteError) -> Response {
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Wrong password or wrong typed name"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn delete_account<A, T>(
-    State(state): State<PasswordState<A, T>>,
+pub async fn delete_account(
+    State(state): State<PasswordState>,
     session: Session,
     body: Option<Json<DeleteAccountRequest>>,
-) -> Response
-where
-    A: AccountRepo + PasswordStore + RoomRegistry + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let body = body.map_or(
         DeleteAccountRequest {
             current_password: None,
@@ -102,7 +94,8 @@ where
         |b| b.0,
     );
     let result = bakasync_auth::account::delete_account(
-        &state.backend,
+        &state.store.accounts,
+        &state.store.rooms,
         &state.sessions,
         &session,
         body.current_password.as_deref(),

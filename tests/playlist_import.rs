@@ -30,7 +30,7 @@ use bakasync_realtime::playlist_import::{
 use bakasync_realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, load_preview, save_preview,
 };
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::test_helpers::live_store;
 
 struct FakeDns;
 
@@ -323,10 +323,9 @@ async fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
 
 #[tokio::test]
 async fn expired_preview_is_not_found() {
-    let valkey = live_valkey().await;
-    let _store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     assert!(
-        load_preview(&valkey.store, "missing")
+        load_preview(&store.live, "missing")
             .await
             .unwrap()
             .is_none()
@@ -338,11 +337,10 @@ async fn expired_preview_is_not_found() {
 
 #[tokio::test]
 async fn saved_preview_loads_for_import() {
-    let valkey = live_valkey().await;
-    let _store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let rec = record(vec![entry("entry-0", 0, "https://videos.test/v0")]);
-    save_preview(&valkey.store, &rec).await.unwrap();
-    let loaded = load_preview(&valkey.store, "preview-1")
+    save_preview(&store.live, &rec).await.unwrap();
+    let loaded = load_preview(&store.live, "preview-1")
         .await
         .unwrap()
         .unwrap();

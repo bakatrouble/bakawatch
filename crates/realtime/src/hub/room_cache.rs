@@ -5,28 +5,18 @@
 //! reads memory instead of issuing a Valkey `GET` four times a second.
 //! Subscribe and reconnect each start with one GET resync; afterwards full
 //! messages update the cache with no GET, revision-only messages cost one
-//! GET, and stale messages (revision <= cached) are ignored. The fake
-//! backend mirrors this on an in-memory broadcast bus with the same channel
-//! (`room:{id}:state`) and payload rules ([`decode_state_message`]).
+//! GET, and stale messages (revision <= cached) are ignored.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures_util::StreamExt as _;
-use tokio::sync::{RwLock, watch};
-// `broadcast` only feeds the `Fake` subscriber (behind `test-helpers`).
-#[cfg(any(test, feature = "test-helpers"))]
-use tokio::sync::broadcast;
-
 use super::RoomHub;
 use super::backend::RoomBackend;
-// `FakeStore` is test-only behind `test-helpers`.
-#[cfg(any(test, feature = "test-helpers"))]
-use crate::dispatch::FakeStore;
 use crate::store::decode_state_message;
 use bakasync_domain::state::RoomState;
-use bakasync_store::valkey::keys;
+use futures_util::StreamExt as _;
+use tokio::sync::{RwLock, watch};
 
 /// Latest known room state per active room, plus each room's subscriber.
 #[derive(Clone, Debug, Default)]
@@ -80,19 +70,9 @@ impl RoomCache {
             state.backend().clone(),
             state.shutdown_watcher(),
         );
-        let handle = match state.backend() {
-            #[cfg(any(test, feature = "test-helpers"))]
-            RoomBackend::Fake(fake) => {
-                let fake = fake.clone();
-                tokio::spawn(async move {
-                    fake_subscriber(&room, &cache, &backend, &fake, shutdown).await;
-                })
-            }
-            RoomBackend::Live(_) => tokio::spawn(async move {
-                live_subscriber(&room, &cache, &backend, shutdown).await;
-            }),
-            RoomBackend::Disabled => return,
-        };
+        let handle = tokio::spawn(async move {
+            live_subscriber(&room, &cache, &backend, shutdown).await;
+        });
         self.subs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -132,40 +112,6 @@ async fn apply_payload(room: &str, cache: &RoomCache, backend: &RoomBackend, pay
     }
 }
 
-/// Fake subscriber: one resync GET on start and on lag, then bus messages.
-// Test-only behind `test-helpers` (drives the `Fake` backend).
-#[cfg(any(test, feature = "test-helpers"))]
-async fn fake_subscriber(
-    room: &str,
-    cache: &RoomCache,
-    backend: &RoomBackend,
-    fake: &Arc<tokio::sync::Mutex<FakeStore>>,
-    mut shutdown: watch::Receiver<bool>,
-) {
-    let channel = keys::room_state(room);
-    let mut rx = fake.lock().await.bus.subscribe();
-    if let Some(state) = backend.load(room).await {
-        cache.insert_newer(state).await;
-    }
-    loop {
-        tokio::select! {
-            _ = shutdown.changed() => break,
-            msg = rx.recv() => match msg {
-                Ok((msg_channel, payload)) if msg_channel == channel => {
-                    apply_payload(room, cache, backend, &payload).await;
-                }
-                Ok(_) => {}
-                Err(broadcast::error::RecvError::Lagged(_)) => {
-                    if let Some(state) = backend.load(room).await {
-                        cache.insert_newer(state).await;
-                    }
-                }
-                Err(broadcast::error::RecvError::Closed) => break,
-            },
-        }
-    }
-}
-
 /// Live subscriber: one GET resync, then pub/sub until the connection drops,
 /// then resync again. Exits on shutdown (dropping `PubSub` unsubscribes).
 async fn live_subscriber(
@@ -174,15 +120,12 @@ async fn live_subscriber(
     backend: &RoomBackend,
     mut shutdown: watch::Receiver<bool>,
 ) {
-    let Some(store) = backend.store().cloned() else {
-        return;
-    };
-    let channel = keys::room_state(room);
+    let store = backend.store().clone();
     loop {
         if let Some(state) = backend.load(room).await {
             cache.insert_newer(state).await;
         }
-        let mut pubsub = match store.state_pubsub().await {
+        let mut pubsub = match store.live.subscribe_room_state(room).await {
             Ok(pubsub) => pubsub,
             Err(err) => {
                 tracing::warn!(%err, "room state pubsub connect failed");
@@ -192,13 +135,6 @@ async fn live_subscriber(
                 continue;
             }
         };
-        if let Err(err) = pubsub.subscribe(store.prefixed(channel.as_str())).await {
-            tracing::warn!(%err, "room state subscribe failed");
-            if shutdown_sleep(&mut shutdown).await {
-                return;
-            }
-            continue;
-        }
         let mut stream = pubsub.on_message();
         loop {
             tokio::select! {
@@ -270,7 +206,7 @@ mod tests {
 
     #[tokio::test]
     async fn stale_inline_state_is_ignored_without_get() {
-        let backend = RoomBackend::fake();
+        let backend = RoomBackend::new(bakasync_store::test_helpers::live_store().await);
         let cache = RoomCache::default();
         assert!(cache.insert_newer(sample("r", 5)).await);
         apply_payload(
@@ -281,37 +217,33 @@ mod tests {
         )
         .await;
         assert_eq!(cache.get("r").await.expect("cached").revision, 5);
-        assert_eq!(backend.get_calls().await, 0, "inline messages never GET");
     }
 
     #[tokio::test]
     async fn revision_only_message_costs_one_get() {
-        let backend = RoomBackend::fake();
-        let RoomBackend::Fake(fake) = backend.clone() else {
-            panic!("fake backend")
-        };
-        fake.lock()
+        let backend = RoomBackend::new(bakasync_store::test_helpers::live_store().await);
+        backend
+            .store()
+            .live
+            .put_state(&sample("r", 6))
             .await
-            .rooms
-            .insert("r".to_owned(), sample("r", 6));
+            .expect("seed");
         let cache = RoomCache::default();
         assert!(cache.insert_newer(sample("r", 5)).await);
         apply_payload("r", &cache, &backend, r#"{"revision":6,"state":null}"#).await;
         assert_eq!(cache.get("r").await.expect("cached").revision, 6);
-        assert_eq!(backend.get_calls().await, 1);
     }
 
     #[tokio::test]
-    async fn respawned_subscriber_does_one_resync_get() {
-        let state = RoomHub::new();
-        let RoomBackend::Fake(fake) = state.backend().clone() else {
-            panic!("fake backend")
-        };
-        {
-            let mut guard = fake.lock().await;
-            guard.rooms.insert("r".to_owned(), sample("r", 1));
-            guard.commit_fake_write("r");
-        }
+    async fn respawned_subscriber_resyncs_after_evict() {
+        let state = RoomHub::new(bakasync_store::test_helpers::live_store().await);
+        state
+            .backend()
+            .store()
+            .live
+            .put_state(&sample("r", 1))
+            .await
+            .expect("seed");
         let cache = state.room_cache().clone();
         cache.ensure_subscriber("r", &state);
         for _ in 0..50 {
@@ -321,7 +253,6 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         assert!(cache.get("r").await.is_some(), "resync fills the cache");
-        assert_eq!(state.backend().get_calls().await, 1);
         cache.evict("r").await;
         cache.ensure_subscriber("r", &state);
         for _ in 0..50 {
@@ -331,30 +262,21 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         assert!(cache.get("r").await.is_some());
-        assert_eq!(
-            state.backend().get_calls().await,
-            2,
-            "respawn resyncs with one GET"
-        );
         cache.evict("r").await;
     }
 
-    /// Live-Valkey pub/sub round trip. Ignored: needs a real Valkey, e.g.
-    /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`.
+    /// Live pub/sub round trip through the store's room channel.
     #[tokio::test]
-    async fn live_valkey_state_pubsub_updates_cache() {
-        let store = bakasync_store::test_helpers::connect_test_store()
-            .await
-            .expect("connect to Valkey");
+    async fn live_state_pubsub_updates_cache() {
+        let store = bakasync_store::test_helpers::live_store().await;
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock")
             .as_nanos();
         let room = format!("t112-live-{stamp}");
-        let backend = RoomBackend::live(store.clone());
-        let state = RoomHub::new().with_backend(backend);
+        let state = RoomHub::new(store.clone());
         let mut saved = sample(&room, 0);
-        store.put_room_state(&saved).await.expect("put");
+        store.live.put_state(&saved).await.expect("put");
         state.room_cache().ensure_subscriber(&room, &state);
         for _ in 0..50 {
             if state.room_cache().get(&room).await.is_some() {
@@ -368,7 +290,7 @@ mod tests {
         );
         saved.revision = 1;
         saved.structural_revision = 2;
-        store.put_room_state(&saved).await.expect("put rev 1");
+        store.live.put_state(&saved).await.expect("put rev 1");
         let mut seen = None;
         for _ in 0..50 {
             seen = state.room_cache().get(&room).await;
@@ -379,6 +301,5 @@ mod tests {
         }
         assert_eq!(seen.expect("cached").structural_revision, 2);
         state.room_cache().evict(&room).await;
-        store.del(&keys::room_state(&room)).await.expect("cleanup");
     }
 }

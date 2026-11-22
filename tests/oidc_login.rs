@@ -3,7 +3,7 @@
 //! The fake provider speaks just enough OIDC for the real flow: discovery,
 //! JWKS (empty — the ID token uses HS256, verified against the client
 //! secret per the spec), and a token endpoint that mints an HS256 ID token
-//! carrying the pending `nonce`. The app under test uses [`SqlStore`]
+//! carrying the pending `nonce`. The app under test uses [`Store`](bakasync_store::Store)
 //! plus a real `SessionManagerLayer` over [`MemoryStore`], with the same
 //! [`SESSION_COOKIE_NAME`] contract as production.
 //!
@@ -37,13 +37,13 @@ use bakasync_api::routes::me::{MeConfig, MeState, router as me_router};
 use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::OidcConfig;
-use bakasync_domain::accounts::AccountStore;
+use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::identities::OidcStore;
 use bakasync_store::admin::AdminBackend;
 
 use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 
 fn oidc_config(issuer: &str) -> OidcConfig {
     OidcConfig {
@@ -55,7 +55,7 @@ fn oidc_config(issuer: &str) -> OidcConfig {
     }
 }
 
-fn test_app(store: SqlStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
+fn test_app(store: Store, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -182,8 +182,7 @@ async fn full_login_creates_account_links_identity_and_starts_session() {
     idp.inner.lock().unwrap().preferred_username = Some("Carol".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
@@ -198,17 +197,26 @@ async fn full_login_creates_account_links_identity_and_starts_session() {
 
     // The link row resolves back to the new account.
     let linked = store
+        .identities
         .lookup_identity("oidc", "sub-1")
         .await
         .unwrap()
         .expect("identity linked");
     assert_eq!(linked, uid);
-    let row = store.load_account(&uid).await.unwrap().expect("row exists");
+    let row = store
+        .accounts
+        .find_by_uid(&uid)
+        .await
+        .unwrap()
+        .expect("row exists");
     assert!(
         row.password_hash.is_empty(),
         "OIDC-only account has no password"
     );
-    assert_eq!(store.load_identities(&uid).await.unwrap(), ["oidc"]);
+    assert_eq!(
+        store.identities.load_identities(&uid).await.unwrap(),
+        ["oidc"]
+    );
 
     // The session cookie from the callback identifies the user on /api/me.
     let (status, _, _, me) =
@@ -233,10 +241,9 @@ async fn taken_username_gets_collision_suffix() {
     idp.inner.lock().unwrap().preferred_username = Some("Bob".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     // A local "Bob" already owns the name (created directly on the store).
-    bakasync_domain::accounts::register_account(&store, "Bob", "hash")
+    bakasync_domain::accounts::register_account(&store.accounts, "Bob", "hash")
         .await
         .unwrap();
     let sessions = MemoryStore::default();
@@ -254,15 +261,14 @@ async fn disabled_account_cannot_use_oidc_callback() {
     idp.inner.lock().unwrap().preferred_username = Some("Dave".to_owned());
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store.clone(), &sessions, oidc_config(&issuer));
 
     let (status, body, _) = full_login(app.clone(), &sessions, &idp).await;
     assert_eq!(status, StatusCode::OK);
     let uid = body["uid"].as_str().unwrap().to_owned();
-    AdminBackend::set_disabled(&store, &uid, true)
+    AdminBackend::set_disabled(&store.admin, &uid, true)
         .await
         .unwrap();
 
@@ -277,8 +283,7 @@ async fn forged_state_is_rejected() {
     idp.inner.lock().unwrap().sub = "sub-5".to_owned();
     let issuer = spawn_idp(idp.clone()).await;
 
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 

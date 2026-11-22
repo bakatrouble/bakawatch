@@ -23,9 +23,7 @@ use tower_sessions::Session;
 use crate::routes::http_problem::problem_response;
 use crate::schema::me::{MeResponse, MeUser};
 use bakasync_config::ServeConfig;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::identities::OidcStore;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 
 /// Config knobs this route reads (copied out of [`ServeConfig`]).
 #[derive(Debug, Clone)]
@@ -42,19 +40,20 @@ impl From<&ServeConfig> for MeConfig {
     }
 }
 
-/// Shared handler state: the account backend plus config.
+/// Shared handler state: the connected store plus config.
 #[derive(Debug, Clone)]
-pub struct MeState<S = Store> {
-    /// Account rows (Valkey in prod, fake in tests).
-    pub accounts: S,
+pub struct MeState {
+    /// The store (accounts).
+    pub store: Store,
     /// Copied from [`ServeConfig`] at startup.
     pub config: MeConfig,
 }
 
-impl<S> MeState<S> {
-    /// Build handler state from a backend and config.
-    pub fn new(accounts: S, config: MeConfig) -> Self {
-        Self { accounts, config }
+impl MeState {
+    /// Build handler state from the store and config.
+    #[must_use]
+    pub fn new(store: Store, config: MeConfig) -> Self {
+        Self { store, config }
     }
 }
 
@@ -66,13 +65,14 @@ impl<S> MeState<S> {
 /// @security none
 /// @return 200: $MeResponse "Current user or anonymous rights"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn me<S>(State(state): State<MeState<S>>, session: Session) -> Response
-where
-    S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
-{
-    let Ok(view) =
-        bakasync_auth::account::me_view(&state.accounts, &session, state.config.allow_anonymous)
-            .await
+pub async fn me(State(state): State<MeState>, session: Session) -> Response {
+    let Ok(view) = bakasync_auth::account::me_view(
+        &state.store.accounts,
+        &state.store.identities,
+        &session,
+        state.config.allow_anonymous,
+    )
+    .await
     else {
         return backend_unavailable();
     };
@@ -103,9 +103,6 @@ fn backend_unavailable() -> Response {
 
 /// Route for `GET /api/me`. The caller wraps the merged app in the
 /// [`session_layer`](crate::session::layer::session_layer) middleware.
-pub fn router<S>(state: MeState<S>) -> Router
-where
-    S: AccountRepo + OidcStore + Clone + Send + Sync + 'static,
-{
-    Router::new().route("/me", get(me::<S>)).with_state(state)
+pub fn router(state: MeState) -> Router {
+    Router::new().route("/me", get(me)).with_state(state)
 }

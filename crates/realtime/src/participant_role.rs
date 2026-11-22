@@ -7,13 +7,12 @@ use std::future::Future;
 use bakasync_domain::caller::Caller;
 use bakasync_domain::room_security::{ParticipantRoleError, set_participant_role};
 use bakasync_domain::state::{Role, RoomState, now_ms};
-use bakasync_store::RoomRegistry;
 
 use crate::delete::check_owner;
-use crate::delete_store::DeleteStore;
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
-use crate::store::SaveRoomState;
+use bakasync_store::seams::SaveRoomState;
+use bakasync_store::store::LiveRooms;
 
 /// Why a role change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,16 +51,17 @@ pub struct RoleAttempt<'a, F> {
 ///
 /// # Errors
 /// [`RoleRefusal`] for the refusal or failure the api maps to a status.
-pub async fn set_role<S, F>(
-    rooms: &S,
+pub async fn set_role<F>(
+    live: &LiveRooms,
     hub: Option<&RoomHub>,
     attempt: RoleAttempt<'_, F>,
 ) -> Result<RoomState, RoleRefusal>
 where
-    S: DeleteStore + RoomRegistry + SaveRoomState,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let saved = match rooms.find_room(attempt.room_id).await {
+    // The live record is canonical; the SQL registry holds the rename row
+    // and the creation-time snapshot.
+    let saved = match live.get_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(RoleRefusal::RoomNotFound),
         Err(_) => return Err(RoleRefusal::Internal),
@@ -90,15 +90,16 @@ where
         user_secret,
     } = &actor
     {
-        let verified = rooms
-            .identity_matches(&saved.room_id, user_id, user_secret)
+        let hash = live
+            .identity_hash(&saved.room_id, user_id)
             .await
             .map_err(|_| RoleRefusal::Internal)?;
+        let verified = crate::identity::stored_identity_matches(hash.as_deref(), user_secret);
         if !verified {
             return Err(RoleRefusal::Unauthorized);
         }
     }
-    let owner = check_owner(rooms, &saved, &actor)
+    let owner = check_owner(live, &saved, &actor)
         .await
         .map_err(|_| RoleRefusal::Internal)?;
     if !owner {
@@ -120,8 +121,7 @@ where
             ParticipantRoleError::CannotChangeOwner => RoleRefusal::CannotChangeOwner,
         },
     )?;
-    rooms
-        .save_room_state(&next)
+    live.save_room_state(&next)
         .await
         .map_err(|_| RoleRefusal::Internal)?;
     if let Some(hub) = hub {

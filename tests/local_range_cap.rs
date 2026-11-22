@@ -23,13 +23,13 @@ use tower::ServiceExt as _;
 
 use bakasync_api::routes::local_range;
 use bakasync_media::local::serve::RangeService;
-use bakasync_media::local::{
-    BLOCK_BYTES, BlockCache as _, LocalMediaMeta, MAX_SINGLE_READ_BYTES, MediaMetaStore as _,
-    MemoryLocalStore,
-    relay::{PendingChunks, ProviderTable},
-    viewer::issue_viewer_capability,
-};
-use bakasync_wire::fanout::Fanout;
+use bakasync_media::local::{BLOCK_BYTES, MAX_SINGLE_READ_BYTES, viewer::issue_viewer_capability};
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
+use bakasync_store::media::model::LocalMediaMeta;
+use bakasync_store::media::seams::{BlockCache as _, MediaMetaStore as _};
+use bakasync_store::store::MediaCache;
+use bakasync_ws::WsState;
 
 const SIZE: usize = 600_000;
 
@@ -39,10 +39,11 @@ fn data() -> Vec<u8> {
 }
 
 #[allow(clippy::cast_possible_truncation)] // fixture consts (600_000, 256 KiB) fit u64/usize.
-async fn ready_state() -> (RangeService<MemoryLocalStore>, String, Vec<u8>) {
-    let store = MemoryLocalStore::with_clock(1_000_000);
+async fn ready_state() -> (RangeService<MediaCache>, Store, String, Vec<u8>) {
+    let store = bakasync_store::test_helpers::live_store().await;
     let data = data();
     store
+        .media
         .meta_put(&LocalMediaMeta {
             id: "m1".to_owned(),
             room_id: "room-1".to_owned(),
@@ -57,27 +58,23 @@ async fn ready_state() -> (RangeService<MemoryLocalStore>, String, Vec<u8>) {
         .unwrap();
     for (i, block) in data.chunks(BLOCK_BYTES as usize).enumerate() {
         store
+            .media
             .block_put("m1", i as u64 * BLOCK_BYTES, block)
             .await
             .unwrap();
     }
-    let providers = ProviderTable::default();
-    providers.mark_ready("room-1", "m1", "owner-1", 7);
-    let vt = issue_viewer_capability(&store, "room-1", "u1")
+    let ws = WsState::new(RoomHub::new(store.clone()));
+    let mut state = local_range::live_range_service(&ws).expect("live range service");
+    state.provider_timeout = Duration::from_secs(5);
+    state.providers.mark_ready("room-1", "m1", "owner-1", 7);
+    let vt = issue_viewer_capability(&store.media, "room-1", "u1")
         .await
         .unwrap();
-    let state = RangeService {
-        store,
-        fanout: Fanout::new(64),
-        pending: PendingChunks::default(),
-        providers,
-        provider_timeout: Duration::from_secs(5),
-    };
-    (state, vt, data)
+    (state, store, vt, data)
 }
 
 async fn get(
-    state: RangeService<MemoryLocalStore>,
+    state: RangeService<MediaCache>,
     vt: &str,
     range: &str,
 ) -> (StatusCode, http::HeaderMap, Vec<u8>) {
@@ -112,7 +109,7 @@ async fn huge_range_is_capped_to_one_block() {
     let max = MAX_SINGLE_READ_BYTES as usize;
     let size = SIZE as u64;
 
-    let (state, vt, data) = ready_state().await;
+    let (state, _store, vt, data) = ready_state().await;
     let (status, headers, body) = get(state, &vt, "bytes=0-599999").await;
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(headers["content-range"], format!("bytes 0-262143/{size}"));
@@ -126,7 +123,7 @@ async fn open_ended_huge_range_is_capped_to_one_block() {
     let max = MAX_SINGLE_READ_BYTES as usize;
     let size = SIZE as u64;
 
-    let (state, vt, data) = ready_state().await;
+    let (state, _store, vt, data) = ready_state().await;
     let (status, headers, body) = get(state, &vt, "bytes=100-").await;
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(headers["content-range"], format!("bytes 100-262243/{size}"));

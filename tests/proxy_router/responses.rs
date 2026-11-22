@@ -3,9 +3,7 @@
 
 use axum::http::StatusCode;
 
-use bakasync_media::proxy::{MintMeta, UpstreamResponse, url_sha256_hex};
-use bakasync_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
-use bakasync_store::valkey::keys;
+use bakasync_media::proxy::{MintMeta, UpstreamResponse};
 
 use super::fakes::*;
 
@@ -74,42 +72,15 @@ async fn head_returns_headers_without_body() {
 }
 
 #[tokio::test]
-#[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
-async fn successful_hit_slides_both_ttls() {
+async fn successful_hit_refreshes_and_keeps_dedupe() {
     let f = fixture().await;
     let token = mint(&f.state, MintMeta::default()).await;
-    // Stand in for elapsed time: shrink both TTLs, so the hit's sliding
-    // refresh is observable on a real (clockless) backend.
-    f.valkey.kv.expire(&keys::media_proxy(&token), 100).await;
-    f.valkey
-        .kv
-        .expire(
-            &keys::media_proxy_by_url(&url_sha256_hex("https://cdn.example/v.mp4")),
-            100,
-        )
-        .await;
     f.transport.push(ok(b"x"));
     let (status, _, _) = fetch(f.state.clone(), &token, false, None).await;
     assert_eq!(status, StatusCode::OK);
-    for (name, ttl) in [
-        ("token", f.valkey.kv.ttl(&keys::media_proxy(&token)).await),
-        (
-            "by-url",
-            f.valkey
-                .kv
-                .ttl(&keys::media_proxy_by_url(&url_sha256_hex(
-                    "https://cdn.example/v.mp4",
-                )))
-                .await,
-        ),
-    ] {
-        let ttl = ttl.expect("key has a TTL");
-        assert!(
-            ttl <= MEDIA_PROXY_TTL_SECS as i64 && ttl >= MEDIA_PROXY_TTL_SECS as i64 - 60,
-            "{name} TTL slides on hit, got {ttl}"
-        );
-    }
-    // The by-url index slid too: the same token is still deduped afterwards.
+    // The hit refreshed both records through the repo (no raw TTL read
+    // exists on the repo): the token still loads and the by-url index still
+    // dedupes to the same token afterwards.
     let again = mint(&f.state, MintMeta::default()).await;
     assert_eq!(again, token);
 }

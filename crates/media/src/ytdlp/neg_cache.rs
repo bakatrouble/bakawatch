@@ -8,7 +8,7 @@
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
-use bakasync_store::valkey::{Store, YTDLP_NEG_TTL_SECS, keys};
+use bakasync_store::media::seams::NegCacheBackend;
 
 /// Failures from [`fetch_with_neg_cache`].
 #[derive(Debug)]
@@ -28,37 +28,6 @@ impl<BE: Display, EE: Display> Display for GuardedExtractError<BE, EE> {
             Self::Extract(err) => write!(f, "yt-dlp extract failed: {err}"),
             Self::Backend(err) => write!(f, "yt-dlp negative cache failed: {err}"),
         }
-    }
-}
-
-/// Storage seam for the negative cache. Implemented for [`Store`];
-/// tests use the in-process test backend.
-pub trait NegCacheBackend: Sync {
-    /// Backend error; any error fails the caller (never silent).
-    type Error: Debug + Send;
-    /// The cached failure reason, or `None` when absent or expired.
-    fn read_failure(
-        &self,
-        hash: &str,
-    ) -> impl Future<Output = Result<Option<String>, Self::Error>> + Send;
-    /// Store `reason` for [`YTDLP_NEG_TTL_SECS`].
-    fn write_failure(
-        &self,
-        hash: &str,
-        reason: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
-impl NegCacheBackend for Store {
-    type Error = bakasync_store::valkey::StoreError;
-
-    async fn read_failure(&self, hash: &str) -> Result<Option<String>, Self::Error> {
-        self.get(&keys::ytdlp_neg(hash)).await
-    }
-
-    async fn write_failure(&self, hash: &str, reason: &str) -> Result<(), Self::Error> {
-        self.set_with_ttl(&keys::ytdlp_neg(hash), reason, YTDLP_NEG_TTL_SECS)
-            .await
     }
 }
 
@@ -95,7 +64,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use bakasync_store::valkey::{YTDLP_NEG_TTL_SECS, keys};
 
     #[test]
     fn negative_ttl_is_sixty_seconds() {

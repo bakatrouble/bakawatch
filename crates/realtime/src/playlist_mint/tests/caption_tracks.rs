@@ -42,19 +42,22 @@ fn wire_srcs(state: &RoomState) -> Vec<String> {
 
 #[tokio::test]
 async fn timedtext_track_is_proxied_same_origin() {
-    let Some((_server, store)) = crate::token_store().await else {
-        return;
-    };
+    let store = bakasync_store::test_helpers::live_store().await;
     let allow = AllowList::empty();
     let tracks = vec![caption_track("en-1", TIMEDTEXT_EN, "en")];
-    let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
+    let out = mint_caption_tracks(&store.tokens, &FakeDns, tracks, &target(&allow)).await;
     assert_eq!(out.len(), 1);
     let token = out[0]
         .src
         .strip_prefix(PROXY_PATH_PREFIX)
         .expect("same-origin proxy src");
     assert!(!out[0].needs_mint, "minted tracks clear needs_mint");
-    let payload = store.token_get(token).await.expect("get").expect("present");
+    let payload = store
+        .tokens
+        .token_get(token)
+        .await
+        .expect("get")
+        .expect("present");
     assert_eq!(payload.url, TIMEDTEXT_EN);
     assert_eq!(payload.room_id.as_deref(), Some("r1"));
     assert_eq!(payload.media_id.as_deref(), Some("i1"));
@@ -62,17 +65,16 @@ async fn timedtext_track_is_proxied_same_origin() {
 
 #[tokio::test]
 async fn non_youtube_track_stays_raw() {
-    let Some((_server, store)) = crate::token_store().await else {
-        return;
-    };
+    let store = bakasync_store::test_helpers::live_store().await;
     let allow = AllowList::empty();
     let tracks = vec![caption_track("en-1", "https://cdn.example/en.vtt", "en")];
-    let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
+    let out = mint_caption_tracks(&store.tokens, &FakeDns, tracks, &target(&allow)).await;
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].src, "https://cdn.example/en.vtt");
     assert!(out[0].needs_mint, "untouched tracks keep needs_mint");
     assert!(
         store
+            .tokens
             .by_url_get(&url_sha256_hex("https://cdn.example/en.vtt"))
             .await
             .expect("get")
@@ -85,24 +87,20 @@ async fn non_youtube_track_stays_raw() {
 async fn unmintable_timedtext_is_dropped_not_leaked() {
     // m.youtube.com matches the timedtext predicate but FakeDns cannot
     // resolve it, so the SSRF gate refuses the mint.
-    let Some((_server, store)) = crate::token_store().await else {
-        return;
-    };
+    let store = bakasync_store::test_helpers::live_store().await;
     let allow = AllowList::empty();
     let tracks = vec![caption_track(
         "en-1",
         "https://m.youtube.com/api/timedtext?v=abc&lang=en&fmt=vtt",
         "en",
     )];
-    let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
+    let out = mint_caption_tracks(&store.tokens, &FakeDns, tracks, &target(&allow)).await;
     assert!(out.is_empty(), "failed mint drops the track");
 }
 
 #[tokio::test]
 async fn finalized_item_carries_proxied_captions_on_the_wire() {
-    let Some((_server, store)) = crate::token_store().await else {
-        return;
-    };
+    let store = bakasync_store::test_helpers::live_store().await;
     let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
     let mut media = relay_media("https://cdn.example/v.mp4");
     media.text_tracks = vec![
@@ -112,7 +110,7 @@ async fn finalized_item_carries_proxied_captions_on_the_wire() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store,
+        &store.tokens,
         &FakeDns,
         Ok(media),
         &ctx(),
@@ -137,16 +135,14 @@ async fn finalized_item_carries_proxied_captions_on_the_wire() {
 
 #[tokio::test]
 async fn direct_item_still_proxies_timedtext() {
-    let Some((_server, store)) = crate::token_store().await else {
-        return;
-    };
+    let store = bakasync_store::test_helpers::live_store().await;
     let mut state = seeded_state("https://cdn.example/v.mp4", "", "resolving");
     let mut media = direct_media("https://cdn.example/v.mp4");
     media.text_tracks = vec![caption_track("en-1", TIMEDTEXT_EN, "en")];
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store,
+        &store.tokens,
         &FakeDns,
         Ok(media),
         &ctx(),
@@ -179,9 +175,7 @@ fn audio_track(
 
 #[tokio::test]
 async fn finalized_item_carries_audio_tracks_on_the_wire() {
-    let Some((_server, store)) = crate::token_store().await else {
-        return;
-    };
+    let store = bakasync_store::test_helpers::live_store().await;
     let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
     let mut media = relay_media("https://cdn.example/master.m3u8");
     media.audio_tracks = vec![
@@ -191,7 +185,7 @@ async fn finalized_item_carries_audio_tracks_on_the_wire() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store,
+        &store.tokens,
         &FakeDns,
         Ok(media),
         &ctx(),

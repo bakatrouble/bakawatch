@@ -18,7 +18,7 @@ use bakasync_domain::safety::{AllowList, SystemDns};
 use bakasync_domain::state::{PlaylistItem, RoomState, now_ms};
 use bakasync_domain::thumbnail::{thumbnail_key, thumbnail_url};
 use bakasync_media::thumbnail::{ThumbnailCache, generate_thumbnail};
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 
 /// Extra key carrying the served thumbnail on a playlist item. The snapshot
 /// serializes `extra` flattened, so this surfaces as `thumbnailUrl` with no
@@ -155,7 +155,7 @@ pub async fn run_thumbnail_job(
     let expected_source = job.source_url.clone();
     let key = job.key.clone();
     let item_id = job.item_id.clone();
-    match room_state_update(store, &job.room_id, |state: &mut RoomState| {
+    match room_state_update(&store.live, &job.room_id, |state: &mut RoomState| {
         let fresh = state
             .playlist
             .iter()

@@ -31,7 +31,6 @@ use bakasync_domain::safety::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 use bakasync_media::ytdlp::{YtDlp, YtDlpError};
-use bakasync_store::valkey::Store;
 use bakasync_store::valkey::keys;
 use bakasync_wire::import_views::{PreviewEntryView, PreviewResultMessage};
 
@@ -303,7 +302,7 @@ pub trait PreviewStore {
 /// describes the write so room deletion never needs a keyspace SCAN.
 
 #[async_trait]
-impl PreviewStore for Store {
+impl PreviewStore for bakasync_store::store::LiveRooms {
     async fn put_preview(
         &self,
         key: String,
@@ -319,7 +318,7 @@ impl PreviewStore for Store {
     }
 
     async fn get_preview(&self, key: &str) -> Result<Option<String>, String> {
-        self.get(key).await.map_err(|err| err.to_string())
+        self.preview_get(key).await.map_err(|err| err.to_string())
     }
 }
 

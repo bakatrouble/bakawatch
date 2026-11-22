@@ -33,11 +33,7 @@ use bakasync_auth::oidc_complete::{
 use bakasync_auth::oidc_flow::OidcConfig;
 use bakasync_auth::oidc_provider::OidcFailure;
 use bakasync_config::ServeConfig;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::identities::OidcLinkStore;
-use bakasync_domain::identities::OidcStore;
-use bakasync_store::IdentityRepo;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 
 /// Build the OIDC config from the already-parsed serve config.
 ///
@@ -70,19 +66,20 @@ fn failure_status(failure: &OidcFailure) -> StatusCode {
     }
 }
 
-/// Shared handler state: the account/identity backend plus OIDC config.
+/// Shared handler state: the connected store plus OIDC config.
 #[derive(Debug, Clone)]
-pub struct OidcState<S = Store> {
-    /// Account rows and identity links (Valkey in prod, fake in tests).
-    pub accounts: S,
+pub struct OidcState {
+    /// The store: accounts and identity links.
+    pub store: Store,
     /// Copied from [`ServeConfig`](bakasync_config::ServeConfig) at startup.
     pub config: OidcConfig,
 }
 
-impl<S> OidcState<S> {
-    /// Build handler state from a backend and config.
-    pub fn new(accounts: S, config: OidcConfig) -> Self {
-        Self { accounts, config }
+impl OidcState {
+    /// Build handler state from the store and config.
+    #[must_use]
+    pub fn new(store: Store, config: OidcConfig) -> Self {
+        Self { store, config }
     }
 }
 
@@ -159,10 +156,7 @@ pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response
 /// @return 404: $ProblemBody application/problem+json "OIDC login is not configured"
 /// @return 500: $ProblemBody application/problem+json "Session unwritable"
 /// @return 502: $ProblemBody application/problem+json "Identity provider unreachable"
-pub async fn login<S>(State(state): State<OidcState<S>>, session: Session) -> Response
-where
-    S: OidcStore + Clone + Send + Sync + 'static,
-{
+pub async fn login(State(state): State<OidcState>, session: Session) -> Response {
     if !state.config.enabled {
         return oidc_missing().into_response();
     }
@@ -244,14 +238,11 @@ fn callback_error_response(error: CallbackError) -> OidcResponse {
 /// @return 500: $ProblemBody application/problem+json "Backend or session failure"
 /// @return 502: $ProblemBody application/problem+json "Code exchange failed"
 #[allow(clippy::too_many_lines)] // OAuth callback stages share the pending login and link state.
-pub async fn callback<S>(
-    State(state): State<OidcState<S>>,
+pub async fn callback(
+    State(state): State<OidcState>,
     session: Session,
     Query(query): Query<CallbackQuery>,
-) -> OidcResponse
-where
-    S: OidcStore + OidcLinkStore + AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
-{
+) -> OidcResponse {
     if !state.config.enabled {
         return oidc_missing();
     }
@@ -260,7 +251,7 @@ where
         code: query.code,
         state: query.state,
     };
-    match complete_callback(&state.config, &state.accounts, &session, input).await {
+    match complete_callback(&state.config, &state.store, &session, input).await {
         Ok(CallbackSuccess::SignedIn(user) | CallbackSuccess::Linked(user)) => (
             StatusCode::OK,
             Json(AuthUser {
@@ -278,16 +269,13 @@ where
 /// users) link/unlink. The caller wraps the merged app in the
 /// [`session_layer`](crate::session::layer::session_layer) middleware; the
 /// routes answer 404 themselves when OIDC is disabled.
-pub fn router<S>(state: OidcState<S>) -> Router
-where
-    S: OidcStore + OidcLinkStore + AccountRepo + IdentityRepo + Clone + Send + Sync + 'static,
-{
+pub fn router(state: OidcState) -> Router {
     Router::new()
-        .route("/auth/oidc/login", get(login::<S>))
-        .route("/auth/oidc/callback", get(callback::<S>))
+        .route("/auth/oidc/login", get(login))
+        .route("/auth/oidc/callback", get(callback))
         .route(
             "/auth/oidc/link",
-            get(oidc_link::link::<S>).delete(oidc_link::unlink::<S>),
+            get(oidc_link::link).delete(oidc_link::unlink),
         )
         .with_state(state)
 }

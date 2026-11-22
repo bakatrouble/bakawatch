@@ -16,12 +16,9 @@ use tower_sessions::Session;
 use super::{PlaylistState, decode_body, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
 use crate::schema::playlist::{MoveRequest, PlaylistAuthBody, RenameRequest};
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_realtime::playlist_cmd::{PlaylistCmdError, remove, rename, reorder, retry_reset};
-use bakasync_realtime::playlist_rest::{
-    FollowUp, PlaylistStore, RestIdentity, RestMutation, mutate,
-};
+use bakasync_realtime::playlist_rest::{FollowUp, RestIdentity, RestMutation, mutate};
 use bakasync_ws::WsState;
 
 /// Rename a playlist item by id (blank names rejected).
@@ -37,16 +34,12 @@ use bakasync_ws::WsState;
 /// @return 403: $ProblemBody application/problem+json "unauthorized"
 /// @return 404: $ProblemBody application/problem+json "Unknown room or item"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn rename_handler<S, A>(
-    State(state): State<PlaylistState<S, A>>,
+pub async fn rename_handler(
+    State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
     body: Option<Json<Value>>,
-) -> Response
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let req: RenameRequest = match decode_body(body) {
         Ok(req) => req,
         Err(error) => return error_response(error),
@@ -55,14 +48,14 @@ where
     let mutation = RestMutation {
         hub: state.ws.as_ref().map(WsState::hub),
         serve: &engine,
-        session_actor: session_actor(&state.accounts, &session),
+        session_actor: session_actor(&state.store.accounts, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.rooms,
+        &state.store.live,
         mutation,
         &room_id,
         identity,
@@ -89,16 +82,12 @@ where
 /// @return 403: $ProblemBody application/problem+json "unauthorized"
 /// @return 404: $ProblemBody application/problem+json "Unknown room or item"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn remove_handler<S, A>(
-    State(state): State<PlaylistState<S, A>>,
+pub async fn remove_handler(
+    State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
     body: Option<Json<Value>>,
-) -> Response
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let req: PlaylistAuthBody = match decode_body(body) {
         Ok(req) => req,
         Err(error) => return error_response(error),
@@ -107,14 +96,14 @@ where
     let mutation = RestMutation {
         hub: state.ws.as_ref().map(WsState::hub),
         serve: &engine,
-        session_actor: session_actor(&state.accounts, &session),
+        session_actor: session_actor(&state.store.accounts, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.rooms,
+        &state.store.live,
         mutation,
         &room_id,
         identity,
@@ -141,16 +130,12 @@ where
 /// @return 403: $ProblemBody application/problem+json "unauthorized"
 /// @return 404: $ProblemBody application/problem+json "Unknown room or item"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn retry_handler<S, A>(
-    State(state): State<PlaylistState<S, A>>,
+pub async fn retry_handler(
+    State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
     body: Option<Json<Value>>,
-) -> Response
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let req: PlaylistAuthBody = match decode_body(body) {
         Ok(req) => req,
         Err(error) => return error_response(error),
@@ -159,14 +144,14 @@ where
     let mutation = RestMutation {
         hub: state.ws.as_ref().map(WsState::hub),
         serve: &engine,
-        session_actor: session_actor(&state.accounts, &session),
+        session_actor: session_actor(&state.store.accounts, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.rooms,
+        &state.store.live,
         mutation,
         &room_id,
         identity,
@@ -207,16 +192,12 @@ where
 /// @return 403: $ProblemBody application/problem+json "unauthorized"
 /// @return 404: $ProblemBody application/problem+json "Unknown room or item"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn move_handler<S, A>(
-    State(state): State<PlaylistState<S, A>>,
+pub async fn move_handler(
+    State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
     body: Option<Json<Value>>,
-) -> Response
-where
-    S: PlaylistStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let req: MoveRequest = match decode_body(body) {
         Ok(req) => req,
         Err(error) => return error_response(error),
@@ -225,14 +206,14 @@ where
     let mutation = RestMutation {
         hub: state.ws.as_ref().map(WsState::hub),
         serve: &engine,
-        session_actor: session_actor(&state.accounts, &session),
+        session_actor: session_actor(&state.store.accounts, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.rooms,
+        &state.store.live,
         mutation,
         &room_id,
         identity,

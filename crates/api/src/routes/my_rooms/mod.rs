@@ -18,23 +18,21 @@ use tower_sessions::Session;
 use super::admin::{err, internal_error};
 use crate::schema::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
 use bakasync_auth::caller;
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_realtime::owned_rooms::{RoomCard, owned_room_cards};
-use bakasync_store::valkey::Store;
-use bakasync_store::{LiveRoomState, RoomRegistry};
+use bakasync_store::Store;
 
-/// Shared handler state: the room backend (reads room states) plus the
-/// account backend (maps the session to an account id).
+/// Handler state: the connected store.
 #[derive(Debug, Clone)]
-pub struct MyRoomsState<S = Store> {
-    /// Room states and account rows (Valkey in prod, fake in tests).
-    pub backend: S,
+pub struct MyRoomsState {
+    /// The store: rooms (registry and live records) and accounts.
+    pub store: Store,
 }
 
-impl<S> MyRoomsState<S> {
-    /// Build handler state from a backend.
-    pub fn new(backend: S) -> Self {
-        Self { backend }
+impl MyRoomsState {
+    /// Build handler state over the connected store.
+    #[must_use]
+    pub fn new(store: Store) -> Self {
+        Self { store }
     }
 }
 
@@ -48,11 +46,8 @@ impl<S> MyRoomsState<S> {
 /// @return 200: $MyRoomsResponse "Rooms owned by the logged-in account"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn list_my_rooms<S>(State(state): State<MyRoomsState<S>>, session: Session) -> Response
-where
-    S: AccountRepo + RoomRegistry + LiveRoomState + Clone + Send + Sync + 'static,
-{
-    let account = match caller::session_account(&state.backend, &session).await {
+pub async fn list_my_rooms(State(state): State<MyRoomsState>, session: Session) -> Response {
+    let account = match caller::session_account(&state.store.accounts, &session).await {
         Ok(Some(row)) => row,
         Ok(None) => {
             return err(
@@ -63,7 +58,7 @@ where
         }
         Err(_) => return internal_error(),
     };
-    let Some(cards) = owned_room_cards(&state.backend, &account.uid, MY_ROOMS_MAX).await else {
+    let Some(cards) = owned_room_cards(&state.store.rooms, &account.uid, MY_ROOMS_MAX).await else {
         return internal_error();
     };
     let rows: Vec<MyRoomRow> = cards.into_iter().map(row_of).collect();
@@ -88,11 +83,8 @@ fn row_of(card: RoomCard) -> MyRoomRow {
 }
 
 /// Route for `GET /api/me/rooms`, mounted under the session layer.
-pub fn router<S>(state: MyRoomsState<S>) -> Router
-where
-    S: AccountRepo + RoomRegistry + LiveRoomState + Clone + Send + Sync + 'static,
-{
+pub fn router(state: MyRoomsState) -> Router {
     Router::new()
-        .route("/me/rooms", get(list_my_rooms::<S>))
+        .route("/me/rooms", get(list_my_rooms))
         .with_state(state)
 }

@@ -18,7 +18,7 @@ use bakasync_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, S
 use bakasync_media::url_safety::AllowList;
 use bakasync_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use bakasync_realtime::playlist_stale_refresh::StaleRefresh;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 use bakasync_wire::fanout::Fanout;
 
 /// Map a media proxy failure to its HTTP error: bare status for `HEAD`,
@@ -39,7 +39,7 @@ pub fn proxy_error_response(err: ProxyError) -> Response {
 /// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud). The
 /// stale-refresh hook re-resolves expired items through the T19 resolver and
 /// fans out `room:snapshot` on `fanout`.
-pub fn router(store: Store, config: &ServeConfig, fanout: &Fanout) -> Result<Router, String> {
+pub fn router(store: &Store, config: &ServeConfig, fanout: &Fanout) -> Result<Router, String> {
     router_with_metrics(
         store,
         config,
@@ -51,7 +51,7 @@ pub fn router(store: Store, config: &ServeConfig, fanout: &Fanout) -> Result<Rou
 /// Build the proxy route counting 429s into `metrics` (the handle
 /// `/api/health` snapshots). Same failure behavior as [`router`].
 pub fn router_with_metrics(
-    store: Store,
+    store: &Store,
     config: &ServeConfig,
     fanout: &Fanout,
     metrics: bakasync_ratelimit::metrics::RateLimitMetrics,
@@ -60,17 +60,17 @@ pub fn router_with_metrics(
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
     Ok(bakasync_media::proxy::router_with(
         ProxyState {
-            tokens: store.clone(),
+            tokens: store.tokens.clone(),
             dns: SystemDns,
             upstream: ReqwestUpstream::new()
                 .map_err(|e| format!("media egress client failed: {e}"))?,
-            rooms: store.clone(),
+            rooms: store.live.clone(),
             stale_hook: StaleRefresh::live(
-                &store,
+                store,
                 fanout,
                 &crate::ws_config::ws_config_from_serve(config),
             ),
-            hls: ProxyHls::new(store, SystemDns, allow.clone()),
+            hls: ProxyHls::new(store.tokens.clone(), SystemDns, allow.clone()),
             allow,
         },
         |router| {

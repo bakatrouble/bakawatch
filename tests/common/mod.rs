@@ -23,7 +23,7 @@ use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::OidcConfig;
 pub use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
-pub use bakasync_store::sql::SqlStore;
+pub use bakasync_store::Store;
 
 pub const PASSWORD: &str = "correct-horse-123";
 
@@ -44,7 +44,7 @@ fn auth_config() -> AuthConfig {
     }
 }
 
-pub fn test_app(store: SqlStore, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
+pub fn test_app(store: Store, sessions: &MemoryStore, config: OidcConfig) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)

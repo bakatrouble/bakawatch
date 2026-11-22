@@ -34,10 +34,8 @@ pub(crate) async fn handle_room_delete(
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     let confirm = msg.confirm.as_deref().unwrap_or_default();
-    let Some(store) = state.store() else {
-        return send_values(out_tx, &[error_event("internal", None)]).await;
-    };
-    let saved = match store.get_room_state(&room).await {
+    let store = state.store();
+    let saved = match store.live.get_state(&room).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return send_values(out_tx, &[error_event("room_not_found", None)]).await,
         Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
@@ -48,11 +46,7 @@ pub(crate) async fn handle_room_delete(
     let Some(actor) = sock.caller.clone() else {
         return send_values(out_tx, &[error_event("internal", None)]).await;
     };
-    let outcome = match state.meta() {
-        Some(meta) => delete_room(store, meta, &room, &actor).await,
-        // No metadata (tests): the Valkey store backs both seams.
-        None => delete_room(store, store, &room, &actor).await,
-    };
+    let outcome = delete_room(&store.live, &store.rooms, &store.audit, &room, &actor).await;
     match outcome {
         Ok(_) => {
             state
@@ -138,13 +132,7 @@ pub(crate) async fn handle_join(
     let payload = serde_json::to_value(&msg).unwrap_or(Value::Null);
     let events = state
         .backend()
-        .handle_join(
-            &payload,
-            account.clone(),
-            state.serve_config(),
-            now_ms(),
-            state.meta(),
-        )
+        .handle_join(&payload, account.clone(), state.serve_config(), now_ms())
         .await;
     let mut reply = split_join_events(&events);
     // L01: mint the viewer capability for the joining identity and attach

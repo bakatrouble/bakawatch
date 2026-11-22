@@ -16,17 +16,18 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
-use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
+use tower_sessions::{SessionManagerLayer, cookie::SameSite};
 
 use bakasync_api::routes::account_routes::{PasswordState, router};
 use bakasync_api::routes::auth::AuthConfig;
 use bakasync_api::routes::me::{MeConfig, MeState};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::accounts::{presence_name, validate_account_display_name};
+use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::{AccountStore as _, RegisterOutcome, register_account};
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_domain::accounts::{AccountStore, RegisterOutcome, register_account};
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 
 fn config() -> AuthConfig {
     AuthConfig {
@@ -35,26 +36,27 @@ fn config() -> AuthConfig {
     }
 }
 
-fn test_app(backend: SqlStore, sessions: &MemoryStore) -> axum::Router {
-    let layer = SessionManagerLayer::new(sessions.clone())
+fn session_layer_for(store: &Store) -> SessionManagerLayer<ValkeySessionStore> {
+    SessionManagerLayer::new(ValkeySessionStore::new(store.sessions.clone()))
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
-        .with_secure(false);
+        .with_secure(false)
+}
+
+fn test_app(backend: Store) -> axum::Router {
+    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let layer = session_layer_for(&backend);
     axum::Router::new()
         .nest(
             "/api",
-            router(PasswordState::new(backend, sessions.clone(), config())),
+            router(PasswordState::new(backend, sessions, config())),
         )
         .layer(layer)
 }
 
-fn me_app(backend: SqlStore, sessions: &MemoryStore) -> axum::Router {
-    let layer = SessionManagerLayer::new(sessions.clone())
-        .with_name(SESSION_COOKIE_NAME)
-        .with_http_only(true)
-        .with_same_site(SameSite::Lax)
-        .with_secure(false);
+fn me_app(backend: Store) -> axum::Router {
+    let layer = session_layer_for(&backend);
     axum::Router::new()
         .nest(
             "/api",
@@ -108,15 +110,15 @@ async fn get_me(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) 
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 
-async fn logged_in(backend: &SqlStore, sessions: &MemoryStore, username: &str) -> (String, String) {
-    let uid = match register_account(backend, username, "argon2id-hash")
+async fn logged_in(backend: &Store, username: &str) -> (String, String) {
+    let uid = match register_account(&backend.accounts, username, "argon2id-hash")
         .await
         .unwrap()
     {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    let session = test_session(sessions.clone());
+    let session = test_session(ValkeySessionStore::new(backend.sessions.clone()));
     login_session(&session, &uid).await.unwrap();
     session.save().await.unwrap();
     (
@@ -127,11 +129,9 @@ async fn logged_in(backend: &SqlStore, sessions: &MemoryStore, username: &str) -
 
 #[tokio::test]
 async fn unauthenticated_is_refused() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let sessions = MemoryStore::default();
+    let backend = live_store().await;
     let (status, body) = post(
-        test_app(backend, &sessions),
+        test_app(backend),
         json!({ "displayName": "New Name" }),
         None,
     )
@@ -142,22 +142,23 @@ async fn unauthenticated_is_refused() {
 
 #[tokio::test]
 async fn set_trims_and_survives_me() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let sessions = MemoryStore::default();
-    let (cookie, uid) = logged_in(&backend, &sessions, "Alice").await;
+    let backend = live_store().await;
+    let (cookie, uid) = logged_in(&backend, "Alice").await;
     let (status, body) = post(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         json!({ "displayName": "  Cozy Host  " }),
         Some(&cookie),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["displayName"], json!("Cozy Host"));
-    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    let row = AccountStore::load_account(&backend.accounts, &uid)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.display_name.as_deref(), Some("Cozy Host"));
 
-    let (status, me) = get_me(me_app(backend, &sessions), Some(&cookie)).await;
+    let (status, me) = get_me(me_app(backend), Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(me["user"]["displayName"], json!("Cozy Host"));
     assert_eq!(me["user"]["username"], json!("Alice"));
@@ -165,12 +166,10 @@ async fn set_trims_and_survives_me() {
 
 #[tokio::test]
 async fn blank_clears_back_to_null() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let sessions = MemoryStore::default();
-    let (cookie, uid) = logged_in(&backend, &sessions, "Bob").await;
+    let backend = live_store().await;
+    let (cookie, uid) = logged_in(&backend, "Bob").await;
     let (status, _) = post(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         json!({ "displayName": "Shown" }),
         Some(&cookie),
     )
@@ -180,45 +179,47 @@ async fn blank_clears_back_to_null() {
         json!({ "displayName": "   " }),
         json!({ "displayName": null }),
     ] {
-        let (status, body) = post(test_app(backend.clone(), &sessions), clear, Some(&cookie)).await;
+        let (status, body) = post(test_app(backend.clone()), clear, Some(&cookie)).await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert!(body["displayName"].is_null(), "{body}");
     }
-    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    let row = AccountStore::load_account(&backend.accounts, &uid)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.display_name, None);
-    let (_, me) = get_me(me_app(backend, &sessions), Some(&cookie)).await;
+    let (_, me) = get_me(me_app(backend), Some(&cookie)).await;
     assert!(me["user"]["displayName"].is_null(), "{me}");
     assert_eq!(me["user"]["username"], json!("Bob"));
 }
 
 #[tokio::test]
 async fn too_long_is_rejected_and_stores_nothing() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let sessions = MemoryStore::default();
-    let (cookie, uid) = logged_in(&backend, &sessions, "Cara").await;
+    let backend = live_store().await;
+    let (cookie, uid) = logged_in(&backend, "Cara").await;
     let long = "n".repeat(65);
     let (status, body) = post(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         json!({ "displayName": long }),
         Some(&cookie),
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_display_name"));
-    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    let row = AccountStore::load_account(&backend.accounts, &uid)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.display_name, None);
 }
 
 #[tokio::test]
 async fn control_characters_are_rejected() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let sessions = MemoryStore::default();
-    let (cookie, uid) = logged_in(&backend, &sessions, "Dave").await;
+    let backend = live_store().await;
+    let (cookie, uid) = logged_in(&backend, "Dave").await;
     for bad in ["bad\x07name", "bad\nname", "tab\there"] {
         let (status, body) = post(
-            test_app(backend.clone(), &sessions),
+            test_app(backend.clone()),
             json!({ "displayName": bad }),
             Some(&cookie),
         )
@@ -226,12 +227,15 @@ async fn control_characters_are_rejected() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad:?}");
         assert_eq!(body["error"], json!("invalid_display_name"), "{bad:?}");
     }
-    let row = backend.load_account(&uid).await.unwrap().unwrap();
+    let row = AccountStore::load_account(&backend.accounts, &uid)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.display_name, None);
     // Exactly 64 characters fit.
     let ok = "n".repeat(64);
     let (status, body) = post(
-        test_app(backend.clone(), &sessions),
+        test_app(backend.clone()),
         json!({ "displayName": ok }),
         Some(&cookie),
     )
@@ -263,11 +267,9 @@ async fn presence_falls_back_to_username() {
 
 #[tokio::test]
 async fn me_falls_back_to_username_when_unset() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let sessions = MemoryStore::default();
-    let (cookie, _) = logged_in(&backend, &sessions, "Erin").await;
-    let (status, me) = get_me(me_app(backend, &sessions), Some(&cookie)).await;
+    let backend = live_store().await;
+    let (cookie, _) = logged_in(&backend, "Erin").await;
+    let (status, me) = get_me(me_app(backend), Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK);
     assert!(me["user"]["displayName"].is_null(), "{me}");
     assert_eq!(me["user"]["username"], json!("Erin"));

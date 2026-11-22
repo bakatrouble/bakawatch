@@ -28,10 +28,10 @@ use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
 use bakasync_auth::sessions::test_session;
 
 use axum::http::header;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 
-fn disabled_state(store: SqlStore) -> OidcState<SqlStore> {
+fn disabled_state(store: Store) -> OidcState {
     OidcState::new(
         store,
         OidcConfig {
@@ -44,7 +44,7 @@ fn disabled_state(store: SqlStore) -> OidcState<SqlStore> {
     )
 }
 
-fn enabled_state(store: SqlStore) -> OidcState<SqlStore> {
+fn enabled_state(store: Store) -> OidcState {
     OidcState::new(
         store,
         OidcConfig {
@@ -80,8 +80,7 @@ async fn json_of(response: Response) -> (StatusCode, HeaderMap, serde_json::Valu
 
 #[tokio::test]
 async fn disabled_login_and_callback_are_404() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let session = test_session(MemoryStore::default());
     let (status, headers) =
         status_of(login(State(disabled_state(store.clone())), session).await).await;
@@ -104,8 +103,7 @@ async fn disabled_login_and_callback_are_404() {
 
 #[tokio::test]
 async fn unreachable_idp_is_502() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     // Discovery against an unroutable IdP fails fast; nothing is
     // stored and no redirect is issued.
     let session = test_session(MemoryStore::default());
@@ -117,8 +115,7 @@ async fn unreachable_idp_is_502() {
 
 #[tokio::test]
 async fn callback_rejects_provider_error_and_bad_request() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     // IdP-side refusal.
     let session = test_session(MemoryStore::default());
     let query = Query(CallbackQuery {
@@ -181,8 +178,7 @@ async fn callback_rejects_provider_error_and_bad_request() {
 
 #[tokio::test]
 async fn disabled_config_serves_404_through_router() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let sessions = MemoryStore::default();
     let layer = SessionManagerLayer::new(sessions)
         .with_name(SESSION_COOKIE_NAME)

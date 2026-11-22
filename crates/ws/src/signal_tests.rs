@@ -5,7 +5,6 @@ use crate::schema::c2s_signal::LocalMediaSignalMessage;
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::gate;
-use bakasync_realtime::hub::backend::RoomBackend;
 
 fn offer_envelope() -> Value {
     json!({
@@ -139,9 +138,15 @@ fn blank_ids_are_invalid_payload() {
     }
 }
 
+async fn test_state() -> WsState {
+    WsState::new(bakasync_realtime::hub::RoomHub::new(
+        bakasync_store::test_helpers::live_store().await,
+    ))
+}
+
 #[tokio::test]
 async fn membership_reads_participants_and_stores_nothing() {
-    let state = WsState::new();
+    let state = test_state().await;
     let mut room = create_room_state("room-1", "provider-1", OwnerKind::User, 100);
     add_participant(
         &mut room,
@@ -156,20 +161,23 @@ async fn membership_reads_participants_and_stores_nothing() {
         100,
     );
     let before = room.structural_revision;
-    if let RoomBackend::Fake(fake) = state.backend() {
-        fake.lock().await.rooms.insert("room-1".to_owned(), room);
-    } else {
-        panic!("tests run on the fake backend");
-    }
+    state
+        .hub()
+        .store()
+        .live
+        .put_state(&room)
+        .await
+        .expect("seed room");
     assert!(target_in_room(&state, "room-1", "provider-1").await);
     assert!(!target_in_room(&state, "room-1", "ghost").await);
     assert!(!target_in_room(&state, "no-room", "provider-1").await);
-    if let RoomBackend::Fake(fake) = state.backend() {
-        let guard = fake.lock().await;
-        let live = guard.rooms.get("room-1").expect("room kept");
-        assert_eq!(live.structural_revision, before, "check writes nothing");
-        assert_eq!(guard.rooms.len(), 1, "no room created");
-    } else {
-        panic!("tests run on the fake backend");
-    }
+    let live = state
+        .hub()
+        .store()
+        .live
+        .get_state("room-1")
+        .await
+        .expect("read")
+        .expect("room kept");
+    assert_eq!(live.structural_revision, before, "check writes nothing");
 }

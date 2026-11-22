@@ -13,9 +13,9 @@
 //! `RESOLUTION` width is a 16:9 estimate from height; `CODECS` only when
 //! `mimeType` carries `codecs="..."` (RFC 6381).
 
+use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};
 use bakasync_wire::abr::{AbrVariant, MAX_BANDWIDTH_BPS, MAX_VARIANT_BYTES};
 use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, VariantStream};
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// C2S publish message / S2C stored reply.
@@ -35,16 +35,6 @@ pub const SEGMENT_SECS: f64 = 6.0;
 pub const HLS_MAX_AGE_SECS: u64 = 5;
 /// Content type of both HLS routes.
 pub const HLS_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl";
-
-/// ABR record stored on the parent meta (`abr` field): `status` is always
-/// `"ready"`; `duration_sec` drives the 6 s segmentation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AbrInfo {
-    pub status: String,
-    pub duration_sec: f64,
-    pub variants: Vec<AbrVariant>,
-}
 
 /// Validated `local-media:abr:publish` payload.
 #[derive(Clone, Debug, PartialEq)]
@@ -143,7 +133,7 @@ fn parse_variant(item: &AbrVariant) -> Result<AbrVariant, AbrPublishError> {
 }
 
 /// Store a validated publish on the parent meta (`abr`, status ready).
-pub fn apply_abr_to_meta(meta: &mut super::LocalMediaMeta, publish: &AbrPublish) {
+pub fn apply_abr_to_meta(meta: &mut LocalMediaMeta, publish: &AbrPublish) {
     meta.abr = Some(AbrInfo {
         status: "ready".to_owned(),
         duration_sec: publish.duration_sec,

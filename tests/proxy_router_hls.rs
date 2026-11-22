@@ -22,13 +22,13 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
 use bakasync_media::proxy::{
-    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyHls, ProxyPayload, ProxyState, RoomCheckError,
-    RoomExists, StaleRefreshHook, UpstreamRequest, UpstreamResponse, UpstreamTransport,
-    mint_or_reuse, mint_synthetic_playlist,
+    HlsRewrite, HlsRewriteOutcome, MintMeta, ProxyHls, ProxyPayload, ProxyState, StaleRefreshHook,
+    UpstreamRequest, UpstreamResponse, UpstreamTransport, mint_or_reuse, mint_synthetic_playlist,
 };
 use bakasync_media::url_safety::AllowList;
 use bakasync_media::url_safety::dns::{DnsLookup, DnsLookupError};
-use bakasync_store::test_helpers::live_valkey;
+use bakasync_store::media::seams::RoomExists;
+use bakasync_store::store::{LiveRooms, Tokens};
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -77,16 +77,6 @@ impl UpstreamTransport for FakeTransport {
     }
 }
 
-#[derive(Clone)]
-struct FakeRooms;
-
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
-impl RoomExists for FakeRooms {
-    async fn room_exists(&self, _room_id: &str) -> Result<bool, RoomCheckError> {
-        Ok(true)
-    }
-}
-
 #[derive(Clone, Default)]
 struct NoopHook;
 
@@ -119,8 +109,7 @@ impl HlsRewrite for FakeHls {
     }
 }
 
-type TestState =
-    ProxyState<bakasync_store::valkey::Store, FakeDns, FakeTransport, FakeRooms, NoopHook, FakeHls>;
+type TestState = ProxyState<Tokens, FakeDns, FakeTransport, LiveRooms, NoopHook, FakeHls>;
 
 struct Fixture {
     state: TestState,
@@ -128,14 +117,27 @@ struct Fixture {
 }
 
 async fn fixture(hls: FakeHls) -> Fixture {
-    let valkey = live_valkey().await;
-    let store = valkey.store.clone();
+    use bakasync_domain::state::{OwnerKind, create_room_state};
+
+    let store = bakasync_store::test_helpers::live_store().await;
+    // Synthetic tokens carry `room_id: "room-1"`: seed it so the live room
+    // check passes and the 200 paths stay covered.
+    store
+        .live
+        .put_state(&create_room_state(
+            "room-1",
+            "owner-1",
+            OwnerKind::User,
+            1_700_000_000_000,
+        ))
+        .await
+        .unwrap();
     let transport = FakeTransport::default();
     let state = ProxyState {
-        tokens: store,
+        tokens: store.tokens.clone(),
         dns: FakeDns,
         upstream: transport.clone(),
-        rooms: FakeRooms,
+        rooms: store.live.clone(),
         stale_hook: NoopHook,
         hls,
         allow: AllowList::empty(),
@@ -314,27 +316,26 @@ async fn route_serves_rewritten_playlist_as_mpegurl() {
         https://cdn.example/hls/high.m3u8\n\
         #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"en\",DEFAULT=YES,URI=\"audio.m3u8\"\n\
         #EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",URI=\"sess.json\"\n";
-    let valkey = live_valkey().await;
-    let store = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
     let transport = FakeTransport::default();
     let state: ProxyState<
-        bakasync_store::valkey::Store,
+        Tokens,
         FakeDns,
         FakeTransport,
-        FakeRooms,
+        LiveRooms,
         NoopHook,
-        ProxyHls<bakasync_store::valkey::Store, FakeDns>,
+        ProxyHls<Tokens, FakeDns>,
     > = ProxyState {
-        tokens: store.clone(),
+        tokens: store.tokens.clone(),
         dns: FakeDns,
         upstream: transport.clone(),
-        rooms: FakeRooms,
+        rooms: store.live.clone(),
         stale_hook: NoopHook,
-        hls: ProxyHls::new(store.clone(), FakeDns, AllowList::empty()),
+        hls: ProxyHls::new(store.tokens.clone(), FakeDns, AllowList::empty()),
         allow: AllowList::empty(),
     };
     let token = mint_or_reuse(
-        &store,
+        &store.tokens,
         &FakeDns,
         &AllowList::empty(),
         "https://cdn.example/hls/master.m3u8",

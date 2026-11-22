@@ -44,6 +44,7 @@ pub mod contract;
 mod contract_checks;
 mod contract_rename;
 pub mod leases;
+pub mod media;
 pub mod password;
 pub mod repos;
 pub mod room_state;

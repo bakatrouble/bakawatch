@@ -18,8 +18,8 @@ use thiserror::Error;
 
 use bakasync_domain::ownership::OwnerKindResolver;
 use bakasync_domain::state::{OwnerKind, RoomState};
+use bakasync_store::Store;
 use bakasync_store::room_state::{CasOutcome, RoomStoreError};
-use bakasync_store::valkey::{Store, StoreError};
 
 #[cfg(test)]
 use bakasync_store::valkey::keys;
@@ -68,27 +68,6 @@ pub fn decode_state_message(payload: &str) -> Option<(u64, Option<RoomState>)> {
     }
     let envelope: StatePublishEnvelope = serde_json::from_value(value).ok()?;
     Some((envelope.revision, envelope.state))
-}
-
-/// Store seam for `PATCH /api/rooms/{id}/settings`: persist one mutated
-/// room record. Implemented for [`Store`]; tests use the in-process test
-/// backend.
-pub trait SaveRoomState: Sync {
-    /// Backend error; any error fails the request (never silent).
-    type Error: std::fmt::Debug + Send;
-    /// Persist the whole room state JSON with one `SET` (atomic, no TTL).
-    fn save_room_state(
-        &self,
-        state: &RoomState,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
-impl SaveRoomState for Store {
-    type Error = RoomStoreError;
-
-    async fn save_room_state(&self, state: &RoomState) -> Result<(), Self::Error> {
-        self.put_room_state(state).await
-    }
 }
 
 /// Errors from [`room_state_update`]. Conflict exhaustion maps to the
@@ -164,13 +143,13 @@ where
 /// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
 /// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
 pub async fn room_state_update<T, E>(
-    store: &Store,
+    live: &bakasync_store::store::LiveRooms,
     room_id: &str,
     mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
 ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
     room_state_update_with(
-        || store.get_room_state(room_id),
-        |expected, next: RoomState| store.cas_room_state(room_id, expected, next),
+        || live.get_state(room_id),
+        |expected, next: RoomState| live.cas_state(room_id, expected, next),
         mutate,
     )
     .await
@@ -192,14 +171,19 @@ impl<'a> StoreOwnerKindResolver<'a> {
 }
 
 impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
-    type Error = StoreError;
+    type Error = bakasync_store::sql::SqlStoreError;
 
     async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
-        Ok(if self.store.account_exists(user_id).await? {
-            OwnerKind::User
-        } else {
-            OwnerKind::Anonymous
-        })
+        Ok(
+            if bakasync_domain::accounts::AccountRepo::find_by_uid(&self.store.accounts, user_id)
+                .await?
+                .is_some()
+            {
+                OwnerKind::User
+            } else {
+                OwnerKind::Anonymous
+            },
+        )
     }
 }
 #[cfg(test)]

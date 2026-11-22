@@ -1,5 +1,6 @@
 //! WS transport integration tests (T08): upgrade, heartbeat clock,
-//! queue cap, requestId dedupe, and drain — all against an ephemeral port.
+//! queue cap, requestId dedupe, and drain — all against an ephemeral port and
+//! the live store.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,8 +19,15 @@ use tokio::net::TcpListener;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 use bakasync_api::routes::HealthState;
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::test_helpers::live_store;
 use bakasync_wire::fanout::FanoutEvent;
 use bakasync_ws::{HeartbeatConfig, SocketConfig, WsState};
+
+/// Ws state over a fresh live store.
+async fn live_state() -> WsState {
+    WsState::new(RoomHub::new(live_store().await))
+}
 
 fn fast_heartbeat() -> SocketConfig {
     SocketConfig {
@@ -58,14 +66,14 @@ async fn connect(
 
 #[tokio::test]
 async fn ws_upgrade_succeeds() {
-    let addr = spawn(WsState::new()).await;
+    let addr = spawn(live_state().await).await;
     let mut ws = connect(addr).await;
     assert!(ws.close(None).await.is_ok());
 }
 
 #[tokio::test]
 async fn pong_produces_session_clock() {
-    let addr = spawn(WsState::new().with_socket_config(fast_heartbeat())).await;
+    let addr = spawn(live_state().await.with_socket_config(fast_heartbeat())).await;
     let mut ws = connect(addr).await;
 
     let found = tokio::time::timeout(Duration::from_secs(5), async {
@@ -92,7 +100,7 @@ async fn pong_produces_session_clock() {
 
 #[tokio::test]
 async fn queue_cap_closes_socket() {
-    let state = WsState::new().with_fanout_capacity(4096);
+    let state = live_state().await.with_fanout_capacity(4096);
     let addr = spawn(state.clone()).await;
     let mut ws = connect(addr).await;
 
@@ -132,7 +140,7 @@ async fn queue_cap_closes_socket() {
 
 #[tokio::test]
 async fn duplicate_request_id_is_ignored() {
-    let addr = spawn(WsState::new()).await;
+    let addr = spawn(live_state().await).await;
     let mut ws = connect(addr).await;
 
     // Flat envelope: fields inline, no `payload` object. The
@@ -176,7 +184,7 @@ async fn duplicate_request_id_is_ignored() {
 
 #[tokio::test]
 async fn drain_closes_sockets_and_rejects_new_upgrades() {
-    let state = WsState::new();
+    let state = live_state().await;
     let addr = spawn(state.clone()).await;
     let mut first = connect(addr).await;
     let mut second = connect(addr).await;

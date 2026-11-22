@@ -118,5 +118,5 @@ async fn owner_delete_kicks_sockets_and_frees_slug() {
     assert_eq!(snapshot["payload"]["ownerId"], uid.as_str());
 
     h::cleanup_room(&e2e.store, &slug).await;
-    h::cleanup_user(&e2e.store, &uid, &username).await;
+    h::cleanup_user(&e2e.store, &uid, &username);
 }

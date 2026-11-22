@@ -15,8 +15,7 @@ use bakasync_config::Cli;
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_realtime::identity::hash_secret;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::valkey::keys;
+use bakasync_store::Store;
 use bakasync_ws::WsState;
 
 pub(crate) fn serve_config() -> bakasync_config::ServeConfig {
@@ -25,12 +24,7 @@ pub(crate) fn serve_config() -> bakasync_config::ServeConfig {
         .serve
 }
 
-pub(crate) fn app(
-    rooms: bakasync_store::valkey::Store,
-    accounts: SqlStore,
-    sessions: &MemoryStore,
-    ws: WsState,
-) -> axum::Router {
+pub(crate) fn app(store: Store, sessions: &MemoryStore, ws: WsState) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -39,17 +33,20 @@ pub(crate) fn app(
     axum::Router::new()
         .nest(
             "/api",
-            router(PlaylistState::new(rooms, accounts, serve_config()).with_ws(ws)),
+            router(PlaylistState::new(store, serve_config()).with_ws(ws)),
         )
         .layer(layer)
 }
 
 pub(crate) async fn register(
     sessions: &MemoryStore,
-    accounts: &SqlStore,
+    store: &Store,
     username: &str,
 ) -> (String, String) {
-    let uid = match register_account(accounts, username, "hash").await.unwrap() {
+    let uid = match register_account(&store.accounts, username, "hash")
+        .await
+        .unwrap()
+    {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
@@ -62,30 +59,20 @@ pub(crate) async fn register(
     )
 }
 
-pub(crate) async fn put_room(
-    kv: &bakasync_store::test_helpers::Kv,
-    state: &bakasync_domain::state::RoomState,
-) {
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
+pub(crate) async fn put_room(store: &Store, state: &bakasync_domain::state::RoomState) {
+    store
+        .live
+        .put_state(state)
+        .await
+        .expect("room state stores");
 }
 
-pub(crate) async fn store_identity(
-    kv: &bakasync_store::test_helpers::Kv,
-    room: &str,
-    user: &str,
-    secret: &str,
-) {
-    kv.hset(
-        &keys::room_identity(room),
-        user,
-        &hash_secret(secret).unwrap(),
-    )
-    .await;
+pub(crate) async fn store_identity(store: &Store, room: &str, user: &str, secret: &str) {
+    store
+        .live
+        .set_identity_hash(room, user, &hash_secret(secret).unwrap())
+        .await
+        .expect("identity hash stores");
 }
 
 pub(crate) fn item(id: &str, name: &str) -> PlaylistItem {

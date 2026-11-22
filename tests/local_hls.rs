@@ -1,6 +1,6 @@
 //! ABR publish + HLS playlists (L03): validation, master/variant routes,
-//! viewer gate, and the non-owner publish gate. Fake store, fake provider,
-//! no network. The live-Valkey test is ignored like the other suites.
+//! viewer gate, and the non-owner publish gate. Live store, fake provider,
+//! no network.
 
 #![allow(
     clippy::unwrap_used,
@@ -21,15 +21,18 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
 use bakasync_api::routes::local_hls;
+use bakasync_api::routes::local_range;
 use bakasync_domain::state::{OwnerKind, Role, create_room_state};
 use bakasync_media::local::serve::RangeService;
 use bakasync_media::local::{
-    AbrInfo, LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore, PendingChunks,
-    apply_abr_to_meta, parse_abr_publish, relay::ProviderTable, viewer::issue_viewer_capability,
+    apply_abr_to_meta, parse_abr_publish, viewer::issue_viewer_capability,
 };
-use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
+use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};
+use bakasync_store::media::seams::MediaMetaStore as _;
+use bakasync_store::store::MediaCache;
 use bakasync_wire::abr::AbrVariant;
-use bakasync_wire::fanout::Fanout;
 use bakasync_ws::{ClientMessage, SocketState, WsState};
 
 const ROOM: &str = "room-1";
@@ -101,19 +104,14 @@ fn abr_info() -> AbrInfo {
     }
 }
 
-fn state() -> (RangeService<MemoryLocalStore>, MemoryLocalStore) {
-    let store = MemoryLocalStore::with_clock(1_000_000);
-    let state = RangeService {
-        store: store.clone(),
-        fanout: Fanout::new(64),
-        pending: PendingChunks::default(),
-        providers: ProviderTable::default(),
-        provider_timeout: std::time::Duration::from_secs(5),
-    };
-    (state, store)
+async fn state() -> (RangeService<MediaCache>, Store) {
+    let store = bakasync_store::test_helpers::live_store().await;
+    let ws = WsState::new(RoomHub::new(store.clone()));
+    let range = local_range::live_range_service(&ws).expect("live range service");
+    (range, store)
 }
 
-async fn seed_parent(store: &MemoryLocalStore, abr: Option<AbrInfo>) -> String {
+async fn seed_parent(store: &Store, abr: Option<AbrInfo>) -> String {
     let mut meta = LocalMediaMeta {
         id: PARENT.to_owned(),
         room_id: ROOM.to_owned(),
@@ -127,9 +125,11 @@ async fn seed_parent(store: &MemoryLocalStore, abr: Option<AbrInfo>) -> String {
     if let Some(abr) = abr {
         meta.abr = Some(abr);
     }
-    store.meta_put(&meta).await.unwrap();
-    store.owner_add(ROOM, OWNER, PARENT).await.unwrap();
-    issue_viewer_capability(store, ROOM, VIEWER).await.unwrap()
+    store.media.meta_put(&meta).await.unwrap();
+    store.media.owner_add(ROOM, OWNER, PARENT).await.unwrap();
+    issue_viewer_capability(&store.media, ROOM, VIEWER)
+        .await
+        .unwrap()
 }
 
 fn ip(last: u8) -> IpAddr {

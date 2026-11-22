@@ -1,12 +1,12 @@
 //! API router assembly: the `/api` nest plus the top-level WS route.
 //!
-//! The binary owns Valkey/SQL/yt-dlp connections, the background tasks, the
-//! OTLP proxy, the SPA, and the outer layers. This module owns everything
-//! under `/api`: it builds the nested API router with its own 404 fallback,
-//! merges the WS router at top level, then applies the origin guard. The
-//! session layer wraps only the auth group. The caller merges OTLP and the
-//! SPA afterwards and adds the span layer outermost. The problem normalizer
-//! is applied here, on the API surface only.
+//! The binary owns the store connection, the yt-dlp handle, the background
+//! tasks, the OTLP proxy, the SPA, and the outer layers. This module owns
+//! everything under `/api`: it builds the nested API router with its own 404
+//! fallback, merges the WS router at top level, then applies the origin
+//! guard. The session layer wraps only the auth group. The caller merges OTLP
+//! and the SPA afterwards and adds the span layer outermost. The problem
+//! normalizer is applied here, on the API surface only.
 
 use axum::Router;
 use axum::http::StatusCode;
@@ -18,11 +18,9 @@ use crate::routes::{
 };
 use crate::session::layer::session_layer;
 use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_backends::Backends;
 use bakasync_config::ServeConfig;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 use bakasync_ws::WsState;
 
 async fn api_not_found() -> axum::response::Response {
@@ -31,21 +29,24 @@ async fn api_not_found() -> axum::response::Response {
 
 /// The nine session-gated mounts, merged into one router. The session layer
 /// wraps only this group.
-fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &WsState) -> Router {
-    let auth_state = auth::AuthState::new(meta.clone(), config.into());
-    let me_state = me::MeState::new(meta.clone(), config.into());
-    let my_rooms_state = my_rooms::MyRoomsState::new(meta.clone());
+fn auth_group(config: &ServeConfig, store: &Store, ws_state: &WsState) -> Router {
+    let auth_state = auth::AuthState::new(store.clone(), config.into());
+    let me_state = me::MeState::new(store.clone(), config.into());
+    let my_rooms_state = my_rooms::MyRoomsState::new(store.clone());
     let password_state = account_routes::PasswordState::new(
-        meta.clone(),
-        ValkeySessionStore::new(store.clone()),
+        store.clone(),
+        ValkeySessionStore::new(store.sessions.clone()),
         config.into(),
     );
     let oidc_state =
-        oidc_routes::OidcState::new(meta.clone(), oidc_routes::oidc_config_from_serve(config));
-    let rooms_state = rooms::RoomsState::new(store.clone(), meta.clone()).with_ws(ws_state.clone());
-    let playlist_state = playlist::PlaylistState::new(store.clone(), meta.clone(), config.clone())
-        .with_ws(ws_state.clone());
-    let admin_state = admin::AdminState::new(meta.clone(), ValkeySessionStore::new(store.clone()));
+        oidc_routes::OidcState::new(store.clone(), oidc_routes::oidc_config_from_serve(config));
+    let rooms_state = rooms::RoomsState::new(store.clone()).with_ws(ws_state.clone());
+    let playlist_state =
+        playlist::PlaylistState::new(store.clone(), config.clone()).with_ws(ws_state.clone());
+    let admin_state = admin::AdminState::new(
+        store.clone(),
+        ValkeySessionStore::new(store.sessions.clone()),
+    );
     Router::new()
         .merge(auth::router(auth_state))
         .merge(me::router(me_state))
@@ -56,7 +57,10 @@ fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &W
         .merge(playlist::router(playlist_state))
         .merge(admin::router(admin_state.clone()))
         .merge(admin_rooms::router(admin_state))
-        .layer(session_layer(store, config.public_domain.as_deref()))
+        .layer(session_layer(
+            &store.sessions,
+            config.public_domain.as_deref(),
+        ))
 }
 
 /// Build the combined API router: the `/api` nest (with its own 404
@@ -64,67 +68,52 @@ fn auth_group(config: &ServeConfig, store: &Store, meta: &SqlStore, ws_state: &W
 /// is the document router the binary owns (`bakasync::openapi::router`),
 /// merged into the nest. The problem normalizer wraps the result; the SPA
 /// and OTLP are not part of it (the binary merges them afterwards).
+///
+/// # Errors
+///
+/// A media proxy or media check that cannot be built from the config.
 pub fn build_api_router(
     config: &ServeConfig,
-    backends: &Backends,
+    store: &Store,
+    ytdlp: Option<bakasync_media::ytdlp::YtDlp>,
     ws_state: WsState,
     rate_metrics: &RateLimitMetrics,
     docs: Router,
 ) -> Result<Router, String> {
     // Joins resolve the session's account against the SQL rows on each
-    // `room:join`; without metadata there are no accounts to resolve.
-    let ws_state = match backends.meta.clone() {
-        Some(meta) => ws_state.with_account_resolver(std::sync::Arc::new(
-            crate::session::accounts::SessionAccounts::new(meta),
-        )),
-        None => ws_state,
-    };
-    let health_state =
-        health::HealthState::live(backends.store.as_ref(), &ws_state, backends.ytdlp.as_ref())
-            .with_rate_metrics(rate_metrics.clone());
-    let mut api = health::router(health_state).merge(docs);
-    if let Some(store) = backends.store.clone() {
-        let fanout = ws_state.fanout().clone();
-        let metrics = rate_metrics.clone();
-        match proxy::router_with_metrics(store, config, &fanout, metrics) {
-            Ok(proxy) => {
-                api = api.merge(proxy);
-            }
-            Err(err) => return Err(format!("media proxy disabled: {err}")),
-        }
-    } else {
-        tracing::warn!("media proxy disabled: valkey unavailable at startup");
+    // `room:join`.
+    let ws_state = ws_state.with_account_resolver(std::sync::Arc::new(
+        crate::session::accounts::SessionAccounts::new(store.clone()),
+    ));
+    let health_state = health::HealthState::live(store, &ws_state, ytdlp.as_ref())
+        .with_rate_metrics(rate_metrics.clone());
+    let fanout = ws_state.fanout().clone();
+    let proxy = proxy::router_with_metrics(store, config, &fanout, rate_metrics.clone())
+        .map_err(|err| format!("media proxy disabled: {err}"))?;
+    let mut api = health::router(health_state)
+        .merge(docs)
+        .merge(proxy)
+        .merge(thumbnails::router())
+        .merge(local::router());
+    if let Some(handle) = ytdlp {
+        let check =
+            media_check::production_router_with_metrics(config, handle, rate_metrics.clone())
+                .map_err(|err| format!("media check disabled: {err}"))?;
+        api = api.merge(check);
     }
-    api = api.merge(thumbnails::router()).merge(local::router());
-    if let Some(handle) = backends.ytdlp.clone() {
-        match media_check::production_router_with_metrics(config, handle, rate_metrics.clone()) {
-            Ok(check) => {
-                api = api.merge(check);
-            }
-            Err(err) => return Err(format!("media check disabled: {err}")),
-        }
+    if let Some(local_range) = local_range::live_range_service(&ws_state) {
+        api = api.merge(local_range::router(local_range.clone()));
+        api = api.merge(local_hls::router(local_range));
     }
-    if let Some(store) = backends.store.clone() {
-        let Some(meta) = backends.meta.clone() else {
-            return Err("metadata database unavailable: missing handle".to_owned());
-        };
-        if let Some(local_range) = local_range::live_range_service(&ws_state) {
-            api = api.merge(local_range::router(local_range.clone()));
-            api = api.merge(local_hls::router(local_range));
-        }
-        api = api.merge(auth_group(config, &store, &meta, &ws_state));
-    } else {
-        tracing::warn!("auth routes disabled: valkey unavailable at startup");
-    }
+    api = api.merge(auth_group(config, store, &ws_state));
     api = api.fallback(api_not_found);
     let api_nested = Router::new().nest("/api", api);
     // The WS upgrade needs the session too, so a logged-in socket joins as
-    // its account. Without a store there are no sessions: anonymous only.
-    let ws = bakasync_ws::router(ws_state);
-    let ws = match backends.store.as_ref() {
-        Some(store) => ws.layer(session_layer(store, config.public_domain.as_deref())),
-        None => ws,
-    };
+    // its account.
+    let ws = bakasync_ws::router(ws_state).layer(session_layer(
+        &store.sessions,
+        config.public_domain.as_deref(),
+    ));
     let mut combined = api_nested.merge(ws);
     let origin_guard =
         origin_guard::OriginGuard::from_public_domain(config.public_domain.as_deref());

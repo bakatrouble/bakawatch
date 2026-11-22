@@ -8,7 +8,8 @@ use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::local::hls::{
     AbrPublishFields, abr_ready_event, apply_abr_to_meta, parse_abr_publish,
 };
-use bakasync_media::local::{LocalMediaMeta, MediaMetaStore};
+use bakasync_store::media::model::LocalMediaMeta;
+use bakasync_store::media::seams::MediaMetaStore;
 use bakasync_wire::abr::AbrVariant;
 use bakasync_wire::fanout::FanoutEvent;
 
@@ -36,13 +37,13 @@ pub async fn publish(
     }) else {
         return vec![error_event("invalid_payload", None)];
     };
-    let mut stored = None;
-    if let Some(store) = hub.store() {
-        match store.meta_get(&publish.parent_id).await {
-            Ok(meta) => stored = meta,
+    let store = hub.store();
+    let stored = {
+        match store.media.meta_get(&publish.parent_id).await {
+            Ok(meta) => meta,
             Err(_) => return vec![error_event("internal", None)],
         }
-    }
+    };
     if let Some(meta) = &stored
         && meta.room_id != room
     {
@@ -61,7 +62,8 @@ pub async fn publish(
     }
     // The Fake backend has no meta store; the revision bump and snapshot
     // below run on both backends.
-    if let Some(store) = hub.store() {
+    let store = hub.store();
+    {
         let mut meta = stored.unwrap_or(LocalMediaMeta {
             id: publish.parent_id.clone(),
             room_id: room.to_owned(),
@@ -73,7 +75,7 @@ pub async fn publish(
             abr: None,
         });
         apply_abr_to_meta(&mut meta, &publish);
-        if store.meta_put(&meta).await.is_err() {
+        if store.media.meta_put(&meta).await.is_err() {
             return vec![error_event("internal", None)];
         }
     }

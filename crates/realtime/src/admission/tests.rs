@@ -4,7 +4,7 @@ use super::*;
 use crate::slugs;
 use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_domain::state::OwnerKind;
-use bakasync_store::test_helpers::connect_test_store;
+use bakasync_store::test_helpers::live_store;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
     let mut config = WsConfig::test_config();
@@ -165,7 +165,7 @@ fn unique_slug(prefix: &str) -> String {
 /// `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
 #[tokio::test]
 async fn live_valkey_create_room_custom_slug_race() {
-    let store = connect_test_store().await.expect("connect");
+    let store = live_store().await;
     let config = test_config(true);
     let slug = unique_slug("admit-race");
     let caller = account();
@@ -200,8 +200,10 @@ async fn live_valkey_create_room_custom_slug_race() {
     assert_eq!(random.state.owner_id, "anon-1");
     assert_eq!(random.state.owner_kind, OwnerKind::Anonymous);
 
-    slugs::release_slug(&store, &slug).await.expect("cleanup");
-    slugs::release_slug(&store, &random.slug)
+    slugs::release_slug(&store.live, &slug)
+        .await
+        .expect("cleanup");
+    slugs::release_slug(&store.live, &random.slug)
         .await
         .expect("cleanup random");
 }

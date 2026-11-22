@@ -26,7 +26,7 @@ use bakasync_domain::state::RoomState;
 use bakasync_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakasync_media::resolve::{ResolveInput, resolve_media_source};
 use bakasync_media::ytdlp::YtDlp;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 use bakasync_wire::playlist_msg::PlaylistCommand;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
@@ -217,9 +217,9 @@ pub async fn finish_playlist_resolve(
         item_id,
     };
     let outcome = super::playlist_first_play::resolve_item_once(
-        store,
-        store,
-        store,
+        &store.live,
+        &store.leases,
+        &store.tokens,
         &SystemDns,
         &target,
         |url: String, name: Option<String>| async move {

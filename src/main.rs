@@ -17,7 +17,6 @@ use std::process::ExitCode;
 use clap::Parser;
 
 use bakasync_api::app::build_api_router;
-use bakasync_backends::Backends;
 use bakasync_config::{AdminCommand, Cli, Commands, ServeConfig};
 
 mod admin_create;
@@ -62,41 +61,58 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     tracing::info!("config: {}", config.summary());
 
     let ws_config = bakasync_api::ws_config::ws_config_from_serve(&config);
-    let ws_state = bakasync_ws::WsState::new().with_serve_config(ws_config.clone());
-    // Optional backends (Valkey, yt-dlp, SQL metadata), built once. Valkey
-    // and yt-dlp degrade with a warning; a dead metadata database refuses to
-    // start (fail-closed).
-    let backends = match Backends::connect(&config).await {
-        Ok(backends) => backends,
+    // The store: Valkey and the SQL database, both required. A failure to
+    // reach either refuses to start.
+    let Some(valkey_url) = config
+        .valkey_url
+        .clone()
+        .filter(|url| !url.trim().is_empty())
+    else {
+        tracing::error!("VALKEY_URL is required");
+        return ExitCode::FAILURE;
+    };
+    let store = match bakasync_store::Store::connect(
+        &valkey_url,
+        std::time::Duration::from_millis(config.valkey_op_timeout_ms),
+        &config.database_url_resolved(),
+    )
+    .await
+    {
+        Ok(store) => store,
         Err(err) => {
-            tracing::error!("{err}");
+            tracing::error!("store unavailable: {err}");
             return ExitCode::FAILURE;
         }
     };
-    let store = backends.store.clone();
-    // WS room backend: live Valkey when available, fail-closed otherwise
-    // (joins answer `room:error` internal until a store exists).
-    let ws_state = ws_state.with_backend(match store.clone() {
-        Some(store) => bakasync_realtime::hub::backend::RoomBackend::live(store),
-        None => bakasync_realtime::hub::backend::RoomBackend::disabled(),
-    });
+    // yt-dlp degrades: without it the media-check route stays unmounted.
+    let ytdlp = match bakasync_media::ytdlp::YtDlp::build(
+        &bakasync_api::ws_config::ytdlp_config_from_serve(&config),
+    )
+    .await
+    {
+        Ok(handle) => Some(handle),
+        Err(err) => {
+            tracing::warn!("media check disabled: yt-dlp unavailable ({err})");
+            None
+        }
+    };
+    let hub = bakasync_realtime::hub::RoomHub::new(store.clone());
+    let ws_state = bakasync_ws::WsState::new(hub).with_serve_config(ws_config.clone());
     // Rate-limit rejection counters (N04): shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).
     let rate_metrics = bakasync_ratelimit::metrics::RateLimitMetrics::new();
-    // yt-dlp resolve-lease reclaim (N05): re-queue abandoned
-    // resolves on `media:ytdlp:pending-resolves` every
-    // `derivedResolveReclaimIntervalMs`. Only with live Valkey: the fake and
-    // disabled backends hold no leases.
-    if let Some(live) = store.clone() {
+    // yt-dlp resolve-lease reclaim (N05): re-queue abandoned resolves on
+    // `media:ytdlp:pending-resolves` every `derivedResolveReclaimIntervalMs`.
+    {
+        let interval = bakasync_realtime::playlist_reclaim::reclaim_task_interval(&ws_config);
+        let reclaim_store = store.clone();
         let serve_cfg = ws_config.clone();
-        let interval = bakasync_realtime::playlist_reclaim::reclaim_task_interval(&serve_cfg);
-        let leases = live.clone();
         bakasync_media::ytdlp::spawn_reclaim_task_with_shutdown(
-            live.clone(),
+            store.leases.clone(),
             interval,
             ws_state.shutdown_watcher(),
             move |room_id: String, item_id: String| {
-                let store = leases.clone();
+                let store = reclaim_store.clone();
                 let serve = serve_cfg.clone();
                 async move {
                     Box::pin(
@@ -109,15 +125,13 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
             },
         );
     }
-    if let (Some(registry), Some(sweep_store)) = (backends.meta.clone(), store.clone()) {
-        // Share the SQL registry with every WS clone (creation registers
-        // it, deletion removes from it) and sweep from it: candidates
-        // from the registry, live Valkey recheck per room.
-        ws_state.set_meta(registry.clone());
+    {
+        // Sweep: candidates from the SQL registry, live Valkey recheck per
+        // room, and the socket registry for rooms that still have members.
         let live_registry = ws_state.registry().clone();
         bakasync_realtime::sweep::spawn_sweep_task_with_shutdown(
-            registry,
-            sweep_store,
+            store.rooms.clone(),
+            store.live.clone(),
             std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
             ws_state.shutdown_watcher(),
             move || {
@@ -125,12 +139,11 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
                 async move { registry.live_rooms().await }
             },
         );
-    } else {
-        tracing::warn!("auth routes disabled: valkey unavailable at startup");
     }
     let mut app = match build_api_router(
         &config,
-        &backends,
+        &store,
+        ytdlp,
         ws_state.clone(),
         &rate_metrics,
         bakasync::openapi::router(),

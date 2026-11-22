@@ -57,5 +57,5 @@ async fn anonymous_create_forbidden_but_join_allowed() {
     assert_eq!(caps["payload"]["role"], "guest");
 
     h::cleanup_room(&e2e.store, &slug).await;
-    h::cleanup_user(&e2e.store, &uid, &username).await;
+    h::cleanup_user(&e2e.store, &uid, &username);
 }

@@ -101,11 +101,12 @@ impl Deref for WsState {
 }
 
 impl WsState {
-    /// Default state: the default engine hub and socket config.
+    /// State over an engine hub (built over the connected store) and the
+    /// default socket config.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(hub: RoomHub) -> Self {
         Self {
-            hub: RoomHub::new(),
+            hub,
             socket_config: SocketConfig::default(),
             accounts: None,
         }
@@ -130,15 +131,6 @@ impl WsState {
     pub fn with_fanout_capacity(self, capacity: usize) -> Self {
         Self {
             hub: self.hub.with_fanout_capacity(capacity),
-            ..self
-        }
-    }
-
-    /// Override the room backend (production wires Valkey here).
-    #[must_use]
-    pub fn with_backend(self, backend: bakasync_realtime::hub::backend::RoomBackend) -> Self {
-        Self {
-            hub: self.hub.with_backend(backend),
             ..self
         }
     }
@@ -174,12 +166,6 @@ impl WsState {
             return None;
         };
         resolver.resolve(session).await
-    }
-}
-
-impl Default for WsState {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

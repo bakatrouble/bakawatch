@@ -135,13 +135,14 @@ where
 /// [`DeleteError`] for the refusal or failure the api maps to a status.
 pub async fn delete_account<A, T>(
     backend: &A,
+    rooms: &bakasync_store::store::Rooms,
     sessions: &T,
     session: &Session,
     current_password: Option<&str>,
     typed_username: Option<&str>,
 ) -> Result<(), DeleteError>
 where
-    A: AccountRepo + PasswordStore + RoomRegistry,
+    A: AccountRepo + PasswordStore,
     T: SessionStore,
 {
     let account = match session_account(backend, session).await {
@@ -149,7 +150,7 @@ where
         Ok(None) => return Err(DeleteError::Unauthenticated),
         Ok(Some(row)) => row,
     };
-    let owned = backend
+    let owned = rooms
         .list_owned_rooms(&account.uid)
         .await
         .map_err(|_| DeleteError::Internal)?;
@@ -279,18 +280,19 @@ impl std::error::Error for AccountBackendError {}
 /// [`AccountBackendError`] when the account backend fails.
 pub async fn me_view<S>(
     backend: &S,
+    identities: &bakasync_store::store::Identities,
     session: &Session,
     allow_anonymous: bool,
 ) -> Result<MeView, AccountBackendError>
 where
-    S: AccountRepo + OidcStore,
+    S: AccountRepo,
 {
     let account = session_account(backend, session)
         .await
         .map_err(|_| AccountBackendError)?;
     Ok(match account {
         Some(row) => {
-            let identities = backend
+            let identities = identities
                 .load_identities(&row.uid)
                 .await
                 .map_err(|_| AccountBackendError)?;

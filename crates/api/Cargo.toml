@@ -13,7 +13,6 @@ bakasync-wire.workspace = true
 bakasync-auth.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-config.workspace = true
-bakasync-backends.workspace = true
 bakasync-ratelimit.workspace = true
 axum.workspace = true
 tokio.workspace = true

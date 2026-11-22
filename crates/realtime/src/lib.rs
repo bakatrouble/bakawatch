@@ -28,7 +28,6 @@ pub mod admission;
 pub mod argon;
 pub mod config;
 pub mod delete;
-pub mod delete_store;
 pub mod dispatch;
 pub mod gate;
 pub mod hub;
@@ -72,17 +71,6 @@ pub use presence::{
     apply_viewer_preferences, presence_entry,
 };
 pub use store::{
-    ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, SaveRoomState, StoreOwnerKindResolver,
-    room_state_update, room_state_update_with,
+    ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, StoreOwnerKindResolver, room_state_update,
+    room_state_update_with,
 };
-
-/// The live Valkey (own keyspace) and its store, for the realtime tests.
-#[cfg(test)]
-pub(crate) async fn token_store() -> Option<(
-    bakasync_store::test_helpers::LiveValkey,
-    bakasync_store::valkey::Store,
-)> {
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
-    let store = valkey.store.clone();
-    Some((valkey, store))
-}

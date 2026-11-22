@@ -11,7 +11,6 @@ use bakasync_media::resolve::ResolvedMedia;
 use bakasync_wire::fanout::FanoutEvent;
 
 use crate::config::WsConfig;
-use crate::delete_store::DeleteStore;
 use crate::dispatch::join::SessionKind;
 use crate::dispatch::snapshot::build_snapshot_value;
 use crate::gate::can_mutate;
@@ -19,6 +18,7 @@ use crate::hub::RoomHub;
 use crate::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::playlist_live;
 use crate::playlist_preview::PreviewRecord;
+use bakasync_store::seams::{PlaylistAuthStore, SaveRoomState};
 
 /// Why a playlist REST request was refused or failed.
 #[derive(Debug)]
@@ -65,23 +65,6 @@ impl From<&PlaylistCmdError> for PlaylistRestError {
             }
         }
     }
-}
-
-pub trait PlaylistAuthStore: Sync {
-    /// Backend error; any error fails the request (never silent).
-    type Error: Debug + Send;
-    /// The persisted room record, or `None` when the room is unknown.
-    fn load_state(
-        &self,
-        room_id: &str,
-    ) -> impl Future<Output = Result<Option<RoomState>, Self::Error>> + Send;
-    /// Whether `secret` verifies against the stored hash for `user_id`.
-    fn identity_matches(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        secret: &str,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
 }
 
 /// Resolved caller plus room role for one playlist mutation request.
@@ -155,10 +138,13 @@ where
         user_id,
         user_secret,
     } = &actor
-        && !rooms
-            .identity_matches(&state.room_id, user_id, user_secret)
-            .await
-            .map_err(|_| AuthDeny::Internal)?
+        && !{
+            let hash = rooms
+                .identity_hash(&state.room_id, user_id)
+                .await
+                .map_err(|_| AuthDeny::Internal)?;
+            crate::identity::stored_identity_matches(hash.as_deref(), user_secret)
+        }
     {
         return Err(denied("anonymous identity does not match this room"));
     }
@@ -210,45 +196,16 @@ pub trait PlaylistStore: PlaylistAuthStore {
     ) -> impl Future<Output = Option<Result<ResolvedMedia, String>>> + Send;
 }
 
-impl PlaylistAuthStore for bakasync_store::valkey::Store {
-    type Error = bakasync_store::valkey::StoreError;
-
-    async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, Self::Error> {
-        DeleteStore::load_state(self, room_id).await
-    }
-
-    async fn identity_matches(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        secret: &str,
-    ) -> Result<bool, Self::Error> {
-        DeleteStore::identity_matches(self, room_id, user_id, secret).await
-    }
-}
-
-impl PlaylistStore for bakasync_store::valkey::Store {
+impl PlaylistStore for bakasync_store::store::LiveRooms {
     async fn save_state(&self, state: &RoomState) -> Result<(), Self::Error> {
-        self.put_room_state(state).await.map_err(|err| match err {
-            bakasync_store::room_state::RoomStoreError::Store(err) => err,
-            bakasync_store::room_state::RoomStoreError::Json(_) => {
-                bakasync_store::valkey::StoreError::client_msg("corrupt room state")
-            }
-        })
+        SaveRoomState::save_room_state(self, state).await
     }
 
     async fn load_preview(&self, preview_id: &str) -> Result<Option<PreviewRecord>, Self::Error> {
-        use crate::playlist_preview::PreviewStore as _;
-        let raw = self
-            .get_preview(&bakasync_store::valkey::keys::playlist_preview(preview_id))
-            .await
-            .map_err(|_| bakasync_store::valkey::StoreError::client_msg("preview store failure"))?;
-        raw.map(|json| {
-            serde_json::from_str(&json).map_err(|_| {
-                bakasync_store::valkey::StoreError::client_msg("corrupt preview record")
-            })
-        })
-        .transpose()
+        self.preview_json(preview_id)
+            .await?
+            .map(|json| serde_json::from_str(&json).map_err(Into::into))
+            .transpose()
     }
 
     async fn resolve_media(

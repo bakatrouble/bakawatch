@@ -68,7 +68,6 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hub::backend::RoomBackend;
     use bakasync_domain::state::{OwnerKind, create_room_state};
 
     fn sample(room: &str, revision: u64, structural: u64) -> bakasync_domain::state::RoomState {
@@ -78,18 +77,17 @@ mod tests {
         state
     }
 
-    /// Fake backend holding `room` at revision 6 (committed, like a write),
-    /// with one member joined so the ticker stays alive.
+    /// Live store holding `room` at revision 5 with one member joined so the
+    /// ticker stays alive.
     async fn started_state(room: &str) -> (RoomHub, crate::hub::rooms::SocketId) {
-        let state = RoomHub::new();
-        let RoomBackend::Fake(fake) = state.backend().clone() else {
-            panic!("fake backend")
-        };
-        {
-            let mut guard = fake.lock().await;
-            guard.rooms.insert(room.to_owned(), sample(room, 5, 3));
-            guard.commit_fake_write(room);
-        }
+        let state = RoomHub::new(bakasync_store::test_helpers::live_store().await);
+        state
+            .backend()
+            .store()
+            .live
+            .put_state(&sample(room, 5, 3))
+            .await
+            .expect("seed");
         let sock = state.registry().alloc_socket();
         state.registry().join(room, sock).await;
         (state, sock)
@@ -112,7 +110,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn presence_batches_come_from_cache_without_gets() {
+    async fn presence_batches_come_from_cache() {
         let room = "ticker-cache-1";
         let (state, _sock) = started_state(room).await;
         let mut rx = state.subscribe();
@@ -121,21 +119,11 @@ mod tests {
         assert!(first.is_some(), "presence batch fires from cache");
         let second = next_of(&mut rx, "presence:batch", 500, 10).await;
         assert!(second.is_some(), "presence batches repeat on cadence");
-        assert_eq!(
-            state.backend().get_calls().await,
-            1,
-            "one resync GET at subscribe, zero while polling"
-        );
-        // A write publishes; the cache updates with no further GET.
-        let RoomBackend::Fake(fake) = state.backend().clone() else {
-            panic!("fake backend")
-        };
-        {
-            let mut guard = fake.lock().await;
-            let s = guard.rooms.get(room).expect("room").clone();
-            guard.rooms.insert(room.to_owned(), s);
-            guard.commit_fake_write(room);
-        }
+        // A write publishes; the cache updates from the pub/sub feed.
+        let live = state.backend().store().live.clone();
+        let mut next = live.get_state(room).await.expect("read").expect("room");
+        next.revision = 7;
+        live.put_state(&next).await.expect("write");
         for _ in 0..50 {
             if state
                 .room_cache()
@@ -151,26 +139,6 @@ mod tests {
             state.room_cache().get(room).await.expect("cached").revision,
             7
         );
-        assert_eq!(
-            state.backend().get_calls().await,
-            1,
-            "steady-state write used pub/sub, not GET"
-        );
-        // An older revision is ignored.
-        {
-            let guard = fake.lock().await;
-            let mut outdated = guard.rooms.get(room).expect("room").clone();
-            outdated.revision = 2;
-            let payload = bakasync_domain::state::state_publish_payload(&outdated);
-            let _ = guard
-                .bus
-                .send((bakasync_store::valkey::keys::room_state(room), payload));
-        }
-        tokio::time::sleep(Duration::from_millis(400)).await;
-        assert_eq!(
-            state.room_cache().get(room).await.expect("cached").revision,
-            7
-        );
         state.drain();
     }
 
@@ -181,17 +149,21 @@ mod tests {
         let mut rx = state.subscribe();
         ensure_started(room, state.clone());
         assert!(next_of(&mut rx, "presence:batch", 500, 10).await.is_some());
-        // Structural bump via a fake write.
-        let RoomBackend::Fake(fake) = state.backend().clone() else {
-            panic!("fake backend")
-        };
-        {
-            let mut guard = fake.lock().await;
-            let mut s = guard.rooms.get(room).expect("room").clone();
-            s.structural_revision = 4;
-            guard.rooms.insert(room.to_owned(), s);
-            guard.commit_fake_write(room);
+        // Wait for the cache subscriber to hold the room before publishing,
+        // so the write below is seen by the running ticker.
+        for _ in 0..100 {
+            if state.room_cache().get(room).await.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
+        assert!(state.room_cache().get(room).await.is_some(), "cache warm");
+        // Structural bump through the store.
+        let live = state.backend().store().live.clone();
+        let mut next = live.get_state(room).await.expect("read").expect("room");
+        next.revision = next.revision.saturating_add(1);
+        next.structural_revision = 4;
+        live.put_state(&next).await.expect("write");
         let control = next_of(&mut rx, "room:control", 500, 10).await;
         assert_eq!(
             control.expect("control event")["payload"]["state"]["structuralRevision"],

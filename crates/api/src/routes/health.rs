@@ -34,7 +34,7 @@ use serde_json::Value;
 
 use bakasync_media::ytdlp::{YtDlp, YtDlpMetrics};
 use bakasync_ratelimit::metrics::RateLimitMetrics;
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
 use bakasync_ws::WsState;
 
 /// Boxed Valkey ping future (owned data only, so handlers stay `'static`).
@@ -62,16 +62,11 @@ impl HealthState {
     /// a missing store reads as Valkey down, a missing handle as zeroed
     /// metrics and a `null` statistics snapshot.
     #[must_use]
-    pub fn live(store: Option<&Store>, ws: &WsState, ytdlp: Option<&YtDlp>) -> Self {
-        let ping_store = store.cloned();
+    pub fn live(store: &Store, ws: &WsState, ytdlp: Option<&YtDlp>) -> Self {
+        let ping_store = store.clone();
         let ping_valkey = Arc::new(move || {
             let store = ping_store.clone();
-            Box::pin(async move {
-                match store {
-                    Some(ref store) => store.is_healthy().await,
-                    None => false,
-                }
-            }) as PingFuture
+            Box::pin(async move { store.is_healthy().await }) as PingFuture
         });
         let drain_ws = WsState::clone(ws);
         let is_draining = Arc::new(move || drain_ws.is_draining());

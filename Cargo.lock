@@ -601,7 +601,6 @@ dependencies = [
  "axum-vite-spa-bundle",
  "bakasync-api",
  "bakasync-auth",
- "bakasync-backends",
  "bakasync-config",
  "bakasync-domain",
  "bakasync-media",
@@ -645,7 +644,6 @@ dependencies = [
  "axum",
  "axum-reverse-proxy",
  "bakasync-auth",
- "bakasync-backends",
  "bakasync-config",
  "bakasync-domain",
  "bakasync-media",
@@ -695,16 +693,6 @@ dependencies = [
  "time",
  "tokio",
  "tower-sessions",
- "tracing",
-]
-
-[[package]]
-name = "bakasync-backends"
-version = "0.1.0"
-dependencies = [
- "bakasync-config",
- "bakasync-media",
- "bakasync-store",
  "tracing",
 ]
 
@@ -801,9 +789,12 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "bakasync-domain",
+ "bakasync-wire",
+ "base64 0.23.1",
  "redis",
  "sea-orm",
  "sea-orm-migration",
+ "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
@@ -844,6 +835,7 @@ dependencies = [
  "bakasync-domain",
  "bakasync-ratelimit",
  "bakasync-realtime",
+ "bakasync-store",
  "bakasync-telemetry",
  "bakasync-wire",
  "base64 0.23.1",

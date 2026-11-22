@@ -12,7 +12,6 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::ClientMessage;
 use super::inbound::SocketState;
-use bakasync_realtime::hub::backend::RoomBackend;
 use bakasync_wire::fanout::FanoutEvent;
 
 use super::{WsState, dispatch_inbound_envelope};
@@ -68,11 +67,13 @@ async fn seed_room(state: &WsState) {
             ..Default::default()
         });
     }
-    if let RoomBackend::Fake(fake) = state.backend() {
-        fake.lock().await.rooms.insert("room-1".to_owned(), room);
-    } else {
-        panic!("tests run on the fake backend");
-    }
+    state
+        .hub()
+        .store()
+        .live
+        .put_state(&room)
+        .await
+        .expect("seed room");
 }
 
 fn envelope(msg_type: &str, fields: Value) -> ClientMessage {
@@ -100,24 +101,27 @@ fn nack_code(reply: &axum::extract::ws::Message) -> String {
 }
 
 async fn persisted_presence(state: &WsState, user_id: &str) -> Value {
-    if let RoomBackend::Fake(fake) = state.backend() {
-        let guard = fake.lock().await;
-        let participant = guard
-            .rooms
-            .get("room-1")
-            .expect("room")
-            .participants
-            .get(user_id)
-            .expect("participant");
-        serde_json::to_value(&participant.presence).expect("presence json")
-    } else {
-        panic!("tests run on the fake backend");
-    }
+    let room = state
+        .hub()
+        .store()
+        .live
+        .get_state("room-1")
+        .await
+        .expect("read")
+        .expect("room");
+    let participant = room.participants.get(user_id).expect("participant");
+    serde_json::to_value(&participant.presence).expect("presence json")
+}
+
+async fn test_state() -> WsState {
+    WsState::new(bakasync_realtime::hub::RoomHub::new(
+        bakasync_store::test_helpers::live_store().await,
+    ))
 }
 
 #[tokio::test]
 async fn participant_update_stored_and_broadcast_as_presence_batch() {
-    let state = WsState::new();
+    let state = test_state().await;
     seed_room(&state).await;
     let mut rx = state.subscribe();
     let (out_tx, mut out_rx) = mpsc::channel(16);
@@ -160,18 +164,21 @@ async fn participant_update_stored_and_broadcast_as_presence_batch() {
 
 #[tokio::test]
 async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
-    let state = WsState::new();
+    let state = test_state().await;
     seed_room(&state).await;
     let mut rx = state.subscribe();
     let (out_tx, _out_rx) = mpsc::channel(16);
     let mut sock = owner_sock();
-    let anchor = if let RoomBackend::Fake(fake) = state.backend() {
-        fake.lock().await.rooms["room-1"]
-            .playback
-            .timeline_anchor_ms
-    } else {
-        panic!("tests run on the fake backend");
-    };
+    let anchor = state
+        .hub()
+        .store()
+        .live
+        .get_state("room-1")
+        .await
+        .expect("read")
+        .expect("room")
+        .playback
+        .timeline_anchor_ms;
 
     let ok = Box::pin(dispatch_inbound_envelope(
         &state,
@@ -213,20 +220,23 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
             .get("seekPreview")
             .is_none()
     );
-    if let RoomBackend::Fake(fake) = state.backend() {
-        let guard = fake.lock().await;
-        assert_eq!(
-            guard.rooms["room-1"].playback.timeline_anchor_ms, anchor,
-            "previews never move the anchor"
-        );
-    } else {
-        panic!("tests run on the fake backend");
-    }
+    let now = state
+        .hub()
+        .store()
+        .live
+        .get_state("room-1")
+        .await
+        .expect("read")
+        .expect("room");
+    assert_eq!(
+        now.playback.timeline_anchor_ms, anchor,
+        "previews never move the anchor"
+    );
 }
 
 #[tokio::test]
 async fn seek_preview_bad_target_nacks_invalid_payload() {
-    let state = WsState::new();
+    let state = test_state().await;
     seed_room(&state).await;
     let mut rx = state.subscribe();
     let (out_tx, mut out_rx) = mpsc::channel(16);
@@ -259,21 +269,30 @@ async fn seek_preview_bad_target_nacks_invalid_payload() {
 
 #[tokio::test]
 async fn viewer_preferences_stored_per_item_and_bounded() {
-    let state = WsState::new();
+    let state = test_state().await;
     seed_room(&state).await;
     // Grow the playlist to 51 items so the 50-item bound can trip.
-    if let RoomBackend::Fake(fake) = state.backend() {
-        let mut guard = fake.lock().await;
-        let room = guard.rooms.get_mut("room-1").expect("room");
-        for index in 3..=51 {
-            room.playlist.push(PlaylistItem {
-                id: format!("item-{index}"),
-                ..Default::default()
-            });
-        }
-    } else {
-        panic!("tests run on the fake backend");
+    let mut room = state
+        .hub()
+        .store()
+        .live
+        .get_state("room-1")
+        .await
+        .expect("read")
+        .expect("room");
+    for index in 3..=51 {
+        room.playlist.push(PlaylistItem {
+            id: format!("item-{index}"),
+            ..Default::default()
+        });
     }
+    state
+        .hub()
+        .store()
+        .live
+        .put_state(&room)
+        .await
+        .expect("seed playlist");
     let mut rx = state.subscribe();
     let (out_tx, _out_rx) = mpsc::channel(16);
     let mut sock = owner_sock();
@@ -306,7 +325,7 @@ async fn viewer_preferences_stored_per_item_and_bounded() {
 
 #[tokio::test]
 async fn viewer_preferences_unknown_item_nacks_invalid_payload() {
-    let state = WsState::new();
+    let state = test_state().await;
     seed_room(&state).await;
     let mut rx = state.subscribe();
     let (out_tx, mut out_rx) = mpsc::channel(16);
@@ -333,7 +352,7 @@ async fn viewer_preferences_unknown_item_nacks_invalid_payload() {
 
 #[tokio::test]
 async fn not_joined_rejected_without_fanout() {
-    let state = WsState::new();
+    let state = test_state().await;
     seed_room(&state).await;
     let mut rx = state.subscribe();
     let (out_tx, mut out_rx) = mpsc::channel(16);

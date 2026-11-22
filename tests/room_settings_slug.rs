@@ -22,50 +22,77 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
 use bakasync_store::admin::AdminBackend;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::Kv;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
-use bakasync_store::valkey::Store;
-use bakasync_store::valkey::keys;
+use bakasync_store::test_helpers::live_store;
 use bakasync_ws::WsState;
 
-/// Seed one room like the admission path does: state JSON, `room:index`,
-/// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-async fn put_room(kv: &Kv, state: &bakasync_domain::state::RoomState) {
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
-    if state.owner_kind == OwnerKind::User {
-        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
-            .await;
-    }
-}
-
-async fn read_room(kv: &Kv, room_id: &str) -> bakasync_domain::state::RoomState {
-    let json = kv
-        .get(&keys::room_state(room_id))
+/// Seed one room like the admission path does: the state record, the
+/// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
+/// user-owned rooms.
+async fn put_room(store: &Store, state: &bakasync_domain::state::RoomState) {
+    store
+        .live
+        .release_slug(&state.room_id)
         .await
-        .unwrap_or_else(|| panic!("room {room_id} stored"));
-    serde_json::from_str(&json).expect("state parses")
+        .expect("release previous record");
+    let json = serde_json::to_string(state).expect("state serializes");
+    let claimed = store
+        .live
+        .claim_slug(&state.room_id, &json)
+        .await
+        .expect("claim slug");
+    assert!(claimed, "slug is free for the fixture room");
+    let _ = bakasync_store::RoomRegistry::register_room(
+        &store.rooms,
+        bakasync_store::RoomRegistration {
+            slug: &state.room_id,
+            owner_id: &state.owner_id,
+            owner_kind: state.owner_kind,
+            permanent: state.permanent,
+            display_name: state.display_name.as_deref(),
+            now_ms: state.owner_updated_at,
+        },
+    )
+    .await
+    .expect("register room");
 }
 
-fn app(rooms: Store, accounts: SqlStore, sessions: &MemoryStore) -> axum::Router {
+async fn has_state(store: &Store, room_id: &str) -> bool {
+    store
+        .live
+        .get_state(room_id)
+        .await
+        .expect("read room state")
+        .is_some()
+}
+
+async fn read_room(store: &Store, room_id: &str) -> bakasync_domain::state::RoomState {
+    store
+        .live
+        .get_state(room_id)
+        .await
+        .expect("read room state")
+        .unwrap_or_else(|| panic!("room {room_id} stored"))
+}
+
+fn app(store: Store, sessions: &MemoryStore) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     axum::Router::new()
-        .nest("/api", router(RoomsState::new(rooms, accounts)))
+        .nest("/api", router(RoomsState::new(store)))
         .layer(layer)
 }
 
-async fn register(sessions: &MemoryStore, accounts: &SqlStore, username: &str) -> (String, String) {
-    let uid = match register_account(accounts, username, "hash").await.unwrap() {
+async fn register(sessions: &MemoryStore, store: &Store, username: &str) -> (String, String) {
+    let uid = match register_account(&store.accounts, username, "hash")
+        .await
+        .unwrap()
+    {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
@@ -116,15 +143,13 @@ fn owner_room(owner_uid: &str) -> bakasync_domain::state::RoomState {
 #[tokio::test]
 async fn slug_rename_moves_the_room_with_the_other_settings() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
+    put_room(&store, &owner_room(&uid)).await;
 
     let (status, body) = patch(
-        app(rooms.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "slug": "New-Slug", "displayName": "Lounge" }),
         Some(&cookie),
@@ -133,21 +158,20 @@ async fn slug_rename_moves_the_room_with_the_other_settings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["roomId"], "new-slug");
     assert_eq!(body["displayName"], "Lounge");
-    assert!(!valkey.kv.has_key(&keys::room_state("room-1")).await);
-    let moved = read_room(&valkey.kv, "new-slug").await;
+    assert!(!has_state(&store, "room-1").await);
+    let moved = read_room(&store, "new-slug").await;
     assert_eq!(moved.room_id, "new-slug");
     assert!(moved.permanent);
     assert_eq!(moved.display_name.as_deref(), Some("Lounge"));
 
     // A taken slug refuses with 409 and restores the record.
 
-    let rooms2 = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
+    put_room(&store, &owner_room(&uid)).await;
     let mut taken = create_room_state("taken", &uid, OwnerKind::User, 1);
     add_participant(&mut taken, &uid, Participant::new(Role::Owner, 1), 1);
-    put_room(&valkey.kv, &taken).await;
+    put_room(&store, &taken).await;
     let (status, body) = patch(
-        app(rooms2.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "slug": "taken", "displayName": "Lost" }),
         Some(&cookie),
@@ -155,30 +179,30 @@ async fn slug_rename_moves_the_room_with_the_other_settings() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["error"], "slug_taken");
-    let stored = read_room(&valkey.kv, "room-1").await;
+    let stored = read_room(&store, "room-1").await;
     assert_eq!(
         stored.display_name, None,
         "refused move restores the record"
     );
-    assert!(valkey.kv.has_key(&keys::room_state("taken")).await);
+    assert!(has_state(&store, "taken").await);
 }
 
 #[tokio::test]
 async fn site_admin_pins_iframe_in_any_room() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner_cookie, owner_uid) = register(&sessions, &accounts, "Owner").await;
-    let (admin_cookie, admin_uid) = register(&sessions, &accounts, "Admin").await;
-    AdminBackend::set_site_role(&accounts, &admin_uid, "admin")
+    let store = live_store().await;
+    let (owner_cookie, owner_uid) = register(&sessions, &store, "Owner").await;
+    let (admin_cookie, admin_uid) = register(&sessions, &store, "Admin").await;
+    store
+        .admin
+        .set_site_role(&admin_uid, "admin")
         .await
         .expect("promote");
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&owner_uid)).await;
+    put_room(&store, &owner_room(&owner_uid)).await;
 
     let (status, body) = patch(
-        app(rooms.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "youtubeIframe": false }),
         Some(&admin_cookie),
@@ -187,13 +211,13 @@ async fn site_admin_pins_iframe_in_any_room() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["youtubeIframeOverride"], false);
     assert_eq!(
-        read_room(&valkey.kv, "room-1").await.youtube_iframe,
+        read_room(&store, "room-1").await.youtube_iframe,
         Some(false)
     );
 
     // The grant covers only the iframe: the admin is a guest in this room.
     let (status, body) = patch(
-        app(rooms.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "displayName": "Hijack" }),
         Some(&admin_cookie),
@@ -207,12 +231,11 @@ async fn site_admin_pins_iframe_in_any_room() {
 #[tokio::test]
 async fn unknown_room_is_404_and_malformed_body_is_400() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, _) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, _) = register(&sessions, &store, "Owner").await;
 
     let (status, body) = patch(
-        app(valkey.store.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "missing",
         json!({ "displayName": "Ghost" }),
         Some(&cookie),
@@ -222,7 +245,7 @@ async fn unknown_room_is_404_and_malformed_body_is_400() {
     assert_eq!(body["error"], "room_not_found");
 
     let (status, _) = patch(
-        app(valkey.store.clone(), accounts, &sessions),
+        app(store.clone(), &sessions),
         "missing",
         json!([1, 2]),
         Some(&cookie),
@@ -234,13 +257,11 @@ async fn unknown_room_is_404_and_malformed_body_is_400() {
 #[tokio::test]
 async fn success_fans_out_snapshot_and_admission() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
-    let ws = WsState::new();
+    put_room(&store, &owner_room(&uid)).await;
+    let ws = WsState::new(RoomHub::new(store.clone()));
     let mut rx = ws.subscribe();
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
@@ -248,7 +269,7 @@ async fn success_fans_out_snapshot_and_admission() {
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     let app = axum::Router::new()
-        .nest("/api", router(RoomsState::new(rooms, accounts).with_ws(ws)))
+        .nest("/api", router(RoomsState::new(store.clone()).with_ws(ws)))
         .layer(layer);
 
     let (status, _) = patch(

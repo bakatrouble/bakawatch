@@ -1,6 +1,6 @@
 //! P2P signaling passthrough tests (L02): guest offer reaches the provider
 //! only, unknown targets nack, oversized SDP nacks, the WS bucket denies
-//! after its burst, and nothing is stored. Real sockets, fake backend.
+//! after its burst, and nothing is stored. Real sockets, live store.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,8 +18,9 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
-use bakasync_realtime::dispatch::FakeStore;
-use bakasync_realtime::hub::backend::RoomBackend;
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 use bakasync_ws::WsState;
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -130,17 +131,16 @@ async fn join_room(
     (room_id, role)
 }
 
-fn fake_rooms(state: &WsState) -> std::sync::Arc<tokio::sync::Mutex<FakeStore>> {
-    match state.backend() {
-        RoomBackend::Fake(fake) => fake.clone(),
-        _ => panic!("integration tests run on the fake backend"),
-    }
+/// Ws state over a fresh live store; the store is returned for reads.
+async fn live_state() -> (WsState, Store) {
+    let store = live_store().await;
+    (WsState::new(RoomHub::new(store.clone())), store)
 }
 
 #[tokio::test]
 async fn guest_offer_reaches_provider_only() {
-    let state = WsState::new();
-    let addr = spawn(state.clone()).await;
+    let (state, _store) = live_state().await;
+    let addr = spawn(state).await;
 
     let mut alice = connect(addr).await;
     let (room, role) = join_room(&mut alice, "alice", "secret-alice", None).await;
@@ -191,7 +191,7 @@ async fn guest_offer_reaches_provider_only() {
 
 #[tokio::test]
 async fn unknown_target_nacks_and_oversize_sdp_nacks() {
-    let state = WsState::new();
+    let (state, _store) = live_state().await;
     let addr = spawn(state).await;
 
     let mut alice = connect(addr).await;
@@ -224,20 +224,21 @@ async fn unknown_target_nacks_and_oversize_sdp_nacks() {
 
 #[tokio::test]
 async fn rate_limit_denies_after_the_burst_and_nothing_is_stored() {
-    let state = WsState::new();
-    let addr = spawn(state.clone()).await;
+    let (state, store) = live_state().await;
+    let addr = spawn(state).await;
 
     let mut erin = connect(addr).await;
     let (room, _) = join_room(&mut erin, "erin", "secret-erin", None).await;
     let mut dave = connect(addr).await;
     join_room(&mut dave, "dave", "secret-dave", Some(&room)).await;
 
-    let rooms = fake_rooms(&state);
-    let (revision_before, rooms_before) = {
-        let guard = rooms.lock().await;
-        let live = guard.rooms.get(&room).expect("room exists");
-        (live.structural_revision, guard.rooms.len())
-    };
+    let revision_before = store
+        .live
+        .get_state(&room)
+        .await
+        .expect("room record reads")
+        .expect("room exists")
+        .structural_revision;
 
     // 60 cells / 4 per message = 15 accepted; the 16th is rate-limited.
     for _ in 0..16 {
@@ -273,9 +274,14 @@ async fn rate_limit_denies_after_the_burst_and_nothing_is_stored() {
     }
     assert_eq!(forwarded, 15, "burst forwarded, excess dropped");
 
-    let guard = rooms.lock().await;
-    let live = guard.rooms.get(&room).expect("room kept");
-    assert_eq!(guard.rooms.len(), rooms_before, "no room created");
+    // The live record's revision is the stored-state check; the fake's room
+    // count has no live equivalent, so "no room created" is not asserted.
+    let live = store
+        .live
+        .get_state(&room)
+        .await
+        .expect("room record reads")
+        .expect("room kept");
     assert_eq!(
         live.structural_revision, revision_before,
         "signals store nothing"

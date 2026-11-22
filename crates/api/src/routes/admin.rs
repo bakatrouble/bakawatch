@@ -22,29 +22,32 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, patch},
 };
-use tower_sessions::{Session, SessionStore};
+use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
 use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser};
 use bakasync_auth::admin::{
     AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
 };
+use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_store::AuditLog;
+use bakasync_store::Store;
 use bakasync_store::admin::AdminBackend;
 
+/// Handler state: the connected store and the session records.
 #[derive(Debug, Clone)]
-pub struct AdminState<A, T> {
-    /// Account rows, the session index, and the audit list.
-    pub backend: A,
+pub struct AdminState {
+    /// The store: accounts, audit, rooms, and the session index.
+    pub store: Store,
     /// Live session records (deleted on disable).
-    pub sessions: T,
+    pub sessions: ValkeySessionStore,
 }
 
-impl<A, T> AdminState<A, T> {
-    /// Build handler state from a backend and a session store.
-    pub fn new(backend: A, sessions: T) -> Self {
-        Self { backend, sessions }
+impl AdminState {
+    /// Build handler state from the store and a session store.
+    #[must_use]
+    pub fn new(store: Store, sessions: ValkeySessionStore) -> Self {
+        Self { store, sessions }
     }
 }
 
@@ -125,20 +128,16 @@ fn update_error_response(error: UpdateError) -> Response {
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Admin role required"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn list_users<A, T>(
-    State(state): State<AdminState<A, T>>,
+pub async fn list_users(
+    State(state): State<AdminState>,
     session: Session,
     Query(query): Query<ListQuery>,
-) -> Response
-where
-    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
-    if let Err(response) = require_admin(&state.backend, &session).await {
+) -> Response {
+    if let Err(response) = require_admin(&state.store.admin, &session).await {
         return *response;
     }
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
-    match bakasync_auth::admin::list_users(&state.backend, limit, query.offset).await {
+    match bakasync_auth::admin::list_users(&state.store.admin, limit, query.offset).await {
         Ok(views) => (
             StatusCode::OK,
             Json(views.into_iter().map(user_row).collect::<Vec<_>>()),
@@ -164,17 +163,13 @@ where
 /// @return 403: $ProblemBody application/problem+json "Admin role required"
 /// @return 404: $ProblemBody application/problem+json "Unknown account"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
-pub async fn patch_user<A, T>(
-    State(state): State<AdminState<A, T>>,
+pub async fn patch_user(
+    State(state): State<AdminState>,
     session: Session,
     Path(uid): Path<String>,
     Json(body): Json<PatchUser>,
-) -> Response
-where
-    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
-    let actor = match require_admin(&state.backend, &session).await {
+) -> Response {
+    let actor = match require_admin(&state.store.admin, &session).await {
         Ok(uid) => uid,
         Err(response) => return *response,
     };
@@ -182,7 +177,7 @@ where
         site_role: body.site_role,
         disabled: body.disabled,
     };
-    match update_user(&state.backend, &state.sessions, &actor, &uid, &change).await {
+    match update_user(&state.store.admin, &state.sessions, &actor, &uid, &change).await {
         Ok(view) => (StatusCode::OK, Json(user_row(view))).into_response(),
         Err(error) => update_error_response(error),
     }
@@ -190,13 +185,9 @@ where
 
 /// Routes for the two admin endpoints. The caller wraps the merged app in
 /// the [`session_layer`](crate::session::layer::session_layer) middleware.
-pub fn router<A, T>(state: AdminState<A, T>) -> Router
-where
-    A: AdminBackend + AccountRepo + AuditLog + Clone + Send + Sync + 'static,
-    T: SessionStore + Clone + Send + Sync + 'static,
-{
+pub fn router(state: AdminState) -> Router {
     Router::new()
-        .route("/admin/users", get(list_users::<A, T>))
-        .route("/admin/users/{uid}", patch(patch_user::<A, T>))
+        .route("/admin/users", get(list_users))
+        .route("/admin/users/{uid}", patch(patch_user))
         .with_state(state)
 }

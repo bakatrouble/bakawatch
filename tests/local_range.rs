@@ -1,5 +1,5 @@
-//! Local-file relay integration tests (L01): range route end to end with a
-//! fake store and a fake provider channel (no network, no Valkey).
+//! Local-file relay integration tests (L01): range route end to end with the
+//! live store and a fake provider channel (no network).
 //!
 //! The fake provider subscribes to the in-process fan-out, answers
 //! `local-media:read` events by completing the parked request, and counts
@@ -28,12 +28,13 @@ use tower::ServiceExt as _;
 use bakasync_api::routes::local_gate::LocalViewerExtractor;
 use bakasync_api::routes::local_range;
 use bakasync_media::local::serve::RangeService;
-use bakasync_media::local::{
-    LocalMediaMeta, MediaMetaStore as _, MemoryLocalStore,
-    relay::{PendingChunks, ProviderTable},
-    viewer::{ViewerStore as _, issue_viewer_capability},
-};
-use bakasync_wire::fanout::Fanout;
+use bakasync_media::local::{relay::ProviderTable, viewer::issue_viewer_capability};
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
+use bakasync_store::media::model::LocalMediaMeta;
+use bakasync_store::media::seams::{MediaMetaStore as _, ViewerStore as _};
+use bakasync_store::store::MediaCache;
+use bakasync_ws::WsState;
 
 const ROOM: &str = "room-1";
 const MEDIA: &str = "m1";
@@ -47,20 +48,17 @@ fn fixture() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
 
-fn test_state(timeout: Duration) -> (RangeService<MemoryLocalStore>, MemoryLocalStore) {
-    let store = MemoryLocalStore::with_clock(1_000_000);
-    let state = RangeService {
-        store: store.clone(),
-        fanout: Fanout::new(64),
-        pending: PendingChunks::default(),
-        providers: ProviderTable::default(),
-        provider_timeout: timeout,
-    };
+async fn test_state(timeout: Duration) -> (RangeService<MediaCache>, Store) {
+    let store = bakasync_store::test_helpers::live_store().await;
+    let ws = WsState::new(RoomHub::new(store.clone()));
+    let mut state = local_range::live_range_service(&ws).expect("live range service");
+    state.provider_timeout = timeout;
     (state, store)
 }
 
-async fn seed_ready(store: &MemoryLocalStore, providers: &ProviderTable, socket: u64) -> String {
+async fn seed_ready(store: &Store, providers: &ProviderTable, socket: u64) -> String {
     store
+        .media
         .meta_put(&LocalMediaMeta {
             id: MEDIA.to_owned(),
             room_id: ROOM.to_owned(),
@@ -73,9 +71,11 @@ async fn seed_ready(store: &MemoryLocalStore, providers: &ProviderTable, socket:
         })
         .await
         .unwrap();
-    store.owner_add(ROOM, OWNER, MEDIA).await.unwrap();
+    store.media.owner_add(ROOM, OWNER, MEDIA).await.unwrap();
     providers.mark_ready(ROOM, MEDIA, OWNER, socket);
-    issue_viewer_capability(store, ROOM, VIEWER).await.unwrap()
+    issue_viewer_capability(&store.media, ROOM, VIEWER)
+        .await
+        .unwrap()
 }
 
 /// Fake provider: answers every `local-media:read` from `data`, counting
@@ -83,7 +83,7 @@ async fn seed_ready(store: &MemoryLocalStore, providers: &ProviderTable, socket:
 /// wait on before sending requests (fan-out drops without receivers).
 #[allow(clippy::cast_possible_truncation)] // read offsets in tests are block-scale; fit usize.
 fn spawn_provider(
-    state: &RangeService<MemoryLocalStore>,
+    state: &RangeService<MediaCache>,
     data: Vec<u8>,
 ) -> (Arc<AtomicUsize>, tokio::sync::oneshot::Receiver<()>) {
     let mut rx = state.fanout.subscribe();
@@ -153,7 +153,7 @@ fn get_uri(vt: Option<&str>) -> String {
 
 #[tokio::test]
 async fn vt_validation_and_ip_bind() {
-    let (state, store) = test_state(Duration::from_secs(5));
+    let (state, store) = test_state(Duration::from_secs(5)).await;
     let vt = seed_ready(&store, &state.providers, 7).await;
     let data = fixture();
     let (_reads, ready) = spawn_provider(&state, data);
@@ -183,7 +183,7 @@ async fn vt_validation_and_ip_bind() {
 
 #[tokio::test]
 async fn capability_invalidated_at_zero_presence() {
-    let (state, store) = test_state(Duration::from_secs(5));
+    let (state, store) = test_state(Duration::from_secs(5)).await;
     let vt = seed_ready(&store, &state.providers, 7).await;
     let data = fixture();
     let (_reads, ready) = spawn_provider(&state, data);
@@ -199,7 +199,7 @@ async fn capability_invalidated_at_zero_presence() {
     let (status, _, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::GONE);
     assert!(String::from_utf8_lossy(&body).contains("owner_offline"));
-    assert_eq!(store.viewer_get(ROOM, VIEWER).await.unwrap(), None);
+    assert_eq!(store.media.viewer_get(ROOM, VIEWER).await.unwrap(), None);
 
     // The same vt is now a bad token.
     let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
@@ -209,7 +209,7 @@ async fn capability_invalidated_at_zero_presence() {
 
 #[tokio::test]
 async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
-    let (state, store) = test_state(Duration::from_secs(5));
+    let (state, store) = test_state(Duration::from_secs(5)).await;
     let vt = seed_ready(&store, &state.providers, 7).await;
     let data = fixture();
     let (_reads, ready) = spawn_provider(&state, data.clone());
@@ -298,8 +298,8 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
 
 #[tokio::test]
 async fn block_cache_hit_avoids_a_provider_read() {
-    let (state, backend) = test_state(Duration::from_secs(5));
-    let vt = seed_ready(&backend, &state.providers, 7).await;
+    let (state, store) = test_state(Duration::from_secs(5)).await;
+    let vt = seed_ready(&store, &state.providers, 7).await;
     let data = fixture();
     let (provider_calls, ready) = spawn_provider(&state, data);
     ready.await.unwrap();
@@ -327,7 +327,7 @@ async fn block_cache_hit_avoids_a_provider_read() {
 
 #[tokio::test]
 async fn provider_timeout_gives_504() {
-    let (state, store) = test_state(Duration::from_millis(100));
+    let (state, store) = test_state(Duration::from_millis(100)).await;
     let vt = seed_ready(&store, &state.providers, 7).await;
     // No provider task: nobody answers the parked read.
     let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
@@ -343,7 +343,7 @@ async fn provider_timeout_gives_504() {
 
 #[tokio::test]
 async fn head_returns_headers_without_body() {
-    let (state, store) = test_state(Duration::from_secs(5));
+    let (state, store) = test_state(Duration::from_secs(5)).await;
     let vt = seed_ready(&store, &state.providers, 7).await;
     let data = fixture();
     let (_reads, ready) = spawn_provider(&state, data);

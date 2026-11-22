@@ -6,29 +6,33 @@ use serde_json::json;
 use tower_sessions::MemoryStore;
 
 use bakasync_domain::state::{Participant, Role};
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::Store;
+use bakasync_store::test_helpers::live_store;
 use bakasync_ws::WsState;
 
 use super::helpers::*;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+
+fn plain_ws(store: &Store) -> WsState {
+    WsState::new(RoomHub::new(store.clone()))
+}
 
 #[tokio::test]
 async fn signed_in_owner_rename_ok_and_fans_out() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (owner, cookie) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
     put_room(
-        &valkey.kv,
+        &store,
         &room_with_items("room-1", &owner, vec![item("item-0", "old")]),
     )
     .await;
-    let ws = WsState::new();
+    let ws = plain_ws(&store);
     let mut rx = ws.subscribe();
 
     let (status, body) = call(
-        app(rooms.clone(), accounts, &sessions, ws),
+        app(store.clone(), &sessions, ws),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         Some(&cookie),
@@ -48,10 +52,8 @@ async fn signed_in_owner_rename_ok_and_fans_out() {
 #[tokio::test]
 async fn anonymous_moderator_remove_ok_guest_forbidden() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
+    let store = live_store().await;
 
-    let rooms = valkey.store.clone();
     let mut state = room_with_items(
         "room-1",
         "owner-1",
@@ -63,14 +65,14 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
     state
         .participants
         .insert("guest-1".to_owned(), Participant::new(Role::Guest, 1));
-    put_room(&valkey.kv, &state).await;
+    put_room(&store, &state).await;
     for (user, secret) in [("mod-1", "s-mod"), ("guest-1", "s-guest")] {
-        store_identity(&valkey.kv, "room-1", user, secret).await;
+        store_identity(&store, "room-1", user, secret).await;
     }
 
     // Moderator removes through the anonymous pair.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -83,7 +85,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
     // Guest with a verified identity is still denied: same rule the WS gate
     // applies, decided through the shared gate function.
     let (status, body) = call(
-        app(rooms.clone(), accounts, &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "DELETE",
         "/api/rooms/room-1/playlist/items/item-1",
         None,
@@ -98,22 +100,20 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
 #[tokio::test]
 async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
+    let store = live_store().await;
 
-    let rooms = valkey.store.clone();
     put_room(
-        &valkey.kv,
+        &store,
         &room_with_items("room-1", "owner-1", vec![item("item-0", "a")]),
     )
     .await;
-    store_identity(&valkey.kv, "room-1", "mod-1", "s-mod").await;
+    store_identity(&store, "room-1", "mod-1", "s-mod").await;
 
     // Verified identity but no participant row: the default join role
     // (guest) denies, like a joined guest socket.
-    store_identity(&valkey.kv, "room-1", "stranger", "s-stranger").await;
+    store_identity(&store, "room-1", "stranger", "s-stranger").await;
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -125,7 +125,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 
     // Wrong secret fails closed.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -136,7 +136,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 
     // No identity at all fails closed.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -147,7 +147,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 
     // Unknown room is 404 even for a would-be owner.
     let (status, body) = call(
-        app(rooms.clone(), accounts, &sessions, WsState::new()),
+        app(store.clone(), &sessions, plain_ws(&store)),
         "PATCH",
         "/api/rooms/nope/playlist/items/item-0",
         None,
@@ -161,19 +161,17 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 #[tokio::test]
 async fn signed_in_moderator_participant_allowed_stranger_denied() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner, _) = register(&sessions, &accounts, "Owner").await;
-    let (moderator, mod_cookie) = register(&sessions, &accounts, "Mod").await;
-    let (_, stranger_cookie) = register(&sessions, &accounts, "Stranger").await;
+    let store = live_store().await;
+    let (owner, _) = register(&sessions, &store, "Owner").await;
+    let (moderator, mod_cookie) = register(&sessions, &store, "Mod").await;
+    let (_, stranger_cookie) = register(&sessions, &store, "Stranger").await;
 
-    let rooms = valkey.store.clone();
     let mut state = room_with_items("room-1", &owner, vec![item("item-0", "a")]);
     state
         .participants
         .insert(moderator.clone(), Participant::new(Role::Moderator, 1));
-    put_room(&valkey.kv, &state).await;
-    let build = || app(rooms.clone(), accounts.clone(), &sessions, WsState::new());
+    put_room(&store, &state).await;
+    let build = || app(store.clone(), &sessions, plain_ws(&store));
 
     let (status, _) = call(
         build(),

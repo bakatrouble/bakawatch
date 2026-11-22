@@ -31,13 +31,13 @@ use super::dispatch::snapshot::build_snapshot_value;
 use super::playlist_cmd::{PlaylistCtx, touch};
 use super::playlist_live::{allowlist, run_resolver};
 use super::playlist_mint::{MintTarget, mint_playable_url};
-use super::playlist_reclaim::ReclaimRoomStore;
 use crate::config::WsConfig;
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::{AllowList, DnsLookup};
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_domain::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
-use bakasync_store::valkey::Store;
+use bakasync_store::Store;
+use bakasync_store::seams::ReclaimRoomStore;
 use bakasync_wire::fanout::{Fanout, FanoutEvent};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
@@ -151,8 +151,8 @@ impl<R, T, D, V, C> StaleRefresh<R, T, D, V, C> {
 
 impl
     StaleRefresh<
-        Store,
-        Store,
+        bakasync_store::store::LiveRooms,
+        bakasync_store::store::Tokens,
         bakasync_domain::safety::SystemDns,
         LiveStaleResolve,
         SystemStaleClock,
@@ -163,8 +163,8 @@ impl
     #[must_use]
     pub fn live(store: &Store, fanout: &Fanout, serve: &WsConfig) -> Self {
         Self::new(StaleRefreshTarget {
-            rooms: store.clone(),
-            tokens: store.clone(),
+            rooms: store.live.clone(),
+            tokens: store.tokens.clone(),
             dns: bakasync_domain::safety::SystemDns,
             fanout: fanout.clone(),
             allow: allowlist(serve),

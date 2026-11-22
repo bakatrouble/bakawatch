@@ -6,13 +6,12 @@ use std::future::Future;
 
 use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Role, RoomState, now_ms};
+use bakasync_store::store::{LiveRooms, Rooms};
 use bakasync_store::{RenameOutcome, RoomRegistry};
 
 use crate::delete::{check_owner, is_site_admin};
-use crate::delete_store::DeleteStore;
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
-use crate::store::SaveRoomState;
 
 pub mod validate;
 
@@ -71,18 +70,18 @@ pub struct SettingsAttempt<'a, F> {
 ///
 /// # Errors
 /// [`SettingsRefusal`] for the refusal or failure the api maps to a status.
-pub async fn patch_settings<S, A, F>(
-    rooms: &S,
-    accounts: &A,
+pub async fn patch_settings<F>(
+    live: &LiveRooms,
+    rooms: &Rooms,
     hub: Option<&RoomHub>,
     attempt: SettingsAttempt<'_, F>,
 ) -> Result<RoomState, SettingsRefusal>
 where
-    S: DeleteStore + RoomRegistry + SaveRoomState,
-    A: RoomRegistry,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let saved = match rooms.find_room(attempt.room_id).await {
+    // The live record is canonical; the SQL registry holds the rename row
+    // and the creation-time snapshot.
+    let saved = match live.get_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(SettingsRefusal::RoomNotFound),
         Err(_) => return Err(SettingsRefusal::Internal),
@@ -110,15 +109,16 @@ where
         user_secret,
     } = &actor
     {
-        let verified = rooms
-            .identity_matches(&saved.room_id, user_id, user_secret)
+        let hash = live
+            .identity_hash(&saved.room_id, user_id)
             .await
             .map_err(|_| SettingsRefusal::Internal)?;
+        let verified = crate::identity::stored_identity_matches(hash.as_deref(), user_secret);
         if !verified {
             return Err(SettingsRefusal::Unauthorized);
         }
     }
-    let owner = check_owner(rooms, &saved, &actor)
+    let owner = check_owner(live, &saved, &actor)
         .await
         .map_err(|_| SettingsRefusal::Internal)?;
     let admin = is_site_admin(&actor);
@@ -127,11 +127,10 @@ where
     apply_patch(&mut next, &patch).await?;
     match patch.slug {
         Some(ref new) if *new != attempt.room_id => {
-            rename(rooms, accounts, hub, &saved, next, attempt.room_id, new).await
+            rename(live, rooms, hub, &saved, next, attempt.room_id, new).await
         }
         _ => {
-            rooms
-                .save_room_state(&next)
+            live.put_state(&next)
                 .await
                 .map_err(|_| SettingsRefusal::Internal)?;
             if let Some(hub) = hub {
@@ -143,40 +142,35 @@ where
 }
 
 /// The slug-change path: persist the mutated record, move the SQL registry
-/// row and then the Valkey record, rolling both back when a step refuses.
-async fn rename<S, A>(
-    rooms: &S,
-    accounts: &A,
+/// row, then move the live record, rolling both back when a step refuses.
+async fn rename(
+    live: &LiveRooms,
+    rooms: &Rooms,
     hub: Option<&RoomHub>,
     saved: &RoomState,
     next: RoomState,
     room_id: &str,
     new: &str,
-) -> Result<RoomState, SettingsRefusal>
-where
-    S: DeleteStore + RoomRegistry + SaveRoomState,
-    A: RoomRegistry,
-{
-    rooms
-        .save_room_state(&next)
+) -> Result<RoomState, SettingsRefusal> {
+    live.put_state(&next)
         .await
         .map_err(|_| SettingsRefusal::Internal)?;
     let now = now_ms();
     let mut sql_moved = false;
-    match accounts.rename_room(room_id, new, now).await {
+    match rooms.rename_room(room_id, new, now).await {
         Ok(RenameOutcome::Renamed(_)) => sql_moved = true,
-        // A missing SQL row is fine (pre-registry rooms): Valkey stays canonical.
+        // A missing SQL row is fine (pre-registry rooms): the live record stays canonical.
         Ok(RenameOutcome::NotFound) => {}
         Ok(RenameOutcome::Taken) => {
-            restore_original(rooms, saved).await;
+            restore_original(live, saved).await;
             return Err(SettingsRefusal::SlugTaken);
         }
         Err(_) => {
-            restore_original(rooms, saved).await;
+            restore_original(live, saved).await;
             return Err(SettingsRefusal::Internal);
         }
     }
-    let refusal = match rooms.rename_room(room_id, new, now).await {
+    let refusal = match live.rename_record(room_id, new, now).await {
         Ok(RenameOutcome::Renamed(moved)) => {
             if let Some(hub) = hub {
                 publish_room_changed(hub, &moved.room_id, &moved);
@@ -189,20 +183,20 @@ where
         Err(_) => SettingsRefusal::Internal,
     };
     if sql_moved {
-        rollback_sql(accounts, new, room_id, now).await;
+        rollback_sql(rooms, new, room_id, now).await;
     }
-    restore_original(rooms, saved).await;
+    restore_original(live, saved).await;
     Err(refusal)
 }
 
-async fn restore_original<S: SaveRoomState>(rooms: &S, saved: &RoomState) {
-    if let Err(error) = rooms.save_room_state(saved).await {
+async fn restore_original(live: &LiveRooms, saved: &RoomState) {
+    if let Err(error) = live.put_state(saved).await {
         tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
     }
 }
 
-async fn rollback_sql<A: RoomRegistry>(meta: &A, new: &str, old: &str, now: i64) {
-    if let Err(error) = meta.rename_room(new, old, now).await {
+async fn rollback_sql(rooms: &Rooms, new: &str, old: &str, now: i64) {
+    if let Err(error) = rooms.rename_room(new, old, now).await {
         tracing::warn!(error = ?error, "room settings SQL rollback failed; registry row points at the new slug");
     }
 }

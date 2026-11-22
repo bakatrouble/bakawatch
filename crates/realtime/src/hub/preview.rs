@@ -52,10 +52,8 @@ pub async fn run_preview(
         entries,
         truncated,
     };
-    let Some(store) = hub.store() else {
-        return vec![error_event("internal", None)];
-    };
-    match playlist_preview::save_preview(store, &record).await {
+    let store = hub.store();
+    match playlist_preview::save_preview(&store.live, &record).await {
         Ok(()) => vec![playlist_preview::preview_result_event(&record)],
         Err(_) => vec![error_event("internal", None)],
     }

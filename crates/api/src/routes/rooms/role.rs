@@ -32,11 +32,7 @@ use super::RoomsState;
 use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::ParticipantRoleRequest;
 use bakasync_auth::caller;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_realtime::delete_store::DeleteStore;
 use bakasync_realtime::participant_role::{RoleAttempt, RoleRefusal, set_role};
-use bakasync_realtime::store::SaveRoomState;
-use bakasync_store::RoomRegistry;
 use bakasync_wire::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 
@@ -72,16 +68,12 @@ fn refusal_response(refusal: RoleRefusal) -> Response {
 /// @return 403: $ProblemBody application/problem+json "Missing identity, or a caller that is not the owner"
 /// @return 404: $ProblemBody application/problem+json "Unknown room or unknown participant"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn update_participant_role<S, A>(
-    State(state): State<RoomsState<S, A>>,
+pub async fn update_participant_role(
+    State(state): State<RoomsState>,
     session: Session,
     Path((room_id, target_id)): Path<(String, String)>,
     body: Bytes,
-) -> Response
-where
-    S: DeleteStore + RoomRegistry + SaveRoomState + Clone + Send + Sync + 'static,
-    A: AccountRepo + RoomRegistry + Clone + Send + Sync + 'static,
-{
+) -> Response {
     // A body that is not a JSON role object is `invalid_payload`
     // (unknown role strings and missing roles fail the same way).
     let request: ParticipantRoleRequest = match serde_json::from_slice(body.as_ref()) {
@@ -89,7 +81,7 @@ where
         Err(_) => return refusal_response(RoleRefusal::InvalidPayload),
     };
     let session_actor = async {
-        caller::session_account(&state.accounts, &session)
+        caller::session_account(&state.store.accounts, &session)
             .await
             .map(|account| account.as_ref().map(caller::account_caller))
             .map_err(|_| ())
@@ -106,7 +98,7 @@ where
         anonymous,
     };
     let hub = state.ws.as_ref().map(WsState::hub);
-    match set_role(&state.rooms, hub, attempt).await {
+    match set_role(&state.store.live, hub, attempt).await {
         Ok(next) => {
             let youtube_default = state
                 .ws

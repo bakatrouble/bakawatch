@@ -23,40 +23,31 @@ use tower_sessions::Session;
 use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::DeleteRequest;
 use bakasync_auth::caller;
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_realtime::delete::request::{DeleteAttempt, RequestError, request_delete};
-use bakasync_realtime::delete_store::DeleteStore;
-use bakasync_store::valkey::Store;
-use bakasync_store::{AuditLog, RoomRegistry};
+use bakasync_store::Store;
 use bakasync_ws::WsState;
 
 pub mod role;
 pub mod settings;
 pub(crate) mod settings_patch;
 
-/// Shared handler state: the room backend plus the account backend.
+/// Shared handler state: the connected store and the live socket handles.
 #[derive(Debug, Clone)]
-pub struct RoomsState<S = Store, A = Store> {
-    /// Room keys backend (Valkey in prod, fake in tests).
-    pub rooms: S,
-    /// Account backend for the session → caller mapping.
-    pub accounts: A,
-    /// Live socket handles (fan-out + registry). `None` in unit tests and
-    /// in servers started without WS state: deletion still removes the room
-    /// but no socket is notified. Production always sets this (see
-    /// `main.rs`), so connected sockets receive `room:deleted` and close
-    /// no matter which surface deleted the room.
+pub struct RoomsState {
+    /// The store: rooms, live room record, accounts, and the audit log.
+    pub store: Store,
+    /// Live socket handles (fan-out + registry). `None` when the server runs
+    /// without WS state: deletion still removes the room but no socket is
+    /// notified. Production always sets this, so connected sockets receive
+    /// `room:deleted` and close no matter which surface deleted the room.
     pub ws: Option<WsState>,
 }
 
-impl<S, A> RoomsState<S, A> {
-    /// Build handler state from a room backend and an account backend.
-    pub fn new(rooms: S, accounts: A) -> Self {
-        Self {
-            rooms,
-            accounts,
-            ws: None,
-        }
+impl RoomsState {
+    /// Handler state over the connected store.
+    #[must_use]
+    pub fn new(store: Store) -> Self {
+        Self { store, ws: None }
     }
 
     /// Attach the live socket handles so deletion notifies member sockets.
@@ -86,18 +77,14 @@ fn err(status: StatusCode, code: &str) -> Response {
 /// @return 403: $ProblemBody application/problem+json "Neither owner nor admin"
 /// @return 404: $ProblemBody application/problem+json "Unknown room"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn delete_room_handler<S, A>(
-    State(state): State<RoomsState<S, A>>,
+pub async fn delete_room_handler(
+    State(state): State<RoomsState>,
     session: Session,
     Path(room_id): Path<String>,
     Json(body): Json<DeleteRequest>,
-) -> Response
-where
-    S: DeleteStore + Clone + Send + Sync + 'static,
-    A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let session_actor = async {
-        caller::session_account(&state.accounts, &session)
+        caller::session_account(&state.store.accounts, &session)
             .await
             .map(|account| account.as_ref().map(caller::account_caller))
             .map_err(|_| ())
@@ -113,7 +100,15 @@ where
         anonymous,
     };
     let hub = state.ws.as_ref().map(WsState::hub);
-    match request_delete(&state.rooms, &state.accounts, hub, attempt).await {
+    match request_delete(
+        &state.store.live,
+        &state.store.rooms,
+        &state.store.audit,
+        hub,
+        attempt,
+    )
+    .await
+    {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(RequestError::NotFound) => err(StatusCode::NOT_FOUND, "room_not_found"),
         Err(RequestError::Forbidden) => err(StatusCode::FORBIDDEN, "forbidden"),
@@ -125,26 +120,13 @@ where
 /// Route for `DELETE /api/rooms/{id}`, `PATCH /api/rooms/{id}/settings`,
 /// and `PUT /api/rooms/{id}/participants/{userId}/role`.
 /// Mounted under the session layer.
-pub fn router<S, A>(state: RoomsState<S, A>) -> Router
-where
-    S: DeleteStore
-        + RoomRegistry
-        + bakasync_realtime::store::SaveRoomState
-        + Clone
-        + Send
-        + Sync
-        + 'static,
-    A: AccountRepo + RoomRegistry + AuditLog + Clone + Send + Sync + 'static,
-{
+pub fn router(state: RoomsState) -> Router {
     Router::new()
-        .route("/rooms/{id}", delete(delete_room_handler::<S, A>))
-        .route(
-            "/rooms/{id}/settings",
-            patch(settings::patch_room_settings::<S, A>),
-        )
+        .route("/rooms/{id}", delete(delete_room_handler))
+        .route("/rooms/{id}/settings", patch(settings::patch_room_settings))
         .route(
             "/rooms/{id}/participants/{userId}/role",
-            put(role::update_participant_role::<S, A>),
+            put(role::update_participant_role),
         )
         .with_state(state)
 }

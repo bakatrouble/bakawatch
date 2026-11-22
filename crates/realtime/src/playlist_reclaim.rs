@@ -13,7 +13,6 @@
 //! backend; [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
 //! through [`reclaim_interval_ms`](bakasync_media::ytdlp::reclaim::reclaim_interval_ms).
 
-use std::fmt::Display;
 use std::future::Future;
 use std::time::Duration;
 
@@ -23,9 +22,8 @@ use crate::config::WsConfig;
 use bakasync_domain::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::SystemDns;
-use bakasync_domain::state::{RoomState, now_ms};
-use bakasync_store::room_state::RoomStoreError;
-use bakasync_store::valkey::Store;
+use bakasync_domain::state::now_ms;
+use bakasync_store::seams::ReclaimRoomStore;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.
@@ -38,32 +36,6 @@ pub fn should_spawn_reclaim(has_live_store: bool) -> bool {
 #[must_use]
 pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
     Duration::from_millis(reclaim_interval_ms(serve.ytdlp_timeout_ms))
-}
-
-/// Room-state seam behind the re-queue handler: [`Store`] in production, an
-/// in-memory map in tests.
-pub trait ReclaimRoomStore {
-    /// Load or save failure (logged; the pass counts it as marked error).
-    type Error: Display;
-    /// Load the room state, or `None` when the room is gone.
-    fn load_room(
-        &self,
-        room_id: &str,
-    ) -> impl Future<Output = Result<Option<RoomState>, Self::Error>> + Send;
-    /// Persist the room state (atomic, no TTL).
-    fn save_room(&self, state: &RoomState) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
-impl ReclaimRoomStore for Store {
-    type Error = RoomStoreError;
-
-    async fn load_room(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
-        self.get_room_state(room_id).await
-    }
-
-    async fn save_room(&self, state: &RoomState) -> Result<(), RoomStoreError> {
-        self.put_room_state(state).await
-    }
 }
 
 /// Re-run one abandoned resolve: `resolve` maps `(url, name)` to the T19
@@ -124,7 +96,7 @@ where
 /// exactly as T12 runs it. Any failure — including an unavailable yt-dlp
 /// binary — marks the item `resolve_abandoned`.
 pub async fn handle_abandoned_resolve_live(
-    store: &Store,
+    store: &bakasync_store::Store,
     serve: &WsConfig,
     room_id: String,
     item_id: String,
@@ -136,8 +108,8 @@ pub async fn handle_abandoned_resolve_live(
         now_ms: u64::try_from(now_ms()).unwrap_or(0),
     };
     Box::pin(super::playlist_mint::handle_abandoned_resolve_with_mint(
-        store,
-        store,
+        &store.live,
+        &store.tokens,
         &SystemDns,
         serve,
         target,
@@ -158,7 +130,6 @@ pub async fn handle_abandoned_resolve_live(
 mod tests {
     use std::collections::HashMap;
     use std::sync::Arc;
-    use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use serde_json::json;
@@ -166,28 +137,6 @@ mod tests {
     use super::*;
     use bakasync_domain::media::{PlaybackMode, SourceKind};
     use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
-
-    #[derive(Default)]
-    struct FakeRooms {
-        rooms: Mutex<HashMap<String, RoomState>>,
-    }
-
-    #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-    impl ReclaimRoomStore for FakeRooms {
-        type Error = String;
-
-        async fn load_room(&self, room_id: &str) -> Result<Option<RoomState>, String> {
-            Ok(self.rooms.lock().expect("rooms").get(room_id).cloned())
-        }
-
-        async fn save_room(&self, state: &RoomState) -> Result<(), String> {
-            self.rooms
-                .lock()
-                .expect("rooms")
-                .insert(state.room_id.clone(), state.clone());
-            Ok(())
-        }
-    }
 
     fn serve_config() -> WsConfig {
         WsConfig::test_config()
@@ -201,10 +150,12 @@ mod tests {
         config
     }
 
-    /// One room `r1` with one item `i1` in `status`; returns the store and
-    /// the pre-handler structural revision.
-    fn seeded_room(status: &str) -> (FakeRooms, u64) {
-        let store = FakeRooms::default();
+    async fn live_rooms() -> bakasync_store::store::LiveRooms {
+        bakasync_store::test_helpers::live_store().await.live
+    }
+
+    async fn seeded_room(status: &str) -> (bakasync_store::store::LiveRooms, u64) {
+        let store = live_rooms().await;
         let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
         state.playlist.push(PlaylistItem {
             id: "i1".to_owned(),
@@ -217,11 +168,7 @@ mod tests {
             extra: HashMap::new(),
         });
         let revision = state.structural_revision;
-        store
-            .rooms
-            .lock()
-            .expect("rooms")
-            .insert("r1".to_owned(), state);
+        store.put_state(&state).await.expect("seed");
         (store, revision)
     }
 
@@ -243,12 +190,11 @@ mod tests {
         }
     }
 
-    fn saved_item(store: &FakeRooms) -> PlaylistItem {
+    async fn saved_item(store: &bakasync_store::store::LiveRooms) -> PlaylistItem {
         store
-            .rooms
-            .lock()
-            .expect("rooms")
-            .get("r1")
+            .get_state("r1")
+            .await
+            .expect("read")
             .expect("room saved")
             .playlist
             .iter()
@@ -259,7 +205,7 @@ mod tests {
 
     #[tokio::test]
     async fn resolving_item_is_rerun_and_marked_ready() {
-        let (store, before) = seeded_room("resolving");
+        let (store, before) = seeded_room("resolving").await;
         let serve = serve_config();
         let called = Arc::new(AtomicBool::new(false));
         let hit = called.clone();
@@ -277,19 +223,25 @@ mod tests {
         .await;
         assert_eq!(decision, ReclaimDecision::Requeued);
         assert!(called.load(Ordering::SeqCst), "resolver must re-run");
-        let item = saved_item(&store);
+        let item = saved_item(&store).await;
         assert_eq!(item.ingest_status, "ready");
         assert_eq!(item.name, "Ready Title");
         assert_eq!(item.playable_url, "https://cdn.example/x.mp4");
         assert!(
-            store.rooms.lock().expect("rooms")["r1"].structural_revision > before,
+            store
+                .get_state("r1")
+                .await
+                .expect("read")
+                .expect("room")
+                .structural_revision
+                > before,
             "write must bump the revision"
         );
     }
 
     #[tokio::test]
     async fn ready_item_is_dropped_without_rerun() {
-        let (store, before) = seeded_room("ready");
+        let (store, before) = seeded_room("ready").await;
         let serve = serve_config();
         let called = Arc::new(AtomicBool::new(false));
         let hit = called.clone();
@@ -307,7 +259,12 @@ mod tests {
         assert_eq!(decision, ReclaimDecision::Dropped);
         assert!(!called.load(Ordering::SeqCst), "no re-run for a ready item");
         assert_eq!(
-            store.rooms.lock().expect("rooms")["r1"].structural_revision,
+            store
+                .get_state("r1")
+                .await
+                .expect("read")
+                .expect("room")
+                .structural_revision,
             before,
             "drop writes nothing"
         );
@@ -315,7 +272,7 @@ mod tests {
 
     #[tokio::test]
     async fn failing_rerun_marks_resolve_abandoned() {
-        let (store, before) = seeded_room("resolving");
+        let (store, before) = seeded_room("resolving").await;
         let serve = serve_config();
         let decision = handle_abandoned_resolve(
             &store,
@@ -330,14 +287,20 @@ mod tests {
         )
         .await;
         assert_eq!(decision, ReclaimDecision::MarkedError);
-        let item = saved_item(&store);
+        let item = saved_item(&store).await;
         assert_eq!(item.ingest_status, "error");
         assert_eq!(
             item.extra.get("ingestError"),
             Some(&json!(RESOLVE_ABANDONED))
         );
         assert!(
-            store.rooms.lock().expect("rooms")["r1"].structural_revision > before,
+            store
+                .get_state("r1")
+                .await
+                .expect("read")
+                .expect("room")
+                .structural_revision
+                > before,
             "error write must bump the revision"
         );
     }
@@ -345,7 +308,7 @@ mod tests {
     #[tokio::test]
     async fn missing_room_or_item_is_dropped() {
         let serve = serve_config();
-        let (store, before) = seeded_room("resolving");
+        let (store, before) = seeded_room("resolving").await;
         for (room, item) in [("nope", "i1"), ("r1", "nope")] {
             let decision = handle_abandoned_resolve(
                 &store,
@@ -364,7 +327,12 @@ mod tests {
             );
         }
         assert_eq!(
-            store.rooms.lock().expect("rooms")["r1"].structural_revision,
+            store
+                .get_state("r1")
+                .await
+                .expect("read")
+                .expect("room")
+                .structural_revision,
             before,
             "drops write nothing"
         );

@@ -1,5 +1,5 @@
-//! Room-deletion key-sweep tests over the in-process [`SqlStore`],
-//! against the real store instead of a second fake.
+//! Room-deletion key-sweep tests over the real store (live Valkey plus
+//! in-memory SQLite), instead of a second fake.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -41,65 +41,146 @@ async fn audit_entry_shape_matches_admin_list() {
     assert_eq!(entry["time"], 7);
 }
 
-use bakasync_realtime::playlist_preview::{PreviewRecord, PreviewStore, save_preview};
-use bakasync_store::test_helpers::Kv;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_realtime::playlist_preview::{PreviewRecord, save_preview};
+use bakasync_store::media::model::LocalMediaMeta;
+use bakasync_store::media::seams::{BlockCache, MediaMetaStore};
+use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakasync_store::valkey::keys;
+use bakasync_store::{RoomRegistration, RoomRegistry, Store};
 
-/// Persist a room like the claim path does: state JSON, `room:index`,
-/// and the owner's `user:{uid}:rooms` entry for user-owned rooms.
-async fn put_room(kv: &Kv, state: &RoomState) {
-    kv.set(
-        &keys::room_state(&state.room_id),
-        &serde_json::to_string(state).expect("state serializes"),
-    )
-    .await;
-    kv.sadd(keys::room_index(), &state.room_id).await;
-    if state.owner_kind == OwnerKind::User {
-        kv.sadd(&keys::user_rooms(&state.owner_id), &state.room_id)
-            .await;
-    }
+/// A store on a fresh keyspace, plus the raw handle on the same keyspace for
+/// the index sets no repo reads (owner sets, room media and preview indexes).
+async fn fixture() -> (Store, Kv) {
+    let valkey = live_valkey().await;
+    let sql = live_sql(&valkey.store).await;
+    (Store::from_parts(valkey.store, sql), valkey.kv)
 }
 
-/// Store local media like the media write path does: the meta JSON
-/// (with `ownerUserId` for the sweep), the owner's set member, the
-/// room-index member, `starts` block entries plus the block index.
+/// Persist a room like the production join path does: the live record and
+/// index through the slug claim, plus the SQL registry row ownership and
+/// deletion read.
+async fn put_room(store: &Store, state: &RoomState) {
+    store
+        .live
+        .release_slug(&state.room_id)
+        .await
+        .expect("release previous record");
+    let json = serde_json::to_string(state).expect("state serializes");
+    let claimed = store
+        .live
+        .claim_slug(&state.room_id, &json)
+        .await
+        .expect("claim slug");
+    assert!(claimed, "slug is free for the fixture room");
+    store
+        .rooms
+        .register_room(RoomRegistration {
+            slug: &state.room_id,
+            owner_id: &state.owner_id,
+            owner_kind: state.owner_kind,
+            permanent: state.permanent,
+            display_name: state.display_name.as_deref(),
+            now_ms: state.owner_updated_at,
+        })
+        .await
+        .expect("register room");
+}
+
+/// Whether `room_id` is in the SQL owner list for `uid` (the canonical
+/// owner membership; the legacy Valkey owner set is write-only).
+async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
+    use bakasync_store::RoomRegistry as _;
+    store
+        .rooms
+        .list_owned_rooms(uid)
+        .await
+        .expect("list owned rooms")
+        .iter()
+        .any(|room| room.room_id == room_id)
+}
+
+/// Store local media like the media write path does: the meta record (which
+/// indexes the room's media ids), the owner's set member, and one block per
+/// start offset (which indexes the media's blocks).
 async fn put_local_media(
-    kv: &Kv,
+    store: &Store,
     room_id: &str,
     owner_id: &str,
     media_id: &str,
     block_starts: &[u64],
 ) {
-    kv.set(
-        &keys::local_media(media_id),
-        &format!(r#"{{"id":{media_id:?},"roomId":{room_id:?},"ownerUserId":{owner_id:?}}}"#),
-    )
-    .await;
-    kv.sadd(&keys::local_media_room_owner(room_id, owner_id), media_id)
-        .await;
-    kv.sadd(&keys::local_media_room_ids(room_id), media_id)
-        .await;
+    let meta = LocalMediaMeta {
+        id: media_id.to_owned(),
+        room_id: room_id.to_owned(),
+        owner_user_id: owner_id.to_owned(),
+        name: String::new(),
+        size_bytes: None,
+        content_type: None,
+        ready: false,
+        abr: None,
+    };
+    store.media.meta_put(&meta).await.expect("meta put");
+    store
+        .media
+        .owner_add(room_id, owner_id, media_id)
+        .await
+        .expect("owner add");
     for start in block_starts {
-        kv.set(&keys::local_media_block(media_id, *start), "Zg==")
-            .await;
-        kv.sadd(&keys::local_media_blocks(media_id), &start.to_string())
-            .await;
+        store
+            .media
+            .block_put(media_id, *start, b"f")
+            .await
+            .expect("block put");
     }
 }
 
+/// Whether the live room record exists.
+async fn has_state(store: &Store, room_id: &str) -> bool {
+    store
+        .live
+        .get_state(room_id)
+        .await
+        .expect("read room state")
+        .is_some()
+}
+
+/// Whether the playlist preview record exists.
+async fn has_preview(store: &Store, preview_key: &str) -> bool {
+    store
+        .live
+        .preview_get(preview_key)
+        .await
+        .expect("read preview")
+        .is_some()
+}
+
+/// Whether the local media meta record exists.
+async fn has_meta(store: &Store, media_id: &str) -> bool {
+    store
+        .media
+        .meta_get(media_id)
+        .await
+        .expect("read media meta")
+        .is_some()
+}
+
+/// Whether the media block at `start` exists.
+async fn has_block(store: &Store, media_id: &str, start: u64) -> bool {
+    store
+        .media
+        .block_get(media_id, start)
+        .await
+        .expect("read media block")
+        .is_some()
+}
+
 /// Whether the id is still in `room:index`.
-async fn indexed(kv: &Kv, room_id: &str) -> bool {
-    indexed_in(kv, keys::room_index(), room_id).await
-}
-
-/// Whether `room_id` is still in the owner's `user:{uid}:rooms` set.
-async fn owner_indexed(kv: &Kv, uid: &str, room_id: &str) -> bool {
-    indexed_in(kv, &keys::user_rooms(uid), room_id).await
-}
-
-async fn indexed_in(kv: &Kv, set_key: &str, room_id: &str) -> bool {
-    kv.set_members(set_key).await.contains(&room_id.to_owned())
+async fn indexed(store: &Store, room_id: &str) -> bool {
+    store
+        .live
+        .slug_indexed(room_id)
+        .await
+        .expect("read room index")
 }
 
 fn owner() -> Caller {
@@ -121,175 +202,142 @@ fn preview(room: &str, id: &str) -> PreviewRecord {
 
 #[tokio::test]
 async fn delete_removes_only_target_room_previews_and_media() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, kv) = fixture().await;
     for room in ["r1", "r2"] {
         put_room(
-            &valkey.kv,
+            &store,
             &create_room_state(room, "owner-1", OwnerKind::User, 1),
         )
         .await;
-        save_preview(&valkey.store, &preview(room, &format!("p-{room}")))
+        save_preview(&store.live, &preview(room, &format!("p-{room}")))
             .await
             .expect("save preview");
-        put_local_media(
-            &valkey.kv,
-            room,
-            "owner-1",
-            &format!("m-{room}"),
-            &[0, 262_144],
-        )
-        .await;
+        put_local_media(&store, room, "owner-1", &format!("m-{room}"), &[0, 262_144]).await;
     }
 
     assert_eq!(
-        delete_room(&valkey.store, &store, "r1", &owner()).await,
+        delete_room(&store.live, &store.rooms, &store.audit, "r1", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
 
-    assert!(!valkey.kv.has_key(&keys::room_state("r1")).await);
-    assert!(!valkey.kv.has_key(&keys::playlist_preview("p-r1")).await);
+    assert!(!has_state(&store, "r1").await);
+    assert!(!has_preview(&store, &keys::playlist_preview("p-r1")).await);
     assert_eq!(
-        valkey
-            .kv
-            .set_members(&keys::playlist_room_previews("r1"))
-            .await,
+        kv.set_members(&keys::playlist_room_previews("r1")).await,
         [] as [std::string::String; 0]
     );
-    assert!(!valkey.kv.has_key(&keys::local_media("m-r1")).await);
-    assert!(!valkey.kv.has_key(&keys::local_media_blocks("m-r1")).await);
-    assert!(!valkey.kv.has_key(&keys::local_media_block("m-r1", 0)).await);
+    assert!(!has_meta(&store, "m-r1").await);
+    assert!(!kv.has_key(&keys::local_media_blocks("m-r1")).await);
+    assert!(!has_block(&store, "m-r1", 0).await);
     assert!(
-        !valkey
-            .kv
-            .has_key(&keys::local_media_room_owner("r1", "owner-1"))
+        !kv.has_key(&keys::local_media_room_owner("r1", "owner-1"))
             .await
     );
     assert_eq!(
-        valkey
-            .kv
-            .set_members(&keys::local_media_room_ids("r1"))
-            .await,
+        kv.set_members(&keys::local_media_room_ids("r1")).await,
         [] as [std::string::String; 0]
     );
-    assert!(!indexed(&valkey.kv, "r1").await);
+    assert!(!indexed(&store, "r1").await);
 
     // The other room is untouched: state, preview, media, blocks, indexes.
-    assert!(valkey.kv.has_key(&keys::room_state("r2")).await);
-    assert!(valkey.kv.has_key(&keys::playlist_preview("p-r2")).await);
+    assert!(has_state(&store, "r2").await);
+    assert!(has_preview(&store, &keys::playlist_preview("p-r2")).await);
     assert_eq!(
-        valkey
-            .kv
-            .set_members(&keys::playlist_room_previews("r2"))
-            .await,
+        kv.set_members(&keys::playlist_room_previews("r2")).await,
         vec!["p-r2".to_owned()]
     );
-    assert!(valkey.kv.has_key(&keys::local_media("m-r2")).await);
-    assert!(valkey.kv.has_key(&keys::local_media_blocks("m-r2")).await);
-    assert!(valkey.kv.has_key(&keys::local_media_block("m-r2", 0)).await);
+    assert!(has_meta(&store, "m-r2").await);
+    assert!(kv.has_key(&keys::local_media_blocks("m-r2")).await);
+    assert!(has_block(&store, "m-r2", 0).await);
     assert!(
-        valkey
-            .kv
-            .has_key(&keys::local_media_room_owner("r2", "owner-1"))
+        kv.has_key(&keys::local_media_room_owner("r2", "owner-1"))
             .await
     );
     assert_eq!(
-        valkey
-            .kv
-            .set_members(&keys::local_media_room_ids("r2"))
-            .await,
+        kv.set_members(&keys::local_media_room_ids("r2")).await,
         vec!["m-r2".to_owned()]
     );
-    assert!(indexed(&valkey.kv, "r2").await);
+    assert!(indexed(&store, "r2").await);
 }
 
 #[tokio::test]
 async fn preview_saved_then_deleted_leaves_no_index_member() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, kv) = fixture().await;
     put_room(
-        &valkey.kv,
+        &store,
         &create_room_state("r9", "owner-1", OwnerKind::User, 1),
     )
     .await;
     let record = preview("r9", "p-9");
-    save_preview(&valkey.store, &record)
+    save_preview(&store.live, &record)
         .await
         .expect("save preview");
     assert_eq!(
-        valkey
-            .kv
-            .set_members(&keys::playlist_room_previews("r9"))
-            .await,
+        kv.set_members(&keys::playlist_room_previews("r9")).await,
         vec!["p-9".to_owned()]
     );
     assert_eq!(
-        valkey
-            .store
-            .get_preview(&keys::playlist_preview("p-9"))
+        store
+            .live
+            .preview_get(&keys::playlist_preview("p-9"))
             .await
             .expect("read preview"),
         Some(serde_json::to_string(&record).expect("record json"))
     );
 
     assert_eq!(
-        delete_room(&valkey.store, &store, "r9", &owner()).await,
+        delete_room(&store.live, &store.rooms, &store.audit, "r9", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
-    assert!(!valkey.kv.has_key(&keys::playlist_preview("p-9")).await);
+    assert!(!has_preview(&store, &keys::playlist_preview("p-9")).await);
     assert_eq!(
-        valkey
-            .kv
-            .set_members(&keys::playlist_room_previews("r9"))
-            .await,
+        kv.set_members(&keys::playlist_room_previews("r9")).await,
         [] as [std::string::String; 0]
     );
 }
 
 #[tokio::test]
 async fn delete_user_room_clears_only_its_owner_member() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, _kv) = fixture().await;
     put_room(
-        &valkey.kv,
+        &store,
         &create_room_state("r1", "owner-1", OwnerKind::User, 1),
     )
     .await;
     put_room(
-        &valkey.kv,
+        &store,
         &create_room_state("r2", "owner-1", OwnerKind::User, 1),
     )
     .await;
     put_room(
-        &valkey.kv,
+        &store,
         &create_room_state("r3", "owner-2", OwnerKind::User, 1),
     )
     .await;
 
     assert_eq!(
-        delete_room(&valkey.store, &store, "r1", &owner()).await,
+        delete_room(&store.live, &store.rooms, &store.audit, "r1", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
 
-    assert!(!indexed(&valkey.kv, "r1").await);
-    assert!(indexed(&valkey.kv, "r2").await);
-    assert!(indexed(&valkey.kv, "r3").await);
-    assert!(!owner_indexed(&valkey.kv, "owner-1", "r1").await);
-    assert!(owner_indexed(&valkey.kv, "owner-1", "r2").await);
-    assert!(owner_indexed(&valkey.kv, "owner-2", "r3").await);
+    assert!(!indexed(&store, "r1").await);
+    assert!(indexed(&store, "r2").await);
+    assert!(indexed(&store, "r3").await);
+    assert!(!owner_listed(&store, "owner-1", "r1").await);
+    assert!(owner_listed(&store, "owner-1", "r2").await);
+    assert!(owner_listed(&store, "owner-2", "r3").await);
 }
 
 #[tokio::test]
 async fn delete_anonymous_room_touches_no_owner_index() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let (store, kv) = fixture().await;
     put_room(
-        &valkey.kv,
+        &store,
         &create_room_state("a1", "anon-1", OwnerKind::Anonymous, 1),
     )
     .await;
     put_room(
-        &valkey.kv,
+        &store,
         &create_room_state("u1", "owner-1", OwnerKind::User, 1),
     )
     .await;
@@ -299,12 +347,12 @@ async fn delete_anonymous_room_touches_no_owner_index() {
     };
 
     assert_eq!(
-        delete_room(&valkey.store, &store, "a1", &admin).await,
+        delete_room(&store.live, &store.rooms, &store.audit, "a1", &admin).await,
         Ok(DeleteOutcome::Deleted)
     );
 
-    assert!(!indexed(&valkey.kv, "a1").await);
-    assert!(indexed(&valkey.kv, "u1").await);
-    assert!(owner_indexed(&valkey.kv, "owner-1", "u1").await);
-    assert!(!valkey.kv.has_key(&keys::user_rooms("anon-1")).await);
+    assert!(!indexed(&store, "a1").await);
+    assert!(indexed(&store, "u1").await);
+    assert!(owner_listed(&store, "owner-1", "u1").await);
+    assert!(!kv.has_key(&keys::user_rooms("anon-1")).await);
 }

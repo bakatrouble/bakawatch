@@ -9,21 +9,14 @@
 //! S2C envelope constructors. Callers publish the returned values through the
 //! `ws` `Fanout` broadcast wrapper so every socket in the
 //! room receives `room:*` and `presence:batch` events (in-process fan-out,
-//! no Valkey pub/sub). [`store_join`] runs the same flow against
-//! Valkey for the production transport; [`flow`] mirrors it on [`FakeStore`](flow::FakeStore)
-//! for tests.
+//! no Valkey pub/sub). [`store_join`] runs the join flow against
+//! the store for the production transport.
 //!
 //! S2C events not yet emitted on a timer (later tickets): `room:snapshot`
 //! structure ticks (~100 ms), `local-media:*` relay/P2P signaling,
 //! `playlist:*` preview/import results (T10–T12), and `room:deleted` emission
 //! itself (T25; the message constructor and the socket close live here).
 
-// The whole fake join flow (`FakeStore`, `handle_join_fake` and
-// their private helpers) is behind `test-helpers` so release builds never
-// contain it. Integration tests enable the feature via dev-dependencies;
-// unit tests see it through `cfg(test)`.
-#[cfg(any(test, feature = "test-helpers"))]
-pub mod flow;
 pub mod join;
 pub mod join_core;
 pub mod router;
@@ -31,8 +24,6 @@ pub mod s2c;
 pub mod snapshot;
 pub mod store_join;
 
-#[cfg(any(test, feature = "test-helpers"))]
-pub use flow::{FakeStore, handle_join_fake};
 pub use join::{
     JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload,
     rejected_event, resolve_caller,

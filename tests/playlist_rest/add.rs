@@ -5,25 +5,24 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
+use bakasync_realtime::hub::RoomHub;
+use bakasync_store::test_helpers::live_store;
 use bakasync_ws::WsState;
 
 use super::helpers::*;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn add_local_returns_created_item_and_fans_out() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (owner, cookie) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &room_with_items("room-1", &owner, vec![])).await;
-    let ws = WsState::new();
+    put_room(&store, &room_with_items("room-1", &owner, vec![])).await;
+    let ws = WsState::new(RoomHub::new(store.clone()));
     let mut rx = ws.subscribe();
 
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, ws),
+        app(store.clone(), &sessions, ws),
         "POST",
         "/api/rooms/room-1/playlist/items/local",
         Some(&cookie),
@@ -49,7 +48,11 @@ async fn add_local_returns_created_item_and_fans_out() {
 
     // A bad uuid is a 400 invalid_payload, like the socket decode was.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        app(
+            store.clone(),
+            &sessions,
+            WsState::new(RoomHub::new(store.clone())),
+        ),
         "POST",
         "/api/rooms/room-1/playlist/items/local",
         Some(&cookie),
@@ -68,20 +71,25 @@ async fn add_local_returns_created_item_and_fans_out() {
 #[tokio::test]
 async fn add_url_rejects_ssrf_empty_and_full_playlists() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (owner, cookie) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (owner, cookie) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
     put_room(
-        &valkey.kv,
+        &store,
         &room_with_items("room-1", &owner, vec![item("item-0", "a")]),
     )
     .await;
+    let build = || {
+        app(
+            store.clone(),
+            &sessions,
+            WsState::new(RoomHub::new(store.clone())),
+        )
+    };
 
     // Link-local URL: SSRF-gated without touching the network.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        build(),
         "POST",
         "/api/rooms/room-1/playlist/items",
         Some(&cookie),
@@ -93,7 +101,7 @@ async fn add_url_rejects_ssrf_empty_and_full_playlists() {
 
     // Empty URL is a bad payload.
     let (status, body) = call(
-        app(rooms.clone(), accounts.clone(), &sessions, WsState::new()),
+        build(),
         "POST",
         "/api/rooms/room-1/playlist/items",
         Some(&cookie),
@@ -108,9 +116,9 @@ async fn add_url_rejects_ssrf_empty_and_full_playlists() {
     for n in 0..50 {
         full.playlist.push(item(&format!("item-{n}"), "x"));
     }
-    put_room(&valkey.kv, &full).await;
+    put_room(&store, &full).await;
     let (status, body) = call(
-        app(rooms, accounts, &sessions, WsState::new()),
+        build(),
         "POST",
         "/api/rooms/room-1/playlist/items",
         Some(&cookie),

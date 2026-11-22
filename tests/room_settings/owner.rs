@@ -7,24 +7,22 @@ use serde_json::json;
 use tower_sessions::MemoryStore;
 
 use super::helpers::*;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakasync_store::test_helpers::live_store;
 
 #[tokio::test]
 async fn owner_sets_password_and_response_carries_new_version() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
-    let before = read_room(&valkey.kv, "room-1")
+    put_room(&store, &owner_room(&uid)).await;
+    let before = read_room(&store, "room-1")
         .await
         .room_security
         .admission_version;
 
     let (status, body) = patch(
-        app(rooms.clone(), accounts, &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "joinPassword": "s3cret-pw" }),
         Some(&cookie),
@@ -35,7 +33,7 @@ async fn owner_sets_password_and_response_carries_new_version() {
     assert_eq!(body["roomSecurity"]["joinPasswordEnabled"], true);
     assert_eq!(body["roomSecurity"]["admissionVersion"], before + 1);
     assert!(
-        read_room(&valkey.kv, "room-1")
+        read_room(&store, "room-1")
             .await
             .room_security
             .join_password_enabled
@@ -45,17 +43,15 @@ async fn owner_sets_password_and_response_carries_new_version() {
 #[tokio::test]
 async fn owner_clears_password_with_null() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
     let mut state = owner_room(&uid);
     state.room_security.join_password_enabled = true;
-    put_room(&valkey.kv, &state).await;
+    put_room(&store, &state).await;
 
     let (status, _) = patch(
-        app(rooms.clone(), accounts, &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "joinPassword": null }),
         Some(&cookie),
@@ -63,7 +59,7 @@ async fn owner_clears_password_with_null() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        !read_room(&valkey.kv, "room-1")
+        !read_room(&store, "room-1")
             .await
             .room_security
             .join_password_enabled
@@ -73,15 +69,13 @@ async fn owner_clears_password_with_null() {
 #[tokio::test]
 async fn empty_body_changes_nothing_but_still_checks_auth() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
+    put_room(&store, &owner_room(&uid)).await;
 
     let (status, body) = patch(
-        app(rooms.clone(), accounts, &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({}),
         Some(&cookie),
@@ -91,13 +85,7 @@ async fn empty_body_changes_nothing_but_still_checks_auth() {
     assert_eq!(body["roomId"], "room-1");
 
     // No identity at all is forbidden, even for `{}`.
-    let (status, body) = patch(
-        app(rooms.clone(), live_sql(&valkey.store).await, &sessions),
-        "room-1",
-        json!({}),
-        None,
-    )
-    .await;
+    let (status, body) = patch(app(store.clone(), &sessions), "room-1", json!({}), None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["error"], "forbidden");
 }
@@ -105,17 +93,15 @@ async fn empty_body_changes_nothing_but_still_checks_auth() {
 #[tokio::test]
 async fn bad_fields_reject_all_or_nothing() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
+    put_room(&store, &owner_room(&uid)).await;
 
     // A good password plus a bad slug: `slug_invalid`, and the password
     // must not land either.
     let (status, body) = patch(
-        app(rooms.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "joinPassword": "s3cret", "slug": "has spaces" }),
         Some(&cookie),
@@ -124,7 +110,7 @@ async fn bad_fields_reject_all_or_nothing() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "slug_invalid");
     assert_eq!(body["type"], "bakasync:problem:slug_invalid");
-    let stored = read_room(&valkey.kv, "room-1").await;
+    let stored = read_room(&store, "room-1").await;
     assert!(!stored.room_security.join_password_enabled);
     assert_eq!(stored.owner_id, uid);
 
@@ -137,7 +123,7 @@ async fn bad_fields_reject_all_or_nothing() {
         (json!({ "slug": "  " }), "invalid_payload"),
     ] {
         let (status, response) = patch(
-            app(rooms.clone(), accounts.clone(), &sessions),
+            app(store.clone(), &sessions),
             "room-1",
             body.clone(),
             Some(&cookie),
@@ -153,19 +139,17 @@ async fn bad_fields_reject_all_or_nothing() {
 #[tokio::test]
 async fn default_role_null_is_invalid_payload() {
     let sessions = MemoryStore::default();
-    let valkey = live_valkey().await;
-    let accounts = live_sql(&valkey.store).await;
-    let (cookie, uid) = register(&sessions, &accounts, "Owner").await;
+    let store = live_store().await;
+    let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
-    let rooms = valkey.store.clone();
-    put_room(&valkey.kv, &owner_room(&uid)).await;
-    let before = read_room(&valkey.kv, "room-1")
+    put_room(&store, &owner_room(&uid)).await;
+    let before = read_room(&store, "room-1")
         .await
         .room_security
         .default_join_role;
 
     let (status, response) = patch(
-        app(rooms.clone(), accounts.clone(), &sessions),
+        app(store.clone(), &sessions),
         "room-1",
         json!({ "defaultRole": null }),
         Some(&cookie),
@@ -174,7 +158,7 @@ async fn default_role_null_is_invalid_payload() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(response["error"], "invalid_payload");
     assert_eq!(
-        read_room(&valkey.kv, "room-1")
+        read_room(&store, "room-1")
             .await
             .room_security
             .default_join_role,

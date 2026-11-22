@@ -13,29 +13,8 @@ use bakasync_domain::media::{PlaybackMode, SourceKind, TextTrack};
 use bakasync_domain::safety::DnsLookupError;
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 
-use bakasync_store::valkey::Store;
-
-#[derive(Debug, Default, Clone)]
-struct FakeRooms {
-    rooms: Arc<Mutex<HashMap<String, RoomState>>>,
-}
-
-#[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
-impl ReclaimRoomStore for FakeRooms {
-    type Error = String;
-
-    async fn load_room(&self, room_id: &str) -> Result<Option<RoomState>, String> {
-        Ok(self.rooms.lock().expect("rooms lock").get(room_id).cloned())
-    }
-
-    async fn save_room(&self, state: &RoomState) -> Result<(), String> {
-        self.rooms
-            .lock()
-            .expect("rooms lock")
-            .insert(state.room_id.clone(), state.clone());
-        Ok(())
-    }
-}
+use bakasync_store::Store;
+use bakasync_store::store::{LiveRooms, Tokens};
 
 #[derive(Clone, Debug, Default)]
 struct FakeDns;
@@ -90,12 +69,12 @@ impl StaleResolve for FakeResolve {
     }
 }
 
-type TestHook = StaleRefresh<FakeRooms, Store, FakeDns, FakeResolve, FakeClock>;
+type TestHook = StaleRefresh<LiveRooms, Tokens, FakeDns, FakeResolve, FakeClock>;
 
 struct Fixture {
     hook: TestHook,
-    rooms: FakeRooms,
-    tokens: Store,
+    rooms: LiveRooms,
+    tokens: Tokens,
     fanout: Fanout,
     clock: Arc<AtomicU64>,
     calls: Arc<AtomicU64>,
@@ -113,8 +92,7 @@ fn stale_payload(room: Option<&str>, item: Option<&str>) -> ProxyPayload {
     }
 }
 
-fn seeded_rooms() -> FakeRooms {
-    let rooms = FakeRooms::default();
+async fn seeded_rooms(live: &LiveRooms) {
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
         id: "i1".to_owned(),
@@ -126,16 +104,13 @@ fn seeded_rooms() -> FakeRooms {
         ingest_status: "ready".to_owned(),
         extra: HashMap::new(),
     });
-    rooms
-        .rooms
-        .lock()
-        .expect("rooms lock")
-        .insert("r1".to_owned(), state);
-    rooms
+    live.put_state(&state).await.expect("seed room");
 }
 
-fn fixture(tokens: Store) -> Fixture {
-    let rooms = seeded_rooms();
+async fn fixture(store: Store) -> Fixture {
+    let rooms = store.live.clone();
+    let tokens = store.tokens.clone();
+    seeded_rooms(&rooms).await;
     let fanout = Fanout::new(16);
     let clock = Arc::new(AtomicU64::new(1_700_000_000_000));
     let calls = Arc::new(AtomicU64::new(0));
@@ -164,12 +139,11 @@ fn fixture(tokens: Store) -> Fixture {
     }
 }
 
-fn saved_playable(rooms: &FakeRooms) -> String {
+async fn saved_playable(rooms: &LiveRooms) -> String {
     rooms
-        .rooms
-        .lock()
-        .expect("rooms lock")
-        .get("r1")
+        .get_state("r1")
+        .await
+        .expect("read")
         .expect("room saved")
         .playlist
         .iter()
@@ -181,10 +155,8 @@ fn saved_playable(rooms: &FakeRooms) -> String {
 
 #[tokio::test]
 async fn stale_payload_triggers_one_refresh_and_playable_changes() {
-    let Some((_server, tokens)) = crate::token_store().await else {
-        return;
-    };
-    let f = fixture(tokens);
+    let tokens = bakasync_store::test_helpers::live_store().await;
+    let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
@@ -195,7 +167,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
         .expect("fanout live")
         .value;
     assert_eq!(f.calls.load(Ordering::SeqCst), 1, "exactly one re-resolve");
-    let playable = saved_playable(&f.rooms);
+    let playable = saved_playable(&f.rooms).await;
     assert_ne!(playable, "/api/media/proxy/old-token");
     assert!(
         playable.starts_with(bakasync_domain::tokens::PROXY_PATH_PREFIX),
@@ -210,10 +182,8 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
 
 #[tokio::test]
 async fn second_stale_within_cooldown_starts_no_second_refresh() {
-    let Some((_server, tokens)) = crate::token_store().await else {
-        return;
-    };
-    let f = fixture(tokens);
+    let tokens = bakasync_store::test_helpers::live_store().await;
+    let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
@@ -251,10 +221,8 @@ async fn second_stale_within_cooldown_starts_no_second_refresh() {
 
 #[tokio::test]
 async fn payload_without_room_or_item_ids_does_not_refresh() {
-    let Some((_server, tokens)) = crate::token_store().await else {
-        return;
-    };
-    let f = fixture(tokens);
+    let tokens = bakasync_store::test_helpers::live_store().await;
+    let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     for payload in [
         stale_payload(None, Some("i1")),
@@ -270,15 +238,13 @@ async fn payload_without_room_or_item_ids_does_not_refresh() {
         "no snapshot without ids"
     );
     assert_eq!(f.calls.load(Ordering::SeqCst), 0, "resolver never ran");
-    assert_eq!(saved_playable(&f.rooms), "/api/media/proxy/old-token");
+    assert_eq!(saved_playable(&f.rooms).await, "/api/media/proxy/old-token");
 }
 
 #[tokio::test]
 async fn refreshed_token_is_served() {
-    let Some((_server, tokens)) = crate::token_store().await else {
-        return;
-    };
-    let f = fixture(tokens);
+    let tokens = bakasync_store::test_helpers::live_store().await;
+    let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
@@ -287,7 +253,7 @@ async fn refreshed_token_is_served() {
         .await
         .expect("snapshot fanned out")
         .expect("fanout live");
-    let playable = saved_playable(&f.rooms);
+    let playable = saved_playable(&f.rooms).await;
     let token = playable
         .strip_prefix(bakasync_domain::tokens::PROXY_PATH_PREFIX)
         .expect("same-origin proxy playable");

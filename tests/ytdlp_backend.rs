@@ -1,10 +1,10 @@
-//! yt-dlp backend tests against the in-process `Store`.
+//! yt-dlp backend tests against the live `Store` (lease and lock repo,
+//! negative-cache repo), on a per-test Valkey keyspace.
 //!
-//! These tests need a script-capable fake (lock acquire/renew/release,
+//! These tests need a script-capable backend (lock acquire/renew/release,
 //! lease track/write, reclaim scans, negative-cache read/write), so they
-//! live here — where the `Store` test double lives —
-//! and exercise the `bakasync-media` traits through it. Pure formula/table
-//! tests stay in the media crate next to the code.
+//! exercise the `bakasync-media` traits through the live store's repos.
+//! Pure formula/table tests stay in the media crate next to the code.
 
 #![allow(
     clippy::unwrap_used,
@@ -24,23 +24,21 @@ use bakasync_domain::leases::LeaseBackend;
 use bakasync_media::ytdlp::heartbeat::HeartbeatGuard;
 use bakasync_media::ytdlp::lease::ResolveLease;
 use bakasync_media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
-use bakasync_media::ytdlp::neg_cache::{
-    GuardedExtractError, NegCacheBackend, fetch_with_neg_cache,
-};
+use bakasync_media::ytdlp::neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 use bakasync_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
 };
-use bakasync_store::test_helpers::{Kv, live_valkey};
-use bakasync_store::valkey::Store;
+use bakasync_store::media::seams::NegCacheBackend as _;
+use bakasync_store::store::Leases;
 use bakasync_store::valkey::keys;
 
-/// The live Valkey store with a count of lease and lock renewals, so the
+/// The live lease repo with a count of lease and lock renewals, so the
 /// heartbeat tests can see the renewals happen (and stop). Every other call
 /// goes straight to the store.
 #[derive(Clone)]
 struct CountingRenew {
-    store: Store,
+    store: Leases,
     renews: Arc<AtomicU64>,
 }
 
@@ -51,7 +49,7 @@ impl CountingRenew {
 }
 
 impl LockBackend for CountingRenew {
-    type Error = <Store as LockBackend>::Error;
+    type Error = <Leases as LockBackend>::Error;
 
     async fn try_acquire(
         &self,
@@ -110,9 +108,9 @@ impl LeaseBackend for CountingRenew {
 
 #[tokio::test]
 async fn heartbeat_renews_and_stops_on_drop() {
-    let valkey = live_valkey().await;
+    let store = bakasync_store::test_helpers::live_store().await;
     let backend = CountingRenew {
-        store: valkey.store.clone(),
+        store: store.leases.clone(),
         renews: Arc::new(AtomicU64::new(0)),
     };
     assert!(backend.try_acquire("k", "t", 30).await.expect("acquire"));
@@ -141,46 +139,49 @@ async fn heartbeat_renews_and_stops_on_drop() {
 
 #[tokio::test]
 async fn begin_registers_lease_and_member_then_finish_clears() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let backend = store.leases.clone();
     let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
     let guard =
         ResolveLease::begin_with(backend.clone(), "r1", "i9", 30, Duration::from_millis(20))
             .await
             .expect("begin");
-    assert!(valkey.kv.get(&lease_key).await.is_some());
     assert!(
-        valkey
-            .kv
-            .set_members(keys::ytdlp_pending_resolves())
+        backend
+            .lease_owner(&lease_key)
             .await
+            .expect("owner")
+            .is_some()
+    );
+    assert!(
+        backend
+            .pending_members()
+            .await
+            .expect("pending")
             .contains(&"r1\ti9".to_owned())
     );
-    assert!(
-        valkey
-            .kv
-            .ttl(keys::ytdlp_pending_resolves())
-            .await
-            .unwrap_or(0)
-            >= 59,
-        "pending SET carries the doubled TTL"
-    );
     guard.finish().await.expect("finish");
-    assert!(valkey.kv.get(&lease_key).await.is_none());
     assert!(
-        !valkey
-            .kv
-            .set_members(keys::ytdlp_pending_resolves())
+        backend
+            .lease_owner(&lease_key)
             .await
+            .expect("owner")
+            .is_none()
+    );
+    assert!(
+        !backend
+            .pending_members()
+            .await
+            .expect("pending")
             .contains(&"r1\ti9".to_owned())
     );
 }
 
 #[tokio::test]
 async fn lease_heartbeat_renews_and_stops_on_drop() {
-    let valkey = live_valkey().await;
+    let store = bakasync_store::test_helpers::live_store().await;
     let backend = CountingRenew {
-        store: valkey.store.clone(),
+        store: store.leases.clone(),
         renews: Arc::new(AtomicU64::new(0)),
     };
     let guard =
@@ -207,8 +208,8 @@ async fn lease_heartbeat_renews_and_stops_on_drop() {
 async fn contention_waits_then_reads_cache() {
     use std::sync::Mutex;
 
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let backend = store.leases.clone();
     // Another "process" holds the lock; the shared cache fills later.
     backend
         .try_acquire("media:ytdlp:lock:abc", "holder", 30)
@@ -254,8 +255,8 @@ async fn contention_waits_then_reads_cache() {
 
 #[tokio::test]
 async fn waiter_times_out_when_lock_never_clears() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let backend = store.leases.clone();
     backend
         .try_acquire("media:ytdlp:lock:stuck", "holder", 30)
         .await
@@ -279,20 +280,16 @@ async fn waiter_times_out_when_lock_never_clears() {
     assert_eq!(work_ran.load(Ordering::SeqCst), 0, "work must not run");
 }
 
-async fn live_reason(kv: &Kv, hash: &str) -> Option<String> {
-    kv.get(&keys::ytdlp_neg(hash)).await
-}
-
 #[tokio::test]
 async fn hit_avoids_the_extract() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
-    backend
+    let store = bakasync_store::test_helpers::live_store().await;
+    let media = store.media.clone();
+    media
         .write_failure("abc", "network down")
         .await
         .expect("seed");
     let calls = Arc::new(AtomicU64::new(0));
-    let err = fetch_with_neg_cache(&backend, "abc", || {
+    let err = fetch_with_neg_cache(&media, "abc", || {
         calls.fetch_add(1, Ordering::SeqCst);
         async { Ok::<_, bakasync_store::valkey::StoreError>("unreachable".to_owned()) }
     })
@@ -304,10 +301,10 @@ async fn hit_avoids_the_extract() {
 
 #[tokio::test]
 async fn miss_runs_extract_and_caches_failure() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let media = store.media.clone();
     let calls = Arc::new(AtomicU64::new(0));
-    let err = fetch_with_neg_cache(&backend, "abc", || {
+    let err = fetch_with_neg_cache(&media, "abc", || {
         calls.fetch_add(1, Ordering::SeqCst);
         async { Err::<String, String>("boom".to_owned()) }
     })
@@ -315,11 +312,11 @@ async fn miss_runs_extract_and_caches_failure() {
     .expect_err("fresh failure");
     assert!(matches!(err, GuardedExtractError::Extract(e) if e == "boom"));
     assert_eq!(
-        live_reason(&valkey.kv, "abc").await.as_deref(),
+        media.read_failure("abc").await.expect("read").as_deref(),
         Some("\"boom\"")
     );
     // Second call hits the negative entry without running the extract.
-    let err = fetch_with_neg_cache(&backend, "abc", || async {
+    let err = fetch_with_neg_cache(&media, "abc", || async {
         calls.fetch_add(1, Ordering::SeqCst);
         Ok::<_, bakasync_store::valkey::StoreError>(String::new())
     })
@@ -331,24 +328,29 @@ async fn miss_runs_extract_and_caches_failure() {
 
 #[tokio::test]
 async fn success_is_never_cached() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
-    let got = fetch_with_neg_cache(&backend, "abc", || async {
+    let store = bakasync_store::test_helpers::live_store().await;
+    let media = store.media.clone();
+    let got = fetch_with_neg_cache(&media, "abc", || async {
         Ok::<_, bakasync_store::valkey::StoreError>("video".to_owned())
     })
     .await
     .expect("success passes through");
     assert_eq!(got, "video");
-    assert_eq!(live_reason(&valkey.kv, "abc").await, None);
+    assert_eq!(media.read_failure("abc").await.expect("read"), None);
 }
 
 #[tokio::test]
 async fn expired_entry_runs_the_extract() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
-    valkey.kv.set(&keys::ytdlp_neg("abc"), "stale").await;
-    valkey.kv.del(&keys::ytdlp_neg("abc")).await;
-    let got = fetch_with_neg_cache(&backend, "abc", || async {
+    let store = bakasync_store::test_helpers::live_store().await;
+    let media = store.media.clone();
+    // The entry is removed before the lookup, so the extract runs.
+    media.write_failure("abc", "stale").await.expect("seed");
+    store
+        .live
+        .delete_keys(&[keys::ytdlp_neg("abc")])
+        .await
+        .expect("expire");
+    let got = fetch_with_neg_cache(&media, "abc", || async {
         Ok::<_, bakasync_store::valkey::StoreError>("fresh".to_owned())
     })
     .await
@@ -360,16 +362,15 @@ async fn expired_entry_runs_the_extract() {
 async fn reclaim_marks_abandoned_and_drops_malformed() {
     use std::sync::Mutex;
 
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
+    let store = bakasync_store::test_helpers::live_store().await;
+    let backend = store.leases.clone();
     // Live lease: skipped. Missing lease: abandoned. Junk: dropped.
-    valkey
-        .kv
-        .set_ex(&keys::ytdlp_resolve_lease("r1", "i1"), "holder", 30)
-        .await;
-    let pending = keys::ytdlp_pending_resolves();
+    backend
+        .write_lease(&keys::ytdlp_resolve_lease("r1", "i1"), "holder", 30)
+        .await
+        .expect("lease");
     for member in ["r1\ti1", "r1\ti2", "junk-no-tab"] {
-        valkey.kv.sadd(pending, member).await;
+        backend.track_pending(member, 60).await.expect("track");
     }
     let seen: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
     let seen_in = seen.clone();
@@ -398,17 +399,17 @@ async fn reclaim_marks_abandoned_and_drops_malformed() {
         [("r1".to_owned(), "i2".to_owned())]
     );
     // Only the live member remains tracked.
-    assert_eq!(valkey.kv.set_members(pending).await, ["r1\ti1".to_owned()]);
+    assert_eq!(
+        backend.pending_members().await.expect("pending"),
+        ["r1\ti1".to_owned()]
+    );
 }
 
 #[tokio::test]
 async fn reclaim_task_ticks_on_its_interval() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
-    valkey
-        .kv
-        .sadd(keys::ytdlp_pending_resolves(), "r9\ti9")
-        .await;
+    let store = bakasync_store::test_helpers::live_store().await;
+    let backend = store.leases.clone();
+    backend.track_pending("r9\ti9", 60).await.expect("track");
     let ticks = Arc::new(AtomicU64::new(0));
     let ticks_in = ticks.clone();
     let handle = spawn_reclaim_task(backend, Duration::from_millis(10), move |_, _| {
@@ -428,12 +429,9 @@ async fn reclaim_task_ticks_on_its_interval() {
 
 #[tokio::test]
 async fn reclaim_task_with_shutdown_stops_on_signal() {
-    let valkey = live_valkey().await;
-    let backend = valkey.store.clone();
-    valkey
-        .kv
-        .sadd(keys::ytdlp_pending_resolves(), "r9\ti9")
-        .await;
+    let store = bakasync_store::test_helpers::live_store().await;
+    let backend = store.leases.clone();
+    backend.track_pending("r9\ti9", 60).await.expect("track");
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let ticks = Arc::new(AtomicU64::new(0));
     let ticks_in = ticks.clone();
