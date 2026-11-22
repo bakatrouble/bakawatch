@@ -25,7 +25,7 @@
 use super::track_order::order_tracks;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
-pub use bakasync_domain::media::{TextTrack, TrackKind, is_youtube_timedtext_url};
+pub use crate::model::{TextTrack, TrackKind, is_youtube_timedtext_url};
 
 /// Label length cap: 64 chars.
 const MAX_LABEL_CHARS: usize = 64;
@@ -313,7 +313,7 @@ mod tests {
         let mut no_lang = manual("fr", Extension::Vtt);
         no_lang.language_code = None;
         let tracks = build_text_tracks(&[bad, no_lang], None);
-        assert_eq!(tracks, [] as [bakasync_domain::media::TextTrack; 0]);
+        assert_eq!(tracks, [] as [crate::model::TextTrack; 0]);
     }
 
     #[test]

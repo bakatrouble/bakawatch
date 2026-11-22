@@ -16,7 +16,7 @@
 //!   `bakasync-ratelimit`; the rejection counters live in
 //!   `bakasync_ratelimit::metrics` (snapshotted under `rateLimit`).
 //!   Telemetry lives in `bakasync-telemetry`; redaction is the single copy in
-//!   [`bakasync_domain::redact`].
+//!   [`bakasync_telemetry::redact`].
 //! * [`ws_config`]: the [`ws_config::ws_config_from_serve`] seam filling the
 //!   ws-owned [`bakasync_realtime::config::WsConfig`] from [`bakasync_config::ServeConfig`] (the ws
 //!   crate never imports the config layer).

@@ -31,7 +31,7 @@ async fn storage_contract_holds_for_sql_backend() {
 #[tokio::test]
 async fn oidc_login_flow_creates_finds_and_links_through_sql() {
     use crate::IdentityRepo;
-    use bakasync_domain::identities::{
+    use crate::repos::identities::{
         FindOrCreateOutcome, LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome,
         find_or_create_account,
     };

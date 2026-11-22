@@ -20,11 +20,12 @@ use super::playlist_duration::{DurationJob, duration_job_for};
 use super::playlist_thumbnail::{ThumbnailJob, thumbnail_job_for};
 use super::store::RoomStateUpdateError;
 use crate::config::WsConfig;
-use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
-use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::safety::AllowList;
 use bakasync_domain::state::RoomState;
+use bakasync_media::model::{ResolveFailure, ResolvedMedia};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakasync_media::resolve::{ResolveInput, resolve_media_source};
+use bakasync_media::url_safety::SystemDns;
 use bakasync_media::ytdlp::YtDlp;
 use bakasync_store::Store;
 use bakasync_wire::playlist_msg::PlaylistCommand;
@@ -180,7 +181,7 @@ pub async fn begin_playlist_live(
     match updated {
         Ok(ok) => {
             tracing::debug!(
-                room = %bakasync_domain::redact::redact("roomId", room_id),
+                room = %bakasync_telemetry::redact::redact("roomId", room_id),
                 revision = ok.0.revision,
                 "playlist command"
             );

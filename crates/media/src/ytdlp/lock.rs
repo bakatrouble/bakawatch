@@ -14,7 +14,7 @@ use std::time::Duration;
 use super::heartbeat::HeartbeatGuard;
 use bakasync_store::valkey::keys;
 
-pub use bakasync_domain::leases::{
+pub use bakasync_store::leases::{
     LOCK_WAIT_POLL, LockBackend, LockError, extract_failover_wait_ms, fresh_lock_token,
     heartbeat_interval, lock_heartbeat_ttl_secs,
 };

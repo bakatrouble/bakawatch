@@ -4,9 +4,9 @@
 
 use tower_sessions::Session;
 
-use bakasync_domain::accounts::{AccountRepo, RegisterOutcome, SITE_ROLE_USER};
-use bakasync_domain::redact::redact;
+use bakasync_store::accounts::{AccountRepo, RegisterOutcome, SITE_ROLE_USER};
 use bakasync_store::throttle::ThrottleStore;
+use bakasync_telemetry::redact::redact;
 
 use crate::local::{effective_password_min, validate_username};
 use crate::{local_async, sessions, throttle};

@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 bakasync-domain.workspace = true
 bakasync-store.workspace = true
+bakasync-telemetry.workspace = true
 argon2.workspace = true
 thiserror.workspace = true
 tower-sessions.workspace = true

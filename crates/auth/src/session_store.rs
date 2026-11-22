@@ -22,8 +22,8 @@ use tower_sessions::{
 };
 
 use crate::sessions::SESSION_TTL_DAYS;
-use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
 use bakasync_store::store::Sessions;
+use bakasync_store::valkey::USER_SESSIONS_TTL_SECS;
 use bakasync_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
 
 fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {

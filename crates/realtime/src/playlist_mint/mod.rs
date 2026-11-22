@@ -25,16 +25,16 @@ use std::future::Future;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_reclaim::handle_abandoned_resolve;
 use crate::config::WsConfig;
-use bakasync_domain::leases::ReclaimDecision;
-use bakasync_domain::media::{
-    PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url,
-};
 use bakasync_domain::safety::{AllowList, DnsLookup};
 use bakasync_domain::state::RoomState;
 use bakasync_domain::tokens::{
     MintMeta, TokenStore, mint_or_reuse, mint_synthetic_playlist, proxy_url,
     rewrite_paired_master_body,
 };
+use bakasync_media::model::{
+    PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url,
+};
+use bakasync_store::leases::ReclaimDecision;
 use bakasync_store::seams::ReclaimRoomStore;
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the

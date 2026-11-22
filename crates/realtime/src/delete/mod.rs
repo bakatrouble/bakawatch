@@ -154,8 +154,8 @@ pub async fn delete_room<L: DeleteStore, R: RoomRegistry, A: AuditLog>(
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }
     tracing::info!(
-        room = %bakasync_domain::redact::redact("roomId", room_id),
-        actor = %bakasync_domain::redact::redact("userId", actor.user_id()),
+        room = %bakasync_telemetry::redact::redact("roomId", room_id),
+        actor = %bakasync_telemetry::redact::redact("userId", actor.user_id()),
         admin = admin,
         "room deleted"
     );

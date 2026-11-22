@@ -5,12 +5,13 @@
 //! exporter, panic, or network). When set, a span layer plus an
 //! event-to-OTel-logs bridge export OTLP/HTTP protobuf to `{base}/v1/*`.
 //! Verbosity comes from `BAKASYNC_LOG` (default `info`); values pass
-//! [`bakasync_domain::redact::redact`].
+//! [`redact::redact`].
 //!
 //! Room ids are petname slugs and ship raw; see
-//! [`bakasync_domain::redact`] for the policy.
+//! [`redact`] for the policy.
 
 pub mod http_span;
 pub mod init;
 pub mod log_bridge;
+pub mod redact;
 pub mod ws_span;

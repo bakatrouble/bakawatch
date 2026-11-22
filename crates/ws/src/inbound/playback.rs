@@ -73,6 +73,6 @@ pub(crate) async fn handle_playback(
         &room,
         build_snapshot_value(&room_state, youtube_iframe_default),
     ));
-    tracing::debug!(op = ?op, room = %bakasync_domain::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
+    tracing::debug!(op = ?op, room = %bakasync_telemetry::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
     true
 }

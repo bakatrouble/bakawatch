@@ -14,9 +14,9 @@
 use tower_sessions::Session;
 
 use super::sessions::session_user;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::StoredAccount;
 use bakasync_domain::caller::{Caller, SiteRole};
+use bakasync_store::accounts::AccountRepo;
+use bakasync_store::accounts::StoredAccount;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
 /// to `User`: the admin role is only ever written as `"admin"`.
@@ -50,7 +50,7 @@ pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<Stri
     }
     if identities
         .iter()
-        .any(|member| member == bakasync_domain::identities::OIDC_IDENTITY_MEMBER)
+        .any(|member| member == bakasync_store::identities::OIDC_IDENTITY_MEMBER)
     {
         methods.push("oidc".to_owned());
     }

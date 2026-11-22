@@ -8,7 +8,7 @@
 //! exchanges the code and verifies the ID token
 //! ([`exchange_code_for_claims`](bakasync_auth::oidc_provider::exchange_code_for_claims)),
 //! then finds the account by `user:identity:{provider}:{sub}` or creates one
-//! ([`find_or_create_account`](bakasync_auth::oidc_flow::find_or_create_account))
+//! ([`find_or_create_account`](bakasync_store::identities::find_or_create_account))
 //! and creates the session — the same `bakasync_session` cookie as local
 //! login ([`login_session`](bakasync_auth::sessions::login_session)).
 //!

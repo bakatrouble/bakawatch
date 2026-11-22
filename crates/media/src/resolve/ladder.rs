@@ -283,10 +283,7 @@ mod tests {
         let mut audio_only = format("a", "https://cdn.example/a.m3u8", None);
         audio_only.video_codec = Some("none".to_owned());
         let selected = build_selectable(&[video_only, audio_only], "", 1080);
-        assert_eq!(
-            selected.streams,
-            [] as [bakasync_domain::media::MediaStream; 0]
-        );
+        assert_eq!(selected.streams, [] as [crate::model::MediaStream; 0]);
     }
 
     #[test]

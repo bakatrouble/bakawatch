@@ -7,11 +7,11 @@
 
 use std::time::Duration;
 
-use bakasync_domain::accounts::{
+use crate::repos::accounts::{
     AccountRepo as AccountRepoTrait, AccountStore, ClaimOutcome, NewAccount, PasswordStore,
     RegisterOutcome, StoredAccount,
 };
-use bakasync_domain::identities::{
+use crate::repos::identities::{
     ClaimOidcOutcome, LinkOutcome, NewOidcAccount, OidcLinkStore, OidcStore, UnlinkOutcome,
 };
 use bakasync_domain::state::RoomState;

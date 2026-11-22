@@ -25,8 +25,8 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::accounts::{presence_name, validate_account_display_name};
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::Store;
+use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::test_helpers::live_store;
 
 fn config() -> AuthConfig {

@@ -24,13 +24,13 @@ use std::future::Future;
 use super::playlist_cmd::PlaylistCtx;
 use super::playlist_mint::{MintTarget, finalize_resolve};
 use crate::config::WsConfig;
-use bakasync_domain::leases::{
-    LeaseBackend, encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs,
-};
-use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
 use bakasync_domain::safety::{AllowList, DnsLookup};
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_domain::tokens::TokenStore;
+use bakasync_media::model::{ResolveFailure, ResolvedMedia};
+use bakasync_store::leases::{
+    LeaseBackend, encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs,
+};
 use bakasync_store::seams::ReclaimRoomStore;
 use bakasync_store::valkey::keys;
 

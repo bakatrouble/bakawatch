@@ -24,10 +24,10 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::local;
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_domain::state::OwnerKind;
 use bakasync_store::Store;
+use bakasync_store::accounts::AccountRepo;
+use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::test_helpers::live_store;
 use bakasync_store::{RoomRegistration, RoomRegistry};
 
@@ -263,7 +263,7 @@ async fn success_removes_account_and_sessions() {
     let other_cookie = format!("{SESSION_COOKIE_NAME}={other_id}");
     // Both sessions are tracked in the index, like real logins.
     for sid in [sid_of(&cookie).to_string(), other_id.to_string()] {
-        bakasync_domain::accounts::PasswordStore::track_session(&backend.accounts, &uid, &sid)
+        bakasync_store::accounts::PasswordStore::track_session(&backend.accounts, &uid, &sid)
             .await
             .unwrap();
     }

@@ -78,7 +78,7 @@ pub async fn handle_join_live(
         Ok(created) => {
             tracing::debug!(
                 outcome = if created.created { "created" } else { "joined" },
-                room = %bakasync_domain::redact::redact("roomId", &created.slug),
+                room = %bakasync_telemetry::redact::redact("roomId", &created.slug),
                 admission_version = created.state.room_security.admission_version,
                 "room admission"
             );

@@ -4,10 +4,10 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakasync_domain::accounts::{AccountRepo, PasswordStore};
-use bakasync_domain::identities::OidcStore;
-use bakasync_domain::redact::redact;
 use bakasync_store::RoomRegistry;
+use bakasync_store::accounts::{AccountRepo, PasswordStore};
+use bakasync_store::identities::OidcStore;
+use bakasync_telemetry::redact::redact;
 
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
 use crate::caller::{login_methods, session_account};

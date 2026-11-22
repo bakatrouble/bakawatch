@@ -8,12 +8,12 @@
 //! the A05 password change.
 
 use crate::cli_admin::AdminStore;
+use crate::repos::accounts::AccountRepo;
+use crate::repos::accounts::{AccountStore, StoredAccount};
+use crate::repos::identities::OidcStore;
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey::Store;
 use crate::valkey::keys::user_sessions;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::{AccountStore, StoredAccount};
-use bakasync_domain::identities::OidcStore;
 use bakasync_domain::state::RoomState;
 
 /// Account reads and writes the admin endpoints need. Implemented by

@@ -5,7 +5,7 @@
 //! (`ensure_admin`) lives in the binary (`bakasync::cli::admin`), generic
 //! over [`AdminStore`].
 
-use bakasync_domain::accounts::{RegisterOutcome, StoredAccount};
+use crate::repos::accounts::{RegisterOutcome, StoredAccount};
 
 use crate::sql::{SqlStore, SqlStoreError};
 
@@ -81,7 +81,7 @@ impl AdminStore for SqlStore {
     type Error = SqlStoreError;
 
     async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        bakasync_domain::accounts::find_account_by_name(self, username).await
+        crate::repos::accounts::find_account_by_name(self, username).await
     }
 
     async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
@@ -109,7 +109,7 @@ impl AdminStore for SqlStore {
     ) -> Result<CreateResult, Self::Error> {
         // Reuse the A01 atomic claim (which always writes role `user`),
         // then overwrite the role on the fresh row.
-        match bakasync_domain::accounts::register_account(self, username, password_hash).await? {
+        match crate::repos::accounts::register_account(self, username, password_hash).await? {
             RegisterOutcome::Created { uid } => {
                 self.set_site_role(&uid, SITE_ROLE_ADMIN).await?;
                 Ok(CreateResult::Created { uid })

@@ -152,14 +152,14 @@ pub fn add_resolving(
 pub fn apply_resolved(
     state: &mut RoomState,
     item_id: &str,
-    resolved: &bakasync_domain::media::ResolvedMedia,
+    resolved: &bakasync_media::model::ResolvedMedia,
     ctx: &PlaylistCtx<'_>,
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
     item.name.clone_from(&resolved.title);
     let mode = match resolved.playback_mode {
-        bakasync_domain::media::PlaybackMode::Direct => "direct",
-        bakasync_domain::media::PlaybackMode::Relay => "relay",
+        bakasync_media::model::PlaybackMode::Direct => "direct",
+        bakasync_media::model::PlaybackMode::Relay => "relay",
     };
     mode.clone_into(&mut item.playback_mode);
     "remote_url".clone_into(&mut item.source_kind);

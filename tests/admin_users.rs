@@ -28,10 +28,10 @@ use bakasync_api::schema::auth::LoginRequest;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::PasswordStore;
-use bakasync_domain::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::AuditLog;
 use bakasync_store::Store;
+use bakasync_store::accounts::PasswordStore;
+use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::admin::AdminBackend;
 
 /// A fresh live store: the admin backend.

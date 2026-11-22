@@ -680,6 +680,7 @@ dependencies = [
  "axum",
  "bakasync-domain",
  "bakasync-store",
+ "bakasync-telemetry",
  "base64 0.23.1",
  "hmac 0.13.0",
  "http",
@@ -728,6 +729,7 @@ dependencies = [
  "axum",
  "bakasync-domain",
  "bakasync-store",
+ "bakasync-telemetry",
  "bakasync-wire",
  "base64 0.23.1",
  "m3u8-rs",
@@ -770,6 +772,7 @@ dependencies = [
  "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-store",
+ "bakasync-telemetry",
  "bakasync-wire",
  "base64 0.23.1",
  "futures-util",
@@ -789,8 +792,10 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "bakasync-domain",
+ "bakasync-telemetry",
  "bakasync-wire",
  "base64 0.23.1",
+ "rand 0.10.4",
  "redis",
  "sea-orm",
  "sea-orm-migration",
@@ -808,13 +813,14 @@ name = "bakasync-telemetry"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bakasync-domain",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "sha2 0.11.1",
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "url",
 ]
 
 [[package]]

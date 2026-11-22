@@ -7,13 +7,13 @@ use openidconnect::core::CoreResponseType;
 use openidconnect::{AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge};
 use tower_sessions::Session;
 
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::identities::{
+use bakasync_store::IdentityRepo;
+use bakasync_store::Store;
+use bakasync_store::accounts::AccountRepo;
+use bakasync_store::identities::{
     FindOrCreateError, FindOrCreateOutcome, LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
     UnlinkOutcome, find_or_create_account,
 };
-use bakasync_store::IdentityRepo;
-use bakasync_store::Store;
 
 use crate::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
 use crate::oidc_link::take_link_for;

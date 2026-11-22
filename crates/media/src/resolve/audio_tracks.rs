@@ -16,7 +16,7 @@ use super::audio_lang::is_original_audio;
 use super::track_order::order_tracks;
 use crate::ytdlp::FormatInfo;
 
-pub use bakasync_domain::media::AudioTrack;
+pub use crate::model::AudioTrack;
 
 /// Label cap, matching the caption track sanitizer's 64-char slice.
 const MAX_LABEL_CHARS: usize = 64;

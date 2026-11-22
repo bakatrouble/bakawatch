@@ -22,11 +22,11 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 use bakasync_api::routes::rooms::{RoomsState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_realtime::hub::RoomHub;
 use bakasync_realtime::identity::hash_secret;
 use bakasync_store::Store;
+use bakasync_store::accounts::{RegisterOutcome, register_account};
 use bakasync_store::test_helpers::live_store;
 use bakasync_ws::WsState;
 

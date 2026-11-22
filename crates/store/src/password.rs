@@ -3,10 +3,10 @@
 //! The index is ephemeral, so the Valkey [`Store`] owns it behind inherent
 //! helpers: the password change backfill, the session store, and admin
 //! revocation all reach it through here. The `PasswordStore` trait itself
-//! lives in [`bakasync_domain::accounts`]; the SQL implementation calls
+//! lives in [`crate::repos::accounts`]; the SQL implementation calls
 //! these helpers with its inner cache handle.
 
-use bakasync_domain::sessions::USER_SESSIONS_TTL_SECS;
+use crate::valkey::USER_SESSIONS_TTL_SECS;
 
 use crate::valkey::keys::user_sessions;
 use crate::valkey::{Store, StoreError};

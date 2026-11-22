@@ -2,20 +2,26 @@
 //! SQL backend (SeaORM).
 //!
 //! Split out of the single-crate layout: everything here depends on
-//! [`bakasync_domain`] only, never on the other crates.
+//! [`bakasync_domain`] and [`bakasync_telemetry`] only, never on the other
+//! crates.
 //!
-//! * Repository traits ([`AccountRepo`](bakasync_domain::accounts::AccountRepo),
-//!   [`IdentityRepo`], [`RoomRegistry`],
-//!   [`AuditLog`], [`LiveRoomState`]): the durable seams handlers program
-//!   against. [`contract`] is the shared behaviour suite every SQL backend
-//!   must pass.
+//! * Repository traits
+//!   ([`AccountRepo`](repos::accounts::AccountRepo),
+//!   [`AccountStore`](repos::accounts::AccountStore),
+//!   [`OidcStore`](repos::identities::OidcStore), [`IdentityRepo`],
+//!   [`RoomRegistry`], [`AuditLog`], [`LiveRoomState`]):
+//!   the durable seams handlers program against, with their row types and
+//!   key helpers. [`contract`] is the shared behaviour suite every SQL
+//!   backend must pass.
 //! * [`store`]: the [`Store`] handle with one repo struct per repository;
 //!   the repos hold the inner Valkey and SQL handles and implement the
 //!   traits, so callers never touch a backend directly.
 //! * [`valkey`]: the Valkey [`Store`](valkey::Store), key builders, and
 //!   timeouts, plus its inherent blocks (the per-user session index) and the
-//!   domain-trait impls it owns (`TokenStore`, `LockBackend`,
-//!   `LeaseBackend`). Account rows and OIDC links live in SQL only.
+//!   trait impls it owns (`TokenStore`, `LockBackend`, `LeaseBackend`,
+//!   `AdminSessions`). Account rows and OIDC links live in SQL only.
+//! * [`leases`]: the extract-lock/resolve-lease seams and their TTL math,
+//!   next to the `Store` impls.
 //! * [`room_state`]: the room-record error and CAS outcome types, and the
 //!   revision CAS script the ephemeral half runs.
 //! * [`sql`]: the SeaORM [`SqlStore`](sql::SqlStore) (SQLite and Postgres)
@@ -71,7 +77,7 @@ pub use cli_admin::{AdminStore as CliAdminStore, CreateResult};
 pub use repos::audit::AuditLog;
 pub use repos::identities::IdentityRepo;
 pub use repos::rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
-pub use repos::{audit, identities, rooms};
+pub use repos::{accounts, audit, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
 pub use store::Store;
 pub use throttle::{ThrottleSnapshot, ThrottleStore};

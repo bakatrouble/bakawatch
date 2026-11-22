@@ -28,9 +28,9 @@ use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::local;
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::PasswordStore;
-use bakasync_domain::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::Store;
+use bakasync_store::accounts::PasswordStore;
+use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::test_helpers::live_store;
 
@@ -331,7 +331,7 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
     use bakasync_api::session::layer::session_layer;
-    use bakasync_domain::accounts::AccountRepo;
+    use bakasync_store::accounts::AccountRepo;
 
     let store = live_store().await;
     let sessions = ValkeySessionStore::new(store.sessions.clone());

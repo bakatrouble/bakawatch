@@ -7,6 +7,7 @@ edition = "2024"
 bakasync-wire.workspace = true
 bakasync-domain.workspace = true
 bakasync-store.workspace = true
+bakasync-telemetry.workspace = true
 bakasync-media.workspace = true
 bakasync-ratelimit.workspace = true
 futures-util.workspace = true

@@ -30,8 +30,8 @@ use bakasync_auth::admin::{
     AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
 };
 use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_domain::accounts::AccountRepo;
 use bakasync_store::Store;
+use bakasync_store::accounts::AccountRepo;
 use bakasync_store::admin::AdminBackend;
 
 /// Handler state: the connected store and the session records.

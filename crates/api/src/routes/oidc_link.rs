@@ -12,7 +12,7 @@ use serde::Serialize;
 use tower_sessions::Session;
 
 use bakasync_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
-use bakasync_domain::identities::OIDC_PROVIDER;
+use bakasync_store::identities::OIDC_PROVIDER;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
 use crate::schema::oidc_link::ProviderSelect;

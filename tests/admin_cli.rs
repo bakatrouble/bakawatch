@@ -51,7 +51,7 @@ impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
 async fn seed(store: &SqlStore, username: &str, password_hash: &str, role: &str) -> String {
-    use bakasync_domain::accounts::{RegisterOutcome, register_account};
+    use bakasync_store::accounts::{RegisterOutcome, register_account};
     let uid = match register_account(store, username, password_hash)
         .await
         .unwrap()

@@ -14,8 +14,8 @@
 use tower_sessions::{MemoryStore, SessionStore as _};
 
 use bakasync_auth::admin::revoke_all_sessions;
-use bakasync_domain::accounts::PasswordStore;
-use bakasync_domain::accounts::{RegisterOutcome, register_account};
+use bakasync_store::accounts::PasswordStore;
+use bakasync_store::accounts::{RegisterOutcome, register_account};
 use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 fn owned_record(uid: &str) -> tower_sessions::session::Record {

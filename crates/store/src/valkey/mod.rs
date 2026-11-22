@@ -17,4 +17,9 @@ pub use conn::{
     VIEWER_CAPABILITY_TTL_SECS, YTDLP_LOCK_MAX_TTL_SECS, YTDLP_LOCK_MIN_TTL_SECS,
     YTDLP_NEG_TTL_SECS,
 };
+/// TTL for the `user:{uid}:sessions` index: the session lifetime plus one
+/// day of headroom, refreshed on every session write so a live account's
+/// index never expires out from under it.
+pub const USER_SESSIONS_TTL_SECS: u64 = 31 * 24 * 3600;
+
 pub use timeout::with_timeout;

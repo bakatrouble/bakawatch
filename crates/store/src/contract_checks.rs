@@ -3,9 +3,9 @@
 //! check runs one phase in order; failures name the check.
 
 use super::{AuditLog, IdentityRepo, RoomRegistration, RoomRegistry, contract::fail};
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::RegisterOutcome;
-use bakasync_domain::identities::{LinkOutcome, UnlinkOutcome};
+use crate::repos::accounts::AccountRepo;
+use crate::repos::accounts::RegisterOutcome;
+use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
 use bakasync_domain::state::OwnerKind;
 
 fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {

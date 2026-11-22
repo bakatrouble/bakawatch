@@ -15,7 +15,7 @@ use tower_sessions::MemoryStore;
 
 use bakasync_auth::oidc_flow::{PendingLogin, save_pending, take_pending};
 use bakasync_auth::sessions::test_session;
-use bakasync_domain::identities::{
+use bakasync_store::identities::{
     FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
 };
 use bakasync_store::test_helpers::{live_sql, live_valkey};

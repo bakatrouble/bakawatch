@@ -19,10 +19,10 @@ use std::time::Duration;
 use super::playlist_cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_live::{allowlist, run_resolver};
 use crate::config::WsConfig;
-use bakasync_domain::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-use bakasync_domain::media::{ResolveFailure, ResolvedMedia};
-use bakasync_domain::safety::SystemDns;
 use bakasync_domain::state::now_ms;
+use bakasync_media::model::{ResolveFailure, ResolvedMedia};
+use bakasync_media::url_safety::SystemDns;
+use bakasync_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 use bakasync_store::seams::ReclaimRoomStore;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
@@ -135,8 +135,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use bakasync_domain::media::{PlaybackMode, SourceKind};
     use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+    use bakasync_media::model::{PlaybackMode, SourceKind};
 
     fn serve_config() -> WsConfig {
         WsConfig::test_config()

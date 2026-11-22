@@ -11,8 +11,8 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_domain::accounts::AccountStore as _;
-use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
+use bakasync_store::accounts::AccountStore as _;
+use bakasync_store::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
 use bakasync_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]

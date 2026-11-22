@@ -12,12 +12,12 @@ use sea_orm::{IntoActiveModel, TransactionTrait};
 
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::{
+use crate::repos::accounts::AccountRepo;
+use crate::repos::accounts::{
     AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, SITE_ROLE_USER,
     StoredAccount, find_account_by_name, register_account,
 };
-use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 
 fn row_to_account(row: account::Model) -> StoredAccount {
     StoredAccount {

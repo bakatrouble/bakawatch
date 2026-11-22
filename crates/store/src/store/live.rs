@@ -162,7 +162,7 @@ impl LiveRooms {
             .publish(&keys::room_state(&state.room_id), &payload)
             .await
         {
-            tracing::warn!(room = %bakasync_domain::redact::redact("roomId", &state.room_id), %err, "room state publish failed");
+            tracing::warn!(room = %bakasync_telemetry::redact::redact("roomId", &state.room_id), %err, "room state publish failed");
         }
     }
 

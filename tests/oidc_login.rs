@@ -37,9 +37,9 @@ use bakasync_api::routes::me::{MeConfig, MeState, router as me_router};
 use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::OidcConfig;
-use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::identities::OidcStore;
+use bakasync_store::accounts::AccountRepo;
 use bakasync_store::admin::AdminBackend;
+use bakasync_store::identities::OidcStore;
 
 use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
 use bakasync_store::Store;
@@ -243,7 +243,7 @@ async fn taken_username_gets_collision_suffix() {
 
     let store = live_store().await;
     // A local "Bob" already owns the name (created directly on the store).
-    bakasync_domain::accounts::register_account(&store.accounts, "Bob", "hash")
+    bakasync_store::accounts::register_account(&store.accounts, "Bob", "hash")
         .await
         .unwrap();
     let sessions = MemoryStore::default();

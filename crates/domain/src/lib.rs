@@ -1,17 +1,21 @@
-//! bakasync domain layer: pure room state, playlist/playback models,
-//! media model types, SSRF-guard types, token/lease helpers, and WS
-//! wire-schema types with no I/O.
+//! bakasync domain layer: room/playback vocabulary and pure rules, the
+//! SSRF guard, and signed proxy-URL helpers. No I/O.
+//!
+//! Two vocabularies share this crate for now:
+//!
+//! * room: [`state`], [`state_split`], [`presence`], [`actionlog`],
+//!   [`ownership`], [`room_security`], [`room_display_name`], [`caller`],
+//!   [`slugs`];
+//! * links: [`safety`], [`tokens`], [`thumbnail`].
+//!
+//! Both sit below `bakasync-store` and `bakasync-wire`, which is why they
+//! cannot move into `bakasync-realtime`; the planned split is one crate per
+//! vocabulary (Kaneo SYNC #231).
 //!
 //! Everything here is pure types and functions: no storage, Valkey, reqwest,
-//! yt-dlp, ffmpeg, WS transport, telemetry, config, or CLI dependency. The
-//! split-out crates (`bakasync-store`, `bakasync-media`, `bakasync-ws`,
-//! `bakasync-api`) and the binary own the I/O; they depend on this crate,
-//! never the reverse.
-//!
-//! I/O lives outside this crate: the Valkey `Store` impls, the yt-dlp
-//! extractor/runner, the CORS prober transport, the ffprobe/ffmpeg
-//! generators, the proxy/route handlers, and the WS transport/router. See
-//! each module for which crate owns its counterpart.
+//! yt-dlp, ffmpeg, WS transport, telemetry, config, or CLI dependency. I/O
+//! lives in the owner crates: the Valkey/SQL store, the media pipeline, the
+//! engine, the transports, and the binary.
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
 // while production builds warn on panicking helpers.
@@ -26,19 +30,13 @@
     )
 )]
 
-pub mod accounts;
 pub mod actionlog;
 pub mod caller;
-pub mod identities;
-pub mod leases;
-pub mod media;
 pub mod ownership;
 pub mod presence;
-pub mod redact;
 pub mod room_display_name;
 pub mod room_security;
 pub mod safety;
-pub mod sessions;
 pub mod slugs;
 pub mod state;
 pub mod state_split;

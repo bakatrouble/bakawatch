@@ -14,10 +14,11 @@ use serde_json::{Value, json};
 
 use super::store::room_state_update;
 use crate::config::WsConfig;
-use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::safety::AllowList;
 use bakasync_domain::state::{PlaylistItem, RoomState, now_ms};
 use bakasync_domain::thumbnail::{thumbnail_key, thumbnail_url};
 use bakasync_media::thumbnail::{ThumbnailCache, generate_thumbnail};
+use bakasync_media::url_safety::SystemDns;
 use bakasync_store::Store;
 
 /// Extra key carrying the served thumbnail on a playlist item. The snapshot
@@ -137,7 +138,7 @@ pub async fn run_thumbnail_job(
                 Ok(source) => source,
                 Err(e) => {
                     tracing::debug!(
-                        room = %bakasync_domain::redact::redact("roomId", &job.room_id),
+                        room = %bakasync_telemetry::redact::redact("roomId", &job.room_id),
                         item = %job.item_id,
                         error = ?e,
                         "thumbnail generation failed; leaving the item without a thumbnail"
@@ -146,7 +147,7 @@ pub async fn run_thumbnail_job(
                 }
             };
         tracing::debug!(
-            room = %bakasync_domain::redact::redact("roomId", &job.room_id),
+            room = %bakasync_telemetry::redact::redact("roomId", &job.room_id),
             item = %job.item_id,
             source = ?source,
             "thumbnail generated"

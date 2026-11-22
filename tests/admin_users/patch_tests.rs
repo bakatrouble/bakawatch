@@ -157,7 +157,7 @@ async fn live_valkey_admin_list_and_disable() {
         .as_nanos();
     let name = format!("a07-admin-{stamp}");
     let uid =
-        match bakasync_domain::accounts::register_account(&store.accounts, &name, "argon2id-hash")
+        match bakasync_store::accounts::register_account(&store.accounts, &name, "argon2id-hash")
             .await
             .expect("register")
         {

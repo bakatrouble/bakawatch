@@ -10,8 +10,8 @@ use sea_orm::{Condition, Set};
 use super::entities::identity;
 use super::{SqlStore, SqlStoreError};
 use crate::IdentityRepo;
-use bakasync_domain::accounts::utc_now_secs;
-use bakasync_domain::identities::{LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome};
+use crate::repos::accounts::utc_now_secs;
+use crate::repos::identities::{LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome};
 
 impl OidcLinkStore for SqlStore {
     async fn link_identity(

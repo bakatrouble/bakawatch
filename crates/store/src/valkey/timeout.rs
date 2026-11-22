@@ -12,12 +12,12 @@
 //! script may have executed, so the write is unknown to the caller — log at
 //! warn, never retry non-idempotent scripts here; the CAS retry path
 //! resolves conflicts. Keys never log raw: they pass
-//! [`bakasync_domain::redact::redact`], one line per timeout.
+//! [`bakasync_telemetry::redact::redact`], one line per timeout.
 
 use std::time::Duration;
 
 use super::StoreError;
-use bakasync_domain::redact::redact;
+use bakasync_telemetry::redact::redact;
 
 /// Bound one Valkey round trip by `timeout`; see the module docs for the
 /// policy (exceptions, scripts, logging). Generic over the/backend error so

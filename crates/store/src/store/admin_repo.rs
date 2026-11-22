@@ -2,15 +2,15 @@
 //! (Valkey), and the room listings, behind [`AdminBackend`] and
 //! [`AdminRoomList`].
 
-use bakasync_domain::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
-use bakasync_domain::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use crate::repos::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
+use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakasync_domain::state::RoomState;
 
 use super::Admin;
 use crate::admin::{AdminBackend, AdminRoomList, AdminSessions};
+use crate::repos::accounts::{AccountRepo, RegisterOutcome};
 use crate::repos::audit::AuditLog;
 use crate::sql::SqlStoreError;
-use bakasync_domain::accounts::{AccountRepo, RegisterOutcome};
 
 impl AccountStore for Admin {
     type Error = SqlStoreError;

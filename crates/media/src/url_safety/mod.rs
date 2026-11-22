@@ -14,8 +14,9 @@ pub use bakasync_domain::safety::{
     assert_public_http_url_with_allowlist,
 };
 pub use bakasync_domain::safety::{
-    DnsLookup, METADATA_IPV4, SystemDns, is_blocked_ip, is_metadata_ip, unwrap_mapped,
+    DnsLookup, METADATA_IPV4, is_blocked_ip, is_metadata_ip, unwrap_mapped,
 };
+pub use dns::SystemDns;
 
 #[cfg(test)]
 mod tests;

@@ -20,7 +20,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use bakasync_domain::leases::LeaseBackend;
 use bakasync_media::ytdlp::heartbeat::HeartbeatGuard;
 use bakasync_media::ytdlp::lease::ResolveLease;
 use bakasync_media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
@@ -29,6 +28,7 @@ use bakasync_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
 };
+use bakasync_store::leases::LeaseBackend;
 use bakasync_store::media::seams::NegCacheBackend as _;
 use bakasync_store::store::Leases;
 use bakasync_store::valkey::keys;

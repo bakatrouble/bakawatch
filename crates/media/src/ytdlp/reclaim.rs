@@ -14,7 +14,7 @@ use std::time::Duration;
 use super::lease::LeaseBackend;
 use bakasync_store::valkey::keys;
 
-pub use bakasync_domain::leases::{
+pub use bakasync_store::leases::{
     RESOLVE_ABANDONED, ReclaimDecision, ReclaimOutcome, reclaim_interval_ms,
 };
 

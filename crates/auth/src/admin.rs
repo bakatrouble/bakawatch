@@ -4,8 +4,8 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakasync_domain::accounts::{AccountRepo, StoredAccount};
 use bakasync_store::AuditLog;
+use bakasync_store::accounts::{AccountRepo, StoredAccount};
 use bakasync_store::admin::{AdminBackend, AdminSessions};
 
 use crate::caller::login_methods;
@@ -145,7 +145,7 @@ where
             .await
             .map_err(|_| UpdateError::Internal)?;
         append(backend, actor, "admin.set_role", &target.uid).await?;
-        tracing::info!(action = "admin.set_role", actor = %bakasync_domain::redact::redact("userId", actor), target = %bakasync_domain::redact::redact("userId", &target.uid), "admin action");
+        tracing::info!(action = "admin.set_role", actor = %bakasync_telemetry::redact::redact("userId", actor), target = %bakasync_telemetry::redact::redact("userId", &target.uid), "admin action");
     }
     if let Some(disabled) = change.disabled
         && disabled != target.disabled
@@ -162,7 +162,7 @@ where
         if disabled {
             revoke_all_sessions(backend, sessions, &target.uid).await?;
         }
-        tracing::info!(action = action, actor = %bakasync_domain::redact::redact("userId", actor), target = %bakasync_domain::redact::redact("userId", &target.uid), "admin action");
+        tracing::info!(action = action, actor = %bakasync_telemetry::redact::redact("userId", actor), target = %bakasync_telemetry::redact::redact("userId", &target.uid), "admin action");
     }
     let updated = match backend.load_account(&target.uid).await {
         Err(_) => return Err(UpdateError::Internal),
@@ -229,7 +229,7 @@ pub async fn revoke_all_sessions<A: AdminSessions, T: SessionStore>(
         .await
         .map_err(|_| UpdateError::Internal)?
     {
-        tracing::info!(outcome = "revoked", user = %bakasync_domain::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
+        tracing::info!(outcome = "revoked", user = %bakasync_telemetry::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
         return Ok(());
     }
     let live = backend
@@ -249,7 +249,7 @@ pub async fn revoke_all_sessions<A: AdminSessions, T: SessionStore>(
             .map_err(|_| UpdateError::Internal)?;
         revoked = revoked.saturating_add(1);
     }
-    tracing::info!(outcome = "revoked", user = %bakasync_domain::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
+    tracing::info!(outcome = "revoked", user = %bakasync_telemetry::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
     Ok(())
 }
 

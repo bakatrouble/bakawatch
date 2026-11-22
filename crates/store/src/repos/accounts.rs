@@ -1,16 +1,18 @@
-//! Account rows: the `user:{uid}` record plus the claim/store traits.
+//! Account rows and their seams: the `user:{uid}` row, the atomic name
+//! claim, and the [`AccountRepo`]/[`AccountStore`]/[`PasswordStore`]
+//! traits.
 //!
-//! The row type, the atomic-claim inputs/outcomes, the [`AccountStore`] /
-//! [`PasswordStore`] traits, the site role, and the pure account helpers
-//! (`account_keys`, `new_uid`, `utc_now_secs`, `register_account`,
-//! `find_account_by_name`). All key strings are built inline with the same
-//! formats as `bakasync_store::valkey::keys` so this crate stays
-//! dependency-free of storage. The Valkey `impl`s live in `bakasync-store`;
-//! the REST routes use these domain traits.
+//! The claim is one atomic script (`SET` the name key, `HSET` the row,
+//! `SADD` the identities set and the `user:index` member), so the first
+//! claim wins and a duplicate — including a case variation — is rejected.
+//! Key strings come from [`keys`], so scripts, SQL impls, and tests share
+//! one layout.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
+
+use crate::valkey::keys;
 
 /// Site role assigned to every account created here (the admin role is set
 /// by the CLI or an admin, never here).
@@ -120,21 +122,21 @@ pub trait PasswordStore: AccountStore {
 }
 
 /// The three keys for one account: name claim, user row, identities set.
-/// The name key is lowercased here, so claims and lookups stay
-/// case-insensitive. Formats match `bakasync_store::valkey::keys`.
+/// The name key is lowercased by [`keys::user_name`], so claims and lookups
+/// stay case-insensitive.
 #[must_use]
 pub fn account_keys(username: &str, uid: &str) -> (String, String, String) {
     (
-        format!("user:name:{}", username.to_lowercase()),
-        format!("user:{uid}"),
-        format!("user:{uid}:identities"),
+        keys::user_name(username),
+        keys::user(uid),
+        keys::user_identities(uid),
     )
 }
 
 /// Lowercase name from a `user:name:{lower}` claim key.
 #[must_use]
 pub fn lower_from_name_key(name_key: &str) -> String {
-    match name_key.strip_prefix("user:name:") {
+    match name_key.strip_prefix(keys::USER_NAME_PREFIX) {
         Some(lower) => lower.to_owned(),
         None => name_key.to_lowercase(),
     }
@@ -154,13 +156,6 @@ pub fn utc_now_secs() -> String {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or_default(|d| d.as_secs().to_string())
-}
-
-/// `user:name:{lowercase}` key builder (case-insensitive).
-/// Format matches `bakasync_store::valkey::keys::user_name`.
-#[must_use]
-pub fn user_name_key(name: &str) -> String {
-    format!("user:name:{}", name.to_lowercase())
 }
 
 /// Outcome of [`register_account`].
@@ -212,7 +207,7 @@ pub async fn find_account_by_name<S: AccountStore>(
     store: &S,
     username: &str,
 ) -> Result<Option<StoredAccount>, S::Error> {
-    let Some(uid) = store.lookup_uid(&user_name_key(username)).await? else {
+    let Some(uid) = store.lookup_uid(&keys::user_name(username)).await? else {
         return Ok(None);
     };
     store.load_account(&uid).await

@@ -154,7 +154,7 @@ pub async fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: Socke
     if hub.providers().mark_unready(room, media_id, sock)
         && let Err(err) = invalidate_room_viewers(&hub.store().media, room).await
     {
-        tracing::warn!(room = %bakasync_domain::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
+        tracing::warn!(room = %bakasync_telemetry::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
     }
 }
 

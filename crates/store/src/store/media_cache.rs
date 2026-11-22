@@ -1,7 +1,7 @@
 //! Lock, lease, and media-token repos: ephemeral Valkey state behind the
 //! domain traits. Each delegates to the Valkey impl that owns the commands.
 
-use bakasync_domain::leases::{LeaseBackend, LockBackend};
+use crate::leases::{LeaseBackend, LockBackend};
 use bakasync_domain::tokens::{ProxyPayload, TokenStore, TokenStoreError};
 
 use crate::valkey::{self, StoreError};

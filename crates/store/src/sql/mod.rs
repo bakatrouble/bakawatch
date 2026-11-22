@@ -13,14 +13,14 @@
 //! `run_admin_create`) and passes it to every metadata state; the choice
 //! of SQL over Valkey lives in that one construction site.
 //!
-//! [`AccountRepo`]: super::AccountRepo
+//! [`AccountRepo`]: crate::repos::accounts::AccountRepo
 //! [`IdentityRepo`]: super::IdentityRepo
 //! [`RoomRegistry`]: super::RoomRegistry
 //! [`AuditLog`]: super::AuditLog
-//! [`AccountStore`]: bakasync_domain::accounts::AccountStore
-//! [`OidcStore`]: bakasync_domain::identities::OidcStore
-//! [`OidcLinkStore`]: bakasync_domain::identities::OidcLinkStore
-//! [`PasswordStore`]: bakasync_domain::accounts::PasswordStore
+//! [`AccountStore`]: crate::repos::accounts::AccountStore
+//! [`OidcStore`]: crate::repos::identities::OidcStore
+//! [`OidcLinkStore`]: crate::repos::identities::OidcLinkStore
+//! [`PasswordStore`]: crate::repos::accounts::PasswordStore
 //! [`AdminBackend`]: crate::admin::AdminBackend
 //! [`AdminStore`]: crate::cli_admin::AdminStore
 

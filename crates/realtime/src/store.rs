@@ -175,7 +175,7 @@ impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
 
     async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
         Ok(
-            if bakasync_domain::accounts::AccountRepo::find_by_uid(&self.store.accounts, user_id)
+            if bakasync_store::accounts::AccountRepo::find_by_uid(&self.store.accounts, user_id)
                 .await?
                 .is_some()
             {

@@ -3,7 +3,7 @@
 //!
 //! The media pipeline and the store-adjacent spans redact through this
 //! single copy instead of each crate carrying its own. Room ids are petname
-//! slugs (see [`crate::slugs`]) and pass through as the raw slug: the slug
+//! slugs and pass through as the raw slug: the slug
 //! is also the room's join link, so it carries no more secrecy than the URL
 //! the browser already shows. Item ids stay hashed client-side; usernames
 //! hash to a stable `user:<sha256-8>` pseudonym here. Secrets, proxy tokens,

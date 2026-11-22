@@ -1,6 +1,6 @@
 //! `tracing` event → OTel log record bridge (`/v1/logs`).
 
-use bakasync_domain::redact::redact;
+use crate::redact::redact;
 use opentelemetry::logs::{LogRecord as _, Logger as _, Severity};
 
 /// `tracing` event → OTel log record bridge (`/v1/logs`). Attributes pass

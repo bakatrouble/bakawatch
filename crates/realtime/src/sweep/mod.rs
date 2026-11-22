@@ -123,7 +123,7 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
             .map_err(SweepError::Registry)?;
         outcome.deleted += 1;
         tracing::debug!(
-            room = %bakasync_domain::redact::redact("roomId", room_id),
+            room = %bakasync_telemetry::redact::redact("roomId", room_id),
             "temporary room swept"
         );
     }

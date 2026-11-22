@@ -19,9 +19,9 @@ use bakasync_api::routes::admin_rooms::list_rooms;
 use bakasync_api::schema::admin::ListQuery;
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::accounts::{RegisterOutcome, register_account};
 use bakasync_domain::state::{OwnerKind, Participant, Role, RoomState, create_room_state};
 use bakasync_store::Store;
+use bakasync_store::accounts::{RegisterOutcome, register_account};
 use bakasync_store::admin::AdminBackend;
 use bakasync_store::test_helpers::live_store;
 

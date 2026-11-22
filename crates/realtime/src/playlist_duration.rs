@@ -23,9 +23,10 @@ use super::playlist_cmd::{PlaylistCtx, item_duration};
 use super::playlist_thumbnail::is_fetchable_playable;
 use super::store::room_state_update;
 use crate::config::WsConfig;
-use bakasync_domain::safety::{AllowList, SystemDns};
+use bakasync_domain::safety::AllowList;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::duration::probe_duration;
+use bakasync_media::url_safety::SystemDns;
 use bakasync_store::Store;
 
 /// Extra key carrying the probed duration, shared with the client
@@ -121,7 +122,7 @@ pub async fn run_duration_job(
         Ok(secs) => secs,
         Err(e) => {
             tracing::debug!(
-                room = %bakasync_domain::redact::redact("roomId", &job.room_id),
+                room = %bakasync_telemetry::redact::redact("roomId", &job.room_id),
                 item = %job.item_id,
                 error = %e,
                 "duration probe failed; leaving the item unchanged"

@@ -277,8 +277,8 @@ pub async fn dispatch_inbound_envelope(
         msg_type = %msg_type,
         outcome = %outcome,
         elapsed_ms = started.elapsed().as_millis(),
-        room = ?room.as_deref().map(|id| bakasync_domain::redact::redact("roomId", id)),
-        user = ?user.as_deref().map(|id| bakasync_domain::redact::redact("userId", id)),
+        room = ?room.as_deref().map(|id| bakasync_telemetry::redact::redact("roomId", id)),
+        user = ?user.as_deref().map(|id| bakasync_telemetry::redact::redact("userId", id)),
         "ws dispatch"
     );
     ok

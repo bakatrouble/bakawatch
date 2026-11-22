@@ -54,7 +54,7 @@ pub(crate) async fn handle_room_delete(
                 .publish(FanoutEvent::room(&room, room_deleted_event(&room)));
             state.registry().remove_room(&room).await;
             tracing::info!(
-                room = %bakasync_domain::redact::redact("roomId", &room),
+                room = %bakasync_telemetry::redact::redact("roomId", &room),
                 "room deleted"
             );
             true
@@ -192,7 +192,7 @@ pub(crate) async fn handle_join(
     state.registry().join(&room, sock.id).await;
     tracing::debug!(
         outcome = "joined",
-        room = %bakasync_domain::redact::redact("roomId", &room),
+        room = %bakasync_telemetry::redact::redact("roomId", &room),
         session_kind = ?sock.session_kind,
         role = ?sock.role,
         "room join"

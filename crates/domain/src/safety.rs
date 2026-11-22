@@ -1,8 +1,7 @@
 //! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve.
 //!
 //! Pure parsing, allowlist, and trait-gated DNS checks with no I/O of their
-//! own. The production DNS implementation ([`SystemDns`]) resolves over the
-//! system resolver only.
+//! own; the production resolver lives in `bakasync-media` (it does I/O).
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr};
@@ -94,29 +93,6 @@ pub enum DnsLookupError {
 pub trait DnsLookup {
     /// All addresses for `hostname`, or a [`DnsLookupError`].
     fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError>;
-}
-
-/// Production [`DnsLookup`] over the system resolver (`ToSocketAddrs`, port
-/// 443 is only a dial placeholder — no connection is made). Literal IPs
-/// never reach this: the SSRF gate checks them synchronously first.
-#[derive(Clone, Debug, Default)]
-pub struct SystemDns;
-
-impl DnsLookup for SystemDns {
-    fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError> {
-        use std::net::ToSocketAddrs as _;
-        let mut addrs: Vec<IpAddr> = format!("{hostname}:443")
-            .to_socket_addrs()
-            .map_err(|_| DnsLookupError::Failed(hostname.to_owned()))?
-            .map(|sock| sock.ip())
-            .collect();
-        addrs.sort();
-        addrs.dedup();
-        if addrs.is_empty() {
-            return Err(DnsLookupError::NoAddresses(hostname.to_owned()));
-        }
-        Ok(addrs)
-    }
 }
 
 /// Rejection reasons for [`assert_public_http_url`].

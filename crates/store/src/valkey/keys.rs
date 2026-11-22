@@ -59,11 +59,14 @@ pub fn user_rooms(uid: &str) -> String {
     format!("user:{uid}:rooms")
 }
 
+/// Prefix of the `user:name:{lowercase}` claim keys.
+pub const USER_NAME_PREFIX: &str = "user:name:";
+
 /// `user:name:{lowercase}` — username → uid; the name is lowercased here so
 /// lookups stay case-insensitive.
 #[must_use]
 pub fn user_name(name: &str) -> String {
-    format!("user:name:{}", name.to_lowercase())
+    format!("{USER_NAME_PREFIX}{}", name.to_lowercase())
 }
 
 /// `user:{uid}:identities` — SET of linked login methods, no TTL.

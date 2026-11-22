@@ -10,7 +10,7 @@
 //! error.
 
 use bakasync_auth::local::{effective_password_min, hash_password, validate_username};
-use bakasync_domain::accounts::StoredAccount;
+use bakasync_store::accounts::StoredAccount;
 use bakasync_store::cli_admin::{AdminStore, CreateResult, SITE_ROLE_ADMIN};
 
 /// Actor recorded in `audit:admin` entries: the local shell user,

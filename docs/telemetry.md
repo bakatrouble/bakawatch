@@ -79,7 +79,7 @@ proxy below.
 
 ## What is redacted
 
-`bakasync_domain::redact::redact(key, value)` guards every span field and every log
+`bakasync_telemetry::redact::redact(key, value)` guards every span field and every log
 attribute sent to the collector:
 
 - `userSecret`, `joinPassword`, `password`, tokens, proxy tokens, session

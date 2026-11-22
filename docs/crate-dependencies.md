@@ -40,17 +40,20 @@ flowchart TD
     api --> ws
     auth --> domain
     auth --> store
+    auth --> telemetry
     media --> domain
     media --> store
+    media --> telemetry
     media --> wire
     realtime --> domain
     realtime --> media
     realtime --> ratelimit
     realtime --> store
+    realtime --> telemetry
     realtime --> wire
     store --> domain
+    store --> telemetry
     store --> wire
-    telemetry --> domain
     wire --> domain
     ws --> domain
     ws --> ratelimit
@@ -75,19 +78,28 @@ flowchart TD
 
 ## Layers
 
-- **Leaf:** `bakasync-config`, `bakasync-domain`, `bakasync-ratelimit`
-  (no bakasync dependencies).
-- **Vocabulary:** `bakasync-wire` (on domain), `bakasync-telemetry` (on domain).
-- **Storage:** `bakasync-store` (on domain, wire). It owns every Valkey and
-  SQL operation: the outer `Store` holds one repo struct per repository
-  (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`, `leases`,
-  `throttles`, `audit`, `admin`, `sessions`), and the repo traits are
-  implemented on those structs, never on the inner handles.
-- **Services:** `bakasync-media` (on domain, store, wire) and
-  `bakasync-auth` (on domain, store) keep their policy and program against
-  the store seams.
-- **Engine:** `bakasync-realtime` (on domain, media, ratelimit, store, wire).
-  It owns rooms, playlists, deletion, settings, roles, and the socket hub.
+- **Leaf:** `bakasync-config`, `bakasync-domain`, `bakasync-ratelimit`,
+  `bakasync-telemetry` (no bakasync dependencies).
+- **Vocabulary:** `bakasync-wire` (on domain). `bakasync-telemetry` is the
+  alert/log vocabulary and stays a leaf so every crate can redact without
+  pulling the domain in.
+- **Domain:** `bakasync-domain` holds two pure vocabularies for now: room
+  (`state`, `state_split`, `presence`, `actionlog`, `ownership`,
+  `room_security`, `room_display_name`, `caller`, `slugs`) and links
+  (`safety`, `tokens`, `thumbnail`). It sits below store and wire; the
+  planned split into one crate per vocabulary is Kaneo SYNC #231.
+- **Storage:** `bakasync-store` (on domain, telemetry, wire). It owns every
+  Valkey and SQL operation: the outer `Store` holds one repo struct per
+  repository (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`,
+  `leases`, `throttles`, `audit`, `admin`, `sessions`), the repo traits and
+  row types live next to their impls, and they are implemented on those
+  structs, never on the inner handles.
+- **Services:** `bakasync-media` (on domain, store, telemetry, wire) and
+  `bakasync-auth` (on domain, store, telemetry) keep their policy and
+  program against the store seams.
+- **Engine:** `bakasync-realtime` (on domain, media, ratelimit, store,
+  telemetry, wire). It owns rooms, playlists, deletion, settings, roles, and
+  the socket hub.
 - **Transport:** `bakasync-ws` (on realtime, wire, domain, ratelimit,
   telemetry). The WebSocket upgrade, the socket loop, and the message schema.
 - **HTTP:** `bakasync-api` (on everything above). Route handlers decode the
@@ -104,6 +116,11 @@ flowchart TD
 - The store depends on `bakasync-wire` for the media record types
   (`LocalMediaMeta`, `AbrInfo`); `wire` depends only on `domain`, so this adds
   no cycle.
+- Account rows, OIDC seams, the extract-lock/resolve-lease seams, and the
+  session-index TTL live in `bakasync-store`; the OIDC find-or-create flow
+  lives with them because it only orchestrates the claim seams. `redact`
+  lives in `bakasync-telemetry`; the resolved-media model and the production
+  DNS resolver live in `bakasync-media`.
 - `bakasync-ws` does not depend on the store. It receives the engine hub
   (`RoomHub`, built over the store) and resolves accounts through the
   `AccountResolver` the api installs.
