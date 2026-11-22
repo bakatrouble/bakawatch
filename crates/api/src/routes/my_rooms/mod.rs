@@ -19,26 +19,9 @@ use super::admin::{err, internal_error};
 use crate::schema::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
 use bakasync_auth::caller;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::state::{OwnerKind, RoomState};
-use bakasync_realtime::playlist_thumbnail::item_thumbnail_url;
+use bakasync_realtime::owned_rooms::{RoomCard, owned_room_cards};
 use bakasync_store::valkey::Store;
 use bakasync_store::{LiveRoomState, RoomRegistry};
-
-/// Build the card's current-item projection from live room state: the item
-/// at `current_index`, with the name falling back to the source URL and
-/// the server thumbnail when one was stamped.
-fn current_item_of(state: &RoomState) -> Option<CurrentItem> {
-    let item = state.playlist.get(state.current_index)?;
-    let name = if item.name.trim().is_empty() {
-        item.source_url.clone()
-    } else {
-        item.name.clone()
-    };
-    Some(CurrentItem {
-        name,
-        thumbnail_url: item_thumbnail_url(item).map(str::to_owned),
-    })
-}
 
 /// Shared handler state: the room backend (reads room states) plus the
 /// account backend (maps the session to an account id).
@@ -80,45 +63,28 @@ where
         }
         Err(_) => return internal_error(),
     };
-    let Ok(states) = state.backend.list_owned_rooms(&account.uid).await else {
+    let Some(cards) = owned_room_cards(&state.backend, &account.uid, MY_ROOMS_MAX).await else {
         return internal_error();
     };
-    // `list_owned_rooms` already returns only this account's
-    // user-owned rooms; the filter re-asserts the contract below. The card
-    // fields read the live record — the registry row goes stale
-    // after creation — falling back to it when the live state is gone.
-    let mut rows: Vec<MyRoomRow> = Vec::with_capacity(states.len());
-    for saved in states
-        .into_iter()
-        .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == account.uid)
-    {
-        let live = match state.backend.live_room_state(&saved.room_id).await {
-            Ok(Some(live)) => live,
-            _ => saved.clone(),
-        };
-        rows.push(MyRoomRow {
-            room_id: saved.room_id.clone(),
-            display_name: live.display_name.clone(),
-            created_at: saved.owner_updated_at,
-            has_password: live.room_security.join_password_hash.is_some(),
-            permanent: bakasync_domain::state::is_permanent(&live),
-            // `Role` serializes to a plain string in practice; anything else
-            // (or a serialization failure) reads as `"guest"`, never panics.
-            default_join_role: serde_json::to_value(live.room_security.default_join_role)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_owned))
-                .unwrap_or_else(|| "guest".to_owned()),
-            current_item: current_item_of(&live),
-            viewer_count: live.participants.len(),
-        });
-    }
-    rows.sort_by(|a, b| {
-        b.created_at
-            .cmp(&a.created_at)
-            .then_with(|| a.room_id.cmp(&b.room_id))
-    });
-    rows.truncate(MY_ROOMS_MAX);
+    let rows: Vec<MyRoomRow> = cards.into_iter().map(row_of).collect();
     (StatusCode::OK, Json(json!({ "rooms": rows }))).into_response()
+}
+
+/// The response row for one owned room card.
+fn row_of(card: RoomCard) -> MyRoomRow {
+    MyRoomRow {
+        room_id: card.room_id,
+        display_name: card.display_name,
+        created_at: card.created_at,
+        has_password: card.has_password,
+        permanent: card.permanent,
+        default_join_role: card.default_join_role,
+        current_item: card.current_item.map(|item| CurrentItem {
+            name: item.name,
+            thumbnail_url: item.thumbnail_url,
+        }),
+        viewer_count: card.viewer_count,
+    }
 }
 
 /// Route for `GET /api/me/rooms`, mounted under the session layer.

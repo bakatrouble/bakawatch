@@ -32,6 +32,7 @@ pub mod dispatch;
 pub mod gate;
 pub mod hub;
 pub mod identity;
+pub mod owned_rooms;
 pub mod playback;
 pub mod playlist_advance;
 pub mod playlist_cmd;
