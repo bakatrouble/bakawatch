@@ -27,8 +27,10 @@ use crate::throttle::{ThrottleSnapshot, ThrottleStore};
 use crate::valkey;
 
 mod live;
+mod media_cache;
 
 pub use live::LiveRooms;
+pub use media_cache::{Leases, Tokens};
 
 /// The storage handle: one repo struct per repository. Both backends are
 /// required, so the constructor fails when either is unreachable.
@@ -48,6 +50,10 @@ pub struct Store {
     pub throttles: Throttles,
     /// The live room record and its realtime seams (ephemeral, Valkey).
     pub live: LiveRooms,
+    /// Single-flight locks and resolve leases (ephemeral, Valkey).
+    pub leases: Leases,
+    /// Media proxy tokens (ephemeral, Valkey).
+    pub tokens: Tokens,
 }
 
 impl Store {
@@ -71,6 +77,8 @@ impl Store {
             identities: Identities { sql: sql.clone() },
             rooms: Rooms { sql: sql.clone() },
             live: LiveRooms::new(cache.clone()),
+            leases: Leases::new(cache.clone()),
+            tokens: Tokens::new(cache.clone()),
             audit: Audit { sql: sql.clone() },
             admin: Admin { sql },
             throttles: Throttles { cache },
