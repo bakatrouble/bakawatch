@@ -18,34 +18,11 @@ use crate::routes::rest::{
 };
 use crate::session::{layer::session_layer, store::ValkeySessionStore};
 use bakasync_config::ServeConfig;
-use bakasync_media::ytdlp::YtDlp;
+use bakasync_config::backends::Backends;
 use bakasync_ratelimit::metrics::RateLimitMetrics;
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::Store;
 use bakasync_ws::ws::WsState;
-
-/// Optional backends, built once by the binary so the store is not cloned
-/// and checked in several places. `store` is the Valkey handle (probes
-/// degrade without it); `meta` is the SQL metadata backend (fail-closed when
-/// `store` exists but `meta` is missing); `ytdlp` is the shared media-check
-/// handle (the check route stays unmounted without it).
-#[derive(Clone)]
-pub struct Backends {
-    /// Live Valkey handle, if connected.
-    pub store: Option<Store>,
-    /// SQL metadata backend, if connected.
-    pub meta: Option<SqlStore>,
-    /// Shared yt-dlp handle, if built.
-    pub ytdlp: Option<YtDlp>,
-}
-
-impl Backends {
-    /// Bundle the optional backends the binary resolved at startup.
-    #[must_use]
-    pub fn new(store: Option<Store>, meta: Option<SqlStore>, ytdlp: Option<YtDlp>) -> Self {
-        Self { store, meta, ytdlp }
-    }
-}
 
 async fn api_not_found() -> axum::response::Response {
     problem_for_status(StatusCode::NOT_FOUND)
