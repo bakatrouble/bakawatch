@@ -842,7 +842,6 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "bakasync-domain",
- "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-realtime",
  "bakasync-telemetry",
