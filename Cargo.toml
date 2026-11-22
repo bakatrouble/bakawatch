@@ -22,6 +22,7 @@ bakasync-config = { version = "0.1.0", path = "crates/config" }
 bakasync-ratelimit = { version = "0.1.0", path = "crates/ratelimit" }
 # Third-party crates.
 axum = { version = "=0.8.9", features = ["ws"] }
+problemdetails = { version = "0.7.0", features = ["axum"] }
 futures-util = "=0.3.34"
 governor = "=0.10.4"
 clap = { version = "=4.6.8", features = ["derive", "env"] }

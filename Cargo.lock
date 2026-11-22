@@ -653,6 +653,7 @@ dependencies = [
  "clap",
  "http",
  "openidconnect",
+ "problemdetails",
  "rustls",
  "serde",
  "serde_json",
@@ -4025,6 +4026,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "problemdetails"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "04daf393f0478d528d04a414883374b607f1877f64939d3ea0ae315cb9f129f2"
+dependencies = [
+ "axum",
+ "http",
+ "serde",
+ "serde_json",
+ "tower-http",
+]
+
+[[package]]
 name = "proc-macro-crate"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5948,6 +5962,7 @@ dependencies = [
  "tower",
  "tower-layer",
  "tower-service",
+ "tracing",
  "url",
 ]
 
