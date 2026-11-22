@@ -26,7 +26,9 @@ use crate::sql::{SqlStore, SqlStoreError};
 use crate::throttle::{ThrottleSnapshot, ThrottleStore};
 use crate::valkey;
 
-mod rooms;
+mod live;
+
+pub use live::LiveRooms;
 
 /// The storage handle: one repo struct per repository. Both backends are
 /// required, so the constructor fails when either is unreachable.
@@ -44,6 +46,8 @@ pub struct Store {
     pub admin: Admin,
     /// Login throttles (ephemeral, Valkey).
     pub throttles: Throttles,
+    /// The live room record and its realtime seams (ephemeral, Valkey).
+    pub live: LiveRooms,
 }
 
 impl Store {
@@ -65,10 +69,8 @@ impl Store {
                 cache: cache.clone(),
             },
             identities: Identities { sql: sql.clone() },
-            rooms: Rooms {
-                sql: sql.clone(),
-                cache: cache.clone(),
-            },
+            rooms: Rooms { sql: sql.clone() },
+            live: LiveRooms::new(cache.clone()),
             audit: Audit { sql: sql.clone() },
             admin: Admin { sql },
             throttles: Throttles { cache },
@@ -89,12 +91,10 @@ pub struct Identities {
     sql: SqlStore,
 }
 
-/// Room registry and the live room record. The registry is durable in SQL;
-/// the live record and its key sweeps are in Valkey.
+/// Durable room registry (SQL). The live room record is [`LiveRooms`].
 #[derive(Clone, Debug)]
 pub struct Rooms {
     sql: SqlStore,
-    cache: valkey::Store,
 }
 
 /// Audit log repo, durable in SQL.
