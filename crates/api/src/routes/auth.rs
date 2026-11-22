@@ -21,13 +21,9 @@ use tower_sessions::Session;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
 use crate::schema::auth::{AuthUser, Credentials};
-use bakasync_auth::local;
-use bakasync_auth::local_async::{hash_account_password_async, verify_account_password_async};
-use bakasync_auth::sessions;
-use bakasync_auth::throttle;
+use bakasync_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
 use bakasync_config::ServeConfig;
 use bakasync_domain::accounts::AccountRepo;
-use bakasync_domain::accounts::{RegisterOutcome, SITE_ROLE_USER};
 use bakasync_store::throttle::ThrottleStore;
 use bakasync_store::valkey::Store;
 
@@ -146,53 +142,25 @@ pub async fn register<S>(
 where
     S: AccountRepo + Clone + Send + Sync + 'static,
 {
-    if !state.config.local_auth_enabled {
-        return err(
-            StatusCode::FORBIDDEN,
-            "local_auth_disabled",
-            "local accounts are disabled",
-        );
-    }
-    if let Err(e) = local::validate_username(&body.username) {
-        return err(StatusCode::BAD_REQUEST, "invalid_username", &e.to_string());
-    }
-    let min = local::effective_password_min(state.config.password_min_length);
-    if (min as usize) > body.password.chars().count() {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "password_too_short",
-            &format!("password must be at least {min} characters"),
-        );
-    }
-    let Ok(hash) = hash_account_password_async(&body.password).await else {
-        return internal_error();
-    };
-    let Ok(outcome) = state.accounts.create_account(&body.username, &hash).await else {
-        return internal_error();
-    };
-    match outcome {
-        RegisterOutcome::NameTaken => {
-            tracing::debug!(outcome = "username_taken", user = %bakasync_domain::redact::redact("username", &body.username), "auth register");
-            err(
-                StatusCode::CONFLICT,
-                "username_taken",
-                "username is already taken",
-            )
-        }
-        RegisterOutcome::Created { uid } => {
-            if sessions::login_session(&session, &uid).await.is_err() {
-                return internal_error();
-            }
-            tracing::info!(outcome = "created", user = %bakasync_domain::redact::redact("username", &body.username), "auth register");
-            ok(
-                StatusCode::CREATED,
-                AuthUser {
-                    uid,
-                    username: body.username,
-                    site_role: SITE_ROLE_USER.to_owned(),
-                },
-            )
-        }
+    let result = local_flow::register(
+        &state.accounts,
+        &session,
+        state.config.local_auth_enabled,
+        state.config.password_min_length,
+        &body.username,
+        &body.password,
+    )
+    .await;
+    match result {
+        Ok(user) => ok(
+            StatusCode::CREATED,
+            AuthUser {
+                uid: user.uid,
+                username: user.username,
+                site_role: user.site_role,
+            },
+        ),
+        Err(refusal) => register_refusal_response(refusal),
     }
 }
 
@@ -220,86 +188,27 @@ pub async fn login<S>(
 where
     S: AccountRepo + ThrottleStore + Clone + Send + Sync + 'static,
 {
-    if !state.config.local_auth_enabled {
-        return err(
-            StatusCode::FORBIDDEN,
-            "local_auth_disabled",
-            "local accounts are disabled",
-        );
-    }
     let ip = client_ip(&client);
-    // Throttle before any lookup (fail-closed: a store error denies).
-    match throttle::check_login_throttle(&state.accounts, &ip, &body.username).await {
-        Err(_) => return internal_error(),
-        Ok(decision) if !decision.allowed => {
-            let mut headers = HeaderMap::new();
-            headers.insert(
-                header::RETRY_AFTER,
-                decision
-                    .retry_after_secs
-                    .to_string()
-                    .parse()
-                    .unwrap_or_else(|_| header::HeaderValue::from_static("60")),
-            );
-            tracing::debug!(outcome = "throttled", retry_after_secs = decision.retry_after_secs, user = %bakasync_domain::redact::redact("username", &body.username), "auth login");
-            return problem_response_with_headers(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too_many_attempts",
-                Some("too many login attempts, try again later"),
-                &headers,
-            );
-        }
-        Ok(_) => {}
-    }
-    let account = match state.accounts.find_by_username(&body.username).await {
-        Err(_) => return internal_error(),
-        Ok(None) => {
-            record_failure(&state.accounts, &ip, &body.username).await;
-            tracing::debug!(outcome = "invalid_credentials", user = %bakasync_domain::redact::redact("username", &body.username), "auth login");
-            return uniform_denial();
-        }
-        Ok(Some(account)) => account,
-    };
-    if account.disabled {
-        record_failure(&state.accounts, &ip, &body.username).await;
-        tracing::debug!(outcome = "account_disabled", user = %bakasync_domain::redact::redact("username", &body.username), "auth login");
-        return err(
-            StatusCode::FORBIDDEN,
-            "account_disabled",
-            "account is disabled",
-        );
-    }
-    if account.password_hash.is_empty() {
-        record_failure(&state.accounts, &ip, &body.username).await;
-        tracing::debug!(outcome = "invalid_credentials", user = %bakasync_domain::redact::redact("username", &body.username), "auth login");
-        return uniform_denial();
-    }
-    match verify_account_password_async(&body.password, &account.password_hash).await {
-        Ok(true) => {}
-        Ok(false) => {
-            record_failure(&state.accounts, &ip, &body.username).await;
-            tracing::debug!(outcome = "invalid_credentials", user = %bakasync_domain::redact::redact("username", &body.username), "auth login");
-            return uniform_denial();
-        }
-        // Blocking failure: fail closed with 500, never a denial-shaped
-        // 401 and never a login.
-        Err(_) => return internal_error(),
-    }
-    if sessions::login_session(&session, &account.uid)
-        .await
-        .is_err()
-    {
-        return internal_error();
-    }
-    tracing::info!(outcome = "ok", user = %bakasync_domain::redact::redact("username", &account.username), "auth login");
-    ok(
-        StatusCode::OK,
-        AuthUser {
-            uid: account.uid,
-            username: account.username,
-            site_role: account.site_role,
-        },
+    let result = local_flow::login(
+        &state.accounts,
+        &session,
+        state.config.local_auth_enabled,
+        &ip,
+        &body.username,
+        &body.password,
     )
+    .await;
+    match result {
+        Ok(user) => ok(
+            StatusCode::OK,
+            AuthUser {
+                uid: user.uid,
+                username: user.username,
+                site_role: user.site_role,
+            },
+        ),
+        Err(refusal) => login_refusal_response(refusal),
+    }
 }
 
 /// Log out.
@@ -323,26 +232,76 @@ where
             "local accounts are disabled",
         );
     }
-    if sessions::destroy_session(&session).await.is_err() {
-        return internal_error();
+    match local_flow::logout(&session).await {
+        Ok(()) => ok(StatusCode::OK, LogoutResponse { ok: true }),
+        Err(_) => internal_error(),
     }
-    tracing::info!("auth logout");
-    ok(StatusCode::OK, LogoutResponse { ok: true })
 }
 
 /// Uniform body for unknown users and wrong passwords.
+fn register_refusal_response(refusal: RegisterRefusal) -> AuthResponse {
+    match refusal {
+        RegisterRefusal::Disabled => err(
+            StatusCode::FORBIDDEN,
+            "local_auth_disabled",
+            "local accounts are disabled",
+        ),
+        RegisterRefusal::InvalidUsername(message) => {
+            err(StatusCode::BAD_REQUEST, "invalid_username", &message)
+        }
+        RegisterRefusal::PasswordTooShort { min } => err(
+            StatusCode::BAD_REQUEST,
+            "password_too_short",
+            &format!("password must be at least {min} characters"),
+        ),
+        RegisterRefusal::NameTaken => err(
+            StatusCode::CONFLICT,
+            "username_taken",
+            "username is already taken",
+        ),
+        RegisterRefusal::Internal => internal_error(),
+    }
+}
+
+fn login_refusal_response(refusal: LoginRefusal) -> AuthResponse {
+    match refusal {
+        LoginRefusal::Disabled => err(
+            StatusCode::FORBIDDEN,
+            "local_auth_disabled",
+            "local accounts are disabled",
+        ),
+        LoginRefusal::Throttled { retry_after_secs } => {
+            let mut headers = HeaderMap::new();
+            headers.insert(
+                header::RETRY_AFTER,
+                retry_after_secs
+                    .to_string()
+                    .parse()
+                    .unwrap_or_else(|_| header::HeaderValue::from_static("60")),
+            );
+            problem_response_with_headers(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_attempts",
+                Some("too many login attempts, try again later"),
+                &headers,
+            )
+        }
+        LoginRefusal::InvalidCredentials => uniform_denial(),
+        LoginRefusal::AccountDisabled => err(
+            StatusCode::FORBIDDEN,
+            "account_disabled",
+            "account is disabled",
+        ),
+        LoginRefusal::Internal => internal_error(),
+    }
+}
+
 fn uniform_denial() -> AuthResponse {
     err(
         StatusCode::UNAUTHORIZED,
         INVALID_CREDENTIALS,
         "invalid username or password",
     )
-}
-
-/// Best-effort failure accounting. Failures here must not change the
-/// denial the caller already decided on.
-async fn record_failure<S: ThrottleStore>(store: &S, ip: &str, username: &str) {
-    let _ = throttle::record_login_failure(store, ip, username).await;
 }
 
 /// Routes for the three local-auth endpoints. The caller wraps the merged

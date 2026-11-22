@@ -25,6 +25,7 @@ pub mod admin;
 pub mod caller;
 pub mod local;
 pub mod local_async;
+pub mod local_flow;
 pub mod oidc;
 pub mod oidc_flow;
 pub mod oidc_link;
