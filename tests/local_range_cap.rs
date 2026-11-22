@@ -1,4 +1,4 @@
-//! Range-cap tests (SYNC-111): a huge client `Range` is clamped to one
+//! Range-cap tests: a huge client `Range` is clamped to one
 //! 256 KiB block and answered 206 with the capped `Content-Range`, so the
 //! route never allocates for the whole ask. Blocks are pre-seeded, so no
 //! provider channel is needed.

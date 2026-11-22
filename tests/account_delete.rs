@@ -1,4 +1,4 @@
-//! `DELETE /api/account` (SYNC-159): refused while the user owns rooms
+//! `DELETE /api/account`: refused while the user owns rooms
 //! (listing them), wrong password/typed name refused with nothing removed,
 //! success removes the account, its sessions, and blocks future logins.
 

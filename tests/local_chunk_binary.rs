@@ -1,4 +1,4 @@
-//! G03 binary chunk frame tests (PLAN §2.6 fast path).
+//! G03 binary chunk frame tests (fast path).
 //!
 //! Frame format: `u32 big-endian id length || requestId (UTF-8) || raw block
 //! bytes`. Error replies stay on the JSON path. Malformed frames are dropped,

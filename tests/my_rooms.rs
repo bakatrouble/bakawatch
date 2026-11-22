@@ -1,8 +1,5 @@
-//! `GET /api/me/rooms` handler tests over the in-process [`KevyStore`].
-//!
-//! Moved out of the `bakasync-api` crate (SYNC-208 step 7): the fake lives
-//! in the monolith test support, so the handler tests run here against the
-//! real `KevyStore` instead of a second fake. The fake backend lives in
+//! `GET /api/me/rooms` handler tests over the in-process [`KevyStore`],
+//! against the real store instead of a second fake. The fake backend lives in
 //! [`backend`], call plumbing in [`helpers`]; scenarios are [`auth`] (who
 //! may list) and [`rows`] (row content and ordering).
 

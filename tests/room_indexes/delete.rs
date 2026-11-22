@@ -174,7 +174,7 @@ impl bakasync_store::RoomRegistry for FakeOwnerDelete {
         let mut state: RoomState = serde_json::from_str(
             strings
                 .remove(&keys::room_state(&old_slug))
-                .expect("old state exists")
+                .expect("prior state exists")
                 .as_str(),
         )
         .unwrap();

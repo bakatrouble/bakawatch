@@ -136,7 +136,7 @@ async fn bad_fields_reject_all_or_nothing() {
     }
 }
 
-/// SYNC-190: `defaultRole` is not tri-state — explicit null is
+/// `defaultRole` is not tri-state — explicit null is
 /// `invalid_payload` and persists nothing.
 #[tokio::test]
 async fn default_role_null_is_invalid_payload() {

@@ -1,7 +1,7 @@
-//! `GET /api/openapi.yaml`: the oas-forge HTTP OpenAPI document (S04, PLAN §3).
+//! `GET /api/openapi.yaml`: the oas-forge HTTP OpenAPI document (S04).
 //!
 //! The served document parses as YAML, carries the crate title and version,
-//! lists every path in PLAN §2.2, registers the components for the request
+//! lists every path, registers the components for the request
 //! and response types, documents errors as `application/problem+json` bodies
 //! with the real [`bakasync_api::routes::rest::schema::problem`] shape, and names the
 //! `sessionCookie` scheme the protected operations require.

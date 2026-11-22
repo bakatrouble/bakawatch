@@ -1,8 +1,5 @@
-//! Resolve-on-first-play tests over the in-process [`KevyStore`] leases.
-//!
-//! Moved out of the `bakasync-ws` crate (SYNC-207 step 6): the fake lives
-//! in the monolith test support, so the single-flight lease tests run here
-//! against the real `KevyStore` instead of a second fake.
+//! Resolve-on-first-play tests over the in-process [`KevyStore`] leases,
+//! against the real store instead of a second fake.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -98,7 +95,7 @@ fn ctx() -> PlaylistCtx<'static> {
 fn seeded_state(status: &str) -> RoomState {
     // A ready head item with the probed item behind it: queue order is
     // head-current, so `advance` onto the second item is what triggers the
-    // first-play resolve (SYNC-144/145/146).
+    // first-play resolve.
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
         id: "i0".to_owned(),

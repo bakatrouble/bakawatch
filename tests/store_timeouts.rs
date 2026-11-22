@@ -1,4 +1,4 @@
-//! Per-operation Valkey timeouts (SYNC-114).
+//! Per-operation Valkey timeouts.
 //!
 //! A server that accepts but never answers must surface
 //! `StoreError::Timeout` within the bound (not stall the caller); a fast

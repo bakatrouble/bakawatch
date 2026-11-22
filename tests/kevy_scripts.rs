@@ -1,4 +1,4 @@
-//! Script tests against kevy (SYNC-98), the test-only in-process
+//! Script tests against kevy, the test-only in-process
 //! Redis-compatible server.
 //!
 //! Each test spawns kevy on a free port (`KEVY_BIN`, default `kevy` on
@@ -7,7 +7,7 @@
 //! When the binary is absent the tests print a SKIP line and pass, so
 //! plain `cargo test` stays green without kevy.
 //!
-//! NOT covered here (kevy gap, reported in SYNC-98): the `delete_room`
+//! NOT covered here (kevy gap): the `delete_room`
 //! live tests stay Valkey-only until kevy is validated for the
 //! `remove_from_index` SREM script.
 

@@ -1,8 +1,5 @@
-//! Room-deletion key-sweep tests over the in-process [`KevyStore`].
-//!
-//! Moved out of the `bakasync-ws` crate (SYNC-207 step 6): the fake lives
-//! in the monolith test support, so the script-behaviour tests run here
-//! against the real `KevyStore` instead of a second fake.
+//! Room-deletion key-sweep tests over the in-process [`KevyStore`],
+//! against the real store instead of a second fake.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

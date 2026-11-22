@@ -13,7 +13,7 @@ use bakasync_store::identities::{LINK_IDENTITY_SCRIPT, UNLINK_IDENTITY_SCRIPT};
 use bakasync_store::throttle::ThrottleStore;
 use bakasync_store::valkey::INCR_WITH_TTL_SCRIPT;
 
-/// SYNC-162 repositories over the same commands and scripts: the shared
+/// Repositories over the same commands and scripts: the shared
 /// contract suite runs against this backend.
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::AccountRepo for KevyStore {

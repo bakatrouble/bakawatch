@@ -1,4 +1,4 @@
-//! ABR restamp (SYNC-120): publishing an ABR set restamps the parent
+//! ABR restamp: publishing an ABR set restamps the parent
 //! playlist item's `playable_url` to the HLS master path
 //! (`/api/media/local/{id}/hls`), replacing the single-file range path that
 //! `local-media:ready` stamped. Fake backend, no network.

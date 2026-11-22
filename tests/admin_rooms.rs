@@ -1,8 +1,5 @@
-//! `GET /api/admin/rooms` handler tests over the in-process [`KevyStore`].
-//!
-//! Moved out of the `bakasync-api` crate (SYNC-208 step 7): the fake lives
-//! in the monolith test support, so the handler tests run here against the
-//! real `KevyStore` instead of a second fake.
+//! `GET /api/admin/rooms` handler tests over the in-process [`KevyStore`],
+//! against the real store instead of a second fake.
 
 #![allow(
     clippy::unwrap_used,
@@ -156,7 +153,7 @@ impl AdminBackend for FakeAdminBackend {
     }
 }
 
-/// SYNC-162 repositories: the account rows delegate to the in-process
+/// Repositories: the account rows delegate to the in-process
 /// test backend; the audit list is a no-op like the [`AdminBackend`]
 /// writer above.
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.

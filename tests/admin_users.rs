@@ -161,7 +161,7 @@ impl AdminBackend for Backend {
     }
 }
 
-/// SYNC-162 repositories over the same wrapper: account rows delegate to
+/// Repositories over the same wrapper: account rows delegate to
 /// the in-process backend, the audit list goes to the recorded list.
 impl AccountRepo for Backend {
     type Error = String;

@@ -139,7 +139,7 @@ impl AdminBackend for FakeMyRoomsBackend {
     }
 }
 
-/// SYNC-162 repositories: the account rows delegate to the in-process
+/// Repositories: the account rows delegate to the in-process
 /// test backend, the rooms to the fake maps above.
 #[allow(clippy::unused_async_trait_impl)] // in-memory fake of an async store trait; nothing to await.
 impl bakasync_store::AccountRepo for FakeMyRoomsBackend {

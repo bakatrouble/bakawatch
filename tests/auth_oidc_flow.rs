@@ -1,8 +1,5 @@
-//! OIDC login-flow helper tests over the in-process [`KevyStore`].
-//!
-//! Moved out of the `bakasync-api` crate (SYNC-208 step 7): the fake lives
-//! in the monolith test support, so the script-behaviour tests run here
-//! against the real `KevyStore` instead of a second fake.
+//! OIDC login-flow helper tests over the in-process [`KevyStore`],
+//! against the real store instead of a second fake.
 
 #![allow(
     clippy::unwrap_used,
@@ -33,7 +30,7 @@ fn username_prefers_preferred_username() {
     // Too short after sanitize: falls back to the sub.
     assert_eq!(derive_username(Some("a!"), "sub-123"), "oidc-sub-123");
     assert_eq!(derive_username(None, "sub-123"), "oidc-sub-123");
-    // Empty sub: constant fallback (still §2.8-valid).
+    // Empty sub: constant fallback (still valid).
     assert_eq!(derive_username(None, ""), "oidc-user");
     assert_eq!(derive_username(Some(""), "!"), "oidc-user");
     // Capped at 32 chars.

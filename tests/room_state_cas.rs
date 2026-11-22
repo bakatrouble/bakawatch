@@ -208,8 +208,8 @@ async fn concurrent_play_and_playlist_rename_both_survive() {
     });
     fake.seed(seeded);
     let ctx = playlist_ctx();
-    // Sanity: the retired `playlist:add:url` socket command no longer
-    // decodes; the queue op it used to run is unchanged.
+    // Sanity: `playlist:add:url` is not a decodable socket command; the queue
+    // op is unchanged.
     decode_playlist_command("playlist:add:url", &json!({"type": "playlist:add:url"}))
         .expect_err("retired socket command must not decode");
     // Winner: playlist:rename commits first (revision 0 -> 1).

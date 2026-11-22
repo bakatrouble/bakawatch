@@ -133,7 +133,7 @@ async fn duplicate_request_id_is_ignored() {
     let addr = spawn(WsState::new()).await;
     let mut ws = connect(addr).await;
 
-    // Flat envelope (PLAN §2.3): fields inline, no `payload` object. The
+    // Flat envelope: fields inline, no `payload` object. The
     // pair-less join is rejected once; the duplicate is silently dropped.
     let envelope = r#"{"type":"room:join","requestId":"dup-1"}"#;
     ws.send(Message::Text(envelope.to_string().into()))

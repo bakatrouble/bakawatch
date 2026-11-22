@@ -1,4 +1,4 @@
-//! SYNC-109 (M2 exit): HLS master-playlist rewrite against a real fixture.
+//! HLS master-playlist rewrite against a real fixture.
 //!
 //! The playlist below mirrors `/tmp/opencode/hls-fixture/master.m3u8`,
 //! generated with ffmpeg (testsrc 1280x720 + sine audio, 4 s) and served

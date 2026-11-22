@@ -1,4 +1,4 @@
-//! Spawned-kevy server for tests (SYNC-217): unit tests that need the
+//! Spawned-kevy server for tests: unit tests that need the
 //! store's Valkey-backed backends connect through
 //! [`bakasync_store::test_helpers`] to a server started here — never by
 //! hand-rolled plumbing. Std-only, so unit tests in any crate can include

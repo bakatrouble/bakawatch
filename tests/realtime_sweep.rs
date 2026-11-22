@@ -1,8 +1,5 @@
-//! Temporary-room sweeper tests over the in-process [`KevyStore`].
-//!
-//! Moved out of the `bakasync-ws` crate (SYNC-207 step 6): the fake lives
-//! in the monolith test support, so the sweep tests run here against the
-//! real `KevyStore` instead of a second fake.
+//! Temporary-room sweeper tests over the in-process [`KevyStore`],
+//! against the real store instead of a second fake.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -155,7 +152,7 @@ async fn temporary_room_with_users_is_kept() {
 async fn permanent_room_never_swept_even_empty_25h() {
     let store = KevyStore::default();
     // Flagged permanent (custom slug) and migrated permanent (custom slug,
-    // flag off, as parsed from an old record).
+    // flag off, as parsed from a stored record).
     let mut flagged = create_room_state("my-room", "u1", OwnerKind::User, T0);
     flagged.permanent = true;
     let migrated = create_room_state("other-room", "u1", OwnerKind::User, T0);
@@ -188,7 +185,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
     put_room(&store, &b);
     let b_id = b.room_id.clone();
 
-    // `a` still has a connected socket: kept despite an old empty age.
+    // `a` still has a connected socket: kept despite its empty age.
     let is_live = |room: &str| room == a.room_id;
     let first = sweep_once(&store, &store, T0 + 25 * HOUR_MS, &is_live)
         .await
@@ -310,7 +307,7 @@ async fn upgraded_room_is_not_swept_but_control_is() {
     let control_id = control.room_id.clone();
     put_room(&store, &control);
 
-    // The SYNC-161 upgrade moves the record and marks it permanent.
+    // The slug upgrade moves the record and marks it permanent.
     let outcome = store
         .rename_room(&old, "upgraded-room", T0 + 1)
         .await
@@ -327,11 +324,11 @@ async fn upgraded_room_is_not_swept_but_control_is() {
     assert!(is_permanent(&moved), "upgraded room is permanent");
     assert!(
         store.find_room(&old).await.expect("find").is_none(),
-        "old slug stops resolving"
+        "previous slug stops resolving"
     );
 
     // Past the TTL only the control is deleted: the upgraded room is
-    // permanent, and the old slug is no candidate.
+    // permanent, and the previous slug is no candidate.
     let outcome = sweep_once(
         &store,
         &store,

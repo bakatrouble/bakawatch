@@ -276,7 +276,7 @@ async fn non_owner_sessions_cannot_change_roles() {
     );
     put_room(&rooms, &state);
 
-    // Moderators and guests both read `unauthorized`, like the old WS gate.
+    // Moderators and guests both read `unauthorized`.
     for cookie in [&mod_cookie, &guest_cookie] {
         let (status, body) = put_role(
             app(rooms.clone(), accounts.clone(), &sessions),

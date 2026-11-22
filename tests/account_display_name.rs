@@ -1,4 +1,4 @@
-//! `POST /api/account/display-name` (SYNC-158): set, trim, clear,
+//! `POST /api/account/display-name`: set, trim, clear,
 //! reject overlong/control-character names, refuse anonymous callers, and
 //! surface the name through `GET /api/me` and presence.
 

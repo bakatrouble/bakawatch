@@ -86,9 +86,9 @@ pub(crate) fn generated() -> serde_json::Value {
     // only excludes each run's own output, so the sibling document would
     // otherwise count as an extra spec root), plus `crates/api/src` (also
     // expanded around the docs dir, which now lives there), `crates/media/src`,
-    // `crates/ws/src`, `crates/store/src`, and `crates/domain/src` where the SYNC-205/206/207/208
-    // splits moved annotated types (api, then media, then ws, then store,
-    // then domain, preserving the old relative order).
+    // `crates/ws/src`, `crates/store/src`, and `crates/domain/src` holding
+    // annotated types (api, then media, then ws, then store, then domain,
+    // preserving the relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let docs = root.join("crates/api/src/routes/docs");
     let mut generator = oas_forge::Generator::new();
@@ -122,7 +122,7 @@ pub(crate) fn committed() -> serde_json::Value {
     parse_yaml(&std::fs::read_to_string(&path).expect("read committed spec"))
 }
 
-/// Every path in PLAN §2.2 served by the HTTP router.
+/// Every path served by the HTTP router.
 pub(crate) const EXPECTED_PATHS: &[&str] = &[
     "/api/health",
     "/api/ready",
@@ -168,7 +168,7 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
 /// (`AdminRoomsResponse`), the typed health and readiness reports
 /// (`HealthResponse`, `HealthYtDlp`, `YtDlpMetricsBody`, `ReadyResponse`),
 /// and the named `{ok: true}` bodies (`LogoutResponse`, `UnlinkResponse`,
-/// `DeleteAccountResponse`). SYNC-194 shares structs across WS and REST:
+/// `DeleteAccountResponse`). Shared structs across WS and REST:
 /// `Credentials` covers register/login, `DisplayNameBody` covers the
 /// display-name request/response, `AnonymousIdentity` nests the anonymous
 /// pair, `ImportOutcome` nests the import result, and `RoomStateView` plus

@@ -1,11 +1,11 @@
-//! In-process test backend on kevy (SYNC-119): [`KevyStore`] runs the
+//! In-process test backend on kevy: [`KevyStore`] runs the
 //! same commands and Lua scripts as the Valkey store through
 //! `KevyCommands::dispatch`, reusing the production script constants from
 //! `bakasync-store` and decoding replies with a small local RESP parser
 //! (no `redis` crate here: every Valkey operation lives in `crates/store`).
 //! No spawned binary, no env vars. Clone shares the keyspace, like the
 //! fakes it replaces.
-//! Unit tests reach it once through `crate::test_support` (SYNC-188);
+//! Unit tests reach it once through `crate::test_support`;
 //! integration tests through `support::kevy_store`.
 //! `kevy` is dev-only so the release library never contains this file.
 use bakasync_domain::accounts::{

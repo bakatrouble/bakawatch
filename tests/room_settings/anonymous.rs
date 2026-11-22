@@ -63,7 +63,7 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     assert!(!rooms.has_key(&keys::room_state("anon-slug")));
 }
 
-/// SYNC-190: the anonymous owner's public id with the wrong secret must not
+/// The anonymous owner's public id with the wrong secret must not
 /// inherit the owner role. Every owner-only field 403s and nothing persists.
 #[tokio::test]
 async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
@@ -98,7 +98,7 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
     assert_eq!(read_room(&rooms, "room-1"), before, "nothing persists");
 }
 
-/// SYNC-190: the anonymous moderator's public id with the wrong secret must
+/// The anonymous moderator's public id with the wrong secret must
 /// not keep the moderator role for the display name.
 #[tokio::test]
 async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
@@ -132,7 +132,7 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     assert_eq!(read_room(&rooms, "room-1").display_name, None);
 }
 
-/// SYNC-190: the verified pairs still succeed on the fields each role may
+/// The verified pairs still succeed on the fields each role may
 /// change (and the moderator role is still enforced for owner-only fields).
 #[tokio::test]
 async fn anonymous_correct_pairs_still_succeed() {

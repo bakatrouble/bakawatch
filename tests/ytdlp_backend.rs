@@ -1,8 +1,8 @@
-//! yt-dlp backend tests against the in-process `KevyStore` (SYNC-206).
+//! yt-dlp backend tests against the in-process `KevyStore`.
 //!
 //! These tests need a script-capable fake (lock acquire/renew/release,
 //! lease track/write, reclaim scans, negative-cache read/write), so they
-//! live here in the monolith — where the `KevyStore` test double lives —
+//! live here — where the `KevyStore` test double lives —
 //! and exercise the `bakasync-media` traits through it. Pure formula/table
 //! tests stay in the media crate next to the code.
 

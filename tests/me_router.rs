@@ -200,7 +200,7 @@ impl bakasync_domain::identities::OidcStore for FailStore {
     }
 }
 
-/// SYNC-162 repository over the same failing backend: the session-lookup
+/// Repository over the same failing backend: the session-lookup
 /// path fails closed through the repository trait.
 #[allow(clippy::unused_async_trait_impl)] // failing fake of an async store trait; nothing to await.
 impl AccountRepo for FailStore {
