@@ -16,13 +16,7 @@ import { advanceTargetForEnded } from '../player/advance';
 import { isRemoteSeekActive } from '../player/playback-sync';
 import { playerLog } from '../player/playerLog';
 import { getLastRttMs, serverNowEstimateMs } from '../player/server-clock';
-import {
-    decideSyncAction,
-    type RoomPlayback,
-    readCurrentIndex,
-    toRoomPlayback,
-    toSeekPreview,
-} from '../player/sync';
+import { decideSyncAction, type RoomPlayback, toRoomPlayback, toSeekPreview } from '../player/sync';
 import type { PresenceBatchBody, PresenceEntry } from '../realtime/wire-types';
 import type { WireMessage } from '../realtime/ws';
 import {
@@ -86,7 +80,6 @@ export const useRoomStore = defineStore('room', () => {
     const snapshotItems = ref<PlaylistSnapshotItem[] | null>(null);
     // Room action log from the latest snapshot (newest first); see useActionLog.
     const actionLogEntries = ref<ActionLogEntry[]>([]);
-    const currentIndex = ref(0);
     const playback = ref<RoomPlayback | null>(null);
     const presenceCount = ref(0);
     const presenceLines = ref<string[]>([]);
@@ -116,13 +109,10 @@ export const useRoomStore = defineStore('room', () => {
         return fallbackItems.value;
     });
 
-    const currentItem = computed<PlaylistSnapshotItem | null>(() => {
-        const items = snapshotItems.value;
-        if (items && items.length > 0) {
-            return items[Math.min(currentIndex.value, items.length - 1)] ?? null;
-        }
-        return null;
-    });
+    // The playlist is a queue: its head is the item playing now.
+    const currentItem = computed<PlaylistSnapshotItem | null>(
+        () => snapshotItems.value?.[0] ?? null,
+    );
 
     const currentName = computed(
         () => currentItem.value?.name ?? fallbackItems.value[0]?.name ?? 'Nothing queued',
@@ -136,7 +126,7 @@ export const useRoomStore = defineStore('room', () => {
         if (!items) {
             return null;
         }
-        return advanceTargetForEnded(items, currentIndex.value, currentItem.value?.id ?? '');
+        return advanceTargetForEnded(items, currentItem.value?.id ?? '');
     });
 
     // Viewer capability from the latest session:capabilities (join mint
@@ -204,7 +194,6 @@ export const useRoomStore = defineStore('room', () => {
         joinLoggedFor = null;
         snapshotItems.value = null;
         actionLogEntries.value = [];
-        currentIndex.value = 0;
         playback.value = null;
         youtubeIframe.value = false;
         youtubeIframeOverride.value = null;
@@ -283,12 +272,6 @@ export const useRoomStore = defineStore('room', () => {
             typeof frame.displayName === 'string' && frame.displayName.trim() !== ''
                 ? frame.displayName
                 : null;
-        const index = readCurrentIndex(frame);
-        if (index !== null && index < items.length) {
-            currentIndex.value = index;
-        } else if (currentIndex.value >= items.length && items.length > 0) {
-            currentIndex.value = 0;
-        }
         logSnapshotReceived(
             participantInfo.value.size,
             items.length,
@@ -309,14 +292,6 @@ export const useRoomStore = defineStore('room', () => {
         }
         playerLog('control', 'received', { room: parsed });
         playback.value = parsed;
-        const items = snapshotItems.value ?? [];
-        const byId =
-            parsed.itemId !== null ? items.findIndex((item) => item.id === parsed.itemId) : -1;
-        if (parsed.currentIndex !== null && parsed.currentIndex < items.length) {
-            currentIndex.value = parsed.currentIndex;
-        } else if (byId >= 0) {
-            currentIndex.value = byId;
-        }
         const preview = toSeekPreview(message);
         if (preview) {
             // Only another viewer's fresh preview shows; our own echo and stale
@@ -370,7 +345,6 @@ export const useRoomStore = defineStore('room', () => {
         activeRoomId,
         snapshotItems,
         actionLogEntries,
-        currentIndex,
         playback,
         presenceCount,
         presenceLines,

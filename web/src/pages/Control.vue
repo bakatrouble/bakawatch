@@ -7,12 +7,7 @@
     import { useSession } from '../composables/useSession';
     import { expectedTimeSec } from '../player/playback-sync';
     import { observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
-    import {
-        type RoomPlayback,
-        readCurrentIndex,
-        toRoomPlayback,
-        toRoomRole,
-    } from '../player/sync';
+    import { type RoomPlayback, toRoomPlayback, toRoomRole } from '../player/sync';
     import type { RoomRole } from '../realtime/wire-types';
     import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
     import { logRoomJoin, logSnapshotReceived } from '../telemetry/events';
@@ -74,8 +69,7 @@
     function onSnapshot(message: WireMessage): void {
         const raw = message.playlist;
         const list = Array.isArray(raw) ? (raw as { name?: unknown }[]) : [];
-        const index = readCurrentIndex(message);
-        const item = index !== null ? (list[index] ?? null) : null;
+        const item = list[0] ?? null;
         const name = item?.name;
         currentName.value = typeof name === 'string' && name !== '' ? name : 'Nothing queued';
         logSnapshotReceived(undefined, list.length, roomId.value);

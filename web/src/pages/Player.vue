@@ -10,7 +10,6 @@
     import {
         decideSyncAction,
         type RoomPlayback,
-        readCurrentIndex,
         toRoomPlayback,
         toRoomRole,
     } from '../player/sync';
@@ -42,7 +41,6 @@
     const needsPassword = ref(false);
     const passwordInvalid = ref(false);
     const items = ref<PlayerItem[] | null>(null);
-    const currentIndex = ref(0);
     const playback = ref<RoomPlayback | null>(null);
     const role = ref<RoomRole | null>(null);
     const playerRef = ref<RoomPlayerApi | null>(null);
@@ -60,7 +58,7 @@
         if (!list || list.length === 0) {
             return '';
         }
-        const item = list[Math.min(currentIndex.value, list.length - 1)] ?? null;
+        const item = list[0] ?? null;
         if (!item) {
             return '';
         }
@@ -96,12 +94,6 @@
         error.value = '';
         const raw = message.playlist;
         items.value = Array.isArray(raw) ? (raw as PlayerItem[]) : [];
-        const index = readCurrentIndex(message);
-        if (index !== null && items.value.length > 0 && index < items.value.length) {
-            currentIndex.value = index;
-        } else if (currentIndex.value >= items.value.length && items.value.length > 0) {
-            currentIndex.value = 0;
-        }
         logSnapshotReceived(undefined, items.value.length, roomId.value);
         if (!joinLogged) {
             joinLogged = true;
@@ -116,14 +108,6 @@
             return;
         }
         playback.value = parsed;
-        const list = items.value ?? [];
-        const byId =
-            parsed.itemId !== null ? list.findIndex((item) => item.id === parsed.itemId) : -1;
-        if (parsed.currentIndex !== null && parsed.currentIndex < list.length) {
-            currentIndex.value = parsed.currentIndex;
-        } else if (byId >= 0) {
-            currentIndex.value = byId;
-        }
         applyControlToPlayer();
     }
 

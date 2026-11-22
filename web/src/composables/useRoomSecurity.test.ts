@@ -35,7 +35,6 @@ function snapshotResponse(overrides: Record<string, unknown> = {}): Record<strin
         ownerId: 'owner-1',
         displayName: null,
         playlist: [],
-        currentIndex: 0,
         playback: {},
         participants: {},
         actionLog: [],

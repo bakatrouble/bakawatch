@@ -144,7 +144,6 @@
 
     const {
         panelItems,
-        currentIndex,
         currentItem,
         currentName,
         advanceOnEndedId,
@@ -388,7 +387,6 @@
                                 class="min-h-0 flex-1"
                                 :items="panelItems"
                                 :can-mutate="canMutate"
-                                :current-index="currentIndex"
                                 :controller="playlist"
                                 :share="localShare"
                             />

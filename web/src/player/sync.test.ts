@@ -7,7 +7,6 @@ function room(overrides: Partial<RoomPlayback> = {}): RoomPlayback {
         positionSec: 5,
         playbackRate: 1,
         serverNowMs: 1000,
-        currentIndex: 0,
         itemId: 'item-1',
         ...overrides,
     };

@@ -14,14 +14,11 @@ export interface AdvanceCandidate {
 // `advance-on-ended` prop.
 export function advanceTargetForEnded(
     items: readonly AdvanceCandidate[],
-    currentIndex: number,
     endedItemId: string,
 ): string | null {
-    if (endedItemId === '' || currentIndex < 0 || currentIndex >= items.length) {
+    // The head is the current item; the last item is never advanced away.
+    if (endedItemId === '' || items.length < 2) {
         return null;
     }
-    if (items[currentIndex]?.id !== endedItemId) {
-        return null;
-    }
-    return currentIndex + 1 < items.length ? endedItemId : null;
+    return items[0]?.id === endedItemId ? endedItemId : null;
 }

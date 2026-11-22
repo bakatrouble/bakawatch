@@ -40,7 +40,6 @@ export interface PlaylistRow<T> {
 interface DragOptions<T extends { id: string }> {
     canMutate: () => boolean;
     items: () => T[];
-    currentIndex: () => number;
     moveItem: (itemId: string, to: number) => Promise<boolean>;
 }
 
@@ -81,7 +80,7 @@ export function usePlaylistDrag<T extends { id: string }>(
     }
 
     function pinnedId(): string | null {
-        return options.items()[options.currentIndex()]?.id ?? null;
+        return options.items()[0]?.id ?? null;
     }
 
     // Current item first; the rest in the displayed order.
@@ -111,7 +110,8 @@ export function usePlaylistDrag<T extends { id: string }>(
     );
 
     function canDrag(index: number): boolean {
-        return options.canMutate() && index !== options.currentIndex();
+        // The head is the current item and cannot be dragged away.
+        return options.canMutate() && index !== 0;
     }
 
     function onPointerDown(event: PointerEvent, id: string, index: number): void {

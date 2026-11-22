@@ -83,7 +83,6 @@ export function useRoomFeed(
 
     const {
         panelItems,
-        currentIndex,
         currentItem,
         currentName,
         advanceOnEndedId,
@@ -100,7 +99,6 @@ export function useRoomFeed(
 
     return {
         panelItems,
-        currentIndex,
         currentItem,
         currentName,
         advanceOnEndedId,

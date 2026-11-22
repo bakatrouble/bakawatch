@@ -23,7 +23,6 @@ export interface RoomPlayback {
     positionSec: number;
     playbackRate: number;
     serverNowMs: number;
-    currentIndex: number | null;
     itemId: string | null;
 }
 
@@ -81,13 +80,11 @@ export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
     const position = positionMs !== null ? positionMs / 1000 : (positionSec ?? 0);
     const rate = asNumber(message.playbackRate) ?? asNumber(message.rate) ?? 1;
     const serverNowMs = asNumber(message.serverNowMs) ?? Date.now();
-    const index = asNumber(message.currentIndex);
     return {
         paused: typeof paused === 'boolean' ? paused : true,
         positionSec: Math.max(0, position),
         playbackRate: rate > 0 ? rate : 1,
         serverNowMs,
-        currentIndex: index !== null && index >= 0 ? Math.floor(index) : null,
         itemId: asString(message.itemId),
     };
 }
@@ -113,11 +110,6 @@ export function toSeekPreview(message: WireMessage): RemoteSeekPreview | null {
     const updatedAt = asNumber(preview.updatedAt) ?? 0;
     const userId = asString(preview.userId);
     return { active: true, userId, targetMs: Math.max(0, targetMs), updatedAt };
-}
-
-export function readCurrentIndex(message: WireMessage): number | null {
-    const index = asNumber(message.currentIndex);
-    return index !== null && index >= 0 ? Math.floor(index) : null;
 }
 
 // Minimal correction that converges the local playhead onto the room

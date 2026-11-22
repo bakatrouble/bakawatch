@@ -131,9 +131,6 @@ function flattenMessage(message: WireMessage): WireMessage {
                 flat.positionMs = anchor;
             }
         }
-        if (typeof position.currentIndex === 'number' && flat.currentIndex === undefined) {
-            flat.currentIndex = position.currentIndex;
-        }
     }
     const state = payload.state;
     if (isRecord(state)) {
@@ -151,9 +148,6 @@ function flattenMessage(message: WireMessage): WireMessage {
                 ) {
                     flat.positionMs = anchor;
                 }
-            }
-            if (typeof statePosition.currentIndex === 'number' && flat.currentIndex === undefined) {
-                flat.currentIndex = statePosition.currentIndex;
             }
         }
         if (typeof state.structuralRevision === 'number' && flat.structuralRevision === undefined) {

@@ -32,7 +32,6 @@ useLocalShare controller prop.
     const props = defineProps<{
         items: PlaylistSnapshotItem[];
         canMutate: boolean;
-        currentIndex: number;
         controller: PlaylistController;
         share?: LocalShareController | null;
     }>();
@@ -41,7 +40,6 @@ useLocalShare controller prop.
         {
             canMutate: () => props.canMutate,
             items: () => props.items,
-            currentIndex: () => props.currentIndex,
             moveItem: (itemId, to) => props.controller.moveItem(itemId, to),
         },
     );
@@ -235,7 +233,7 @@ useLocalShare controller prop.
                     canDrag(index) ? { touchAction: 'none' } : {},
                 ]"
                 :class="[
-                    index === props.currentIndex ? 'playlist-row-current' : '',
+                    index === 0 ? 'playlist-row-current' : '',
                     canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
                     dragId === item.id ? 'relative z-20 shadow-lg' : '',
                 ]"
@@ -253,11 +251,7 @@ useLocalShare controller prop.
                     <div v-else class="playlist-thumb-fallback" aria-hidden="true">
                         <film-icon class="size-4" />
                     </div>
-                    <div
-                        v-if="index === props.currentIndex"
-                        class="playlist-thumb-playing"
-                        aria-hidden="true"
-                    >
+                    <div v-if="index === 0" class="playlist-thumb-playing" aria-hidden="true">
                         <play-icon class="size-5 text-white" />
                     </div>
                 </div>
@@ -335,7 +329,7 @@ useLocalShare controller prop.
                     </u-button>
                 </div>
                 <u-button
-                    v-if="props.canMutate && index === props.currentIndex"
+                    v-if="props.canMutate && index === 0"
                     class="playlist-item-action"
                     type="button"
                     color="neutral"
@@ -349,7 +343,7 @@ useLocalShare controller prop.
                     <skip-forward-icon class="size-3.5" aria-hidden="true" />
                 </u-button>
                 <u-button
-                    v-if="props.canMutate && index !== props.currentIndex"
+                    v-if="props.canMutate && index !== 0"
                     class="playlist-item-action"
                     type="button"
                     color="error"
