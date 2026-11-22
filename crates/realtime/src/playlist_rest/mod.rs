@@ -361,3 +361,29 @@ where
 
 #[cfg(test)]
 mod tests;
+
+/// Load the preview an import names, checked against the room and caller it
+/// was taken for.
+///
+/// # Errors
+/// [`PlaylistRestError::PreviewNotFound`] when no such preview exists,
+/// [`PlaylistRestError::Unauthorized`] when it belongs to another room or
+/// caller, and [`PlaylistRestError::Internal`] on a store failure.
+pub async fn load_import_preview<R: PlaylistStore>(
+    rooms: &R,
+    preview_id: &str,
+    room_id: &str,
+    caller_id: &str,
+) -> Result<crate::playlist_preview::PreviewRecord, PlaylistRestError> {
+    let record = match rooms.load_preview(preview_id).await {
+        Ok(Some(record)) => record,
+        Ok(None) => return Err(PlaylistRestError::PreviewNotFound),
+        Err(_) => return Err(PlaylistRestError::Internal),
+    };
+    if crate::playlist_import::authorize_import(&record, room_id, caller_id).is_err() {
+        return Err(PlaylistRestError::Unauthorized(
+            "preview belongs to another room or caller",
+        ));
+    }
+    Ok(record)
+}

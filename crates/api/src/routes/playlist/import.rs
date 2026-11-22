@@ -19,8 +19,9 @@ use crate::schema::playlist::{ImportRequest, ImportResponse};
 use bakasync_domain::accounts::AccountRepo;
 use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
-use bakasync_realtime::playlist_import::{authorize_import, import_entries};
+use bakasync_realtime::playlist_import::import_entries;
 use bakasync_realtime::playlist_live::allowlist;
+use bakasync_realtime::playlist_rest::load_import_preview;
 use bakasync_realtime::playlist_rest::{
     PlaylistRestError, PlaylistStore, load_and_authorize, save_and_fanout,
 };
@@ -81,16 +82,13 @@ where
         Ok(ok) => ok,
         Err(error) => return error_response(error),
     };
-    let record = match state.rooms.load_preview(&preview_id).await {
-        Ok(Some(record)) => record,
-        Ok(None) => return error_response(PlaylistRestError::PreviewNotFound),
-        Err(_) => return error_response(PlaylistRestError::Internal),
-    };
-    if authorize_import(&record, &room_id, access.caller.user_id()).is_err() {
-        return error_response(PlaylistRestError::Unauthorized(
-            "preview belongs to another room or caller",
-        ));
-    }
+    let record =
+        match load_import_preview(&state.rooms, &preview_id, &room_id, access.caller.user_id())
+            .await
+        {
+            Ok(record) => record,
+            Err(error) => return error_response(error),
+        };
     let now = now_ms();
     let outcome = import_entries(
         &mut saved,
