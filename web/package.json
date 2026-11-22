@@ -12,8 +12,8 @@
         "format:check": "biome format .",
         "lint": "biome lint . && eslint .",
         "check": "biome ci . && eslint .",
-        "gen:api": "openapi-ts",
-        "gen:ws-client": "bun x @asyncapi/cli generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o src/realtime/generated --force-write",
+        "gen:api": "openapi-ts -i ../src/docs/openapi.yaml -o src/api/generated -p @hey-api/client-fetch",
+        "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o src/realtime/generated --force-write",
         "test": "vitest run"
     },
     "dependencies": {
@@ -48,11 +48,13 @@
         "vue-router": "5.5.1"
     },
     "devDependencies": {
+        "@asyncapi/cli": "^6.3.1",
         "@biomejs/biome": "2.6.8",
         "@eslint/js": "10.0.1",
         "@hey-api/openapi-ts": "0.99.0",
         "@tailwindcss/vite": "4.3.5",
         "@vitejs/plugin-vue": "6.0.11",
+        "asyncapi-websocket-ts-client-template": "^0.1.0",
         "eslint": "10.15.0",
         "eslint-plugin-tailwindcss": "4.4.0",
         "eslint-plugin-vue": "10.12.1",
