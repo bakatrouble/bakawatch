@@ -25,6 +25,7 @@
 #[cfg(any(test, feature = "test-helpers"))]
 pub mod flow;
 pub mod join;
+pub mod join_core;
 pub mod router;
 pub mod s2c;
 pub mod snapshot;

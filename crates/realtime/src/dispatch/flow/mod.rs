@@ -16,14 +16,11 @@ use tokio::sync::broadcast;
 use super::super::admission::{Admission, SlugMode, decide};
 use super::super::identity;
 use super::super::slugs;
-use super::join::{
-    JoinPayload, JoinReject, capabilities_event, check_password, control_event, parse_join_payload,
-    rejected_event, resolve_caller,
-};
-use super::snapshot::build_snapshot_value;
+use super::join::{JoinPayload, JoinReject, parse_join_payload, rejected_event, resolve_caller};
+use super::join_core;
 use crate::config::WsConfig;
 use bakasync_domain::caller::Caller;
-use bakasync_domain::state::{Participant, Role, RoomState, add_participant, create_room_state};
+use bakasync_domain::state::{RoomState, create_room_state};
 
 /// In-memory room + identity store for tests (no network).
 #[derive(Debug)]
@@ -204,31 +201,14 @@ fn join_existing(
         debug_assert!(false, "join_existing called for unknown room");
         return vec![rejected_event(JoinReject::SlugTaken, Some(room_id))];
     };
-    if check_password(state, payload.join_password.as_deref()).is_err() {
-        let reason = if payload.join_password.as_deref().is_none_or(str::is_empty) {
-            JoinReject::PasswordRequired
-        } else {
-            JoinReject::InvalidPassword
-        };
-        return vec![rejected_event(reason, Some(room_id))];
-    }
-    let role = if caller.user_id() == state.owner_id {
-        Role::Owner
-    } else {
-        state.room_security.default_join_role
+    let role = match join_core::apply_join(state, caller, payload, now_ms) {
+        Ok(role) => role,
+        Err(reason) => return vec![rejected_event(reason, Some(room_id))],
     };
-    let mut participant = Participant::new(role, now_ms);
-    payload.username.clone_into(&mut participant.username);
-    payload
-        .avatar_style
-        .clone_into(&mut participant.avatar_style);
-    add_participant(state, caller.user_id(), participant, now_ms);
-    let snapshot = build_snapshot_value(state, youtube_iframe_default);
-    let capabilities = capabilities_event(room_id, caller.user_id(), role);
-    let control = control_event(state);
+    let events = join_core::join_events(state, room_id, caller, role, youtube_iframe_default);
     // Participant insert is a write: publish so pub/sub caches stay fresh.
     store.commit_fake_write(room_id);
-    vec![snapshot, capabilities, control]
+    events
 }
 
 /// Create a fresh room owned by the caller, then join it the same way.

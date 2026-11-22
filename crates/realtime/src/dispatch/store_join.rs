@@ -14,16 +14,12 @@ use serde_json::Value;
 use super::super::admission::create_room;
 use super::super::argon::verify_secret_async;
 use super::super::identity::store_identity;
-use super::join::{
-    JoinPayload, JoinReject, capabilities_event, check_password, control_event, parse_join_payload,
-    rejected_event, resolve_caller,
-};
+use super::join::{JoinPayload, JoinReject, parse_join_payload, rejected_event, resolve_caller};
+use super::join_core;
 use super::router::error_event;
-use super::snapshot::build_snapshot_value;
 use crate::config::WsConfig;
 use crate::store::{RoomStateUpdateError, room_state_update};
 use bakasync_domain::caller::Caller;
-use bakasync_domain::state::{Participant, Role, RoomState, add_participant};
 use bakasync_store::sql::SqlStore;
 use bakasync_store::valkey::{Store, keys};
 use bakasync_store::{RoomRegistration, RoomRegistry};
@@ -127,26 +123,9 @@ pub async fn handle_join_live(
     .await
 }
 
-/// Display name for a joining participant. An explicit username wins. A guest
-/// with none keeps the name it already has in this room, otherwise gets a
-/// random petname (same generator as room slugs). Accounts without a
-/// username get none.
-fn join_username(state: &RoomState, caller: &Caller, requested: Option<&str>) -> Option<String> {
-    if let Some(name) = requested {
-        return Some(name.to_owned());
-    }
-    match caller {
-        Caller::Anonymous { user_id, .. } => state
-            .participants
-            .get(user_id)
-            .and_then(|existing| existing.username.clone())
-            .or_else(|| Some(bakasync_domain::slugs::generate_random_slug())),
-        Caller::Account { .. } => None,
-    }
-}
-
 /// Verify-or-store the anonymous identity, gate on the room password, add
-/// the participant, persist, and build the success events.
+/// the participant, persist, and build the success events. The decisions
+/// come from [`join_core`]; this function only performs the Valkey I/O.
 async fn join_room(
     store: &Store,
     room_id: &str,
@@ -180,21 +159,8 @@ async fn join_room(
         }
     }
     let updated = room_state_update(store, room_id, |state| {
-        // Sync gate (same decision as the async one; re-validated on every
-        // CAS retry, and free for rooms without a password).
-        check_password(state, payload.join_password.as_deref())?;
-        let role = if caller.user_id() == state.owner_id {
-            Role::Owner
-        } else {
-            state.room_security.default_join_role
-        };
-        let mut participant = Participant::new(role, now_ms);
-        participant.username = join_username(state, caller, payload.username.as_deref());
-        payload
-            .avatar_style
-            .clone_into(&mut participant.avatar_style);
-        add_participant(state, caller.user_id(), participant, now_ms);
-        Ok::<Role, JoinReject>(role)
+        // Sync gate, re-validated on every CAS retry.
+        join_core::apply_join(state, caller, payload, now_ms)
     })
     .await;
     let (state, role) = match updated {
@@ -207,11 +173,7 @@ async fn join_room(
         // fail closed rather than joining a phantom room.
         Err(_) => return vec![internal_error()],
     };
-    vec![
-        build_snapshot_value(&state, youtube_iframe_default),
-        capabilities_event(room_id, caller.user_id(), role),
-        control_event(&state),
-    ]
+    join_core::join_events(&state, room_id, caller, role, youtube_iframe_default)
 }
 
 /// Live-Valkey join flow. Ignored by default; run with a real Valkey, e.g.:
@@ -276,57 +238,5 @@ mod live_tests {
             .del(&keys::room_identity(&room_id))
             .await
             .expect("cleanup identity");
-    }
-}
-
-#[cfg(test)]
-mod username_tests {
-    use super::*;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
-
-    fn anon(user_id: &str) -> Caller {
-        Caller::Anonymous {
-            user_id: user_id.to_owned(),
-            user_secret: "secret".to_owned(),
-        }
-    }
-
-    #[test]
-    fn explicit_username_is_kept() {
-        let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-        assert_eq!(
-            join_username(&state, &anon("u1"), Some("mo")).as_deref(),
-            Some("mo")
-        );
-    }
-
-    #[test]
-    fn guest_without_name_gets_petname_slug_shape() {
-        let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-        let name = join_username(&state, &anon("u1"), None).expect("guest name");
-        assert!(bakasync_domain::slugs::is_valid_slug(&name), "{name}");
-        assert!(name.chars().count() <= 64);
-    }
-
-    #[test]
-    fn guest_rejoin_keeps_existing_name() {
-        let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-        let mut participant = Participant::new(Role::Guest, 0);
-        participant.username = Some("kind-brave-otter".to_owned());
-        state.participants.insert("u1".to_owned(), participant);
-        assert_eq!(
-            join_username(&state, &anon("u1"), None).as_deref(),
-            Some("kind-brave-otter")
-        );
-    }
-
-    #[test]
-    fn account_without_name_gets_none() {
-        let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-        let caller = Caller::Account {
-            user_id: "acc".to_owned(),
-            site_role: bakasync_domain::caller::SiteRole::User,
-        };
-        assert_eq!(join_username(&state, &caller, None), None);
     }
 }
