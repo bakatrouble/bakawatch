@@ -5,7 +5,8 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
-use bakawatch_schema::shared::{Fanout, FanoutEvent};
+use bakawatch_schema::shared::FanoutEvent;
+use tokio::sync::broadcast;
 
 use super::hls::{master_playlist_text, variant_playlist_text};
 use super::range::{ParsedRange, RangeError, parse_range_header};
@@ -22,8 +23,9 @@ use bakawatch_store::media::seams::LocalStore;
 pub struct RangeService<S> {
     /// Metadata, capabilities, and the block cache.
     pub store: S,
-    /// Publishes the block read request to the room.
-    pub fanout: Fanout,
+    /// Publishes the block read request to the room (the realtime fan-out's
+    /// sender).
+    pub events: broadcast::Sender<FanoutEvent>,
     /// Parked block reads, completed by the provider's chunks.
     pub pending: PendingChunks,
     /// Which owner sockets currently serve which media.
@@ -173,7 +175,8 @@ async fn read_block_from_provider<S: LocalStore>(
     let size = meta.size_bytes.ok_or(FetchError::Timeout)?;
     let end = (block_start + BLOCK_BYTES - 1).min(size - 1);
     let (request_id, rx) = service.pending.begin();
-    service.fanout.publish(FanoutEvent::room(
+    // Dropped when no socket is subscribed: the read then times out.
+    let _ = service.events.send(FanoutEvent::room(
         &meta.room_id,
         local_media_read_event_for(
             &meta.room_id,

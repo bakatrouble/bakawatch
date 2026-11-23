@@ -42,7 +42,7 @@ pub fn live_range_service(
 ) -> Option<RangeService<bakawatch_store::store::MediaCache>> {
     Some(RangeService {
         store: hub.store().media.clone(),
-        fanout: hub.fanout().clone(),
+        events: hub.fanout().sender(),
         pending: hub.pending_chunks().clone(),
         providers: hub.providers().clone(),
         provider_timeout: PROVIDER_TIMEOUT,

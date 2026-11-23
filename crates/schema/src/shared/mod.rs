@@ -7,7 +7,7 @@ pub mod playback;
 pub mod playlist;
 pub mod room;
 
-pub use fanout::{Fanout, FanoutEvent};
+pub use fanout::FanoutEvent;
 pub use media::abr::AbrVariant;
 pub use playback::command::{
     PlaybackCommand, PlaybackError, PlaybackLoopVideoMessage, PlaybackOp, PlaybackPauseMessage,

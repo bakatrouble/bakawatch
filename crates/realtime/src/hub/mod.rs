@@ -20,12 +20,12 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, watch};
 
 use bakawatch_media::local::relay::{PendingChunks, ProviderTable};
-use bakawatch_schema::shared::fanout::FANOUT_CAPACITY;
-use bakawatch_schema::shared::{Fanout, FanoutEvent};
+use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;
 
 use crate::config::WsConfig;
 use crate::dispatch::router::Router as DispatchRouter;
+use crate::fanout::{FANOUT_CAPACITY, Fanout};
 
 use backend::RoomBackend;
 use room_cache::RoomCache;

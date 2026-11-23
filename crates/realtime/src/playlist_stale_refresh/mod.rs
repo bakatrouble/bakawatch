@@ -36,7 +36,9 @@ use crate::room::state::now_ms;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::shared::{Fanout, FanoutEvent};
+use bakawatch_schema::shared::FanoutEvent;
+
+use crate::fanout::Fanout;
 use bakawatch_store::Store;
 use bakawatch_store::seams::ReclaimRoomStore;
 use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};

@@ -85,7 +85,7 @@ fn spawn_provider(
     state: &RangeService<MediaCache>,
     data: Vec<u8>,
 ) -> (Arc<AtomicUsize>, tokio::sync::oneshot::Receiver<()>) {
-    let mut rx = state.fanout.subscribe();
+    let mut rx = state.events.subscribe();
     let pending = state.pending.clone();
     let reads = Arc::new(AtomicUsize::new(0));
     let (ready_tx, ready_rx) = tokio::sync::oneshot::channel::<()>();

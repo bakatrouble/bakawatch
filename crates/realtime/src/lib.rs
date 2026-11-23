@@ -16,6 +16,7 @@ pub mod argon;
 pub mod config;
 pub mod delete;
 pub mod dispatch;
+pub mod fanout;
 pub mod gate;
 pub mod hub;
 pub mod identity;

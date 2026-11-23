@@ -15,6 +15,8 @@ use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::PlaybackMode;
 
+use crate::fanout::Fanout;
+
 use bakawatch_store::Store;
 use bakawatch_store::store::{LiveRooms, Tokens};
 
