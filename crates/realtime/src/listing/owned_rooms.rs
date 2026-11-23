@@ -1,8 +1,8 @@
 //! The rooms an account owns, shaped as the account page's cards read them.
 
 use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_store::repos::RoomsRepo;
 use bakawatch_store::slugs::is_permanent;
-use bakawatch_store::store::RoomsRepo;
 
 use crate::resolve::thumbnail::item_thumbnail_url;
 

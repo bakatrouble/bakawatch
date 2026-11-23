@@ -7,7 +7,7 @@ use std::net::IpAddr;
 
 use crate::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::Store;
-use bakawatch_store::store::TokensRepo;
+use bakawatch_store::repos::TokensRepo;
 use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey};
 
 pub mod hls;

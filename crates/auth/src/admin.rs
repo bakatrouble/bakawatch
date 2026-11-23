@@ -5,8 +5,8 @@
 use tower_sessions::Session;
 
 use bakawatch_store::accounts::StoredAccount;
+use bakawatch_store::repos::AdminRepo;
 use bakawatch_store::sql::SqlStoreError;
-use bakawatch_store::store::AdminRepo;
 
 use crate::caller::login_methods;
 use crate::sessions::session_user;

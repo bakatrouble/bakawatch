@@ -7,7 +7,7 @@
 //!
 //! * [`cli`]: `admin create` decision logic (`PasswordReader`, `AdminError`,
 //!   `ensure_admin`, ...). The storage side is the concrete
-//!   `bakawatch_store::store::AdminRepo`; the decision logic stays binary-owned, and the
+//!   `bakawatch_store::repos::AdminRepo`; the decision logic stays binary-owned, and the
 //!   `admin_cli` integration tests exercise it through `bakawatch::cli::admin`.
 //! * [`web`]: the SPA router the binary merges last (`main.rs`).
 //! * [`error`]: the crate-wide error type.

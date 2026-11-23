@@ -4,7 +4,7 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakawatch_store::store::{AccountsRepo, IdentitiesRepo, RoomsRepo};
+use bakawatch_store::repos::{AccountsRepo, IdentitiesRepo, RoomsRepo};
 use bakawatch_telemetry::redact::redact;
 
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};

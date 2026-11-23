@@ -33,7 +33,7 @@ use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::leases::ReclaimDecision;
-use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
 use bakawatch_store::tokens::{MintMeta, proxy_url};
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the

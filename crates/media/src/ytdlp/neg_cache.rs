@@ -8,7 +8,7 @@
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
-use bakawatch_store::store::MediaCacheRepo;
+use bakawatch_store::repos::MediaCacheRepo;
 use bakawatch_store::valkey::StoreError;
 
 /// Failures from [`fetch_with_neg_cache`].

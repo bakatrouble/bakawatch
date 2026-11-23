@@ -23,7 +23,7 @@ use crate::room::state::now_ms;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::dns::SystemDns;
 use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-use bakawatch_store::store::LiveRoomsRepo;
+use bakawatch_store::repos::LiveRoomsRepo;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.
@@ -151,11 +151,11 @@ mod tests {
         config
     }
 
-    async fn live_rooms() -> bakawatch_store::store::LiveRoomsRepo {
+    async fn live_rooms() -> bakawatch_store::repos::LiveRoomsRepo {
         bakawatch_store::test_helpers::live_store().await.live
     }
 
-    async fn seeded_room(status: &str) -> (bakawatch_store::store::LiveRoomsRepo, u64) {
+    async fn seeded_room(status: &str) -> (bakawatch_store::repos::LiveRoomsRepo, u64) {
         let store = live_rooms().await;
         let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
         state.playlist.push(PlaylistItem {
@@ -191,7 +191,7 @@ mod tests {
         }
     }
 
-    async fn saved_item(store: &bakawatch_store::store::LiveRoomsRepo) -> PlaylistItem {
+    async fn saved_item(store: &bakawatch_store::repos::LiveRoomsRepo) -> PlaylistItem {
         store
             .get_state("r1")
             .await

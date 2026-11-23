@@ -25,9 +25,9 @@ use std::time::Duration;
 use crate::room::lifecycle::delete::{DeleteError, remove_room_data};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::RoomState;
+use bakawatch_store::repos::{LiveRoomsRepo, RoomsRepo};
 use bakawatch_store::slugs::is_permanent;
 use bakawatch_store::sql::SqlStoreError;
-use bakawatch_store::store::{LiveRoomsRepo, RoomsRepo};
 
 /// Empty age after which a temporary room is swept: 24 h.
 pub const TEMP_ROOM_EMPTY_TTL_MS: i64 = 24 * 60 * 60 * 1000;

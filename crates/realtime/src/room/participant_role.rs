@@ -12,7 +12,7 @@ use bakawatch_schema::room::{Role, RoomState};
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::check_owner;
-use bakawatch_store::store::LiveRoomsRepo;
+use bakawatch_store::repos::LiveRoomsRepo;
 
 /// Why a role change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

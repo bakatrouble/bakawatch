@@ -12,7 +12,7 @@
 //! a second one. Unknown uids are `404`. Disabled accounts keep their rooms;
 //! admins gain no room rights here.
 //!
-//! The admin data access lives in [`bakawatch_store::store::AdminRepo`].
+//! The admin data access lives in [`bakawatch_store::repos::AdminRepo`].
 
 use axum::{
     Json, Router,
@@ -30,7 +30,7 @@ use bakawatch_auth::admin::{
 use bakawatch_schema::http::admin::ADMIN_LIST_MAX_LIMIT;
 use bakawatch_schema::http::{AdminUserRow, ListQuery, PatchUser};
 use bakawatch_store::Store;
-use bakawatch_store::store::AdminRepo;
+use bakawatch_store::repos::AdminRepo;
 
 /// Handler state: the connected store. Session records are revoked through
 /// the store's session index, so no session handle is needed here.

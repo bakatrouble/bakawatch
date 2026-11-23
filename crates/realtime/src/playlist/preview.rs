@@ -31,7 +31,7 @@ use bakawatch_media::url_safety::guard::{
 };
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
 use bakawatch_schema::shared::{PreviewEntryView, PreviewResultMessage};
-use bakawatch_store::store::LiveRoomsRepo;
+use bakawatch_store::repos::LiveRoomsRepo;
 use bakawatch_store::valkey::keys;
 
 /// C2S message type handled here.

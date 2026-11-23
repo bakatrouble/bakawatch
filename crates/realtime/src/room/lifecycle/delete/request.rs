@@ -6,7 +6,7 @@ use std::future::Future;
 
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::store::{AuditRepo, LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::repos::{AuditRepo, LiveRoomsRepo, RoomsRepo};
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
 use crate::dispatch::s2c::room_deleted_event;

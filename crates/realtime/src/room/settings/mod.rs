@@ -8,7 +8,7 @@ use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_store::RenameOutcome;
-use bakawatch_store::store::{LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::repos::{LiveRoomsRepo, RoomsRepo};
 
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;

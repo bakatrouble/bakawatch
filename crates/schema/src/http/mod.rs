@@ -22,15 +22,15 @@ pub use admin::{AdminUserRow, ListQuery, PatchUser};
 pub use media::HlsQuery;
 pub use media::LocalQuery;
 pub use media::{CheckFailure, CheckSuccess, MediaCheckBody};
-pub use rooms::mine::{CurrentItem, MyRoomRow, MyRoomsResponse};
-pub use rooms::playlist::{
+pub use rooms::RoomSettingsPatch;
+pub use rooms::{
     AddLocalRequest, AddUrlRequest, ImportRequest, ImportResponse, MoveRequest, PlaylistAuthBody,
     PlaylistStateResponse, RenameRequest,
 };
-pub use rooms::settings::RoomSettingsPatch;
+pub use rooms::{CurrentItem, MyRoomRow, MyRoomsResponse};
 pub use rooms::{DeleteRequest, ParticipantRoleRequest};
 pub use system::ProblemBody;
-pub use system::health::{HealthResponse, HealthYtDlp, ReadyResponse, YtDlpMetricsBody};
+pub use system::{HealthResponse, HealthYtDlp, ReadyResponse, YtDlpMetricsBody};
 pub use system::{LimitRejections, RateLimitLimits, RateLimitSnapshot};
 
 // Shared anonymous identity pair for REST mutation bodies.

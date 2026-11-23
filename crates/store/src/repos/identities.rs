@@ -2,7 +2,7 @@
 //! The find-or-create flow lives here too.
 //!
 //! [`SqlStore`](crate::sql::SqlStore) holds the SQL; the
-//! [`IdentitiesRepo`](crate::store::IdentitiesRepo) repo forwards to it. The
+//! [`IdentitiesRepo`](crate::repos::IdentitiesRepo) repo forwards to it. The
 //! find-or-create flow and its username rules live here too: they only
 //! orchestrate the claim methods above.
 
@@ -211,4 +211,99 @@ pub async fn find_or_create_account(
         }
     }
     Err(FindOrCreateError::UsernameExhausted)
+}
+
+/// OIDC identity repo, durable in SQL.
+#[derive(Clone, Debug)]
+pub struct IdentitiesRepo {
+    pub(crate) sql: SqlStore,
+}
+
+impl IdentitiesRepo {
+    /// Find the account linked to `(provider, sub)` or create it. See
+    /// [`find_or_create_account`](crate::repos::identities::find_or_create_account).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_or_create_account(
+        &self,
+        preferred_username: Option<&str>,
+        sub: &str,
+    ) -> Result<
+        crate::repos::identities::FindOrCreateOutcome,
+        crate::repos::identities::FindOrCreateError<SqlStoreError>,
+    > {
+        crate::repos::identities::find_or_create_account(&self.sql, preferred_username, sub).await
+    }
+
+    /// The uid linked to `(provider, sub)`, if any.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn lookup_identity(
+        &self,
+        provider: &str,
+        sub: &str,
+    ) -> Result<Option<String>, SqlStoreError> {
+        self.sql.lookup_identity(provider, sub).await
+    }
+
+    /// The provider names linked to `uid`, sorted.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {
+        self.sql.load_identities(uid).await
+    }
+
+    /// Read the account row by uid (the OIDC find-or-create flow).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.load_account(uid).await
+    }
+
+    /// Claim a name, uid, and identity for a new OIDC account atomically.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn claim_oidc_account(
+        &self,
+        new: NewOidcAccount<'_>,
+    ) -> Result<ClaimOidcOutcome, SqlStoreError> {
+        self.sql.claim_oidc_account(new).await
+    }
+
+    /// Attach `(provider, sub)` to `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn link_identity(
+        &self,
+        provider: &str,
+        sub: &str,
+        uid: &str,
+    ) -> Result<LinkOutcome, SqlStoreError> {
+        self.sql.link_identity(provider, sub, uid).await
+    }
+
+    /// Detach `provider` from `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn unlink_identity(
+        &self,
+        provider: &str,
+        uid: &str,
+    ) -> Result<UnlinkOutcome, SqlStoreError> {
+        self.sql.unlink_identity(provider, uid).await
+    }
 }

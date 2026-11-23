@@ -1,5 +1,5 @@
 //! Admin backend operations: the account listing (SQL) and the one-step
-//! session revocation (Valkey). The admin repo ([`crate::store::AdminRepo`])
+//! session revocation (Valkey). The admin repo ([`crate::repos::AdminRepo`])
 //! forwards to these.
 //!
 //! Revocation deletes through the `user:{uid}:sessions` index shared with

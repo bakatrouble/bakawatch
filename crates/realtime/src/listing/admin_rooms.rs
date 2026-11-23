@@ -2,7 +2,7 @@
 //! time with the total.
 
 use bakawatch_schema::room::OwnerKind;
-use bakawatch_store::store::AdminRepo;
+use bakawatch_store::repos::AdminRepo;
 
 /// One room in the admin listing.
 #[derive(Clone, Debug, PartialEq, Eq)]

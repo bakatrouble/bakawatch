@@ -10,13 +10,13 @@
 //! from `room:index` (which frees the slug), from the owner's
 //! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
 //! never indexed), from `room:pending-prunes`, and from the SQL registry
-//! ([`RoomsRepo::remove_room`](bakawatch_store::store::RoomsRepo::remove_room)).
+//! ([`RoomsRepo::remove_room`](bakawatch_store::repos::RoomsRepo::remove_room)).
 //! Proxy tokens need no sweep: the media proxy checks the room state key
-//! through [`LiveRoomsRepo`](bakawatch_store::store::LiveRoomsRepo), so a
+//! through [`LiveRoomsRepo`](bakawatch_store::repos::LiveRoomsRepo), so a
 //! deleted room rejects its tokens. The caller must be the owner (session
 //! account, or the anonymous `userId + userSecret` pair, T06) or a site
 //! admin; an admin deleting someone else's room writes one entry through
-//! [`AuditRepo::append_audit`](bakawatch_store::store::AuditRepo::append_audit)
+//! [`AuditRepo::append_audit`](bakawatch_store::repos::AuditRepo::append_audit)
 //! (SQL in production).
 pub mod request;
 
@@ -27,7 +27,7 @@ use serde_json::json;
 use crate::identity::stored_identity_matches;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState};
-use bakawatch_store::store::{AuditRepo, LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::repos::{AuditRepo, LiveRoomsRepo, RoomsRepo};
 use bakawatch_store::valkey::keys;
 
 /// Outcome of [`delete_room`].

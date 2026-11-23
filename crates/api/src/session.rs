@@ -12,7 +12,7 @@ use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_auth::session_store::ValkeySessionStore;
 use bakawatch_auth::sessions::SESSION_TTL_DAYS;
-use bakawatch_store::store::SessionsRepo;
+use bakawatch_store::repos::SessionsRepo;
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakawatch_session";

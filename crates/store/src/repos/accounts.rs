@@ -12,6 +12,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
 use crate::sql::{SqlStore, SqlStoreError};
+use crate::valkey;
 use crate::valkey::keys;
 
 /// Site role assigned to every account created here (the admin role is set
@@ -158,4 +159,124 @@ pub async fn find_account_by_name(
         return Ok(None);
     };
     store.load_account(&uid).await
+}
+
+/// Account repo: durable account rows in SQL, live sessions in Valkey.
+#[derive(Clone, Debug)]
+pub struct AccountsRepo {
+    pub(crate) sql: SqlStore,
+    pub(crate) cache: valkey::Store,
+}
+
+impl AccountsRepo {
+    /// Claim `username` and create its row (first claim wins, case
+    /// insensitive). See [`SqlStore::create_account`].
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<RegisterOutcome, SqlStoreError> {
+        self.sql.create_account(username, password_hash).await
+    }
+
+    /// Find an account by username (case-insensitive).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_by_username(
+        &self,
+        username: &str,
+    ) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.find_by_username(username).await
+    }
+
+    /// Read the account row by uid.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.find_by_uid(uid).await
+    }
+
+    /// Overwrite the `disabled` flag.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), SqlStoreError> {
+        self.sql.set_disabled(uid, disabled).await
+    }
+
+    /// The stored argon2id PHC string; `None` when the row is absent.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn password_hash(&self, uid: &str) -> Result<Option<String>, SqlStoreError> {
+        self.sql.password_hash(uid).await
+    }
+
+    /// Overwrite the password hash.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), SqlStoreError> {
+        self.sql.set_password_hash(uid, hash).await
+    }
+
+    /// Overwrite the display name (`None` clears it).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> Result<(), SqlStoreError> {
+        self.sql.set_display_name(uid, display_name).await
+    }
+
+    /// Remove the account and its links. `true` when a row was removed.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn delete_account(&self, uid: &str) -> Result<bool, SqlStoreError> {
+        self.sql.delete_account(uid).await
+    }
+
+    /// Record `sid` as live for `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn track_session(&self, uid: &str, sid: &str) -> Result<(), valkey::StoreError> {
+        self.cache.session_index_add(uid, sid).await
+    }
+
+    /// Live session ids tracked for `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, valkey::StoreError> {
+        self.cache.session_index_ids(uid).await
+    }
+
+    /// Drop `sid` from `uid`'s index; no-op when absent.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), valkey::StoreError> {
+        self.cache.session_index_remove(uid, sid).await
+    }
 }

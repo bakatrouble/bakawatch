@@ -22,7 +22,7 @@ use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
 use super::transport::{UpstreamRequest, UpstreamTransport};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
 use bakawatch_store::tokens::url_sha256_hex;
 use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 

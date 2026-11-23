@@ -74,7 +74,7 @@ fn unique_tag() -> String {
     format!("{}-{}", std::process::id(), nanos % 1_000_000_000)
 }
 
-async fn is_indexed(store: &bakawatch_store::store::LiveRoomsRepo, slug: &str) -> bool {
+async fn is_indexed(store: &bakawatch_store::repos::LiveRoomsRepo, slug: &str) -> bool {
     store.slug_indexed(slug).await.expect("sismember")
 }
 

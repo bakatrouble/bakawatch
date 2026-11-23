@@ -10,8 +10,8 @@
 //! or an advance onto a ready/error item — resolves nothing.
 //!
 //! Guard choice: the N02 resolve lease (`media:ytdlp:resolve-lease:{room}:{item}`,
-//! [`LeasesRepo`](bakawatch_store::store::LeasesRepo)) is the single-flight
-//! guard, taken with [`try_acquire`](bakawatch_store::store::LeasesRepo::try_acquire)
+//! [`LeasesRepo`](bakawatch_store::repos::LeasesRepo)) is the single-flight
+//! guard, taken with [`try_acquire`](bakawatch_store::repos::LeasesRepo::try_acquire)
 //! (atomic `SET NX`). The item-state check (`resolving` + non-empty source URL)
 //! is only a pre-filter, evaluated twice: once in the pure op (to decide
 //! `Resolve` vs `Done`) and once after re-loading (the loser of a race sees
@@ -29,7 +29,7 @@ use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::leases::{encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs};
-use bakawatch_store::store::{LeasesRepo, LiveRoomsRepo, TokensRepo};
+use bakawatch_store::repos::{LeasesRepo, LiveRoomsRepo, TokensRepo};
 use bakawatch_store::valkey::keys;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was

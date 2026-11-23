@@ -77,11 +77,11 @@ fn ctx() -> PlaylistCtx<'static> {
     }
 }
 
-async fn live_rooms() -> bakawatch_store::store::LiveRoomsRepo {
+async fn live_rooms() -> bakawatch_store::repos::LiveRoomsRepo {
     bakawatch_store::test_helpers::live_store().await.live
 }
 
-async fn saved_item(rooms: &bakawatch_store::store::LiveRoomsRepo) -> PlaylistItem {
+async fn saved_item(rooms: &bakawatch_store::repos::LiveRoomsRepo) -> PlaylistItem {
     rooms
         .get_state("r1")
         .await

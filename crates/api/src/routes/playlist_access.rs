@@ -6,7 +6,7 @@ use tower_sessions::Session;
 
 use bakawatch_auth::caller;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_store::store::AccountsRepo;
+use bakawatch_store::repos::AccountsRepo;
 
 #[allow(clippy::result_unit_err)] // every caller maps a failure to an internal error.
 /// The session's account as a caller: `Ok(None)` for an anonymous session,

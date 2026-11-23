@@ -1,5 +1,5 @@
 //! Room-state persistence helpers on top of
-//! [`LiveRoomsRepo`](bakawatch_store::store::LiveRoomsRepo).
+//! [`LiveRoomsRepo`](bakawatch_store::repos::LiveRoomsRepo).
 //!
 //! [`LiveRoomsRepo::get_state`] reads the merged room record and
 //! [`LiveRoomsRepo::put_state`] writes it. Concurrent writers must use
@@ -141,7 +141,7 @@ where
 /// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
 /// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
 pub async fn room_state_update<T, E>(
-    live: &bakawatch_store::store::LiveRoomsRepo,
+    live: &bakawatch_store::repos::LiveRoomsRepo,
     room_id: &str,
     mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
 ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {

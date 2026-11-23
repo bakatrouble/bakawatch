@@ -6,7 +6,7 @@ use crate::valkey::{self, StoreError};
 /// Session records and the `user:{uid}:sessions` index.
 #[derive(Clone, Debug)]
 pub struct SessionsRepo {
-    cache: valkey::Store,
+    pub(crate) cache: valkey::Store,
 }
 
 impl SessionsRepo {

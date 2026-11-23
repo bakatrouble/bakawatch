@@ -2,13 +2,13 @@
 //! to site admin, or create one and set its password.
 //!
 //! The decision logic ([`ensure_admin`]) runs over the concrete
-//! [`AdminRepo`](bakawatch_store::store::AdminRepo) and [`PasswordReader`].
+//! [`AdminRepo`](bakawatch_store::repos::AdminRepo) and [`PasswordReader`].
 //! Exit codes: 0 success, 1 config or store error, 2 usage error.
 
 use bakawatch_auth::local::{effective_password_min, hash_password, validate_username};
 use bakawatch_store::accounts::StoredAccount;
 use bakawatch_store::cli_admin::{CreateResult, SITE_ROLE_ADMIN};
-use bakawatch_store::store::AdminRepo;
+use bakawatch_store::repos::AdminRepo;
 
 /// Actor recorded in `audit:admin` entries: the local shell user,
 /// recorded as `"cli"`.

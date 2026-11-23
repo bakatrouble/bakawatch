@@ -4,13 +4,19 @@
 
 use bakawatch_schema::room::RoomState;
 
-use super::AdminRepo;
 use super::room_record;
 use crate::cli_admin::CreateResult;
 use crate::repos::accounts::{RegisterOutcome, StoredAccount};
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
-use crate::sql::SqlStoreError;
+use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey;
+
+/// Admin repo: accounts and the admin view over sessions and rooms.
+#[derive(Clone, Debug)]
+pub struct AdminRepo {
+    pub(crate) sql: SqlStore,
+    pub(crate) cache: valkey::Store,
+}
 
 impl AdminRepo {
     /// Every account row, sorted by lowercase username then uid.

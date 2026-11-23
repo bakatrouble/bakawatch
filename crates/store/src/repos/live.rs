@@ -8,19 +8,19 @@ use bakawatch_schema::room::RoomState;
 use crate::media::model::RoomCheckError;
 use crate::room_state::{CasOutcome, RoomStoreError};
 
-use crate::sql::{SqlStore, SqlStoreError};
-use crate::store::room_record::{
+use crate::repos::room_record::{
     durable_cas, durable_insert, durable_load, durable_remove, ephemeral_cas, ephemeral_load,
     ephemeral_put, merged,
 };
+use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey::{self, StoreError, keys};
 
 /// Live room record repo: the durable half in SQL, the ephemeral half in
 /// Valkey, merged into one [`RoomState`] for the engine.
 #[derive(Clone, Debug)]
 pub struct LiveRoomsRepo {
-    sql: SqlStore,
-    cache: valkey::Store,
+    pub(crate) sql: SqlStore,
+    pub(crate) cache: valkey::Store,
 }
 
 impl LiveRoomsRepo {

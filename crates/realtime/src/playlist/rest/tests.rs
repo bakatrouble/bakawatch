@@ -17,7 +17,7 @@ fn state_with_roles() -> RoomState {
 }
 
 /// Live store with the room and the identity hashes the cases below use.
-async fn fake() -> bakawatch_store::store::LiveRoomsRepo {
+async fn fake() -> bakawatch_store::repos::LiveRoomsRepo {
     let live = bakawatch_store::test_helpers::live_store().await.live;
     live.put_state(&state_with_roles())
         .await
@@ -36,7 +36,7 @@ async fn fake() -> bakawatch_store::store::LiveRoomsRepo {
 }
 
 async fn decide(
-    rooms: &bakawatch_store::store::LiveRoomsRepo,
+    rooms: &bakawatch_store::repos::LiveRoomsRepo,
     state: &RoomState,
     user_id: Option<&str>,
     user_secret: Option<&str>,

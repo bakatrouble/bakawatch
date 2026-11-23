@@ -22,7 +22,7 @@ use tower_sessions::{
 };
 
 use crate::sessions::SESSION_TTL_DAYS;
-use bakawatch_store::store::SessionsRepo;
+use bakawatch_store::repos::SessionsRepo;
 use bakawatch_store::valkey::USER_SESSIONS_TTL_SECS;
 use bakawatch_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
 

@@ -40,7 +40,7 @@ use bakawatch_schema::shared::FanoutEvent;
 
 use crate::hub::fanout::Fanout;
 use bakawatch_store::Store;
-use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
 use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale

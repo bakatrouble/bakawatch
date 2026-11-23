@@ -6,7 +6,7 @@
 //! resolve [`lease`](super::lease), which share the same heartbeat rule.
 use std::time::Duration;
 
-use bakawatch_store::store::LeasesRepo;
+use bakawatch_store::repos::LeasesRepo;
 
 /// Renews a held key on a timer until dropped. Dropping aborts the task,
 /// so a finished extract or resolve never leaks a heartbeat.

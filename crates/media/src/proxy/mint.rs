@@ -1,13 +1,13 @@
 //! SSRF-gated, deduped proxy-token mint (T20).
 //!
 //! The payload and the helpers live in [`bakawatch_store::tokens`], the
-//! token repo is [`bakawatch_store::store::TokensRepo`], and the SSRF gate
+//! token repo is [`bakawatch_store::repos::TokensRepo`], and the SSRF gate
 //! lives in [`crate::url_safety::guard`]. Tests exercise these functions
 //! against the live Valkey repo.
 
 use std::collections::{HashMap, HashSet};
 
-use bakawatch_store::store::TokensRepo;
+use bakawatch_store::repos::TokensRepo;
 use bakawatch_store::tokens::{
     MEDIA_PROXY_TTL_SECS, MintMeta, ProxyPayload, TokenStoreError, generate_token, url_sha256_hex,
 };

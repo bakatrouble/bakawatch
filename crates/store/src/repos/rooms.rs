@@ -9,6 +9,8 @@
 
 use bakawatch_schema::room::{OwnerKind, RoomState};
 
+use crate::sql::{SqlStore, SqlStoreError};
+
 /// Inputs for one room registration: the room's slug,
 /// owner, permanence, and display name. `now_ms` stamps the fresh record
 /// (owner/creation time and the initial empty age).
@@ -41,4 +43,87 @@ pub enum RenameOutcome {
     Taken,
     /// No room lives under the source slug; nothing was created.
     NotFound,
+}
+
+/// Durable room registry (SQL). The whole record with its live half is
+/// [`LiveRoomsRepo`](crate::repos::LiveRoomsRepo).
+#[derive(Clone, Debug)]
+pub struct RoomsRepo {
+    pub(crate) sql: SqlStore,
+}
+
+impl RoomsRepo {
+    /// Register a room in the durable registry.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn register_room(
+        &self,
+        reg: RoomRegistration<'_>,
+    ) -> Result<Option<RoomState>, SqlStoreError> {
+        self.sql.register_room(reg).await
+    }
+
+    /// The durable room with this slug, merged with its live half.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
+        self.sql.find_room(slug).await
+    }
+
+    /// Rooms owned by `uid`, merged with their live halves.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, SqlStoreError> {
+        self.sql.list_owned_rooms(uid).await
+    }
+
+    /// Remove a room's registry row.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn remove_room(&self, room_id: &str) -> Result<(), SqlStoreError> {
+        self.sql.remove_room(room_id).await
+    }
+
+    /// Rename a room's slug in the registry.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn rename_room(
+        &self,
+        old_slug: &str,
+        new_slug: &str,
+        now_ms: i64,
+    ) -> Result<RenameOutcome, SqlStoreError> {
+        self.sql.rename_room(old_slug, new_slug, now_ms).await
+    }
+
+    /// Rooms empty for at least `empty_older_than_ms`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn sweep_candidates(
+        &self,
+        empty_older_than_ms: i64,
+    ) -> Result<Vec<RoomState>, SqlStoreError> {
+        self.sql.sweep_candidates(empty_older_than_ms).await
+    }
+
+    /// The live room state for `slug`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
+        self.sql.live_room_state(slug).await
+    }
 }

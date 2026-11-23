@@ -13,10 +13,10 @@ use sea_orm::{Condition, TransactionTrait};
 
 use super::entities::room;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::slugs::normalize_custom_slug;
-use crate::store::room_record::{
+use crate::repos::room_record::{
     durable_insert, durable_list_owned, durable_load, durable_remove, merged,
 };
+use crate::slugs::normalize_custom_slug;
 use crate::{RenameOutcome, RoomRegistration};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
@@ -27,7 +27,7 @@ impl SqlStore {
     pub(crate) async fn merge_live(&self, record: DurableRoom) -> Result<RoomState, SqlStoreError> {
         let ephemeral = match self.valkey.as_ref() {
             Some(valkey) => {
-                crate::store::room_record::ephemeral_load(valkey, &record.room_id).await?
+                crate::repos::room_record::ephemeral_load(valkey, &record.room_id).await?
             }
             None => None,
         };

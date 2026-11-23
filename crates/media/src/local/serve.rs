@@ -14,7 +14,7 @@ use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, invalidate_room_viewers, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
 use bakawatch_store::media::model::LocalMediaMeta;
-use bakawatch_store::store::MediaCacheRepo;
+use bakawatch_store::repos::MediaCacheRepo;
 
 /// What a range read needs: the store, the fan-out to ask the owner's
 /// provider for blocks, the pending reads, the provider presence, and how

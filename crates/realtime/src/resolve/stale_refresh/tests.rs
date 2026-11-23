@@ -18,7 +18,7 @@ use bakawatch_schema::shared::PlaybackMode;
 use crate::hub::fanout::Fanout;
 
 use bakawatch_store::Store;
-use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
 
 #[derive(Clone, Debug, Default)]
 struct FakeDns;

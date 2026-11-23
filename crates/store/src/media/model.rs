@@ -1,5 +1,5 @@
 //! Media record and error types. The repo that stores them is
-//! [`MediaCacheRepo`](crate::store::MediaCacheRepo); the media crate builds its
+//! [`MediaCacheRepo`](crate::repos::MediaCacheRepo); the media crate builds its
 //! policy on these.
 
 use bakawatch_schema::shared::AbrVariant;

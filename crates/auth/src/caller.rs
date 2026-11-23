@@ -16,8 +16,8 @@ use tower_sessions::Session;
 use super::sessions::session_user;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::accounts::StoredAccount;
+use bakawatch_store::repos::AccountsRepo;
 use bakawatch_store::sql::SqlStoreError;
-use bakawatch_store::store::AccountsRepo;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
 /// to `User`: the admin role is only ever written as `"admin"`.

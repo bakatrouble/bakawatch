@@ -37,7 +37,7 @@ use super::mint::MintError;
 use super::mint::mint_or_reuse;
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::store::TokensRepo;
+use bakawatch_store::repos::TokensRepo;
 use bakawatch_store::tokens::{MintMeta, ProxyPayload, url_sha256_hex};
 
 /// Content type of every rewritten playlist.

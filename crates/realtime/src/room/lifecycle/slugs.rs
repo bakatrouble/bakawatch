@@ -63,7 +63,7 @@ pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
 
 /// Run the store slug claim: `true` when this caller won the slug.
 async fn claim(
-    live: &bakawatch_store::store::LiveRoomsRepo,
+    live: &bakawatch_store::repos::LiveRoomsRepo,
     slug: &str,
     state_json: &str,
 ) -> Result<bool, SlugError> {
@@ -73,7 +73,7 @@ async fn claim(
 /// Normalize `raw` and atomically claim it, storing `state_json`.
 /// The first claim wins; losers get [`SlugError::Taken`].
 pub async fn claim_custom_slug(
-    live: &bakawatch_store::store::LiveRoomsRepo,
+    live: &bakawatch_store::repos::LiveRoomsRepo,
     raw: &str,
     state_json: &str,
 ) -> Result<String, SlugError> {
@@ -92,7 +92,7 @@ pub async fn claim_custom_slug(
 /// (defensive; petname output always matches), then
 /// [`SlugError::RetriesExhausted`].
 pub async fn claim_random_slug(
-    live: &bakawatch_store::store::LiveRoomsRepo,
+    live: &bakawatch_store::repos::LiveRoomsRepo,
     make_state: impl Fn(&str) -> Result<String, RoomStoreError>,
 ) -> Result<String, SlugError> {
     for _ in 0..CLAIM_MAX_ATTEMPTS {
@@ -110,7 +110,7 @@ pub async fn claim_random_slug(
 /// Free a slug: remove the id from `room:index` and delete `room:{id}:state`
 /// in one atomic step. Called by room deletion (T25).
 pub async fn release_slug(
-    live: &bakawatch_store::store::LiveRoomsRepo,
+    live: &bakawatch_store::repos::LiveRoomsRepo,
     slug: &str,
 ) -> Result<(), SlugError> {
     live.release_slug(slug).await?;

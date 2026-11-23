@@ -11,7 +11,7 @@ use crate::valkey::{self, StoreError, keys};
 /// Media repo over the Valkey cache.
 #[derive(Clone, Debug)]
 pub struct MediaCacheRepo {
-    cache: valkey::Store,
+    pub(crate) cache: valkey::Store,
 }
 
 impl MediaCacheRepo {

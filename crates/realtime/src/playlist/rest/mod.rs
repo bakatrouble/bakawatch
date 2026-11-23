@@ -17,7 +17,7 @@ use crate::hub::RoomHub;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::live;
 use crate::room::gate::can_mutate;
-use bakawatch_store::store::LiveRoomsRepo;
+use bakawatch_store::repos::LiveRoomsRepo;
 
 /// Why a playlist REST request was refused or failed.
 #[derive(Debug)]

@@ -12,7 +12,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use bakawatch_store::store::LeasesRepo;
+use bakawatch_store::repos::LeasesRepo;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 

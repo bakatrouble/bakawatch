@@ -12,7 +12,7 @@
 //! creation, so failures never extend the window). On any store error the
 //! caller must deny: an unreadable store cannot enforce quotas (fail-closed).
 
-use bakawatch_store::store::ThrottlesRepo;
+use bakawatch_store::repos::ThrottlesRepo;
 use bakawatch_store::throttle::{
     LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, login_throttle_keys,
 };
