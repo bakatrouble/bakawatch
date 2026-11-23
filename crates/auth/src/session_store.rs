@@ -112,19 +112,19 @@ impl ValkeySessionStore {
 /// Lua step. `ARGV[3]` is the session id, or empty when the record carries
 /// no uid (the index step is skipped but the key slot must still be filled).
 /// The script text lives in the store
-/// ([`bakawatch_store::valkey::ops::SESSION_WRITE_SCRIPT`]).
+/// ([`bakawatch_store::store::ops::SESSION_WRITE_SCRIPT`]).
 ///
 /// Atomically overwrite a session record and track it: `SETEX`, then the
 /// same conditional index `SADD` + `EXPIRE` as the write script above. The
 /// script text lives in the store
-/// ([`bakawatch_store::valkey::ops::SESSION_SAVE_SCRIPT`]).
+/// ([`bakawatch_store::store::ops::SESSION_SAVE_SCRIPT`]).
 ///
 /// Atomically drop a session record and untrack it: `GET` the record, `DEL`
 /// it, parse the owner's uid out of the stored JSON, and `SREM` the id
 /// from `user:{uid}:sessions` — one round trip. Returns the uid found, or
 /// empty when the record was absent or carries none. The script text lives
 /// in the store
-/// ([`bakawatch_store::valkey::ops::SESSION_DELETE_SCRIPT`]).
+/// ([`bakawatch_store::store::ops::SESSION_DELETE_SCRIPT`]).
 
 #[async_trait]
 impl SessionStore for ValkeySessionStore {

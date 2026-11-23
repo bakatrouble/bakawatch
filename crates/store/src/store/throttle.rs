@@ -2,8 +2,8 @@
 //!
 //! The trait, snapshot, and window constants stay in `crate::throttle`.
 
-use super::Store;
 use crate::throttle::ThrottleSnapshot;
+use crate::valkey::Store;
 
 impl Store {
     pub(crate) async fn fail_count(&self, key: &str) -> Result<u64, crate::valkey::StoreError> {

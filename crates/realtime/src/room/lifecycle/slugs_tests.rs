@@ -49,8 +49,8 @@ fn validation_table() {
 /// The claim/release scripts parse the state JSON for `ownerId` /
 /// `ownerKind` (`user`), so the serialized field names are a contract:
 /// a rename here must update the store scripts
-/// ([`bakawatch_store::valkey::ops::CLAIM_SLUG_SCRIPT`],
-/// [`bakawatch_store::valkey::ops::RELEASE_SLUG_SCRIPT`]).
+/// ([`bakawatch_store::store::ops::CLAIM_SLUG_SCRIPT`],
+/// [`bakawatch_store::store::ops::RELEASE_SLUG_SCRIPT`]).
 #[test]
 fn claim_scripts_owner_field_contract() {
     use bakawatch_schema::room::OwnerKind;

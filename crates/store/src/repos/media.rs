@@ -4,7 +4,7 @@
 
 use base64::Engine as _;
 
-use crate::media::model::{BlockError, LocalMediaMeta, MetaError, ViewerCapability, ViewerError};
+use crate::media::{BlockError, LocalMediaMeta, MetaError, ViewerCapability, ViewerError};
 
 use crate::valkey::{self, StoreError, keys};
 

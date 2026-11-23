@@ -15,7 +15,7 @@ use base64::Engine as _;
 use rand::RngExt as _;
 use sha2::{Digest, Sha256};
 
-use bakawatch_store::media::model::{ViewerCapability, ViewerError};
+use bakawatch_store::media::{ViewerCapability, ViewerError};
 use bakawatch_store::repos::MediaCacheRepo;
 
 /// Random bytes per viewer token (same size as the proxy tokens).

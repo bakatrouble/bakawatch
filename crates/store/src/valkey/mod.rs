@@ -6,9 +6,7 @@
 
 pub mod conn;
 pub mod keys;
-pub mod ops;
 pub mod scripts;
-mod throttle;
 pub mod timeout;
 
 pub use conn::{

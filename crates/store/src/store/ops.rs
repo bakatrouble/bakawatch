@@ -1,21 +1,21 @@
 //! Named atomic store operations.
 //!
-//! Every scripted write runs through a named [`Store`](super::Store)
+//! Every scripted write runs through a named [`Store`](crate::valkey::Store)
 //! method. Callers pass domain values (slugs, ids, JSON); key layout stays
-//! in [`keys`](super::keys) and script text stays in
-//! [`scripts`](super::scripts), so no other crate holds connections, key
+//! in [`keys`](crate::valkey::keys) and script text stays in
+//! [`scripts`](crate::valkey::scripts), so no other crate holds connections, key
 //! formats, or script text.
 
-use super::Store;
-use super::keys;
-pub use super::scripts::{
+use crate::valkey::Store;
+use crate::valkey::keys;
+pub use crate::valkey::scripts::{
     BLOCK_TRACK_SCRIPT, CLAIM_SLUG_SCRIPT, INDEX_SREM_SCRIPT, LOCAL_META_PUT_SCRIPT,
     LOCAL_OWNER_ADD_SCRIPT, PENDING_PRUNE_ZREM_SCRIPT, RELEASE_SLUG_SCRIPT, SAVE_PREVIEW_SCRIPT,
     SESSION_DELETE_SCRIPT, SESSION_SAVE_SCRIPT, SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT,
     SWEEP_PREVIEWS_SCRIPT, VIEWER_BIND_SCRIPT, VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT,
     VIEWER_SWEEP_SCRIPT,
 };
-use super::scripts::{EXISTS_SCRIPT, SADD_SCRIPT, SET_CONTAINS_SCRIPT};
+use crate::valkey::scripts::{EXISTS_SCRIPT, SADD_SCRIPT, SET_CONTAINS_SCRIPT};
 
 impl Store {
     /// The stored secret hash for `user_id` in `room_id`'s identity map,
@@ -25,7 +25,7 @@ impl Store {
         &self,
         room_id: &str,
         user_id: &str,
-    ) -> Result<Option<String>, super::StoreError> {
+    ) -> Result<Option<String>, crate::valkey::StoreError> {
         self.hget(&keys::room_identity(room_id), user_id).await
     }
 
@@ -36,7 +36,7 @@ impl Store {
         &self,
         slug: &str,
         state_json: &str,
-    ) -> Result<bool, super::StoreError> {
+    ) -> Result<bool, crate::valkey::StoreError> {
         let state_key = keys::room_state(slug);
         let claimed: i32 = self
             .eval(
@@ -50,7 +50,7 @@ impl Store {
 
     /// Free a slug: remove the id from `room:index` and delete
     /// `room:{id}:state` in one atomic step (owner index included).
-    pub async fn release_room_slug(&self, slug: &str) -> Result<(), super::StoreError> {
+    pub async fn release_room_slug(&self, slug: &str) -> Result<(), crate::valkey::StoreError> {
         let state_key = keys::room_state(slug);
         let _: () = self
             .eval(
@@ -69,7 +69,7 @@ impl Store {
         &self,
         room_id: &str,
         owner: Option<&str>,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         let index = keys::room_index();
         let owner_key = owner.map(keys::user_rooms);
         let key_refs: Vec<&str> = match &owner_key {
@@ -82,7 +82,10 @@ impl Store {
     }
 
     /// Remove the id from `room:pending-prunes`.
-    pub async fn remove_room_from_pending(&self, room_id: &str) -> Result<(), super::StoreError> {
+    pub async fn remove_room_from_pending(
+        &self,
+        room_id: &str,
+    ) -> Result<(), crate::valkey::StoreError> {
         self.eval::<i64>(
             PENDING_PRUNE_ZREM_SCRIPT,
             &[keys::room_pending_prunes()],
@@ -98,7 +101,7 @@ impl Store {
     pub async fn sweep_room_previews(
         &self,
         room_id: &str,
-    ) -> Result<Vec<String>, super::StoreError> {
+    ) -> Result<Vec<String>, crate::valkey::StoreError> {
         let index_key = keys::playlist_room_previews(room_id);
         self.eval(SWEEP_PREVIEWS_SCRIPT, &[index_key.as_str()], &[])
             .await
@@ -109,7 +112,10 @@ impl Store {
     /// its per-user owner entry, and its blocks (via
     /// `media:local:blocks:{id}`), then remove the index. Returns the swept
     /// media ids. One Lua script per room, so no partial state remains.
-    pub async fn sweep_room_media(&self, room_id: &str) -> Result<Vec<String>, super::StoreError> {
+    pub async fn sweep_room_media(
+        &self,
+        room_id: &str,
+    ) -> Result<Vec<String>, crate::valkey::StoreError> {
         let ids_key = keys::local_media_room_ids(room_id);
         self.eval(SWEEP_MEDIA_SCRIPT, &[ids_key.as_str()], &[room_id])
             .await
@@ -123,7 +129,7 @@ impl Store {
         room_id: &str,
         json: &str,
         ttl_secs: u64,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         let key = keys::playlist_preview(preview_id);
         let index_key = keys::playlist_room_previews(room_id);
         self.eval::<i64>(
@@ -142,7 +148,7 @@ impl Store {
         id: &str,
         room_id: &str,
         json: &str,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         let meta_key = keys::local_media(id);
         let ids_key = keys::local_media_room_ids(room_id);
         self.eval::<i64>(
@@ -161,7 +167,7 @@ impl Store {
         room_id: &str,
         user_id: &str,
         media_id: &str,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         let owner_key = keys::local_media_room_owner(room_id, user_id);
         let ids_key = keys::local_media_room_ids(room_id);
         self.eval::<i64>(
@@ -178,7 +184,7 @@ impl Store {
         &self,
         media_id: &str,
         start: u64,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         let blocks_key = keys::local_media_blocks(media_id);
         self.eval::<i64>(
             BLOCK_TRACK_SCRIPT,
@@ -197,7 +203,7 @@ impl Store {
         user_id: &str,
         json: &str,
         ttl_secs: u64,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         let ttl = ttl_secs.to_string();
         self.eval::<i64>(
             VIEWER_PUT_SCRIPT,
@@ -217,7 +223,7 @@ impl Store {
         &self,
         room_id: &str,
         user_id: &str,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         self.eval::<i64>(
             VIEWER_DELETE_SCRIPT,
             &[
@@ -232,7 +238,7 @@ impl Store {
 
     /// Sweep one room's viewer capabilities via the members index (no
     /// keyspace scan). Returns the swept member count.
-    pub async fn viewer_sweep_room(&self, room_id: &str) -> Result<i64, super::StoreError> {
+    pub async fn viewer_sweep_room(&self, room_id: &str) -> Result<i64, crate::valkey::StoreError> {
         self.eval(
             VIEWER_SWEEP_SCRIPT,
             &[keys::viewer_room_members(room_id).as_str()],
@@ -252,7 +258,7 @@ impl Store {
         token_hash: &str,
         client_ip: &str,
         ttl_secs: u64,
-    ) -> Result<(i32, String), super::StoreError> {
+    ) -> Result<(i32, String), crate::valkey::StoreError> {
         let ttl = ttl_secs.to_string();
         self.eval(
             VIEWER_BIND_SCRIPT,
@@ -275,7 +281,7 @@ impl Store {
         ttl_secs: u64,
         sid: &str,
         index_ttl_secs: u64,
-    ) -> Result<bool, super::StoreError> {
+    ) -> Result<bool, crate::valkey::StoreError> {
         let claimed: i64 = self
             .eval(
                 SESSION_WRITE_SCRIPT,
@@ -302,7 +308,7 @@ impl Store {
         ttl_secs: u64,
         sid: &str,
         index_ttl_secs: u64,
-    ) -> Result<(), super::StoreError> {
+    ) -> Result<(), crate::valkey::StoreError> {
         self.eval::<i64>(
             SESSION_SAVE_SCRIPT,
             &[key, index_key],
@@ -324,25 +330,33 @@ impl Store {
         &self,
         key: &str,
         sid: &str,
-    ) -> Result<String, super::StoreError> {
+    ) -> Result<String, crate::valkey::StoreError> {
         self.eval(SESSION_DELETE_SCRIPT, &[key], &[sid]).await
     }
 
     /// Add `member` to the SET at `key` (no TTL management).
-    pub async fn sadd_member(&self, key: &str, member: &str) -> Result<(), super::StoreError> {
+    pub async fn sadd_member(
+        &self,
+        key: &str,
+        member: &str,
+    ) -> Result<(), crate::valkey::StoreError> {
         self.eval::<i64>(SADD_SCRIPT, &[key], &[member])
             .await
             .map(|_| ())
     }
 
     /// `true` when `key` exists.
-    pub async fn key_exists(&self, key: &str) -> Result<bool, super::StoreError> {
+    pub async fn key_exists(&self, key: &str) -> Result<bool, crate::valkey::StoreError> {
         let n: i64 = self.eval(EXISTS_SCRIPT, &[key], &[]).await?;
         Ok(n == 1)
     }
 
     /// `true` when `member` is in the SET at `key`.
-    pub async fn set_contains(&self, key: &str, member: &str) -> Result<bool, super::StoreError> {
+    pub async fn set_contains(
+        &self,
+        key: &str,
+        member: &str,
+    ) -> Result<bool, crate::valkey::StoreError> {
         let n: i64 = self.eval(SET_CONTAINS_SCRIPT, &[key], &[member]).await?;
         Ok(n == 1)
     }

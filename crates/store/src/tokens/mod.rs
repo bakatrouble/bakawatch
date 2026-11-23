@@ -1,9 +1,8 @@
 //! Proxy token storage: the payload and meta types, token and URL-hash
-//! helpers, and the TTL constants. The Valkey methods live in [`valkey`]. The SSRF-gated mint functions and
+//! helpers, and the TTL constants. The Valkey methods live in
+//! [`crate::store::tokens`]. The SSRF-gated mint functions and
 //! [`MintError`] live in `bakawatch-media`, which owns the SSRF gate; this
 //! module has no network or DNS dependency.
-
-pub mod valkey;
 
 use base64::Engine as _;
 use rand::RngExt as _;

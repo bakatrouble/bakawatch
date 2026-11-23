@@ -32,7 +32,7 @@ use bakawatch_schema::room::{OwnerKind, Role};
 use bakawatch_schema::shared::AbrVariant;
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_store::Store;
-use bakawatch_store::media::model::{AbrInfo, LocalMediaMeta};
+use bakawatch_store::media::{AbrInfo, LocalMediaMeta};
 use bakawatch_ws::SocketState;
 
 const ROOM: &str = "room-1";

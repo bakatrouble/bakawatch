@@ -43,7 +43,7 @@ async fn audit_entry_shape_matches_admin_list() {
 }
 
 use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
-use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::LocalMediaMeta;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
 use bakawatch_store::{RoomRegistration, Store};

@@ -15,7 +15,7 @@
 
 use bakawatch_schema::shared::AbrVariant;
 use bakawatch_schema::shared::media::{MAX_BANDWIDTH_BPS, MAX_VARIANT_BYTES};
-use bakawatch_store::media::model::{AbrInfo, LocalMediaMeta};
+use bakawatch_store::media::{AbrInfo, LocalMediaMeta};
 use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, VariantStream};
 use serde_json::Value;
 

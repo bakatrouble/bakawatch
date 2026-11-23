@@ -5,7 +5,7 @@
 
 use bakawatch_schema::room::RoomState;
 
-use crate::media::model::RoomCheckError;
+use crate::media::RoomCheckError;
 use crate::room_state::{CasOutcome, RoomStoreError};
 
 use crate::repos::room_record::{

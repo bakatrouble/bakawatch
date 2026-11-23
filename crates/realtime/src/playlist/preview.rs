@@ -290,7 +290,7 @@ pub fn preview_result_event(record: &PreviewRecord) -> Value {
 /// 900 s TTL, indexed under `playlist:room:{room}:previews` in one atomic
 /// step ([`LiveRoomsRepo::preview_put_indexed`]), so room deletion never
 /// needs a keyspace SCAN. The write script lives in the store
-/// ([`bakawatch_store::valkey::ops::SAVE_PREVIEW_SCRIPT`]).
+/// ([`bakawatch_store::store::ops::SAVE_PREVIEW_SCRIPT`]).
 ///
 /// # Errors
 ///

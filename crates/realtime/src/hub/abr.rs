@@ -11,7 +11,7 @@ use bakawatch_media::local::hls::{
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::AbrVariant;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::LocalMediaMeta;
 
 use super::RoomHub;
 use crate::dispatch::router::error_event;

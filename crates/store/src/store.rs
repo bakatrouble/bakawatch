@@ -5,6 +5,13 @@
 //! inner handles are not fields of [`Store`] and are not public, so callers
 //! reach data only through the repos.
 
+pub(crate) mod admin;
+pub(crate) mod leases;
+pub mod ops;
+pub(crate) mod password;
+pub(crate) mod throttle;
+pub(crate) mod tokens;
+
 use std::time::Duration;
 
 use crate::repos::{

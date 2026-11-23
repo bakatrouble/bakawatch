@@ -12,7 +12,7 @@ use bakawatch_media::local::relay::{
 use bakawatch_media::local::viewer::issue_viewer_capability;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::LocalMediaMeta;
 
 use super::RoomHub;
 use super::rooms::SocketId;

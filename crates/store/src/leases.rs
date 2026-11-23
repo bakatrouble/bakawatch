@@ -6,8 +6,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::valkey::{Store, StoreError, keys};
-
 /// Poll interval while a waiter watches for the lock or cache to clear.
 pub const LOCK_WAIT_POLL: Duration = Duration::from_millis(150);
 
@@ -155,90 +153,6 @@ return 1
 /// Lua: `SREM` the member.
 #[doc(hidden)]
 pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
-
-impl Store {
-    pub(crate) async fn try_acquire(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> Result<bool, StoreError> {
-        self.set_nx_with_ttl(key, token, ttl_secs).await
-    }
-
-    pub(crate) async fn renew(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> Result<bool, StoreError> {
-        let ttl = ttl_secs.to_string();
-        let renewed: i64 = self
-            .eval(RENEW_SCRIPT, &[key], &[token, ttl.as_str()])
-            .await?;
-        Ok(renewed == 1)
-    }
-
-    pub(crate) async fn release(&self, key: &str, token: &str) -> Result<(), StoreError> {
-        let _: i64 = self.eval(RELEASE_SCRIPT, &[key], &[token]).await?;
-        Ok(())
-    }
-}
-
-impl Store {
-    pub(crate) async fn write_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> Result<(), StoreError> {
-        self.set_with_ttl(key, token, ttl_secs).await
-    }
-
-    pub(crate) async fn lease_owner(&self, key: &str) -> Result<Option<String>, StoreError> {
-        self.get(key).await
-    }
-
-    pub(crate) async fn renew_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> Result<bool, StoreError> {
-        self.renew(key, token, ttl_secs).await
-    }
-
-    pub(crate) async fn release_lease(&self, key: &str, token: &str) -> Result<(), StoreError> {
-        self.release(key, token).await
-    }
-
-    pub(crate) async fn track_pending(
-        &self,
-        member: &str,
-        set_ttl_secs: u64,
-    ) -> Result<(), StoreError> {
-        let ttl = set_ttl_secs.to_string();
-        let _: i64 = self
-            .eval(
-                TRACK_SCRIPT,
-                &[keys::ytdlp_pending_resolves()],
-                &[member, ttl.as_str()],
-            )
-            .await?;
-        Ok(())
-    }
-
-    pub(crate) async fn untrack_pending(&self, member: &str) -> Result<(), StoreError> {
-        let _: i64 = self
-            .eval(UNTRACK_SCRIPT, &[keys::ytdlp_pending_resolves()], &[member])
-            .await?;
-        Ok(())
-    }
-
-    pub(crate) async fn pending_members(&self) -> Result<Vec<String>, StoreError> {
-        self.smembers(keys::ytdlp_pending_resolves()).await
-    }
-}
 
 #[cfg(test)]
 mod tests {

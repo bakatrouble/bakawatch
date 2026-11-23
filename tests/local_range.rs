@@ -31,7 +31,7 @@ use bakawatch_media::local::serve::RangeService;
 use bakawatch_media::local::{relay::ProviderTable, viewer::issue_viewer_capability};
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
-use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::LocalMediaMeta;
 
 const ROOM: &str = "room-1";
 const MEDIA: &str = "m1";

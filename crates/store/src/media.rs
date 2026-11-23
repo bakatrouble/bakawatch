@@ -1,3 +1,5 @@
+//! Media storage: record types, errors, and the seams their repo implements.
+//!
 //! Media record and error types. The repo that stores them is
 //! [`MediaCacheRepo`](crate::repos::MediaCacheRepo); the media crate builds its
 //! policy on these.
