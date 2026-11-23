@@ -154,8 +154,8 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
         event["outcome"]["added"][0].get("url").is_none(),
         "no stored URL leaks"
     );
-    assert_eq!(event["outcome"]["skipped"].as_array().unwrap().len(), 0);
-    assert_eq!(event["outcome"]["failed"].as_array().unwrap().len(), 0);
+    assert!(event["outcome"]["skipped"].as_array().unwrap().is_empty());
+    assert!(event["outcome"]["failed"].as_array().unwrap().is_empty());
 
     let snapshot = build_snapshot_value(&s, false);
     assert_eq!(
