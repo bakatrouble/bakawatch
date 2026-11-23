@@ -25,8 +25,8 @@ use bakawatch_media::resolve::{
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
-use bakawatch_realtime::playlist_advance::{AdvanceOutcome, advance};
-use bakawatch_realtime::playlist_cmd::{
+use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
+use bakawatch_realtime::playlist::cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };

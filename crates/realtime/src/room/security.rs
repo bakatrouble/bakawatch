@@ -1,6 +1,6 @@
 //! Room join passwords and the default join role.
 //!
-//! Passwords are hashed and verified in `bakawatch_realtime::argon` (argon2id).
+//! Passwords are hashed and verified in `bakawatch_realtime::identity::argon` (argon2id).
 //! This module stores the PHC string plus its salt, kept server-side only in
 //! [`RoomSecurity::join_password_hash`] / [`RoomSecurity::join_password_salt`].
 //!
@@ -50,7 +50,7 @@ pub enum ParticipantRoleError {
 }
 
 /// Store a hashed join password on the room. The PHC hash and salt come from
-/// the caller, which hashes with argon2id (see `bakawatch_realtime::argon`).
+/// the caller, which hashes with argon2id (see `bakawatch_realtime::identity::argon`).
 /// Enables the join password, stamps `joinPasswordUpdatedAt`, and bumps
 /// `admissionVersion`. See the module docs for the authorization boundary.
 pub fn apply_join_password(
@@ -137,7 +137,7 @@ pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: 
 /// Bump `admissionVersion` and touch the room's `updated_at`.
 ///
 /// `pub` (not `pub(crate)`) so the async password-setup path in `bakawatch-ws`
-/// (`realtime::argon`) can reuse it; conceptually crate-internal to the domain.
+/// (`identity::argon`) can reuse it; conceptually crate-internal to the domain.
 pub fn bump_admission(state: &mut RoomState, now_ms: i64) {
     state.room_security.admission_version = state.room_security.admission_version.saturating_add(1);
     state.updated_at = now_ms;

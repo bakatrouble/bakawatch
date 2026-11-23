@@ -23,9 +23,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use bakawatch_realtime::playback::apply_play;
-use bakawatch_realtime::playlist_cmd::PlaylistCtx;
-use bakawatch_realtime::store::{
+use bakawatch_realtime::playlist::cmd::PlaylistCtx;
+use bakawatch_realtime::room::playback::apply_play;
+use bakawatch_realtime::room::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
 use bakawatch_schema::room::create_room_state;
@@ -195,7 +195,7 @@ async fn revision_increments_on_every_successful_write() {
 
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
-    use bakawatch_realtime::playlist_cmd::rename;
+    use bakawatch_realtime::playlist::cmd::rename;
     use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;

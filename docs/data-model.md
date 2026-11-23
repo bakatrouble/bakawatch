@@ -125,7 +125,7 @@ classDiagram
 
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
 `guest`), `LoopMode` (`off`, `once`, `always`). Playlist item ids are
-`item-{structuralRevision}` (`playlist_cmd.rs`), unique within a room.
+`item-{structuralRevision}` (`playlist/cmd.rs`), unique within a room.
 
 ## 2. Valkey keys
 

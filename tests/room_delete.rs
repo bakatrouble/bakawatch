@@ -22,7 +22,7 @@ use bakawatch_api::routes::rooms::{RoomsState, router};
 use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_realtime::identity::hash_secret;
-use bakawatch_realtime::playlist_preview::{PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_store::accounts::{RegisterOutcome, register_account};

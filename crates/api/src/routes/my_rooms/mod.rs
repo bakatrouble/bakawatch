@@ -17,7 +17,7 @@ use tower_sessions::Session;
 
 use super::admin::{err, internal_error};
 use bakawatch_auth::caller;
-use bakawatch_realtime::owned_rooms::{RoomCard, owned_room_cards};
+use bakawatch_realtime::listing::owned_rooms::{RoomCard, owned_room_cards};
 use bakawatch_schema::http::rooms::mine::MY_ROOMS_MAX;
 use bakawatch_schema::http::{CurrentItem, MyRoomRow};
 use bakawatch_store::Store;

@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn password_gate_leaves_the_room_unchanged() {
         let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-        crate::argon::set_join_password(&mut state, "pw", 0).expect("set password");
+        crate::identity::argon::set_join_password(&mut state, "pw", 0).expect("set password");
         let before = state.clone();
         let result = apply_join(&mut state, &anon("guest"), &payload(None, Some("nope")), 5);
         assert!(result.is_err());

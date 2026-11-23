@@ -20,9 +20,9 @@ use super::rooms::SocketId;
 use crate::dispatch::router::error_event;
 use crate::dispatch::s2c::capabilities_event_full;
 use crate::dispatch::snapshot::build_snapshot_value;
-use crate::playlist_cmd::PlaylistCtx;
-use crate::playlist_local;
-use crate::store::RoomStateUpdateError;
+use crate::playlist::cmd::PlaylistCtx;
+use crate::playlist::local;
+use crate::room::store::RoomStateUpdateError;
 
 /// The metadata a provider publishes with `local-media:ready`.
 pub struct ReadyMeta {
@@ -125,7 +125,7 @@ pub async fn mark_ready(
     let updated = hub
         .backend()
         .update_room(room, |room_state| {
-            if playlist_local::apply_local_ready(room_state, media_id, &ctx) {
+            if local::apply_local_ready(room_state, media_id, &ctx) {
                 Ok(())
             } else {
                 Err(())

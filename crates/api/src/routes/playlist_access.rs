@@ -1,6 +1,6 @@
 //! The api side of playlist authorization: the session's account, as the
 //! realtime pipeline reads it. The decision itself lives in
-//! `bakawatch_realtime::playlist_rest`.
+//! `bakawatch_realtime::playlist::rest`.
 
 use tower_sessions::Session;
 

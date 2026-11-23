@@ -3,12 +3,12 @@ use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, WsState};
 use super::{SocketState, send_values};
-use bakawatch_realtime::delete::delete_room;
 use bakawatch_realtime::dispatch::join::join_display_fields_valid;
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::dispatch::s2c::room_deleted_event;
 use bakawatch_realtime::dispatch::{parse_join_payload, resolve_caller};
-use bakawatch_realtime::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_realtime::room::lifecycle::delete::delete_room;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::{RoomControlMessage, RoomSnapshotMessage};
@@ -49,7 +49,7 @@ pub(crate) async fn handle_room_delete(
         Ok(None) => return send_values(out_tx, &[error_event("room_not_found", None)]).await,
         Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     };
-    if !bakawatch_realtime::delete::confirm_matches(&saved, confirm) {
+    if !bakawatch_realtime::room::lifecycle::delete::confirm_matches(&saved, confirm) {
         return send_values(out_tx, &[error_event("confirm_mismatch", None)]).await;
     }
     let Some(actor) = sock.caller.clone() else {

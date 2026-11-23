@@ -92,14 +92,14 @@ pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
         )
     });
     ids.into_iter()
-        .filter_map(|user_id| super::super::presence::presence_entry(user_id, state))
+        .filter_map(|user_id| crate::room::presence::presence_entry(user_id, state))
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::argon::set_join_password;
+    use crate::identity::argon::set_join_password;
     use bakawatch_schema::room::OwnerKind;
     use bakawatch_schema::room::create_room_state;
 

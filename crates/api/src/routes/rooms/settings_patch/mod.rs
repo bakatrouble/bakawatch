@@ -1,7 +1,7 @@
 //! Settings REST mapping: the wire body to the realtime settings patch. The
-//! validation and the apply live in `bakawatch_realtime::room_settings`.
+//! validation and the apply live in `bakawatch_realtime::room::settings`.
 
-use bakawatch_realtime::room_settings::SettingsPatch;
+use bakawatch_realtime::room::settings::SettingsPatch;
 use bakawatch_schema::http::RoomSettingsPatch;
 
 /// The realtime patch for a wire body.

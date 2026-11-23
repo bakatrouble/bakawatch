@@ -1,6 +1,6 @@
 use super::*;
-use bakawatch_realtime::playlist_cmd::PlaylistCmdError;
-use bakawatch_realtime::playlist_rest::{AuthDeny, PlaylistRestError};
+use bakawatch_realtime::playlist::cmd::PlaylistCmdError;
+use bakawatch_realtime::playlist::rest::{AuthDeny, PlaylistRestError};
 use bakawatch_schema::http::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
 
 #[test]

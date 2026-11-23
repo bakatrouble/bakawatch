@@ -1,0 +1,12 @@
+//! Playlist mutations: commands, advance, import, preview, and local files.
+//! The REST pipeline lives in [`rest`].
+
+pub mod advance;
+pub mod cmd;
+pub mod import;
+pub mod local;
+pub mod preview;
+pub mod rest;
+
+#[cfg(test)]
+mod advance_gate_tests;

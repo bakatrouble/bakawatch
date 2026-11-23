@@ -21,7 +21,7 @@ mod tests;
 
 use serde_json::Value;
 
-use crate::gate::{self, UNAUTHORIZED_CODE};
+use crate::room::gate::{self, UNAUTHORIZED_CODE};
 use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::PlaybackOp;
@@ -36,23 +36,23 @@ pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_eve
 pub enum HandlerId {
     /// `room:join` (see [`super::join`]).
     Join,
-    /// A playback command (see [`crate::playback`]).
+    /// A playback command (see [`crate::room::playback`]).
     Playback(PlaybackOp),
-    /// A T12 playlist command (see [`crate::playlist_cmd`]).
+    /// A T12 playlist command (see [`crate::playlist::cmd`]).
     Playlist,
     /// `participant:update` presence heartbeat (see
-    /// [`crate::presence`]): the sender's entry absorbs the
+    /// [`crate::room::presence`]): the sender's entry absorbs the
     /// heartbeat and the room gets `presence:batch`.
     ParticipantUpdate,
     /// `seek:preview` live seek indicator (see
-    /// [`crate::presence`]): sets/clears
+    /// [`crate::room::presence`]): sets/clears
     /// `playback.seekPreview` and fans out `room:control`.
     SeekPreview,
     /// `viewer:media:preferences` per-viewer per-item choice (see
-    /// [`crate::presence`]): stored on the sender's entry, no
+    /// [`crate::room::presence`]): stored on the sender's entry, no
     /// fan-out; success answers nothing directly.
     ViewerPreferences,
-    /// A T23 playlist preview (see [`crate::playlist_preview`]).
+    /// A T23 playlist preview (see [`crate::playlist::preview`]).
     PlaylistPreview,
     /// An L02 P2P signal (see `bakawatch_ws::signal`).
     Signal,
@@ -104,7 +104,7 @@ pub enum RouteOutcome {
     /// reply `playlist:preview:result` on the sender's socket.
     PlaylistPreview,
     /// Run an L02 P2P signal: validate and forward to the target user's
-    /// socket only. Signaling is never gated (see [`crate::gate`]);
+    /// socket only. Signaling is never gated (see [`crate::room::gate`]);
     /// the WS bucket above still applies.
     Signal,
     /// Run `participant:update`: patch the sender's presence fields,

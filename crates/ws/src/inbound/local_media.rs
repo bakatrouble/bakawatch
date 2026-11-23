@@ -6,9 +6,9 @@ use tokio::sync::mpsc;
 use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::gate::{self, UNAUTHORIZED_CODE};
 use bakawatch_realtime::hub::abr;
 use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
+use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
 
 // Run a C2S `local-media:chunk` (L01): route the provider's answer to the
 // parked `local-media:read` request. Late or unknown `requestId`s are

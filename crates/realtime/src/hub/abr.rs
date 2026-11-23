@@ -17,8 +17,8 @@ use bakawatch_store::media::seams::MediaMetaStore;
 use super::RoomHub;
 use crate::dispatch::router::error_event;
 use crate::dispatch::snapshot::build_snapshot_value;
-use crate::gate::UNAUTHORIZED_CODE;
-use crate::store::RoomStateUpdateError;
+use crate::room::gate::UNAUTHORIZED_CODE;
+use crate::room::store::RoomStateUpdateError;
 
 /// Publish the ABR renditions of `parent_id` for `room`. `owner` must own the
 /// parent file (stored meta or the provider table).

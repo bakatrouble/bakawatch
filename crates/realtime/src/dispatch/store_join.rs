@@ -11,14 +11,14 @@
 
 use serde_json::Value;
 
-use super::super::admission::create_room;
-use super::super::argon::verify_secret_async;
-use super::super::identity::store_identity;
 use super::join::{JoinPayload, JoinReject, parse_join_payload, rejected_event, resolve_caller};
 use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
-use crate::store::{RoomStateUpdateError, room_state_update};
+use crate::identity::argon::verify_secret_async;
+use crate::identity::store_identity;
+use crate::room::lifecycle::admission::create_room;
+use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::Store;
 use bakawatch_store::{RoomRegistration, RoomRegistry};
@@ -84,7 +84,7 @@ pub async fn handle_join_live(
             );
             created
         }
-        Err(crate::admission::AdmissionError::Rejected(reason)) => {
+        Err(crate::room::lifecycle::admission::AdmissionError::Rejected(reason)) => {
             tracing::debug!(outcome = "rejected", reason = %reason.reason(), "room admission");
             return vec![rejected_event(reason.into(), requested)];
         }

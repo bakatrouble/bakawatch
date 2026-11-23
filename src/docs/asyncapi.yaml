@@ -56,16 +56,6 @@ channels:
         $ref: "#/components/messages/RoomDeleted"
       RoomSnapshot:
         $ref: "#/components/messages/RoomSnapshot"
-      PlaybackPlay:
-        $ref: "#/components/messages/PlaybackPlay"
-      PlaybackPause:
-        $ref: "#/components/messages/PlaybackPause"
-      PlaybackSeek:
-        $ref: "#/components/messages/PlaybackSeek"
-      PlaybackRate:
-        $ref: "#/components/messages/PlaybackRate"
-      PlaybackLoopVideo:
-        $ref: "#/components/messages/PlaybackLoopVideo"
       PlaylistAdvance:
         $ref: "#/components/messages/PlaylistAdvance"
       PlaylistItemError:
@@ -76,10 +66,20 @@ channels:
         $ref: "#/components/messages/PlaylistItemTitle"
       ImportResult:
         $ref: "#/components/messages/ImportResult"
-      PlaylistSelect:
-        $ref: "#/components/messages/PlaylistSelect"
       PreviewResult:
         $ref: "#/components/messages/PreviewResult"
+      PlaylistSelect:
+        $ref: "#/components/messages/PlaylistSelect"
+      PlaybackPlay:
+        $ref: "#/components/messages/PlaybackPlay"
+      PlaybackPause:
+        $ref: "#/components/messages/PlaybackPause"
+      PlaybackSeek:
+        $ref: "#/components/messages/PlaybackSeek"
+      PlaybackRate:
+        $ref: "#/components/messages/PlaybackRate"
+      PlaybackLoopVideo:
+        $ref: "#/components/messages/PlaybackLoopVideo"
       LocalMediaReadyReply:
         $ref: "#/components/messages/LocalMediaReadyReply"
 operations:
@@ -305,56 +305,6 @@ operations:
     description: Sent on join and after every mutation; the client replaces its state.
     tags:
     - name: room
-  apply_play:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackPlay"
-    summary: Resume playback.
-    description: Reanchors from the projected playhead; bumps generation.
-    tags:
-    - name: playback
-  apply_pause:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackPause"
-    summary: Pause playback.
-    description: Reanchors from the projected playhead; bumps generation.
-    tags:
-    - name: playback
-  apply_seek:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackSeek"
-    summary: Seek to a timestamp.
-    description: Clamped to the item duration; serverNowMs never moves backwards.
-    tags:
-    - name: playback
-  apply_rate:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackRate"
-    summary: Set the playback rate.
-    description: Applies to the anchor; the projected playhead follows.
-    tags:
-    - name: playback
-  apply_loop_video:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
-    summary: Set the video loop mode.
-    description: One of off, once, always.
-    tags:
-    - name: playback
   advance:
     action: send
     channel:
@@ -405,16 +355,6 @@ operations:
     description: The items an earlier playlist:import expanded to, with per-entry issues.
     tags:
     - name: playlist
-  apply_sync_op:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistSelect"
-    summary: Jump the playlist to an item.
-    description: Reanchors playback at the item start.
-    tags:
-    - name: playlist
   preview_result_event:
     action: receive
     channel:
@@ -425,6 +365,66 @@ operations:
     description: The verdict for an earlier playlist:preview, with item previews.
     tags:
     - name: playlist
+  apply_sync_op:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/PlaylistSelect"
+    summary: Jump the playlist to an item.
+    description: Reanchors playback at the item start.
+    tags:
+    - name: playlist
+  apply_play:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/PlaybackPlay"
+    summary: Resume playback.
+    description: Reanchors from the projected playhead; bumps generation.
+    tags:
+    - name: playback
+  apply_pause:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/PlaybackPause"
+    summary: Pause playback.
+    description: Reanchors from the projected playhead; bumps generation.
+    tags:
+    - name: playback
+  apply_seek:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/PlaybackSeek"
+    summary: Seek to a timestamp.
+    description: Clamped to the item duration; serverNowMs never moves backwards.
+    tags:
+    - name: playback
+  apply_rate:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/PlaybackRate"
+    summary: Set the playback rate.
+    description: Applies to the anchor; the projected playhead follows.
+    tags:
+    - name: playback
+  apply_loop_video:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
+    summary: Set the video loop mode.
+    description: One of off, once, always.
+    tags:
+    - name: playback
   local_media_ready_reply:
     action: receive
     channel:

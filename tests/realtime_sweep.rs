@@ -10,10 +10,10 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakawatch_realtime::room::state::add_participant;
-use bakawatch_realtime::sweep::{
+use bakawatch_realtime::room::lifecycle::sweep::{
     DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
+use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;

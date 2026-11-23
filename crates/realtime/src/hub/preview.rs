@@ -9,8 +9,8 @@ use bakawatch_media::ytdlp::YtDlp;
 use super::RoomHub;
 use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
-use crate::playlist_live;
-use crate::playlist_preview::{self, PreviewRecord};
+use crate::playlist::preview::{self, PreviewRecord};
+use crate::resolve::live;
 
 /// Run one preview for `room` and return the events for the sender's socket.
 ///
@@ -22,8 +22,8 @@ pub async fn run_preview(
     caller_id: &str,
     url: &str,
 ) -> Vec<Value> {
-    let allow = playlist_live::allowlist(serve);
-    let url = match playlist_preview::validate_preview_url(url, &SystemDns, &allow) {
+    let allow = live::allowlist(serve);
+    let url = match preview::validate_preview_url(url, &SystemDns, &allow) {
         Ok(valid) => valid.to_string(),
         Err(err) => return vec![err.event()],
     };
@@ -39,22 +39,22 @@ pub async fn run_preview(
     let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
         return vec![error_event("internal", None)];
     };
-    let raw = match playlist_preview::fetch_flat_entries(&ytdlp, &url).await {
+    let raw = match preview::fetch_flat_entries(&ytdlp, &url).await {
         Ok(raw) => raw,
-        Err(err) => return vec![playlist_preview::fetch_error_event(&err)],
+        Err(err) => return vec![preview::fetch_error_event(&err)],
     };
     let cap = usize::try_from(serve.playlist_import_max_items).unwrap_or(usize::MAX);
-    let (entries, truncated) = playlist_preview::build_preview_entries(&raw, &existing, cap);
+    let (entries, truncated) = preview::build_preview_entries(&raw, &existing, cap);
     let record = PreviewRecord {
-        preview_id: playlist_preview::new_preview_id(),
+        preview_id: preview::new_preview_id(),
         room_id: room.to_owned(),
         caller_id: caller_id.to_owned(),
         entries,
         truncated,
     };
     let store = hub.store();
-    match playlist_preview::save_preview(&store.live, &record).await {
-        Ok(()) => vec![playlist_preview::preview_result_event(&record)],
+    match preview::save_preview(&store.live, &record).await {
+        Ok(()) => vec![preview::preview_result_event(&record)],
         Err(_) => vec![error_event("internal", None)],
     }
 }

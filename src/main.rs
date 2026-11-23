@@ -96,7 +96,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // yt-dlp resolve-lease reclaim (N05): re-queue abandoned resolves on
     // `media:ytdlp:pending-resolves` every `derivedResolveReclaimIntervalMs`.
     {
-        let interval = bakawatch_realtime::playlist_reclaim::reclaim_task_interval(&ws_config);
+        let interval = bakawatch_realtime::resolve::reclaim::reclaim_task_interval(&ws_config);
         let reclaim_store = store.clone();
         let serve_cfg = ws_config.clone();
         bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown(
@@ -108,7 +108,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
                 let serve = serve_cfg.clone();
                 async move {
                     Box::pin(
-                        bakawatch_realtime::playlist_reclaim::handle_abandoned_resolve_live(
+                        bakawatch_realtime::resolve::reclaim::handle_abandoned_resolve_live(
                             &store, &serve, room_id, item_id,
                         ),
                     )
@@ -121,7 +121,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         // Sweep: candidates from the SQL registry, live Valkey recheck per
         // room, and the socket registry for rooms that still have members.
         let live_registry = hub.registry().clone();
-        bakawatch_realtime::sweep::spawn_sweep_task_with_shutdown(
+        bakawatch_realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown(
             store.rooms.clone(),
             store.live.clone(),
             std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),

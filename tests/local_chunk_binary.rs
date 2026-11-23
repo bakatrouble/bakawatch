@@ -20,7 +20,7 @@ use bakawatch_media::local::relay::{
     ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
     parse_chunk_payload,
 };
-use bakawatch_realtime::fanout::Fanout;
+use bakawatch_realtime::hub::fanout::Fanout;
 use bakawatch_schema::ws::LocalMediaChunkMessage;
 use base64::Engine as _;
 

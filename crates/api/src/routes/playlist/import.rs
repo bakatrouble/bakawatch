@@ -15,7 +15,7 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
-use bakawatch_realtime::playlist_rest::{
+use bakawatch_realtime::playlist::rest::{
     PlaylistRestError, RestIdentity, RestMutation, import_preview,
 };
 use bakawatch_realtime::room::state::now_ms;
@@ -52,7 +52,7 @@ pub async fn import_handler(
     // non-empty, entry ids an array of strings): the envelope `type` is
     // filled in here because REST has no wire type.
     let Some((preview_id, entry_ids)) =
-        bakawatch_realtime::playlist_import::parse_import_payload_value(&serde_json::json!({
+        bakawatch_realtime::playlist::import::parse_import_payload_value(&serde_json::json!({
             "type": "playlist:import",
             "previewId": req.preview_id,
             "entryIds": req.entry_ids,

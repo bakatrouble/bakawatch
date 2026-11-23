@@ -20,7 +20,7 @@ use std::net::IpAddr;
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::YtDlpError;
-use bakawatch_realtime::playlist_preview::{
+use bakawatch_realtime::playlist::preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,

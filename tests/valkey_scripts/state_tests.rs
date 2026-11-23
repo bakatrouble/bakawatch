@@ -4,7 +4,7 @@ use super::*;
 /// claims wins, and release frees the slug for re-claim.
 #[tokio::test]
 async fn valkey_slug_claim_race() {
-    use bakawatch_realtime::slugs::{
+    use bakawatch_realtime::room::lifecycle::slugs::{
         SlugError, claim_custom_slug, claim_random_slug, release_slug,
     };
     use bakawatch_schema::room::create_room_state;
@@ -115,7 +115,7 @@ async fn valkey_room_state_cas() {
 async fn valkey_room_state_pubsub() {
     use std::time::Duration;
 
-    use bakawatch_realtime::store::decode_state_message;
+    use bakawatch_realtime::room::store::decode_state_message;
     use bakawatch_schema::room::create_room_state;
     use bakawatch_schema::room::{OwnerKind, RoomState};
     use bakawatch_store::room_state::CasOutcome;

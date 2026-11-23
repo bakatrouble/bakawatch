@@ -8,6 +8,7 @@
 pub mod abr;
 pub mod backend;
 pub mod changes;
+pub mod fanout;
 pub mod local_media;
 pub mod playlist;
 pub mod preview;
@@ -25,7 +26,7 @@ use bakawatch_store::Store;
 
 use crate::config::WsConfig;
 use crate::dispatch::router::Router as DispatchRouter;
-use crate::fanout::{FANOUT_CAPACITY, Fanout};
+use crate::hub::fanout::{FANOUT_CAPACITY, Fanout};
 
 use backend::RoomBackend;
 use room_cache::RoomCache;

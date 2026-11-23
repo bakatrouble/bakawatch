@@ -95,10 +95,17 @@ flowchart TD
   resolver (`session_accounts`: `AccountResolver`, `AccountSession`,
   `SessionAccounts`) that the socket asks on every `room:join`.
 - **Engine:** `bakawatch-realtime` (on media, ratelimit, store, telemetry,
-  schema). It owns rooms, playlists, deletion, settings, roles, the socket
-  hub (`RoomHub`), the in-process fan-out channel (`fanout`: `Fanout`,
-  `FANOUT_CAPACITY`), and the room rules (`room`: state changes, ownership
-  transfer, the action-log writers, security, display names).
+  schema). Its modules: `room` (the room rules: state changes, ownership
+  transfer, the action-log writers, security, display names; the state
+  mutations `playback`, `presence`, `settings`, `store`, `gate`,
+  `participant_role`; and `lifecycle` for admission, slugs, deletion, and the
+  sweep), `playlist` (commands, advance, import, preview, local files, and
+  the REST pipeline in `playlist::rest`), `resolve` (the background resolve
+  jobs: live, first play, mint, duration, thumbnail, stale refresh, reclaim),
+  `hub` (the socket hub `RoomHub` and the in-process fan-out channel
+  `hub::fanout`: `Fanout`, `FANOUT_CAPACITY`), `dispatch` (`room:join` and the
+  WS dispatch router), `identity` (anonymous identity and argon2 hashing), and
+  `listing` (the admin and account room listings).
 - **Transport:** `bakawatch-ws` (on auth, realtime, ratelimit, schema,
   telemetry). The WebSocket upgrade (`ws_handler`, the `/api/ws` router),
   the socket loop, and the per-socket state (`WsState`: the hub, the socket

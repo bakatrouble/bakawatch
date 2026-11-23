@@ -21,7 +21,7 @@
 
 use serde_json::{Value, json};
 
-use bakawatch_realtime::playback::{apply_command, control_event};
+use bakawatch_realtime::room::playback::{apply_command, control_event};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{LoopMode, OwnerKind, RoomState};
 use bakawatch_schema::shared::playback::command::decode_command;

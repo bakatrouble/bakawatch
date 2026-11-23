@@ -79,7 +79,7 @@ pub fn prune_successor(state: &RoomState) -> Option<String> {
 /// Resolves a participant identity to its [`OwnerKind`] from the accounts
 /// schema: an identity with a `user:{uid}` row is a user, otherwise
 /// anonymous. Kept as a trait so tests use a fake and production reads
-/// Valkey through the store (`bakawatch-ws` `realtime::store`).
+/// Valkey through the store (`room::store`).
 pub trait OwnerKindResolver {
     /// Lookup failure type.
     type Error;

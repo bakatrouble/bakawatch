@@ -1,12 +1,12 @@
 use super::*;
 use bakawatch_realtime::room::display_name::set_display_name;
 use bakawatch_realtime::room::security::{set_default_role, set_youtube_iframe};
-use bakawatch_realtime::room::state::add_participant;
-use bakawatch_realtime::room::state::now_ms;
-use bakawatch_realtime::room_settings::SettingsRefusal as SettingsError;
-use bakawatch_realtime::room_settings::validate::{
+use bakawatch_realtime::room::settings::SettingsRefusal as SettingsError;
+use bakawatch_realtime::room::settings::validate::{
     ValidatedPatch, apply_patch, authorize_and_validate,
 };
+use bakawatch_realtime::room::state::add_participant;
+use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::RoomSettingsPatch;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;

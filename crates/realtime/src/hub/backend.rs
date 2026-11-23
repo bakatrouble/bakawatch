@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::config::WsConfig;
 use crate::dispatch::store_join;
-use crate::store::{RoomStateUpdateError, room_state_update};
+use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::Store;

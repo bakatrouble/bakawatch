@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use super::RoomHub;
 use super::backend::RoomBackend;
-use crate::store::decode_state_message;
+use crate::room::store::decode_state_message;
 use bakawatch_schema::room::RoomState;
 use futures_util::StreamExt as _;
 use tokio::sync::{RwLock, watch};

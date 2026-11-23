@@ -11,7 +11,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakawatch_realtime::delete::{DeleteOutcome, delete_room};
+use bakawatch_realtime::room::lifecycle::delete::{DeleteOutcome, delete_room};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};

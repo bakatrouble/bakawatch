@@ -6,7 +6,7 @@
 //! or a site admin. Wrong confirm is `400 confirm_mismatch`, neither owner
 //! nor admin is `403 forbidden`, unknown room is `404 room_not_found`, and
 //! success is `204` with no body. Admin deletions of someone else's room
-//! write to `audit:admin` (see [`crate::realtime::delete`]).
+//! write to `audit:admin` (see [`bakawatch_realtime::room::lifecycle::delete`]).
 //!
 //! Room settings live next door at `PATCH /api/rooms/{id}/settings` (see
 //! [`settings`]).
@@ -22,8 +22,10 @@ use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
 use bakawatch_auth::caller;
-use bakawatch_realtime::delete::request::{DeleteAttempt, RequestError, request_delete};
 use bakawatch_realtime::hub::RoomHub;
+use bakawatch_realtime::room::lifecycle::delete::request::{
+    DeleteAttempt, RequestError, request_delete,
+};
 use bakawatch_schema::http::DeleteRequest;
 use bakawatch_store::Store;
 

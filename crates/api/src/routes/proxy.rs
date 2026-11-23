@@ -17,8 +17,8 @@ use bakawatch_config::ServeConfig;
 use bakawatch_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
-use bakawatch_realtime::fanout::Fanout;
-use bakawatch_realtime::playlist_stale_refresh::StaleRefresh;
+use bakawatch_realtime::hub::fanout::Fanout;
+use bakawatch_realtime::resolve::stale_refresh::StaleRefresh;
 use bakawatch_store::Store;
 
 /// Map a media proxy failure to its HTTP error: bare status for `HEAD`,

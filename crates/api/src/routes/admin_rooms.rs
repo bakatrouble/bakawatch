@@ -37,8 +37,12 @@ pub async fn list_rooms(
         return *response;
     }
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
-    let Some(page) =
-        bakawatch_realtime::admin_rooms::list_rooms(&state.store.admin, limit, query.offset).await
+    let Some(page) = bakawatch_realtime::listing::admin_rooms::list_rooms(
+        &state.store.admin,
+        limit,
+        query.offset,
+    )
+    .await
     else {
         return internal_error();
     };

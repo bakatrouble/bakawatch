@@ -31,7 +31,7 @@ use tower_sessions::Session;
 use super::RoomsState;
 use crate::routes::http_problem::problem_response;
 use bakawatch_auth::caller;
-use bakawatch_realtime::participant_role::{RoleAttempt, RoleRefusal, set_role};
+use bakawatch_realtime::room::participant_role::{RoleAttempt, RoleRefusal, set_role};
 use bakawatch_schema::http::ParticipantRoleRequest;
 use bakawatch_schema::shared::room::snapshot::snapshot_payload;
 

@@ -71,9 +71,13 @@ async fn slug_rules_random_custom_and_second_claim() {
         1,
     ))
     .expect("loser state serializes");
-    let err = bakawatch_realtime::slugs::claim_custom_slug(&e2e.store.live, &slug, &loser_json)
-        .await
-        .expect_err("second claim must lose");
+    let err = bakawatch_realtime::room::lifecycle::slugs::claim_custom_slug(
+        &e2e.store.live,
+        &slug,
+        &loser_json,
+    )
+    .await
+    .expect_err("second claim must lose");
     assert_eq!(err.reason(), "slug_taken");
 
     // 5. A second WS claim joins the existing room as guest (no reject).

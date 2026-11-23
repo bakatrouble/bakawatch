@@ -4,7 +4,7 @@
 //! check are pure — no store, no JSON errors. The atomic Valkey claims
 //! (`claim_custom_slug`, `claim_random_slug`, `release_slug`),
 //! `SlugError`, and the store-flavored `normalize_custom_slug` live in
-//! `bakawatch-ws` (`realtime::slugs`): normalizing returns the store-flavored
+//! `bakawatch-ws` (`realtime::room::lifecycle::slugs`): normalizing returns the store-flavored
 //! error and claiming touches Valkey.
 //!
 //! Custom slugs are trimmed, lowercased, and restricted to `[a-z0-9_-]`,

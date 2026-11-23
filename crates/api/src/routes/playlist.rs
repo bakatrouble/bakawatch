@@ -7,9 +7,9 @@
 //! [`authorize_playlist_mutation`](super::playlist_access::authorize_playlist_mutation)
 //! (session account or anonymous pair, owner-or-moderator via the shared
 //! gate), runs the same pure reducer the WS path ran
-//! ([`playlist_cmd`](crate::realtime::playlist_cmd),
-//! [`playlist_local`](crate::realtime::playlist_local),
-//! [`playlist_import`](crate::realtime::playlist_import)), persists, and fans
+//! ([`playlist_cmd`](bakawatch_realtime::playlist::cmd),
+//! [`playlist_local`](bakawatch_realtime::playlist::local),
+//! [`playlist_import`](bakawatch_realtime::playlist::import)), persists, and fans
 //! out the same `room:snapshot` through the shared fan-out.
 //!
 //! Player write-backs (`playlist:item:error`, `playlist:item:duration`,
@@ -27,7 +27,7 @@ use serde_json::Value;
 use crate::routes::http_problem::problem_response;
 use bakawatch_config::ServeConfig;
 use bakawatch_realtime::hub::RoomHub;
-use bakawatch_realtime::playlist_rest::PlaylistRestError;
+use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_schema::http::PlaylistStateResponse;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;

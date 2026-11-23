@@ -8,9 +8,9 @@ use bakawatch_schema::shared::FanoutEvent;
 use super::RoomHub;
 use crate::config::WsConfig;
 use crate::dispatch::build_snapshot_value;
-use crate::playlist_duration::{self, DurationJob};
-use crate::playlist_live::{self, SyncOutcome};
-use crate::playlist_thumbnail::{self, ThumbnailJob};
+use crate::resolve::duration::{self, DurationJob};
+use crate::resolve::live::{self, SyncOutcome};
+use crate::resolve::thumbnail::{self, ThumbnailJob};
 use bakawatch_schema::shared::PlaylistCommand;
 use bakawatch_schema::shared::RoomErrorMessage;
 
@@ -28,27 +28,20 @@ pub async fn run_playlist_command(
     now: i64,
     can_mutate: bool,
 ) -> Vec<Value> {
-    let (room_state, outcome) = match playlist_live::begin_playlist_live(
-        hub.backend(),
-        serve,
-        cmd,
-        room,
-        actor,
-        now,
-        can_mutate,
-    )
-    .await
-    {
-        Ok(ok) => ok,
-        Err(event) => return vec![event],
-    };
+    let (room_state, outcome) =
+        match live::begin_playlist_live(hub.backend(), serve, cmd, room, actor, now, can_mutate)
+            .await
+        {
+            Ok(ok) => ok,
+            Err(event) => return vec![event],
+        };
     hub.fanout().publish(FanoutEvent::room(
         room,
         build_snapshot_value(&room_state, serve.youtube_iframe_default),
     ));
     let (final_events, duration_job, thumbnail_job) = match outcome {
         SyncOutcome::Resolve { item_id, .. } => {
-            Box::pin(playlist_live::finish_playlist_resolve(
+            Box::pin(live::finish_playlist_resolve(
                 hub.store(),
                 serve,
                 room,
@@ -95,18 +88,16 @@ fn spawn_background_jobs(
         if let Some(duration_job) = duration_job {
             let item_id = duration_job.item_id.clone();
             let room_id = duration_job.room_id.clone();
-            if let Some(saved) =
-                playlist_duration::run_duration_job(&store, &serve, &duration_job).await
-            {
+            if let Some(saved) = duration::run_duration_job(&store, &serve, &duration_job).await {
                 fanout.publish(FanoutEvent::room(
                     &room,
                     build_snapshot_value(&saved, serve.youtube_iframe_default),
                 ));
-                thumbnail_job = playlist_thumbnail::thumbnail_job_for(&saved, &room_id, &item_id);
+                thumbnail_job = thumbnail::thumbnail_job_for(&saved, &room_id, &item_id);
             }
         }
         if let Some(job) = thumbnail_job
-            && let Some(saved) = playlist_thumbnail::run_thumbnail_job(&store, &serve, &job).await
+            && let Some(saved) = thumbnail::run_thumbnail_job(&store, &serve, &job).await
         {
             fanout.publish(FanoutEvent::room(
                 &room,

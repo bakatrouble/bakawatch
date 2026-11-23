@@ -1,6 +1,6 @@
 //! Room registry: which sockets are in which room (in-process, T09).
 //!
-//! Fan-out itself stays on the shared broadcast [`Fanout`](crate::fanout::Fanout);
+//! Fan-out itself stays on the shared broadcast [`Fanout`](crate::hub::fanout::Fanout);
 //! every socket filters incoming [`FanoutEvent`](bakawatch_schema::shared::FanoutEvent)s by its
 //! own joined rooms. The registry is the membership side of that: joins and
 //! disconnects update it, the per-room presence ticker reads it to know when

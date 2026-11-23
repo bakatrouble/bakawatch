@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use bakawatch_realtime::dispatch::join::SessionKind;
-use bakawatch_realtime::gate;
+use bakawatch_realtime::room::gate;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};

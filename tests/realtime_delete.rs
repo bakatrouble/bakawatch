@@ -10,7 +10,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakawatch_realtime::delete::{
+use bakawatch_realtime::room::lifecycle::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
 use bakawatch_schema::room::caller::{Caller, SiteRole};
@@ -42,7 +42,7 @@ async fn audit_entry_shape_matches_admin_list() {
     assert_eq!(entry["time"], 7);
 }
 
-use bakawatch_realtime::playlist_preview::{PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
 use bakawatch_store::media::model::LocalMediaMeta;
 use bakawatch_store::media::seams::{BlockCache, MediaMetaStore};
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
