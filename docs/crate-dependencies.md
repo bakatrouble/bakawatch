@@ -17,15 +17,15 @@ flowchart TD
     store["bakawatch-store"]
     telemetry["bakawatch-telemetry"]
     ws["bakawatch-ws"]
-    root --> store
-    root --> media
-    root --> ws
-    root --> realtime
     root --> api
     root --> auth
-    root --> telemetry
     root --> config
+    root --> media
     root --> ratelimit
+    root --> realtime
+    root --> store
+    root --> telemetry
+    root --> ws
     api --> auth
     api --> config
     api --> media
@@ -34,7 +34,6 @@ flowchart TD
     api --> schema
     api --> store
     api --> telemetry
-    api --> ws
     auth --> schema
     auth --> store
     auth --> telemetry
@@ -49,25 +48,40 @@ flowchart TD
     realtime --> telemetry
     store --> schema
     store --> telemetry
+    ws --> auth
     ws --> ratelimit
     ws --> realtime
     ws --> schema
     ws --> telemetry
+    root -. dev .-> api
+    root -. dev .-> auth
+    root -. dev .-> media
+    root -. dev .-> realtime
     root -. dev .-> schema
+    root -. dev .-> store
+    root -. dev .-> ws
+    api -. dev .-> auth
+    api -. dev .-> store
+    media -. dev .-> store
+    realtime -. dev .-> store
+    ws -. dev .-> realtime
     ws -. dev .-> store
 ```
 
 ## Layers
 
-- **Leaf:** `bakawatch-config`, `bakawatch-ratelimit`, `bakawatch-schema`,
-  `bakawatch-telemetry` (no bakawatch dependencies).
+- **Leaf:** `bakawatch-config`, `bakawatch-schema`, `bakawatch-telemetry`
+  (no bakawatch dependencies).
 - **Schema:** `bakawatch-schema` holds every shape the server and clients
   share, in four modules: `ws` (WebSocket protocol envelopes), `shared`
-  (payloads both the WebSocket and HTTP layers use, and the fan-out
-  channel), `room` (the room record and its value types: roles, playlist,
-  playback, participants, presence, the action log, the join-password
-  record, and the pure split into durable and ephemeral halves), and `http`
-  (request and response DTOs). Pure serde with no transport.
+  (payloads both the WebSocket and HTTP layers use, and the `FanoutEvent`
+  envelope the fan-out carries), `room` (the room record and its value
+  types: roles, playlist, playback, participants, presence, the action log,
+  the join-password record, and the pure split into durable and ephemeral
+  halves), and `http` (request and response DTOs). Pure serde with no
+  transport.
+- **Rate limits:** `bakawatch-ratelimit` (on schema) holds the limiter
+  policy and the WS rate limits (`room` module).
 - **Storage:** `bakawatch-store` (on schema, telemetry). It owns every Valkey
   and SQL operation: the outer `Store` holds one repo struct per repository
   (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`, `leases`,
@@ -77,17 +91,26 @@ flowchart TD
   room-state publish payload (`publish`).
 - **Services:** `bakawatch-media` (on store, telemetry, schema) and
   `bakawatch-auth` (on schema, store, telemetry) keep their policy and
-  program against the store seams.
+  program against the store seams. `auth` also owns the session-to-account
+  resolver (`session_accounts`: `AccountResolver`, `AccountSession`,
+  `SessionAccounts`) that the socket asks on every `room:join`.
 - **Engine:** `bakawatch-realtime` (on media, ratelimit, store, telemetry,
   schema). It owns rooms, playlists, deletion, settings, roles, the socket
-  hub, and the room rules (`room`: state changes, ownership transfer, the
-  action-log writers, security, display names).
-- **Transport:** `bakawatch-ws` (on realtime, schema, ratelimit, telemetry).
-  The WebSocket upgrade and the socket loop.
-- **HTTP:** `bakawatch-api` (on everything above). Route handlers decode the
-  request, call the owning crate, and map the result to a response.
-- **Binary:** the root package connects the store, builds the yt-dlp handle,
-  and wires the API, the config and the background tasks together.
+  hub (`RoomHub`), the in-process fan-out channel (`fanout`: `Fanout`,
+  `FANOUT_CAPACITY`), and the room rules (`room`: state changes, ownership
+  transfer, the action-log writers, security, display names).
+- **Transport:** `bakawatch-ws` (on auth, realtime, ratelimit, schema,
+  telemetry). The WebSocket upgrade (`ws_handler`, the `/api/ws` router),
+  the socket loop, and the per-socket state (`WsState`: the hub, the socket
+  config, the account resolver).
+- **HTTP:** `bakawatch-api` (on auth, config, media, ratelimit, realtime,
+  schema, store, telemetry). Route handlers decode the request, call the
+  owning crate, and map the result to a response. `app::surface` wraps the
+  `/api` routes in the origin guard and the problem normalizer.
+- **Binary:** the root package connects the store, builds the yt-dlp handle
+  and the engine hub, builds the `WsState` with the account resolver, mounts
+  the WS route beside the API, applies `api::app::surface`, and merges the
+  OTLP proxy and the SPA. It also starts the background tasks.
 
 ## Notes
 
@@ -99,15 +122,23 @@ flowchart TD
 - Account rows, OIDC seams, the extract-lock/resolve-lease seams, and the
   session-index TTL live in `bakawatch-store`; the OIDC find-or-create flow
   lives with them because it only orchestrates the claim seams. The proxy
-  token types and the `TokenStore` port live in `bakawatch-store`. `redact` lives in `bakawatch-telemetry`. The SSRF guard,
-  the thumbnail keys, the resolved-media model, the mint functions, and the
-  production DNS resolver live in `bakawatch-media`.
-- `bakawatch-ws` does not depend on the store. It receives the engine hub
-  (`RoomHub`, built over the store) and resolves accounts through the
-  `AccountResolver` the api installs.
+  token types and the `TokenStore` port live in `bakawatch-store`. `redact`
+  lives in `bakawatch-telemetry`. The SSRF guard, the thumbnail keys, the
+  resolved-media model, the mint functions, and the production DNS resolver
+  live in `bakawatch-media`.
+- `bakawatch-ws` does not depend on the store or on the api. It receives the
+  engine hub (`RoomHub`, built over the store) and asks `bakawatch-auth` for
+  accounts through `AccountResolver`; the binary installs `SessionAccounts`.
+- `bakawatch-api` does not depend on `bakawatch-ws`. The binary mounts the WS
+  route next to the `/api` nest. `api::app::surface` applies the origin guard
+  and the problem normalizer to both, so the origin check covers the socket
+  upgrade.
 - `bakawatch-realtime` reads the room record through the store, which merges
   the SQL row (durable half: ownership, settings, playlist, roles) with the
   live `room:{id}:state` key (playback, presence, action log).
+- `bakawatch-media` does not depend on realtime. Its local-file serve takes a
+  `broadcast::Sender<FanoutEvent>` (from `Fanout::sender()`), so the fan-out
+  channel can live in realtime without a cycle.
 - Written from the `bakawatch-*` entries in each `Cargo.toml` (`cargo metadata
   --no-deps`); update the diagram when a `[dependencies]` or
   `[dev-dependencies]` table changes.
