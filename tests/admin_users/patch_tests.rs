@@ -20,7 +20,9 @@ async fn self_demote_and_self_disable_are_400() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{value}");
         assert_eq!(value["error"], serde_json::json!("self_action_forbidden"));
     }
-    let row = AccountStore::load_account(&backend.accounts, &admin_uid)
+    let row = backend
+        .accounts
+        .find_by_uid(&admin_uid)
         .await
         .unwrap()
         .unwrap();
@@ -55,9 +57,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         assert!(sessions.load(&id).await.unwrap().is_none());
     }
     assert_eq!(
-        PasswordStore::live_session_ids(&backend.accounts, &uid)
-            .await
-            .unwrap(),
+        backend.accounts.live_session_ids(&uid).await.unwrap(),
         [] as [std::string::String; 0]
     );
     drop((cookie, cookie2));
@@ -102,9 +102,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
 async fn enable_clears_disabled_with_audit() {
     let backend = fresh().await;
     let uid = register_user(&backend, "Erin", "hash").await;
-    AdminBackend::set_disabled(&backend.admin, &uid, true)
-        .await
-        .unwrap();
+    backend.admin.set_disabled(&uid, true).await.unwrap();
     let (admin_cookie, admin_uid) = admin(&backend, "Root").await;
     let (status, body) = request(
         test_app(backend.clone()),
@@ -148,33 +146,30 @@ async fn no_op_patch_writes_no_audit() {
 /// Live-store full cycle (list + patch + audit).
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
-    use bakawatch_store::admin::AdminBackend as _;
-
     let store = bakawatch_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
         .as_nanos();
     let name = format!("a07-admin-{stamp}");
-    let uid =
-        match bakawatch_store::accounts::register_account(&store.accounts, &name, "argon2id-hash")
-            .await
-            .expect("register")
-        {
-            RegisterOutcome::Created { uid } => uid,
-            RegisterOutcome::NameTaken => panic!("fresh name taken"),
-        };
+    let uid = match store
+        .accounts
+        .create_account(&name, "argon2id-hash")
+        .await
+        .expect("register")
+    {
+        RegisterOutcome::Created { uid } => uid,
+        RegisterOutcome::NameTaken => panic!("fresh name taken"),
+    };
     let rows = store.admin.list_accounts().await.expect("list");
     assert!(rows.iter().any(|row| row.uid == uid));
-    AdminBackend::set_disabled(&store.admin, &uid, true)
-        .await
-        .expect("disable");
-    let row = AccountStore::load_account(&store.accounts, &uid)
+    store.admin.set_disabled(&uid, true).await.expect("disable");
+    let row = store
+        .accounts
+        .find_by_uid(&uid)
         .await
         .expect("load")
         .unwrap();
     assert!(row.disabled);
-    AdminBackend::set_disabled(&store.admin, &uid, false)
-        .await
-        .expect("enable");
+    store.admin.set_disabled(&uid, false).await.expect("enable");
 }

@@ -1,5 +1,5 @@
-//! Account rows on SQL: [`AccountStore`], [`OidcStore`], [`AccountRepo`],
-//! and [`PasswordStore`] for [`SqlStore`].
+//! Account rows on SQL: the claim, the reads and writes, and the OIDC claim
+//! for [`SqlStore`].
 //!
 //! The name claim maps to one `INSERT` with the unique `username_lower`
 //! index doing the first-claim-wins work; the loser's kind (taken name
@@ -12,12 +12,11 @@ use sea_orm::{IntoActiveModel, TransactionTrait};
 
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::repos::accounts::AccountRepo;
 use crate::repos::accounts::{
-    AccountStore, ClaimOutcome, NewAccount, PasswordStore, RegisterOutcome, SITE_ROLE_USER,
-    StoredAccount, find_account_by_name, register_account,
+    ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount, find_account_by_name,
+    register_account,
 };
-use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
+use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 
 fn row_to_account(row: account::Model) -> StoredAccount {
     StoredAccount {
@@ -55,10 +54,11 @@ async fn uid_taken(db: &DatabaseConnection, uid: &str) -> Result<bool, SqlStoreE
         .is_some())
 }
 
-impl AccountStore for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
+impl SqlStore {
+    pub(crate) async fn claim_account(
+        &self,
+        new: NewAccount<'_>,
+    ) -> Result<ClaimOutcome, SqlStoreError> {
         let lower = lower_from_name_key(new.name_key);
         if name_taken(&self.db, &lower).await? {
             return Ok(ClaimOutcome::NameTaken);
@@ -86,7 +86,7 @@ impl AccountStore for SqlStore {
         }
     }
 
-    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
+    pub(crate) async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, SqlStoreError> {
         let lower = lower_from_name_key(name_key);
         Ok(account::Entity::find()
             .filter(account::Column::UsernameLower.eq(lower))
@@ -95,7 +95,10 @@ impl AccountStore for SqlStore {
             .map(|row| row.uid))
     }
 
-    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
+    pub(crate) async fn load_account(
+        &self,
+        uid: &str,
+    ) -> Result<Option<StoredAccount>, SqlStoreError> {
         Ok(account::Entity::find_by_id(uid.to_owned())
             .one(&self.db)
             .await?
@@ -103,12 +106,12 @@ impl AccountStore for SqlStore {
     }
 }
 
-impl OidcStore for SqlStore {
-    async fn lookup_identity(
+impl SqlStore {
+    pub(crate) async fn lookup_identity(
         &self,
         provider: &str,
         sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
+    ) -> Result<Option<String>, SqlStoreError> {
         Ok(
             identity::Entity::find_by_id((provider.to_owned(), sub.to_owned()))
                 .one(&self.db)
@@ -117,10 +120,10 @@ impl OidcStore for SqlStore {
         )
     }
 
-    async fn claim_oidc_account(
+    pub(crate) async fn claim_oidc_account(
         &self,
         new: NewOidcAccount<'_>,
-    ) -> Result<ClaimOidcOutcome, Self::Error> {
+    ) -> Result<ClaimOidcOutcome, SqlStoreError> {
         let lower = lower_from_name_key(new.name_key);
         if name_taken(&self.db, &lower).await? {
             return Ok(ClaimOidcOutcome::NameTaken);
@@ -185,7 +188,7 @@ impl OidcStore for SqlStore {
         }
     }
 
-    async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
+    pub(crate) async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {
         let mut providers: Vec<String> = identity::Entity::find()
             .filter(identity::Column::Uid.eq(uid))
             .all(&self.db)
@@ -199,26 +202,34 @@ impl OidcStore for SqlStore {
     }
 }
 
-impl AccountRepo for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn create_account(
+impl SqlStore {
+    pub(crate) async fn create_account(
         &self,
         username: &str,
         password_hash: &str,
-    ) -> Result<RegisterOutcome, Self::Error> {
+    ) -> Result<RegisterOutcome, SqlStoreError> {
         register_account(self, username, password_hash).await
     }
 
-    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
+    pub(crate) async fn find_by_username(
+        &self,
+        username: &str,
+    ) -> Result<Option<StoredAccount>, SqlStoreError> {
         find_account_by_name(self, username).await
     }
 
-    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountStore::load_account(self, uid).await
+    pub(crate) async fn find_by_uid(
+        &self,
+        uid: &str,
+    ) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.load_account(uid).await
     }
 
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
+    pub(crate) async fn set_disabled(
+        &self,
+        uid: &str,
+        disabled: bool,
+    ) -> Result<(), SqlStoreError> {
         let Some(row) = account::Entity::find_by_id(uid.to_owned())
             .one(&self.db)
             .await?
@@ -231,13 +242,15 @@ impl AccountRepo for SqlStore {
         Ok(())
     }
 
-    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
-        Ok(AccountStore::load_account(self, uid)
-            .await?
-            .map(|row| row.password_hash))
+    pub(crate) async fn password_hash(&self, uid: &str) -> Result<Option<String>, SqlStoreError> {
+        Ok(self.load_account(uid).await?.map(|row| row.password_hash))
     }
 
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
+    pub(crate) async fn set_password_hash(
+        &self,
+        uid: &str,
+        hash: &str,
+    ) -> Result<(), SqlStoreError> {
         let Some(row) = account::Entity::find_by_id(uid.to_owned())
             .one(&self.db)
             .await?
@@ -250,11 +263,11 @@ impl AccountRepo for SqlStore {
         Ok(())
     }
 
-    async fn set_display_name(
+    pub(crate) async fn set_display_name(
         &self,
         uid: &str,
         display_name: Option<&str>,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<(), SqlStoreError> {
         let Some(row) = account::Entity::find_by_id(uid.to_owned())
             .one(&self.db)
             .await?
@@ -267,7 +280,7 @@ impl AccountRepo for SqlStore {
         Ok(())
     }
 
-    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
+    pub(crate) async fn delete_account(&self, uid: &str) -> Result<bool, SqlStoreError> {
         let Some(row) = account::Entity::find_by_id(uid.to_owned())
             .one(&self.db)
             .await?
@@ -292,23 +305,5 @@ impl AccountRepo for SqlStore {
                 | sea_orm::TransactionError::Connection(err) => SqlStoreError::Db(err),
             })?;
         Ok(true)
-    }
-}
-
-impl PasswordStore for SqlStore {
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        AccountRepo::set_password_hash(self, uid, hash).await
-    }
-
-    async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(self.valkey()?.session_index_add(uid, sid).await?)
-    }
-
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(self.valkey()?.session_index_ids(uid).await?)
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(self.valkey()?.session_index_remove(uid, sid).await?)
     }
 }

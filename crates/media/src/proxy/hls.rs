@@ -37,7 +37,7 @@ use super::mint::MintError;
 use super::mint::mint_or_reuse;
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::tokens::TokenStore;
+use bakawatch_store::store::TokensRepo;
 use bakawatch_store::tokens::{MintMeta, ProxyPayload, url_sha256_hex};
 
 /// Content type of every rewritten playlist.
@@ -48,19 +48,19 @@ pub const REWRITTEN_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset
 const BLOCKED_COMMENT: &str = "#EXT-X-PROXY-BLOCKED: child URI dropped (SSRF)";
 
 /// Production [`HlsRewrite`]: SSRF-gated child mint + bounded rewrite cache.
-/// Generic over the token store and DNS so tests inject fakes (no network).
+/// Generic over DNS so tests inject a fake resolver (no network).
 #[derive(Clone, Debug)]
-pub struct ProxyHls<S, D> {
-    store: S,
+pub struct ProxyHls<D> {
+    store: TokensRepo,
     dns: D,
     allow: AllowList,
     cache: Arc<Mutex<HlsCache>>,
     ttl: Duration,
 }
 
-impl<S, D> ProxyHls<S, D> {
+impl<D> ProxyHls<D> {
     /// Rewrite with the default 15 s cache TTL.
-    pub fn new(store: S, dns: D, allow: AllowList) -> Self {
+    pub fn new(store: TokensRepo, dns: D, allow: AllowList) -> Self {
         Self {
             store,
             dns,
@@ -78,9 +78,8 @@ impl<S, D> ProxyHls<S, D> {
     }
 }
 
-impl<S, D> HlsRewrite for ProxyHls<S, D>
+impl<D> HlsRewrite for ProxyHls<D>
 where
-    S: TokenStore,
     D: DnsLookup + Clone + Send + Sync,
 {
     #[allow(clippy::cast_possible_truncation)] // epoch millis fit u64 for millennia; `as` cannot wrap.

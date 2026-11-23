@@ -33,8 +33,8 @@ use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::leases::ReclaimDecision;
-use bakawatch_store::seams::ReclaimRoomStore;
-use bakawatch_store::tokens::{MintMeta, TokenStore, proxy_url};
+use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::tokens::{MintMeta, proxy_url};
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the
 /// mint call sites so no function grows past the argument-count lint.
@@ -52,14 +52,13 @@ pub struct MintTarget<'a> {
 /// Mint the playable URL for one resolved item. Direct plans keep the raw
 /// URL; relay plans mint through T20 with room + item context. `Err` carries
 /// the mint failure message, for `ingestError`.
-pub async fn mint_playable_url<S, D>(
-    store: &S,
+pub async fn mint_playable_url<D>(
+    store: &TokensRepo,
     dns: &D,
     media: &ResolvedMedia,
     target: &MintTarget<'_>,
 ) -> Result<String, String>
 where
-    S: TokenStore,
     D: DnsLookup,
 {
     if !matches!(media.playback_mode, PlaybackMode::Relay) {
@@ -125,14 +124,13 @@ where
 /// `needs_mint` cleared. A track whose mint fails is dropped (warning
 /// logged) — captions are best-effort, and a raw cross-origin URL must
 /// never take its place. Non-YouTube tracks keep their raw `src` untouched.
-pub async fn mint_caption_tracks<S, D>(
-    store: &S,
+pub async fn mint_caption_tracks<D>(
+    store: &TokensRepo,
     dns: &D,
     tracks: Vec<TextTrack>,
     target: &MintTarget<'_>,
 ) -> Vec<TextTrack>
 where
-    S: TokenStore,
     D: DnsLookup,
 {
     let mut out = Vec::with_capacity(tracks.len());
@@ -165,16 +163,15 @@ where
 /// Apply a resolver outcome to `item_id`, minting relay plans first (see
 /// module docs). Pure state mutation + revision bump; persisting stays with
 /// the caller.
-pub async fn finalize_resolve<S, D>(
+pub async fn finalize_resolve<D>(
     state: &mut RoomState,
-    store: &S,
+    store: &TokensRepo,
     dns: &D,
     outcome: Result<ResolvedMedia, ResolveFailure>,
     ctx: &PlaylistCtx<'_>,
     target: &MintTarget<'_>,
 ) -> Result<(), PlaylistCmdError>
 where
-    S: TokenStore,
     D: DnsLookup,
 {
     match outcome {
@@ -201,17 +198,15 @@ where
 /// context) before [`handle_abandoned_resolve`] applies it. A mint failure
 /// maps to [`ResolveFailure::MetadataFailed`], which the reclaim pass marks
 /// `error` fail-closed — the raw URL never lands on the item.
-pub async fn handle_abandoned_resolve_with_mint<R, S, D, F, Fut>(
-    rooms: &R,
-    tokens: &S,
+pub async fn handle_abandoned_resolve_with_mint<D, F, Fut>(
+    rooms: &LiveRoomsRepo,
+    tokens: &TokensRepo,
     dns: &D,
     serve: &WsConfig,
     target: MintTarget<'_>,
     resolve: F,
 ) -> ReclaimDecision
 where
-    R: ReclaimRoomStore + Sync,
-    S: TokenStore,
     D: DnsLookup + Sync,
     F: FnOnce(String, Option<String>) -> Fut + Send,
     Fut: Future<Output = Result<ResolvedMedia, ResolveFailure>> + Send,

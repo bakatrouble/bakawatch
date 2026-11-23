@@ -6,12 +6,11 @@ use std::future::Future;
 
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::{AuditLog, RoomRegistry};
+use bakawatch_store::store::{AuditRepo, LiveRoomsRepo, RoomsRepo};
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
 use crate::dispatch::s2c::room_deleted_event;
 use crate::hub::RoomHub;
-use bakawatch_store::seams::DeleteStore;
 
 /// Why a deletion request was refused or failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -44,20 +43,17 @@ pub struct DeleteAttempt<'a, F> {
 ///
 /// # Errors
 /// [`RequestError`] for the refusal or failure the api maps to a status.
-pub async fn request_delete<L, R, A, F>(
-    live: &L,
-    rooms: &R,
-    audit: &A,
+pub async fn request_delete<F>(
+    live: &LiveRoomsRepo,
+    rooms: &RoomsRepo,
+    audit: &AuditRepo,
     hub: Option<&RoomHub>,
     attempt: DeleteAttempt<'_, F>,
 ) -> Result<(), RequestError>
 where
-    L: DeleteStore,
-    R: RoomRegistry,
-    A: AuditLog,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let saved = match live.load_state(attempt.room_id).await {
+    let saved = match live.get_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(RequestError::NotFound),
         Err(_) => return Err(RequestError::Internal),

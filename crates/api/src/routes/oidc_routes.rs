@@ -267,7 +267,7 @@ pub async fn callback(
 
 /// Routes for the OIDC endpoints: login, callback, and (for logged-in
 /// users) link/unlink. The caller wraps the merged app in the
-/// [`session_layer`](crate::session::layer::session_layer) middleware; the
+/// [`session_layer`](crate::session::session_layer) middleware; the
 /// routes answer 404 themselves when OIDC is disabled.
 pub fn router(state: OidcState) -> Router {
     Router::new()

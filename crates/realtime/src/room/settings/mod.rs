@@ -7,8 +7,8 @@ use std::future::Future;
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
-use bakawatch_store::store::{LiveRooms, Rooms};
-use bakawatch_store::{RenameOutcome, RoomRegistry};
+use bakawatch_store::RenameOutcome;
+use bakawatch_store::store::{LiveRoomsRepo, RoomsRepo};
 
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
@@ -72,8 +72,8 @@ pub struct SettingsAttempt<'a, F> {
 /// # Errors
 /// [`SettingsRefusal`] for the refusal or failure the api maps to a status.
 pub async fn patch_settings<F>(
-    live: &LiveRooms,
-    rooms: &Rooms,
+    live: &LiveRoomsRepo,
+    rooms: &RoomsRepo,
     hub: Option<&RoomHub>,
     attempt: SettingsAttempt<'_, F>,
 ) -> Result<RoomState, SettingsRefusal>
@@ -146,8 +146,8 @@ where
 /// row and the live key families together, rolling the record back when the
 /// move refuses.
 async fn rename(
-    live: &LiveRooms,
-    rooms: &Rooms,
+    live: &LiveRoomsRepo,
+    rooms: &RoomsRepo,
     hub: Option<&RoomHub>,
     saved: &RoomState,
     next: RoomState,
@@ -181,7 +181,7 @@ async fn rename(
     }
 }
 
-async fn restore_original(live: &LiveRooms, saved: &RoomState) {
+async fn restore_original(live: &LiveRoomsRepo, saved: &RoomState) {
     if let Err(error) = live.put_state(saved).await {
         tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
     }

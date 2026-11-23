@@ -18,7 +18,7 @@ use bakawatch_schema::shared::PlaybackMode;
 use crate::hub::fanout::Fanout;
 
 use bakawatch_store::Store;
-use bakawatch_store::store::{LiveRooms, Tokens};
+use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
 
 #[derive(Clone, Debug, Default)]
 struct FakeDns;
@@ -73,12 +73,12 @@ impl StaleResolve for FakeResolve {
     }
 }
 
-type TestHook = StaleRefresh<LiveRooms, Tokens, FakeDns, FakeResolve, FakeClock>;
+type TestHook = StaleRefresh<FakeDns, FakeResolve, FakeClock>;
 
 struct Fixture {
     hook: TestHook,
-    rooms: LiveRooms,
-    tokens: Tokens,
+    rooms: LiveRoomsRepo,
+    tokens: TokensRepo,
     fanout: Fanout,
     clock: Arc<AtomicU64>,
     calls: Arc<AtomicU64>,
@@ -96,7 +96,7 @@ fn stale_payload(room: Option<&str>, item: Option<&str>) -> ProxyPayload {
     }
 }
 
-async fn seeded_rooms(live: &LiveRooms) {
+async fn seeded_rooms(live: &LiveRoomsRepo) {
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
         id: "i1".to_owned(),
@@ -143,7 +143,7 @@ async fn fixture(store: Store) -> Fixture {
     }
 }
 
-async fn saved_playable(rooms: &LiveRooms) -> String {
+async fn saved_playable(rooms: &LiveRoomsRepo) -> String {
     rooms
         .get_state("r1")
         .await

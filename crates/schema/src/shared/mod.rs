@@ -8,12 +8,12 @@ pub mod playlist;
 pub mod room;
 
 pub use fanout::FanoutEvent;
-pub use media::abr::AbrVariant;
+pub use media::AbrVariant;
+pub use playback::PlaybackMode;
 pub use playback::command::{
     PlaybackCommand, PlaybackError, PlaybackLoopVideoMessage, PlaybackOp, PlaybackPauseMessage,
     PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
 };
-pub use playback::mode::PlaybackMode;
 pub use playlist::command::{
     AdvanceReason, PlaylistAdvanceMessage, PlaylistCommand, PlaylistItemDurationMessage,
     PlaylistItemErrorMessage, PlaylistItemTitleMessage, PlaylistSelectMessage,

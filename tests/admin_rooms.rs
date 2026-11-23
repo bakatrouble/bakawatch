@@ -22,8 +22,7 @@ use bakawatch_schema::http::ListQuery;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, register_account};
-use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 /// Persist a room the way the claim path does: state JSON and the room index.
@@ -37,19 +36,18 @@ async fn put_room(store: &Store, state: &RoomState) {
         .await
         .expect("claim writes");
     assert!(claimed, "fresh slug claims");
-    let _ = bakawatch_store::RoomRegistry::register_room(
-        &store.rooms,
-        bakawatch_store::RoomRegistration {
+    let _ = store
+        .rooms
+        .register_room(bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
             permanent: state.permanent,
             display_name: state.display_name.as_deref(),
             now_ms: state.owner_updated_at,
-        },
-    )
-    .await
-    .expect("register room");
+        })
+        .await
+        .expect("register room");
 }
 
 /// A room index entry whose durable row is gone (a deleted-but-indexed
@@ -65,7 +63,9 @@ async fn index_ghost(store: &Store, room_id: &str) {
         .await
         .expect("ghost claim writes");
     assert!(claimed, "fresh ghost slug claims");
-    bakawatch_store::RoomRegistry::remove_room(&store.rooms, room_id)
+    store
+        .rooms
+        .remove_room(room_id)
         .await
         .expect("ghost row deletes");
 }
@@ -73,23 +73,20 @@ async fn index_ghost(store: &Store, room_id: &str) {
 /// A fresh live store and an admin session.
 async fn admin_backend() -> (Store, tower_sessions::Session) {
     let store = live_store().await;
-    let uid = match register_account(&store.accounts, "Root", "hash")
-        .await
-        .unwrap()
-    {
+    let uid = match store.accounts.create_account("Root", "hash").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    AdminBackend::set_site_role(&store.admin, &uid, "admin")
-        .await
-        .unwrap();
+    store.admin.set_site_role(&uid, "admin").await.unwrap();
     let session = test_session(ValkeySessionStore::new(store.sessions.clone()));
     login_session(&session, &uid).await.unwrap();
     (store, session)
 }
 
 async fn user_session(store: &Store) -> tower_sessions::Session {
-    let uid = match register_account(&store.accounts, "Guest", "hash")
+    let uid = match store
+        .accounts
+        .create_account("Guest", "hash")
         .await
         .unwrap()
     {
@@ -107,8 +104,7 @@ async fn call(
     limit: u64,
     offset: u64,
 ) -> (StatusCode, Value) {
-    let sessions = ValkeySessionStore::new(store.sessions.clone());
-    let state = AdminState::new(store, sessions);
+    let state = AdminState::new(store);
     let response = list_rooms(State(state), session, Query(ListQuery { limit, offset })).await;
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)

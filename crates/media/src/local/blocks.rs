@@ -36,7 +36,6 @@ pub fn blocks_for_range(start: u64, end: u64) -> Vec<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakawatch_store::media::seams::BlockCache;
 
     #[test]
     fn block_starts_align_to_256kib() {

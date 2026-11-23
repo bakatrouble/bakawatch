@@ -2,11 +2,11 @@
 //! changes, session revocation, and the audit trail. The api maps the
 //! outcomes to HTTP.
 
-use tower_sessions::{Session, SessionStore, session::Id};
+use tower_sessions::Session;
 
-use bakawatch_store::AuditLog;
-use bakawatch_store::accounts::{AccountRepo, StoredAccount};
-use bakawatch_store::admin::{AdminBackend, AdminSessions};
+use bakawatch_store::accounts::StoredAccount;
+use bakawatch_store::sql::SqlStoreError;
+use bakawatch_store::store::AdminRepo;
 
 use crate::caller::login_methods;
 use crate::sessions::session_user;
@@ -65,11 +65,25 @@ pub enum UpdateError {
 ///
 /// # Errors
 /// [`AccessError`] for a missing session, a non-admin, or a backend failure.
-pub async fn admin_actor<A: AdminBackend + AccountRepo>(
-    backend: &A,
+/// The session's account row, read through the admin repo. Same rule as
+/// [`crate::caller::session_account`]: `None` for anonymous or disabled.
+async fn admin_session_account(
+    backend: &AdminRepo,
     session: &Session,
-) -> Result<String, AccessError> {
-    let account = crate::caller::session_account(backend, session)
+) -> Result<Option<StoredAccount>, SqlStoreError> {
+    let Some(uid) = session_user(session).await else {
+        return Ok(None);
+    };
+    let account = backend.find_by_uid(&uid).await?;
+    Ok(account.filter(|row| !row.disabled))
+}
+
+/// The acting admin's account id, when the session is an admin.
+///
+/// # Errors
+/// [`AccessError`] for a missing session, a non-admin, or a backend failure.
+pub async fn admin_actor(backend: &AdminRepo, session: &Session) -> Result<String, AccessError> {
+    let account = admin_session_account(backend, session)
         .await
         .map_err(|_| AccessError::Internal)?;
     match account {
@@ -83,14 +97,11 @@ pub async fn admin_actor<A: AdminBackend + AccountRepo>(
 ///
 /// # Errors
 /// [`UpdateError::Internal`] on a backend failure.
-pub async fn list_users<A>(
-    backend: &A,
+pub async fn list_users(
+    backend: &AdminRepo,
     limit: u64,
     offset: u64,
-) -> Result<Vec<UserView>, UpdateError>
-where
-    A: AdminBackend + AccountRepo,
-{
+) -> Result<Vec<UserView>, UpdateError> {
     let rows = backend
         .list_accounts()
         .await
@@ -110,24 +121,19 @@ where
 ///
 /// # Errors
 /// [`UpdateError`] for the refusal or failure the api maps to a status.
-pub async fn update_user<A, T>(
-    backend: &A,
-    sessions: &T,
+pub async fn update_user(
+    backend: &AdminRepo,
     actor: &str,
     uid: &str,
     change: &UserChange,
-) -> Result<UserView, UpdateError>
-where
-    A: AdminBackend + AccountRepo + AuditLog + AdminSessions,
-    T: SessionStore,
-{
+) -> Result<UserView, UpdateError> {
     if let Some(role) = change.site_role.as_deref()
         && role != "user"
         && role != "admin"
     {
         return Err(UpdateError::InvalidSiteRole);
     }
-    let target = match backend.load_account(uid).await {
+    let target = match backend.find_by_uid(uid).await {
         Err(_) => return Err(UpdateError::Internal),
         Ok(Some(row)) => row,
         Ok(None) => return Err(UpdateError::NotFound),
@@ -150,7 +156,8 @@ where
     if let Some(disabled) = change.disabled
         && disabled != target.disabled
     {
-        AdminBackend::set_disabled(backend, &target.uid, disabled)
+        backend
+            .set_disabled(&target.uid, disabled)
             .await
             .map_err(|_| UpdateError::Internal)?;
         let action = if disabled {
@@ -160,11 +167,11 @@ where
         };
         append(backend, actor, action, &target.uid).await?;
         if disabled {
-            revoke_all_sessions(backend, sessions, &target.uid).await?;
+            revoke_all_sessions(backend, &target.uid).await?;
         }
         tracing::info!(action = action, actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
     }
-    let updated = match backend.load_account(&target.uid).await {
+    let updated = match backend.find_by_uid(&target.uid).await {
         Err(_) => return Err(UpdateError::Internal),
         Ok(Some(row)) => row,
         Ok(None) => target,
@@ -172,10 +179,7 @@ where
     user_view(backend, &updated).await
 }
 
-async fn user_view<A: AdminBackend>(
-    backend: &A,
-    account: &StoredAccount,
-) -> Result<UserView, UpdateError> {
+async fn user_view(backend: &AdminRepo, account: &StoredAccount) -> Result<UserView, UpdateError> {
     let identities = backend
         .load_identities(&account.uid)
         .await
@@ -190,8 +194,8 @@ async fn user_view<A: AdminBackend>(
     })
 }
 
-async fn append<A: AuditLog>(
-    backend: &A,
+async fn append(
+    backend: &AdminRepo,
     actor: &str,
     action: &str,
     target: &str,
@@ -214,41 +218,16 @@ pub fn audit_entry(actor: &str, action: &str, target: &str) -> String {
     .to_string()
 }
 
-/// Revoke every live session of `uid`: the store's fast path when it has one,
-/// else each session id through the session store.
+/// Revoke every live session of `uid` in one store step (the session
+/// records and the per-user index), returning the revoked count.
 ///
 /// # Errors
-/// [`UpdateError::Internal`] when a store or session step fails.
-pub async fn revoke_all_sessions<A: AdminSessions, T: SessionStore>(
-    backend: &A,
-    sessions: &T,
-    uid: &str,
-) -> Result<(), UpdateError> {
-    if let Some(revoked) = backend
+/// [`UpdateError::Internal`] when the store step fails.
+pub async fn revoke_all_sessions(backend: &AdminRepo, uid: &str) -> Result<(), UpdateError> {
+    let revoked = backend
         .revoke_sessions_fast(uid)
         .await
-        .map_err(|_| UpdateError::Internal)?
-    {
-        tracing::info!(outcome = "revoked", user = %bakawatch_telemetry::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
-        return Ok(());
-    }
-    let live = backend
-        .live_session_ids(uid)
-        .await
         .map_err(|_| UpdateError::Internal)?;
-    let mut revoked: u64 = 0;
-    for sid in live {
-        if let Ok(id) = sid.parse::<Id>()
-            && sessions.delete(&id).await.is_err()
-        {
-            return Err(UpdateError::Internal);
-        }
-        backend
-            .forget_session(uid, &sid)
-            .await
-            .map_err(|_| UpdateError::Internal)?;
-        revoked = revoked.saturating_add(1);
-    }
     tracing::info!(outcome = "revoked", user = %bakawatch_telemetry::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
     Ok(())
 }

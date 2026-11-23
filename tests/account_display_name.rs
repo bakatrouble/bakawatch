@@ -21,12 +21,12 @@ use tower_sessions::{SessionManagerLayer, cookie::SameSite};
 use bakawatch_api::routes::account_routes::{PasswordState, router};
 use bakawatch_api::routes::auth::AuthConfig;
 use bakawatch_api::routes::me::{MeConfig, MeState};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::accounts::{presence_name, validate_account_display_name};
 use bakawatch_auth::session_store::ValkeySessionStore;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{AccountStore, RegisterOutcome, register_account};
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 fn config() -> AuthConfig {
@@ -111,7 +111,9 @@ async fn get_me(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) 
 }
 
 async fn logged_in(backend: &Store, username: &str) -> (String, String) {
-    let uid = match register_account(&backend.accounts, username, "argon2id-hash")
+    let uid = match backend
+        .accounts
+        .create_account(username, "argon2id-hash")
         .await
         .unwrap()
     {
@@ -152,10 +154,7 @@ async fn set_trims_and_survives_me() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["displayName"], json!("Cozy Host"));
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert_eq!(row.display_name.as_deref(), Some("Cozy Host"));
 
     let (status, me) = get_me(me_app(backend), Some(&cookie)).await;
@@ -183,10 +182,7 @@ async fn blank_clears_back_to_null() {
         assert_eq!(status, StatusCode::OK, "{body}");
         assert!(body["displayName"].is_null(), "{body}");
     }
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert_eq!(row.display_name, None);
     let (_, me) = get_me(me_app(backend), Some(&cookie)).await;
     assert!(me["user"]["displayName"].is_null(), "{me}");
@@ -206,10 +202,7 @@ async fn too_long_is_rejected_and_stores_nothing() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], json!("invalid_display_name"));
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert_eq!(row.display_name, None);
 }
 
@@ -227,10 +220,7 @@ async fn control_characters_are_rejected() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad:?}");
         assert_eq!(body["error"], json!("invalid_display_name"), "{bad:?}");
     }
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert_eq!(row.display_name, None);
     // Exactly 64 characters fit.
     let ok = "n".repeat(64);

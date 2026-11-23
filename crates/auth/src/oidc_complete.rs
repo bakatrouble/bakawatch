@@ -7,12 +7,10 @@ use openidconnect::core::CoreResponseType;
 use openidconnect::{AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge};
 use tower_sessions::Session;
 
-use bakawatch_store::IdentityRepo;
 use bakawatch_store::Store;
-use bakawatch_store::accounts::AccountRepo;
 use bakawatch_store::identities::{
     FindOrCreateError, FindOrCreateOutcome, LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
-    UnlinkOutcome, find_or_create_account,
+    UnlinkOutcome,
 };
 
 use crate::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
@@ -149,7 +147,9 @@ pub async fn complete_callback(
             .await
             .map(CallbackSuccess::Linked);
     }
-    let outcome = find_or_create_account(&store.identities, preferred.as_deref(), &sub)
+    let outcome = store
+        .identities
+        .find_or_create_account(preferred.as_deref(), &sub)
         .await
         .map_err(|error| match error {
             FindOrCreateError::Store(_) | FindOrCreateError::RowMissing => CallbackError::Store,
@@ -193,7 +193,11 @@ async fn link_identity(
     if account.disabled {
         return Err(CallbackError::AccountDisabled);
     }
-    match IdentityRepo::link_identity(&store.identities, OIDC_PROVIDER, sub, link_uid).await {
+    match store
+        .identities
+        .link_identity(OIDC_PROVIDER, sub, link_uid)
+        .await
+    {
         Err(_) => Err(CallbackError::Store),
         Ok(LinkOutcome::Conflict) => Err(CallbackError::IdentityConflict),
         Ok(LinkOutcome::Linked | LinkOutcome::AlreadyLinked) => Ok(SignedIn {
@@ -246,7 +250,9 @@ pub async fn unlink(store: &Store, session: &Session, provider: &str) -> Result<
         Ok(None) => return Err(UnlinkError::Unauthenticated),
         Ok(Some(row)) => row,
     };
-    let identities = IdentityRepo::list_identities(&store.identities, &account.uid)
+    let identities = store
+        .identities
+        .load_identities(&account.uid)
         .await
         .map_err(|_| UnlinkError::Store)?;
     if !identities
@@ -260,7 +266,11 @@ pub async fn unlink(store: &Store, session: &Session, provider: &str) -> Result<
     if !other_method_remains {
         return Err(UnlinkError::LastLoginMethod);
     }
-    match IdentityRepo::unlink_identity(&store.identities, provider, &account.uid).await {
+    match store
+        .identities
+        .unlink_identity(provider, &account.uid)
+        .await
+    {
         Err(_) => Err(UnlinkError::Store),
         Ok(UnlinkOutcome::NoLink) => Err(UnlinkError::NotLinked),
         Ok(UnlinkOutcome::Removed) => Ok(()),

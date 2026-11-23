@@ -14,7 +14,7 @@ use serde_json::json;
 use super::admin::{AdminState, internal_error, require_admin};
 use bakawatch_schema::http::AdminRoomRow;
 use bakawatch_schema::http::ListQuery;
-use bakawatch_schema::http::admin::users::ADMIN_LIST_MAX_LIMIT;
+use bakawatch_schema::http::admin::ADMIN_LIST_MAX_LIMIT;
 
 /// List rooms (admin only).
 /// Paginated admin-only room list sorted by slug.

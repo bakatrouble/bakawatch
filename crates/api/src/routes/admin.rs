@@ -12,8 +12,7 @@
 //! a second one. Unknown uids are `404`. Disabled accounts keep their rooms;
 //! admins gain no room rights here.
 //!
-//! The backend seam ([`AdminBackend`]) lives in [`super::admin_store`] next
-//! to the Valkey implementation, so both files stay under the 400-line cap.
+//! The admin data access lives in [`bakawatch_store::store::AdminRepo`].
 
 use axum::{
     Json, Router,
@@ -28,27 +27,24 @@ use crate::routes::http_problem::problem_response;
 use bakawatch_auth::admin::{
     AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
 };
-use bakawatch_auth::session_store::ValkeySessionStore;
-use bakawatch_schema::http::admin::users::ADMIN_LIST_MAX_LIMIT;
+use bakawatch_schema::http::admin::ADMIN_LIST_MAX_LIMIT;
 use bakawatch_schema::http::{AdminUserRow, ListQuery, PatchUser};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::AccountRepo;
-use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::store::AdminRepo;
 
-/// Handler state: the connected store and the session records.
+/// Handler state: the connected store. Session records are revoked through
+/// the store's session index, so no session handle is needed here.
 #[derive(Debug, Clone)]
 pub struct AdminState {
     /// The store: accounts, audit, rooms, and the session index.
     pub store: Store,
-    /// Live session records (deleted on disable).
-    pub sessions: ValkeySessionStore,
 }
 
 impl AdminState {
-    /// Build handler state from the store and a session store.
+    /// Build handler state from the store.
     #[must_use]
-    pub fn new(store: Store, sessions: ValkeySessionStore) -> Self {
-        Self { store, sessions }
+    pub fn new(store: Store) -> Self {
+        Self { store }
     }
 }
 
@@ -80,8 +76,8 @@ pub(crate) fn access_response(error: AccessError) -> Response {
 /// The acting admin's uid, or the `401`/`403` response. A disabled account
 /// (or a missing row) resolves to anonymous, hence `401` like an absent
 /// session; a live non-admin account gets `403`.
-pub(crate) async fn require_admin<A: AdminBackend + AccountRepo>(
-    backend: &A,
+pub(crate) async fn require_admin(
+    backend: &AdminRepo,
     session: &Session,
 ) -> Result<String, Box<Response>> {
     admin_actor(backend, session)
@@ -178,14 +174,14 @@ pub async fn patch_user(
         site_role: body.site_role,
         disabled: body.disabled,
     };
-    match update_user(&state.store.admin, &state.sessions, &actor, &uid, &change).await {
+    match update_user(&state.store.admin, &actor, &uid, &change).await {
         Ok(view) => (StatusCode::OK, Json(user_row(view))).into_response(),
         Err(error) => update_error_response(error),
     }
 }
 
 /// Routes for the two admin endpoints. The caller wraps the merged app in
-/// the [`session_layer`](crate::session::layer::session_layer) middleware.
+/// the [`session_layer`](crate::session::session_layer) middleware.
 pub fn router(state: AdminState) -> Router {
     Router::new()
         .route("/admin/users", get(list_users))

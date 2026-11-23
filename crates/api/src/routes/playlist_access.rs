@@ -6,13 +6,13 @@ use tower_sessions::Session;
 
 use bakawatch_auth::caller;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_store::accounts::AccountRepo;
+use bakawatch_store::store::AccountsRepo;
 
 #[allow(clippy::result_unit_err)] // every caller maps a failure to an internal error.
 /// The session's account as a caller: `Ok(None)` for an anonymous session,
 /// `Err(())` when the account backend fails.
-pub async fn session_actor<A: AccountRepo>(
-    accounts: &A,
+pub async fn session_actor(
+    accounts: &AccountsRepo,
     session: &Session,
 ) -> Result<Option<Caller>, ()> {
     caller::session_account(accounts, session)

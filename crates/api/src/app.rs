@@ -15,7 +15,7 @@ use crate::routes::{
     account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
-use crate::session::layer::session_layer;
+use crate::session::session_layer;
 use bakawatch_auth::session_store::ValkeySessionStore;
 use bakawatch_config::ServeConfig;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
@@ -42,10 +42,7 @@ fn auth_group(config: &ServeConfig, store: &Store, hub: &RoomHub) -> Router {
     let rooms_state = rooms::RoomsState::new(store.clone()).with_hub(hub.clone());
     let playlist_state =
         playlist::PlaylistState::new(store.clone(), config.clone()).with_hub(hub.clone());
-    let admin_state = admin::AdminState::new(
-        store.clone(),
-        ValkeySessionStore::new(store.sessions.clone()),
-    );
+    let admin_state = admin::AdminState::new(store.clone());
     Router::new()
         .merge(auth::router(auth_state))
         .merge(me::router(me_state))

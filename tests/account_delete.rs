@@ -20,16 +20,15 @@ use tower_sessions::{SessionManagerLayer, SessionStore as _, cookie::SameSite};
 
 use bakawatch_api::routes::account_routes::{PasswordState, router};
 use bakawatch_api::routes::auth::AuthConfig;
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::local;
 use bakawatch_auth::session_store::ValkeySessionStore;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_schema::room::OwnerKind;
+use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
-use bakawatch_store::accounts::AccountRepo;
-use bakawatch_store::accounts::{AccountStore, RegisterOutcome, register_account};
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_store::{RoomRegistration, RoomRegistry};
 
 fn config() -> AuthConfig {
     AuthConfig {
@@ -84,7 +83,9 @@ async fn delete(
 
 async fn local_user(backend: &Store, username: &str, password: &str) -> (String, String) {
     let hash = local::hash_password(password).unwrap();
-    let uid = match register_account(&backend.accounts, username, &hash)
+    let uid = match backend
+        .accounts
+        .create_account(username, &hash)
         .await
         .unwrap()
     {
@@ -101,10 +102,7 @@ async fn local_user(backend: &Store, username: &str, password: &str) -> (String,
 }
 
 async fn oidc_user(backend: &Store, username: &str) -> (String, String) {
-    let uid = match register_account(&backend.accounts, username, "")
-        .await
-        .unwrap()
-    {
+    let uid = match backend.accounts.create_account(username, "").await.unwrap() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
@@ -145,20 +143,19 @@ async fn owned_room_blocks_deletion_and_removes_nothing() {
     let backend = live_store().await;
     let sessions = ValkeySessionStore::new(backend.sessions.clone());
     let (cookie, uid) = local_user(&backend, "Owner", "correct-horse-1").await;
-    RoomRegistry::register_room(
-        &backend.rooms,
-        RoomRegistration {
+    backend
+        .rooms
+        .register_room(RoomRegistration {
             slug: "owned-room",
             owner_id: &uid,
             owner_kind: OwnerKind::User,
             permanent: true,
             display_name: None,
             now_ms: 1_700_000_000_000,
-        },
-    )
-    .await
-    .unwrap()
-    .expect("room registers");
+        })
+        .await
+        .unwrap()
+        .expect("room registers");
     let (status, body) = delete(
         test_app(backend.clone()),
         Some(json!({ "currentPassword": "correct-horse-1" })),
@@ -169,14 +166,11 @@ async fn owned_room_blocks_deletion_and_removes_nothing() {
     assert_eq!(body["error"], json!("owned_rooms"));
     assert_eq!(body["rooms"], json!(["owned-room"]));
     // Nothing removed: the row, the room, and the session all survive.
+    assert!(backend.accounts.find_by_uid(&uid).await.unwrap().is_some());
     assert!(
-        AccountStore::load_account(&backend.accounts, &uid)
-            .await
-            .unwrap()
-            .is_some()
-    );
-    assert!(
-        RoomRegistry::find_room(&backend.rooms, "owned-room")
+        backend
+            .rooms
+            .find_room("owned-room")
             .await
             .unwrap()
             .is_some()
@@ -189,10 +183,7 @@ async fn wrong_password_is_refused_and_deletes_nothing() {
     let backend = live_store().await;
     let sessions = ValkeySessionStore::new(backend.sessions.clone());
     let (cookie, uid) = local_user(&backend, "Local", "correct-horse-2").await;
-    let hash_before = AccountRepo::password_hash(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let hash_before = backend.accounts.password_hash(&uid).await.unwrap().unwrap();
     let (status, body) = delete(
         test_app(backend.clone()),
         Some(json!({ "currentPassword": "wrong-password" })),
@@ -201,10 +192,7 @@ async fn wrong_password_is_refused_and_deletes_nothing() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["error"], json!("invalid_current_password"));
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert_eq!(row.password_hash, hash_before);
     assert!(sessions.load(&sid_of(&cookie)).await.unwrap().is_some());
 }
@@ -219,12 +207,7 @@ async fn wrong_typed_name_is_refused_for_oidc_only() {
         assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
         assert_eq!(body["error"], json!("confirmation_mismatch"), "{body}");
     }
-    assert!(
-        AccountStore::load_account(&backend.accounts, &uid)
-            .await
-            .unwrap()
-            .is_some()
-    );
+    assert!(backend.accounts.find_by_uid(&uid).await.unwrap().is_some());
     assert!(sessions.load(&sid_of(&cookie)).await.unwrap().is_some());
 }
 
@@ -242,12 +225,7 @@ async fn web_and_server_check_the_typed_name() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert!(
-        AccountStore::load_account(&backend.accounts, &uid)
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(backend.accounts.find_by_uid(&uid).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -263,9 +241,7 @@ async fn success_removes_account_and_sessions() {
     let other_cookie = format!("{SESSION_COOKIE_NAME}={other_id}");
     // Both sessions are tracked in the index, like real logins.
     for sid in [sid_of(&cookie).to_string(), other_id.to_string()] {
-        bakawatch_store::accounts::PasswordStore::track_session(&backend.accounts, &uid, &sid)
-            .await
-            .unwrap();
+        backend.accounts.track_session(&uid, &sid).await.unwrap();
     }
 
     let (status, body) = delete(
@@ -277,30 +253,16 @@ async fn success_removes_account_and_sessions() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["ok"], json!(true));
     // The row, the name key, and the uid index are gone.
-    assert!(
-        AccountStore::load_account(&backend.accounts, &uid)
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(backend.accounts.find_by_uid(&uid).await.unwrap().is_none());
     assert_eq!(
-        AccountRepo::find_by_username(&backend.accounts, "Gone")
-            .await
-            .unwrap(),
+        backend.accounts.find_by_username("Gone").await.unwrap(),
         None
     );
     assert_eq!(
-        AccountRepo::find_by_username(&backend.accounts, "gone")
-            .await
-            .unwrap(),
+        backend.accounts.find_by_username("gone").await.unwrap(),
         None
     );
-    assert_eq!(
-        AccountRepo::password_hash(&backend.accounts, &uid)
-            .await
-            .unwrap(),
-        None
-    );
+    assert_eq!(backend.accounts.password_hash(&uid).await.unwrap(), None);
     // Every session record is gone, including the caller's.
     assert!(sessions.load(&sid_of(&cookie)).await.unwrap().is_none());
     assert!(sessions.load(&other_id).await.unwrap().is_none());
@@ -322,13 +284,13 @@ async fn deleted_user_cannot_log_in_again() {
     // The name key is freed: lookup misses, so a login would get the
     // uniform invalid-credentials denial instead of a row.
     assert_eq!(
-        AccountRepo::find_by_username(&backend.accounts, "Temp")
-            .await
-            .unwrap(),
+        backend.accounts.find_by_username("Temp").await.unwrap(),
         None
     );
     // And the username can be claimed again by a fresh account.
-    match register_account(&backend.accounts, "Temp", "new-hash")
+    match backend
+        .accounts
+        .create_account("Temp", "new-hash")
         .await
         .unwrap()
     {

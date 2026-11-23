@@ -5,23 +5,23 @@
 use base64::Engine as _;
 
 use crate::media::model::{BlockError, LocalMediaMeta, MetaError, ViewerCapability, ViewerError};
-use crate::media::seams::{BlockCache, MediaMetaStore, NegCacheBackend, ViewerStore};
+
 use crate::valkey::{self, StoreError, keys};
 
 /// Media repo over the Valkey cache.
 #[derive(Clone, Debug)]
-pub struct MediaCache {
+pub struct MediaCacheRepo {
     cache: valkey::Store,
 }
 
-impl MediaCache {
+impl MediaCacheRepo {
     pub(crate) fn new(cache: valkey::Store) -> Self {
         Self { cache }
     }
 }
 
-impl MediaMetaStore for MediaCache {
-    async fn meta_get(&self, id: &str) -> Result<Option<LocalMediaMeta>, MetaError> {
+impl MediaCacheRepo {
+    pub async fn meta_get(&self, id: &str) -> Result<Option<LocalMediaMeta>, MetaError> {
         Ok(self
             .cache
             .get(&keys::local_media(id))
@@ -29,7 +29,7 @@ impl MediaMetaStore for MediaCache {
             .and_then(|json| serde_json::from_str(&json).ok()))
     }
 
-    async fn meta_put(&self, meta: &LocalMediaMeta) -> Result<(), MetaError> {
+    pub async fn meta_put(&self, meta: &LocalMediaMeta) -> Result<(), MetaError> {
         let json =
             serde_json::to_string(meta).map_err(|e| MetaError::Unavailable(e.to_string()))?;
         self.cache
@@ -38,7 +38,7 @@ impl MediaMetaStore for MediaCache {
         Ok(())
     }
 
-    async fn owner_add(
+    pub async fn owner_add(
         &self,
         room_id: &str,
         user_id: &str,
@@ -51,8 +51,12 @@ impl MediaMetaStore for MediaCache {
     }
 }
 
-impl BlockCache for MediaCache {
-    async fn block_get(&self, media_id: &str, start: u64) -> Result<Option<Vec<u8>>, BlockError> {
+impl MediaCacheRepo {
+    pub async fn block_get(
+        &self,
+        media_id: &str,
+        start: u64,
+    ) -> Result<Option<Vec<u8>>, BlockError> {
         Ok(self
             .cache
             .get(&keys::local_media_block(media_id, start))
@@ -64,7 +68,12 @@ impl BlockCache for MediaCache {
             }))
     }
 
-    async fn block_put(&self, media_id: &str, start: u64, bytes: &[u8]) -> Result<(), BlockError> {
+    pub async fn block_put(
+        &self,
+        media_id: &str,
+        start: u64,
+        bytes: &[u8],
+    ) -> Result<(), BlockError> {
         let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
         self.cache
             .set_with_ttl(
@@ -78,8 +87,8 @@ impl BlockCache for MediaCache {
     }
 }
 
-impl ViewerStore for MediaCache {
-    async fn viewer_get(
+impl MediaCacheRepo {
+    pub async fn viewer_get(
         &self,
         room_id: &str,
         user_id: &str,
@@ -91,7 +100,7 @@ impl ViewerStore for MediaCache {
             .and_then(|json| serde_json::from_str(&json).ok()))
     }
 
-    async fn viewer_put(
+    pub async fn viewer_put(
         &self,
         room_id: &str,
         user_id: &str,
@@ -108,7 +117,7 @@ impl ViewerStore for MediaCache {
         Ok(())
     }
 
-    async fn viewer_touch(
+    pub async fn viewer_touch(
         &self,
         room_id: &str,
         user_id: &str,
@@ -120,21 +129,21 @@ impl ViewerStore for MediaCache {
         Ok(())
     }
 
-    async fn viewer_delete(&self, room_id: &str, user_id: &str) -> Result<(), ViewerError> {
+    pub async fn viewer_delete(&self, room_id: &str, user_id: &str) -> Result<(), ViewerError> {
         self.cache
             .viewer_delete_capability(room_id, user_id)
             .await?;
         Ok(())
     }
 
-    async fn viewer_delete_room(&self, room_id: &str) -> Result<(), ViewerError> {
+    pub async fn viewer_delete_room(&self, room_id: &str) -> Result<(), ViewerError> {
         // One round trip: sweep the members index, DEL each capability key
         // it names, then drop the index, without scanning the keyspace.
         self.cache.viewer_sweep_room(room_id).await?;
         Ok(())
     }
 
-    async fn viewer_bind(
+    pub async fn viewer_bind(
         &self,
         room_id: &str,
         user_id: &str,
@@ -154,14 +163,12 @@ impl ViewerStore for MediaCache {
     }
 }
 
-impl NegCacheBackend for MediaCache {
-    type Error = StoreError;
-
-    async fn read_failure(&self, hash: &str) -> Result<Option<String>, Self::Error> {
+impl MediaCacheRepo {
+    pub async fn read_failure(&self, hash: &str) -> Result<Option<String>, StoreError> {
         self.cache.get(&keys::ytdlp_neg(hash)).await
     }
 
-    async fn write_failure(&self, hash: &str, reason: &str) -> Result<(), Self::Error> {
+    pub async fn write_failure(&self, hash: &str, reason: &str) -> Result<(), StoreError> {
         self.cache
             .set_with_ttl(&keys::ytdlp_neg(hash), reason, valkey::YTDLP_NEG_TTL_SECS)
             .await

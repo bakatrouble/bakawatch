@@ -8,13 +8,13 @@ use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_api::routes::rooms::{RoomsState, router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_store::accounts::RegisterOutcome;
 
 /// Seed one room like the admission path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
@@ -32,19 +32,18 @@ pub(crate) async fn put_room(store: &Store, state: &bakawatch_schema::room::Room
         .await
         .expect("claim slug");
     assert!(claimed, "slug is free for the fixture room");
-    let _ = bakawatch_store::RoomRegistry::register_room(
-        &store.rooms,
-        bakawatch_store::RoomRegistration {
+    let _ = store
+        .rooms
+        .register_room(bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
             permanent: state.permanent,
             display_name: state.display_name.as_deref(),
             now_ms: state.owner_updated_at,
-        },
-    )
-    .await
-    .expect("register room");
+        })
+        .await
+        .expect("register room");
 }
 
 pub(crate) async fn has_state(store: &Store, room_id: &str) -> bool {
@@ -81,7 +80,9 @@ pub(crate) async fn register(
     store: &Store,
     username: &str,
 ) -> (String, String) {
-    let uid = match register_account(&store.accounts, username, "hash")
+    let uid = match store
+        .accounts
+        .create_account(username, "hash")
         .await
         .unwrap()
     {

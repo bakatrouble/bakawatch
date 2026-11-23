@@ -22,10 +22,8 @@ use std::process::{Command, Stdio};
 
 use bakawatch::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
 use bakawatch_auth::local::{hash_password, verify_password};
-use bakawatch_store::admin::AdminBackend;
-use bakawatch_store::cli_admin::AdminStore as _;
-use bakawatch_store::sql::SqlStore;
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
 
 /// Canned [`PasswordReader`](bakawatch::cli::admin::PasswordReader) for tests.
 #[derive(Debug, Clone)]
@@ -50,18 +48,18 @@ impl bakawatch::cli::admin::PasswordReader for FakePasswordReader {
 }
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
-async fn seed(store: &SqlStore, username: &str, password_hash: &str, role: &str) -> String {
-    use bakawatch_store::accounts::{RegisterOutcome, register_account};
-    let uid = match register_account(store, username, password_hash)
+async fn seed(store: &Store, username: &str, password_hash: &str, role: &str) -> String {
+    use bakawatch_store::accounts::RegisterOutcome;
+    let uid = match store
+        .accounts
+        .create_account(username, password_hash)
         .await
         .unwrap()
     {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    AdminBackend::set_site_role(store, &uid, role)
-        .await
-        .unwrap();
+    store.admin.set_site_role(&uid, role).await.unwrap();
     uid
 }
 
@@ -89,19 +87,18 @@ fn audit_fields(entry: &str) -> (String, String, String, u64) {
 
 #[tokio::test]
 async fn existing_account_is_promoted_and_keeps_password() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let old_hash = hash_password("old-password-xyz").unwrap();
     seed(&store, "Alice", &old_hash, "user").await;
     // The reader must not be touched on the promote path.
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
-    let outcome = ensure_admin(&store, &never, "ALICE", MIN_LEN)
+    let outcome = ensure_admin(&store.admin, &never, "ALICE", MIN_LEN)
         .await
         .expect("promote succeeds");
     assert_eq!(outcome, AdminOutcome::Promoted);
 
-    let row = store.find_by_name("alice").await.unwrap().unwrap();
+    let row = store.admin.find_by_name("alice").await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
     assert!(verify_password("old-password-xyz", &row.password_hash));
     assert_eq!(row.password_hash, old_hash, "hash untouched");
@@ -118,16 +115,15 @@ async fn existing_account_is_promoted_and_keeps_password() {
 
 #[tokio::test]
 async fn missing_account_is_created_as_admin() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let reader = FakePasswordReader::password("a-brand-new-password-1");
 
-    let outcome = ensure_admin(&store, &reader, "Bob", MIN_LEN)
+    let outcome = ensure_admin(&store.admin, &reader, "Bob", MIN_LEN)
         .await
         .expect("create succeeds");
     assert_eq!(outcome, AdminOutcome::Created);
 
-    let row = store.find_by_name("bOB").await.unwrap().unwrap();
+    let row = store.admin.find_by_name("bOB").await.unwrap().unwrap();
     assert_eq!(row.username, "Bob", "case preserved for display");
     assert_eq!(row.site_role, "admin");
     assert!(verify_password(
@@ -146,46 +142,53 @@ async fn missing_account_is_created_as_admin() {
 
 #[tokio::test]
 async fn short_password_is_rejected_and_stores_nothing() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let reader = FakePasswordReader::password("short");
 
-    let err = ensure_admin(&store, &reader, "Carol", MIN_LEN)
+    let err = ensure_admin(&store.admin, &reader, "Carol", MIN_LEN)
         .await
         .expect_err("short password must fail");
     assert_eq!(err.exit_code(), 2);
     assert!(err.message().contains("at least 12"), "{}", err.message());
-    assert_eq!(store.find_by_name("Carol").await.unwrap(), None);
+    assert_eq!(store.admin.find_by_name("Carol").await.unwrap(), None);
     assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
 }
 
 #[tokio::test]
 async fn configured_minimum_is_raised_to_the_floor_of_8() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
 
-    let err = ensure_admin(&store, &FakePasswordReader::password("1234567"), "Eve", 0)
-        .await
-        .expect_err("7 chars below the floor");
+    let err = ensure_admin(
+        &store.admin,
+        &FakePasswordReader::password("1234567"),
+        "Eve",
+        0,
+    )
+    .await
+    .expect_err("7 chars below the floor");
     assert_eq!(
         err,
         AdminError::Usage("password must be at least 8 characters".to_owned())
     );
 
-    let outcome = ensure_admin(&store, &FakePasswordReader::password("12345678"), "Eve", 0)
-        .await
-        .expect("8 chars meets the floor");
+    let outcome = ensure_admin(
+        &store.admin,
+        &FakePasswordReader::password("12345678"),
+        "Eve",
+        0,
+    )
+    .await
+    .expect("8 chars meets the floor");
     assert_eq!(outcome, AdminOutcome::Created);
 }
 
 #[tokio::test]
 async fn invalid_username_is_usage_error_before_any_prompt() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
     for bad in ["", "ab", "bad name!", "a".repeat(33).as_str()] {
-        let err = ensure_admin(&store, &never, bad, MIN_LEN)
+        let err = ensure_admin(&store.admin, &never, bad, MIN_LEN)
             .await
             .expect_err("bad username must fail");
         assert_eq!(err.exit_code(), 2, "input: {bad:?}");
@@ -195,21 +198,20 @@ async fn invalid_username_is_usage_error_before_any_prompt() {
 
 #[tokio::test]
 async fn prompt_failure_maps_to_its_exit_code() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
 
     // Mismatched double prompt is a usage error; nothing is stored.
     let mismatch =
         FakePasswordReader::failure(AdminError::Usage("passwords do not match".to_owned()));
-    let err = ensure_admin(&store, &mismatch, "Dave", MIN_LEN)
+    let err = ensure_admin(&store.admin, &mismatch, "Dave", MIN_LEN)
         .await
         .expect_err("mismatch must fail");
     assert_eq!(err.exit_code(), 2);
-    assert_eq!(store.find_by_name("Dave").await.unwrap(), None);
+    assert_eq!(store.admin.find_by_name("Dave").await.unwrap(), None);
 
     // Unreadable input is a store error.
     let unreadable = FakePasswordReader::failure(AdminError::Store("stdin gone".to_owned()));
-    let err = ensure_admin(&store, &unreadable, "Dave", MIN_LEN)
+    let err = ensure_admin(&store.admin, &unreadable, "Dave", MIN_LEN)
         .await
         .expect_err("unreadable input must fail");
     assert_eq!(err.exit_code(), 1);
@@ -263,13 +265,10 @@ async fn admin_create_without_valkey_url_is_exit_1() {
 }
 
 /// Live-Valkey binary test: `admin create` (piped stdin password), then the
-/// promote path, verified through [`AdminStore`] reads. Ignored by default;
+/// promote path, verified through the admin repo reads. Ignored by default;
 /// run with `VALKEY_TEST_URL` set (see the module docs).
 #[tokio::test]
 async fn live_valkey_admin_create_binary() {
-    use bakawatch_store::AuditLog as _;
-    use bakawatch_store::cli_admin::AdminStore as _;
-
     fn run_create(url: &str, db_url: &str, username: &str, password: &str) -> std::process::Output {
         let mut child = bin();
         child
@@ -319,13 +318,19 @@ async fn live_valkey_admin_create_binary() {
     );
     assert!(!text(&out).contains(password), "password never printed");
 
-    let meta = bakawatch_store::test_helpers::connect_sql_only(&db_url)
-        .await
-        .expect("connect to SQL metadata");
-    let row = meta.find_by_name(&username).await.unwrap().unwrap();
+    let meta = Store::connect(
+        &url,
+        std::time::Duration::from_millis(
+            bakawatch_store::test_helpers::default_test_op_timeout_ms(),
+        ),
+        &db_url,
+    )
+    .await
+    .expect("connect to SQL metadata");
+    let row = meta.admin.find_by_name(&username).await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
     assert!(verify_password(password, &row.password_hash));
-    let entries = meta.list_audit(0, 10).await.expect("list audit");
+    let entries = meta.admin.list_audit(0, 10).await.expect("list audit");
     assert_eq!(entries.len(), 1);
     let (actor, action, target, _) = audit_fields(&entries[0]);
     assert_eq!(
@@ -343,17 +348,15 @@ async fn live_valkey_admin_create_binary() {
         "{}",
         text(&out)
     );
-    let row = meta.find_by_name(&username).await.unwrap().unwrap();
+    let row = meta.admin.find_by_name(&username).await.unwrap().unwrap();
     assert!(verify_password(password, &row.password_hash));
-    let entries = meta.list_audit(0, 10).await.expect("list audit");
+    let entries = meta.admin.list_audit(0, 10).await.expect("list audit");
     assert_eq!(entries.len(), 2);
     let (_, action, _, _) = audit_fields(&entries[1]);
     assert_eq!(action, "admin.promote");
 }
 
 /// Audit entries, newest first, as the admin API reads them.
-async fn audit_entries(store: &SqlStore) -> Vec<String> {
-    bakawatch_store::AuditLog::list_audit(store, 0, 1000)
-        .await
-        .expect("list audit")
+async fn audit_entries(store: &Store) -> Vec<String> {
+    store.admin.list_audit(0, 1000).await.expect("list audit")
 }

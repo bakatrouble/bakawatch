@@ -1,5 +1,5 @@
 //! Media record and error types. The repo that stores them is
-//! [`MediaCache`](crate::store::MediaCache); the media crate builds its
+//! [`MediaCacheRepo`](crate::store::MediaCacheRepo); the media crate builds its
 //! policy on these.
 
 use bakawatch_schema::shared::AbrVariant;
@@ -62,7 +62,7 @@ pub struct ViewerCapability {
     pub bound_ip: String,
 }
 
-/// Backend errors for [`MediaMetaStore`](crate::media::seams::MediaMetaStore).
+/// Backend errors for the media meta store.
 #[derive(Debug, thiserror::Error)]
 pub enum MetaError {
     /// The store is unreachable or misbehaving.
@@ -76,7 +76,7 @@ impl From<StoreError> for MetaError {
     }
 }
 
-/// Backend errors for [`ViewerStore`](crate::media::seams::ViewerStore).
+/// Backend errors for the viewer store.
 #[derive(Debug, thiserror::Error)]
 pub enum ViewerError {
     /// The store is unreachable or misbehaving.
@@ -90,7 +90,7 @@ impl From<StoreError> for ViewerError {
     }
 }
 
-/// Backend errors for [`BlockCache`](crate::media::seams::BlockCache).
+/// Backend errors for the block cache.
 #[derive(Debug, thiserror::Error)]
 pub enum BlockError {
     /// The store is unreachable or misbehaving.

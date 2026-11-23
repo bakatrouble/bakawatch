@@ -4,9 +4,7 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakawatch_store::RoomRegistry;
-use bakawatch_store::accounts::{AccountRepo, PasswordStore};
-use bakawatch_store::identities::OidcStore;
+use bakawatch_store::store::{AccountsRepo, IdentitiesRepo, RoomsRepo};
 use bakawatch_telemetry::redact::redact;
 
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
@@ -53,8 +51,8 @@ pub enum DeleteError {
 ///
 /// # Errors
 /// [`ChangeError`] for the refusal or failure the api maps to a status.
-pub async fn change_password<A, T>(
-    backend: &A,
+pub async fn change_password<T>(
+    backend: &AccountsRepo,
     sessions: &T,
     session: &Session,
     current_password: Option<&str>,
@@ -62,7 +60,6 @@ pub async fn change_password<A, T>(
     password_min_length: u32,
 ) -> Result<(), ChangeError>
 where
-    A: AccountRepo + PasswordStore,
     T: SessionStore,
 {
     let account = match session_account(backend, session).await {
@@ -90,7 +87,8 @@ where
     let hash = hash_account_password_async(new_password)
         .await
         .map_err(|_| ChangeError::Internal)?;
-    PasswordStore::set_password_hash(backend, &account.uid, &hash)
+    backend
+        .set_password_hash(&account.uid, &hash)
         .await
         .map_err(|_| ChangeError::Internal)?;
     // The current session id must be known: revoking without it could delete
@@ -133,16 +131,15 @@ where
 ///
 /// # Errors
 /// [`DeleteError`] for the refusal or failure the api maps to a status.
-pub async fn delete_account<A, T>(
-    backend: &A,
-    rooms: &bakawatch_store::store::Rooms,
+pub async fn delete_account<T>(
+    backend: &AccountsRepo,
+    rooms: &RoomsRepo,
     sessions: &T,
     session: &Session,
     current_password: Option<&str>,
     typed_username: Option<&str>,
 ) -> Result<(), DeleteError>
 where
-    A: AccountRepo + PasswordStore,
     T: SessionStore,
 {
     let account = match session_account(backend, session).await {
@@ -213,8 +210,8 @@ pub enum DisplayNameError {
 ///
 /// # Errors
 /// [`DisplayNameError`] for the refusal or failure the api maps to a status.
-pub async fn set_display_name<A: AccountRepo>(
-    backend: &A,
+pub async fn set_display_name(
+    backend: &AccountsRepo,
     session: &Session,
     display_name: Option<&str>,
 ) -> Result<Option<String>, DisplayNameError> {
@@ -278,15 +275,12 @@ impl std::error::Error for AccountBackendError {}
 ///
 /// # Errors
 /// [`AccountBackendError`] when the account backend fails.
-pub async fn me_view<S>(
-    backend: &S,
-    identities: &bakawatch_store::store::Identities,
+pub async fn me_view(
+    backend: &AccountsRepo,
+    identities: &IdentitiesRepo,
     session: &Session,
     allow_anonymous: bool,
-) -> Result<MeView, AccountBackendError>
-where
-    S: AccountRepo,
-{
+) -> Result<MeView, AccountBackendError> {
     let account = session_account(backend, session)
         .await
         .map_err(|_| AccountBackendError)?;

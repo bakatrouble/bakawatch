@@ -1,6 +1,5 @@
 //! Account rows and their seams: the `user:{uid}` row, the atomic name
-//! claim, and the [`AccountRepo`]/[`AccountStore`]/[`PasswordStore`]
-//! traits.
+//! claim, the row types, and the helpers the repo forwards to.
 //!
 //! The claim is one atomic script (`SET` the name key, `HSET` the row,
 //! `SADD` the identities set and the `user:index` member), so the first
@@ -12,6 +11,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
+use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey::keys;
 
 /// Site role assigned to every account created here (the admin role is set
@@ -37,7 +37,7 @@ pub struct StoredAccount {
     pub created_at: String,
 }
 
-/// Inputs for one atomic account claim ([`AccountStore::claim_account`]).
+/// Inputs for one atomic account claim ([`SqlStore::claim_account`](crate::sql::SqlStore)).
 #[derive(Debug, Clone, Copy)]
 pub struct NewAccount<'a> {
     /// `user:name:{lowercase}` key (lowercased by the builder).
@@ -66,59 +66,6 @@ pub enum ClaimOutcome {
     /// The fresh uid collided with an existing `user:{uid}` row
     /// (2^-128 per try); the caller retries with a new uid.
     UidCollision,
-}
-
-/// Backend for account rows.
-pub trait AccountStore: Sync {
-    /// Backend error; any error fails the request (no silent fallback).
-    /// `Send` because handlers hold the error across awaits, and handler
-    /// futures must be `Send`.
-    type Error: std::fmt::Debug + Send;
-    /// Atomically claim `name_key` for `uid` and create the user row plus
-    /// the identities entry. Returns [`ClaimOutcome::NameTaken`] when the
-    /// name key already exists (including a case variation, since callers
-    /// pass the lowercased name key).
-    fn claim_account(
-        &self,
-        new: NewAccount<'_>,
-    ) -> impl std::future::Future<Output = Result<ClaimOutcome, Self::Error>> + Send;
-    /// `user:name:{lowercase}` → uid, or `None` when never claimed.
-    fn lookup_uid(
-        &self,
-        name_key: &str,
-    ) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>> + Send;
-    /// Read the `user:{uid}` HASH; `None` when the row is absent.
-    fn load_account(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
-}
-
-/// Account password writes plus the per-user session index.
-pub trait PasswordStore: AccountStore {
-    /// Overwrite the `password_hash` field of `user:{uid}`.
-    fn set_password_hash(
-        &self,
-        uid: &str,
-        hash: &str,
-    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
-    /// Record `sid` as live for `uid` (`user:{uid}:sessions` SET).
-    fn track_session(
-        &self,
-        uid: &str,
-        sid: &str,
-    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
-    /// Live session ids tracked for `uid`.
-    fn live_session_ids(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<Vec<String>, Self::Error>> + Send;
-    /// Drop `sid` from `uid`'s index; no-op when absent.
-    fn forget_session(
-        &self,
-        uid: &str,
-        sid: &str,
-    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
 }
 
 /// The three keys for one account: name claim, user row, identities set.
@@ -173,11 +120,11 @@ pub enum RegisterOutcome {
 /// Claim `username` for a new account, retrying with a fresh uid on the
 /// (2^-128) uid collision. The username must already pass validation;
 /// this only enforces uniqueness.
-pub async fn register_account<S: AccountStore>(
-    store: &S,
+pub async fn register_account(
+    store: &SqlStore,
     username: &str,
     password_hash: &str,
-) -> Result<RegisterOutcome, S::Error> {
+) -> Result<RegisterOutcome, SqlStoreError> {
     let created_at = utc_now_secs();
     loop {
         let uid = new_uid();
@@ -203,78 +150,12 @@ pub async fn register_account<S: AccountStore>(
 
 /// Find an account by username (case-insensitive): name key → uid → row.
 /// Returns `None` for an unclaimed name or a dangling name key.
-pub async fn find_account_by_name<S: AccountStore>(
-    store: &S,
+pub async fn find_account_by_name(
+    store: &SqlStore,
     username: &str,
-) -> Result<Option<StoredAccount>, S::Error> {
+) -> Result<Option<StoredAccount>, SqlStoreError> {
     let Some(uid) = store.lookup_uid(&keys::user_name(username)).await? else {
         return Ok(None);
     };
     store.load_account(&uid).await
-}
-
-/// Durable account rows: create (case-insensitive unique), find by username
-/// and by uid, disable, and read/write the password hash. Valkey-free: the
-/// only backend type named is the associated [`Error`](Self::Error).
-pub trait AccountRepo: Sync {
-    /// Backend error; any error fails the request (no silent fallback).
-    /// `Send` because handlers hold the error across awaits, and handler
-    /// futures must be `Send`.
-    type Error: std::fmt::Debug + Send;
-
-    /// Claim `username` for a new account (first claim wins, including case
-    /// variations) and create its row, retrying uid collisions internally.
-    fn create_account(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> impl std::future::Future<Output = Result<RegisterOutcome, Self::Error>> + Send;
-
-    /// Find an account by username (case-insensitive); `None` when unclaimed
-    /// or dangling.
-    fn find_by_username(
-        &self,
-        username: &str,
-    ) -> impl std::future::Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
-
-    /// Read the `user:{uid}` row; `None` when absent.
-    fn find_by_uid(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
-
-    /// Overwrite the `disabled` flag of `user:{uid}`.
-    fn set_disabled(
-        &self,
-        uid: &str,
-        disabled: bool,
-    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
-
-    /// The stored argon2id PHC string; `None` when the row is absent.
-    /// OIDC-only accounts store an empty hash.
-    fn password_hash(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>> + Send;
-
-    /// Overwrite the `password_hash` field of `user:{uid}`.
-    fn set_password_hash(
-        &self,
-        uid: &str,
-        hash: &str,
-    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
-
-    /// Overwrite the `displayName` field of `user:{uid}` (`None` clears it).
-    fn set_display_name(
-        &self,
-        uid: &str,
-        display_name: Option<&str>,
-    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send;
-
-    /// Remove the account row, name key, identities, OIDC links, and the
-    /// uid index member. Returns `true` when a row was removed.
-    fn delete_account(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<bool, Self::Error>> + Send;
 }

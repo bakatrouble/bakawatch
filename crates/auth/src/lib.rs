@@ -23,7 +23,8 @@ pub mod session_accounts;
 pub mod session_store;
 pub mod sessions;
 pub mod throttle;
-// Test-only behind `test-helpers`: the FakeIdp OIDC test server. Never
-// enabled in production builds.
-#[cfg(any(test, feature = "test-helpers"))]
+// Behind `test-helpers` only (not `cfg(test)`): the FakeIdp OIDC test server
+// needs the optional axum/base64/hmac/sha2 deps, which the feature enables.
+// Never enabled in production builds.
+#[cfg(feature = "test-helpers")]
 pub mod test_helpers;

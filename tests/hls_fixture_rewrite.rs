@@ -22,7 +22,7 @@ use std::net::IpAddr;
 use bakawatch_media::proxy::{HlsRewrite, HlsRewriteOutcome, ProxyHls};
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakawatch_store::test_helpers::live_valkey;
+use bakawatch_store::test_helpers::live_store;
 use bakawatch_store::tokens::ProxyPayload;
 
 #[derive(Clone, Default)]
@@ -47,9 +47,8 @@ const FIXTURE_MASTER: &str = "#EXTM3U\n\
 
 #[tokio::test]
 async fn fixture_master_rewrite_keeps_variants_and_stays_same_origin() {
-    let valkey = live_valkey().await;
-    let store = valkey.store.clone();
-    let hls = ProxyHls::new(store.clone(), FixtureDns, AllowList::empty());
+    let store = live_store().await;
+    let hls = ProxyHls::new(store.tokens.clone(), FixtureDns, AllowList::empty());
     let target = "https://cdn.example/hls/master.m3u8";
     let outcome = hls
         .rewrite_playlist(

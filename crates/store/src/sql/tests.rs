@@ -30,10 +30,8 @@ async fn storage_contract_holds_for_sql_backend() {
 /// the identity link, a second login finds it, and the link unlinks.
 #[tokio::test]
 async fn oidc_login_flow_creates_finds_and_links_through_sql() {
-    use crate::IdentityRepo;
     use crate::repos::identities::{
-        FindOrCreateOutcome, LinkOutcome, OidcLinkStore, OidcStore, UnlinkOutcome,
-        find_or_create_account,
+        FindOrCreateOutcome, LinkOutcome, UnlinkOutcome, find_or_create_account,
     };
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -67,7 +65,7 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
     // The link reads back through the identity repo and the OIDC store.
     assert_eq!(
         store
-            .find_identity("oidc", "oidc-sub-1")
+            .lookup_identity("oidc", "oidc-sub-1")
             .await
             .expect("lookup"),
         Some(uid.clone())
@@ -82,27 +80,26 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
 
     // Unlink drops the link; the account row survives and relinks cleanly.
     assert_eq!(
-        OidcLinkStore::unlink_identity(&store, "oidc", &uid)
-            .await
-            .expect("unlink"),
+        store.unlink_identity("oidc", &uid).await.expect("unlink"),
         UnlinkOutcome::Removed
     );
     assert_eq!(
         store
-            .find_identity("oidc", "oidc-sub-1")
+            .lookup_identity("oidc", "oidc-sub-1")
             .await
             .expect("lookup after unlink"),
         None
     );
     assert_eq!(
-        OidcLinkStore::link_identity(&store, "oidc", "oidc-sub-1", &uid)
+        store
+            .link_identity("oidc", "oidc-sub-1", &uid)
             .await
             .expect("relink"),
         LinkOutcome::Linked
     );
     assert_eq!(
         store
-            .find_identity("oidc", "oidc-sub-1")
+            .lookup_identity("oidc", "oidc-sub-1")
             .await
             .expect("lookup after relink"),
         Some(uid)

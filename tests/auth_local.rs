@@ -26,9 +26,8 @@ use tower_sessions::{
 };
 
 use bakawatch_api::routes::auth::{AuthConfig, AuthState, router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_store::Store;
-use bakawatch_store::admin::AdminBackend;
 use bakawatch_store::test_helpers::live_store;
 use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_USER;
 
@@ -250,9 +249,7 @@ async fn login_refuses_disabled_account() {
     .await;
     assert_eq!(status, StatusCode::CREATED);
     let uid = body["uid"].as_str().unwrap().to_owned();
-    AdminBackend::set_disabled(&store.admin, &uid, true)
-        .await
-        .unwrap();
+    store.admin.set_disabled(&uid, true).await.unwrap();
 
     let (status, _, body) = post(
         test_app(store.clone(), &sessions, enabled_config()),

@@ -12,11 +12,13 @@ use std::future::Future;
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
+use bakawatch_store::store::LeasesRepo;
+use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
 pub use bakawatch_store::leases::{
-    LOCK_WAIT_POLL, LockBackend, LockError, extract_failover_wait_ms, fresh_lock_token,
-    heartbeat_interval, lock_heartbeat_ttl_secs,
+    LOCK_WAIT_POLL, LockError, extract_failover_wait_ms, fresh_lock_token, heartbeat_interval,
+    lock_heartbeat_ttl_secs,
 };
 pub use bakawatch_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 
@@ -26,19 +28,18 @@ pub use bakawatch_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 /// the testable core — [`with_extract_lock`] derives them from
 /// `YTDLP_TIMEOUT_MS`.
 #[allow(clippy::too_many_arguments)]
-pub async fn with_extract_lock_impl<B, T, R, W, RFut, WFut, WE>(
-    backend: &B,
+pub async fn with_extract_lock_impl<T, R, W, RFut, WFut, WE>(
+    backend: &LeasesRepo,
     url_hash: &str,
     ttl_secs: u64,
     wait_budget: Duration,
     poll: Duration,
     mut read_ready: R,
     work: W,
-) -> Result<T, LockError<B::Error, WE>>
+) -> Result<T, LockError<StoreError, WE>>
 where
-    B: LockBackend + Clone + Send + 'static,
     R: FnMut() -> RFut,
-    RFut: Future<Output = Result<Option<T>, B::Error>> + Send,
+    RFut: Future<Output = Result<Option<T>, StoreError>> + Send,
     W: FnOnce() -> WFut,
     WFut: Future<Output = Result<T, WE>> + Send,
     WE: Debug + Send,
@@ -91,17 +92,16 @@ where
 
 /// Run `work` under the extract lock for `url_hash`, deriving the lock TTL
 /// and failover budget from `YTDLP_TIMEOUT_MS`.
-pub async fn with_extract_lock<B, T, R, W, RFut, WFut, WE>(
-    backend: &B,
+pub async fn with_extract_lock<T, R, W, RFut, WFut, WE>(
+    backend: &LeasesRepo,
     url_hash: &str,
     timeout_ms: u64,
     read_ready: R,
     work: W,
-) -> Result<T, LockError<B::Error, WE>>
+) -> Result<T, LockError<StoreError, WE>>
 where
-    B: LockBackend + Clone + Send + 'static,
     R: FnMut() -> RFut,
-    RFut: Future<Output = Result<Option<T>, B::Error>> + Send,
+    RFut: Future<Output = Result<Option<T>, StoreError>> + Send,
     W: FnOnce() -> WFut,
     WFut: Future<Output = Result<T, WE>> + Send,
     WE: Debug + Send,
@@ -152,31 +152,30 @@ mod tests {
         assert_eq!(heartbeat_interval(1), Duration::from_millis(1_000));
     }
 
-    /// Live Valkey round-trip. Ignored by default; run with
-    /// `VALKEY_URL=redis://127.0.0.1:6379 cargo test -- --ignored`.
+    /// Live Valkey round-trip on a fresh keyspace. Needs `VALKEY_TEST_URL`
+    /// (the test helper panics when it is unset).
     #[tokio::test]
     async fn live_valkey_lock_roundtrip() {
-        let url =
-            std::env::var("VALKEY_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_owned());
-        let Ok(store) = bakawatch_store::test_helpers::connect_store(&url).await else {
-            eprintln!("SKIP: no Valkey at {url}");
-            return;
-        };
+        let leases = bakawatch_store::test_helpers::live_store().await.leases;
         let hash = format!("live-{}", std::process::id());
         let key = keys::ytdlp_lock(&hash);
         let ttl = lock_heartbeat_ttl_secs(30_000);
-        assert!(store.try_acquire(&key, "a", ttl).await.expect("acquire"));
-        assert!(!store.try_acquire(&key, "b", ttl).await.expect("re-acquire"));
-        assert!(store.renew(&key, "a", ttl).await.expect("renew"));
-        assert!(!store.renew(&key, "b", ttl).await.expect("foreign renew"));
-        store.release(&key, "a").await.expect("release");
+        assert!(leases.try_acquire(&key, "a", ttl).await.expect("acquire"));
         assert!(
-            store
+            !leases
+                .try_acquire(&key, "b", ttl)
+                .await
+                .expect("re-acquire")
+        );
+        assert!(leases.renew(&key, "a", ttl).await.expect("renew"));
+        assert!(!leases.renew(&key, "b", ttl).await.expect("foreign renew"));
+        leases.release(&key, "a").await.expect("release");
+        assert!(
+            leases
                 .try_acquire(&key, "b", ttl)
                 .await
                 .expect("after release")
         );
-        store.release(&key, "b").await.expect("cleanup release");
-        store.del(&key).await.expect("cleanup del");
+        leases.release(&key, "b").await.expect("cleanup release");
     }
 }

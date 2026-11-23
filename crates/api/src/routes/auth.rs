@@ -289,7 +289,7 @@ fn uniform_denial() -> AuthResponse {
 }
 
 /// Routes for the three local-auth endpoints. The caller wraps the merged
-/// app in the [`session_layer`](crate::session::layer::session_layer) middleware.
+/// app in the [`session_layer`](crate::session::session_layer) middleware.
 pub fn router(state: AuthState) -> Router {
     Router::new()
         .route("/auth/register", post(register))

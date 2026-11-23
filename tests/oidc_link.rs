@@ -21,10 +21,7 @@ use tower_sessions::MemoryStore;
 use bakawatch_auth::oidc_link::{save_link_for, take_link_for};
 use bakawatch_auth::sessions::test_session;
 use bakawatch_auth::test_helpers::{FakeIdp, spawn_idp};
-use bakawatch_store::accounts::AccountRepo;
-use bakawatch_store::admin::AdminBackend;
-use bakawatch_store::identities::OidcStore;
-use bakawatch_store::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
+use bakawatch_store::identities::{LinkOutcome, UnlinkOutcome};
 use bakawatch_store::test_helpers::live_store;
 
 use common::{http_get, http_json, link_flow, oidc_config, oidc_login, register, test_app};
@@ -105,9 +102,7 @@ async fn link_attaches_identity_without_changing_the_account() {
     let (uid, cookie) = register(app.clone(), "Alice").await;
     // An admin linking OIDC must stay an admin: the link changes nothing
     // but the identity rows.
-    AdminBackend::set_site_role(&store.admin, &uid, "admin")
-        .await
-        .unwrap();
+    store.admin.set_site_role(&uid, "admin").await.unwrap();
 
     let (status, body) = link_flow(app.clone(), &sessions, &idp, &cookie).await;
     assert_eq!(status, StatusCode::OK, "link callback: {body}");

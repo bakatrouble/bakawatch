@@ -19,7 +19,6 @@ use crate::routes::local_range;
 use bakawatch_media::local::hls::{HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS};
 use bakawatch_media::local::serve::{HlsRefusal, RangeService, master_playlist, variant_playlist};
 use bakawatch_schema::http::HlsQuery;
-use bakawatch_store::media::seams::LocalStore;
 
 /// RFC 9457 problem body; the message is the stable error code (HLS routes
 /// are GET-only, so no HEAD form needed).
@@ -72,15 +71,12 @@ fn playlist_response(text: String) -> Response {
 /// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
-async fn master_handler<S>(
-    State(state): State<RangeService<S>>,
+async fn master_handler(
+    State(state): State<RangeService>,
     Path(media_id): Path<String>,
     Query(query): Query<HlsQuery>,
     MaybePeer(peer): MaybePeer,
-) -> Response
-where
-    S: LocalStore + Clone + Send + Sync + 'static,
-{
+) -> Response {
     match master_playlist(
         &state,
         &media_id,
@@ -111,15 +107,12 @@ where
 /// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
-async fn variant_handler<S>(
-    State(state): State<RangeService<S>>,
+async fn variant_handler(
+    State(state): State<RangeService>,
     Path((media_id, variant_id)): Path<(String, String)>,
     Query(query): Query<HlsQuery>,
     MaybePeer(peer): MaybePeer,
-) -> Response
-where
-    S: LocalStore + Clone + Send + Sync + 'static,
-{
+) -> Response {
     match variant_playlist(
         &state,
         &media_id,
@@ -139,16 +132,10 @@ where
 
 /// Routes for the master and variant playlists with the rate-limit layers:
 /// per-IP 240/min (reused) + per-viewer 120/min (reused).
-pub fn router<S>(state: RangeService<S>) -> axum::Router
-where
-    S: LocalStore + Clone + Send + Sync + 'static,
-{
+pub fn router(state: RangeService) -> axum::Router {
     axum::Router::new()
-        .route("/media/local/{id}/hls", get(master_handler::<S>))
-        .route(
-            "/media/local/{id}/hls/{variantId}",
-            get(variant_handler::<S>),
-        )
+        .route("/media/local/{id}/hls", get(master_handler))
+        .route("/media/local/{id}/hls/{variantId}", get(variant_handler))
         .layer(bakawatch_ratelimit::http::keyed_limit_nonzero(
             crate::routes::local_range::LOCAL_VIEWER_PER_MINUTE_NZ,
             crate::routes::local_range::LOCAL_VIEWER_BURST_NZ,

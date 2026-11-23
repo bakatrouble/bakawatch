@@ -19,21 +19,17 @@ use super::handler::{ProxyError, ProxyState, proxy_handler};
 use super::hooks::{HlsRewrite, StaleRefreshHook};
 use super::transport::UpstreamTransport;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::media::seams::RoomExists;
-use bakawatch_store::tokens::TokenStore;
 
 /// Route with the API crate's rate-limit layers applied by `apply_rate_limits`
 /// and failures rendered by `map_error`. Tests use this with the identity
 /// closure plus the API error mapping.
-pub fn router<S, D, T, R, K, H>(
-    state: ProxyState<S, D, T, R, K, H>,
+pub fn router<D, T, K, H>(
+    state: ProxyState<D, T, K, H>,
     map_error: fn(ProxyError) -> axum::response::Response,
 ) -> axum::Router
 where
-    S: TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     T: UpstreamTransport + Clone + Send + Sync + 'static,
-    R: RoomExists + Clone + Send + Sync + 'static,
     K: StaleRefreshHook + Clone + Send + Sync + 'static,
     H: HlsRewrite + Clone + Send + Sync + 'static,
 {
@@ -42,16 +38,14 @@ where
 
 /// Same route with `apply_rate_limits` installed outer to the proxy handler
 /// (the API crate passes its governors + 429 counters; tests pass `|r| r`).
-pub fn router_with<S, D, T, R, K, H, F>(
-    state: ProxyState<S, D, T, R, K, H>,
+pub fn router_with<D, T, K, H, F>(
+    state: ProxyState<D, T, K, H>,
     apply_rate_limits: F,
     map_error: fn(ProxyError) -> axum::response::Response,
 ) -> axum::Router
 where
-    S: TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     T: UpstreamTransport + Clone + Send + Sync + 'static,
-    R: RoomExists + Clone + Send + Sync + 'static,
     K: StaleRefreshHook + Clone + Send + Sync + 'static,
     H: HlsRewrite + Clone + Send + Sync + 'static,
     F: FnOnce(axum::Router) -> axum::Router,

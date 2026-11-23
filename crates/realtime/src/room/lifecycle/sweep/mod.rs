@@ -2,7 +2,7 @@
 //!
 //! Random-slug rooms are temporary: once empty for at least
 //! [`TEMP_ROOM_EMPTY_TTL_MS`] (24 h) they are deleted. Candidates come from
-//! the SQL registry ([`RoomRegistry::sweep_candidates`] with a cutoff of
+//! the SQL registry ([`RoomsRepo::sweep_candidates`] with a cutoff of
 //! `now - TTL`); permanence is the guard. Before deleting, each candidate is
 //! rechecked against live Valkey state (canonical): the room must still have
 //! no participants and its live `empty_since_ms` must still be past the
@@ -18,17 +18,16 @@
 //! judges one live state and stays unit-testable.
 
 use std::collections::HashSet;
-use std::fmt::Debug;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::room::lifecycle::delete::remove_room_data;
+use crate::room::lifecycle::delete::{DeleteError, remove_room_data};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::RoomState;
-use bakawatch_store::RoomRegistry;
-use bakawatch_store::seams::DeleteStore;
 use bakawatch_store::slugs::is_permanent;
+use bakawatch_store::sql::SqlStoreError;
+use bakawatch_store::store::{LiveRoomsRepo, RoomsRepo};
 
 /// Empty age after which a temporary room is swept: 24 h.
 pub const TEMP_ROOM_EMPTY_TTL_MS: i64 = 24 * 60 * 60 * 1000;
@@ -48,11 +47,11 @@ pub struct SweepOutcome {
 /// Why [`sweep_once`] aborted: the registry or the live store failed. The
 /// next timer tick retries.
 #[derive(Debug)]
-pub enum SweepError<R, S> {
+pub enum SweepError {
     /// The registry candidate list or cleanup failed.
-    Registry(R),
+    Registry(SqlStoreError),
     /// The live Valkey read or data removal failed.
-    Store(S),
+    Store(DeleteError),
 }
 
 /// Whether `state` is eligible for sweeping at `now_ms`: temporary, no
@@ -79,12 +78,12 @@ pub fn sweepable(state: &RoomState, now_ms: i64) -> bool {
 /// whose live state is gone (stale registry rows are cleaned), and rooms
 /// the live recheck keeps are skipped. Idempotent: re-running over the same
 /// registry deletes nothing new.
-pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
-    registry: &R,
-    store: &S,
+pub async fn sweep_once(
+    registry: &RoomsRepo,
+    store: &LiveRoomsRepo,
     now_ms: i64,
     is_live: &(dyn Fn(&str) -> bool + Send + Sync),
-) -> Result<SweepOutcome, SweepError<R::Error, S::Error>> {
+) -> Result<SweepOutcome, SweepError> {
     let cutoff = now_ms.saturating_sub(TEMP_ROOM_EMPTY_TTL_MS);
     let candidates = registry
         .sweep_candidates(cutoff)
@@ -104,7 +103,11 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
         if is_live(room_id) {
             continue;
         }
-        let Some(live) = store.load_state(room_id).await.map_err(SweepError::Store)? else {
+        let live = store
+            .get_state(room_id)
+            .await
+            .map_err(|err| SweepError::Store(DeleteError::Store(format!("{err:?}"))))?;
+        let Some(live) = live else {
             // Valkey state is gone (deleted without registry cleanup):
             // drop the stale row so later passes stop seeing it.
             registry
@@ -149,18 +152,14 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
 /// `live_rooms` snapshots the rooms with connected sockets before each pass
 /// (the registry lives in the WS state; the sweep module stays store-only).
 /// Store failures warn and retry on the next tick.
-pub fn spawn_sweep_task_with_shutdown<R, S, L, Fut>(
-    registry: R,
-    store: S,
+pub fn spawn_sweep_task_with_shutdown<L, Fut>(
+    registry: RoomsRepo,
+    store: LiveRoomsRepo,
     interval: Duration,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
     live_rooms: L,
 ) -> tokio::task::JoinHandle<()>
 where
-    R: RoomRegistry + Send + Sync + 'static,
-    S: DeleteStore + Send + Sync + 'static,
-    R::Error: Debug,
-    S::Error: Debug,
     L: Fn() -> Fut + Send + Sync + 'static,
     Fut: Future<Output = HashSet<String>> + Send,
 {

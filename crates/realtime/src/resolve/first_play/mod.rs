@@ -10,8 +10,8 @@
 //! or an advance onto a ready/error item — resolves nothing.
 //!
 //! Guard choice: the N02 resolve lease (`media:ytdlp:resolve-lease:{room}:{item}`,
-//! [`LeaseBackend`](bakawatch_media::ytdlp::lease::LeaseBackend)) is the single-flight
-//! guard, taken with [`try_acquire`](bakawatch_media::ytdlp::lock::LockBackend::try_acquire)
+//! [`LeasesRepo`](bakawatch_store::store::LeasesRepo)) is the single-flight
+//! guard, taken with [`try_acquire`](bakawatch_store::store::LeasesRepo::try_acquire)
 //! (atomic `SET NX`). The item-state check (`resolving` + non-empty source URL)
 //! is only a pre-filter, evaluated twice: once in the pure op (to decide
 //! `Resolve` vs `Done`) and once after re-loading (the loser of a race sees
@@ -28,11 +28,8 @@ use crate::room::state::now_ms;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
-use bakawatch_store::leases::{
-    LeaseBackend, encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs,
-};
-use bakawatch_store::seams::ReclaimRoomStore;
-use bakawatch_store::tokens::TokenStore;
+use bakawatch_store::leases::{encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs};
+use bakawatch_store::store::{LeasesRepo, LiveRoomsRepo, TokensRepo};
 use bakawatch_store::valkey::keys;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was
@@ -68,18 +65,15 @@ pub struct FirstPlayTarget<'a> {
 /// Resolve one `resolving` item at most once: re-load, pre-filter on item
 /// state, take the N02 lease (`SET NX`), run `resolve`, mint (S05), save,
 /// and release the lease. `resolve` maps `(url, name)` to the T19 outcome.
-pub async fn resolve_item_once<R, L, T, D, F, Fut>(
-    rooms: &R,
-    leases: &L,
-    tokens: &T,
+pub async fn resolve_item_once<D, F, Fut>(
+    rooms: &LiveRoomsRepo,
+    leases: &LeasesRepo,
+    tokens: &TokensRepo,
     dns: &D,
     target: &FirstPlayTarget<'_>,
     resolve: F,
 ) -> ResolveOnce
 where
-    R: ReclaimRoomStore + Sync,
-    L: LeaseBackend,
-    T: TokenStore,
     D: DnsLookup + Sync,
     F: FnOnce(String, Option<String>) -> Fut,
     Fut: Future<Output = Result<ResolvedMedia, ResolveFailure>> + Send,
@@ -91,7 +85,7 @@ where
         room_id,
         item_id,
     } = *target;
-    let mut state = match rooms.load_room(room_id).await {
+    let mut state = match rooms.get_state(room_id).await {
         Ok(Some(state)) => state,
         Ok(None) => return ResolveOnce::Skipped,
         Err(_) => return ResolveOnce::Failed,
@@ -138,7 +132,7 @@ where
     let saved = finalize_resolve(&mut state, tokens, dns, outcome, &ctx, &target)
         .await
         .is_ok()
-        && rooms.save_room(&state).await.is_ok();
+        && rooms.put_state(&state).await.is_ok();
     let _ = leases.release_lease(&lease_key, &token).await;
     let _ = leases.untrack_pending(&member).await;
     if saved {

@@ -9,7 +9,7 @@
 //! nor `Referer`, so requests with both headers absent are allowed.
 //!
 //! The expected origin comes from `PUBLIC_DOMAIN` with the same scheme rule
-//! as the session cookie ([`crate::session::layer::cookie_secure`]): a
+//! as the session cookie ([`crate::session::cookie_secure`]): a
 //! schemeless value means `https`, an explicit `http://` value is honoured.
 //! When `PUBLIC_DOMAIN` is unset (local development) the guard is off.
 

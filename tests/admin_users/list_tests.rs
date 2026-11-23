@@ -137,7 +137,9 @@ async fn invalid_site_role_is_400_without_audit() {
         audit_entries(&backend).await,
         [] as [std::string::String; 0]
     );
-    let row = AccountStore::load_account(&backend.accounts, &target)
+    let row = backend
+        .accounts
+        .find_by_uid(&target)
         .await
         .unwrap()
         .unwrap();

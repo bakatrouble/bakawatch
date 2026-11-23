@@ -5,11 +5,11 @@ use crate::valkey::{self, StoreError};
 
 /// Session records and the `user:{uid}:sessions` index.
 #[derive(Clone, Debug)]
-pub struct Sessions {
+pub struct SessionsRepo {
     cache: valkey::Store,
 }
 
-impl Sessions {
+impl SessionsRepo {
     pub(crate) fn new(cache: valkey::Store) -> Self {
         Self { cache }
     }

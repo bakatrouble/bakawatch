@@ -102,7 +102,7 @@ fn backend_unavailable() -> Response {
 }
 
 /// Route for `GET /api/me`. The caller wraps the merged app in the
-/// [`session_layer`](crate::session::layer::session_layer) middleware.
+/// [`session_layer`](crate::session::session_layer) middleware.
 pub fn router(state: MeState) -> Router {
     Router::new().route("/me", get(me)).with_state(state)
 }

@@ -1,15 +1,12 @@
-//! Valkey login-throttle counters: [`ThrottleStore`] for [`Store`].
+//! Valkey login-throttle counters on [`Store`].
 //!
 //! The trait, snapshot, and window constants stay in `crate::throttle`.
 
-use crate::throttle::{ThrottleSnapshot, ThrottleStore};
-
 use super::Store;
+use crate::throttle::ThrottleSnapshot;
 
-impl ThrottleStore for Store {
-    type Error = crate::valkey::StoreError;
-
-    async fn fail_count(&self, key: &str) -> Result<u64, Self::Error> {
+impl Store {
+    pub(crate) async fn fail_count(&self, key: &str) -> Result<u64, crate::valkey::StoreError> {
         Ok(self
             .get(key)
             .await?
@@ -17,20 +14,27 @@ impl ThrottleStore for Store {
             .unwrap_or(0))
     }
 
-    async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, Self::Error> {
+    pub(crate) async fn fail_ttl(
+        &self,
+        key: &str,
+    ) -> Result<Option<i64>, crate::valkey::StoreError> {
         self.ttl(key).await
     }
 
-    async fn record_fail(&self, key: &str, ttl_secs: u64) -> Result<u64, Self::Error> {
+    pub(crate) async fn record_fail(
+        &self,
+        key: &str,
+        ttl_secs: u64,
+    ) -> Result<u64, crate::valkey::StoreError> {
         self.incr_with_ttl(key, ttl_secs).await
     }
 
     #[allow(clippy::cast_sign_loss)] // counters clamped non-negative; TTLs map negatives to None.
-    async fn check_both(
+    pub(crate) async fn check_both(
         &self,
         ip_key: &str,
         user_key: &str,
-    ) -> Result<ThrottleSnapshot, Self::Error> {
+    ) -> Result<ThrottleSnapshot, crate::valkey::StoreError> {
         // One round trip: both counters plus both TTLs. Negative TTLs
         // (missing key, or a key with no expiry) map to `None`.
         const SCRIPT: &str = r#"local a = redis.call("GET", KEYS[1])
@@ -47,12 +51,12 @@ return {tonumber(a) or 0, tonumber(b) or 0, redis.call("TTL", KEYS[1]), redis.ca
     }
 
     #[allow(clippy::cast_sign_loss)] // INCR counts clamped non-negative; never negative.
-    async fn record_both(
+    pub(crate) async fn record_both(
         &self,
         ip_key: &str,
         user_key: &str,
         ttl_secs: u64,
-    ) -> Result<(u64, u64), Self::Error> {
+    ) -> Result<(u64, u64), crate::valkey::StoreError> {
         // One round trip: both INCRs, each EXPIREd only on creation so a
         // failure never extends the fixed window.
         const SCRIPT: &str = r#"local n1 = redis.call("INCR", KEYS[1])

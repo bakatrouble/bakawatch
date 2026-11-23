@@ -27,8 +27,6 @@ use bakawatch_media::local::{BLOCK_BYTES, MAX_SINGLE_READ_BYTES, viewer::issue_v
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 use bakawatch_store::media::model::LocalMediaMeta;
-use bakawatch_store::media::seams::{BlockCache as _, MediaMetaStore as _};
-use bakawatch_store::store::MediaCache;
 
 const SIZE: usize = 600_000;
 
@@ -38,7 +36,7 @@ fn data() -> Vec<u8> {
 }
 
 #[allow(clippy::cast_possible_truncation)] // fixture consts (600_000, 256 KiB) fit u64/usize.
-async fn ready_state() -> (RangeService<MediaCache>, Store, String, Vec<u8>) {
+async fn ready_state() -> (RangeService, Store, String, Vec<u8>) {
     let store = bakawatch_store::test_helpers::live_store().await;
     let data = data();
     store
@@ -72,11 +70,7 @@ async fn ready_state() -> (RangeService<MediaCache>, Store, String, Vec<u8>) {
     (state, store, vt, data)
 }
 
-async fn get(
-    state: RangeService<MediaCache>,
-    vt: &str,
-    range: &str,
-) -> (StatusCode, http::HeaderMap, Vec<u8>) {
+async fn get(state: RangeService, vt: &str, range: &str) -> (StatusCode, http::HeaderMap, Vec<u8>) {
     let uri = format!("/api/media/local/m1?vt={vt}&uid=u1");
     let mut req = Request::builder()
         .method(Method::GET)

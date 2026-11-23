@@ -1,40 +1,31 @@
-//! bakawatch storage layer: repository traits, the Valkey backend, and the
-//! SQL backend (SeaORM).
+//! bakawatch storage layer: the Valkey backend, the SQL backend (SeaORM),
+//! and the repos the rest of the workspace programs against.
 //!
 //! Split out of the single-crate layout: everything here depends on
 //! [`bakawatch_schema`] and [`bakawatch_telemetry`] only, never on the other
 //! crates.
 //!
-//! * Repository traits
-//!   ([`AccountRepo`](repos::accounts::AccountRepo),
-//!   [`AccountStore`](repos::accounts::AccountStore),
-//!   [`OidcStore`](repos::identities::OidcStore), [`IdentityRepo`],
-//!   [`RoomRegistry`], [`AuditLog`], [`LiveRoomState`]):
-//!   the durable seams handlers program against, with their row types and
-//!   key helpers. [`contract`] is the shared behaviour suite every SQL
-//!   backend must pass.
-//! * [`store`]: the [`Store`] handle with one repo struct per repository;
-//!   the repos hold the inner Valkey and SQL handles and implement the
-//!   traits, so callers never touch a backend directly.
+//! * [`store`]: the [`Store`] handle with one concrete repo struct per
+//!   repository (`accounts`, `identities`, `rooms`, `audit`, `admin`,
+//!   `throttles`, `live`, `leases`, `tokens`, `media`, `sessions`). Each repo
+//!   holds the inner Valkey and SQL handles it needs and exposes inherent
+//!   methods; callers take the concrete repo type, never a trait.
 //! * [`valkey`]: the Valkey [`Store`](valkey::Store), key builders, and
-//!   timeouts, plus its inherent blocks (the per-user session index) and the
-//!   trait impls it owns (`TokenStore`, `LockBackend`, `LeaseBackend`,
-//!   `AdminSessions`). Account rows and OIDC links live in SQL only.
-//! * [`leases`]: the extract-lock/resolve-lease seams and their TTL math,
-//!   next to the `Store` impls.
-//! * [`room_state`]: the room-record error and CAS outcome types, and the
-//!   revision CAS script the ephemeral half runs.
-//! * [`sql`]: the SeaORM [`SqlStore`](sql::SqlStore) (SQLite and Postgres)
-//!   implementing every repository trait.
-//! * [`admin`], [`cli_admin`], [`throttle`]: the storage-facing backend
-//!   seams — admin accounts and the CLI `AdminStore` (SQL), admin sessions
-//!   (Valkey), admin room listings (the registry), and `ThrottleStore`
-//!   (Valkey).
+//!   timeouts, plus its inherent blocks (the per-user session index, the
+//!   login throttle counters, the lease and lock scripts).
+//! * [`sql`]: the SeaORM [`SqlStore`](sql::SqlStore) (SQLite and Postgres).
+//!   Its methods are crate-private; the repos are the public surface.
+//! * [`repos`]: row types and the pure helpers of each repository.
+//! * [`leases`], [`room_state`], [`throttle`], [`tokens`], [`media`],
+//!   [`seams`], [`admin`], [`cli_admin`]: the per-area types and constants,
+//!   next to the Valkey and SQL methods that serve them.
+//! * [`contract`]: the storage behaviour suite the SQL backend runs in its
+//!   own tests.
 //!
 //! I/O lives here: Valkey commands and SQL queries. Pure policy (throttle
 //! evaluation in `bakawatch-api`, admin decision logic in the binary's
 //! `cli::admin`, session bookkeeping in `bakawatch-api`) stays with its
-//! callers, generic over these traits.
+//! callers.
 
 pub mod admin;
 pub mod cli_admin;
@@ -44,9 +35,10 @@ mod contract_rename;
 pub mod leases;
 pub mod media;
 pub mod password;
+pub mod publish;
 pub mod repos;
 pub mod room_state;
-pub mod seams;
+pub mod slugs;
 pub mod sql;
 pub mod store;
 // Test-only behind `test-helpers`: integration tests connect
@@ -60,13 +52,9 @@ pub mod throttle;
 pub mod tokens;
 pub mod valkey;
 
-pub use cli_admin::{AdminStore as CliAdminStore, CreateResult};
-pub use repos::audit::AuditLog;
-pub use repos::identities::IdentityRepo;
-pub use repos::rooms::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
-pub use repos::{accounts, audit, identities, rooms};
+pub use cli_admin::CreateResult;
+pub use repos::rooms::{RenameOutcome, RoomRegistration};
+pub use repos::{accounts, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
 pub use store::Store;
-pub use throttle::{ThrottleSnapshot, ThrottleStore};
-pub mod publish;
-pub mod slugs;
+pub use throttle::ThrottleSnapshot;

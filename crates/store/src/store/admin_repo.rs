@@ -1,58 +1,25 @@
 //! Admin repo: the admin view over accounts (SQL), the session index
-//! (Valkey), and the room listings, behind [`AdminBackend`] and
-//! [`AdminRoomList`].
+//! (Valkey), and the room listings. The `admin create` flow and the audit
+//! writer live here too, so the CLI and the routes share one repo.
 
-use crate::repos::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
-use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
 use bakawatch_schema::room::RoomState;
 
-use super::Admin;
-use crate::admin::{AdminBackend, AdminRoomList, AdminSessions};
-use crate::repos::accounts::{AccountRepo, RegisterOutcome};
-use crate::repos::audit::AuditLog;
+use super::AdminRepo;
+use super::room_record;
+use crate::cli_admin::CreateResult;
+use crate::repos::accounts::{RegisterOutcome, StoredAccount};
+use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use crate::sql::SqlStoreError;
+use crate::valkey;
 
-impl AccountStore for Admin {
-    type Error = SqlStoreError;
-
-    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
-        AccountStore::claim_account(&self.sql, new).await
-    }
-
-    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
-        AccountStore::lookup_uid(&self.sql, name_key).await
-    }
-
-    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountStore::load_account(&self.sql, uid).await
-    }
-}
-
-impl OidcStore for Admin {
-    async fn lookup_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        OidcStore::lookup_identity(&self.sql, provider, sub).await
-    }
-
-    async fn claim_oidc_account(
-        &self,
-        new: NewOidcAccount<'_>,
-    ) -> Result<ClaimOidcOutcome, Self::Error> {
-        OidcStore::claim_oidc_account(&self.sql, new).await
-    }
-
-    async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        OidcStore::load_identities(&self.sql, uid).await
-    }
-}
-
-impl AdminBackend for Admin {
-    async fn list_accounts(&self) -> Result<Vec<StoredAccount>, Self::Error> {
-        // Same order as the Valkey scan: lowercase username, then uid.
-        let mut rows = AdminBackend::list_accounts(&self.sql).await?;
+impl AdminRepo {
+    /// Every account row, sorted by lowercase username then uid.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn list_accounts(&self) -> Result<Vec<StoredAccount>, SqlStoreError> {
+        let mut rows = self.sql.list_accounts().await?;
         rows.sort_by(|a, b| {
             a.username
                 .to_lowercase()
@@ -62,111 +29,224 @@ impl AdminBackend for Admin {
         Ok(rows)
     }
 
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        AdminBackend::set_site_role(&self.sql, uid, role).await
+    /// Find an account by username (case-insensitive).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_by_name(
+        &self,
+        username: &str,
+    ) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.find_by_username(username).await
     }
 
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        AdminBackend::set_disabled(&self.sql, uid, disabled).await
+    /// Read the account row by uid.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.find_by_uid(uid).await
     }
 
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AdminBackend::append_audit(&self.sql, entry_json).await
-    }
-}
-
-impl AdminSessions for Admin {
-    type Error = SqlStoreError;
-
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(AdminSessions::live_session_ids(&self.cache, uid).await?)
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(AdminSessions::forget_session(&self.cache, uid, sid).await?)
+    /// Create an account with the `user` role.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn create_account(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<RegisterOutcome, SqlStoreError> {
+        self.sql.create_account(username, password_hash).await
     }
 
-    async fn revoke_sessions_fast(&self, uid: &str) -> Result<Option<u64>, Self::Error> {
-        Ok(AdminSessions::revoke_sessions_fast(&self.cache, uid).await?)
+    /// Create an account as an admin: the claim, then the role overwrite.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn create_admin(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<CreateResult, SqlStoreError> {
+        match self.sql.create_account(username, password_hash).await? {
+            RegisterOutcome::Created { uid } => {
+                self.sql
+                    .set_site_role(&uid, crate::cli_admin::SITE_ROLE_ADMIN)
+                    .await?;
+                Ok(CreateResult::Created { uid })
+            }
+            RegisterOutcome::NameTaken => Ok(CreateResult::NameTaken),
+        }
     }
-}
 
-impl AdminRoomList for Admin {
-    type Error = SqlStoreError;
+    /// Overwrite the `site_role` field of `user:{uid}`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), SqlStoreError> {
+        self.sql.set_site_role(uid, role).await
+    }
 
-    async fn list_room_states(&self) -> Result<Vec<RoomState>, Self::Error> {
+    /// Overwrite the `disabled` flag of `user:{uid}`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), SqlStoreError> {
+        self.sql.set_disabled(uid, disabled).await
+    }
+
+    /// The stored argon2id PHC string; `None` when the row is absent.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn password_hash(&self, uid: &str) -> Result<Option<String>, SqlStoreError> {
+        self.sql.password_hash(uid).await
+    }
+
+    /// Overwrite the password hash.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), SqlStoreError> {
+        self.sql.set_password_hash(uid, hash).await
+    }
+
+    /// Overwrite the display name (`None` clears it).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_display_name(
+        &self,
+        uid: &str,
+        display_name: Option<&str>,
+    ) -> Result<(), SqlStoreError> {
+        self.sql.set_display_name(uid, display_name).await
+    }
+
+    /// Remove the account and its links. `true` when a row was removed.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn delete_account(&self, uid: &str) -> Result<bool, SqlStoreError> {
+        self.sql.delete_account(uid).await
+    }
+
+    /// The uid linked to `(provider, sub)`, if any.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn lookup_identity(
+        &self,
+        provider: &str,
+        sub: &str,
+    ) -> Result<Option<String>, SqlStoreError> {
+        self.sql.lookup_identity(provider, sub).await
+    }
+
+    /// Claim a new OIDC account atomically.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn claim_oidc_account(
+        &self,
+        new: NewOidcAccount<'_>,
+    ) -> Result<ClaimOidcOutcome, SqlStoreError> {
+        self.sql.claim_oidc_account(new).await
+    }
+
+    /// The provider names linked to `uid`, sorted.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {
+        self.sql.load_identities(uid).await
+    }
+
+    /// Append one JSON entry to `audit:admin`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn append_audit(&self, entry_json: &str) -> Result<(), SqlStoreError> {
+        self.sql.append_audit(entry_json).await
+    }
+
+    /// One page of audit entries, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn list_audit(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<String>, SqlStoreError> {
+        self.sql.list_audit(offset, limit).await
+    }
+
+    /// Live session ids tracked for `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, valkey::StoreError> {
+        self.cache.session_index_ids(uid).await
+    }
+
+    /// Drop `sid` from `uid`'s index; no-op when absent.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), valkey::StoreError> {
+        self.cache.session_index_remove(uid, sid).await
+    }
+
+    /// Revoke every session of `uid` plus the index in one step, returning
+    /// the revoked count.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn revoke_sessions_fast(&self, uid: &str) -> Result<u64, valkey::StoreError> {
+        self.cache.revoke_sessions(uid).await
+    }
+
+    /// Every room record, in no particular order, with the live half merged.
+    /// Unreadable rows are skipped with a warning, never failing the page.
+    ///
+    /// # Errors
+    ///
+    /// A SQL or Valkey failure.
+    pub async fn list_room_states(&self) -> Result<Vec<RoomState>, SqlStoreError> {
         // The durable rows are the room list; each merges its live half.
         let mut rooms = Vec::new();
-        for record in super::room_record::durable_list_all(self.sql.db()).await? {
+        for record in room_record::durable_list_all(self.sql.db()).await? {
             rooms.push(self.merge_live(record).await?);
         }
         Ok(rooms)
     }
-}
 
-impl AccountRepo for Admin {
-    type Error = SqlStoreError;
-
-    async fn create_account(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<RegisterOutcome, Self::Error> {
-        AccountRepo::create_account(&self.sql, username, password_hash).await
-    }
-
-    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountRepo::find_by_username(&self.sql, username).await
-    }
-
-    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountRepo::find_by_uid(&self.sql, uid).await
-    }
-
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        AccountRepo::set_disabled(&self.sql, uid, disabled).await
-    }
-
-    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
-        AccountRepo::password_hash(&self.sql, uid).await
-    }
-
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        AccountRepo::set_password_hash(&self.sql, uid, hash).await
-    }
-
-    async fn set_display_name(
-        &self,
-        uid: &str,
-        display_name: Option<&str>,
-    ) -> Result<(), Self::Error> {
-        AccountRepo::set_display_name(&self.sql, uid, display_name).await
-    }
-
-    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
-        AccountRepo::delete_account(&self.sql, uid).await
-    }
-}
-
-impl AuditLog for Admin {
-    type Error = SqlStoreError;
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AuditLog::append_audit(&self.sql, entry_json).await
-    }
-
-    async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
-        AuditLog::list_audit(&self.sql, offset, limit).await
-    }
-}
-
-impl Admin {
     /// Merge a durable row with its live half.
     async fn merge_live(
         &self,
         record: bakawatch_schema::room::split::DurableRoom,
     ) -> Result<RoomState, SqlStoreError> {
-        let ephemeral = super::room_record::ephemeral_load(&self.cache, &record.room_id).await?;
-        Ok(super::room_record::merged(record, ephemeral))
+        let ephemeral = room_record::ephemeral_load(&self.cache, &record.room_id).await?;
+        Ok(room_record::merged(record, ephemeral))
     }
 }

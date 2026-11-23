@@ -23,7 +23,7 @@ use crate::room::state::now_ms;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::dns::SystemDns;
 use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-use bakawatch_store::seams::ReclaimRoomStore;
+use bakawatch_store::store::LiveRoomsRepo;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.
@@ -41,19 +41,18 @@ pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
 /// Re-run one abandoned resolve: `resolve` maps `(url, name)` to the T19
 /// outcome, minted before apply. A still-`resolving` item resolves-or-errors and
 /// persists; anything else is dropped without a re-run or a write.
-pub async fn handle_abandoned_resolve<S, F, Fut>(
-    store: &S,
+pub async fn handle_abandoned_resolve<F, Fut>(
+    store: &LiveRoomsRepo,
     serve: &WsConfig,
     room_id: String,
     item_id: String,
     resolve: F,
 ) -> ReclaimDecision
 where
-    S: ReclaimRoomStore + Sync,
     F: FnOnce(String, Option<String>) -> Fut,
     Fut: Future<Output = Result<ResolvedMedia, ResolveFailure>> + Send,
 {
-    let mut state = match store.load_room(&room_id).await {
+    let mut state = match store.get_state(&room_id).await {
         Ok(Some(state)) => state,
         Ok(None) => return ReclaimDecision::Dropped,
         Err(err) => {
@@ -85,7 +84,7 @@ where
         let _ = apply_resolve_error(&mut state, &item_id, RESOLVE_ABANDONED, &ctx);
         ReclaimDecision::MarkedError
     };
-    if let Err(err) = store.save_room(&state).await {
+    if let Err(err) = store.put_state(&state).await {
         tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room save failed");
         return ReclaimDecision::MarkedError;
     }
@@ -152,11 +151,11 @@ mod tests {
         config
     }
 
-    async fn live_rooms() -> bakawatch_store::store::LiveRooms {
+    async fn live_rooms() -> bakawatch_store::store::LiveRoomsRepo {
         bakawatch_store::test_helpers::live_store().await.live
     }
 
-    async fn seeded_room(status: &str) -> (bakawatch_store::store::LiveRooms, u64) {
+    async fn seeded_room(status: &str) -> (bakawatch_store::store::LiveRoomsRepo, u64) {
         let store = live_rooms().await;
         let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
         state.playlist.push(PlaylistItem {
@@ -192,7 +191,7 @@ mod tests {
         }
     }
 
-    async fn saved_item(store: &bakawatch_store::store::LiveRooms) -> PlaylistItem {
+    async fn saved_item(store: &bakawatch_store::store::LiveRoomsRepo) -> PlaylistItem {
         store
             .get_state("r1")
             .await

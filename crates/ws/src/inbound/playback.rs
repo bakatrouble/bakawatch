@@ -11,7 +11,7 @@ use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::ws::ClientMessage;
-use bakawatch_schema::ws::client::playback::command_from_message;
+use bakawatch_schema::ws::client::playback_command_from_message;
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room
@@ -49,7 +49,7 @@ pub(crate) async fn handle_playback(
     let updated = state
         .backend()
         .update_room(&room, |room_state| {
-            let cmd = command_from_message(msg).map_err(|_| "invalid_payload")?;
+            let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
             debug_assert_eq!(cmd.op(), op);
             playback::apply_command(room_state, &cmd, &actor, now, limit);
             Ok::<(), &'static str>(())

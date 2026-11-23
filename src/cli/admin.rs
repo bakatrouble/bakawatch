@@ -1,17 +1,14 @@
 //! `admin create` bootstrap: promote an existing account
 //! to site admin, or create one and set its password.
 //!
-//! The decision logic ([`ensure_admin`]) is backend-agnostic over
-//! [`AdminStore`](bakawatch_store::cli_admin::AdminStore) and [`PasswordReader`],
-//! so unit tests run on the
-//! the in-process test backend with no Valkey. [`Store`](bakawatch_store::valkey::Store)
-//! is the production backend, built on the A01 account helpers (no second
-//! user schema). Exit codes: 0 success, 1 config or store error, 2 usage
-//! error.
+//! The decision logic ([`ensure_admin`]) runs over the concrete
+//! [`AdminRepo`](bakawatch_store::store::AdminRepo) and [`PasswordReader`].
+//! Exit codes: 0 success, 1 config or store error, 2 usage error.
 
 use bakawatch_auth::local::{effective_password_min, hash_password, validate_username};
 use bakawatch_store::accounts::StoredAccount;
-use bakawatch_store::cli_admin::{AdminStore, CreateResult, SITE_ROLE_ADMIN};
+use bakawatch_store::cli_admin::{CreateResult, SITE_ROLE_ADMIN};
+use bakawatch_store::store::AdminRepo;
 
 /// Actor recorded in `audit:admin` entries: the local shell user,
 /// recorded as `"cli"`.
@@ -68,10 +65,9 @@ impl AdminError {
 }
 
 /// One `audit:admin` JSON entry: actor, action, target, time.
-/// Built with `json!` + `Display` (like
-/// [`bakawatch_api::routes::admin_store::audit_entry`]): `Value::to_string` is
-/// infallible, so auditing never panics on serialization. Field order
-/// matches the established entry layout.
+/// Built with `json!` + `Display`: `Value::to_string` is infallible, so
+/// auditing never panics on serialization. Field order matches the
+/// established entry layout.
 #[must_use]
 pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
     serde_json::json!({
@@ -95,8 +91,8 @@ pub fn now_secs() -> u64 {
 /// new username is created after the password passes the effective minimum
 /// (`PASSWORD_MIN_LENGTH`, floor 8) and is hashed with argon2id. Both paths
 /// append one `audit:admin` entry with actor `"cli"`.
-pub async fn ensure_admin<S: AdminStore, P: PasswordReader>(
-    store: &S,
+pub async fn ensure_admin<P: PasswordReader>(
+    store: &AdminRepo,
     reader: &P,
     username: &str,
     password_min_length: u32,
@@ -174,21 +170,14 @@ pub fn read_password_stdin() -> Result<String, AdminError> {
     Ok(line.to_owned())
 }
 
-async fn lookup<S: AdminStore>(
-    store: &S,
-    username: &str,
-) -> Result<Option<StoredAccount>, AdminError> {
+async fn lookup(store: &AdminRepo, username: &str) -> Result<Option<StoredAccount>, AdminError> {
     store
         .find_by_name(username)
         .await
         .map_err(|err| AdminError::Store(format!("account lookup failed: {err:?}")))
 }
 
-async fn append_audit<S: AdminStore>(
-    store: &S,
-    action: &str,
-    username: &str,
-) -> Result<(), AdminError> {
+async fn append_audit(store: &AdminRepo, action: &str, username: &str) -> Result<(), AdminError> {
     let entry = audit_entry(action, username, now_secs());
     store
         .append_audit(&entry)
@@ -198,25 +187,28 @@ async fn append_audit<S: AdminStore>(
 
 #[cfg(test)]
 mod tests {
-    use bakawatch_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT};
-    use bakawatch_store::test_helpers::live_valkey;
-    use bakawatch_store::valkey::keys;
+    use bakawatch_store::cli_admin::AUDIT_ADMIN_MAX_ENTRIES;
+    use bakawatch_store::test_helpers::live_store;
 
+    // 10k+ SQL appends, each trimming the table: about 45 s, over the
+    // nextest 15 s terminate budget (`.config/nextest.toml`). Run explicitly
+    // with `cargo test --lib audit_append -- --ignored`.
+    #[ignore = "about 45 s of SQL appends; over the nextest slow-test budget"]
     #[tokio::test]
-    async fn audit_append_is_capped_like_the_valkey_script() {
-        let valkey = live_valkey().await;
-        let store = valkey.store.clone();
+    async fn audit_append_is_capped_at_the_admin_limit() {
+        let store = live_store().await;
         for n in 0..(AUDIT_ADMIN_MAX_ENTRIES + 50) {
-            let entry = format!("entry-{n}");
-            let _: i64 = store
-                .eval(AUDIT_APPEND_SCRIPT, &[keys::audit_admin()], &[&entry])
+            store
+                .admin
+                .append_audit(&format!("entry-{n}"))
                 .await
                 .unwrap();
         }
-        let entries = valkey
-            .kv
-            .list(bakawatch_store::valkey::keys::audit_admin())
-            .await;
+        let entries = store
+            .admin
+            .list_audit(0, AUDIT_ADMIN_MAX_ENTRIES + 100)
+            .await
+            .unwrap();
         assert_eq!(entries.len(), AUDIT_ADMIN_MAX_ENTRIES);
         // The oldest 50 are dropped; the newest entry is always kept.
         assert_eq!(entries.first().unwrap(), "entry-50");

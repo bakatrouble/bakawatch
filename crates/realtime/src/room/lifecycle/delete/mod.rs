@@ -10,13 +10,14 @@
 //! from `room:index` (which frees the slug), from the owner's
 //! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
 //! never indexed), from `room:pending-prunes`, and from the SQL registry
-//! ([`RoomRegistry::remove_room`](bakawatch_store::RoomRegistry)). Proxy
-//! tokens need no sweep: [`bakawatch_media::proxy::handler::RoomExists`]
-//! reads the state key, so a deleted room rejects its tokens. The caller must
-//! be the owner (session account, or the anonymous `userId + userSecret`
-//! pair, T06) or a site admin; an admin deleting someone else's room writes
-//! one entry through the [`AuditLog`](bakawatch_store::AuditLog) trait (SQL
-//! in production). The Valkey seam is [`bakawatch_store::seams::DeleteStore`].
+//! ([`RoomsRepo::remove_room`](bakawatch_store::store::RoomsRepo::remove_room)).
+//! Proxy tokens need no sweep: the media proxy checks the room state key
+//! through [`LiveRoomsRepo`](bakawatch_store::store::LiveRoomsRepo), so a
+//! deleted room rejects its tokens. The caller must be the owner (session
+//! account, or the anonymous `userId + userSecret` pair, T06) or a site
+//! admin; an admin deleting someone else's room writes one entry through
+//! [`AuditRepo::append_audit`](bakawatch_store::store::AuditRepo::append_audit)
+//! (SQL in production).
 pub mod request;
 
 use std::fmt::Debug;
@@ -26,9 +27,8 @@ use serde_json::json;
 use crate::identity::stored_identity_matches;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState};
-use bakawatch_store::seams::DeleteStore;
+use bakawatch_store::store::{AuditRepo, LiveRoomsRepo, RoomsRepo};
 use bakawatch_store::valkey::keys;
-use bakawatch_store::{AuditLog, RoomRegistry};
 
 /// Outcome of [`delete_room`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,8 +95,8 @@ pub fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> String {
 
 /// Whether `actor` owns `state`: id match, plus the secret check for
 /// anonymous owners (T06). Store failures map to [`DeleteError::Store`].
-pub async fn check_owner<S: DeleteStore>(
-    store: &S,
+pub async fn check_owner(
+    store: &LiveRoomsRepo,
     state: &RoomState,
     actor: &Caller,
 ) -> Result<bool, DeleteError> {
@@ -121,17 +121,17 @@ pub async fn check_owner<S: DeleteStore>(
 /// Delete `room_id` when `actor` is the owner or a site admin. Removes every
 /// room key family (media and previews via their per-room index sets), frees
 /// the slug via `room:index`, removes the SQL registry row, and audits an
-/// admin deleting someone else's room through [`AuditLog`] (SQL in
+/// admin deleting someone else's room through [`AuditRepo`] (SQL in
 /// production, so the admin audit readers see it).
-pub async fn delete_room<L: DeleteStore, R: RoomRegistry, A: AuditLog>(
-    store: &L,
-    rooms: &R,
-    audit: &A,
+pub async fn delete_room(
+    store: &LiveRoomsRepo,
+    rooms: &RoomsRepo,
+    audit: &AuditRepo,
     room_id: &str,
     actor: &Caller,
 ) -> Result<DeleteOutcome, DeleteError> {
     let state = store
-        .load_state(room_id)
+        .get_state(room_id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?
         .ok_or(DeleteError::NotFound)?;
@@ -140,16 +140,16 @@ pub async fn delete_room<L: DeleteStore, R: RoomRegistry, A: AuditLog>(
     if !owner && !admin {
         return Err(DeleteError::Forbidden);
     }
-    remove_room_data(store, room_id, &state)
-        .await
-        .map_err(|err| DeleteError::Store(store_error(&err)))?;
+    remove_room_data(store, room_id, &state).await?;
     // The SQL registry mirrors the Valkey index; absent rows are ignored.
-    RoomRegistry::remove_room(rooms, room_id)
+    rooms
+        .remove_room(room_id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     if admin && actor.user_id() != state.owner_id {
         let entry = delete_audit_entry(actor.user_id(), room_id, now_secs());
-        AuditLog::append_audit(audit, &entry)
+        audit
+            .append_audit(&entry)
             .await
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }
@@ -170,24 +170,36 @@ pub async fn delete_room<L: DeleteStore, R: RoomRegistry, A: AuditLog>(
 /// rooms, and the `room:pending-prunes` member. The caller loads the state
 /// first (the owner kind decides the owner-set removal) and audits when its
 /// own path requires it.
-pub async fn remove_room_data<S: DeleteStore>(
-    store: &S,
+pub async fn remove_room_data(
+    store: &LiveRoomsRepo,
     room_id: &str,
     state: &RoomState,
-) -> Result<(), S::Error> {
+) -> Result<(), DeleteError> {
+    let store_err = |err: &dyn Debug| DeleteError::Store(format!("{err:?}"));
     let mut garbage = vec![
         keys::room_state(room_id),
         keys::room_identity(room_id),
         keys::room_presence(room_id),
     ];
-    for id in store.take_room_media(room_id).await? {
+    for id in store
+        .take_room_media(room_id)
+        .await
+        .map_err(|err| store_err(&err))?
+    {
         garbage.push(keys::local_media(&id));
         garbage.push(keys::local_media_blocks(&id));
     }
-    for id in store.take_room_previews(room_id).await? {
+    for id in store
+        .take_room_previews(room_id)
+        .await
+        .map_err(|err| store_err(&err))?
+    {
         garbage.push(keys::playlist_preview(&id));
     }
-    store.delete_keys(&garbage).await?;
+    store
+        .delete_keys(&garbage)
+        .await
+        .map_err(|err| store_err(&err))?;
     // The state was loaded by the caller, so the owner uid is still known
     // even though the state key is already gone. Anonymous owners were never
     // indexed (`None` skips the owner set).
@@ -196,13 +208,15 @@ pub async fn remove_room_data<S: DeleteStore>(
     } else {
         None
     };
-    store.remove_from_index(room_id, owner_uid).await?;
-    store.remove_from_pending(room_id).await?;
+    store
+        .remove_from_index(room_id, owner_uid)
+        .await
+        .map_err(|err| store_err(&err))?;
+    store
+        .remove_from_pending(room_id)
+        .await
+        .map_err(|err| store_err(&err))?;
     Ok(())
-}
-
-fn store_error(err: &impl Debug) -> String {
-    format!("{err:?}")
 }
 
 /// Current Unix time in seconds, for audit entries. Local copy of the

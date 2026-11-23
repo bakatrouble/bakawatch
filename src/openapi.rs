@@ -14,9 +14,9 @@
 //! operations reference, so WS-only types never appear here.
 //!
 //! Auth: the API authenticates by session cookie (`bakawatch_session`, see
-//! [`bakawatch_api::session::layer::SESSION_COOKIE_NAME`]), documented as the
+//! [`bakawatch_api::session::SESSION_COOKIE_NAME`]), documented as the
 //! `sessionCookie` apiKey-in-cookie scheme; protected operations require it.
-//! Errors are the real [`bakawatch_schema::http::system::problem`] bodies (oas-forge
+//! Errors are the real [`bakawatch_schema::http::ProblemBody`] bodies (oas-forge
 //! `@problem` cannot express the `error`/`rooms` members), referenced as
 //! `application/problem+json`.
 

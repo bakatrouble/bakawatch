@@ -1,15 +1,15 @@
 //! SSRF-gated, deduped proxy-token mint (T20).
 //!
-//! The payload, the [`TokenStore`] port, and the helpers live in
-//! [`bakawatch_store::tokens`]; the SSRF gate lives in
-//! [`crate::url_safety::guard`]. Tests exercise these functions through the
-//! Valkey-backed store on a live Valkey.
+//! The payload and the helpers live in [`bakawatch_store::tokens`], the
+//! token repo is [`bakawatch_store::store::TokensRepo`], and the SSRF gate
+//! lives in [`crate::url_safety::guard`]. Tests exercise these functions
+//! against the live Valkey repo.
 
 use std::collections::{HashMap, HashSet};
 
+use bakawatch_store::store::TokensRepo;
 use bakawatch_store::tokens::{
-    MEDIA_PROXY_TTL_SECS, MintMeta, ProxyPayload, TokenStore, TokenStoreError, generate_token,
-    url_sha256_hex,
+    MEDIA_PROXY_TTL_SECS, MintMeta, ProxyPayload, TokenStoreError, generate_token, url_sha256_hex,
 };
 use thiserror::Error;
 
@@ -34,8 +34,8 @@ pub const PAIRED_BLOCKED_COMMENT: &str = "#EXT-X-PROXY-BLOCKED: child URI droppe
 
 /// SSRF-gated, deduped mint: SSRF-checks the URL, reuses the live token from
 /// the by-url index (upgrading stale referer/room meta), or mints fresh.
-pub async fn mint_or_reuse<S, D>(
-    store: &S,
+pub async fn mint_or_reuse<D>(
+    store: &TokensRepo,
     dns: &D,
     allow: &AllowList,
     url: &str,
@@ -43,7 +43,6 @@ pub async fn mint_or_reuse<S, D>(
     now_ms: u64,
 ) -> Result<String, MintError>
 where
-    S: TokenStore,
     D: DnsLookup,
 {
     assert_public_http_url_resolved_with_allowlist(url, dns, allow)?;
@@ -90,8 +89,8 @@ where
 /// Mint a token whose body is served directly (paired-HLS master from T19).
 /// `anchor_url` is SSRF-gated and stored for the proxy's check; the body is
 /// never fetched. Always a fresh token with no by-url index.
-pub async fn mint_synthetic_playlist<S, D>(
-    store: &S,
+pub async fn mint_synthetic_playlist<D>(
+    store: &TokensRepo,
     dns: &D,
     allow: &AllowList,
     playlist_body: String,
@@ -100,7 +99,6 @@ pub async fn mint_synthetic_playlist<S, D>(
     now_ms: u64,
 ) -> Result<String, MintError>
 where
-    S: TokenStore,
     D: DnsLookup,
 {
     assert_public_http_url_resolved_with_allowlist(anchor_url, dns, allow)?;
@@ -125,8 +123,8 @@ where
 /// [`mint_or_reuse`] (SSRF-gated, deduped, room context in `meta`). A blocked
 /// child is dropped with [`PAIRED_BLOCKED_COMMENT`]; a store failure is
 /// returned so the caller fails closed instead of serving raw URLs.
-pub async fn rewrite_paired_master_body<S, D>(
-    store: &S,
+pub async fn rewrite_paired_master_body<D>(
+    store: &TokensRepo,
     dns: &D,
     allow: &AllowList,
     body: &str,
@@ -134,7 +132,6 @@ pub async fn rewrite_paired_master_body<S, D>(
     now_ms: u64,
 ) -> Result<String, MintError>
 where
-    S: TokenStore,
     D: DnsLookup,
 {
     let mut candidates: Vec<String> = Vec::new();

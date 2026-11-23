@@ -6,7 +6,7 @@
 //! resolve [`lease`](super::lease), which share the same heartbeat rule.
 use std::time::Duration;
 
-use super::lock::LockBackend;
+use bakawatch_store::store::LeasesRepo;
 
 /// Renews a held key on a timer until dropped. Dropping aborts the task,
 /// so a finished extract or resolve never leaks a heartbeat.
@@ -16,16 +16,14 @@ pub struct HeartbeatGuard {
 
 impl HeartbeatGuard {
     /// Spawn the heartbeat; [`Drop`] (or [`stop`](Self::stop)) ends it.
-    pub fn start<B>(
-        backend: B,
+    #[must_use]
+    pub fn start(
+        backend: LeasesRepo,
         key: String,
         token: String,
         ttl_secs: u64,
         interval: Duration,
-    ) -> Self
-    where
-        B: LockBackend + Clone + Send + 'static,
-    {
+    ) -> Self {
         let task = tokio::spawn(async move {
             let mut ticker = tokio::time::interval(interval);
             ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);

@@ -15,8 +15,9 @@ use tower_sessions::Session;
 
 use super::sessions::session_user;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
-use bakawatch_store::accounts::AccountRepo;
 use bakawatch_store::accounts::StoredAccount;
+use bakawatch_store::sql::SqlStoreError;
+use bakawatch_store::store::AccountsRepo;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
 /// to `User`: the admin role is only ever written as `"admin"`.
@@ -60,10 +61,10 @@ pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<Stri
 /// The session's account row, or `None` for anonymous sessions (no uid,
 /// unknown uid, disabled account). Store errors propagate so callers can
 /// fail closed instead of silently downgrading.
-pub async fn session_account<S: AccountRepo>(
-    accounts: &S,
+pub async fn session_account(
+    accounts: &AccountsRepo,
     session: &Session,
-) -> Result<Option<StoredAccount>, S::Error> {
+) -> Result<Option<StoredAccount>, SqlStoreError> {
     let Some(uid) = session_user(session).await else {
         return Ok(None);
     };
@@ -73,10 +74,10 @@ pub async fn session_account<S: AccountRepo>(
 
 /// The session's account [`Caller`], or `None` for anonymous sessions
 /// (see [`session_account`]).
-pub async fn session_caller<S: AccountRepo>(
-    accounts: &S,
+pub async fn session_caller(
+    accounts: &AccountsRepo,
     session: &Session,
-) -> Result<Option<Caller>, S::Error> {
+) -> Result<Option<Caller>, SqlStoreError> {
     Ok(session_account(accounts, session)
         .await?
         .as_ref()

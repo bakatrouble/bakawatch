@@ -9,7 +9,7 @@ use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_api::routes::playlist::{PlaylistState, router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_config::Cli;
 use bakawatch_realtime::hub::RoomHub;
@@ -17,7 +17,7 @@ use bakawatch_realtime::identity::hash_secret;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_store::accounts::RegisterOutcome;
 
 pub(crate) fn serve_config() -> bakawatch_config::ServeConfig {
     Cli::try_parse_from(["bakawatch", "--valkey-url", "redis://127.0.0.1:6379"])
@@ -44,7 +44,9 @@ pub(crate) async fn register(
     store: &Store,
     username: &str,
 ) -> (String, String) {
-    let uid = match register_account(&store.accounts, username, "hash")
+    let uid = match store
+        .accounts
+        .create_account(username, "hash")
         .await
         .unwrap()
     {

@@ -28,6 +28,11 @@ base64 = { workspace = true, optional = true }
 hmac = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 
+[dev-dependencies]
+# Unit tests use the live-Valkey/SQL helpers, which sit behind the store's
+# `test-helpers` feature (never in [dependencies]).
+bakawatch-store = { workspace = true, features = ["test-helpers"] }
+
 [features]
 test-helpers = ["dep:axum", "dep:base64", "dep:hmac", "dep:sha2"]
 

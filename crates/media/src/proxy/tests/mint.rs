@@ -4,7 +4,6 @@ use crate::proxy::mint::MintError;
 use crate::proxy::mint::{mint_or_reuse, mint_synthetic_playlist};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakawatch_store::tokens::TokenStore;
 use bakawatch_store::tokens::{MintMeta, url_sha256_hex};
 use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 use bakawatch_store::valkey::keys;
@@ -33,9 +32,7 @@ fn meta() -> MintMeta {
 #[tokio::test]
 #[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
 async fn mint_stores_payload_with_ttl() {
-    let Some((_server, store)) = super::token_store().await else {
-        return;
-    };
+    let (valkey, store) = super::token_repo().await;
     let token = mint_or_reuse(
         &store,
         &FakeDns,
@@ -54,12 +51,12 @@ async fn mint_stores_payload_with_ttl() {
     assert_eq!(payload.url, "https://cdn.example/v.mp4");
     assert_eq!(payload.room_id.as_deref(), Some("room-1"));
     assert_eq!(payload.created_at_ms, 1_000_000);
-    // No fake clock on the store backend: the TTL read back is real, so it
-    // holds the full window (minus a small scheduling allowance).
-    let ttl = store
+    // The TTL read back is real, so it holds the full window (minus a small
+    // scheduling allowance).
+    let ttl = valkey
+        .kv
         .ttl(&keys::media_proxy(&token))
         .await
-        .expect("TTL reads")
         .expect("token key has a TTL");
     assert!(
         ttl <= MEDIA_PROXY_TTL_SECS as i64 && ttl >= MEDIA_PROXY_TTL_SECS as i64 - 60,
@@ -70,9 +67,7 @@ async fn mint_stores_payload_with_ttl() {
 #[tokio::test]
 #[allow(clippy::cast_possible_wrap)] // TTL const is week-scale; `as` cannot wrap.
 async fn mint_dedupes_by_url_and_upgrades_meta() {
-    let Some((_server, store)) = super::token_store().await else {
-        return;
-    };
+    let (valkey, store) = super::token_repo().await;
     let allow = AllowList::empty();
     let first = mint_or_reuse(
         &store,
@@ -85,18 +80,15 @@ async fn mint_dedupes_by_url_and_upgrades_meta() {
     .await
     .expect("first mint");
     // Stand in for elapsed time: shrink the TTLs, so the second mint's
-    // sliding refresh is observable on a real (clockless) backend.
-    store
-        .touch(&keys::media_proxy(&first), 100)
-        .await
-        .expect("shrink token TTL");
-    store
-        .touch(
+    // sliding refresh is observable on the live backend.
+    valkey.kv.expire(&keys::media_proxy(&first), 100).await;
+    valkey
+        .kv
+        .expire(
             &keys::media_proxy_by_url(&url_sha256_hex("https://cdn.example/v.mp4")),
             100,
         )
-        .await
-        .expect("shrink index TTL");
+        .await;
     let second = mint_or_reuse(
         &store,
         &FakeDns,
@@ -115,10 +107,10 @@ async fn mint_dedupes_by_url_and_upgrades_meta() {
         .expect("present");
     assert_eq!(payload.referer.as_deref(), Some("https://app.example/"));
     // Sliding TTL: refreshed back to the full window, not stuck shrunken.
-    let ttl = store
+    let ttl = valkey
+        .kv
         .ttl(&keys::media_proxy(&first))
         .await
-        .expect("TTL reads")
         .expect("token key has a TTL");
     assert!(
         ttl <= MEDIA_PROXY_TTL_SECS as i64 && ttl >= MEDIA_PROXY_TTL_SECS as i64 - 60,
@@ -128,9 +120,7 @@ async fn mint_dedupes_by_url_and_upgrades_meta() {
 
 #[tokio::test]
 async fn mint_recovers_from_dangling_by_url_index() {
-    let Some((_server, store)) = super::token_store().await else {
-        return;
-    };
+    let (_valkey, store) = super::token_repo().await;
     let allow = AllowList::empty();
     let url = "https://cdn.example/v.mp4";
     let stale = "stale-token".to_owned();
@@ -147,9 +137,7 @@ async fn mint_recovers_from_dangling_by_url_index() {
 
 #[tokio::test]
 async fn mint_rejects_unsafe_url_before_touching_store() {
-    let Some((_server, store)) = super::token_store().await else {
-        return;
-    };
+    let (_valkey, store) = super::token_repo().await;
     let err = mint_or_reuse(
         &store,
         &FakeDns,
@@ -165,9 +153,7 @@ async fn mint_rejects_unsafe_url_before_touching_store() {
 
 #[tokio::test]
 async fn synthetic_mint_serves_body_without_by_url_index() {
-    let Some((_server, store)) = super::token_store().await else {
-        return;
-    };
+    let (_valkey, store) = super::token_repo().await;
     let token = mint_synthetic_playlist(
         &store,
         &FakeDns,

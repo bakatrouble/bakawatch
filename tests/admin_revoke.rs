@@ -1,5 +1,6 @@
-//! Session-revocation tests over the in-process [`SqlStore`],
-//! against the real store instead of a second fake.
+//! Session-revocation tests against the live store: `revoke_all_sessions`
+//! drops the target's session records (in Valkey, through the real
+//! `ValkeySessionStore`) and its session index.
 
 #![allow(
     clippy::unwrap_used,
@@ -11,12 +12,12 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use tower_sessions::{MemoryStore, SessionStore as _};
+use tower_sessions::SessionStore as _;
 
 use bakawatch_auth::admin::revoke_all_sessions;
-use bakawatch_store::accounts::PasswordStore;
-use bakawatch_store::accounts::{RegisterOutcome, register_account};
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::test_helpers::live_store;
 
 fn owned_record(uid: &str) -> tower_sessions::session::Record {
     let mut data = std::collections::HashMap::new();
@@ -30,37 +31,40 @@ fn owned_record(uid: &str) -> tower_sessions::session::Record {
 
 #[tokio::test]
 async fn revoke_all_sessions_drops_records_and_index() {
-    let valkey = live_valkey().await;
-    let backend = live_sql(&valkey.store).await;
-    let uid = match register_account(&backend, "RevokeMe", "hash")
+    let store = live_store().await;
+    let uid = match store
+        .accounts
+        .create_account("RevokeMe", "hash")
         .await
         .unwrap()
     {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    let sessions = MemoryStore::default();
+    let sessions = ValkeySessionStore::new(store.sessions.clone());
     let mut ids = Vec::new();
     for _ in 0..3 {
         let record = owned_record(&uid);
         sessions.save(&record).await.unwrap();
-        PasswordStore::track_session(&backend, &uid, &record.id.to_string())
+        store
+            .accounts
+            .track_session(&uid, &record.id.to_string())
             .await
             .unwrap();
         ids.push(record.id);
     }
     // Index litter (no record behind it) is dropped too.
-    PasswordStore::track_session(&backend, &uid, "litter")
-        .await
-        .unwrap();
-    revoke_all_sessions(&backend, &sessions, &uid)
+    store.accounts.track_session(&uid, "litter").await.unwrap();
+    revoke_all_sessions(&store.admin, &uid)
         .await
         .expect("revoke");
     for id in &ids {
         assert!(sessions.load(id).await.unwrap().is_none(), "record gone");
     }
     assert!(
-        PasswordStore::live_session_ids(&backend, &uid)
+        store
+            .accounts
+            .live_session_ids(&uid)
             .await
             .unwrap()
             .is_empty(),

@@ -17,12 +17,12 @@ pub mod client;
 pub mod envelope;
 pub mod server;
 
+pub use client::MessageKind;
+pub use client::PlaylistPreviewMessage;
 pub use client::media::{
     AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage,
 };
 pub use client::message::ClientMessage;
-pub use client::message_kind::MessageKind;
-pub use client::playlist_ingest::PlaylistPreviewMessage;
 pub use client::signal::{LocalMediaSignalMessage, SignalBody, SignalType};
 pub use envelope::Envelope;
 pub use server::media::{

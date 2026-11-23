@@ -1,29 +1,19 @@
 //! The storage handle: [`Store`] holds one repo struct per repository.
 //!
-//! Each repo struct implements the repository traits and holds the inner
-//! handles it needs: the Valkey cache and the SQL database. The inner
-//! handles are not fields of [`Store`] and are not public, so callers reach
-//! data only through the repos.
+//! Each repo struct holds the inner handles it needs (the Valkey cache and
+//! the SQL database) and exposes its operations as inherent methods. The
+//! inner handles are not fields of [`Store`] and are not public, so callers
+//! reach data only through the repos.
 
 use std::time::Duration;
 
-use crate::repos::accounts::{
-    AccountRepo as AccountRepoTrait, AccountStore, ClaimOutcome, NewAccount, PasswordStore,
-    RegisterOutcome, StoredAccount,
-};
-use crate::repos::identities::{
-    ClaimOidcOutcome, LinkOutcome, NewOidcAccount, OidcLinkStore, OidcStore, UnlinkOutcome,
-};
 use bakawatch_schema::room::RoomState;
 
-use crate::cli_admin::{AdminStore as AdminStoreTrait, CreateResult};
-use crate::repos::audit::AuditLog;
-use crate::repos::identities::IdentityRepo;
-use crate::repos::rooms::{
-    LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry as RoomRegistryTrait,
-};
+use crate::repos::accounts::{RegisterOutcome, StoredAccount};
+use crate::repos::identities::{ClaimOidcOutcome, LinkOutcome, NewOidcAccount, UnlinkOutcome};
+use crate::repos::rooms::{RenameOutcome, RoomRegistration};
 use crate::sql::{SqlStore, SqlStoreError};
-use crate::throttle::{ThrottleSnapshot, ThrottleStore};
+use crate::throttle::ThrottleSnapshot;
 use crate::valkey;
 
 mod admin_repo;
@@ -33,37 +23,38 @@ mod media_repo;
 pub(crate) mod room_record;
 mod sessions;
 
-pub use live::LiveRooms;
-pub use media_cache::{Leases, Tokens};
-pub use media_repo::MediaCache;
-pub use sessions::Sessions;
+pub use live::LiveRoomsRepo;
+pub use media_cache::{LeasesRepo, TokensRepo};
+pub use media_repo::MediaCacheRepo;
+pub use sessions::SessionsRepo;
 
 /// The storage handle: one repo struct per repository. Both backends are
 /// required, so the constructor fails when either is unreachable.
 #[derive(Clone, Debug)]
 pub struct Store {
     /// Accounts, passwords, and the account's live sessions.
-    pub accounts: Accounts,
+    pub accounts: AccountsRepo,
     /// OIDC identities and their links.
-    pub identities: Identities,
+    pub identities: IdentitiesRepo,
     /// Durable room registry (SQL rows; reads merge the live half).
-    pub rooms: Rooms,
+    pub rooms: RoomsRepo,
     /// Admin audit log.
-    pub audit: Audit,
-    /// CLI admin operations.
-    pub admin: Admin,
+    pub audit: AuditRepo,
+    /// CLI admin operations and the admin views over accounts, sessions,
+    /// and rooms.
+    pub admin: AdminRepo,
     /// Login throttles (ephemeral, Valkey).
-    pub throttles: Throttles,
+    pub throttles: ThrottlesRepo,
     /// The room record with its realtime seams: both halves and the CAS.
-    pub live: LiveRooms,
+    pub live: LiveRoomsRepo,
     /// Single-flight locks and resolve leases (ephemeral, Valkey).
-    pub leases: Leases,
+    pub leases: LeasesRepo,
     /// Media proxy tokens (ephemeral, Valkey).
-    pub tokens: Tokens,
+    pub tokens: TokensRepo,
     /// Local media meta, blocks, viewer capabilities, negative cache.
-    pub media: MediaCache,
+    pub media: MediaCacheRepo,
     /// Session records and the per-user session index (ephemeral, Valkey).
-    pub sessions: Sessions,
+    pub sessions: SessionsRepo,
 }
 
 impl Store {
@@ -97,345 +88,420 @@ impl Store {
 
     fn build(cache: valkey::Store, sql: SqlStore) -> Self {
         Self {
-            accounts: Accounts {
+            accounts: AccountsRepo {
                 sql: sql.clone(),
                 cache: cache.clone(),
             },
-            identities: Identities { sql: sql.clone() },
-            rooms: Rooms { sql: sql.clone() },
-            live: LiveRooms::new(sql.clone(), cache.clone()),
-            leases: Leases::new(cache.clone()),
-            tokens: Tokens::new(cache.clone()),
-            media: MediaCache::new(cache.clone()),
-            sessions: Sessions::new(cache.clone()),
-            audit: Audit { sql: sql.clone() },
-            admin: Admin {
+            identities: IdentitiesRepo { sql: sql.clone() },
+            rooms: RoomsRepo { sql: sql.clone() },
+            live: LiveRoomsRepo::new(sql.clone(), cache.clone()),
+            leases: LeasesRepo::new(cache.clone()),
+            tokens: TokensRepo::new(cache.clone()),
+            media: MediaCacheRepo::new(cache.clone()),
+            sessions: SessionsRepo::new(cache.clone()),
+            audit: AuditRepo { sql: sql.clone() },
+            admin: AdminRepo {
                 sql,
                 cache: cache.clone(),
             },
-            throttles: Throttles { cache },
+            throttles: ThrottlesRepo { cache },
         }
     }
 }
 
 /// Account repo: durable account rows in SQL, live sessions in Valkey.
 #[derive(Clone, Debug)]
-pub struct Accounts {
+pub struct AccountsRepo {
     sql: SqlStore,
     cache: valkey::Store,
 }
 
 /// OIDC identity repo, durable in SQL.
 #[derive(Clone, Debug)]
-pub struct Identities {
+pub struct IdentitiesRepo {
     sql: SqlStore,
 }
 
 /// Durable room registry (SQL). The whole record with its live half is
-/// [`LiveRooms`].
+/// [`LiveRoomsRepo`].
 #[derive(Clone, Debug)]
-pub struct Rooms {
+pub struct RoomsRepo {
     sql: SqlStore,
 }
 
 /// Audit log repo, durable in SQL.
 #[derive(Clone, Debug)]
-pub struct Audit {
+pub struct AuditRepo {
     sql: SqlStore,
 }
 
 /// Admin repo: accounts and the admin view over sessions and rooms.
 #[derive(Clone, Debug)]
-pub struct Admin {
+pub struct AdminRepo {
     sql: SqlStore,
     cache: valkey::Store,
 }
 
 /// Login throttle repo, ephemeral in Valkey.
 #[derive(Clone, Debug)]
-pub struct Throttles {
+pub struct ThrottlesRepo {
     cache: valkey::Store,
 }
 
-impl AccountRepoTrait for Accounts {
-    type Error = SqlStoreError;
-
-    async fn create_account(
+impl AccountsRepo {
+    /// Claim `username` and create its row (first claim wins, case
+    /// insensitive). See [`SqlStore::create_account`].
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn create_account(
         &self,
         username: &str,
         password_hash: &str,
-    ) -> Result<RegisterOutcome, Self::Error> {
-        AccountRepoTrait::create_account(&self.sql, username, password_hash).await
+    ) -> Result<RegisterOutcome, SqlStoreError> {
+        self.sql.create_account(username, password_hash).await
     }
 
-    async fn find_by_username(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountRepoTrait::find_by_username(&self.sql, username).await
+    /// Find an account by username (case-insensitive).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_by_username(
+        &self,
+        username: &str,
+    ) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.find_by_username(username).await
     }
 
-    async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountRepoTrait::find_by_uid(&self.sql, uid).await
+    /// Read the account row by uid.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.find_by_uid(uid).await
     }
 
-    async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), Self::Error> {
-        AccountRepoTrait::set_disabled(&self.sql, uid, disabled).await
+    /// Overwrite the `disabled` flag.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_disabled(&self, uid: &str, disabled: bool) -> Result<(), SqlStoreError> {
+        self.sql.set_disabled(uid, disabled).await
     }
 
-    async fn password_hash(&self, uid: &str) -> Result<Option<String>, Self::Error> {
-        AccountRepoTrait::password_hash(&self.sql, uid).await
+    /// The stored argon2id PHC string; `None` when the row is absent.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn password_hash(&self, uid: &str) -> Result<Option<String>, SqlStoreError> {
+        self.sql.password_hash(uid).await
     }
 
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        AccountRepoTrait::set_password_hash(&self.sql, uid, hash).await
+    /// Overwrite the password hash.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), SqlStoreError> {
+        self.sql.set_password_hash(uid, hash).await
     }
 
-    async fn set_display_name(
+    /// Overwrite the display name (`None` clears it).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn set_display_name(
         &self,
         uid: &str,
         display_name: Option<&str>,
-    ) -> Result<(), Self::Error> {
-        AccountRepoTrait::set_display_name(&self.sql, uid, display_name).await
+    ) -> Result<(), SqlStoreError> {
+        self.sql.set_display_name(uid, display_name).await
     }
 
-    async fn delete_account(&self, uid: &str) -> Result<bool, Self::Error> {
-        AccountRepoTrait::delete_account(&self.sql, uid).await
-    }
-}
-
-impl AccountStore for Accounts {
-    type Error = SqlStoreError;
-
-    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
-        AccountStore::claim_account(&self.sql, new).await
+    /// Remove the account and its links. `true` when a row was removed.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn delete_account(&self, uid: &str) -> Result<bool, SqlStoreError> {
+        self.sql.delete_account(uid).await
     }
 
-    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
-        AccountStore::lookup_uid(&self.sql, name_key).await
+    /// Record `sid` as live for `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn track_session(&self, uid: &str, sid: &str) -> Result<(), valkey::StoreError> {
+        self.cache.session_index_add(uid, sid).await
     }
 
-    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountStore::load_account(&self.sql, uid).await
-    }
-}
-
-impl PasswordStore for Accounts {
-    async fn set_password_hash(&self, uid: &str, hash: &str) -> Result<(), Self::Error> {
-        PasswordStore::set_password_hash(&self.sql, uid, hash).await
-    }
-
-    async fn track_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(self.cache.session_index_add(uid, sid).await?)
+    /// Live session ids tracked for `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, valkey::StoreError> {
+        self.cache.session_index_ids(uid).await
     }
 
-    async fn live_session_ids(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        Ok(self.cache.session_index_ids(uid).await?)
-    }
-
-    async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), Self::Error> {
-        Ok(self.cache.session_index_remove(uid, sid).await?)
+    /// Drop `sid` from `uid`'s index; no-op when absent.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn forget_session(&self, uid: &str, sid: &str) -> Result<(), valkey::StoreError> {
+        self.cache.session_index_remove(uid, sid).await
     }
 }
 
-impl OidcStore for Identities {
-    async fn lookup_identity(
+impl IdentitiesRepo {
+    /// Find the account linked to `(provider, sub)` or create it. See
+    /// [`find_or_create_account`](crate::repos::identities::find_or_create_account).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_or_create_account(
+        &self,
+        preferred_username: Option<&str>,
+        sub: &str,
+    ) -> Result<
+        crate::repos::identities::FindOrCreateOutcome,
+        crate::repos::identities::FindOrCreateError<SqlStoreError>,
+    > {
+        crate::repos::identities::find_or_create_account(&self.sql, preferred_username, sub).await
+    }
+
+    /// The uid linked to `(provider, sub)`, if any.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn lookup_identity(
         &self,
         provider: &str,
         sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        OidcStore::lookup_identity(&self.sql, provider, sub).await
+    ) -> Result<Option<String>, SqlStoreError> {
+        self.sql.lookup_identity(provider, sub).await
     }
 
-    async fn claim_oidc_account(
+    /// The provider names linked to `uid`, sorted.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {
+        self.sql.load_identities(uid).await
+    }
+
+    /// Read the account row by uid (the OIDC find-or-create flow).
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
+        self.sql.load_account(uid).await
+    }
+
+    /// Claim a name, uid, and identity for a new OIDC account atomically.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn claim_oidc_account(
         &self,
         new: NewOidcAccount<'_>,
-    ) -> Result<ClaimOidcOutcome, Self::Error> {
-        OidcStore::claim_oidc_account(&self.sql, new).await
+    ) -> Result<ClaimOidcOutcome, SqlStoreError> {
+        self.sql.claim_oidc_account(new).await
     }
 
-    async fn load_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        OidcStore::load_identities(&self.sql, uid).await
-    }
-}
-
-impl AccountStore for Identities {
-    type Error = SqlStoreError;
-
-    async fn claim_account(&self, new: NewAccount<'_>) -> Result<ClaimOutcome, Self::Error> {
-        AccountStore::claim_account(&self.sql, new).await
-    }
-
-    async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, Self::Error> {
-        AccountStore::lookup_uid(&self.sql, name_key).await
-    }
-
-    async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AccountStore::load_account(&self.sql, uid).await
-    }
-}
-
-impl OidcLinkStore for Identities {
-    async fn link_identity(
+    /// Attach `(provider, sub)` to `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn link_identity(
         &self,
         provider: &str,
         sub: &str,
         uid: &str,
-    ) -> Result<LinkOutcome, Self::Error> {
-        OidcLinkStore::link_identity(&self.sql, provider, sub, uid).await
+    ) -> Result<LinkOutcome, SqlStoreError> {
+        self.sql.link_identity(provider, sub, uid).await
     }
 
-    async fn unlink_identity(
+    /// Detach `provider` from `uid`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn unlink_identity(
         &self,
         provider: &str,
         uid: &str,
-    ) -> Result<UnlinkOutcome, Self::Error> {
-        OidcLinkStore::unlink_identity(&self.sql, provider, uid).await
+    ) -> Result<UnlinkOutcome, SqlStoreError> {
+        self.sql.unlink_identity(provider, uid).await
     }
 }
 
-impl IdentityRepo for Identities {
-    type Error = SqlStoreError;
-
-    async fn find_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        IdentityRepo::find_identity(&self.sql, provider, sub).await
-    }
-
-    async fn link_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-        uid: &str,
-    ) -> Result<LinkOutcome, Self::Error> {
-        IdentityRepo::link_identity(&self.sql, provider, sub, uid).await
-    }
-
-    async fn unlink_identity(
-        &self,
-        provider: &str,
-        uid: &str,
-    ) -> Result<UnlinkOutcome, Self::Error> {
-        IdentityRepo::unlink_identity(&self.sql, provider, uid).await
-    }
-
-    async fn list_identities(&self, uid: &str) -> Result<Vec<String>, Self::Error> {
-        IdentityRepo::list_identities(&self.sql, uid).await
-    }
-}
-
-impl AuditLog for Audit {
-    type Error = SqlStoreError;
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AuditLog::append_audit(&self.sql, entry_json).await
-    }
-
-    async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
-        AuditLog::list_audit(&self.sql, offset, limit).await
-    }
-}
-
-impl RoomRegistryTrait for Rooms {
-    type Error = SqlStoreError;
-
-    async fn register_room(
+impl RoomsRepo {
+    /// Register a room in the durable registry.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn register_room(
         &self,
         reg: RoomRegistration<'_>,
-    ) -> Result<Option<RoomState>, Self::Error> {
-        RoomRegistryTrait::register_room(&self.sql, reg).await
+    ) -> Result<Option<RoomState>, SqlStoreError> {
+        self.sql.register_room(reg).await
     }
 
-    async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        RoomRegistryTrait::find_room(&self.sql, slug).await
+    /// The durable room with this slug, merged with its live half.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
+        self.sql.find_room(slug).await
     }
 
-    async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
-        RoomRegistryTrait::list_owned_rooms(&self.sql, uid).await
+    /// Rooms owned by `uid`, merged with their live halves.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, SqlStoreError> {
+        self.sql.list_owned_rooms(uid).await
     }
 
-    async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
-        RoomRegistryTrait::remove_room(&self.sql, room_id).await
+    /// Remove a room's registry row.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn remove_room(&self, room_id: &str) -> Result<(), SqlStoreError> {
+        self.sql.remove_room(room_id).await
     }
 
-    async fn rename_room(
+    /// Rename a room's slug in the registry.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn rename_room(
         &self,
         old_slug: &str,
         new_slug: &str,
         now_ms: i64,
-    ) -> Result<RenameOutcome, Self::Error> {
-        RoomRegistryTrait::rename_room(&self.sql, old_slug, new_slug, now_ms).await
+    ) -> Result<RenameOutcome, SqlStoreError> {
+        self.sql.rename_room(old_slug, new_slug, now_ms).await
     }
 
-    async fn sweep_candidates(
+    /// Rooms empty for at least `empty_older_than_ms`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn sweep_candidates(
         &self,
         empty_older_than_ms: i64,
-    ) -> Result<Vec<RoomState>, Self::Error> {
-        RoomRegistryTrait::sweep_candidates(&self.sql, empty_older_than_ms).await
+    ) -> Result<Vec<RoomState>, SqlStoreError> {
+        self.sql.sweep_candidates(empty_older_than_ms).await
+    }
+
+    /// The live room state for `slug`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
+        self.sql.live_room_state(slug).await
     }
 }
 
-impl LiveRoomState for Rooms {
-    type Error = SqlStoreError;
+impl AuditRepo {
+    /// Append one JSON entry to `audit:admin`.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn append_audit(&self, entry_json: &str) -> Result<(), SqlStoreError> {
+        self.sql.append_audit(entry_json).await
+    }
 
-    async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
-        LiveRoomState::live_room_state(&self.sql, slug).await
+    /// One page of audit entries, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn list_audit(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<String>, SqlStoreError> {
+        self.sql.list_audit(offset, limit).await
     }
 }
 
-impl ThrottleStore for Throttles {
-    type Error = valkey::StoreError;
-
-    async fn fail_count(&self, key: &str) -> Result<u64, Self::Error> {
-        ThrottleStore::fail_count(&self.cache, key).await
+impl ThrottlesRepo {
+    /// Current failure count; missing or expired keys read as zero.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure (the caller denies, fail-closed).
+    pub async fn fail_count(&self, key: &str) -> Result<u64, valkey::StoreError> {
+        self.cache.fail_count(key).await
     }
 
-    async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, Self::Error> {
-        ThrottleStore::fail_ttl(&self.cache, key).await
+    /// Remaining TTL in seconds, if the key has one.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn fail_ttl(&self, key: &str) -> Result<Option<i64>, valkey::StoreError> {
+        self.cache.fail_ttl(key).await
     }
 
-    async fn record_fail(&self, key: &str, ttl_secs: u64) -> Result<u64, Self::Error> {
-        ThrottleStore::record_fail(&self.cache, key, ttl_secs).await
+    /// Atomically increment, setting the TTL only on creation.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn record_fail(&self, key: &str, ttl_secs: u64) -> Result<u64, valkey::StoreError> {
+        self.cache.record_fail(key, ttl_secs).await
     }
 
-    async fn check_both(
+    /// One-shot read of both failure counters plus their TTLs.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn check_both(
         &self,
         ip_key: &str,
         user_key: &str,
-    ) -> Result<ThrottleSnapshot, Self::Error> {
-        ThrottleStore::check_both(&self.cache, ip_key, user_key).await
+    ) -> Result<ThrottleSnapshot, valkey::StoreError> {
+        self.cache.check_both(ip_key, user_key).await
     }
 
-    async fn record_both(
+    /// Atomically bump both counters, returning `(ip, user)`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn record_both(
         &self,
         ip_key: &str,
         user_key: &str,
         ttl_secs: u64,
-    ) -> Result<(u64, u64), Self::Error> {
-        ThrottleStore::record_both(&self.cache, ip_key, user_key, ttl_secs).await
-    }
-}
-
-impl AdminStoreTrait for Admin {
-    type Error = SqlStoreError;
-
-    async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        AdminStoreTrait::find_by_name(&self.sql, username).await
-    }
-
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
-        AdminStoreTrait::set_site_role(&self.sql, uid, role).await
-    }
-
-    async fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<CreateResult, Self::Error> {
-        AdminStoreTrait::create_admin(&self.sql, username, password_hash).await
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        AdminStoreTrait::append_audit(&self.sql, entry_json).await
+    ) -> Result<(u64, u64), valkey::StoreError> {
+        self.cache.record_both(ip_key, user_key, ttl_secs).await
     }
 }

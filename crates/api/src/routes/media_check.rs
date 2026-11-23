@@ -36,7 +36,7 @@ use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_ratelimit::metrics::{
     MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,
 };
-use bakawatch_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakawatch_schema::http::media::MEDIA_CHECK_URL_MAX_BYTES;
 use bakawatch_schema::http::{CheckFailure, CheckSuccess};
 
 /// Trimmed input with a bare host upgraded to `https://`.

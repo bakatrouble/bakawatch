@@ -53,18 +53,17 @@ async fn put_room(store: &Store, state: &RoomState) {
 
 /// Register a room in the SQL registry (the sweep's candidate source).
 async fn register(store: &Store, state: &RoomState) {
-    let _ = bakawatch_store::RoomRegistry::register_room(
-        &store.rooms,
-        bakawatch_store::RoomRegistration {
+    let _ = store
+        .rooms
+        .register_room(bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
             permanent: state.permanent,
             display_name: state.display_name.as_deref(),
             now_ms: state.owner_updated_at,
-        },
-    )
-    .await;
+        })
+        .await;
 }
 
 /// Whether the live room record exists.
@@ -342,7 +341,7 @@ async fn room_without_live_record_is_swept_as_empty() {
 
 #[tokio::test]
 async fn upgraded_room_is_not_swept_but_control_is() {
-    use bakawatch_store::{RenameOutcome, RoomRegistry};
+    use bakawatch_store::RenameOutcome;
 
     let (store, _kv) = fixture().await;
     // An empty temporary room, old enough to sweep...
@@ -359,23 +358,24 @@ async fn upgraded_room_is_not_swept_but_control_is() {
     register(&store, &control).await;
 
     // The slug upgrade moves the record and marks it permanent.
-    let outcome = RoomRegistry::rename_room(&store.rooms, &old, "upgraded-room", T0 + 1)
+    let outcome = store
+        .rooms
+        .rename_room(&old, "upgraded-room", T0 + 1)
         .await
         .expect("rename");
     assert!(
         matches!(outcome, RenameOutcome::Renamed(_)),
         "rename must succeed"
     );
-    let moved = RoomRegistry::find_room(&store.rooms, "upgraded-room")
+    let moved = store
+        .rooms
+        .find_room("upgraded-room")
         .await
         .expect("find")
         .expect("renamed room reads back");
     assert!(is_permanent(&moved), "upgraded room is permanent");
     assert!(
-        RoomRegistry::find_room(&store.rooms, &old)
-            .await
-            .expect("find")
-            .is_none(),
+        store.rooms.find_room(&old).await.expect("find").is_none(),
         "previous slug stops resolving"
     );
 

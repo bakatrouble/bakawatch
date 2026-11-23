@@ -83,7 +83,7 @@ pub fn verify_secret(secret: &str, hash: &str) -> bool {
 /// secret never touches Valkey. Hashing runs on the blocking pool via
 /// [`crate::identity::argon::hash_secret_async`].
 pub async fn store_identity(
-    live: &bakawatch_store::store::LiveRooms,
+    live: &bakawatch_store::store::LiveRoomsRepo,
     room_id: &str,
     user_id: &str,
     secret: &str,
@@ -100,7 +100,7 @@ pub async fn store_identity(
 /// [`crate::identity::argon::verify_secret_async`]; a blocking failure is `Err`
 /// (fail closed), never `Ok(false)`.
 pub async fn verify_identity(
-    live: &bakawatch_store::store::LiveRooms,
+    live: &bakawatch_store::store::LiveRoomsRepo,
     room_id: &str,
     user_id: &str,
     secret: &str,

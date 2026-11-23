@@ -22,7 +22,7 @@ use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_api::routes::oidc_routes::{OidcState, callback, login, router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
 use bakawatch_auth::sessions::test_session;
 use bakawatch_schema::http::CallbackQuery;

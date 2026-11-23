@@ -6,7 +6,6 @@ use std::fmt::Debug;
 use std::future::Future;
 
 use crate::room::state::now_ms;
-use bakawatch_media::resolve::ResolvedMedia;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
@@ -16,10 +15,9 @@ use crate::dispatch::join::SessionKind;
 use crate::dispatch::snapshot::build_snapshot_value;
 use crate::hub::RoomHub;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
-use crate::playlist::preview::PreviewRecord;
 use crate::resolve::live;
 use crate::room::gate::can_mutate;
-use bakawatch_store::seams::{PlaylistAuthStore, SaveRoomState};
+use bakawatch_store::store::LiveRoomsRepo;
 
 /// Why a playlist REST request was refused or failed.
 #[derive(Debug)]
@@ -103,15 +101,14 @@ fn denied(detail: &'static str) -> AuthDeny {
 /// only answers auth questions. Guests (and outsiders, who read as the
 /// default join role) get `403 unauthorized`; store failures get `500
 /// internal_error`.
-pub async fn authorize_playlist_mutation<R, F>(
-    rooms: &R,
+pub async fn authorize_playlist_mutation<F>(
+    rooms: &LiveRoomsRepo,
     session_actor: F,
     state: &RoomState,
     user_id: Option<&str>,
     user_secret: Option<&str>,
 ) -> Result<PlaylistAccess, AuthDeny>
 where
-    R: PlaylistAuthStore,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
     let account = session_actor.await.map_err(|()| AuthDeny::Internal)?;
@@ -174,71 +171,20 @@ where
     })
 }
 
-/// The store seam the REST pipeline writes through.
-pub trait PlaylistStore: PlaylistAuthStore {
-    /// Persist the mutated room record.
-    fn save_state(&self, state: &RoomState)
-    -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Load a stored preview record by id (`None` when expired or unknown).
-    fn load_preview(
-        &self,
-        preview_id: &str,
-    ) -> impl Future<Output = Result<Option<PreviewRecord>, Self::Error>> + Send;
-    /// Run the media resolver for `url` (add/retry follow-up): `Some(Ok(_))`
-    /// when the item resolved, `Some(Err(_))` with the failure message when
-    /// the resolve failed, `None` when this backend never resolves (the
-    /// in-process test fake leaves the item `resolving`, exactly like the WS
-    /// Fake backend does).
-    fn resolve_media(
-        &self,
-        serve: &WsConfig,
-        url: &str,
-        name: Option<&str>,
-    ) -> impl Future<Output = Option<Result<ResolvedMedia, String>>> + Send;
-}
-
-impl PlaylistStore for bakawatch_store::store::LiveRooms {
-    async fn save_state(&self, state: &RoomState) -> Result<(), Self::Error> {
-        SaveRoomState::save_room_state(self, state).await
-    }
-
-    async fn load_preview(&self, preview_id: &str) -> Result<Option<PreviewRecord>, Self::Error> {
-        self.preview_json(preview_id)
-            .await?
-            .map(|json| serde_json::from_str(&json).map_err(Into::into))
-            .transpose()
-    }
-
-    async fn resolve_media(
-        &self,
-        serve: &WsConfig,
-        url: &str,
-        name: Option<&str>,
-    ) -> Option<Result<ResolvedMedia, String>> {
-        let allow = live::allowlist(serve);
-        Some(
-            Box::pin(live::run_resolver(serve, &allow, url, name))
-                .await
-                .map_err(|err| err.to_string()),
-        )
-    }
-}
-
 /// Load the room (404/500) and authorize the mutation (403/500). Returns the
 /// working state plus the resolved caller.
-pub async fn load_and_authorize<R, F>(
-    rooms: &R,
+pub async fn load_and_authorize<F>(
+    rooms: &LiveRoomsRepo,
     session_actor: F,
     room_id: &str,
     user_id: Option<&str>,
     user_secret: Option<&str>,
 ) -> Result<(RoomState, PlaylistAccess), PlaylistRestError>
 where
-    R: PlaylistAuthStore,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
     let state = rooms
-        .load_state(room_id)
+        .get_state(room_id)
         .await
         .map_err(|_| PlaylistRestError::Internal)?
         .ok_or(PlaylistRestError::RoomNotFound)?;
@@ -249,17 +195,14 @@ where
 
 /// Persist `state` (500 on failure) and fan out its `room:snapshot` to the
 /// room's sockets — the same fan-out the WS path emits.
-pub async fn save_and_fanout<R>(
-    rooms: &R,
+pub async fn save_and_fanout(
+    rooms: &LiveRoomsRepo,
     hub: Option<&RoomHub>,
     youtube_iframe_default: bool,
     state: &RoomState,
-) -> Result<(), PlaylistRestError>
-where
-    R: PlaylistStore,
-{
+) -> Result<(), PlaylistRestError> {
     rooms
-        .save_state(state)
+        .put_state(state)
         .await
         .map_err(|_| PlaylistRestError::Internal)?;
     if let Some(hub) = hub {
@@ -277,8 +220,8 @@ where
 /// on an item with no source URL (local files) skips the run: the item stays
 /// `resolving` until the provider publishes `local-media:ready`.
 #[allow(clippy::too_many_arguments)]
-pub async fn finish_resolve<R>(
-    rooms: &R,
+pub async fn finish_resolve(
+    rooms: &LiveRoomsRepo,
     hub: Option<&RoomHub>,
     serve: &WsConfig,
     state: &mut RoomState,
@@ -286,17 +229,14 @@ pub async fn finish_resolve<R>(
     item_id: &str,
     url: &str,
     name: Option<&str>,
-) -> Result<(), PlaylistRestError>
-where
-    R: PlaylistStore,
-{
+) -> Result<(), PlaylistRestError> {
     if url.trim().is_empty() {
         return Ok(());
     }
-    let outcome = rooms.resolve_media(serve, url, name).await;
-    let Some(resolved) = outcome else {
-        return Ok(());
-    };
+    let allow = live::allowlist(serve);
+    let resolved = Box::pin(live::run_resolver(serve, &allow, url, name))
+        .await
+        .map_err(|err| err.to_string());
     let now = now_ms();
     let ctx = PlaylistCtx {
         actor_id: Some(actor_id),
@@ -327,16 +267,19 @@ mod tests;
 /// [`PlaylistRestError::PreviewNotFound`] when no such preview exists,
 /// [`PlaylistRestError::Unauthorized`] when it belongs to another room or
 /// caller, and [`PlaylistRestError::Internal`] on a store failure.
-pub async fn load_import_preview<R: PlaylistStore>(
-    rooms: &R,
+pub async fn load_import_preview(
+    rooms: &LiveRoomsRepo,
     preview_id: &str,
     room_id: &str,
     caller_id: &str,
 ) -> Result<crate::playlist::preview::PreviewRecord, PlaylistRestError> {
-    let record = match rooms.load_preview(preview_id).await {
-        Ok(Some(record)) => record,
-        Ok(None) => return Err(PlaylistRestError::PreviewNotFound),
-        Err(_) => return Err(PlaylistRestError::Internal),
+    let raw = rooms
+        .preview_json(preview_id)
+        .await
+        .map_err(|_| PlaylistRestError::Internal)?;
+    let record = match raw {
+        Some(json) => serde_json::from_str(&json).map_err(|_| PlaylistRestError::Internal)?,
+        None => return Err(PlaylistRestError::PreviewNotFound),
     };
     if crate::playlist::import::authorize_import(&record, room_id, caller_id).is_err() {
         return Err(PlaylistRestError::Unauthorized(
@@ -395,8 +338,8 @@ pub struct Mutated<T> {
 ///
 /// # Errors
 /// [`PlaylistRestError`] for the authorization, reducer, or store refusal.
-pub async fn mutate<R, F, T>(
-    rooms: &R,
+pub async fn mutate<F, T>(
+    rooms: &LiveRoomsRepo,
     mutation: RestMutation<'_, F>,
     room_id: &str,
     identity: RestIdentity<'_>,
@@ -408,7 +351,6 @@ pub async fn mutate<R, F, T>(
     ) -> Result<(T, Option<FollowUp>), PlaylistCmdError>,
 ) -> Result<Mutated<T>, PlaylistRestError>
 where
-    R: PlaylistStore,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
     let (mut state, access) = load_and_authorize(
@@ -459,8 +401,8 @@ where
 ///
 /// # Errors
 /// [`PlaylistRestError`] for the authorization, preview, or store refusal.
-pub async fn import_preview<R, F>(
-    rooms: &R,
+pub async fn import_preview<F>(
+    rooms: &LiveRoomsRepo,
     mutation: RestMutation<'_, F>,
     room_id: &str,
     identity: RestIdentity<'_>,
@@ -469,7 +411,6 @@ pub async fn import_preview<R, F>(
     entry_ids: &[String],
 ) -> Result<Mutated<crate::playlist::import::ImportOutcome>, PlaylistRestError>
 where
-    R: PlaylistStore,
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
     let (mut state, access) = load_and_authorize(

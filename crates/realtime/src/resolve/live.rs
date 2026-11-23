@@ -131,7 +131,7 @@ pub fn apply_sync_op(
 /// Resolve one URL through the T19 pipeline. Returns the raw outcome;
 /// [`persist_outcome`] mints relay plans before applying.
 ///
-/// `pub` (not `pub(crate)`) so the API REST `PlaylistStore` can run the
+/// `pub` (not `pub(crate)`) so the API REST playlist path can run the
 /// same resolver for add/retry follow-ups; the engine owns the signature.
 pub async fn run_resolver(
     serve: &WsConfig,

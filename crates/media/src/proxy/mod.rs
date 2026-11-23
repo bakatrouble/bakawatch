@@ -10,8 +10,9 @@
 //!   [`hls::ProxyHls`], which rewrites child URLs to proxy tokens.
 //! - Stale-upstream refresh is T21/T25: [`hooks::StaleRefreshHook`]
 //!   defaults to [`hooks::NoopStaleRefresh`]; the 409 is still returned.
-//! - Room deletion is T25: [`handler::RoomExists`] reads the room state key,
-//!   and deletion plugs in by replacing that impl.
+//! - Room deletion is T25: [`handler`] checks the room through
+//!   [`bakawatch_store::store::LiveRoomsRepo::room_exists`]; a deleted room
+//!   rejects its tokens with 404.
 
 pub mod handler;
 pub mod headers;

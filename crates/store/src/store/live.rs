@@ -6,9 +6,8 @@
 use bakawatch_schema::room::RoomState;
 
 use crate::media::model::RoomCheckError;
-use crate::media::seams::RoomExists;
 use crate::room_state::{CasOutcome, RoomStoreError};
-use crate::seams::{DeleteStore, PlaylistAuthStore, ReclaimRoomStore, SaveRoomState};
+
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::store::room_record::{
     durable_cas, durable_insert, durable_load, durable_remove, ephemeral_cas, ephemeral_load,
@@ -19,12 +18,12 @@ use crate::valkey::{self, StoreError, keys};
 /// Live room record repo: the durable half in SQL, the ephemeral half in
 /// Valkey, merged into one [`RoomState`] for the engine.
 #[derive(Clone, Debug)]
-pub struct LiveRooms {
+pub struct LiveRoomsRepo {
     sql: SqlStore,
     cache: valkey::Store,
 }
 
-impl LiveRooms {
+impl LiveRoomsRepo {
     pub(crate) fn new(sql: SqlStore, cache: valkey::Store) -> Self {
         Self { sql, cache }
     }
@@ -155,7 +154,7 @@ impl LiveRooms {
     }
 
     /// Best-effort publish of the merged snapshot on the room channel.
-    async fn publish(&self, state: &RoomState) {
+    pub async fn publish(&self, state: &RoomState) {
         let payload = crate::publish::state_publish_payload(state);
         if let Err(err) = self
             .cache
@@ -164,21 +163,6 @@ impl LiveRooms {
         {
             tracing::warn!(room = %bakawatch_telemetry::redact::redact("roomId", &state.room_id), %err, "room state publish failed");
         }
-    }
-
-    /// The stored identity hash for `(room, user)`.
-    ///
-    /// # Errors
-    ///
-    /// A Valkey failure.
-    pub async fn identity_hash(
-        &self,
-        room_id: &str,
-        user_id: &str,
-    ) -> Result<Option<String>, StoreError> {
-        self.cache
-            .hget(&keys::room_identity(room_id), user_id)
-            .await
     }
 
     /// Store the identity hash for `(room, user)`.
@@ -209,7 +193,7 @@ impl LiveRooms {
 
     /// Claim `slug` for a fresh record: the durable row is the exclusive
     /// claim (the unique slug), then the live half and the index follow.
-    async fn claim_record(&self, slug: &str, state_json: &str) -> Result<bool, StoreError> {
+    pub async fn claim_record(&self, slug: &str, state_json: &str) -> Result<bool, StoreError> {
         let state: RoomState = serde_json::from_str(state_json)
             .map_err(|err| StoreError::client_detail("room record", err.to_string()))?;
         let mut state = state;
@@ -267,7 +251,7 @@ impl LiveRooms {
     }
 
     /// Move the room's Valkey key families to a new slug (the durable row
-    /// moves separately through [`super::Rooms`]).
+    /// moves separately through [`super::RoomsRepo`]).
     ///
     /// # Errors
     ///
@@ -357,6 +341,21 @@ impl LiveRooms {
             .set_contains(crate::valkey::keys::room_index(), slug)
             .await
     }
+}
+
+impl LiveRoomsRepo {
+    /// The stored identity hash for `(room, user)`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn identity_hash(
+        &self,
+        room_id: &str,
+        user_id: &str,
+    ) -> Result<Option<String>, StoreError> {
+        self.cache.room_identity_hash(room_id, user_id).await
+    }
 
     /// Delete keys; absent keys are ignored.
     ///
@@ -369,86 +368,30 @@ impl LiveRooms {
         }
         Ok(())
     }
-}
 
-impl DeleteStore for LiveRooms {
-    type Error = SqlStoreError;
-
-    async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, Self::Error> {
-        Ok(self.get_state(room_id).await?)
-    }
-
-    async fn identity_hash(
-        &self,
-        room_id: &str,
-        user_id: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        Ok(LiveRooms::identity_hash(self, room_id, user_id).await?)
-    }
-
-    async fn take_room_previews(&self, room_id: &str) -> Result<Vec<String>, Self::Error> {
+    pub async fn take_room_previews(&self, room_id: &str) -> Result<Vec<String>, SqlStoreError> {
         Ok(self.cache.sweep_room_previews(room_id).await?)
     }
 
-    async fn take_room_media(&self, room_id: &str) -> Result<Vec<String>, Self::Error> {
+    pub async fn take_room_media(&self, room_id: &str) -> Result<Vec<String>, SqlStoreError> {
         Ok(self.cache.sweep_room_media(room_id).await?)
     }
 
-    async fn delete_keys(&self, room_keys: &[String]) -> Result<(), Self::Error> {
-        Ok(LiveRooms::delete_keys(self, room_keys).await?)
-    }
-
-    async fn remove_from_index(
+    pub async fn remove_from_index(
         &self,
         room_id: &str,
         owner: Option<&str>,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<(), SqlStoreError> {
         Ok(self.cache.remove_room_from_index(room_id, owner).await?)
     }
 
-    async fn remove_from_pending(&self, room_id: &str) -> Result<(), Self::Error> {
+    pub async fn remove_from_pending(&self, room_id: &str) -> Result<(), SqlStoreError> {
         Ok(self.cache.remove_room_from_pending(room_id).await?)
     }
 }
 
-impl PlaylistAuthStore for LiveRooms {
-    type Error = SqlStoreError;
-
-    async fn load_state(&self, room_id: &str) -> Result<Option<RoomState>, Self::Error> {
-        Ok(self.get_state(room_id).await?)
-    }
-
-    async fn identity_hash(
-        &self,
-        room_id: &str,
-        user_id: &str,
-    ) -> Result<Option<String>, Self::Error> {
-        Ok(LiveRooms::identity_hash(self, room_id, user_id).await?)
-    }
-}
-
-impl SaveRoomState for LiveRooms {
-    type Error = SqlStoreError;
-
-    async fn save_room_state(&self, state: &RoomState) -> Result<(), Self::Error> {
-        Ok(self.put_state(state).await?)
-    }
-}
-
-impl ReclaimRoomStore for LiveRooms {
-    type Error = SqlStoreError;
-
-    async fn load_room(&self, room_id: &str) -> Result<Option<RoomState>, Self::Error> {
-        Ok(self.get_state(room_id).await?)
-    }
-
-    async fn save_room(&self, state: &RoomState) -> Result<(), Self::Error> {
-        Ok(self.put_state(state).await?)
-    }
-}
-
-impl RoomExists for LiveRooms {
-    async fn room_exists(&self, room_id: &str) -> Result<bool, RoomCheckError> {
+impl LiveRoomsRepo {
+    pub async fn room_exists(&self, room_id: &str) -> Result<bool, RoomCheckError> {
         Ok(self
             .cache
             .get(&keys::room_state(room_id))

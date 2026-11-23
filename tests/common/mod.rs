@@ -20,7 +20,7 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 use bakawatch_api::routes::auth::{AuthConfig, AuthState, router as local_router};
 use bakawatch_api::routes::oidc_routes::{OidcState, router as oidc_router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::oidc_flow::OidcConfig;
 pub use bakawatch_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
 pub use bakawatch_store::Store;

@@ -19,8 +19,6 @@ use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::tokens::{MintMeta, ProxyPayload};
 
-use bakawatch_store::store::{LiveRooms, Tokens};
-
 #[derive(Clone, Default)]
 pub(crate) struct FakeDns;
 
@@ -98,8 +96,7 @@ impl HlsRewrite for FakeHls {
     }
 }
 
-pub(crate) type TestState =
-    ProxyState<Tokens, FakeDns, FakeTransport, LiveRooms, RecordingStaleHook, FakeHls>;
+pub(crate) type TestState = ProxyState<FakeDns, FakeTransport, RecordingStaleHook, FakeHls>;
 
 pub(crate) struct Fixture {
     pub(crate) state: TestState,

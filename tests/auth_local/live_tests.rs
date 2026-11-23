@@ -11,8 +11,7 @@ use super::*;
 /// the session layer and the login throttle still run on live Valkey.
 #[tokio::test]
 async fn live_valkey_register_login_logout() {
-    use bakawatch_api::session::layer::session_layer;
-    use bakawatch_store::accounts::AccountRepo as _;
+    use bakawatch_api::session::session_layer;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()

@@ -33,8 +33,6 @@ use bakawatch_schema::shared::AbrVariant;
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_store::Store;
 use bakawatch_store::media::model::{AbrInfo, LocalMediaMeta};
-use bakawatch_store::media::seams::MediaMetaStore as _;
-use bakawatch_store::store::MediaCache;
 use bakawatch_ws::SocketState;
 
 const ROOM: &str = "room-1";
@@ -106,7 +104,7 @@ fn abr_info() -> AbrInfo {
     }
 }
 
-async fn state() -> (RangeService<MediaCache>, Store) {
+async fn state() -> (RangeService, Store) {
     let store = bakawatch_store::test_helpers::live_store().await;
     let hub = RoomHub::new(store.clone());
     let range = local_range::live_range_service(&hub).expect("live range service");

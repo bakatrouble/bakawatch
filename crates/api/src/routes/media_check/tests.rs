@@ -15,7 +15,7 @@ use bakawatch_media::resolve::{ExtractFailure, Extractor};
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::VideoInfo;
-use bakawatch_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakawatch_schema::http::media::MEDIA_CHECK_URL_MAX_BYTES;
 
 #[derive(Clone)]
 struct FakeDns;

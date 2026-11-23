@@ -22,7 +22,7 @@ use tower_sessions::{
 };
 
 use crate::sessions::SESSION_TTL_DAYS;
-use bakawatch_store::store::Sessions;
+use bakawatch_store::store::SessionsRepo;
 use bakawatch_store::valkey::USER_SESSIONS_TTL_SECS;
 use bakawatch_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
 
@@ -89,19 +89,19 @@ pub fn record_ttl_secs(record: &Record) -> u64 {
 /// `tower-sessions` session store backed by the shared [`Store`].
 #[derive(Debug, Clone)]
 pub struct ValkeySessionStore {
-    store: Sessions,
+    store: SessionsRepo,
 }
 
 impl ValkeySessionStore {
     /// Wrap the shared Valkey connection for session use.
     #[must_use]
-    pub fn new(store: Sessions) -> Self {
+    pub fn new(store: SessionsRepo) -> Self {
         Self { store }
     }
 
-    /// The underlying store (for tests and the live-Valkey probe).
+    /// The underlying repo (for tests and the live-Valkey probe).
     #[must_use]
-    pub fn store(&self) -> &Sessions {
+    pub fn store(&self) -> &SessionsRepo {
         &self.store
     }
 }

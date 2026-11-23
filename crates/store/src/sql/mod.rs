@@ -1,11 +1,9 @@
 //! SQLite and Postgres metadata backend over SeaORM.
 //!
-//! [`SqlStore`] implements the four storage traits ([`AccountRepo`],
-//! [`IdentityRepo`], [`RoomRegistry`], [`AuditLog`]) against SQLite, plus
-//! the finer-grained account traits the handlers need ([`AccountStore`],
-//! [`OidcStore`], [`OidcLinkStore`],
-//! [`PasswordStore`], [`AdminBackend`], the CLI [`AdminStore`]). The
-//! ephemeral halves — login throttle, the session index and records, the
+//! [`SqlStore`] holds the durable operations (accounts, identities, the
+//! room registry, the audit log, the admin and CLI account writes) as
+//! crate-private inherent methods. The public surface is the repo structs
+//! in [`crate::store`], which forward to it. The ephemeral halves — login throttle, the session index and records, the
 //! room record's live half, previews, media — stay in Valkey through the
 //! inner [`Store`], exactly like the rest of the server.
 //!
@@ -13,16 +11,6 @@
 //! `run_admin_create`) and passes it to every metadata state; the choice
 //! of SQL over Valkey lives in that one construction site.
 //!
-//! [`AccountRepo`]: crate::repos::accounts::AccountRepo
-//! [`IdentityRepo`]: super::IdentityRepo
-//! [`RoomRegistry`]: super::RoomRegistry
-//! [`AuditLog`]: super::AuditLog
-//! [`AccountStore`]: crate::repos::accounts::AccountStore
-//! [`OidcStore`]: crate::repos::identities::OidcStore
-//! [`OidcLinkStore`]: crate::repos::identities::OidcLinkStore
-//! [`PasswordStore`]: crate::repos::accounts::PasswordStore
-//! [`AdminBackend`]: crate::admin::AdminBackend
-//! [`AdminStore`]: crate::cli_admin::AdminStore
 
 mod accounts;
 pub(crate) mod audit_log;
@@ -148,14 +136,6 @@ impl SqlStore {
     #[must_use]
     pub fn db(&self) -> &DatabaseConnection {
         &self.db
-    }
-
-    /// The inner Valkey handle, or [`SqlStoreError::Unavailable`] when
-    /// the store was built with [`connect_sql_only`](Self::connect_sql_only).
-    pub(crate) fn valkey(&self) -> Result<&Store, SqlStoreError> {
-        self.valkey.as_ref().ok_or(SqlStoreError::Unavailable(
-            "valkey-backed half called on a Valkey-less store",
-        ))
     }
 }
 

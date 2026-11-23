@@ -1,5 +1,4 @@
-//! OIDC identity-row tests over the in-process [`SqlStore`],
-//! against the real store instead of a second fake.
+//! OIDC identity-row tests against the live store.
 
 #![allow(
     clippy::unwrap_used,
@@ -11,16 +10,22 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakawatch_store::accounts::AccountStore as _;
-use bakawatch_store::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::identities::{ClaimOidcOutcome, NewOidcAccount};
+use bakawatch_store::test_helpers::live_store;
 
 #[tokio::test]
 async fn lookup_miss_then_claim_then_hit() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
-    assert_eq!(store.lookup_identity("oidc", "sub-1").await.unwrap(), None);
+    let store = live_store().await;
+    assert_eq!(
+        store
+            .identities
+            .lookup_identity("oidc", "sub-1")
+            .await
+            .unwrap(),
+        None
+    );
     let outcome = store
+        .identities
         .claim_oidc_account(NewOidcAccount {
             name_key: "user:name:alice",
             user_key: "user:u1",
@@ -35,14 +40,21 @@ async fn lookup_miss_then_claim_then_hit() {
         .unwrap();
     assert_eq!(outcome, ClaimOidcOutcome::Created);
     assert_eq!(
-        store.lookup_identity("oidc", "sub-1").await.unwrap(),
+        store
+            .identities
+            .lookup_identity("oidc", "sub-1")
+            .await
+            .unwrap(),
         Some("u1".to_owned())
     );
     // The OIDC-only row has no password and advertises the OIDC method.
-    let row = store.load_account("u1").await.unwrap().unwrap();
+    let row = store.accounts.find_by_uid("u1").await.unwrap().unwrap();
     assert_eq!(row.username, "Alice");
     assert_eq!(row.password_hash, "");
-    assert_eq!(store.load_identities("u1").await.unwrap(), ["oidc"]);
+    assert_eq!(
+        store.identities.load_identities("u1").await.unwrap(),
+        ["oidc"]
+    );
 }
 
 #[tokio::test]
@@ -65,10 +77,10 @@ async fn name_taken_identity_taken_and_uid_collision() {
             created_at: "0",
         }
     }
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     assert_eq!(
         store
+            .identities
             .claim_oidc_account(mk(
                 "user:name:bob",
                 "user:u1",
@@ -83,6 +95,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     // Same name, fresh uid and identity: name wins.
     assert_eq!(
         store
+            .identities
             .claim_oidc_account(mk(
                 "user:name:bob",
                 "user:u2",
@@ -97,6 +110,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     // Same identity, fresh name and uid: link wins (concurrent login).
     assert_eq!(
         store
+            .identities
             .claim_oidc_account(mk(
                 "user:name:bob2",
                 "user:u3",
@@ -111,6 +125,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     // Same uid, fresh name and identity: uid collision, retry.
     assert_eq!(
         store
+            .identities
             .claim_oidc_account(mk(
                 "user:name:bob3",
                 "user:u1",
@@ -124,7 +139,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     );
     // Load of an unknown uid's identities is empty, not an error.
     assert_eq!(
-        store.load_identities("nope").await.unwrap(),
+        store.identities.load_identities("nope").await.unwrap(),
         [] as [std::string::String; 0]
     );
 }

@@ -1,5 +1,4 @@
-//! Session → `Caller` mapping tests over the in-process [`SqlStore`],
-//! against the real store instead of a second fake.
+//! Session -> `Caller` mapping tests against the live store.
 
 #![allow(
     clippy::unwrap_used,
@@ -16,40 +15,44 @@ use tower_sessions::MemoryStore;
 use bakawatch_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
-use bakawatch_store::accounts::{
-    AccountStore as _, RegisterOutcome, StoredAccount, register_account,
-};
-use bakawatch_store::admin::AdminBackend;
-use bakawatch_store::sql::SqlStore;
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::{RegisterOutcome, StoredAccount};
+use bakawatch_store::test_helpers::live_store;
 
-async fn stored(store: &SqlStore, username: &str, hash: &str) -> StoredAccount {
-    let outcome = register_account(store, username, hash).await.unwrap();
+async fn stored(store: &Store, username: &str, hash: &str) -> StoredAccount {
+    let outcome = store.accounts.create_account(username, hash).await.unwrap();
     let uid = match outcome {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    store.load_account(&uid).await.unwrap().unwrap()
+    store.accounts.find_by_uid(&uid).await.unwrap().unwrap()
 }
 
 #[tokio::test]
 async fn no_session_uid_means_anonymous() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let session = test_session(MemoryStore::default());
-    assert_eq!(session_account(&store, &session).await.unwrap(), None);
-    assert_eq!(session_caller(&store, &session).await.unwrap(), None);
+    assert_eq!(
+        session_account(&store.accounts, &session).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        session_caller(&store.accounts, &session).await.unwrap(),
+        None
+    );
 }
 
 #[tokio::test]
 async fn account_maps_to_caller_with_user_role() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let row = stored(&store, "Alice", "hash").await;
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 
-    let caller = session_caller(&store, &session).await.unwrap().unwrap();
+    let caller = session_caller(&store.accounts, &session)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         caller,
         Caller::Account {
@@ -62,16 +65,16 @@ async fn account_maps_to_caller_with_user_role() {
 
 #[tokio::test]
 async fn admin_role_carried_through() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let row = stored(&store, "Root", "hash").await;
-    AdminBackend::set_site_role(&store, &row.uid, "admin")
-        .await
-        .unwrap();
+    store.admin.set_site_role(&row.uid, "admin").await.unwrap();
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 
-    let caller = session_caller(&store, &session).await.unwrap().unwrap();
+    let caller = session_caller(&store.accounts, &session)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         caller,
         Caller::Account {
@@ -85,26 +88,31 @@ async fn admin_role_carried_through() {
 
 #[tokio::test]
 async fn disabled_account_resolves_to_anonymous() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let row = stored(&store, "Dave", "hash").await;
-    AdminBackend::set_disabled(&store, &row.uid, true)
-        .await
-        .unwrap();
+    store.admin.set_disabled(&row.uid, true).await.unwrap();
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 
-    assert_eq!(session_account(&store, &session).await.unwrap(), None);
-    assert_eq!(session_caller(&store, &session).await.unwrap(), None);
+    assert_eq!(
+        session_account(&store.accounts, &session).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        session_caller(&store.accounts, &session).await.unwrap(),
+        None
+    );
 }
 
 #[tokio::test]
 async fn unknown_uid_resolves_to_anonymous() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = live_store().await;
     let session = test_session(MemoryStore::default());
     login_session(&session, "no-such-uid").await.unwrap();
-    assert_eq!(session_caller(&store, &session).await.unwrap(), None);
+    assert_eq!(
+        session_caller(&store.accounts, &session).await.unwrap(),
+        None
+    );
 }
 
 #[tokio::test]

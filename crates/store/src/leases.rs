@@ -1,11 +1,8 @@
-//! Extract locks and resolve leases: the [`LockBackend`]/[`LeaseBackend`]
-//! seams, the pure TTL and member helpers, and the Valkey [`Store`] impls.
-//!
-//! The seams live next to their only implementation so the trait impls and
-//! the scripts share one module. Lock policy (single-flight acquire/wait and
-//! the reclaim pass) lives in `bakawatch-media`, generic over these traits.
+//! Extract locks and resolve leases: the pure TTL and member helpers, and
+//! the Valkey [`Store`] methods that run the lock and lease scripts. Lock
+//! policy (single-flight acquire/wait and the reclaim pass) lives in
+//! `bakawatch-media`.
 
-use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -71,33 +68,6 @@ impl<BE: std::fmt::Display, WE: std::fmt::Display> std::fmt::Display for LockErr
     }
 }
 
-/// Storage seam behind the extract lock. Implemented for the store; tests
-/// use the in-process test backend.
-pub trait LockBackend: Sync {
-    /// Backend error; any error fails the caller (never silent).
-    type Error: std::fmt::Debug + Send;
-    /// `SET NX EX`: `true` when this caller won the key.
-    fn try_acquire(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
-    /// Compare-and-expire: `true` when the caller still owns the key.
-    fn renew(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
-    /// Compare-and-delete: no-op when the caller no longer owns the key.
-    fn release(
-        &self,
-        key: &str,
-        token: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
 /// Encode a reclaim-SET member: `roomId\titemId`.
 #[must_use]
 pub fn encode_pending_member(room_id: &str, item_id: &str) -> String {
@@ -113,49 +83,6 @@ pub fn parse_pending_member(member: &str) -> Option<(String, String)> {
         return None;
     }
     Some((member[..idx].to_owned(), member[idx + 1..].to_owned()))
-}
-
-/// Storage seam behind resolve leases. Extends [`LockBackend`] because
-/// lease renew/release are the same compare-and-expire/delete steps on the
-/// lease key; only the unconditional take-over write, the owner read, and
-/// the pending-SET index are new.
-pub trait LeaseBackend: LockBackend {
-    /// Unconditional `SET EX` of the lease key (a new resolve takes over).
-    fn write_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// The lease owner, or `None` when the lease is gone (abandoned).
-    fn lease_owner(
-        &self,
-        key: &str,
-    ) -> impl Future<Output = Result<Option<String>, Self::Error>> + Send;
-    /// Compare-and-expire: `true` when the caller still owns the lease.
-    fn renew_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
-    /// Compare-and-delete the lease key.
-    fn release_lease(
-        &self,
-        key: &str,
-        token: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// `SADD` the member and refresh the SET TTL (twice the lease TTL).
-    fn track_pending(
-        &self,
-        member: &str,
-        set_ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// `SREM` the member.
-    fn untrack_pending(&self, member: &str)
-    -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// All tracked members; empty when the SET is absent.
-    fn pending_members(&self) -> impl Future<Output = Result<Vec<String>, Self::Error>> + Send;
 }
 
 /// Item error reason recorded when a resolve is abandoned.
@@ -229,14 +156,22 @@ return 1
 #[doc(hidden)]
 pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
 
-impl LockBackend for Store {
-    type Error = StoreError;
-
-    async fn try_acquire(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, StoreError> {
+impl Store {
+    pub(crate) async fn try_acquire(
+        &self,
+        key: &str,
+        token: &str,
+        ttl_secs: u64,
+    ) -> Result<bool, StoreError> {
         self.set_nx_with_ttl(key, token, ttl_secs).await
     }
 
-    async fn renew(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, StoreError> {
+    pub(crate) async fn renew(
+        &self,
+        key: &str,
+        token: &str,
+        ttl_secs: u64,
+    ) -> Result<bool, StoreError> {
         let ttl = ttl_secs.to_string();
         let renewed: i64 = self
             .eval(RENEW_SCRIPT, &[key], &[token, ttl.as_str()])
@@ -244,30 +179,44 @@ impl LockBackend for Store {
         Ok(renewed == 1)
     }
 
-    async fn release(&self, key: &str, token: &str) -> Result<(), StoreError> {
+    pub(crate) async fn release(&self, key: &str, token: &str) -> Result<(), StoreError> {
         let _: i64 = self.eval(RELEASE_SCRIPT, &[key], &[token]).await?;
         Ok(())
     }
 }
 
-impl LeaseBackend for Store {
-    async fn write_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<(), StoreError> {
+impl Store {
+    pub(crate) async fn write_lease(
+        &self,
+        key: &str,
+        token: &str,
+        ttl_secs: u64,
+    ) -> Result<(), StoreError> {
         self.set_with_ttl(key, token, ttl_secs).await
     }
 
-    async fn lease_owner(&self, key: &str) -> Result<Option<String>, StoreError> {
+    pub(crate) async fn lease_owner(&self, key: &str) -> Result<Option<String>, StoreError> {
         self.get(key).await
     }
 
-    async fn renew_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        LockBackend::renew(self, key, token, ttl_secs).await
+    pub(crate) async fn renew_lease(
+        &self,
+        key: &str,
+        token: &str,
+        ttl_secs: u64,
+    ) -> Result<bool, StoreError> {
+        self.renew(key, token, ttl_secs).await
     }
 
-    async fn release_lease(&self, key: &str, token: &str) -> Result<(), StoreError> {
-        LockBackend::release(self, key, token).await
+    pub(crate) async fn release_lease(&self, key: &str, token: &str) -> Result<(), StoreError> {
+        self.release(key, token).await
     }
 
-    async fn track_pending(&self, member: &str, set_ttl_secs: u64) -> Result<(), StoreError> {
+    pub(crate) async fn track_pending(
+        &self,
+        member: &str,
+        set_ttl_secs: u64,
+    ) -> Result<(), StoreError> {
         let ttl = set_ttl_secs.to_string();
         let _: i64 = self
             .eval(
@@ -279,14 +228,14 @@ impl LeaseBackend for Store {
         Ok(())
     }
 
-    async fn untrack_pending(&self, member: &str) -> Result<(), StoreError> {
+    pub(crate) async fn untrack_pending(&self, member: &str) -> Result<(), StoreError> {
         let _: i64 = self
             .eval(UNTRACK_SCRIPT, &[keys::ytdlp_pending_resolves()], &[member])
             .await?;
         Ok(())
     }
 
-    async fn pending_members(&self) -> Result<Vec<String>, StoreError> {
+    pub(crate) async fn pending_members(&self) -> Result<Vec<String>, StoreError> {
         self.smembers(keys::ytdlp_pending_resolves()).await
     }
 }

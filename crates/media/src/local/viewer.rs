@@ -16,7 +16,7 @@ use rand::RngExt as _;
 use sha2::{Digest, Sha256};
 
 use bakawatch_store::media::model::{ViewerCapability, ViewerError};
-use bakawatch_store::media::seams::ViewerStore;
+use bakawatch_store::store::MediaCacheRepo;
 
 /// Random bytes per viewer token (same size as the proxy tokens).
 pub const VIEWER_TOKEN_BYTES: usize = 32;
@@ -47,8 +47,8 @@ pub fn hash_viewer_token(vt: &str) -> String {
 }
 
 /// Mint and store a capability with an unbound IP; returns the `vt` token.
-pub async fn issue_viewer_capability<S: ViewerStore>(
-    store: &S,
+pub async fn issue_viewer_capability(
+    store: &MediaCacheRepo,
     room_id: &str,
     user_id: &str,
 ) -> Result<String, ViewerError> {
@@ -78,9 +78,9 @@ pub enum ValidateOutcome {
 ///
 /// The first use binds the capability to `client_ip`; later uses must match.
 /// Every success refreshes the TTL (sliding expiry on activity). One
-/// backend round trip via [`ViewerStore::viewer_bind`].
-pub async fn validate_viewer_capability<S: ViewerStore>(
-    store: &S,
+/// backend round trip via [`MediaCacheRepo::viewer_bind`].
+pub async fn validate_viewer_capability(
+    store: &MediaCacheRepo,
     room_id: &str,
     user_id: &str,
     vt: &str,
@@ -103,8 +103,8 @@ pub async fn validate_viewer_capability<S: ViewerStore>(
 }
 
 /// Delete one viewer's capability.
-pub async fn invalidate_viewer<S: ViewerStore>(
-    store: &S,
+pub async fn invalidate_viewer(
+    store: &MediaCacheRepo,
     room_id: &str,
     user_id: &str,
 ) -> Result<(), ViewerError> {
@@ -112,8 +112,8 @@ pub async fn invalidate_viewer<S: ViewerStore>(
 }
 
 /// Delete every capability in a room: the zero-presence invalidation.
-pub async fn invalidate_room_viewers<S: ViewerStore>(
-    store: &S,
+pub async fn invalidate_room_viewers(
+    store: &MediaCacheRepo,
     room_id: &str,
 ) -> Result<(), ViewerError> {
     store.viewer_delete_room(room_id).await
@@ -123,7 +123,7 @@ pub async fn invalidate_room_viewers<S: ViewerStore>(
 mod tests {
     use super::*;
 
-    async fn store() -> bakawatch_store::store::MediaCache {
+    async fn store() -> MediaCacheRepo {
         bakawatch_store::test_helpers::live_store().await.media
     }
 

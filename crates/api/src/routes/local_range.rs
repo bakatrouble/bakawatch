@@ -17,7 +17,6 @@ use bakawatch_media::local::serve::{RangeKind, RangeRefusal, RangeService, Serve
 use bakawatch_media::local::{MAX_AGE_SECS, content_range_value};
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::http::LocalQuery;
-use bakawatch_store::media::seams::LocalStore;
 
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -37,9 +36,7 @@ pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
 
 /// Production range state from shared WS state. `None` without a store.
 #[must_use]
-pub fn live_range_service(
-    hub: &RoomHub,
-) -> Option<RangeService<bakawatch_store::store::MediaCache>> {
+pub fn live_range_service(hub: &RoomHub) -> Option<RangeService> {
     Some(RangeService {
         store: hub.store().media.clone(),
         events: hub.fanout().sender(),
@@ -64,8 +61,8 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
 /// Serve one range request (`client_ip` `None` fails closed with 500).
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_lines)] // range parse/authorize/fetch/respond pipeline shares the resolved meta.
-pub async fn serve_local_range<S: LocalStore>(
-    state: &RangeService<S>,
+pub async fn serve_local_range(
+    state: &RangeService,
     media_id: &str,
     vt: Option<&str>,
     uid: Option<&str>,
@@ -181,17 +178,14 @@ fn served_response(served: ServedRange, head_only: bool) -> Response {
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 /// @return 502: $ProblemBody application/problem+json "Provider answered with an error"
 /// @return 504: $ProblemBody application/problem+json "Provider read timed out"
-async fn local_range_handler<S>(
-    State(state): State<RangeService<S>>,
+async fn local_range_handler(
+    State(state): State<RangeService>,
     Path(media_id): Path<String>,
     Query(query): Query<LocalQuery>,
     method: Method,
     headers: HeaderMap,
     MaybePeer(peer): MaybePeer,
-) -> Response
-where
-    S: LocalStore + Clone + Send + Sync + 'static,
-{
+) -> Response {
     let range = headers
         .get("range")
         .and_then(|v| v.to_str().ok())
@@ -209,14 +203,11 @@ where
 }
 
 /// Route for `GET`/`HEAD /api/media/local/{id}`: per-IP 2400/min + per-viewer 1200/min (10x).
-pub fn router<S>(state: RangeService<S>) -> axum::Router
-where
-    S: LocalStore + Clone + Send + Sync + 'static,
-{
+pub fn router(state: RangeService) -> axum::Router {
     axum::Router::new()
         .route(
             "/media/local/{id}",
-            get(local_range_handler::<S>).head(local_range_handler::<S>),
+            get(local_range_handler).head(local_range_handler),
         )
         .layer(bakawatch_ratelimit::http::keyed_limit_nonzero(
             LOCAL_VIEWER_PER_MINUTE_NZ,

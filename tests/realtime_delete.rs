@@ -44,10 +44,9 @@ async fn audit_entry_shape_matches_admin_list() {
 
 use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
 use bakawatch_store::media::model::LocalMediaMeta;
-use bakawatch_store::media::seams::{BlockCache, MediaMetaStore};
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
-use bakawatch_store::{RoomRegistration, RoomRegistry, Store};
+use bakawatch_store::{RoomRegistration, Store};
 
 /// A store on a fresh keyspace, plus the raw handle on the same keyspace for
 /// the index sets no repo reads (owner sets, room media and preview indexes).
@@ -90,7 +89,6 @@ async fn put_room(store: &Store, state: &RoomState) {
 /// Whether `room_id` is in the SQL owner list for `uid` (the canonical
 /// owner membership; the legacy Valkey owner set is write-only).
 async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
-    use bakawatch_store::RoomRegistry as _;
     store
         .rooms
         .list_owned_rooms(uid)

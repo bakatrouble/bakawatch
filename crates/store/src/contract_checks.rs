@@ -2,10 +2,10 @@
 //! [`super::contract`] to keep both files under the 400-line cap). Each
 //! check runs one phase in order; failures name the check.
 
-use super::{AuditLog, IdentityRepo, RoomRegistration, RoomRegistry, contract::fail};
-use crate::repos::accounts::AccountRepo;
+use super::{RoomRegistration, contract::fail};
 use crate::repos::accounts::RegisterOutcome;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
+use crate::sql::SqlStore;
 use bakawatch_schema::room::OwnerKind;
 
 fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
@@ -20,11 +20,7 @@ fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
 }
 
 /// Rooms: register, duplicate, find, owner lists.
-pub(super) async fn check_rooms<R>(repo: &R, uid: &str, other: &str) -> Result<(), String>
-where
-    R: RoomRegistry,
-    <R as RoomRegistry>::Error: std::fmt::Debug,
-{
+pub(super) async fn check_rooms(repo: &SqlStore, uid: &str, other: &str) -> Result<(), String> {
     let room = repo
         .register_room(reg("contract-room", uid, 1_700_000_000_000))
         .await
@@ -78,11 +74,7 @@ where
 }
 
 /// Remove: the room and its owner entry go away.
-pub(super) async fn check_remove<R>(repo: &R, uid: &str) -> Result<(), String>
-where
-    R: RoomRegistry,
-    <R as RoomRegistry>::Error: std::fmt::Debug,
-{
+pub(super) async fn check_remove(repo: &SqlStore, uid: &str) -> Result<(), String> {
     repo.remove_room("contract-room")
         .await
         .map_err(|e| fail("room_remove", format!("{e:?}")))?;
@@ -108,11 +100,7 @@ where
 }
 
 /// Audit: append and page.
-pub(super) async fn check_audit<R>(repo: &R) -> Result<(), String>
-where
-    R: AuditLog,
-    <R as AuditLog>::Error: std::fmt::Debug,
-{
+pub(super) async fn check_audit(repo: &SqlStore) -> Result<(), String> {
     for n in 1..=3 {
         repo.append_audit(&format!(r#"{{"n":{n}}}"#))
             .await
@@ -143,11 +131,7 @@ where
 }
 
 /// Sweep lookup: only rooms empty before the cutoff qualify.
-pub(super) async fn check_sweep<R>(repo: &R, uid: &str) -> Result<(), String>
-where
-    R: RoomRegistry,
-    <R as RoomRegistry>::Error: std::fmt::Debug,
-{
+pub(super) async fn check_sweep(repo: &SqlStore, uid: &str) -> Result<(), String> {
     repo.register_room(RoomRegistration {
         slug: "contract-temp-old",
         owner_id: uid,
@@ -179,14 +163,9 @@ where
 }
 
 /// Identities: find, link, unlink, list. Returns the second account's uid.
-pub(super) async fn check_identities<R>(repo: &R, uid: &str) -> Result<String, String>
-where
-    R: AccountRepo + IdentityRepo,
-    <R as AccountRepo>::Error: std::fmt::Debug,
-    <R as IdentityRepo>::Error: std::fmt::Debug,
-{
+pub(super) async fn check_identities(repo: &SqlStore, uid: &str) -> Result<String, String> {
     if repo
-        .find_identity("oidc", "contract-sub-1")
+        .lookup_identity("oidc", "contract-sub-1")
         .await
         .map_err(|e| fail("identity_find", format!("{e:?}")))?
         .is_some()
@@ -220,14 +199,14 @@ where
         }
     }
     let linked = repo
-        .find_identity("oidc", "contract-sub-1")
+        .lookup_identity("oidc", "contract-sub-1")
         .await
         .map_err(|e| fail("identity_find", format!("{e:?}")))?;
     if linked.as_deref() != Some(uid) {
         return Err(fail("identity_find", "link points elsewhere"));
     }
     let members = repo
-        .list_identities(uid)
+        .load_identities(uid)
         .await
         .map_err(|e| fail("identity_list", format!("{e:?}")))?;
     if !members.iter().any(|m| m == "oidc") {
@@ -278,11 +257,7 @@ where
 }
 
 /// Accounts: create, case-insensitive duplicate, find. Returns the new uid.
-pub(super) async fn check_accounts<R>(repo: &R) -> Result<String, String>
-where
-    R: AccountRepo,
-    <R as AccountRepo>::Error: std::fmt::Debug,
-{
+pub(super) async fn check_accounts(repo: &SqlStore) -> Result<String, String> {
     let uid = match repo
         .create_account("Alice", "hash-1")
         .await

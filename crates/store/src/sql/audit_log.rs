@@ -1,4 +1,4 @@
-//! Admin audit log on SQL: [`AuditLog`] for [`SqlStore`].
+//! Admin audit log on SQL for [`SqlStore`].
 //!
 //! Appends are `INSERT`s ordered by the autoincrement id (oldest-first,
 //! like the Valkey `RPUSH` list); the same
@@ -10,12 +10,10 @@ use sea_orm::{DatabaseConnection, QueryOrder, QuerySelect, Set};
 
 use super::entities::audit;
 use super::{SqlStore, SqlStoreError};
-use crate::AuditLog;
 
 /// Insert one JSON entry and trim the table to the newest
 /// [`AUDIT_ADMIN_MAX_ENTRIES`](crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES)
-/// rows. Shared by [`AuditLog`], [`AdminBackend`](crate::admin::AdminBackend),
-/// and the CLI [`AdminStore`](crate::cli_admin::AdminStore).
+/// rows. Shared by the audit log and the admin writers.
 pub(crate) async fn append_entry(
     db: &DatabaseConnection,
     entry_json: &str,
@@ -33,14 +31,16 @@ pub(crate) async fn append_entry(
     Ok(())
 }
 
-impl AuditLog for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
+impl SqlStore {
+    pub(crate) async fn append_audit(&self, entry_json: &str) -> Result<(), SqlStoreError> {
         append_entry(&self.db, entry_json).await
     }
 
-    async fn list_audit(&self, offset: usize, limit: usize) -> Result<Vec<String>, Self::Error> {
+    pub(crate) async fn list_audit(
+        &self,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<String>, SqlStoreError> {
         Ok(audit::Entity::find()
             .order_by_asc(audit::Column::Id)
             .offset(offset as u64)

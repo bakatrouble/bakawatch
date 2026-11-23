@@ -19,11 +19,10 @@ use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_api::routes::me::{MeConfig, MeState, router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, register_account};
-use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 fn app(store: Store, sessions: &MemoryStore, allow: bool) -> axum::Router {
@@ -62,7 +61,9 @@ async fn get(app: axum::Router, cookie: Option<&str>) -> (StatusCode, Value) {
 }
 
 async fn authed_cookie(sessions: &MemoryStore, store: &Store, username: &str) -> String {
-    let uid = match register_account(&store.accounts, username, "argon2id-hash")
+    let uid = match store
+        .accounts
+        .create_account(username, "argon2id-hash")
         .await
         .unwrap()
     {
@@ -118,13 +119,11 @@ async fn admin_site_role_flows_into_user_block() {
     let store = live_store().await;
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Root").await;
-    AdminBackend::set_site_role(
-        &store.admin,
-        &session_uid(&sessions, &cookie).await,
-        "admin",
-    )
-    .await
-    .unwrap();
+    store
+        .admin
+        .set_site_role(&session_uid(&sessions, &cookie).await, "admin")
+        .await
+        .unwrap();
     let (status, body) = get(app(store, &sessions, true), Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"]["siteRole"], json!("admin"));
@@ -148,9 +147,7 @@ async fn disabled_account_treated_as_anonymous() {
     let sessions = MemoryStore::default();
     let cookie = authed_cookie(&sessions, &store, "Dave").await;
     let uid = session_uid(&sessions, &cookie).await;
-    AdminBackend::set_disabled(&store.admin, &uid, true)
-        .await
-        .unwrap();
+    store.admin.set_disabled(&uid, true).await.unwrap();
     let (status, body) = get(app(store, &sessions, true), Some(&cookie)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["user"], Value::Null);

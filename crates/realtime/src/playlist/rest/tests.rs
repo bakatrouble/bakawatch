@@ -4,7 +4,6 @@ use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant};
-use bakawatch_store::seams::PlaylistAuthStore;
 
 fn state_with_roles() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
@@ -18,7 +17,7 @@ fn state_with_roles() -> RoomState {
 }
 
 /// Live store with the room and the identity hashes the cases below use.
-async fn fake() -> bakawatch_store::store::LiveRooms {
+async fn fake() -> bakawatch_store::store::LiveRoomsRepo {
     let live = bakawatch_store::test_helpers::live_store().await.live;
     live.put_state(&state_with_roles())
         .await
@@ -37,7 +36,7 @@ async fn fake() -> bakawatch_store::store::LiveRooms {
 }
 
 async fn decide(
-    rooms: &bakawatch_store::store::LiveRooms,
+    rooms: &bakawatch_store::store::LiveRoomsRepo,
     state: &RoomState,
     user_id: Option<&str>,
     user_secret: Option<&str>,
@@ -54,10 +53,7 @@ fn denied(result: &Result<Role, AuthDeny>) -> bool {
 #[tokio::test]
 async fn anonymous_owner_and_moderator_are_allowed() {
     let rooms = fake().await;
-    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
-        .await
-        .unwrap()
-        .unwrap();
+    let state = rooms.get_state("room-1").await.unwrap().unwrap();
     assert_eq!(
         decide(&rooms, &state, Some("owner-1"), Some("s-owner")).await,
         Ok(Role::Owner)
@@ -71,10 +67,7 @@ async fn anonymous_owner_and_moderator_are_allowed() {
 #[tokio::test]
 async fn anonymous_guest_and_stranger_are_denied() {
     let rooms = fake().await;
-    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
-        .await
-        .unwrap()
-        .unwrap();
+    let state = rooms.get_state("room-1").await.unwrap().unwrap();
     // Stored guest participant: role denies.
     assert!(denied(
         &decide(&rooms, &state, Some("guest-1"), Some("s-guest")).await
@@ -89,10 +82,7 @@ async fn anonymous_guest_and_stranger_are_denied() {
 #[tokio::test]
 async fn wrong_secret_and_missing_pair_are_denied() {
     let rooms = fake().await;
-    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
-        .await
-        .unwrap()
-        .unwrap();
+    let state = rooms.get_state("room-1").await.unwrap().unwrap();
     assert!(denied(
         &decide(&rooms, &state, Some("mod-1"), Some("wrong")).await
     ));
@@ -113,10 +103,7 @@ async fn denials_carry_the_shared_gate_rule() {
     // The helper decides through the shared gate function, not a copy:
     // whatever `can_mutate` says for the derived role is the answer.
     let rooms = fake().await;
-    let state = PlaylistAuthStore::load_state(&rooms, "room-1")
-        .await
-        .unwrap()
-        .unwrap();
+    let state = rooms.get_state("room-1").await.unwrap().unwrap();
     for (user, secret, role) in [
         ("owner-1", "s-owner", Role::Owner),
         ("mod-1", "s-mod", Role::Moderator),

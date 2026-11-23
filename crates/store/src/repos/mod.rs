@@ -7,6 +7,5 @@
 //! must live in this crate, so they sit next to their traits.
 
 pub mod accounts;
-pub mod audit;
 pub mod identities;
 pub mod rooms;

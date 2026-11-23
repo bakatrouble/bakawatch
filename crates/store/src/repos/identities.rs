@@ -1,13 +1,13 @@
-//! OIDC identity seams: the `(provider, subject)` links behind
-//! [`IdentityRepo`] and the atomic claim/link/read traits ([`OidcStore`],
-//! [`OidcLinkStore`]).
+//! OIDC identity rows: the `(provider, subject)` links and the atomic claim.
+//! The find-or-create flow lives here too.
 //!
-//! [`SqlStore`](crate::sql::SqlStore) is what production wires (the
-//! [`Identities`](crate::store::Identities) repo delegates to it). The
+//! [`SqlStore`](crate::sql::SqlStore) holds the SQL; the
+//! [`IdentitiesRepo`](crate::store::IdentitiesRepo) repo forwards to it. The
 //! find-or-create flow and its username rules live here too: they only
-//! orchestrate the claim seams above.
+//! orchestrate the claim methods above.
 
-use super::accounts::{AccountStore, StoredAccount, account_keys, new_uid, utc_now_secs};
+use super::accounts::{StoredAccount, account_keys, new_uid, utc_now_secs};
+use crate::sql::{SqlStore, SqlStoreError};
 
 /// Provider label used in `user:identity:{provider}:{sub}`.
 pub const OIDC_PROVIDER: &str = "oidc";
@@ -20,7 +20,7 @@ pub const USERNAME_MIN_LEN: usize = 3;
 pub const USERNAME_MAX_LEN: usize = 32;
 
 /// Inputs for one atomic OIDC account claim
-/// ([`OidcStore::claim_oidc_account`]).
+/// ([`SqlStore::claim_oidc_account`](crate::sql::SqlStore)).
 #[derive(Debug, Clone, Copy)]
 pub struct NewOidcAccount<'a> {
     /// `user:name:{lowercase}` key (lowercased by the caller).
@@ -56,32 +56,7 @@ pub enum ClaimOidcOutcome {
     IdentityTaken,
 }
 
-/// Backend for OIDC identity rows. Extends [`AccountStore`] so
-/// handlers bound on one trait see one backend error type.
-pub trait OidcStore: AccountStore {
-    /// `user:identity:{provider}:{sub}` → uid, or `None` when never linked.
-    fn lookup_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>> + Send;
-    /// Atomically claim `name_key` for `uid`, create the user row with an
-    /// empty password hash (OIDC-only, no password set), and link the
-    /// identity. Returns [`ClaimOidcOutcome::NameTaken`] on a taken name,
-    /// [`ClaimOidcOutcome::IdentityTaken`] on a raced link.
-    fn claim_oidc_account(
-        &self,
-        new: NewOidcAccount<'_>,
-    ) -> impl std::future::Future<Output = Result<ClaimOidcOutcome, Self::Error>> + Send;
-    /// Members of `user:{uid}:identities` (login methods); empty when the
-    /// row or set is absent.
-    fn load_identities(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<Vec<String>, Self::Error>> + Send;
-}
-
-/// Outcome of [`OidcLinkStore::link_identity`].
+/// Outcome of linking an identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkOutcome {
     Linked,
@@ -89,70 +64,11 @@ pub enum LinkOutcome {
     Conflict,
 }
 
-/// Outcome of [`OidcLinkStore::unlink_identity`].
+/// Outcome of unlinking an identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnlinkOutcome {
     Removed,
     NoLink,
-}
-
-/// Backend for OIDC link/unlink.
-pub trait OidcLinkStore: OidcStore {
-    /// Attach `(provider, sub)` to `uid` (`Conflict` when taken by another uid).
-    fn link_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<LinkOutcome, Self::Error>> + Send;
-    /// Remove the `(provider, *)` identity row pointing at `uid` (via the `user:{uid}:oidc` index).
-    fn unlink_identity(
-        &self,
-        provider: &str,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<UnlinkOutcome, Self::Error>> + Send;
-}
-
-/// Durable OIDC identity links: find and link/unlink an identity by
-/// `(provider, subject)`, and list the identities linked to a uid. Valkey
-/// types never appear in the signatures; the link outcomes are the existing
-/// shared enums.
-pub trait IdentityRepo: Sync {
-    /// Backend error; any error fails the request (no silent fallback).
-    /// `Send` because handlers hold the error across awaits, and handler
-    /// futures must be `Send`.
-    type Error: std::fmt::Debug + Send;
-
-    /// `user:identity:{provider}:{sub}` → uid, or `None` when never linked.
-    fn find_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-    ) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>> + Send;
-
-    /// Attach `(provider, sub)` to `uid` (`Conflict` when taken by another
-    /// uid; idempotent when already attached to `uid`).
-    fn link_identity(
-        &self,
-        provider: &str,
-        sub: &str,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<LinkOutcome, Self::Error>> + Send;
-
-    /// Drop the `(provider, *)` identity row pointing at `uid`
-    /// (`NoLink` when nothing is linked).
-    fn unlink_identity(
-        &self,
-        provider: &str,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<UnlinkOutcome, Self::Error>> + Send;
-
-    /// Members of `user:{uid}:identities` (login methods); empty when the
-    /// row or set is absent.
-    fn list_identities(
-        &self,
-        uid: &str,
-    ) -> impl std::future::Future<Output = Result<Vec<String>, Self::Error>> + Send;
 }
 
 /// Keep only username characters, capped at 32 chars (char-boundary
@@ -227,14 +143,11 @@ pub enum FindOrCreateError<E> {
 /// username from `preferred_username`/`sub`, claim it atomically, and append
 /// `-2`, `-3`, … on collisions. A raced identity link re-reads the winner.
 /// Never merges by email: the email claim is not even an input.
-pub async fn find_or_create_account<S>(
-    store: &S,
+pub async fn find_or_create_account(
+    store: &SqlStore,
     preferred_username: Option<&str>,
     sub: &str,
-) -> Result<FindOrCreateOutcome, FindOrCreateError<S::Error>>
-where
-    S: OidcStore,
-{
+) -> Result<FindOrCreateOutcome, FindOrCreateError<SqlStoreError>> {
     let linked: Option<StoredAccount> = match store
         .lookup_identity(OIDC_PROVIDER, sub)
         .await

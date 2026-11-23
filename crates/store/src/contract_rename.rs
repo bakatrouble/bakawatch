@@ -2,17 +2,14 @@
 //! rename moves the record to a free slug and marks it permanent; taken
 //! and unknown slugs refuse with nothing changed.
 
+use super::RoomRegistration;
 use super::contract::fail;
-use super::{RoomRegistration, RoomRegistry};
+use crate::sql::SqlStore;
 use bakawatch_schema::room::OwnerKind;
 
 /// Rename section of [`super::contract::run_storage_contract`]: `uid`
 /// owns the fixtures, `other` holds the taken slug.
-pub async fn check_room_rename<R>(repo: &R, uid: &str, other: &str) -> Result<(), String>
-where
-    R: RoomRegistry,
-    <R as RoomRegistry>::Error: std::fmt::Debug,
-{
+pub async fn check_room_rename(repo: &SqlStore, uid: &str, other: &str) -> Result<(), String> {
     repo.register_room(RoomRegistration {
         slug: "rename-src",
         owner_id: uid,
@@ -77,11 +74,7 @@ where
 
 /// Rename half of [`check_room_rename`]: move the record, mark it
 /// permanent, and verify the source slug frees and the owner list follows.
-async fn check_rename_upgrade<R>(repo: &R, uid: &str) -> Result<(), String>
-where
-    R: RoomRegistry,
-    <R as RoomRegistry>::Error: std::fmt::Debug,
-{
+async fn check_rename_upgrade(repo: &SqlStore, uid: &str) -> Result<(), String> {
     // The rename moves the record, marks it permanent, and frees the source
     // slug: the source name misses, the new one reads back, and the owner
     // list follows the move.

@@ -11,7 +11,8 @@
 use std::future::Future;
 use std::time::Duration;
 
-use super::lease::LeaseBackend;
+use bakawatch_store::store::LeasesRepo;
+use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
 pub use bakawatch_store::leases::{
@@ -21,12 +22,11 @@ pub use bakawatch_store::leases::{
 /// Scan the reclaim SET: drop malformed members, skip live leases, and
 /// resolve each abandoned `(room, item)` through `on_abandoned`.
 /// Every handled member leaves the SET.
-pub async fn reclaim_abandoned_resolves<B, H, Fut>(
-    backend: &B,
+pub async fn reclaim_abandoned_resolves<H, Fut>(
+    backend: &LeasesRepo,
     mut on_abandoned: H,
-) -> Result<ReclaimOutcome, B::Error>
+) -> Result<ReclaimOutcome, StoreError>
 where
-    B: LeaseBackend,
     H: FnMut(String, String) -> Fut,
     Fut: Future<Output = ReclaimDecision> + Send,
 {
@@ -59,13 +59,12 @@ where
 /// Run [`reclaim_abandoned_resolves`] now and then every `interval`.
 /// Returns the task handle; dropping it does not stop the loop, so keep
 /// the handle (or abort it) for the process lifetime.
-pub fn spawn_reclaim_task<B, H, Fut>(
-    backend: B,
+pub fn spawn_reclaim_task<H, Fut>(
+    backend: LeasesRepo,
     interval: Duration,
     mut on_abandoned: H,
 ) -> tokio::task::JoinHandle<()>
 where
-    B: LeaseBackend + Send + Sync + 'static,
     H: FnMut(String, String) -> Fut + Send + 'static,
     Fut: Future<Output = ReclaimDecision> + Send + 'static,
 {
@@ -92,14 +91,13 @@ where
 /// [`spawn_reclaim_task`] that stops on the server shutdown signal: the
 /// loop breaks as soon as `shutdown` fires (or is already fired), between
 /// passes as well as mid-sleep. The binary passes its WS shutdown watcher.
-pub fn spawn_reclaim_task_with_shutdown<B, H, Fut>(
-    backend: B,
+pub fn spawn_reclaim_task_with_shutdown<H, Fut>(
+    backend: LeasesRepo,
     interval: Duration,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
     mut on_abandoned: H,
 ) -> tokio::task::JoinHandle<()>
 where
-    B: LeaseBackend + Send + Sync + 'static,
     H: FnMut(String, String) -> Fut + Send + 'static,
     Fut: Future<Output = ReclaimDecision> + Send + 'static,
 {

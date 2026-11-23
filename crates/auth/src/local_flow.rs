@@ -4,8 +4,8 @@
 
 use tower_sessions::Session;
 
-use bakawatch_store::accounts::{AccountRepo, RegisterOutcome, SITE_ROLE_USER};
-use bakawatch_store::throttle::ThrottleStore;
+use bakawatch_store::accounts::{RegisterOutcome, SITE_ROLE_USER};
+use bakawatch_store::store::{AccountsRepo, ThrottlesRepo};
 use bakawatch_telemetry::redact::redact;
 
 use crate::local::{effective_password_min, validate_username};
@@ -62,8 +62,8 @@ pub enum LoginRefusal {
 ///
 /// # Errors
 /// [`RegisterRefusal`] for the refusal or failure the api maps to a status.
-pub async fn register<S: AccountRepo>(
-    accounts: &S,
+pub async fn register(
+    accounts: &AccountsRepo,
     session: &Session,
     enabled: bool,
     password_min_length: u32,
@@ -111,9 +111,9 @@ pub async fn register<S: AccountRepo>(
 ///
 /// # Errors
 /// [`LoginRefusal`] for the refusal or failure the api maps to a status.
-pub async fn login<S: AccountRepo>(
-    accounts: &S,
-    throttles: &bakawatch_store::store::Throttles,
+pub async fn login(
+    accounts: &AccountsRepo,
+    throttles: &ThrottlesRepo,
     session: &Session,
     enabled: bool,
     client_ip: &str,
@@ -184,6 +184,6 @@ pub async fn logout(session: &Session) -> Result<(), tower_sessions::session::Er
     Ok(())
 }
 
-async fn record_failure<S: ThrottleStore>(store: &S, ip: &str, username: &str) {
+async fn record_failure(store: &ThrottlesRepo, ip: &str, username: &str) {
     let _ = throttle::record_login_failure(store, ip, username).await;
 }

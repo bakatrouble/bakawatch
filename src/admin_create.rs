@@ -36,40 +36,39 @@ pub async fn run_admin_create(username: String, serve: ServeConfig) {
             eprintln!("admin create: VALKEY_URL is required");
             std::process::exit(1);
         });
-    // `Store::connect` re-checks the scheme; a bad URL is a config error.
-    let store = match bakawatch_store::valkey::Store::connect_with_timeout(
+    // Accounts live in the SQL metadata backend (SQLite or Postgres); the CLI
+    // writes the same metadata backend the server reads. `Store::connect`
+    // checks the Valkey URL scheme and connects both backends; a bad URL or
+    // an unreachable backend is a config error.
+    let store = bakawatch_store::Store::connect(
         url,
         std::time::Duration::from_millis(serve.valkey_op_timeout_ms),
+        &serve.database_url_resolved(),
     )
     .await
-    {
-        Ok(store) => store,
-        Err(err) => {
-            eprintln!("admin create: valkey connect failed: {err}");
-            std::process::exit(1);
-        }
-    };
-    // Accounts live in the SQL metadata backend (SQLite or Postgres); the CLI
-    // writes the same metadata backend the server reads.
-    let meta = bakawatch_store::sql::SqlStore::connect(&serve.database_url_resolved(), store)
-        .await
-        .unwrap_or_else(|err| {
-            eprintln!("admin create: metadata database unavailable: {err}");
-            std::process::exit(1)
-        });
+    .unwrap_or_else(|err| {
+        eprintln!("admin create: store unavailable: {err}");
+        std::process::exit(1)
+    });
 
     // A non-terminal stdin means piped input for automation: one password
     // line, no second prompt. A terminal gets the no-echo double prompt.
     let outcome = if std::io::stdin().is_terminal() {
         ensure_admin(
-            &meta,
+            &store.admin,
             &TerminalTwicePrompt,
             &username,
             serve.password_min_length,
         )
         .await
     } else {
-        ensure_admin(&meta, &StdinLine, &username, serve.password_min_length).await
+        ensure_admin(
+            &store.admin,
+            &StdinLine,
+            &username,
+            serve.password_min_length,
+        )
+        .await
     };
     match outcome {
         Ok(AdminOutcome::Promoted) => println!("admin {username}: promoted to admin"),

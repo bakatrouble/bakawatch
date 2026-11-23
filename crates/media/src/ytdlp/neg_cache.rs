@@ -8,20 +8,21 @@
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
-use bakawatch_store::media::seams::NegCacheBackend;
+use bakawatch_store::store::MediaCacheRepo;
+use bakawatch_store::valkey::StoreError;
 
 /// Failures from [`fetch_with_neg_cache`].
 #[derive(Debug)]
-pub enum GuardedExtractError<BE, EE> {
+pub enum GuardedExtractError<EE> {
     /// A live negative entry: the cached failure, no extract ran.
     CachedFailure(String),
     /// A fresh extract failure (also stored for 60 s, best-effort).
     Extract(EE),
     /// A negative-cache backend command failed.
-    Backend(BE),
+    Backend(StoreError),
 }
 
-impl<BE: Display, EE: Display> Display for GuardedExtractError<BE, EE> {
+impl<EE: Display> Display for GuardedExtractError<EE> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::CachedFailure(reason) => write!(f, "yt-dlp cached failure: {reason}"),
@@ -35,13 +36,12 @@ impl<BE: Display, EE: Display> Display for GuardedExtractError<BE, EE> {
 /// short-circuits to [`GuardedExtractError::CachedFailure`] without running
 /// `extract`. A fresh failure is cached for 60 s (best-effort: a cache write
 /// failure never masks the extract error). Successes are not stored.
-pub async fn fetch_with_neg_cache<B, F, Fut, T, E>(
-    backend: &B,
+pub async fn fetch_with_neg_cache<F, Fut, T, E>(
+    backend: &MediaCacheRepo,
     url_hash: &str,
     extract: F,
-) -> Result<T, GuardedExtractError<B::Error, E>>
+) -> Result<T, GuardedExtractError<E>>
 where
-    B: NegCacheBackend,
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<T, E>> + Send,
     E: Debug + Send,

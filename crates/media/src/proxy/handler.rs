@@ -22,8 +22,7 @@ use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
 use super::transport::{UpstreamRequest, UpstreamTransport};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::media::seams::RoomExists;
-use bakawatch_store::tokens::TokenStore;
+use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
 use bakawatch_store::tokens::url_sha256_hex;
 use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
@@ -51,18 +50,19 @@ const MAX_REDIRECT_HOPS: u8 = 1;
 /// Content type for directly served playlists.
 const PLAYLIST_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-8";
 
-/// Shared proxy state. Generic over the/backend traits so tests inject fakes
-/// (fake clock/store, fake DNS, scripted upstream) with zero network.
+/// Shared proxy state. Generic over the DNS, upstream, stale-hook, and HLS
+/// seams so tests inject fakes (fake DNS, scripted upstream) with zero
+/// network. Tokens and room existence are the concrete store repos.
 #[derive(Clone, Debug)]
-pub struct ProxyState<S, D, T, R, K, H> {
-    /// Token mint/load backend (7 d sliding TTL).
-    pub tokens: S,
+pub struct ProxyState<D, T, K, H> {
+    /// Token mint/load repo (7 d sliding TTL).
+    pub tokens: TokensRepo,
     /// DNS for the SSRF re-resolve check.
     pub dns: D,
     /// Manual-redirect upstream transport.
     pub upstream: T,
-    /// Room-existence check (T25 deletion plugs in here).
-    pub rooms: R,
+    /// Room-existence repo (deleted rooms reject their tokens).
+    pub rooms: LiveRoomsRepo,
     /// Stale-upstream signal (T21/T25 run the real refresh).
     pub stale_hook: K,
     /// HLS rewrite (T21 [`ProxyHls`](super::hls::ProxyHls)).
@@ -75,17 +75,15 @@ pub struct ProxyState<S, D, T, R, K, H> {
 /// headers, no body, and no JSON error bodies). Failures return
 /// [`ProxyError`] for the API crate to render.
 #[allow(clippy::too_many_lines)]
-pub async fn serve_proxy<S, D, T, R, K, H>(
-    state: &ProxyState<S, D, T, R, K, H>,
+pub async fn serve_proxy<D, T, K, H>(
+    state: &ProxyState<D, T, K, H>,
     token: &str,
     head_only: bool,
     range: Option<String>,
 ) -> Result<Response, ProxyError>
 where
-    S: TokenStore,
     D: DnsLookup,
     T: UpstreamTransport,
-    R: RoomExists,
     K: StaleRefreshHook,
     H: HlsRewrite,
 {
@@ -338,18 +336,16 @@ fn body_response(status: StatusCode, headers: HeaderMap, body: Option<Vec<u8>>) 
 /// @return 429: $ProblemBody application/problem+json "Over the IP or per-token rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store or upstream failure"
 /// @return 502: $ProblemBody application/problem+json "Upstream fetch failed"
-pub(crate) async fn proxy_handler<S, D, T, R, K, H>(
-    state: &ProxyState<S, D, T, R, K, H>,
+pub(crate) async fn proxy_handler<D, T, K, H>(
+    state: &ProxyState<D, T, K, H>,
     token: &str,
     head_only: bool,
     range: Option<String>,
     map_error: fn(ProxyError) -> Response,
 ) -> Response
 where
-    S: TokenStore,
     D: DnsLookup,
     T: UpstreamTransport,
-    R: RoomExists,
     K: StaleRefreshHook,
     H: HlsRewrite,
 {

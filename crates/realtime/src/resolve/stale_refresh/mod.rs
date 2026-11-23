@@ -40,8 +40,8 @@ use bakawatch_schema::shared::FanoutEvent;
 
 use crate::hub::fanout::Fanout;
 use bakawatch_store::Store;
-use bakawatch_store::seams::ReclaimRoomStore;
-use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
+use bakawatch_store::store::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
 /// response inside this window starts no new refresh.
@@ -105,11 +105,11 @@ impl StaleResolve for LiveStaleResolve {
 /// Wiring for [`StaleRefresh::new`]: keeps the constructor under the
 /// argument-count lint (same reason [`MintTarget`] exists).
 #[derive(Clone, Debug)]
-pub struct StaleRefreshTarget<R, T, D, V, C> {
-    /// Room-state backend (load + save).
-    pub rooms: R,
-    /// Proxy-token backend (mint).
-    pub tokens: T,
+pub struct StaleRefreshTarget<D, V, C> {
+    /// Room-state repo (load + save).
+    pub rooms: LiveRoomsRepo,
+    /// Proxy-token repo (mint).
+    pub tokens: TokensRepo,
     /// DNS for the SSRF re-resolve check.
     pub dns: D,
     /// In-process fan-out for the refreshed `room:snapshot`.
@@ -130,21 +130,21 @@ pub struct StaleRefreshTarget<R, T, D, V, C> {
 
 /// Real [`StaleRefreshHook`]: re-resolves expired items in the background.
 ///
-/// Type parameters mirror the seams the refresh touches: `R` loads/saves
-/// rooms, `T` mints proxy tokens, `D` gates the mint, `V` re-resolves, `C`
-/// times the cooldown. Production is
-/// `StaleRefresh<Store, Store, SystemDns, LiveStaleResolve, SystemStaleClock>`
-/// (see [`StaleRefresh::live`]); tests inject fakes.
+/// Type parameters: `D` gates the mint, `V` re-resolves, `C` times the
+/// cooldown. The room and token repos are concrete ([`LiveRoomsRepo`],
+/// [`TokensRepo`]). Production is
+/// `StaleRefresh<SystemDns, LiveStaleResolve, SystemStaleClock>` (see
+/// [`StaleRefresh::live`]); tests inject fakes for the other parameters.
 #[derive(Clone, Debug)]
-pub struct StaleRefresh<R, T, D, V, C> {
-    target: StaleRefreshTarget<R, T, D, V, C>,
+pub struct StaleRefresh<D, V, C> {
+    target: StaleRefreshTarget<D, V, C>,
     last_refresh_ms: Arc<Mutex<HashMap<(String, String), u64>>>,
 }
 
-impl<R, T, D, V, C> StaleRefresh<R, T, D, V, C> {
+impl<D, V, C> StaleRefresh<D, V, C> {
     /// Build the hook from its [`StaleRefreshTarget`] wiring.
     #[must_use]
-    pub fn new(target: StaleRefreshTarget<R, T, D, V, C>) -> Self {
+    pub fn new(target: StaleRefreshTarget<D, V, C>) -> Self {
         Self {
             target,
             last_refresh_ms: Arc::new(Mutex::new(HashMap::new())),
@@ -152,15 +152,7 @@ impl<R, T, D, V, C> StaleRefresh<R, T, D, V, C> {
     }
 }
 
-impl
-    StaleRefresh<
-        bakawatch_store::store::LiveRooms,
-        bakawatch_store::store::Tokens,
-        bakawatch_media::url_safety::dns::SystemDns,
-        LiveStaleResolve,
-        SystemStaleClock,
-    >
-{
+impl StaleRefresh<bakawatch_media::url_safety::dns::SystemDns, LiveStaleResolve, SystemStaleClock> {
     /// Production hook: Valkey rooms + tokens, system DNS, the T19 resolver,
     /// and the room clock, fanning refreshed snapshots out on `fanout`.
     #[must_use]
@@ -183,10 +175,8 @@ impl
     }
 }
 
-impl<R, T, D, V, C> StaleRefreshHook for StaleRefresh<R, T, D, V, C>
+impl<D, V, C> StaleRefreshHook for StaleRefresh<D, V, C>
 where
-    R: ReclaimRoomStore + Clone + Send + Sync + 'static,
-    T: TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     V: StaleResolve + Clone + 'static,
     C: StaleClock + Clone + 'static,
@@ -232,10 +222,8 @@ where
     }
 }
 
-impl<R, T, D, V, C> StaleRefresh<R, T, D, V, C>
+impl<D, V, C> StaleRefresh<D, V, C>
 where
-    R: ReclaimRoomStore + Send + Sync,
-    T: TokenStore + Send + Sync,
     D: DnsLookup + Send + Sync,
     V: StaleResolve,
     C: StaleClock,
@@ -246,7 +234,7 @@ where
     /// after the cooldown retries.
     async fn refresh(&self, room_id: String, item_id: String) {
         let target = &self.target;
-        let state = match target.rooms.load_room(&room_id).await {
+        let state = match target.rooms.get_state(&room_id).await {
             Ok(Some(state)) => state,
             Ok(None) => {
                 tracing::debug!(room = %room_id, "stale refresh: room gone");
@@ -276,7 +264,7 @@ where
         };
         // Re-load after the (slow) resolve: a racing edit that changed the
         // source URL wins, and the fresh resolve is dropped.
-        let mut state: RoomState = match target.rooms.load_room(&room_id).await {
+        let mut state: RoomState = match target.rooms.get_state(&room_id).await {
             Ok(Some(state)) => state,
             Ok(None) => {
                 tracing::debug!(room = %room_id, "stale refresh: room gone during resolve");
@@ -324,7 +312,7 @@ where
             "playlist.refresh",
             json!({"itemId": item_id}),
         );
-        if let Err(err) = target.rooms.save_room(&state).await {
+        if let Err(err) = target.rooms.put_state(&state).await {
             tracing::warn!(room = %room_id, item = %item_id, %err, "stale refresh: room save failed");
             return;
         }

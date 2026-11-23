@@ -20,8 +20,8 @@ use crate::identity::store_identity;
 use crate::room::lifecycle::admission::create_room;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
-use bakawatch_store::{RoomRegistration, RoomRegistry};
 
 /// `room:error` for Valkey failures during join (fail-closed).
 fn internal_error() -> Value {

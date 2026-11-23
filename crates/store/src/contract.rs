@@ -1,7 +1,7 @@
 //! Shared repository contract: one behaviour suite every SQL backend runs.
 //!
 //! [`run_storage_contract`] exercises accounts, identities, rooms, and the
-//! audit log through the repository traits only, so SQLite and Postgres
+//! audit log through the SQL store's repository methods only, so SQLite and Postgres
 //! prove the same behaviour. Failures return a `String` naming the check;
 //! tests assert on `Ok`. The per-area checks live in
 //! `contract_checks` to keep both files under the 400-line cap.
@@ -9,19 +9,14 @@
 use super::contract_checks::{
     check_accounts, check_audit, check_identities, check_remove, check_rooms, check_sweep,
 };
-use super::{AuditLog, IdentityRepo, RoomRegistry};
-use crate::repos::accounts::AccountRepo;
+use crate::sql::SqlStore;
 
 pub(super) fn fail(check: &str, detail: impl std::fmt::Display) -> String {
     format!("contract {check}: {detail}")
 }
 
 /// Disable flag round-trip.
-async fn check_disable<R>(repo: &R, uid: &str) -> Result<(), String>
-where
-    R: AccountRepo,
-    <R as AccountRepo>::Error: std::fmt::Debug,
-{
+async fn check_disable(repo: &SqlStore, uid: &str) -> Result<(), String> {
     repo.set_disabled(uid, true)
         .await
         .map_err(|e| fail("disable", format!("{e:?}")))?;
@@ -40,11 +35,7 @@ where
 }
 
 /// Password hash read and write.
-async fn check_password<R>(repo: &R, uid: &str) -> Result<(), String>
-where
-    R: AccountRepo,
-    <R as AccountRepo>::Error: std::fmt::Debug,
-{
+async fn check_password(repo: &SqlStore, uid: &str) -> Result<(), String> {
     let hash = repo
         .password_hash(uid)
         .await
@@ -80,14 +71,7 @@ where
 /// link/unlink with owner lists, room register/find/owner-lists/remove,
 /// sweep lookup, and audit append+page. Repository-agnostic: only the
 /// traits are used, never backend types.
-pub async fn run_storage_contract<R>(repo: &R) -> Result<(), String>
-where
-    R: AccountRepo + IdentityRepo + RoomRegistry + AuditLog,
-    <R as AccountRepo>::Error: std::fmt::Debug,
-    <R as IdentityRepo>::Error: std::fmt::Debug,
-    <R as RoomRegistry>::Error: std::fmt::Debug,
-    <R as AuditLog>::Error: std::fmt::Debug,
-{
+pub async fn run_storage_contract(repo: &SqlStore) -> Result<(), String> {
     let uid = check_accounts(repo).await?;
     check_disable(repo, &uid).await?;
     check_password(repo, &uid).await?;

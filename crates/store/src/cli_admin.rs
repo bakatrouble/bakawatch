@@ -1,19 +1,14 @@
-//! CLI admin backend seam: [`AdminStore`] and its SQL implementation.
-//!
-//! The trait, its outcome type, the site-role and audit constants, and the
-//! append script live here together. The `admin create` decision logic
-//! (`ensure_admin`) lives in the binary (`bakawatch::cli::admin`), generic
-//! over [`AdminStore`].
-
-use crate::repos::accounts::{RegisterOutcome, StoredAccount};
+//! CLI admin constants and outcome types: the site-role and audit constants,
+//! and the `admin create` outcome. The `admin create` decision logic
+//! (`ensure_admin`) lives in the binary (`bakawatch::cli::admin`) and calls
+//! the admin repo.
 
 use crate::sql::{SqlStore, SqlStoreError};
 
 /// Site role written by the `admin create` command.
 pub const SITE_ROLE_ADMIN: &str = "admin";
-/// Maximum `audit:admin` entries: the append script trims the list to this
-/// length so the audit log cannot grow without bound. Mirrored by the
-/// fake backend so tests observe the same cap.
+/// Maximum `audit:admin` entries: the SQL append trims the table to this
+/// length so the audit log cannot grow without bound.
 pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 
 /// Current Unix time in seconds, for audit entries. Shared by the `admin
@@ -26,46 +21,7 @@ pub fn now_secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Append one JSON entry to `audit:admin` and keep only the newest
-/// [`AUDIT_ADMIN_MAX_ENTRIES`], in one Lua step (one round trip). The
-/// `LTRIM -10000 -1` bounds are literals matching the constant above: they
-/// drop the oldest entries, never the newest.
-#[doc(hidden)]
-pub const AUDIT_APPEND_SCRIPT: &str = r#"redis.call("RPUSH", KEYS[1], ARGV[1])
-redis.call("LTRIM", KEYS[1], -10000, -1)
-return 1"#;
-
-/// Backend for the `admin create` flow: account lookup/creation plus the
-/// `audit:admin` append.
-pub trait AdminStore: Sync {
-    /// Backend error; surfaced as exit code 1 (never silent).
-    type Error: std::fmt::Debug + Send;
-    /// Find an account by username (case-insensitive).
-    fn find_by_name(
-        &self,
-        username: &str,
-    ) -> impl Future<Output = Result<Option<StoredAccount>, Self::Error>> + Send;
-    /// Overwrite the `site_role` field of `user:{uid}`.
-    fn set_site_role(
-        &self,
-        uid: &str,
-        role: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-    /// Create an account as an admin; [`CreateResult::NameTaken`] when the
-    /// (case-insensitive) name lost a concurrent claim.
-    fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> impl Future<Output = Result<CreateResult, Self::Error>> + Send;
-    /// Append one JSON entry to `audit:admin` (no TTL).
-    fn append_audit(
-        &self,
-        entry_json: &str,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
-/// Outcome of [`AdminStore::create_admin`].
+/// Outcome of creating an admin account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CreateResult {
     /// Name claim, user row, and identities entry written; carries the uid.
@@ -77,14 +33,8 @@ pub enum CreateResult {
     NameTaken,
 }
 
-impl AdminStore for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn find_by_name(&self, username: &str) -> Result<Option<StoredAccount>, Self::Error> {
-        crate::repos::accounts::find_account_by_name(self, username).await
-    }
-
-    async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), Self::Error> {
+impl SqlStore {
+    pub(crate) async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), SqlStoreError> {
         use sea_orm::entity::prelude::*;
         use sea_orm::{IntoActiveModel, Set};
 
@@ -100,25 +50,5 @@ impl AdminStore for SqlStore {
         active.site_role = Set(role.to_owned());
         active.update(self.db()).await?;
         Ok(())
-    }
-
-    async fn create_admin(
-        &self,
-        username: &str,
-        password_hash: &str,
-    ) -> Result<CreateResult, Self::Error> {
-        // Reuse the A01 atomic claim (which always writes role `user`),
-        // then overwrite the role on the fresh row.
-        match crate::repos::accounts::register_account(self, username, password_hash).await? {
-            RegisterOutcome::Created { uid } => {
-                self.set_site_role(&uid, SITE_ROLE_ADMIN).await?;
-                Ok(CreateResult::Created { uid })
-            }
-            RegisterOutcome::NameTaken => Ok(CreateResult::NameTaken),
-        }
-    }
-
-    async fn append_audit(&self, entry_json: &str) -> Result<(), Self::Error> {
-        crate::sql::audit_log::append_entry(self.db(), entry_json).await
     }
 }

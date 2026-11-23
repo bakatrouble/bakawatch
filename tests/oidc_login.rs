@@ -35,11 +35,8 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::Sam
 
 use bakawatch_api::routes::me::{MeConfig, MeState, router as me_router};
 use bakawatch_api::routes::oidc_routes::{OidcState, router as oidc_router};
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::oidc_flow::OidcConfig;
-use bakawatch_store::accounts::AccountRepo;
-use bakawatch_store::admin::AdminBackend;
-use bakawatch_store::identities::OidcStore;
 
 use bakawatch_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
 use bakawatch_store::Store;
@@ -243,9 +240,7 @@ async fn taken_username_gets_collision_suffix() {
 
     let store = live_store().await;
     // A local "Bob" already owns the name (created directly on the store).
-    bakawatch_store::accounts::register_account(&store.accounts, "Bob", "hash")
-        .await
-        .unwrap();
+    store.accounts.create_account("Bob", "hash").await.unwrap();
     let sessions = MemoryStore::default();
     let app = test_app(store, &sessions, oidc_config(&issuer));
 
@@ -268,9 +263,7 @@ async fn disabled_account_cannot_use_oidc_callback() {
     let (status, body, _) = full_login(app.clone(), &sessions, &idp).await;
     assert_eq!(status, StatusCode::OK);
     let uid = body["uid"].as_str().unwrap().to_owned();
-    AdminBackend::set_disabled(&store.admin, &uid, true)
-        .await
-        .unwrap();
+    store.admin.set_disabled(&uid, true).await.unwrap();
 
     let (status, body, _) = full_login(app, &sessions, &idp).await;
     assert_eq!(status, StatusCode::FORBIDDEN);

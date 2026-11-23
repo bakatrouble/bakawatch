@@ -32,8 +32,6 @@ use bakawatch_media::local::{relay::ProviderTable, viewer::issue_viewer_capabili
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 use bakawatch_store::media::model::LocalMediaMeta;
-use bakawatch_store::media::seams::{MediaMetaStore as _, ViewerStore as _};
-use bakawatch_store::store::MediaCache;
 
 const ROOM: &str = "room-1";
 const MEDIA: &str = "m1";
@@ -47,7 +45,7 @@ fn fixture() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
 
-async fn test_state(timeout: Duration) -> (RangeService<MediaCache>, Store) {
+async fn test_state(timeout: Duration) -> (RangeService, Store) {
     let store = bakawatch_store::test_helpers::live_store().await;
     let hub = RoomHub::new(store.clone());
     let mut state = local_range::live_range_service(&hub).expect("live range service");
@@ -82,7 +80,7 @@ async fn seed_ready(store: &Store, providers: &ProviderTable, socket: u64) -> St
 /// wait on before sending requests (fan-out drops without receivers).
 #[allow(clippy::cast_possible_truncation)] // read offsets in tests are block-scale; fit usize.
 fn spawn_provider(
-    state: &RangeService<MediaCache>,
+    state: &RangeService,
     data: Vec<u8>,
 ) -> (Arc<AtomicUsize>, tokio::sync::oneshot::Receiver<()>) {
     let mut rx = state.events.subscribe();

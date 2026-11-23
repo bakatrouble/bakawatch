@@ -24,14 +24,12 @@ use tower_sessions::{SessionManagerLayer, SessionStore, cookie::SameSite};
 
 use bakawatch_api::routes::account_routes::{PasswordState, router};
 use bakawatch_api::routes::auth::AuthConfig;
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::local;
 use bakawatch_auth::session_store::ValkeySessionStore;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::PasswordStore;
-use bakawatch_store::accounts::{AccountStore, RegisterOutcome, register_account};
-use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 const OLD_PASSWORD: &str = "old-password-xyz";
@@ -96,7 +94,9 @@ async fn logged_in_cookie(
 ) -> (String, String) {
     logged_in_cookie_for_uid(
         backend,
-        &match register_account(&backend.accounts, username, password_hash)
+        &match backend
+            .accounts
+            .create_account(username, password_hash)
             .await
             .unwrap()
         {
@@ -113,9 +113,7 @@ async fn logged_in_cookie_for_uid(backend: &Store, uid: &str) -> (String, String
     login_session(&session, uid).await.unwrap();
     session.save().await.unwrap();
     let sid = session.id().expect("cycle_id assigns an id").to_string();
-    PasswordStore::track_session(&backend.accounts, uid, &sid)
-        .await
-        .unwrap();
+    backend.accounts.track_session(uid, &sid).await.unwrap();
     (format!("{SESSION_COOKIE_NAME}={sid}"), uid.to_owned())
 }
 
@@ -136,9 +134,7 @@ async fn no_session_gives_401() {
 async fn disabled_account_gives_401() {
     let backend = live_store().await;
     let (cookie, uid) = logged_in_cookie(&backend, "Dave", "").await;
-    AdminBackend::set_disabled(&backend.admin, &uid, true)
-        .await
-        .unwrap();
+    backend.admin.set_disabled(&uid, true).await.unwrap();
     let (status, body) = post(
         test_app(backend, config()),
         serde_json::json!({ "newPassword": NEW_PASSWORD }),
@@ -161,10 +157,7 @@ async fn oidc_only_user_adds_password_without_current() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
     assert_eq!(body, serde_json::Value::Null);
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert!(local::verify_password(NEW_PASSWORD, &row.password_hash));
     assert!(!local::verify_password(OLD_PASSWORD, &row.password_hash));
 }
@@ -185,10 +178,7 @@ async fn local_user_without_current_gets_400() {
         body["error"],
         serde_json::json!("current_password_required")
     );
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert_eq!(row.password_hash, old_hash, "hash unchanged");
 }
 
@@ -205,10 +195,7 @@ async fn wrong_current_gets_403() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["error"], serde_json::json!("invalid_current_password"));
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert!(local::verify_password(OLD_PASSWORD, &row.password_hash));
     assert!(!local::verify_password(NEW_PASSWORD, &row.password_hash));
 }
@@ -255,7 +242,9 @@ async fn success_revokes_other_sessions_and_keeps_current() {
     let backend = live_store().await;
     let sessions = ValkeySessionStore::new(backend.sessions.clone());
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
-    let uid = match register_account(&backend.accounts, "Heidi", &old_hash)
+    let uid = match backend
+        .accounts
+        .create_account("Heidi", &old_hash)
         .await
         .unwrap()
     {
@@ -294,17 +283,12 @@ async fn success_revokes_other_sessions_and_keeps_current() {
         );
     }
     assert_eq!(
-        PasswordStore::live_session_ids(&backend.accounts, &uid)
-            .await
-            .unwrap(),
+        backend.accounts.live_session_ids(&uid).await.unwrap(),
         [current_sid.to_string()]
     );
 
     // The new hash verifies and the old one does not.
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert!(local::verify_password(NEW_PASSWORD, &row.password_hash));
     assert!(!local::verify_password(OLD_PASSWORD, &row.password_hash));
 
@@ -316,10 +300,7 @@ async fn success_revokes_other_sessions_and_keeps_current() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let row = AccountStore::load_account(&backend.accounts, &uid)
-        .await
-        .unwrap()
-        .unwrap();
+    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
     assert!(local::verify_password(
         "another-new-pw-2",
         &row.password_hash
@@ -330,8 +311,7 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 /// in `ValkeySessionStore::save`.
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
-    use bakawatch_api::session::layer::session_layer;
-    use bakawatch_store::accounts::AccountRepo;
+    use bakawatch_api::session::session_layer;
 
     let store = live_store().await;
     let sessions = ValkeySessionStore::new(store.sessions.clone());
@@ -352,7 +332,9 @@ async fn live_valkey_revoke_keeps_current_session() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    PasswordStore::set_password_hash(&store.accounts, &uid, "")
+    store
+        .accounts
+        .set_password_hash(&uid, "")
         .await
         .expect("clear hash");
 
@@ -365,7 +347,9 @@ async fn live_valkey_revoke_keeps_current_session() {
         session.save().await.unwrap();
         sids.push(session.id().expect("cycle_id assigns an id").to_string());
     }
-    let members = PasswordStore::live_session_ids(&store.accounts, &uid)
+    let members = store
+        .accounts
+        .live_session_ids(&uid)
         .await
         .expect("index reads");
     assert_eq!(members.len(), 2, "save() tracks both sessions");
@@ -386,11 +370,15 @@ async fn live_valkey_revoke_keeps_current_session() {
     assert!(gone.is_none(), "other session record deleted");
     let kept = sessions_handle.load(&sid(&sids[0])).await.expect("load");
     assert!(kept.is_some(), "current session record kept");
-    let members = PasswordStore::live_session_ids(&store.accounts, &uid)
+    let members = store
+        .accounts
+        .live_session_ids(&uid)
         .await
         .expect("index reads");
     assert_eq!(members, [sids[0].clone()]);
-    let hash = AccountRepo::password_hash(&store.accounts, &uid)
+    let hash = store
+        .accounts
+        .password_hash(&uid)
         .await
         .expect("read hash")
         .expect("row exists");

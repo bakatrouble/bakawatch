@@ -22,98 +22,34 @@ use std::time::Duration;
 
 use bakawatch_media::ytdlp::heartbeat::HeartbeatGuard;
 use bakawatch_media::ytdlp::lease::ResolveLease;
-use bakawatch_media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
+use bakawatch_media::ytdlp::lock::{LockError, with_extract_lock_impl};
 use bakawatch_media::ytdlp::neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 use bakawatch_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
 };
-use bakawatch_store::leases::LeaseBackend;
-use bakawatch_store::media::seams::NegCacheBackend as _;
-use bakawatch_store::store::Leases;
+use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
 
-/// The live lease repo with a count of lease and lock renewals, so the
-/// heartbeat tests can see the renewals happen (and stop). Every other call
-/// goes straight to the store.
-#[derive(Clone)]
-struct CountingRenew {
-    store: Leases,
-    renews: Arc<AtomicU64>,
-}
-
-impl CountingRenew {
-    fn renew_count(&self) -> u64 {
-        self.renews.load(Ordering::SeqCst)
-    }
-}
-
-impl LockBackend for CountingRenew {
-    type Error = <Leases as LockBackend>::Error;
-
-    async fn try_acquire(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> Result<bool, Self::Error> {
-        LockBackend::try_acquire(&self.store, key, token, ttl_secs).await
-    }
-
-    async fn renew(&self, key: &str, token: &str, ttl_secs: u64) -> Result<bool, Self::Error> {
-        self.renews.fetch_add(1, Ordering::SeqCst);
-        LockBackend::renew(&self.store, key, token, ttl_secs).await
-    }
-
-    async fn release(&self, key: &str, token: &str) -> Result<(), Self::Error> {
-        LockBackend::release(&self.store, key, token).await
-    }
-}
-
-impl LeaseBackend for CountingRenew {
-    async fn write_lease(&self, key: &str, token: &str, ttl_secs: u64) -> Result<(), Self::Error> {
-        LeaseBackend::write_lease(&self.store, key, token, ttl_secs).await
-    }
-
-    async fn lease_owner(&self, key: &str) -> Result<Option<String>, Self::Error> {
-        LeaseBackend::lease_owner(&self.store, key).await
-    }
-
-    async fn renew_lease(
-        &self,
-        key: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> Result<bool, Self::Error> {
-        self.renews.fetch_add(1, Ordering::SeqCst);
-        LeaseBackend::renew_lease(&self.store, key, token, ttl_secs).await
-    }
-
-    async fn release_lease(&self, key: &str, token: &str) -> Result<(), Self::Error> {
-        LeaseBackend::release_lease(&self.store, key, token).await
-    }
-
-    async fn track_pending(&self, member: &str, set_ttl_secs: u64) -> Result<(), Self::Error> {
-        LeaseBackend::track_pending(&self.store, member, set_ttl_secs).await
-    }
-
-    async fn untrack_pending(&self, member: &str) -> Result<(), Self::Error> {
-        LeaseBackend::untrack_pending(&self.store, member).await
-    }
-
-    async fn pending_members(&self) -> Result<Vec<String>, Self::Error> {
-        LeaseBackend::pending_members(&self.store).await
-    }
+/// A live `Store` on a fresh keyspace, paired with the raw command handle on
+/// the same keyspace. The heartbeat tests read lock and lease TTLs through
+/// it, since a renewal shows up as the TTL going back up to the full value.
+async fn live_repos() -> (bakawatch_store::Store, LiveValkey) {
+    let valkey = live_valkey().await;
+    let sql = live_sql(&valkey.store).await;
+    (
+        bakawatch_store::Store::from_parts(valkey.store.clone(), sql),
+        valkey,
+    )
 }
 
 #[tokio::test]
 async fn heartbeat_renews_and_stops_on_drop() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let backend = CountingRenew {
-        store: store.leases.clone(),
-        renews: Arc::new(AtomicU64::new(0)),
-    };
+    let (store, valkey) = live_repos().await;
+    let backend = store.leases.clone();
     assert!(backend.try_acquire("k", "t", 30).await.expect("acquire"));
+    // Shorten the TTL so a renewal is visible as the TTL growing back.
+    valkey.kv.expire("k", 2).await;
     let guard = HeartbeatGuard::start(
         backend.clone(),
         "k".to_owned(),
@@ -122,18 +58,15 @@ async fn heartbeat_renews_and_stops_on_drop() {
         Duration::from_millis(20),
     );
     tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(
-        backend.renew_count() >= 2,
-        "heartbeat must renew, got {}",
-        backend.renew_count()
-    );
+    let renewed = valkey.kv.ttl("k").await.expect("lock has a TTL");
+    assert!(renewed > 2, "heartbeat must renew, ttl stayed at {renewed}");
     drop(guard);
-    let frozen = backend.renew_count();
+    valkey.kv.expire("k", 2).await;
     tokio::time::sleep(Duration::from_millis(60)).await;
-    assert_eq!(
-        backend.renew_count(),
-        frozen,
-        "drop must stop the heartbeat"
+    let after = valkey.kv.ttl("k").await.expect("lock has a TTL");
+    assert!(
+        after <= 2,
+        "drop must stop the heartbeat, ttl grew to {after}"
     );
 }
 
@@ -179,28 +112,24 @@ async fn begin_registers_lease_and_member_then_finish_clears() {
 
 #[tokio::test]
 async fn lease_heartbeat_renews_and_stops_on_drop() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let backend = CountingRenew {
-        store: store.leases.clone(),
-        renews: Arc::new(AtomicU64::new(0)),
-    };
+    let (store, valkey) = live_repos().await;
+    let backend = store.leases.clone();
+    let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
     let guard =
         ResolveLease::begin_with(backend.clone(), "r1", "i9", 30, Duration::from_millis(20))
             .await
             .expect("begin");
+    valkey.kv.expire(&lease_key, 2).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    assert!(
-        backend.renew_count() >= 2,
-        "heartbeat must renew, got {}",
-        backend.renew_count()
-    );
+    let renewed = valkey.kv.ttl(&lease_key).await.expect("lease has a TTL");
+    assert!(renewed > 2, "heartbeat must renew, ttl stayed at {renewed}");
     drop(guard);
-    let frozen = backend.renew_count();
+    valkey.kv.expire(&lease_key, 2).await;
     tokio::time::sleep(Duration::from_millis(60)).await;
-    assert_eq!(
-        backend.renew_count(),
-        frozen,
-        "drop must stop the heartbeat"
+    let after = valkey.kv.ttl(&lease_key).await.expect("lease has a TTL");
+    assert!(
+        after <= 2,
+        "drop must stop the heartbeat, ttl grew to {after}"
     );
 }
 

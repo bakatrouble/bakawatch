@@ -14,15 +14,15 @@ use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, invalidate_room_viewers, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
 use bakawatch_store::media::model::LocalMediaMeta;
-use bakawatch_store::media::seams::LocalStore;
+use bakawatch_store::store::MediaCacheRepo;
 
 /// What a range read needs: the store, the fan-out to ask the owner's
 /// provider for blocks, the pending reads, the provider presence, and how
 /// long to wait for a provider block.
 #[derive(Clone, Debug)]
-pub struct RangeService<S> {
+pub struct RangeService {
     /// Metadata, capabilities, and the block cache.
-    pub store: S,
+    pub store: MediaCacheRepo,
     /// Publishes the block read request to the room (the realtime fan-out's
     /// sender).
     pub events: broadcast::Sender<FanoutEvent>,
@@ -99,8 +99,8 @@ enum FetchError {
 ///
 /// # Errors
 /// [`RangeRefusal`] for the refusal the api maps to a status.
-pub async fn serve<S: LocalStore>(
-    service: &RangeService<S>,
+pub async fn serve(
+    service: &RangeService,
     media_id: &str,
     vt: Option<&str>,
     uid: Option<&str>,
@@ -142,8 +142,8 @@ pub async fn serve<S: LocalStore>(
 }
 
 #[allow(clippy::cast_possible_truncation)] // caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize.
-async fn fetch_bytes<S: LocalStore>(
-    service: &RangeService<S>,
+async fn fetch_bytes(
+    service: &RangeService,
     meta: &LocalMediaMeta,
     start: u64,
     end: u64,
@@ -165,8 +165,8 @@ async fn fetch_bytes<S: LocalStore>(
     Ok(assembled)
 }
 
-async fn read_block_from_provider<S: LocalStore>(
-    service: &RangeService<S>,
+async fn read_block_from_provider(
+    service: &RangeService,
     meta: &LocalMediaMeta,
     block_start: u64,
 ) -> Result<Vec<u8>, FetchError> {
@@ -212,8 +212,8 @@ async fn read_block_from_provider<S: LocalStore>(
 ///
 /// # Errors
 /// [`RangeRefusal`] for the first check that fails.
-pub async fn gate<S: LocalStore>(
-    service: &RangeService<S>,
+pub async fn gate(
+    service: &RangeService,
     media_id: &str,
     vt: Option<&str>,
     uid: Option<&str>,
@@ -263,8 +263,8 @@ pub enum HlsRefusal {
 ///
 /// # Errors
 /// [`RangeRefusal`] when the gate refuses.
-pub async fn master_playlist<S: LocalStore>(
-    service: &RangeService<S>,
+pub async fn master_playlist(
+    service: &RangeService,
     media_id: &str,
     vt: Option<&str>,
     uid: Option<&str>,
@@ -289,8 +289,8 @@ pub async fn master_playlist<S: LocalStore>(
 /// # Errors
 /// [`HlsRefusal`] when the gate refuses, the variant is unknown, or it is not
 /// ready.
-pub async fn variant_playlist<S: LocalStore>(
-    service: &RangeService<S>,
+pub async fn variant_playlist(
+    service: &RangeService,
     media_id: &str,
     variant_id: &str,
     vt: Option<&str>,

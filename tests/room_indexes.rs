@@ -15,12 +15,11 @@ use bakawatch_realtime::room::lifecycle::delete::{DeleteOutcome, delete_room};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
-use bakawatch_store::accounts::{RegisterOutcome, new_uid, register_account};
-use bakawatch_store::admin::{AdminBackend, AdminRoomList};
-use bakawatch_store::identities::{NewOidcAccount, OidcStore};
+use bakawatch_store::accounts::{RegisterOutcome, new_uid};
+use bakawatch_store::identities::NewOidcAccount;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
-use bakawatch_store::{RoomRegistration, RoomRegistry, Store};
+use bakawatch_store::{RoomRegistration, Store};
 
 /// Write a room's state and its Valkey index entries the way the claim path
 /// does: state JSON, `room:index`, and the owner member for user-owned rooms.
@@ -53,19 +52,18 @@ async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
 
 /// Register a room in the SQL registry (My Rooms and owner listings read it).
 async fn register(store: &Store, state: &RoomState) {
-    let _ = RoomRegistry::register_room(
-        &store.rooms,
-        RoomRegistration {
+    let _ = store
+        .rooms
+        .register_room(RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
             permanent: state.permanent,
             display_name: state.display_name.as_deref(),
             now_ms: state.owner_updated_at,
-        },
-    )
-    .await
-    .expect("register room");
+        })
+        .await
+        .expect("register room");
 }
 
 /// The full store on a fresh keyspace, plus the raw handle on the same
@@ -81,9 +79,7 @@ async fn account_list_comes_from_the_store() {
     let (store, _kv) = stores().await;
     for name in ["Zed", "amy"] {
         assert!(matches!(
-            register_account(&store.accounts, name, "hash")
-                .await
-                .unwrap(),
+            store.accounts.create_account(name, "hash").await.unwrap(),
             RegisterOutcome::Created { .. }
         ));
     }
@@ -120,7 +116,9 @@ async fn owned_rooms_come_from_the_registry() {
         put_room(&store, state).await;
         register(&store, state).await;
     }
-    let mut mine: Vec<String> = RoomRegistry::list_owned_rooms(&store.rooms, "u1")
+    let mut mine: Vec<String> = store
+        .rooms
+        .list_owned_rooms("u1")
         .await
         .unwrap()
         .iter()
@@ -132,7 +130,9 @@ async fn owned_rooms_come_from_the_registry() {
         vec!["r1", "r4"],
         "anonymous rooms are not owner-listed"
     );
-    let theirs: Vec<String> = RoomRegistry::list_owned_rooms(&store.rooms, "u2")
+    let theirs: Vec<String> = store
+        .rooms
+        .list_owned_rooms("u2")
         .await
         .unwrap()
         .iter()
@@ -140,7 +140,9 @@ async fn owned_rooms_come_from_the_registry() {
         .collect();
     assert_eq!(theirs, vec!["r2"]);
     let none: Vec<String> = Vec::new();
-    let nobody: Vec<String> = RoomRegistry::list_owned_rooms(&store.rooms, "nobody")
+    let nobody: Vec<String> = store
+        .rooms
+        .list_owned_rooms("nobody")
         .await
         .unwrap()
         .iter()

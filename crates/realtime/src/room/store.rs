@@ -1,14 +1,12 @@
-//! Room-state persistence on top of the Valkey [`Store`].
+//! Room-state persistence helpers on top of
+//! [`LiveRoomsRepo`](bakawatch_store::store::LiveRoomsRepo).
 //!
-//! [`Store::get_room_state`] reads `room:{id}:state` (key from
-//! [`bakawatch_store::valkey::keys`]); [`Store::put_room_state`] writes the whole JSON
-//! with one `SET` — atomic, no TTL. The inherent
-//! `impl Store` block (plus [`RoomStoreError`] and [`CasOutcome`]) lives in
-//! the `bakawatch-store` crate; this module keeps the CAS retry seam, the pub/sub decoder, and the
-//! `SaveRoomState` trait. Concurrent writers must use
+//! [`LiveRoomsRepo::get_state`] reads the merged room record and
+//! [`LiveRoomsRepo::put_state`] writes it. Concurrent writers must use
 //! [`room_state_update`] instead: it fences the read-modify-write with the
-//! compare-and-set on [`RoomState::revision`],
-//! retrying a bounded number of times.
+//! compare-and-set [`LiveRoomsRepo::cas_state`] on [`RoomState::revision`],
+//! retrying a bounded number of times. This module keeps the CAS retry loop
+//! and the pub/sub decoder.
 
 use std::future::Future;
 
@@ -137,13 +135,13 @@ where
     }
 }
 
-/// Fenced room-state write against the live store: loads `room:{id}:state`,
+/// Fenced room-state write against the live store: loads the room record,
 /// applies `mutate` to a clone, and CAS-commits with
-/// [`Store::cas_room_state`], retrying lost races up to
+/// [`LiveRoomsRepo::cas_state`], retrying lost races up to
 /// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
 /// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
 pub async fn room_state_update<T, E>(
-    live: &bakawatch_store::store::LiveRooms,
+    live: &bakawatch_store::store::LiveRoomsRepo,
     room_id: &str,
     mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
 ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
@@ -175,10 +173,7 @@ impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
 
     async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
         Ok(
-            if bakawatch_store::accounts::AccountRepo::find_by_uid(&self.store.accounts, user_id)
-                .await?
-                .is_some()
-            {
+            if self.store.accounts.find_by_uid(user_id).await?.is_some() {
                 OwnerKind::User
             } else {
                 OwnerKind::Anonymous

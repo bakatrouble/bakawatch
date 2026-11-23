@@ -1,4 +1,4 @@
-//! Durable room registry on SQL: [`RoomRegistry`] for [`SqlStore`].
+//! Durable room registry on SQL for [`SqlStore`].
 //!
 //! Registration normalizes the slug exactly like the room-creation path
 //! (lowercase, charset, reserved list): the first claim wins, any later
@@ -17,14 +17,14 @@ use crate::slugs::normalize_custom_slug;
 use crate::store::room_record::{
     durable_insert, durable_list_owned, durable_load, durable_remove, merged,
 };
-use crate::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
+use crate::{RenameOutcome, RoomRegistration};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::split::DurableRoom;
 
 impl SqlStore {
     /// Merge a durable row with its live half (empty when absent).
-    async fn merge_live(&self, record: DurableRoom) -> Result<RoomState, SqlStoreError> {
+    pub(crate) async fn merge_live(&self, record: DurableRoom) -> Result<RoomState, SqlStoreError> {
         let ephemeral = match self.valkey.as_ref() {
             Some(valkey) => {
                 crate::store::room_record::ephemeral_load(valkey, &record.room_id).await?
@@ -35,13 +35,11 @@ impl SqlStore {
     }
 }
 
-impl RoomRegistry for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn register_room(
+impl SqlStore {
+    pub(crate) async fn register_room(
         &self,
         reg: RoomRegistration<'_>,
-    ) -> Result<Option<RoomState>, Self::Error> {
+    ) -> Result<Option<RoomState>, SqlStoreError> {
         let Ok(slug) = normalize_custom_slug(reg.slug) else {
             return Ok(None);
         };
@@ -59,7 +57,7 @@ impl RoomRegistry for SqlStore {
         )))
     }
 
-    async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
+    pub(crate) async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
         let Ok(slug) = normalize_custom_slug(slug) else {
             return Ok(None);
         };
@@ -69,7 +67,10 @@ impl RoomRegistry for SqlStore {
         Ok(Some(self.merge_live(row.record).await?))
     }
 
-    async fn list_owned_rooms(&self, uid: &str) -> Result<Vec<RoomState>, Self::Error> {
+    pub(crate) async fn list_owned_rooms(
+        &self,
+        uid: &str,
+    ) -> Result<Vec<RoomState>, SqlStoreError> {
         let mut rooms = Vec::new();
         for record in durable_list_owned(&self.db, uid).await? {
             rooms.push(self.merge_live(record).await?);
@@ -77,19 +78,19 @@ impl RoomRegistry for SqlStore {
         Ok(rooms)
     }
 
-    async fn remove_room(&self, room_id: &str) -> Result<(), Self::Error> {
+    pub(crate) async fn remove_room(&self, room_id: &str) -> Result<(), SqlStoreError> {
         let Ok(slug) = normalize_custom_slug(room_id) else {
             return Ok(());
         };
         durable_remove(&self.db, &slug).await
     }
 
-    async fn rename_room(
+    pub(crate) async fn rename_room(
         &self,
         old_slug: &str,
         new_slug: &str,
         now_ms: i64,
-    ) -> Result<RenameOutcome, Self::Error> {
+    ) -> Result<RenameOutcome, SqlStoreError> {
         // One transaction: the row keeps its owner and history, gains the
         // new slug plus permanence, and its durable half already carries the
         // moved record. Slugs normalize like the room-creation path; the
@@ -158,10 +159,10 @@ impl RoomRegistry for SqlStore {
         Ok(RenameOutcome::Renamed(state.into()))
     }
 
-    async fn sweep_candidates(
+    pub(crate) async fn sweep_candidates(
         &self,
         empty_older_than_ms: i64,
-    ) -> Result<Vec<RoomState>, Self::Error> {
+    ) -> Result<Vec<RoomState>, SqlStoreError> {
         let rows = room::Entity::find()
             .filter(
                 Condition::all()
@@ -210,10 +211,11 @@ async fn move_live_keys(
     Ok(())
 }
 
-impl LiveRoomState for SqlStore {
-    type Error = SqlStoreError;
-
-    async fn live_room_state(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {
+impl SqlStore {
+    pub(crate) async fn live_room_state(
+        &self,
+        slug: &str,
+    ) -> Result<Option<RoomState>, SqlStoreError> {
         self.find_room(slug).await
     }
 }

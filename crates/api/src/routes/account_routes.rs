@@ -139,7 +139,7 @@ pub async fn change_password(
 }
 
 /// Route for the account endpoints. The caller wraps the merged app in the
-/// [`session_layer`](crate::session::layer::session_layer) middleware.
+/// [`session_layer`](crate::session::session_layer) middleware.
 pub fn router(state: PasswordState) -> Router {
     Router::new()
         .route("/account/password", post(change_password))

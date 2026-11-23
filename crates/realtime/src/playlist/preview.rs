@@ -18,7 +18,6 @@
 
 use std::collections::HashSet;
 
-use async_trait::async_trait;
 use base64::Engine as _;
 use rand::RngExt as _;
 use serde::{Deserialize, Serialize};
@@ -32,6 +31,7 @@ use bakawatch_media::url_safety::guard::{
 };
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
 use bakawatch_schema::shared::{PreviewEntryView, PreviewResultMessage};
+use bakawatch_store::store::LiveRoomsRepo;
 use bakawatch_store::valkey::keys;
 
 /// C2S message type handled here.
@@ -286,76 +286,41 @@ pub fn preview_result_event(record: &PreviewRecord) -> Value {
     .unwrap_or(Value::Null)
 }
 
-/// Key-value surface a preview needs: indexed put plus read. Implemented
-/// for [`Store`]; tests use the in-process test backend.
-#[async_trait]
-pub trait PreviewStore {
-    /// Store `value` under `key` for `ttl_secs` seconds and add `preview_id`
-    /// to the room's preview index (`playlist:room:{room}:previews`), in one
-    /// atomic step so room deletion never needs a keyspace SCAN.
-    async fn put_preview(
-        &self,
-        key: String,
-        value: String,
-        ttl_secs: u64,
-        room_id: &str,
-        preview_id: &str,
-    ) -> Result<(), String>;
-    /// Read back a stored preview, if still present.
-    async fn get_preview(&self, key: &str) -> Result<Option<String>, String>;
-}
-
-/// Preview write script lives in the store
-/// ([`bakawatch_store::valkey::ops::SAVE_PREVIEW_SCRIPT`]); this trait only
-/// describes the write so room deletion never needs a keyspace SCAN.
-
-#[async_trait]
-impl PreviewStore for bakawatch_store::store::LiveRooms {
-    async fn put_preview(
-        &self,
-        key: String,
-        value: String,
-        ttl_secs: u64,
-        room_id: &str,
-        preview_id: &str,
-    ) -> Result<(), String> {
-        let _ = key;
-        self.preview_put_indexed(preview_id, room_id, &value, ttl_secs)
-            .await
-            .map_err(|err| err.to_string())
-    }
-
-    async fn get_preview(&self, key: &str) -> Result<Option<String>, String> {
-        self.preview_get(key).await.map_err(|err| err.to_string())
-    }
-}
-
 /// Persist a preview record under `playlist:preview:{previewId}` with a
-/// 900 s TTL, indexed under `playlist:room:{room}:previews`.
-pub async fn save_preview<S: PreviewStore + Sync>(
-    store: &S,
-    record: &PreviewRecord,
-) -> Result<(), String> {
+/// 900 s TTL, indexed under `playlist:room:{room}:previews` in one atomic
+/// step ([`LiveRoomsRepo::preview_put_indexed`]), so room deletion never
+/// needs a keyspace SCAN. The write script lives in the store
+/// ([`bakawatch_store::valkey::ops::SAVE_PREVIEW_SCRIPT`]).
+///
+/// # Errors
+///
+/// A serialization failure or a Valkey failure, as its message.
+pub async fn save_preview(store: &LiveRoomsRepo, record: &PreviewRecord) -> Result<(), String> {
     let value = serde_json::to_string(record).map_err(|err| err.to_string())?;
     store
-        .put_preview(
-            keys::playlist_preview(&record.preview_id),
-            value,
-            bakawatch_store::valkey::PLAYLIST_PREVIEW_TTL_SECS,
-            &record.room_id,
+        .preview_put_indexed(
             &record.preview_id,
+            &record.room_id,
+            &value,
+            bakawatch_store::valkey::PLAYLIST_PREVIEW_TTL_SECS,
         )
         .await
+        .map_err(|err| err.to_string())
 }
 
 /// Load a preview record by id (`None` when expired or unknown).
-pub async fn load_preview<S: PreviewStore + Sync>(
-    store: &S,
+///
+/// # Errors
+///
+/// A Valkey failure, or a stored record that does not parse, as its message.
+pub async fn load_preview(
+    store: &LiveRoomsRepo,
     preview_id: &str,
 ) -> Result<Option<PreviewRecord>, String> {
     let raw = store
-        .get_preview(&keys::playlist_preview(preview_id))
-        .await?;
+        .preview_get(&keys::playlist_preview(preview_id))
+        .await
+        .map_err(|err| err.to_string())?;
     raw.map(|json| serde_json::from_str(&json).map_err(|err| err.to_string()))
         .transpose()
 }

@@ -1,5 +1,4 @@
-//! Account claim tests over the in-process [`SqlStore`],
-//! against the real store instead of a second fake.
+//! Account claim tests against the live store.
 
 #![allow(
     clippy::unwrap_used,
@@ -12,14 +11,17 @@
 // errors everywhere (see `Cargo.toml [lints]`).
 
 use bakawatch_store::accounts::SITE_ROLE_USER;
-use bakawatch_store::accounts::{RegisterOutcome, find_account_by_name, new_uid, register_account};
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::accounts::{RegisterOutcome, new_uid};
+use bakawatch_store::test_helpers::live_store;
 
 #[tokio::test]
 async fn register_claims_name_once_case_insensitive() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
-    let first = register_account(&store, "Alice", "hash-1").await.unwrap();
+    let store = live_store().await;
+    let first = store
+        .accounts
+        .create_account("Alice", "hash-1")
+        .await
+        .unwrap();
     let uid = match first {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("first claim must succeed"),
@@ -29,14 +31,16 @@ async fn register_claims_name_once_case_insensitive() {
     // Exact duplicate and case variations are all rejected.
     for dup in ["Alice", "ALICE", "alice", "aLiCe"] {
         assert_eq!(
-            register_account(&store, dup, "hash-2").await.unwrap(),
+            store.accounts.create_account(dup, "hash-2").await.unwrap(),
             RegisterOutcome::NameTaken,
             "duplicate: {dup}"
         );
     }
 
     // The winner's row reads back; the username keeps its case.
-    let found = find_account_by_name(&store, "aLiCe")
+    let found = store
+        .accounts
+        .find_by_username("aLiCe")
         .await
         .unwrap()
         .unwrap();
@@ -48,9 +52,11 @@ async fn register_claims_name_once_case_insensitive() {
 
 #[tokio::test]
 async fn unknown_name_finds_nothing() {
-    let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
-    assert_eq!(find_account_by_name(&store, "nobody").await.unwrap(), None);
+    let store = live_store().await;
+    assert_eq!(
+        store.accounts.find_by_username("nobody").await.unwrap(),
+        None
+    );
 }
 
 #[tokio::test]

@@ -12,8 +12,7 @@ use bakawatch_schema::room::{Role, RoomState};
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::check_owner;
-use bakawatch_store::seams::SaveRoomState;
-use bakawatch_store::store::LiveRooms;
+use bakawatch_store::store::LiveRoomsRepo;
 
 /// Why a role change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,7 +52,7 @@ pub struct RoleAttempt<'a, F> {
 /// # Errors
 /// [`RoleRefusal`] for the refusal or failure the api maps to a status.
 pub async fn set_role<F>(
-    live: &LiveRooms,
+    live: &LiveRoomsRepo,
     hub: Option<&RoomHub>,
     attempt: RoleAttempt<'_, F>,
 ) -> Result<RoomState, RoleRefusal>
@@ -122,7 +121,7 @@ where
             ParticipantRoleError::CannotChangeOwner => RoleRefusal::CannotChangeOwner,
         },
     )?;
-    live.save_room_state(&next)
+    live.put_state(&next)
         .await
         .map_err(|_| RoleRefusal::Internal)?;
     if let Some(hub) = hub {

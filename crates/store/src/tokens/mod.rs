@@ -1,7 +1,5 @@
-//! Proxy token storage: the payload and meta types, the [`TokenStore`]
-//! port, token and URL-hash helpers, and the TTL constants.
-//!
-//! The Valkey impl lives in [`valkey`]. The SSRF-gated mint functions and
+//! Proxy token storage: the payload and meta types, token and URL-hash
+//! helpers, and the TTL constants. The Valkey methods live in [`valkey`]. The SSRF-gated mint functions and
 //! [`MintError`] live in `bakawatch-media`, which owns the SSRF gate; this
 //! module has no network or DNS dependency.
 
@@ -71,61 +69,12 @@ pub struct MintMeta {
     pub media_id: Option<String>,
 }
 
-/// Backend errors for [`TokenStore`].
+/// Backend errors for the proxy token store.
 #[derive(Debug, Error)]
 pub enum TokenStoreError {
     /// The store is unreachable or misbehaving.
     #[error("proxy token store unavailable: {0}")]
     Unavailable(String),
-}
-
-/// Proxy token-store backend: `media:proxy:{token}` /
-/// `media:proxy:by-url:{hash}` keys (both 7 d sliding TTL). The Valkey
-/// store implements this for production; tests use the same Valkey-backed
-/// store on a live Valkey.
-pub trait TokenStore: Clone + Send + Sync {
-    /// Load and parse the payload, or `Ok(None)` when absent, expired, or
-    /// corrupt (corrupt parses as absent).
-    fn token_get(
-        &self,
-        token: &str,
-    ) -> impl Future<Output = Result<Option<ProxyPayload>, TokenStoreError>> + Send;
-
-    /// Store a payload with `ttl_secs` expiry.
-    fn token_put(
-        &self,
-        token: &str,
-        payload: &ProxyPayload,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), TokenStoreError>> + Send;
-
-    /// Refresh the token key's TTL (sliding expiry on each hit).
-    fn token_refresh(
-        &self,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), TokenStoreError>> + Send;
-
-    /// Look up the dedupe index, or `Ok(None)` when absent/expired.
-    fn by_url_get(
-        &self,
-        url_hash: &str,
-    ) -> impl Future<Output = Result<Option<String>, TokenStoreError>> + Send;
-
-    /// Store the dedupe index with `ttl_secs` expiry.
-    fn by_url_put(
-        &self,
-        url_hash: &str,
-        token: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), TokenStoreError>> + Send;
-
-    /// Refresh the dedupe index TTL (sliding expiry on each hit).
-    fn by_url_refresh(
-        &self,
-        url_hash: &str,
-        ttl_secs: u64,
-    ) -> impl Future<Output = Result<(), TokenStoreError>> + Send;
 }
 
 /// Generate a fresh proxy token: 32 random bytes, url-safe base64, no pad

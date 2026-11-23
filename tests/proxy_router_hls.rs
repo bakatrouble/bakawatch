@@ -28,8 +28,6 @@ use bakawatch_media::proxy::{
 };
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakawatch_store::media::seams::RoomExists;
-use bakawatch_store::store::{LiveRooms, Tokens};
 use bakawatch_store::tokens::{MintMeta, ProxyPayload};
 
 #[derive(Clone, Default)]
@@ -111,7 +109,7 @@ impl HlsRewrite for FakeHls {
     }
 }
 
-type TestState = ProxyState<Tokens, FakeDns, FakeTransport, LiveRooms, NoopHook, FakeHls>;
+type TestState = ProxyState<FakeDns, FakeTransport, NoopHook, FakeHls>;
 
 struct Fixture {
     state: TestState,
@@ -161,16 +159,14 @@ async fn mint(state: &TestState, meta: MintMeta) -> String {
     .expect("mint")
 }
 
-async fn fetch<S, D, T, R, K, H>(
-    state: ProxyState<S, D, T, R, K, H>,
+async fn fetch<D, T, K, H>(
+    state: ProxyState<D, T, K, H>,
     token: &str,
     head: bool,
 ) -> (StatusCode, HeaderMap, Vec<u8>)
 where
-    S: bakawatch_store::tokens::TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     T: UpstreamTransport + Clone + Send + Sync + 'static,
-    R: RoomExists + Clone + Send + Sync + 'static,
     K: StaleRefreshHook + Clone + Send + Sync + 'static,
     H: HlsRewrite + Clone + Send + Sync + 'static,
 {
@@ -321,14 +317,7 @@ async fn route_serves_rewritten_playlist_as_mpegurl() {
         #EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",URI=\"sess.json\"\n";
     let store = bakawatch_store::test_helpers::live_store().await;
     let transport = FakeTransport::default();
-    let state: ProxyState<
-        Tokens,
-        FakeDns,
-        FakeTransport,
-        LiveRooms,
-        NoopHook,
-        ProxyHls<Tokens, FakeDns>,
-    > = ProxyState {
+    let state: ProxyState<FakeDns, FakeTransport, NoopHook, ProxyHls<FakeDns>> = ProxyState {
         tokens: store.tokens.clone(),
         dns: FakeDns,
         upstream: transport.clone(),

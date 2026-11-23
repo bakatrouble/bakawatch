@@ -8,7 +8,6 @@ async fn valkey_viewer_bind_and_room_sweep() {
         ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
         validate_viewer_capability,
     };
-    use bakawatch_store::media::seams::ViewerStore as _;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let media = &store.media;
@@ -105,8 +104,6 @@ async fn valkey_session_delete_and_revoke() {
 
     use bakawatch_auth::session_store::ValkeySessionStore;
     use bakawatch_auth::sessions::SESSION_TTL_DAYS;
-    use bakawatch_store::accounts::PasswordStore as _;
-    use bakawatch_store::admin::AdminSessions as _;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let uid = format!("revoke-valkey-{}", stamp());
@@ -134,7 +131,7 @@ async fn valkey_session_delete_and_revoke() {
             .revoke_sessions_fast(&uid)
             .await
             .expect("revoke"),
-        Some(1)
+        1
     );
     assert!(vstore.load(&ids[1]).await.expect("load").is_none());
     assert_eq!(
@@ -150,8 +147,6 @@ async fn valkey_session_delete_and_revoke() {
 async fn valkey_take_room_previews_and_media() {
     use bakawatch_realtime::playlist::preview::{PreviewRecord, load_preview, save_preview};
     use bakawatch_store::media::model::LocalMediaMeta;
-    use bakawatch_store::media::seams::{BlockCache as _, MediaMetaStore as _};
-    use bakawatch_store::seams::DeleteStore as _;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let tag = format!("t25-valkey-{}", stamp());

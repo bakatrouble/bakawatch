@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 
 use super::{problem_response, problem_response_with_members};
-use bakawatch_schema::http::system::problem::*;
+use bakawatch_schema::http::system::*;
 
 async fn body_of(response: axum::response::Response) -> Value {
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)

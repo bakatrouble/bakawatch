@@ -2,9 +2,7 @@
 //!
 //! The index is ephemeral, so the Valkey [`Store`] owns it behind inherent
 //! helpers: the password change backfill, the session store, and admin
-//! revocation all reach it through here. The `PasswordStore` trait itself
-//! lives in [`crate::repos::accounts`]; the SQL implementation calls
-//! these helpers with its inner cache handle.
+//! revocation all reach it through here. The account repo forwards to it.
 
 use crate::valkey::USER_SESSIONS_TTL_SECS;
 
