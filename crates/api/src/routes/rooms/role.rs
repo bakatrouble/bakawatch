@@ -30,9 +30,9 @@ use tower_sessions::Session;
 
 use super::RoomsState;
 use crate::routes::http_problem::problem_response;
-use crate::schema::rooms::ParticipantRoleRequest;
 use bakasync_auth::caller;
 use bakasync_realtime::participant_role::{RoleAttempt, RoleRefusal, set_role};
+use bakasync_schema::http::rooms::ParticipantRoleRequest;
 use bakasync_schema::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 

@@ -395,3 +395,6 @@ mod tests {
         assert_eq!(body, json!({ "ok": false }));
     }
 }
+
+#[cfg(test)]
+mod problem_schema_tests;

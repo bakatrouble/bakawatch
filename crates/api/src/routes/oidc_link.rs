@@ -15,7 +15,7 @@ use bakasync_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
 use bakasync_store::identities::OIDC_PROVIDER;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
-use crate::schema::oidc_link::ProviderSelect;
+use bakasync_schema::http::oidc_link::ProviderSelect;
 
 fn internal_error() -> OidcResponse {
     err(

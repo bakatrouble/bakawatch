@@ -25,10 +25,11 @@ use self::stream_plan::plan;
 use crate::url_safety::guard::DnsLookup;
 use crate::url_safety::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
 use crate::ytdlp::{VideoInfo, YtDlp};
+use bakasync_schema::playback_mode::PlaybackMode;
 
 pub use crate::model::{
-    AudioTrack, MediaStream, PairedAudio, PairedHls, PairedVideo, PlaybackMode, ResolveFailure,
-    ResolvedMedia, SourceKind, TextTrack, TrackKind,
+    AudioTrack, MediaStream, PairedAudio, PairedHls, PairedVideo, ResolveFailure, ResolvedMedia,
+    SourceKind, TextTrack, TrackKind,
 };
 
 /// Re-exported so [`enrich`](self::enrich) and tests keep their paths.

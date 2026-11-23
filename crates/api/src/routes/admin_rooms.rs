@@ -12,8 +12,8 @@ use axum::{
 use serde_json::json;
 
 use super::admin::{AdminState, internal_error, require_admin};
-use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, ListQuery};
-use crate::schema::admin_rooms::AdminRoomRow;
+use bakasync_schema::http::admin::{ADMIN_LIST_MAX_LIMIT, ListQuery};
+use bakasync_schema::http::admin_rooms::AdminRoomRow;
 
 /// List rooms (admin only).
 /// Paginated admin-only room list sorted by slug.

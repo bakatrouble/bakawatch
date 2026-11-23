@@ -20,9 +20,9 @@ use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
-use crate::schema::auth::{AuthUser, Credentials};
 use bakasync_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
 use bakasync_config::ServeConfig;
+use bakasync_schema::http::auth::{AuthUser, Credentials};
 use bakasync_store::Store;
 
 /// Shared `invalid username or password` error code: identical for unknown

@@ -1,7 +1,7 @@
 //! WebSocket transport: the upgrade route, the per-socket loop (heartbeat,
-//! outbound queue, `requestId` dedupe, drain-aware close), and the typed wire
-//! schema (C2S/S2C). The engine (room backend, registry, cache, ticker) lives
-//! in `bakasync-realtime::hub`.
+//! outbound queue, `requestId` dedupe, drain-aware close). The message shapes
+//! live in `bakasync-schema::ws`; the engine (room backend, registry, cache,
+//! ticker) lives in `bakasync-realtime::hub`.
 //!
 //! * WS rate limiting lives in `bakasync-ratelimit` (`room` module).
 //! * The per-inbound-message span helper lives in `bakasync-telemetry`.

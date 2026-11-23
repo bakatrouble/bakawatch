@@ -25,10 +25,10 @@ use axum::{
 use serde_json::Value;
 
 use crate::routes::http_problem::problem_response;
-use crate::schema::playlist::PlaylistStateResponse;
 use bakasync_config::ServeConfig;
 use bakasync_domain::state::RoomState;
 use bakasync_realtime::playlist_rest::PlaylistRestError;
+use bakasync_schema::http::playlist::PlaylistStateResponse;
 use bakasync_store::Store;
 use bakasync_ws::WsState;
 

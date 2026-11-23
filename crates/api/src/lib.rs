@@ -37,7 +37,6 @@
 pub mod app;
 pub mod ratelimit_layers;
 pub mod routes;
-pub mod schema;
 pub mod session;
 pub mod telemetry_config;
 pub mod ws_config;

@@ -24,10 +24,10 @@ use tower_sessions::{SessionManagerLayer, SessionStore as _, cookie::SameSite};
 
 use bakasync_api::routes::admin::{AdminState, router};
 use bakasync_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
-use bakasync_api::schema::auth::LoginRequest;
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
+use bakasync_schema::http::auth::LoginRequest;
 use bakasync_store::AuditLog;
 use bakasync_store::Store;
 use bakasync_store::accounts::PasswordStore;

@@ -17,8 +17,8 @@ use bakasync_auth::account::DeleteError;
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
-use crate::schema::account_delete::DeleteAccountRequest;
-use crate::schema::problem::ProblemBody;
+use bakasync_schema::http::account_delete::DeleteAccountRequest;
+use bakasync_schema::http::problem::ProblemBody;
 
 /// Success body for `DELETE /api/account`.
 /// @openapi

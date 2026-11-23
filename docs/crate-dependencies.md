@@ -100,8 +100,12 @@ flowchart TD
 - **Engine:** `bakasync-realtime` (on domain, media, ratelimit, store,
   telemetry, schema). It owns rooms, playlists, deletion, settings, roles, and
   the socket hub.
+- **Schema:** `bakasync-schema` holds every message and DTO shape the server
+  and clients share: the WebSocket messages (`ws`), the HTTP request and
+  response DTOs (`http`), the playlist and room wire types, and the fan-out
+  channel. Pure serde with no transport.
 - **Transport:** `bakasync-ws` (on realtime, schema, domain, ratelimit,
-  telemetry). The WebSocket upgrade, the socket loop, and the message schema.
+  telemetry). The WebSocket upgrade and the socket loop.
 - **HTTP:** `bakasync-api` (on everything above). Route handlers decode the
   request, call the owning crate, and map the result to a response.
 - **Binary:** the root package connects the store, builds the yt-dlp handle,

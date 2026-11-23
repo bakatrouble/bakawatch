@@ -26,13 +26,12 @@ use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, ap
 use super::playlist_reclaim::handle_abandoned_resolve;
 use crate::config::WsConfig;
 use bakasync_domain::state::RoomState;
-use bakasync_media::model::{
-    PlaybackMode, ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url,
-};
+use bakasync_media::model::{ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url};
 use bakasync_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
+use bakasync_schema::playback_mode::PlaybackMode;
 use bakasync_store::leases::ReclaimDecision;
 use bakasync_store::seams::ReclaimRoomStore;
 use bakasync_store::tokens::{MintMeta, TokenStore, proxy_url};

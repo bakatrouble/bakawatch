@@ -4,9 +4,10 @@
 use std::sync::Arc;
 
 use super::cors_probe::{CorsProbe, ProbeTransport};
-use super::{Extractor, PlaybackMode, ResolveFailure, ResolveInput, resolve_media_source};
+use super::{Extractor, ResolveFailure, ResolveInput, resolve_media_source};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
+use bakasync_schema::playback_mode::PlaybackMode;
 
 /// What a check depends on: the extractor, the CORS probe, DNS, and the
 /// private-host allow list.

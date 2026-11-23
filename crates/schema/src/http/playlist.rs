@@ -10,8 +10,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::shared::AnonymousIdentity;
-use bakasync_schema::import_views::ImportOutcome;
-use bakasync_schema::snapshot::RoomStateView;
+use crate::import_views::ImportOutcome;
+use crate::snapshot::RoomStateView;
 
 /// `POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL.
 #[derive(Debug, Deserialize)]

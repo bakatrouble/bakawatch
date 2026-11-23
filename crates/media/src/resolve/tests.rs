@@ -8,11 +8,12 @@ use super::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport, V
 use std::sync::Mutex;
 
 use super::ladder::{PLAYBACK_MAX_HEIGHT, ytdlp_format_args, ytdlp_selection_args};
-use super::{ExtractFailure, Extractor, PlaybackMode, ResolveFailure, ResolveInput, SourceKind};
+use super::{ExtractFailure, Extractor, ResolveFailure, ResolveInput, SourceKind};
 use super::{resolve_media_source, shape_jellyfin_emby};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::{DnsLookup, DnsLookupError};
 use crate::ytdlp::{FormatInfo, VideoInfo};
+use bakasync_schema::playback_mode::PlaybackMode;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
 struct FakeDns;

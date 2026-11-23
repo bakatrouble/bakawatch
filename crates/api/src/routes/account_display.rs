@@ -12,8 +12,8 @@ use tower_sessions::Session;
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::routes::http_problem::problem_response;
-use crate::schema::account_display::DisplayNameBody;
 use bakasync_auth::account::DisplayNameError;
+use bakasync_schema::http::account_display::DisplayNameBody;
 
 fn invalid(code: &str, message: &str) -> Response {
     problem_response(StatusCode::BAD_REQUEST, code, Some(message))

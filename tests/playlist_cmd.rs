@@ -21,8 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakasync_media::resolve::{
-    ExtractFailure, Extractor, PlaybackMode, ResolveInput, ResolvedMedia, SourceKind,
-    resolve_media_source,
+    ExtractFailure, Extractor, ResolveInput, ResolvedMedia, SourceKind, resolve_media_source,
 };
 use bakasync_media::url_safety::guard::AllowList;
 use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
@@ -32,6 +31,7 @@ use bakasync_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
+use bakasync_schema::playback_mode::PlaybackMode;
 use bakasync_schema::playlist_msg::AdvanceReason;
 
 struct FakeDns;

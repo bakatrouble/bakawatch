@@ -1,4 +1,4 @@
-//! Wire DTOs for the HTTP endpoints ([`crate::routes`]): request and response
+//! Wire DTOs for the HTTP endpoints (`bakasync_api::routes`): request and response
 //! bodies plus query structs. The oas-forge `@openapi` markers travel with
 //! the structs, so the generated document is unchanged by the move.
 

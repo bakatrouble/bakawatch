@@ -6,19 +6,9 @@
 //! the extractor, the CORS prober, and the yt-dlp model types. Wire names
 //! and serialization are unchanged.
 
+use bakasync_schema::playback_mode::PlaybackMode;
 use serde::Serialize;
 use std::fmt::Write as _;
-
-/// How the source is expected to play.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PlaybackMode {
-    /// Browser fetches the source URLs itself.
-    Direct,
-    /// Browser must go through our relay; T20 mints the proxy tokens.
-    Relay,
-}
 
 /// What kind of source produced this resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

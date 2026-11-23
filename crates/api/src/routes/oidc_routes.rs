@@ -25,14 +25,14 @@ use tower_sessions::Session;
 
 use super::oidc_link;
 use crate::routes::http_problem::problem_response;
-use crate::schema::auth::AuthUser;
-use crate::schema::oidc_routes::CallbackQuery;
 use bakasync_auth::oidc_complete::{
     BeginError, CallbackError, CallbackInput, CallbackSuccess, begin_login, complete_callback,
 };
 use bakasync_auth::oidc_flow::OidcConfig;
 use bakasync_auth::oidc_provider::OidcFailure;
 use bakasync_config::ServeConfig;
+use bakasync_schema::http::auth::AuthUser;
+use bakasync_schema::http::oidc_routes::CallbackQuery;
 use bakasync_store::Store;
 
 /// Build the OIDC config from the already-parsed serve config.

@@ -136,7 +136,8 @@ mod tests {
 
     use super::*;
     use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
-    use bakasync_media::model::{PlaybackMode, SourceKind};
+    use bakasync_media::model::SourceKind;
+    use bakasync_schema::playback_mode::PlaybackMode;
 
     fn serve_config() -> WsConfig {
         WsConfig::test_config()

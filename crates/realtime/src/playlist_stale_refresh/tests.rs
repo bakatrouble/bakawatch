@@ -10,8 +10,9 @@ use tokio::time::timeout;
 
 use super::*;
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
-use bakasync_media::model::{PlaybackMode, SourceKind, TextTrack};
+use bakasync_media::model::{SourceKind, TextTrack};
 use bakasync_media::url_safety::guard::DnsLookupError;
+use bakasync_schema::playback_mode::PlaybackMode;
 
 use bakasync_store::Store;
 use bakasync_store::store::{LiveRooms, Tokens};

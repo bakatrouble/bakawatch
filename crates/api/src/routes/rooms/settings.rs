@@ -41,9 +41,9 @@ use tower_sessions::Session;
 use super::RoomsState;
 use super::settings_patch::into_settings_patch;
 use crate::routes::http_problem::problem_response;
-use crate::schema::room_settings::RoomSettingsPatch;
 use bakasync_auth::caller;
 use bakasync_realtime::room_settings::{SettingsAttempt, SettingsRefusal, patch_settings};
+use bakasync_schema::http::room_settings::RoomSettingsPatch;
 use bakasync_schema::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 

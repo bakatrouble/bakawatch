@@ -25,11 +25,11 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
-use crate::schema::admin::{ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser};
 use bakasync_auth::admin::{
     AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
 };
 use bakasync_auth::session_store::ValkeySessionStore;
+use bakasync_schema::http::admin::{ADMIN_LIST_MAX_LIMIT, AdminUserRow, ListQuery, PatchUser};
 use bakasync_store::Store;
 use bakasync_store::accounts::AccountRepo;
 use bakasync_store::admin::AdminBackend;
