@@ -126,9 +126,17 @@ fn parse_signal_fields(
     })
 }
 
-/// S2C `local-media:webrtc:signal {localMediaId, fromUserId, signal}`.
-/// Rebuilt from the validated C2S fields with the sender as `fromUserId`;
-/// unknown C2S fields are stripped.
+// S2C `local-media:webrtc:signal {localMediaId, fromUserId, signal}`.
+// Rebuilt from the validated C2S fields with the sender as `fromUserId`;
+// unknown C2S fields are stripped.
+//
+/// @channel /api/ws
+/// Receive a WebRTC signal.
+/// Offer, answer, or ICE candidate from the peer.
+/// @tag local-media
+/// @receive LocalMediaSignalReceive: $LocalMediaSignalReceiveMessage
+/// @openapi message LocalMediaSignalReceive
+/// name: local-media:webrtc:signal
 #[must_use]
 pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) -> Value {
     ServerMessage::local_media_signal_receive(
@@ -166,10 +174,18 @@ fn reply(out_tx: &mpsc::Sender<axum::extract::ws::Message>, event: &Value) -> bo
         .is_ok()
 }
 
-/// Run a C2S signal: validate, check the target is in the same room, and
-/// forward to the target user's socket only. The sender gets a reply solely
-/// on rejection (`invalid_payload`, `target_not_in_room`); accepted signals
-/// are fire-and-forget. Rate limiting already ran in the router.
+// Run a C2S signal: validate, check the target is in the same room, and
+// forward to the target user's socket only. The sender gets a reply solely
+// on rejection (`invalid_payload`, `target_not_in_room`); accepted signals
+// are fire-and-forget. Rate limiting already ran in the router.
+//
+/// @channel /api/ws
+/// Exchange a WebRTC signal with a peer.
+/// Offer, answer, or ICE candidate routed by target user.
+/// @tag local-media
+/// @send LocalMediaSignal: $LocalMediaSignalMessage
+/// @openapi message LocalMediaSignal
+/// name: local-media:webrtc:signal
 pub async fn handle_webrtc_signal(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,

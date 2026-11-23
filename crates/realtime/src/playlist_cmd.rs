@@ -312,7 +312,15 @@ pub fn retry_reset(
     Ok(())
 }
 
-/// Player write-back: record a playback error message for an item.
+// Player write-back: record a playback error message for an item.
+//
+/// @channel /api/ws
+/// Report an item error.
+/// Marks the item failed so it can be retried or skipped.
+/// @tag playlist
+/// @send PlaylistItemError: $PlaylistItemErrorMessage
+/// @openapi message PlaylistItemError
+/// name: playlist:item:error
 pub fn item_error(
     state: &mut RoomState,
     item_id: &str,
@@ -331,7 +339,15 @@ pub fn item_error(
     Ok(())
 }
 
-/// Player write-back: record duration seconds for an item.
+// Player write-back: record duration seconds for an item.
+//
+/// @channel /api/ws
+/// Stamp an item's duration.
+/// Known durations keep seeks and the progress bar exact.
+/// @tag playlist
+/// @send PlaylistItemDuration: $PlaylistItemDurationMessage
+/// @openapi message PlaylistItemDuration
+/// name: playlist:item:duration
 pub fn item_duration(
     state: &mut RoomState,
     item_id: &str,
@@ -353,7 +369,15 @@ pub fn item_duration(
     Ok(())
 }
 
-/// Player write-back: set an item's title.
+// Player write-back: set an item's title.
+//
+/// @channel /api/ws
+/// Stamp an item's title.
+/// Display names from the player override the probed fallback.
+/// @tag playlist
+/// @send PlaylistItemTitle: $PlaylistItemTitleMessage
+/// @openapi message PlaylistItemTitle
+/// name: playlist:item:title
 pub fn item_title(
     state: &mut RoomState,
     item_id: &str,

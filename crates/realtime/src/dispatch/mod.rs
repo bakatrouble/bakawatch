@@ -51,8 +51,16 @@ pub fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> boo
     }
 }
 
-/// `presence:batch` S2C envelope. Entries are per-user clocks plus
-/// `localPlayback` state; callers build them from presence data.
+// `presence:batch` S2C envelope. Entries are per-user clocks plus
+// `localPlayback` state; callers build them from presence data.
+//
+/// @channel /api/ws
+/// Receive the room presence batch.
+/// One entry per participant; stale entries dim, missing ones drop.
+/// @tag presence
+/// @receive PresenceBatch: $PresenceBatchMessage
+/// @openapi message PresenceBatch
+/// name: presence:batch
 #[must_use]
 pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value {
     serde_json::to_value(PresenceBatchMessage::new(room_id, entries)).unwrap_or(Value::Null)

@@ -105,6 +105,7 @@ pub(crate) fn generated() -> serde_json::Value {
         root.join("crates/media/src"),
         root.join("crates/ws/src"),
         root.join("crates/store/src"),
+        root.join("crates/realtime/src"),
         root.join("crates/schema/src"),
     ] {
         if extra.is_dir() {

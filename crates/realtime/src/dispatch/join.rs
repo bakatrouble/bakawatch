@@ -135,7 +135,15 @@ pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(
     }
 }
 
-/// `room:join:rejected` S2C envelope.
+// `room:join:rejected` S2C envelope.
+//
+/// @channel /api/ws
+/// Receive a join rejection.
+/// Wrong password, unknown room, or a failed admission check.
+/// @tag room
+/// @receive RoomJoinRejected: $RoomJoinRejectedMessage
+/// @openapi message RoomJoinRejected
+/// name: room:join:rejected
 #[must_use]
 pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value {
     serde_json::to_value(RoomJoinRejectedMessage::new(reason.reason(), room_id))
@@ -151,8 +159,16 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
     .unwrap_or(Value::Null)
 }
 
-/// `room:control` S2C envelope: emitted whenever the structure changes
-/// (join included). Instant.
+// `room:control` S2C envelope: emitted whenever the structure changes
+// (join included). Instant.
+//
+/// @channel /api/ws
+/// Receive a room structure-change notice.
+/// Emitted whenever the structural revision moves.
+/// @tag room
+/// @receive RoomControl: $RoomControlMessage
+/// @openapi message RoomControl
+/// name: room:control
 #[must_use]
 pub fn control_event(state: &RoomState) -> Value {
     serde_json::to_value(RoomControlMessage::structure(state)).unwrap_or(Value::Null)

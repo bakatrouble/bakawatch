@@ -15,9 +15,17 @@ use bakawatch_schema::shared::{RoomControlMessage, RoomSnapshotMessage};
 use bakawatch_schema::shared::{RoomDeleteMessage, RoomJoinMessage};
 use bakawatch_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 
-/// Run `room:delete` from the owner only (T25): confirm check, store
-/// deletion, `room:deleted` fan-out to every socket in the room (the
-/// transport then closes them), and registry cleanup.
+// Run `room:delete` from the owner only (T25): confirm check, store
+// deletion, `room:deleted` fan-out to every socket in the room (the
+// transport then closes them), and registry cleanup.
+//
+/// @channel /api/ws
+/// Delete a room over the socket.
+/// Owner or admin only; fans out room:deleted before the room goes away.
+/// @tag room
+/// @send RoomDelete: $RoomDeleteMessage
+/// @openapi message RoomDelete
+/// name: room:delete
 pub(crate) async fn handle_room_delete(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -101,8 +109,17 @@ fn split_join_events(events: &[Value]) -> JoinReply {
     }
 }
 
-/// Run `room:join`: resolve the account caller, run the backend flow, send
-/// the direct replies, register membership, and fan out `room:control`.
+// Run `room:join`: resolve the account caller, run the backend flow, send
+// the direct replies, register membership, and fan out `room:control`.
+//
+/// @channel /api/ws
+/// Join a room.
+/// Authenticates as owner, member, or guest; answers with room:snapshot
+/// or room:join:rejected.
+/// @tag room
+/// @send RoomJoin: $RoomJoinMessage
+/// @openapi message RoomJoin
+/// name: room:join
 pub(crate) async fn handle_join(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,

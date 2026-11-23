@@ -10,9 +10,17 @@ use bakawatch_realtime::gate::{self, UNAUTHORIZED_CODE};
 use bakawatch_realtime::hub::abr;
 use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
 
-/// Run a C2S `local-media:chunk` (L01): route the provider's answer to the
-/// parked `local-media:read` request. Late or unknown `requestId`s are
-/// dropped silently; the provider gets no reply either way.
+// Run a C2S `local-media:chunk` (L01): route the provider's answer to the
+// parked `local-media:read` request. Late or unknown `requestId`s are
+// dropped silently; the provider gets no reply either way.
+//
+/// @channel /api/ws
+/// Upload a local file chunk.
+/// Binary chunk for a provider-held file, addressed by local media id.
+/// @tag local-media
+/// @send LocalMediaChunk: $LocalMediaChunkMessage
+/// @openapi message LocalMediaChunk
+/// name: local-media:chunk
 pub(crate) async fn handle_local_chunk(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -47,9 +55,17 @@ pub(crate) async fn handle_binary_chunk(
     true
 }
 
-/// Run a C2S `local-media:ready` (L01): publish the relay meta, record the
-/// provider socket, and track the owner set. `ready: false` unmarks the
-/// socket and invalidates the room's viewers at zero presence.
+// Run a C2S `local-media:ready` (L01): publish the relay meta, record the
+// provider socket, and track the owner set. `ready: false` unmarks the
+// socket and invalidates the room's viewers at zero presence.
+//
+/// @channel /api/ws
+/// Announce a local file is ready.
+/// Carries name, size, and content type so others can queue it.
+/// @tag local-media
+/// @send LocalMediaReady: $LocalMediaReadyMessage
+/// @openapi message LocalMediaReady
+/// name: local-media:ready
 pub(crate) async fn handle_local_ready(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -80,9 +96,17 @@ pub(crate) async fn handle_local_ready(
     send_values(out_tx, &events).await
 }
 
-/// Run a C2S `local-media:abr:publish` (L03): validate 1..=8 renditions and
-/// the sender's ownership, store the ABR record, and reply with
-/// `local-media:ready` for the parent.
+// Run a C2S `local-media:abr:publish` (L03): validate 1..=8 renditions and
+// the sender's ownership, store the ABR record, and reply with
+// `local-media:ready` for the parent.
+//
+/// @channel /api/ws
+/// Publish local ABR renditions.
+/// One entry per variant with size and optional display name.
+/// @tag local-media
+/// @send AbrPublish: $AbrPublishMessage
+/// @openapi message AbrPublish
+/// name: local-media:abr:publish
 pub(crate) async fn handle_abr_publish(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -107,8 +131,16 @@ pub(crate) async fn handle_abr_publish(
     send_values(out_tx, &events).await
 }
 
-/// Run a C2S `viewer:remint` (L01): rotate the range-route capability for the
-/// sender's identity and answer with `session:capabilities` + `viewerToken`.
+// Run a C2S `viewer:remint` (L01): rotate the range-route capability for the
+// sender's identity and answer with `session:capabilities` + `viewerToken`.
+//
+/// @channel /api/ws
+/// Ask the provider to re-mint a viewer token.
+/// Refreshes an expired capability without rejoining.
+/// @tag local-media
+/// @send ViewerRemint: $ViewerRemintMessage
+/// @openapi message ViewerRemint
+/// name: viewer:remint
 pub(crate) async fn handle_viewer_remint(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,

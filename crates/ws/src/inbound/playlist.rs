@@ -73,11 +73,19 @@ pub(crate) async fn handle_playlist(
     }
 }
 
-/// Run a `playlist:preview` (T23): SSRF-gated flat enumeration, capped at
-/// `PLAYLIST_IMPORT_MAX_ITEMS`, stored under `playlist:preview:{previewId}`
-/// (TTL 900 s, bound to the room and the caller), answered with
-/// `playlist:preview:result` on the sender's socket. The gate and the
-/// 30/min bucket already ran in [`Router::route`].
+// Run a `playlist:preview` (T23): SSRF-gated flat enumeration, capped at
+// `PLAYLIST_IMPORT_MAX_ITEMS`, stored under `playlist:preview:{previewId}`
+// (TTL 900 s, bound to the room and the caller), answered with
+// `playlist:preview:result` on the sender's socket. The gate and the
+// 30/min bucket already ran in [`Router::route`].
+//
+/// @channel /api/ws
+/// Preview a URL without queueing it.
+/// Runs resolve and probe, answers with playlist:preview:result.
+/// @tag playlist
+/// @send PlaylistPreview: $PlaylistPreviewMessage
+/// @openapi message PlaylistPreview
+/// name: playlist:preview
 #[allow(clippy::too_many_lines)]
 pub(crate) async fn handle_playlist_preview(
     state: &WsState,

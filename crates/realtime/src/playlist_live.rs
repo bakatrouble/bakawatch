@@ -48,12 +48,20 @@ pub fn allowlist(serve: &WsConfig) -> AllowList {
     AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default()
 }
 
-/// Apply one decoded playlist command without resolving. Pure state
-/// mutation + revision bump + action log; persistence and emission stay with
-/// the caller. `can_mutate` is the sender's mutation permission (from
-/// [`super::gate::can_mutate`]): the `playlist:advance` op enforces it for
-/// `skip` and for uncorroborated `ended` reports, so both backends reject
-/// identically.
+// Apply one decoded playlist command without resolving. Pure state
+// mutation + revision bump + action log; persistence and emission stay with
+// the caller. `can_mutate` is the sender's mutation permission (from
+// [`super::gate::can_mutate`]): the `playlist:advance` op enforces it for
+// `skip` and for uncorroborated `ended` reports, so both backends reject
+// identically.
+//
+/// @channel /api/ws
+/// Jump the playlist to an item.
+/// Reanchors playback at the item start.
+/// @tag playlist
+/// @send PlaylistSelect: $PlaylistSelectMessage
+/// @openapi message PlaylistSelect
+/// name: playlist:select
 pub fn apply_sync_op(
     state: &mut RoomState,
     cmd: &PlaylistCommand,

@@ -112,7 +112,15 @@ fn set_paused(
     );
 }
 
-/// Unpause. Infallible once parsed.
+// Unpause. Infallible once parsed.
+//
+/// @channel /api/ws
+/// Resume playback.
+/// Reanchors from the projected playhead; bumps generation.
+/// @tag playback
+/// @send PlaybackPlay: $PlaybackPlayMessage
+/// @openapi message PlaybackPlay
+/// name: playback:play
 pub fn apply_play(
     state: &mut RoomState,
     client_ms: Option<f64>,
@@ -123,7 +131,15 @@ pub fn apply_play(
     set_paused(state, false, client_ms, actor, now_ms, limit);
 }
 
-/// Pause. Infallible once parsed.
+// Pause. Infallible once parsed.
+//
+/// @channel /api/ws
+/// Pause playback.
+/// Reanchors from the projected playhead; bumps generation.
+/// @tag playback
+/// @send PlaybackPause: $PlaybackPauseMessage
+/// @openapi message PlaybackPause
+/// name: playback:pause
 pub fn apply_pause(
     state: &mut RoomState,
     client_ms: Option<f64>,
@@ -134,8 +150,16 @@ pub fn apply_pause(
     set_paused(state, true, client_ms, actor, now_ms, limit);
 }
 
-/// Seek: snap the anchor to `target_ms`, clamped to the item duration when
-/// known. Infallible once parsed.
+// Seek: snap the anchor to `target_ms`, clamped to the item duration when
+// known. Infallible once parsed.
+//
+/// @channel /api/ws
+/// Seek to a timestamp.
+/// Clamped to the item duration; serverNowMs never moves backwards.
+/// @tag playback
+/// @send PlaybackSeek: $PlaybackSeekMessage
+/// @openapi message PlaybackSeek
+/// name: playback:seek
 pub fn apply_seek(state: &mut RoomState, target_ms: f64, actor: &str, now_ms: i64, limit: u32) {
     apply_seek_logged(state, target_ms, actor, now_ms, limit, true);
 }
@@ -174,8 +198,16 @@ pub fn apply_seek_logged(
     }
 }
 
-/// Rate change: freeze the projected playhead as the anchor first so time
-/// stays continuous. Infallible once parsed.
+// Rate change: freeze the projected playhead as the anchor first so time
+// stays continuous. Infallible once parsed.
+//
+/// @channel /api/ws
+/// Set the playback rate.
+/// Applies to the anchor; the projected playhead follows.
+/// @tag playback
+/// @send PlaybackRate: $PlaybackRateMessage
+/// @openapi message PlaybackRate
+/// name: playback:rate
 #[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
 pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, limit: u32) {
     state.playback.timeline_anchor_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
@@ -212,7 +244,15 @@ fn set_video_loop(state: &mut RoomState, mode: LoopMode, actor: &str, now_ms: i6
     }
 }
 
-/// Video loop mode. Infallible once parsed.
+// Video loop mode. Infallible once parsed.
+//
+/// @channel /api/ws
+/// Set the video loop mode.
+/// One of off, once, always.
+/// @tag playback
+/// @send PlaybackLoopVideo: $PlaybackLoopVideoMessage
+/// @openapi message PlaybackLoopVideo
+/// name: playback:loop:video
 pub fn apply_loop_video(
     state: &mut RoomState,
     mode: LoopMode,

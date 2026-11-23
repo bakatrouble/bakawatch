@@ -142,7 +142,15 @@ pub fn invalid_payload_event() -> Value {
     error_event(INVALID_PAYLOAD_CODE, None)
 }
 
-/// `playlist:import:result` event for one import run.
+// `playlist:import:result` event for one import run.
+//
+/// @channel /api/ws
+/// Receive a playlist import result.
+/// The items an earlier playlist:import expanded to, with per-entry issues.
+/// @tag playlist
+/// @receive ImportResult: $ImportResultMessage
+/// @openapi message ImportResult
+/// name: playlist:import:result
 #[must_use]
 pub fn import_result_event(outcome: &ImportOutcome) -> Value {
     serde_json::to_value(ImportResultMessage::new(

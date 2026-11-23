@@ -34,18 +34,26 @@ pub enum AdvanceOutcome {
     Noop,
 }
 
-/// Advance the queue past its current item. Stale or duplicate `itemId`s and
-/// the last item are no-ops (state untouched), checked before permission so
-/// a repeated end-of-media report never errors. Otherwise permission is
-/// enforced here, identically for both backends: `skip` needs the mutation
-/// permission; `ended` needs the room's own projection
-/// ([`projected_ms`](super::playback::projected_ms), already capped at the
-/// item's known duration) to have reached that duration minus
-/// [`ENDED_TOLERANCE_MS`]. An `ended` report for an item whose duration is
-/// unknown on the server is only accepted from a member with the mutation
-/// permission — a guest must never advance the queue on its word alone.
-/// Rejections are [`PlaylistCmdError::Unauthorized`] (`room:error`
-/// / `unauthorized`) and change nothing.
+// Advance the queue past its current item. Stale or duplicate `itemId`s and
+// the last item are no-ops (state untouched), checked before permission so
+// a repeated end-of-media report never errors. Otherwise permission is
+// enforced here, identically for both backends: `skip` needs the mutation
+// permission; `ended` needs the room's own projection
+// ([`projected_ms`](super::playback::projected_ms), already capped at the
+// item's known duration) to have reached that duration minus
+// [`ENDED_TOLERANCE_MS`]. An `ended` report for an item whose duration is
+// unknown on the server is only accepted from a member with the mutation
+// permission — a guest must never advance the queue on its word alone.
+// Rejections are [`PlaylistCmdError::Unauthorized`] (`room:error`
+// / `unauthorized`) and change nothing.
+//
+/// @channel /api/ws
+/// Advance to the next item.
+/// Honors the playlist loop mode when the end is reached.
+/// @tag playlist
+/// @send PlaylistAdvance: $PlaylistAdvanceMessage
+/// @openapi message PlaylistAdvance
+/// name: playlist:advance
 #[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
 pub fn advance(
     state: &mut RoomState,

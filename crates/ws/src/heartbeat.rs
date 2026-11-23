@@ -45,10 +45,18 @@ pub fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis().min(u128::from(u64::MAX)) as u64)
 }
 
-/// Build the `session:clock` S2C envelope as a JSON text frame.
-///
-/// Follows the shared envelope shape `{type, payload}`; `requestId` is absent
-/// because the clock is server-initiated.
+// Build the `session:clock` S2C envelope as a JSON text frame.
+//
+// Follows the shared envelope shape `{type, payload}`; `requestId` is absent
+// because the clock is server-initiated.
+//
+/// @channel /api/ws
+/// Receive the session clock.
+/// Server wall-clock anchor for presence staleness and heartbeat timing.
+/// @tag session
+/// @receive SessionClock: $SessionClockMessage
+/// @openapi message SessionClock
+/// name: session:clock
 #[must_use]
 pub fn clock_message(server_now_ms: u64, rtt_ms: u64) -> String {
     ServerMessage::session_clock(server_now_ms, rtt_ms).into_text()

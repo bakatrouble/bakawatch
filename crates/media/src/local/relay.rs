@@ -185,10 +185,18 @@ impl ProviderTable {
     }
 }
 
-/// S2C `local-media:read`: ask the provider for `[start, end]` (inclusive).
-/// `targetUserId` addresses the owner's socket; other members ignore it.
-/// Built directly as JSON (same shape the WS schema serializes; pinned by
-/// unit tests) so this crate does not depend on the WS transport.
+// S2C `local-media:read`: ask the provider for `[start, end]` (inclusive).
+// `targetUserId` addresses the owner's socket; other members ignore it.
+// Built directly as JSON (same shape the WS schema serializes; pinned by
+// unit tests) so this crate does not depend on the WS transport.
+//
+/// @channel /api/ws
+/// Read a byte range of a provider-held file.
+/// Answered with the requested chunk or an error.
+/// @tag local-media
+/// @receive LocalMediaRead: $LocalMediaReadMessage
+/// @openapi message LocalMediaRead
+/// name: local-media:read
 #[must_use]
 pub fn local_media_read_event(
     room_id: &str,

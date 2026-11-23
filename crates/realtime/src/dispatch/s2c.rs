@@ -17,17 +17,33 @@ use bakawatch_schema::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
 };
 
-/// `room:admission:changed`: emitted when the join password or the default
-/// role changes. Carries the public admission view only — never the
-/// password hash or salt.
+// `room:admission:changed`: emitted when the join password or the default
+// role changes. Carries the public admission view only — never the
+// password hash or salt.
+//
+/// @channel /api/ws
+/// Receive an admission change.
+/// Password or default-role updates the join gate.
+/// @tag room
+/// @receive AdmissionChanged: $AdmissionChangedMessage
+/// @openapi message AdmissionChanged
+/// name: room:admission:changed
 #[must_use]
 pub fn admission_changed_event(state: &RoomState) -> Value {
     serde_json::to_value(AdmissionChangedMessage::of(state)).unwrap_or(Value::Null)
 }
 
-/// `session:capabilities` with an optional `viewerToken`. The token is
-/// minted by the local-file gate (a later ticket); it is omitted when
-/// `None`, which matches the join flow's [`super::join::capabilities_event`].
+// `session:capabilities` with an optional `viewerToken`. The token is
+// minted by the local-file gate (a later ticket); it is omitted when
+// `None`, which matches the join flow's [`super::join::capabilities_event`].
+//
+/// @channel /api/ws
+/// Receive session capabilities.
+/// Tells the client what this session may do (viewer token included).
+/// @tag session
+/// @receive SessionCapabilities: $SessionCapabilitiesMessage
+/// @openapi message SessionCapabilities
+/// name: session:capabilities
 #[must_use]
 pub fn capabilities_event_full(
     room_id: &str,
@@ -44,9 +60,17 @@ pub fn capabilities_event_full(
     .unwrap_or(Value::Null)
 }
 
-/// `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
-/// in the room display this and then the server closes them — the transport
-/// treats this event as a close signal for member sockets.
+// `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
+// in the room display this and then the server closes them — the transport
+// treats this event as a close signal for member sockets.
+//
+/// @channel /api/ws
+/// Receive the room-gone notice.
+/// The room was deleted; the client leaves the socket.
+/// @tag room
+/// @receive RoomDeleted: $RoomDeletedMessage
+/// @openapi message RoomDeleted
+/// name: room:deleted
 #[must_use]
 pub fn room_deleted_event(room_id: &str) -> Value {
     serde_json::to_value(RoomDeletedMessage::new(room_id)).unwrap_or(Value::Null)

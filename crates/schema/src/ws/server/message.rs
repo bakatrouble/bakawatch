@@ -213,7 +213,15 @@ impl ServerMessage {
         ))
     }
 
-    /// Stored-ABR reply for a parent file.
+    // Stored-ABR reply for a parent file.
+    //
+    /// @channel /api/ws
+    /// Receive a local-file readiness reply.
+    /// Confirms the provider registered the announced file.
+    /// @tag local-media
+    /// @receive LocalMediaReadyReply: $LocalMediaReadyReplyMessage
+    /// @openapi message LocalMediaReadyReply
+    /// name: local-media:ready
     #[must_use]
     pub fn local_media_ready_reply(room_id: &str, local_media_id: &str) -> Self {
         Self::LocalMediaReadyReply(LocalMediaReadyReplyMessage::new(room_id, local_media_id))

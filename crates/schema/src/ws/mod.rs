@@ -30,10 +30,8 @@ pub use server::media::{
 };
 pub use server::message::ServerMessage;
 
-// The `/api/ws` channel for the AsyncAPI document. oas-forge reads the doc
-// blocks below (`build.rs` regenerates the document on every build); nothing
-// here runs.
-
+// The `/api/ws` channel for the AsyncAPI document. oas-forge reads the root block
+// below; each operation's channel block sits on the function that handles it.
 /// @asyncapi
 /// asyncapi: 3.1.0
 /// info: { title: bakawatch WebSocket API, version: "{{CARGO_PKG_VERSION}}", description: "The room WebSocket: one socket per room page, all messages in both directions." }
@@ -41,13 +39,3 @@ pub use server::message::ServerMessage;
 ///   homelab: { host: 127.0.0.1:3000, protocol: ws, description: "Single-node homelab deploy. Use wss behind TLS." }
 #[allow(dead_code)]
 fn asyncapi_root() {}
-
-/// @channel /api/ws
-/// Broadcast your presence state to the room.
-/// Heartbeat carry: time, paused, loading — staleness dims the viewer entry.
-/// @tag presence
-/// @send ParticipantUpdate: $ParticipantUpdateMessage
-/// @openapi message ParticipantUpdate
-/// name: participant:update
-#[allow(dead_code)]
-fn send_participant_update() {}

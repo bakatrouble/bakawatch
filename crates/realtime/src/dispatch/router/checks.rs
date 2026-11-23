@@ -14,8 +14,16 @@ pub const INVALID_PAYLOAD_CODE: &str = "invalid_payload";
 /// `room:error` code when a WS bucket denies the message.
 pub const RATE_LIMITED_CODE: &str = "rate_limited";
 
-/// `room:error` S2C envelope. `retry_after_ms` is set on `rate_limited`
-/// so the client backs off; otherwise it is omitted.
+// `room:error` S2C envelope. `retry_after_ms` is set on `rate_limited`
+// so the client backs off; otherwise it is omitted.
+//
+/// @channel /api/ws
+/// Receive a room error.
+/// A mutation the server refused; the client keeps its state.
+/// @tag room
+/// @receive RoomError: $RoomErrorMessage
+/// @openapi message RoomError
+/// name: room:error
 #[must_use]
 pub fn error_event(code: &str, retry_after_ms: Option<u64>) -> Value {
     serde_json::to_value(RoomErrorMessage::new(code, retry_after_ms)).unwrap_or(Value::Null)

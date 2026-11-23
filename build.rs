@@ -109,10 +109,18 @@ fn main() {
     let media_src = root.join("crates/media/src");
     let ws_src = root.join("crates/ws/src");
     let store_src = root.join("crates/store/src");
+    let realtime_src = root.join("crates/realtime/src");
     let schema_src = root.join("crates/schema/src");
     let ratelimit_src = root.join("crates/ratelimit/src");
     generate(
         &root,
-        &[&media_src, &ws_src, &store_src, &schema_src, &ratelimit_src],
+        &[
+            &media_src,
+            &ws_src,
+            &store_src,
+            &realtime_src,
+            &schema_src,
+            &ratelimit_src,
+        ],
     );
 }

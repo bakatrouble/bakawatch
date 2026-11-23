@@ -32,7 +32,7 @@
                         to="/"
                         class="flex items-center gap-2 text-sm font-semibold tracking-tight"
                     >
-                        <img src="/logo.svg" alt="" width="24" height="24" class="size-6">
+                        <img :src="'/logo.svg'" alt="" width="24" height="24" class="size-6">
                         bakawatch
                     </router-link>
                     <nav class="flex items-center gap-1 text-sm" aria-label="account">

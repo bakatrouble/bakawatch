@@ -2,6 +2,139 @@
 // Do not edit by hand: regenerate from the AsyncAPI document.
 // Browser client: native WebSocket, no runtime dependencies.
 
+export type RoomDeleteMessage = { readonly type: "room:delete" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `room:delete`. */
+  type?: "room:delete";
+  /** Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A wrongly typed value reads as absent (then mismatches). */
+  confirm?: (string | null);
+});
+
+export type RoomJoinMessage = { readonly type: "room:join" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `room:join`. */
+  type?: "room:join";
+  /** Anonymous identity handle; absent for session-cookie users. */
+  userId?: (string | null);
+  /** Anonymous identity secret (server stores only a hash). */
+  userSecret?: (string | null);
+  /** Room join password, when the room has one. */
+  joinPassword?: (string | null);
+  /** Display name for anonymous users. */
+  username?: (string | null);
+  /** Session kind from `room:join`. Defaults to `room`. */
+  sessionKind?: ("room" | "player" | "control" | "embed");
+  /** Seed media URL for new rooms (stripped after join). */
+  initialMediaUrl?: (string | null);
+});
+
+export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {
+  /** Message name, fixed to `local-media:chunk`. */
+  type?: "local-media:chunk";
+  /** Parked read this answers; doubles as the `requestId` dedupe id. */
+  requestId: string;
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+  /** Media the bytes belong to (JSON form only). */
+  localMediaId?: (string | null);
+  /** Raw bytes, base64-encoded (JSON form only). */
+  data?: (string | null);
+  /** Provider failure message for this request (JSON form only). */
+  error?: (string | null);
+};
+
+export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `local-media:ready`. */
+  type?: "local-media:ready";
+  /** Provider's local media id. */
+  localMediaId: string;
+  /** Display name of the file. */
+  name?: (string | null);
+  /** File size in bytes. */
+  sizeBytes?: (number | null);
+  /** MIME type of the file. */
+  contentType?: (string | null);
+  /** `false` unmarks the provider; defaults to `true`. */
+  ready?: (boolean | null);
+});
+
+export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publish" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `local-media:abr:publish`. */
+  type?: "local-media:abr:publish";
+  /** Parent local media id the renditions belong to. */
+  parentLocalMediaId: string;
+  /** Parent duration in seconds. */
+  durationSec: number;
+  /** Rendition objects (`localMediaId`, `height`, …), 1–8 entries. */
+  variants: ({
+    /** Rendition file's own `media:local:{id}`. */
+    localMediaId: string;
+    /** Height in px (width estimated 16:9, see module docs). */
+    height: number;
+    /** Bits per second (1..=[`MAX_BANDWIDTH_BPS`]). */
+    bandwidth: number;
+    /** Display label (≤64 chars). */
+    label?: string;
+    mimeType?: (string | null);
+    /** Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]). */
+    sizeBytes?: (number | null);
+    /** Display name. */
+    name?: string;
+  })[];
+});
+
+export type ViewerRemintMessage = { readonly type: "viewer:remint" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `viewer:remint`. */
+  type?: "viewer:remint";
+});
+
+export type PlaylistPreviewMessage = { readonly type: "playlist:preview" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:preview`. */
+  type?: "playlist:preview";
+  /** Playlist URL to enumerate. */
+  url: string;
+});
+
 export type ParticipantUpdateMessage = { readonly type: "participant:update" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -22,10 +155,638 @@ export type ParticipantUpdateMessage = { readonly type: "participant:update" } &
   currentTimeMs?: (number | null);
 });
 
+export type SeekPreviewMessage = { readonly type: "seek:preview" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `seek:preview`. */
+  type?: "seek:preview";
+  /** Probe target in ms. Required when `active` is true; ignored when `active` is false (any shape reads as absent there, like the earlier handler which never validated the clearing path). */
+  targetMs?: (number | null);
+  /** `true` sets the preview, `false` clears it. Required: a missing or wrongly typed flag nacks `invalid_payload`. */
+  active: boolean;
+});
+
+export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:preferences" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `viewer:media:preferences`. */
+  type?: "viewer:media:preferences";
+  /** Playlist item the choice applies to; must exist in the playlist. */
+  itemId?: (string | null);
+  /** Rendition choice; `null` clears it. Absent means no change; explicit `null` clears — the nesting tells them apart, like the earlier patch did. */
+  streamId?: (string | null);
+  /** Caption-track choice (`null` disables captions explicitly). Absent means no change; explicit `null` clears. */
+  textTrackId?: (string | null);
+});
+
+export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `local-media:webrtc:signal`. */
+  type?: "local-media:webrtc:signal";
+  /** Media the P2P session bootstraps. */
+  localMediaId: string;
+  /** Receiving participant (must be in the same room). */
+  targetUserId: string;
+  /** P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding. */
+  signal: {
+    /** The four signal kinds (`schemas.ts`: offer | answer | ice | hangup). */
+    type: ("offer" | "answer" | "ice" | "hangup");
+    /** SDP blob, at most 256 KiB. */
+    sdp?: (string | null);
+    /** ICE candidate, at most 8 KiB. */
+    candidate?: (string | null);
+    /** ICE media id, at most 64 chars. */
+    sdpMid?: (string | null);
+    /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
+    sdpMLineIndex?: (number | null);
+  };
+});
+
+export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:play`. */
+  type?: "playback:play";
+  /** Advisory client playhead in ms, `0..=86400000`. */
+  currentTimeMs?: (number | null);
+});
+
+export type PlaybackPauseMessage = { readonly type: "playback:pause" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:pause`. */
+  type?: "playback:pause";
+  /** Advisory client playhead in ms, `0..=86400000`. */
+  currentTimeMs?: (number | null);
+});
+
+export type PlaybackSeekMessage = { readonly type: "playback:seek" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:seek`. */
+  type?: "playback:seek";
+  /** Seek target in ms, `0..=86400000`; clamped to the item duration. */
+  targetMs: number;
+  /** `true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent. */
+  inProgress?: (boolean | null);
+});
+
+export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:rate`. */
+  type?: "playback:rate";
+  /** New rate, `0.25..=3.0`. */
+  playbackRate: number;
+});
+
+export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:loop:video`. */
+  type?: "playback:loop:video";
+  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+  mode: ("off" | "once" | "always");
+});
+
+export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:advance`. */
+  type?: "playlist:advance";
+  /** Id of the item expected to be current. */
+  itemId: string;
+  /** Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode. */
+  reason: ("skip" | "ended");
+});
+
+export type PlaylistItemErrorMessage = { readonly type: "playlist:item:error" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:item:error`. */
+  type?: "playlist:item:error";
+  /** Item id the error belongs to. */
+  itemId: string;
+  /** Playback error message. */
+  error: string;
+});
+
+export type PlaylistItemDurationMessage = { readonly type: "playlist:item:duration" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:item:duration`. */
+  type?: "playlist:item:duration";
+  /** Item id the duration belongs to. */
+  itemId: string;
+  /** Duration in seconds (preferred wire name). */
+  durationSeconds?: (number | null);
+  /** Duration in milliseconds (accepted alias). */
+  durationMs?: (number | null);
+  /** Duration in seconds (accepted alias). */
+  duration?: (number | null);
+});
+
+export type PlaylistItemTitleMessage = { readonly type: "playlist:item:title" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:item:title`. */
+  type?: "playlist:item:title";
+  /** Item id to retitle. */
+  itemId: string;
+  /** New display title. */
+  title: string;
+});
+
+export type PlaylistSelectMessage = { readonly type: "playlist:select" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playlist:select`. */
+  type?: "playlist:select";
+  /** 0-based playlist position. The select op is rejected with `selection_locked` without reading the position, so an absent index defaults (the payload is never touched either). */
+  index?: number;
+});
+
+export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
+  /** Message name, fixed to `local-media:read`. */
+  type: "local-media:read";
+  /** Room the read belongs to. */
+  roomId: string;
+  /** Parked read this addresses; doubles as the `requestId` dedupe id. */
+  requestId: string;
+  /** Owner socket this targets. */
+  targetUserId: string;
+  /** Provider's local media id. */
+  localMediaId: string;
+  /** First byte wanted (inclusive). */
+  start: number;
+  /** Last byte wanted (inclusive). */
+  end: number;
+};
+
+export type SessionClockMessage = { readonly type: "session:clock" } & {
+  /** Message name, fixed to `session:clock`. */
+  type: "session:clock";
+  /** `session:clock` payload (heartbeat): the server wall clock plus the round-trip time of the pong. */
+  payload: {
+    /** Server wall clock (ms). */
+    serverNowMs: number;
+    /** Round-trip time (ms) of the pong. */
+    rttMs: number;
+  };
+};
+
+export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & {
+  /** Message name, fixed to `local-media:webrtc:signal`. */
+  type: "local-media:webrtc:signal";
+  /** Room both peers share. */
+  roomId: string;
+  /** Media the P2P session bootstraps. */
+  localMediaId: string;
+  /** Signaling sender. */
+  fromUserId: string;
+  /** P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding. */
+  signal: {
+    /** The four signal kinds (`schemas.ts`: offer | answer | ice | hangup). */
+    type: ("offer" | "answer" | "ice" | "hangup");
+    /** SDP blob, at most 256 KiB. */
+    sdp?: (string | null);
+    /** ICE candidate, at most 8 KiB. */
+    candidate?: (string | null);
+    /** ICE media id, at most 64 chars. */
+    sdpMid?: (string | null);
+    /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
+    sdpMLineIndex?: (number | null);
+  };
+};
+
+export type RoomJoinRejectedMessage = { readonly type: "room:join:rejected" } & {
+  /** Message name, fixed to `room:join:rejected`. */
+  type: "room:join:rejected";
+  /** `room:join:rejected` payload: the reject reason plus the room id (null when no room was resolved). */
+  payload: {
+    /** Reject reason (`password_required`, `slug_taken`, …). */
+    reason: string;
+    /** Room id, null when no room was resolved. */
+    roomId?: (string | null);
+  };
+};
+
+export type RoomControlMessage = { readonly type: "room:control" } & {
+  /** Message name, fixed to `room:control`. */
+  type: "room:control";
+  /** Room the event belongs to. */
+  roomId: string;
+  /** The two `room:control` payload shapes, told apart by their keys. */
+  payload: ({
+    /** Room the state belongs to. */
+    roomId: string;
+    /** Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire. */
+    state: {
+      /** Playlist items in order. */
+      playlist: ({
+        id: string;
+        name?: string;
+        sourceKind?: string;
+        playbackMode?: string;
+        sourceUrl?: string;
+        playableUrl?: string;
+        ingestStatus?: string;
+        [key: string]: unknown;
+      })[];
+      /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
+      position: {
+        /** Playback anchor block of the room state. */
+        playback: {
+          paused: boolean;
+          playbackRate: number;
+          timelineAnchorMs: number;
+          serverNowMs: number;
+          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+          videoLoop: ("off" | "once" | "always");
+          /** Live seek-bar probe; `None` while nobody previews. */
+          seekPreview?: ({
+            userId: string;
+            targetMs: number;
+            active: boolean;
+            updatedAt: number;
+          } | null);
+        };
+      };
+      /** Structure revision that moved. */
+      structuralRevision: number;
+    };
+  } | {
+    /** Room generation. */
+    generation: number;
+    /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
+    position: {
+      /** Playback anchor block of the room state. */
+      playback: {
+        paused: boolean;
+        playbackRate: number;
+        timelineAnchorMs: number;
+        serverNowMs: number;
+        /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+        videoLoop: ("off" | "once" | "always");
+        /** Live seek-bar probe; `None` while nobody previews. */
+        seekPreview?: ({
+          userId: string;
+          targetMs: number;
+          active: boolean;
+          updatedAt: number;
+        } | null);
+      };
+    };
+    /** Server clock (ms) of the room's last update. */
+    updatedAt: number;
+    /** Server wall clock (ms) when the event was published. */
+    serverWallNowMs: number;
+  });
+};
+
+export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
+  /** Message name, fixed to `presence:batch`. */
+  type: "presence:batch";
+  /** Room the batch belongs to. */
+  roomId: string;
+  /** `presence:batch` payload: one entry per participant. */
+  payload: {
+    roomId: string;
+    entries: ({
+      userId: string;
+      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+      role: ("owner" | "moderator" | "guest");
+      username?: (string | null);
+      connectedAt: number;
+      /** Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged. */
+      presence: {
+        paused?: boolean;
+        loading?: boolean;
+        error?: (string | null);
+        currentTimeMs?: number;
+        updatedAt?: number;
+        preferences?: {
+          [key: string]: {
+            streamId?: (string | null);
+            textTrackId?: (string | null);
+            updatedAt?: number;
+          };
+        };
+      };
+    })[];
+  };
+};
+
+export type RoomErrorMessage = { readonly type: "room:error" } & {
+  /** Message name, fixed to `room:error`. */
+  type: "room:error";
+  /** `room:error` payload: the error code plus the optional detail the failing path carries — `reason` for resolver/preview failures, `retryAfterMs` for `rate_limited` only. Matches [`crate::realtime::dispatch::router::error_event`] and the preview failure events. */
+  payload: {
+    /** Error code (`invalid_payload`, `rate_limited`, …). */
+    code: string;
+    /** Failure reason for resolver/preview failures. */
+    reason?: (string | null);
+    /** Retry delay (ms); rides along on `rate_limited` only. */
+    retryAfterMs?: (number | null);
+  };
+};
+
+export type RoomAdmissionChangedMessage = { readonly type: "room:admission:changed" } & {
+  /** Message name, fixed to `room:admission:changed`. */
+  type: "room:admission:changed";
+  /** Room the event belongs to. */
+  roomId: string;
+  /** `room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the structure revision that moved (never the password hash/salt). */
+  payload: {
+    /** Room the event belongs to. */
+    roomId: string;
+    /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
+    security: {
+      joinPasswordEnabled: boolean;
+      joinPasswordUpdatedAt?: (number | null);
+      admissionVersion: number;
+      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+      defaultJoinRole: ("owner" | "moderator" | "guest");
+    };
+    /** Structure revision that moved. */
+    structuralRevision: number;
+  };
+};
+
+export type SessionCapabilitiesMessage = { readonly type: "session:capabilities" } & {
+  /** Message name, fixed to `session:capabilities`. */
+  type: "session:capabilities";
+  /** Room the capabilities belong to. */
+  roomId: string;
+  /** `session:capabilities` payload for the joined user. `viewerToken` rides along only for local-file rooms (absent otherwise). */
+  payload: {
+    /** Room the capabilities belong to. */
+    roomId: string;
+    /** Joined user id. */
+    userId: string;
+    /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+    role: ("owner" | "moderator" | "guest");
+    /** Whether the user may mutate (false for guests). */
+    canMutate: boolean;
+    /** Range-route capability, present for local-file rooms only. */
+    viewerToken?: (string | null);
+  };
+};
+
+export type RoomDeletedMessage = { readonly type: "room:deleted" } & {
+  /** Message name, fixed to `room:deleted`. */
+  type: "room:deleted";
+  /** Deleted room id. */
+  roomId: string;
+  /** `room:deleted` payload: the deleted room id. */
+  payload: {
+    /** Deleted room id. */
+    roomId: string;
+  };
+};
+
+export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
+  /** Message name, fixed to `room:snapshot`. */
+  type: "room:snapshot";
+  /** Room the snapshot belongs to. */
+  roomId: string;
+  /**
+   * `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
+   * 
+   * Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+   */
+  payload: {
+    /** Room the snapshot belongs to. */
+    roomId: string;
+    /** Persisted owner id. */
+    ownerId: string;
+    /** Display name, null when unset (falls back to the slug). */
+    displayName?: (string | null);
+    /** Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire. */
+    state: {
+      /** Playlist items in order. */
+      playlist: ({
+        id: string;
+        name?: string;
+        sourceKind?: string;
+        playbackMode?: string;
+        sourceUrl?: string;
+        playableUrl?: string;
+        ingestStatus?: string;
+        [key: string]: unknown;
+      })[];
+      /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
+      position: {
+        /** Playback anchor block of the room state. */
+        playback: {
+          paused: boolean;
+          playbackRate: number;
+          timelineAnchorMs: number;
+          serverNowMs: number;
+          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+          videoLoop: ("off" | "once" | "always");
+          /** Live seek-bar probe; `None` while nobody previews. */
+          seekPreview?: ({
+            userId: string;
+            targetMs: number;
+            active: boolean;
+            updatedAt: number;
+          } | null);
+        };
+      };
+      /** Structure revision that moved. */
+      structuralRevision: number;
+    };
+    /** Participants keyed by user id. */
+    participants: {
+      [key: string]: ({
+        paused?: boolean;
+        loading?: boolean;
+        error?: (string | null);
+        currentTimeMs?: number;
+        updatedAt?: number;
+        preferences?: {
+          [key: string]: {
+            streamId?: (string | null);
+            textTrackId?: (string | null);
+            updatedAt?: number;
+          };
+        };
+      } & {
+        /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+        role: ("owner" | "moderator" | "guest");
+        username?: (string | null);
+        /** Join time in unix millis; decides prune succession order. */
+        connectedAt: number;
+      });
+    };
+    /** Action log, newest first. */
+    actionLog: ({
+      at: number;
+      roomId: string;
+      actorUserId?: (string | null);
+      actorUsername?: (string | null);
+      action: string;
+      payload?: unknown;
+      error?: (string | null);
+    })[];
+    /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
+    roomSecurity: {
+      joinPasswordEnabled: boolean;
+      joinPasswordUpdatedAt?: (number | null);
+      admissionVersion: number;
+      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+      defaultJoinRole: ("owner" | "moderator" | "guest");
+    };
+    /** Effective YouTube IFrame value (room override over server default). */
+    youtubeIframe: boolean;
+    /** Per-room override, null when unset. */
+    youtubeIframeOverride?: (boolean | null);
+    /** Custom-slug rooms are permanent; random-slug rooms are swept. */
+    permanent: boolean;
+    /** Server clock (ms) of the room's last update. */
+    updatedAt: number;
+    /** Room generation. */
+    generation: number;
+  };
+};
+
+export type PlaylistImportResultMessage = { readonly type: "playlist:import:result" } & {
+  /** Message name, fixed to `playlist:import:result`. */
+  type: "playlist:import:result";
+  /** Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition. */
+  outcome: {
+    /** Entries that became playlist items, in request order. */
+    added: ({
+      /** Preview entry id (`entry-{index}`). */
+      entryId: string;
+      /** New playlist item id. */
+      itemId: string;
+    })[];
+    /** Entries not added without an error. */
+    skipped: ({
+      /** Preview entry id (or the unknown id the client sent). */
+      entryId: string;
+      /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
+      reason: string;
+    })[];
+    /** Entries not added because of an error. */
+    failed: ({
+      /** Preview entry id (or the unknown id the client sent). */
+      entryId: string;
+      /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
+      reason: string;
+    })[];
+  };
+};
+
+export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:result" } & {
+  /** Message name, fixed to `playlist:preview:result`. */
+  type: "playlist:preview:result";
+  /** Preview id to pass to `playlist:import`. */
+  previewId: string;
+  /** True when enumeration was cut at the import cap. */
+  truncated: boolean;
+  /** `{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?}` entries. */
+  entries: ({
+    /** Stable within the preview: `entry-{index}`. */
+    entryId: string;
+    /** 0-based position in the (possibly truncated) preview. */
+    index: number;
+    /** Entry title. */
+    title: string;
+    /** Duration in seconds, when known. */
+    durationSeconds?: (number | null);
+    /** Always false: flat entries carry no live flag. */
+    isLive: boolean;
+    /** Same canonical URL already in the room playlist or repeated inside this preview. */
+    duplicate: boolean;
+    /** Unavailability reason; absent when the entry can be imported. */
+    unavailable?: (string | null);
+  })[];
+};
+
+export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" } & {
+  /** Message name, fixed to `local-media:ready`. */
+  type: "local-media:ready";
+  /** Room the media belongs to. */
+  roomId: string;
+  /** Parent local media id the ABR record was stored on. */
+  localMediaId: string;
+  /** Always `true`: the stored ABR record is ready. */
+  ready: boolean;
+};
+
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = ParticipantUpdateMessage;
+export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = never;
+export type ServerMessage = LocalMediaReadMessage | SessionClockMessage | ServerLocalMediaWebrtcSignalMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomSnapshotMessage | PlaylistImportResultMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

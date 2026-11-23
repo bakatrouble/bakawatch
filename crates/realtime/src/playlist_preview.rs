@@ -267,7 +267,15 @@ pub fn fetch_error_event(err: &YtDlpError) -> Value {
     }
 }
 
-/// `playlist:preview:result` event for a stored record.
+// `playlist:preview:result` event for a stored record.
+//
+/// @channel /api/ws
+/// Receive a URL probe result.
+/// The verdict for an earlier playlist:preview, with item previews.
+/// @tag playlist
+/// @receive PreviewResult: $PreviewResultMessage
+/// @openapi message PreviewResult
+/// name: playlist:preview:result
 #[must_use]
 pub fn preview_result_event(record: &PreviewRecord) -> Value {
     serde_json::to_value(PreviewResultMessage::new(

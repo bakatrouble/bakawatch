@@ -44,8 +44,16 @@ async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> 
     send_values(out_tx, &[error_event(code, None)]).await
 }
 
-/// Run `participant:update`: patch the sender's presence fields, persist,
-/// and fan out `presence:batch` with the room's per-user clocks.
+// Run `participant:update`: patch the sender's presence fields, persist,
+// and fan out `presence:batch` with the room's per-user clocks.
+//
+/// @channel /api/ws
+/// Broadcast your presence state to the room.
+/// Heartbeat carry: time, paused, loading — staleness dims the viewer entry.
+/// @tag presence
+/// @send ParticipantUpdate: $ParticipantUpdateMessage
+/// @openapi message ParticipantUpdate
+/// name: participant:update
 pub(crate) async fn handle_participant_update(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -85,8 +93,16 @@ pub(crate) async fn handle_participant_update(
     }
 }
 
-/// Run `seek:preview`: set/clear `playback.seekPreview`, persist, and fan
-/// out `room:control` like any other playback change.
+// Run `seek:preview`: set/clear `playback.seekPreview`, persist, and fan
+// out `room:control` like any other playback change.
+//
+/// @channel /api/ws
+/// Broadcast a seek-bar probe while scrubbing.
+/// Live position preview; cleared on release, never moves playback.
+/// @tag presence
+/// @send SeekPreview: $SeekPreviewMessage
+/// @openapi message SeekPreview
+/// name: seek:preview
 pub(crate) async fn handle_seek_preview(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -117,9 +133,17 @@ pub(crate) async fn handle_seek_preview(
     }
 }
 
-/// Run `viewer:media:preferences`: store the sender's per-item choice and
-/// persist. Success answers nothing directly and fans out nothing: the
-/// choice is private to the viewer.
+// Run `viewer:media:preferences`: store the sender's per-item choice and
+// persist. Success answers nothing directly and fans out nothing: the
+// choice is private to the viewer.
+//
+/// @channel /api/ws
+/// Advertise viewer media preferences.
+/// Quality and source choices the provider adapts to.
+/// @tag presence
+/// @send ViewerMediaPreferences: $ViewerMediaPreferencesMessage
+/// @openapi message ViewerMediaPreferences
+/// name: viewer:media:preferences
 pub(crate) async fn handle_viewer_preferences(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
