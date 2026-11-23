@@ -17,13 +17,15 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
-use bakawatch_api::app::build_api_router;
-use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_api::app::{build_api_router, surface};
+use bakawatch_api::session::layer::{SESSION_COOKIE_NAME, session_layer};
+use bakawatch_auth::session_accounts::SessionAccounts;
 use bakawatch_config::Cli;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 use bakawatch_ws::WsState;
+use std::sync::Arc;
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -73,18 +75,26 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     let serve = Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str(), flag.as_str()])
         .expect("test config args")
         .serve;
-    // Same as production (`run_serve`): the hub owns the store.
-    let ws_state = WsState::new(RoomHub::new(store.clone()))
+    // Same composition as production (`run_serve`): the hub owns the store,
+    // the WS route is mounted here, and the API surface wraps both.
+    let hub = RoomHub::new(store.clone())
         .with_serve_config(bakawatch_api::ws_config::ws_config_from_serve(&serve));
-    let app = build_api_router(
+    let api = build_api_router(
         &serve,
         &store,
         None,
-        ws_state,
+        &hub,
         &RateLimitMetrics::new(),
         bakawatch::openapi::router(),
     )
     .expect("test router builds");
+    let ws_state =
+        WsState::new(hub).with_account_resolver(Arc::new(SessionAccounts::new(store.clone())));
+    let ws = bakawatch_ws::router(ws_state).layer(session_layer(
+        &store.sessions,
+        serve.public_domain.as_deref(),
+    ));
+    let app = surface(&serve, api.merge(ws));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

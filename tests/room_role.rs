@@ -30,7 +30,6 @@ use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::Store;
 use bakawatch_store::accounts::{RegisterOutcome, register_account};
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_ws::WsState;
 
 /// Seed one room like the admission path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
@@ -83,14 +82,14 @@ fn app(store: Store, sessions: &MemoryStore) -> axum::Router {
         .layer(layer)
 }
 
-fn app_with_ws(store: Store, sessions: &MemoryStore, ws: WsState) -> axum::Router {
+fn app_with_hub(store: Store, sessions: &MemoryStore, hub: RoomHub) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     axum::Router::new()
-        .nest("/api", router(RoomsState::new(store).with_ws(ws)))
+        .nest("/api", router(RoomsState::new(store).with_hub(hub)))
         .layer(layer)
 }
 
@@ -157,10 +156,10 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
 
     put_room(&store, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
 
-    let ws = WsState::new(RoomHub::new(store.clone()));
-    let mut rx = ws.subscribe();
+    let hub = RoomHub::new(store.clone());
+    let mut rx = hub.subscribe();
     let (status, body) = put_role(
-        app_with_ws(store.clone(), &sessions, ws),
+        app_with_hub(store.clone(), &sessions, hub),
         "room-1",
         &guest_uid,
         json!({ "role": "moderator" }),

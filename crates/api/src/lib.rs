@@ -1,7 +1,8 @@
 //! HTTP API layer: session, config, rate limits, telemetry, and the REST routes.
 //!
-//! Everything here depends on [`bakawatch_schema`], [`bakawatch_store`], [`bakawatch_media`], and
-//! [`bakawatch_ws`] only. Auth procedures (account rules, OIDC flows, caller
+//! Everything here depends on [`bakawatch_schema`], [`bakawatch_store`], [`bakawatch_media`],
+//! [`bakawatch_realtime`] (the engine hub), and [`bakawatch_auth`] only. The WS route is not
+//! part of this crate: the binary mounts it. Auth procedures (account rules, OIDC flows, caller
 //! resolution) live in `bakawatch-auth`; this crate keeps the HTTP handlers,
 //! the session cookie layer, and the session store.
 //!

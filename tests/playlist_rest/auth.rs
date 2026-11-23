@@ -9,12 +9,11 @@ use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::room::{Participant, Role};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_ws::WsState;
 
 use super::helpers::*;
 
-fn plain_ws(store: &Store) -> WsState {
-    WsState::new(RoomHub::new(store.clone()))
+fn plain_hub(store: &Store) -> RoomHub {
+    RoomHub::new(store.clone())
 }
 
 #[tokio::test]
@@ -28,11 +27,11 @@ async fn signed_in_owner_rename_ok_and_fans_out() {
         &room_with_items("room-1", &owner, vec![item("item-0", "old")]),
     )
     .await;
-    let ws = plain_ws(&store);
-    let mut rx = ws.subscribe();
+    let hub = plain_hub(&store);
+    let mut rx = hub.subscribe();
 
     let (status, body) = call(
-        app(store.clone(), &sessions, ws),
+        app(store.clone(), &sessions, hub),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         Some(&cookie),
@@ -72,7 +71,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
 
     // Moderator removes through the anonymous pair.
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -85,7 +84,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
     // Guest with a verified identity is still denied: same rule the WS gate
     // applies, decided through the shared gate function.
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "DELETE",
         "/api/rooms/room-1/playlist/items/item-1",
         None,
@@ -113,7 +112,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     // (guest) denies, like a joined guest socket.
     store_identity(&store, "room-1", "stranger", "s-stranger").await;
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -125,7 +124,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 
     // Wrong secret fails closed.
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -136,7 +135,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 
     // No identity at all fails closed.
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "PATCH",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
@@ -147,7 +146,7 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 
     // Unknown room is 404 even for a would-be owner.
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "PATCH",
         "/api/rooms/nope/playlist/items/item-0",
         None,
@@ -171,7 +170,7 @@ async fn signed_in_moderator_participant_allowed_stranger_denied() {
         .participants
         .insert(moderator.clone(), Participant::new(Role::Moderator, 1));
     put_room(&store, &state).await;
-    let build = || app(store.clone(), &sessions, plain_ws(&store));
+    let build = || app(store.clone(), &sessions, plain_hub(&store));
 
     let (status, _) = call(
         build(),

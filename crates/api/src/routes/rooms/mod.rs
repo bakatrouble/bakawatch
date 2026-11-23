@@ -23,9 +23,9 @@ use tower_sessions::Session;
 use crate::routes::http_problem::problem_response;
 use bakawatch_auth::caller;
 use bakawatch_realtime::delete::request::{DeleteAttempt, RequestError, request_delete};
+use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::http::DeleteRequest;
 use bakawatch_store::Store;
-use bakawatch_ws::WsState;
 
 pub mod role;
 pub mod settings;
@@ -40,20 +40,20 @@ pub struct RoomsState {
     /// without WS state: deletion still removes the room but no socket is
     /// notified. Production always sets this, so connected sockets receive
     /// `room:deleted` and close no matter which surface deleted the room.
-    pub ws: Option<WsState>,
+    pub hub: Option<RoomHub>,
 }
 
 impl RoomsState {
     /// Handler state over the connected store.
     #[must_use]
     pub fn new(store: Store) -> Self {
-        Self { store, ws: None }
+        Self { store, hub: None }
     }
 
     /// Attach the live socket handles so deletion notifies member sockets.
     #[must_use]
-    pub fn with_ws(mut self, ws: WsState) -> Self {
-        self.ws = Some(ws);
+    pub fn with_hub(mut self, hub: RoomHub) -> Self {
+        self.hub = Some(hub);
         self
     }
 }
@@ -99,7 +99,7 @@ pub async fn delete_room_handler(
         session_actor,
         anonymous,
     };
-    let hub = state.ws.as_ref().map(WsState::hub);
+    let hub = state.hub.as_ref();
     match request_delete(
         &state.store.live,
         &state.store.rooms,

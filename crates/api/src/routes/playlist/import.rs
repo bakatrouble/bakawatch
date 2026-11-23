@@ -20,7 +20,6 @@ use bakawatch_realtime::playlist_rest::{
 };
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{ImportRequest, ImportResponse};
-use bakawatch_ws::WsState;
 
 /// Import preview entries into the playlist.
 ///
@@ -63,7 +62,7 @@ pub async fn import_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };

@@ -12,12 +12,12 @@ use bakawatch_api::routes::playlist::{PlaylistState, router};
 use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
 use bakawatch_auth::sessions::{login_session, test_session};
 use bakawatch_config::Cli;
+use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::identity::hash_secret;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_store::Store;
 use bakawatch_store::accounts::{RegisterOutcome, register_account};
-use bakawatch_ws::WsState;
 
 pub(crate) fn serve_config() -> bakawatch_config::ServeConfig {
     Cli::try_parse_from(["bakawatch", "--valkey-url", "redis://127.0.0.1:6379"])
@@ -25,7 +25,7 @@ pub(crate) fn serve_config() -> bakawatch_config::ServeConfig {
         .serve
 }
 
-pub(crate) fn app(store: Store, sessions: &MemoryStore, ws: WsState) -> axum::Router {
+pub(crate) fn app(store: Store, sessions: &MemoryStore, hub: RoomHub) -> axum::Router {
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -34,7 +34,7 @@ pub(crate) fn app(store: Store, sessions: &MemoryStore, ws: WsState) -> axum::Ro
     axum::Router::new()
         .nest(
             "/api",
-            router(PlaylistState::new(store, serve_config()).with_ws(ws)),
+            router(PlaylistState::new(store, serve_config()).with_hub(hub)),
         )
         .layer(layer)
 }

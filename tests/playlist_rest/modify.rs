@@ -10,12 +10,11 @@ use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_ws::WsState;
 
 use super::helpers::*;
 
-fn plain_ws(store: &Store) -> WsState {
-    WsState::new(RoomHub::new(store.clone()))
+fn plain_hub(store: &Store) -> RoomHub {
+    RoomHub::new(store.clone())
 }
 
 #[tokio::test]
@@ -33,7 +32,7 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
         ),
     )
     .await;
-    let build = || app(store.clone(), &sessions, plain_ws(&store));
+    let build = || app(store.clone(), &sessions, plain_hub(&store));
 
     // Move item-0 to the end.
     let (status, body) = call(
@@ -138,11 +137,11 @@ async fn import_adds_entries_and_enforces_binding() {
     save_preview(&store.live, &record)
         .await
         .expect("preview saves");
-    let ws = plain_ws(&store);
-    let mut rx = ws.subscribe();
+    let hub = plain_hub(&store);
+    let mut rx = hub.subscribe();
 
     let (status, body) = call(
-        app(store.clone(), &sessions, ws),
+        app(store.clone(), &sessions, hub),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
@@ -165,7 +164,7 @@ async fn import_adds_entries_and_enforces_binding() {
 
     // Unknown preview is 404.
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
@@ -177,7 +176,7 @@ async fn import_adds_entries_and_enforces_binding() {
 
     // Malformed body is 400.
     let (status, _) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
@@ -190,7 +189,7 @@ async fn import_adds_entries_and_enforces_binding() {
     let (other, other_cookie) = register(&sessions, &store, "Other").await;
     let _ = other;
     let (status, body) = call(
-        app(store.clone(), &sessions, plain_ws(&store)),
+        app(store.clone(), &sessions, plain_hub(&store)),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&other_cookie),

@@ -5,7 +5,6 @@
 //! OIDC flows, caller resolution) live in `bakawatch-auth`; this module
 //! holds only the HTTP/session wiring.
 
-pub mod accounts;
 pub mod layer;
 
 #[cfg(test)]

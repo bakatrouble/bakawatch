@@ -7,7 +7,6 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_ws::WsState;
 
 use super::helpers::*;
 
@@ -18,11 +17,11 @@ async fn add_local_returns_created_item_and_fans_out() {
     let (owner, cookie) = register(&sessions, &store, "Owner").await;
 
     put_room(&store, &room_with_items("room-1", &owner, vec![])).await;
-    let ws = WsState::new(RoomHub::new(store.clone()));
-    let mut rx = ws.subscribe();
+    let hub = RoomHub::new(store.clone());
+    let mut rx = hub.subscribe();
 
     let (status, body) = call(
-        app(store.clone(), &sessions, ws),
+        app(store.clone(), &sessions, hub),
         "POST",
         "/api/rooms/room-1/playlist/items/local",
         Some(&cookie),
@@ -48,11 +47,7 @@ async fn add_local_returns_created_item_and_fans_out() {
 
     // A bad uuid is a 400 invalid_payload, like the socket decode was.
     let (status, body) = call(
-        app(
-            store.clone(),
-            &sessions,
-            WsState::new(RoomHub::new(store.clone())),
-        ),
+        app(store.clone(), &sessions, RoomHub::new(store.clone())),
         "POST",
         "/api/rooms/room-1/playlist/items/local",
         Some(&cookie),
@@ -79,13 +74,7 @@ async fn add_url_rejects_ssrf_empty_and_full_playlists() {
         &room_with_items("room-1", &owner, vec![item("item-0", "a")]),
     )
     .await;
-    let build = || {
-        app(
-            store.clone(),
-            &sessions,
-            WsState::new(RoomHub::new(store.clone())),
-        )
-    };
+    let build = || app(store.clone(), &sessions, RoomHub::new(store.clone()));
 
     // Link-local URL: SSRF-gated without touching the network.
     let (status, body) = call(

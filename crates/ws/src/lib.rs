@@ -5,8 +5,8 @@
 //!
 //! * WS rate limiting lives in `bakawatch-ratelimit` (`room` module).
 //! * The per-inbound-message span helper lives in `bakawatch-telemetry`.
-//! * Session to account resolution is injected by the api layer through
-//!   [`AccountResolver`].
+//! * Session to account resolution lives in `bakawatch-auth` (`session_accounts`);
+//!   the binary injects it into [`WsState`].
 
 mod heartbeat;
 mod inbound;
@@ -41,28 +41,10 @@ use transport::ws_handler as upgrade_handler;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use futures_util::future::BoxFuture;
-
+use bakawatch_auth::session_accounts::{AccountResolver, AccountSession};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::shared::FanoutEvent;
-
-/// The account a session resolves to, as a socket uses it.
-#[derive(Clone, Debug)]
-pub struct AccountSession {
-    /// The caller for rights checks.
-    pub caller: bakawatch_schema::room::caller::Caller,
-    /// Presence name: the display name when set, else the username.
-    pub presence_name: String,
-}
-
-/// Resolves a session to its live account. Implemented by the api layer,
-/// which owns sessions and accounts; the socket only asks.
-pub trait AccountResolver: std::fmt::Debug + Send + Sync {
-    /// The account for `session`, or `None` when it is anonymous, unknown,
-    /// or disabled.
-    fn resolve<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Option<AccountSession>>;
-}
 
 /// Shared WebSocket state: the engine hub plus the transport's own config
 /// and drain signal.

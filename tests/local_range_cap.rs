@@ -29,7 +29,6 @@ use bakawatch_store::Store;
 use bakawatch_store::media::model::LocalMediaMeta;
 use bakawatch_store::media::seams::{BlockCache as _, MediaMetaStore as _};
 use bakawatch_store::store::MediaCache;
-use bakawatch_ws::WsState;
 
 const SIZE: usize = 600_000;
 
@@ -63,8 +62,8 @@ async fn ready_state() -> (RangeService<MediaCache>, Store, String, Vec<u8>) {
             .await
             .unwrap();
     }
-    let ws = WsState::new(RoomHub::new(store.clone()));
-    let mut state = local_range::live_range_service(&ws).expect("live range service");
+    let hub = RoomHub::new(store.clone());
+    let mut state = local_range::live_range_service(&hub).expect("live range service");
     state.provider_timeout = Duration::from_secs(5);
     state.providers.mark_ready("room-1", "m1", "owner-1", 7);
     let vt = issue_viewer_capability(&store.media, "room-1", "u1")

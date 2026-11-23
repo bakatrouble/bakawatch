@@ -650,7 +650,6 @@ dependencies = [
  "bakawatch-schema",
  "bakawatch-store",
  "bakawatch-telemetry",
- "bakawatch-ws",
  "clap",
  "futures-util",
  "http",
@@ -680,6 +679,7 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
+ "futures-util",
  "hmac 0.13.0",
  "http",
  "oauth2",
@@ -820,6 +820,7 @@ name = "bakawatch-ws"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bakawatch-auth",
  "bakawatch-ratelimit",
  "bakawatch-realtime",
  "bakawatch-schema",

@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 bakawatch-schema.workspace = true
 bakawatch-realtime.workspace = true
+bakawatch-auth.workspace = true
 bakawatch-telemetry.workspace = true
 bakawatch-ratelimit.workspace = true
 axum.workspace = true

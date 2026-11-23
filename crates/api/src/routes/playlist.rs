@@ -26,11 +26,11 @@ use serde_json::Value;
 
 use crate::routes::http_problem::problem_response;
 use bakawatch_config::ServeConfig;
+use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::playlist_rest::PlaylistRestError;
 use bakawatch_schema::http::PlaylistStateResponse;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_ws::WsState;
 
 /// Handler state: the connected store, the serve config (limits and snapshot
 /// flags), and the live socket handles for fan-out.
@@ -44,7 +44,7 @@ pub struct PlaylistState {
     /// persist but no socket is notified. Production always sets this (see
     /// `main.rs`), so member sockets receive `room:snapshot` no matter which
     /// surface mutated the playlist.
-    pub ws: Option<WsState>,
+    pub hub: Option<RoomHub>,
 }
 
 impl PlaylistState {
@@ -54,14 +54,14 @@ impl PlaylistState {
         Self {
             store,
             serve,
-            ws: None,
+            hub: None,
         }
     }
 
     /// Attach the live socket handles so mutations notify member sockets.
     #[must_use]
-    pub fn with_ws(mut self, ws: WsState) -> Self {
-        self.ws = Some(ws);
+    pub fn with_hub(mut self, hub: RoomHub) -> Self {
+        self.hub = Some(hub);
         self
     }
 }

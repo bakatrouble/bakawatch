@@ -28,7 +28,6 @@ use bakawatch_store::Store;
 use bakawatch_store::accounts::{RegisterOutcome, register_account};
 use bakawatch_store::admin::AdminBackend;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_ws::WsState;
 
 /// Seed one room like the admission path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
@@ -263,15 +262,15 @@ async fn success_fans_out_snapshot_and_admission() {
     let (cookie, uid) = register(&sessions, &store, "Owner").await;
 
     put_room(&store, &owner_room(&uid)).await;
-    let ws = WsState::new(RoomHub::new(store.clone()));
-    let mut rx = ws.subscribe();
+    let hub = RoomHub::new(store.clone());
+    let mut rx = hub.subscribe();
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_secure(false);
     let app = axum::Router::new()
-        .nest("/api", router(RoomsState::new(store.clone()).with_ws(ws)))
+        .nest("/api", router(RoomsState::new(store.clone()).with_hub(hub)))
         .layer(layer);
 
     let (status, _) = patch(

@@ -19,7 +19,6 @@ use bakawatch_realtime::playlist_cmd::{PlaylistCmdError, remove, rename, reorder
 use bakawatch_realtime::playlist_rest::{FollowUp, RestIdentity, RestMutation, mutate};
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest};
-use bakawatch_ws::WsState;
 
 /// Rename a playlist item by id (blank names rejected).
 /// @route PATCH /api/rooms/{id}/playlist/items/{itemId}
@@ -46,7 +45,7 @@ pub async fn rename_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };
@@ -95,7 +94,7 @@ pub async fn remove_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };
@@ -143,7 +142,7 @@ pub async fn retry_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };
@@ -205,7 +204,7 @@ pub async fn move_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };

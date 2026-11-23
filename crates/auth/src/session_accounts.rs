@@ -1,13 +1,30 @@
 //! Session-to-account resolution for the WebSocket join path. The socket asks
-//! through [`bakawatch_ws::AccountResolver`] on every `room:join`; this is the
-//! api-side answer, backed by the session and the SQL account rows.
+//! through [`AccountResolver`] on every `room:join`; [`SessionAccounts`] is the
+//! answer, backed by the session and the SQL account rows.
 
-use bakawatch_auth::accounts::presence_name;
-use bakawatch_auth::caller::{account_caller, session_account};
 use bakawatch_store::Store;
-use bakawatch_ws::{AccountResolver, AccountSession};
 use futures_util::future::BoxFuture;
 use tower_sessions::Session;
+
+use crate::accounts::presence_name;
+use crate::caller::{account_caller, session_account};
+
+/// The account a session resolves to, as a socket uses it.
+#[derive(Clone, Debug)]
+pub struct AccountSession {
+    /// The caller for rights checks.
+    pub caller: bakawatch_schema::room::caller::Caller,
+    /// Presence name: the display name when set, else the username.
+    pub presence_name: String,
+}
+
+/// Resolves a session to its live account. The socket only asks; the
+/// implementation is [`SessionAccounts`].
+pub trait AccountResolver: std::fmt::Debug + Send + Sync {
+    /// The account for `session`, or `None` when it is anonymous, unknown,
+    /// or disabled.
+    fn resolve<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Option<AccountSession>>;
+}
 
 /// Resolves sessions against the SQL account rows.
 #[derive(Clone, Debug)]

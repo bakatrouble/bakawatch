@@ -25,7 +25,6 @@ use bakawatch_realtime::playlist_rest::{
 };
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{AddLocalRequest, AddUrlRequest};
-use bakawatch_ws::WsState;
 
 /// Queue a remote URL.
 ///
@@ -56,7 +55,7 @@ pub async fn add_url_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };
@@ -137,7 +136,7 @@ pub async fn add_local_handler(
     };
     let engine = crate::ws_config::ws_config_from_serve(&state.serve);
     let mutation = RestMutation {
-        hub: state.ws.as_ref().map(WsState::hub),
+        hub: state.hub.as_ref(),
         serve: &engine,
         session_actor: session_actor(&state.store.accounts, &session),
     };

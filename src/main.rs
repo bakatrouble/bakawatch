@@ -3,7 +3,9 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use bakawatch_api::app::build_api_router;
+use bakawatch_api::app::{build_api_router, surface};
+use bakawatch_api::session::layer::session_layer;
+use bakawatch_auth::session_accounts::SessionAccounts;
 use bakawatch_config::{AdminCommand, Cli, Commands, ServeConfig};
 
 mod admin_create;
@@ -83,8 +85,11 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
             None
         }
     };
-    let hub = bakawatch_realtime::hub::RoomHub::new(store.clone());
-    let ws_state = bakawatch_ws::WsState::new(hub).with_serve_config(ws_config.clone());
+    let hub =
+        bakawatch_realtime::hub::RoomHub::new(store.clone()).with_serve_config(ws_config.clone());
+    // The socket resolves each `room:join` against the SQL account rows.
+    let ws_state = bakawatch_ws::WsState::new(hub.clone())
+        .with_account_resolver(std::sync::Arc::new(SessionAccounts::new(store.clone())));
     // Rate-limit rejection counters (N04): shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).
     let rate_metrics = bakawatch_ratelimit::metrics::RateLimitMetrics::new();
@@ -97,7 +102,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown(
             store.leases.clone(),
             interval,
-            ws_state.shutdown_watcher(),
+            hub.shutdown_watcher(),
             move |room_id: String, item_id: String| {
                 let store = reclaim_store.clone();
                 let serve = serve_cfg.clone();
@@ -115,32 +120,39 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     {
         // Sweep: candidates from the SQL registry, live Valkey recheck per
         // room, and the socket registry for rooms that still have members.
-        let live_registry = ws_state.registry().clone();
+        let live_registry = hub.registry().clone();
         bakawatch_realtime::sweep::spawn_sweep_task_with_shutdown(
             store.rooms.clone(),
             store.live.clone(),
             std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
-            ws_state.shutdown_watcher(),
+            hub.shutdown_watcher(),
             move || {
                 let registry = live_registry.clone();
                 async move { registry.live_rooms().await }
             },
         );
     }
-    let mut app = match build_api_router(
+    let api = match build_api_router(
         &config,
         &store,
         ytdlp,
-        ws_state.clone(),
+        &hub,
         &rate_metrics,
         bakawatch::openapi::router(),
     ) {
-        Ok(app) => app,
+        Ok(api) => api,
         Err(err) => {
             tracing::error!("{err}");
             return ExitCode::FAILURE;
         }
     };
+    // The WS route: the session cookie lets a logged-in socket join as its
+    // account. It shares the API's origin guard and problem normalizer.
+    let ws = bakawatch_ws::router(ws_state).layer(session_layer(
+        &store.sessions,
+        config.public_domain.as_deref(),
+    ));
+    let mut app = surface(&config, api.merge(ws));
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.
@@ -177,7 +189,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         .with_graceful_shutdown(async move {
             wait_for_shutdown_signal().await;
             // Drain-aware: every socket closes with a close frame.
-            ws_state.drain();
+            hub.drain();
         })
         .await
     {

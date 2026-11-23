@@ -132,8 +132,8 @@ async fn live_ytdlp_handle_reports_non_null_statistics() {
         }
     };
     let store = bakawatch_store::test_helpers::live_store().await;
-    let ws = bakawatch_ws::WsState::new(bakawatch_realtime::hub::RoomHub::new(store.clone()));
-    let state = HealthState::live(&store, &ws, Some(&ytdlp));
+    let hub = bakawatch_realtime::hub::RoomHub::new(store.clone());
+    let state = HealthState::live(&store, &hub, Some(&ytdlp));
     let (_, value) = get(
         axum::Router::new().nest("/api", router(state)),
         "/api/health",
@@ -214,8 +214,8 @@ async fn ready_reports_200_when_all_good() {
 #[tokio::test]
 async fn live_valkey_probes_are_200() {
     let store = bakawatch_store::test_helpers::live_store().await;
-    let ws = bakawatch_ws::WsState::new(bakawatch_realtime::hub::RoomHub::new(store.clone()));
-    let state = HealthState::live(&store, &ws, None);
+    let hub = bakawatch_realtime::hub::RoomHub::new(store.clone());
+    let state = HealthState::live(&store, &hub, None);
     let (health_status, health) = get(
         axum::Router::new().nest("/api", router(state.clone())),
         "/api/health",

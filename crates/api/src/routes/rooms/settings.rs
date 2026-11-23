@@ -45,7 +45,6 @@ use bakawatch_auth::caller;
 use bakawatch_realtime::room_settings::{SettingsAttempt, SettingsRefusal, patch_settings};
 use bakawatch_schema::http::RoomSettingsPatch;
 use bakawatch_schema::shared::room::snapshot::snapshot_payload;
-use bakawatch_ws::WsState;
 
 fn err(status: StatusCode, code: &str) -> Response {
     problem_response(status, code, None)
@@ -115,13 +114,13 @@ pub async fn patch_room_settings(
         session_actor,
         anonymous,
     };
-    let hub = state.ws.as_ref().map(WsState::hub);
+    let hub = state.hub.as_ref();
     match patch_settings(&state.store.live, &state.store.rooms, hub, attempt).await {
         Ok(next) => {
             let youtube_default = state
-                .ws
+                .hub
                 .as_ref()
-                .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
+                .is_some_and(|hub| hub.serve_config().youtube_iframe_default);
             (
                 StatusCode::OK,
                 Json(snapshot_payload(

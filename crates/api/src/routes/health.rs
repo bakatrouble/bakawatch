@@ -19,7 +19,7 @@
 //!
 //! [`HealthState`] is built from closures so tests can inject a fake Valkey
 //! ping, fake yt-dlp metrics, and a canned rate-limit snapshot; production
-//! uses [`HealthState::live`] with the real [`Store`], [`WsState`], the
+//! uses [`HealthState::live`] with the real [`Store`], [`RoomHub`], the
 //! shared [`YtDlp`] handle, and the shared
 //! [`RateLimitMetrics`](bakawatch_ratelimit::metrics::RateLimitMetrics)
 //! (attached via [`HealthState::with_rate_metrics`]).
@@ -38,8 +38,8 @@ use serde_json::Value;
 
 use bakawatch_media::ytdlp::{YtDlp, YtDlpMetrics};
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
-use bakawatch_ws::WsState;
 
 /// Boxed Valkey ping future (owned data only, so handlers stay `'static`).
 type PingFuture = Pin<Box<dyn Future<Output = bool> + Send + 'static>>;
@@ -60,20 +60,20 @@ pub struct HealthState {
 
 impl HealthState {
     /// Production state: pings the real [`Store`] via [`Store::is_healthy`],
-    /// reads the drain flag from [`WsState::is_draining`], and reports the
+    /// reads the drain flag from [`RoomHub::is_draining`], and reports the
     /// [`YtDlp`] hook counters plus crate statistics snapshot. Either or both
     /// of `store` and `ytdlp` may be `None` while later tickets wire them in:
     /// a missing store reads as Valkey down, a missing handle as zeroed
     /// metrics and a `null` statistics snapshot.
     #[must_use]
-    pub fn live(store: &Store, ws: &WsState, ytdlp: Option<&YtDlp>) -> Self {
+    pub fn live(store: &Store, hub: &RoomHub, ytdlp: Option<&YtDlp>) -> Self {
         let ping_store = store.clone();
         let ping_valkey = Arc::new(move || {
             let store = ping_store.clone();
             Box::pin(async move { store.is_healthy().await }) as PingFuture
         });
-        let drain_ws = WsState::clone(ws);
-        let is_draining = Arc::new(move || drain_ws.is_draining());
+        let drain_hub = hub.clone();
+        let is_draining = Arc::new(move || drain_hub.is_draining());
         let metrics_ytdlp = ytdlp.cloned();
         let ytdlp_metrics = Arc::new(move || {
             metrics_ytdlp

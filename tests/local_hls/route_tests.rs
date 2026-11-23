@@ -144,12 +144,12 @@ async fn recv_text(rx: &mut tokio::sync::mpsc::Receiver<axum::extract::ws::Messa
     }
 }
 
-async fn live_ws(room: Option<RoomState>) -> WsState {
+async fn live_ws(room: Option<RoomState>) -> bakawatch_ws::WsState {
     let store = bakawatch_store::test_helpers::live_store().await;
     if let Some(state) = room {
         store.live.put_state(&state).await.unwrap();
     }
-    WsState::new(RoomHub::new(store))
+    bakawatch_ws::WsState::new(RoomHub::new(store))
 }
 
 #[tokio::test]

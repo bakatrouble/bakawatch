@@ -15,9 +15,9 @@ use crate::routes::http_problem::problem_response;
 use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
 use bakawatch_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
 use bakawatch_media::local::{MAX_AGE_SECS, content_range_value};
+use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::http::LocalQuery;
 use bakawatch_store::media::seams::LocalStore;
-use bakawatch_ws::WsState;
 
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -38,13 +38,13 @@ pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
 /// Production range state from shared WS state. `None` without a store.
 #[must_use]
 pub fn live_range_service(
-    ws: &WsState,
+    hub: &RoomHub,
 ) -> Option<RangeService<bakawatch_store::store::MediaCache>> {
     Some(RangeService {
-        store: ws.hub().store().media.clone(),
-        fanout: ws.fanout().clone(),
-        pending: ws.pending_chunks().clone(),
-        providers: ws.providers().clone(),
+        store: hub.store().media.clone(),
+        fanout: hub.fanout().clone(),
+        pending: hub.pending_chunks().clone(),
+        providers: hub.providers().clone(),
         provider_timeout: PROVIDER_TIMEOUT,
     })
 }
