@@ -44,7 +44,7 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::room_settings::RoomSettingsPatch;
 use bakasync_auth::caller;
 use bakasync_realtime::room_settings::{SettingsAttempt, SettingsRefusal, patch_settings};
-use bakasync_wire::snapshot::snapshot_payload;
+use bakasync_schema::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 
 fn err(status: StatusCode, code: &str) -> Response {

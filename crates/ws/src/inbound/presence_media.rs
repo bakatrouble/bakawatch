@@ -11,7 +11,7 @@
 
 use tokio::sync::mpsc;
 
-use bakasync_wire::fanout::FanoutEvent;
+use bakasync_schema::fanout::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;

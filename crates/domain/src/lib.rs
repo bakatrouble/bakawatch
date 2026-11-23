@@ -1,7 +1,7 @@
 //! bakasync domain layer: room and playback vocabulary with its pure rules.
 //! No I/O.
 //!
-//! Sits below `bakasync-store` and `bakasync-wire`, which is why it cannot
+//! Sits below `bakasync-store` and `bakasync-schema`, which is why it cannot
 //! move into `bakasync-realtime`. The SSRF guard lives in `bakasync-media`,
 //! the proxy tokens in `bakasync-store`.
 //!

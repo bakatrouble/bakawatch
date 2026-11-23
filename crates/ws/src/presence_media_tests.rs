@@ -12,7 +12,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::ClientMessage;
 use super::inbound::SocketState;
-use bakasync_wire::fanout::FanoutEvent;
+use bakasync_schema::fanout::FanoutEvent;
 
 use super::{WsState, dispatch_inbound_envelope};
 use bakasync_domain::state::{

@@ -1,10 +1,10 @@
 //! Flat C2S playlist queue and write-back commands (T12).
 //!
-//! Thin re-export of [`bakasync_wire::playlist_msg`].
+//! Thin re-export of [`bakasync_schema::playlist_msg`].
 //! Owner or moderator only. Queue ops fan out `room:snapshot`;
 //! player write-backs stamp item state.
 
-pub use bakasync_wire::playlist_msg::{
+pub use bakasync_schema::playlist_msg::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
     PlaylistItemTitleMessage, PlaylistSelectMessage,
 };

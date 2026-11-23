@@ -32,7 +32,7 @@ use bakasync_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
-use bakasync_wire::playlist_msg::AdvanceReason;
+use bakasync_schema::playlist_msg::AdvanceReason;
 
 struct FakeDns;
 

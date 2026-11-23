@@ -28,11 +28,11 @@ use bakasync_media::local::{
     apply_abr_to_meta, parse_abr_publish, viewer::issue_viewer_capability,
 };
 use bakasync_realtime::hub::RoomHub;
+use bakasync_schema::abr::AbrVariant;
 use bakasync_store::Store;
 use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};
 use bakasync_store::media::seams::MediaMetaStore as _;
 use bakasync_store::store::MediaCache;
-use bakasync_wire::abr::AbrVariant;
 use bakasync_ws::{ClientMessage, SocketState, WsState};
 
 const ROOM: &str = "room-1";

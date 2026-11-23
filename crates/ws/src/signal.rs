@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use bakasync_wire::fanout::FanoutEvent;
+use bakasync_schema::fanout::FanoutEvent;
 
 use super::{WsState, inbound::SocketState};
 use crate::schema::ServerMessage;

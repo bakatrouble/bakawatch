@@ -31,8 +31,8 @@ use bakasync_media::url_safety::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 use bakasync_media::ytdlp::{YtDlp, YtDlpError};
+use bakasync_schema::import_views::{PreviewEntryView, PreviewResultMessage};
 use bakasync_store::valkey::keys;
-use bakasync_wire::import_views::{PreviewEntryView, PreviewResultMessage};
 
 /// C2S message type handled here.
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";

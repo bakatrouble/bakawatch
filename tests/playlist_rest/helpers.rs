@@ -129,7 +129,7 @@ pub(crate) async fn call(
 }
 
 pub(crate) fn snapshot_of(
-    rx: &mut tokio::sync::broadcast::Receiver<bakasync_wire::fanout::FanoutEvent>,
+    rx: &mut tokio::sync::broadcast::Receiver<bakasync_schema::fanout::FanoutEvent>,
 ) -> Value {
     let event = rx.try_recv().expect("snapshot fanned out");
     assert_eq!(event.room_id.as_deref(), Some("room-1"));

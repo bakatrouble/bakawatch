@@ -19,8 +19,8 @@ use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
 use bakasync_realtime::hub::RoomHub;
+use bakasync_schema::fanout::FanoutEvent;
 use bakasync_store::test_helpers::live_store;
-use bakasync_wire::fanout::FanoutEvent;
 use bakasync_ws::WsState;
 
 /// Ws state over a fresh live store (its own Valkey keyspace and SQL db).

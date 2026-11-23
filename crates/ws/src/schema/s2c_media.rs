@@ -1,14 +1,14 @@
 //! Flat S2C media events: preview/import results, relay reads, ABR replies,
 //! and the forwarded P2P signal.
 //!
-//! Preview/import views live in [`bakasync_wire::import_views`] and are re-exported here. The local-media relay reads, ABR
+//! Preview/import views live in [`bakasync_schema::import_views`] and are re-exported here. The local-media relay reads, ABR
 //! replies, and P2P signal echoes stay here — realtime never builds them.
 
 use serde::{Deserialize, Serialize};
 
 use super::c2s_signal::SignalBody;
 
-pub use bakasync_wire::import_views::{
+pub use bakasync_schema::import_views::{
     AddedItemView, EntryIssueView, ImportOutcome, ImportResultMessage, PreviewEntryView,
     PreviewResultMessage,
 };

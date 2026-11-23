@@ -22,9 +22,9 @@ use bakasync_realtime::config::WsConfig;
 use bakasync_realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakasync_realtime::playlist_live::{SyncOutcome, apply_sync_op};
+use bakasync_schema::playlist_msg::decode_playlist_command;
 use bakasync_store::Store;
 use bakasync_store::test_helpers::live_store;
-use bakasync_wire::playlist_msg::decode_playlist_command;
 use std::collections::HashMap;
 
 /// Decode the flat advance envelope through the `ws::schema` struct, then run

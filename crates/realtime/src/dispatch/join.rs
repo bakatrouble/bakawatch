@@ -15,10 +15,10 @@ use serde_json::Value;
 use super::super::admission::RejectReason;
 use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Role, RoomState};
-use bakasync_wire::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
-use bakasync_wire::snapshot::RoomControlMessage;
+use bakasync_schema::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakasync_schema::snapshot::RoomControlMessage;
 
-pub use bakasync_wire::join_msg::SessionKind;
+pub use bakasync_schema::join_msg::SessionKind;
 
 /// Validated `room:join` payload. All wire names are camelCase.
 /// Unknown fields (including the dropped `controlToken`) are ignored.
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn typed_join_decoding_rejects_bad_envelopes() {
-        use bakasync_wire::join_msg::RoomJoinMessage;
+        use bakasync_schema::join_msg::RoomJoinMessage;
         // A full valid envelope decodes through the struct.
         let valid: RoomJoinMessage = serde_json::from_value(json!({
             "type": "room:join",

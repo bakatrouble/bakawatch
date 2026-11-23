@@ -18,8 +18,8 @@ use bakasync_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, S
 use bakasync_media::url_safety::guard::AllowList;
 use bakasync_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use bakasync_realtime::playlist_stale_refresh::StaleRefresh;
+use bakasync_schema::fanout::Fanout;
 use bakasync_store::Store;
-use bakasync_wire::fanout::Fanout;
 
 /// Map a media proxy failure to its HTTP error: bare status for `HEAD`,
 /// RFC 9457 problem response for `GET`. This is the media crate's error

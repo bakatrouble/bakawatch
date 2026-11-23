@@ -8,7 +8,7 @@ use std::future::Future;
 use bakasync_domain::caller::Caller;
 use bakasync_domain::state::{Role, RoomState, now_ms};
 use bakasync_media::resolve::ResolvedMedia;
-use bakasync_wire::fanout::FanoutEvent;
+use bakasync_schema::fanout::FanoutEvent;
 
 use crate::config::WsConfig;
 use crate::dispatch::join::SessionKind;

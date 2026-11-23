@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use bakasync_wire::notices::RoomErrorMessage;
+use bakasync_schema::notices::RoomErrorMessage;
 
 /// `room:error` code for messages with no handler (or a bad envelope).
 pub const INVALID_PAYLOAD_CODE: &str = "invalid_payload";

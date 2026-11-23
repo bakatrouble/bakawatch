@@ -1,5 +1,6 @@
-//! Wire messages: client envelopes and commands, server snapshots and
-//! notices, and the in-process fan-out.
+//! Shared schema: the WebSocket message shapes (client envelopes and
+//! commands, server snapshots and notices) and the in-process fan-out. Pure
+//! serde types with no transport.
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
 // while production builds warn on panicking helpers.

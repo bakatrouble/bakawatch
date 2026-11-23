@@ -106,7 +106,7 @@ pub(crate) fn generated() -> serde_json::Value {
         root.join("crates/ws/src"),
         root.join("crates/store/src"),
         root.join("crates/domain/src"),
-        root.join("crates/wire/src"),
+        root.join("crates/schema/src"),
     ] {
         if extra.is_dir() {
             generator = generator.input(extra);

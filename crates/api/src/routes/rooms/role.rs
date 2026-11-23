@@ -33,7 +33,7 @@ use crate::routes::http_problem::problem_response;
 use crate::schema::rooms::ParticipantRoleRequest;
 use bakasync_auth::caller;
 use bakasync_realtime::participant_role::{RoleAttempt, RoleRefusal, set_role};
-use bakasync_wire::snapshot::snapshot_payload;
+use bakasync_schema::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 
 fn err(status: StatusCode, code: &str) -> Response {

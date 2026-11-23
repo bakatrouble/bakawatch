@@ -12,10 +12,10 @@
 use serde_json::Value;
 
 use bakasync_domain::state::{Role, RoomState};
-use bakasync_wire::notices::{
+use bakasync_schema::notices::{
     AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
 };
-use bakasync_wire::snapshot::PresenceEntry;
+use bakasync_schema::snapshot::PresenceEntry;
 
 /// `room:admission:changed`: emitted when the join password or the default
 /// role changes. Carries the public admission view only — never the

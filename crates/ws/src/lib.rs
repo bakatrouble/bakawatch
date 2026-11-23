@@ -60,7 +60,7 @@ use futures_util::future::BoxFuture;
 
 use bakasync_realtime::config::WsConfig;
 use bakasync_realtime::hub::RoomHub;
-use bakasync_wire::fanout::FanoutEvent;
+use bakasync_schema::fanout::FanoutEvent;
 
 /// The account a session resolves to, as a socket uses it.
 #[derive(Clone, Debug)]

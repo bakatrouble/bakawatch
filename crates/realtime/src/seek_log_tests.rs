@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use super::playback::apply_command;
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
-use bakasync_wire::playback_msg::PlaybackError;
-use bakasync_wire::playback_msg::decode_command;
+use bakasync_schema::playback_msg::PlaybackError;
+use bakasync_schema::playback_msg::decode_command;
 
 fn seek_entries(state: &RoomState) -> usize {
     state

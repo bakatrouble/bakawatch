@@ -35,10 +35,10 @@ use crate::config::WsConfig;
 use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::model::{ResolveFailure, ResolvedMedia};
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
+use bakasync_schema::fanout::{Fanout, FanoutEvent};
 use bakasync_store::Store;
 use bakasync_store::seams::ReclaimRoomStore;
 use bakasync_store::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
-use bakasync_wire::fanout::{Fanout, FanoutEvent};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
 /// response inside this window starts no new refresh.

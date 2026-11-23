@@ -606,9 +606,9 @@ dependencies = [
  "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-realtime",
+ "bakasync-schema",
  "bakasync-store",
  "bakasync-telemetry",
- "bakasync-wire",
  "bakasync-ws",
  "base64 0.23.1",
  "clap",
@@ -649,9 +649,9 @@ dependencies = [
  "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-realtime",
+ "bakasync-schema",
  "bakasync-store",
  "bakasync-telemetry",
- "bakasync-wire",
  "bakasync-ws",
  "clap",
  "futures-util",
@@ -723,9 +723,9 @@ name = "bakasync-media"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bakasync-schema",
  "bakasync-store",
  "bakasync-telemetry",
- "bakasync-wire",
  "base64 0.23.1",
  "ipnet",
  "m3u8-rs",
@@ -767,9 +767,9 @@ dependencies = [
  "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
+ "bakasync-schema",
  "bakasync-store",
  "bakasync-telemetry",
- "bakasync-wire",
  "base64 0.23.1",
  "futures-util",
  "rand 0.10.4",
@@ -783,13 +783,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "bakasync-schema"
+version = "0.1.0"
+dependencies = [
+ "bakasync-domain",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "bakasync-store"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "bakasync-domain",
+ "bakasync-schema",
  "bakasync-telemetry",
- "bakasync-wire",
  "base64 0.23.1",
  "rand 0.10.4",
  "redis",
@@ -821,16 +831,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-wire"
-version = "0.1.0"
-dependencies = [
- "bakasync-domain",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "bakasync-ws"
 version = "0.1.0"
 dependencies = [
@@ -838,9 +838,9 @@ dependencies = [
  "bakasync-domain",
  "bakasync-ratelimit",
  "bakasync-realtime",
+ "bakasync-schema",
  "bakasync-store",
  "bakasync-telemetry",
- "bakasync-wire",
  "base64 0.23.1",
  "futures-util",
  "serde",

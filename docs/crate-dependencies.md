@@ -16,7 +16,7 @@ flowchart TD
     realtime["bakasync-realtime"]
     store["bakasync-store"]
     telemetry["bakasync-telemetry"]
-    wire["bakasync-wire"]
+    schema["bakasync-schema"]
     ws["bakasync-ws"]
     root --> api
     root --> auth
@@ -36,36 +36,36 @@ flowchart TD
     api --> realtime
     api --> store
     api --> telemetry
-    api --> wire
+    api --> schema
     api --> ws
     auth --> domain
     auth --> store
     auth --> telemetry
     media --> store
     media --> telemetry
-    media --> wire
+    media --> schema
     realtime --> domain
     realtime --> media
     realtime --> ratelimit
     realtime --> store
     realtime --> telemetry
-    realtime --> wire
+    realtime --> schema
     store --> domain
     store --> telemetry
-    store --> wire
-    wire --> domain
+    store --> schema
+    schema --> domain
     ws --> domain
     ws --> ratelimit
     ws --> realtime
     ws --> telemetry
-    ws --> wire
+    ws --> schema
     root -. dev .-> api
     root -. dev .-> auth
     root -. dev .-> domain
     root -. dev .-> media
     root -. dev .-> realtime
     root -. dev .-> store
-    root -. dev .-> wire
+    root -. dev .-> schema
     root -. dev .-> ws
     api -. dev .-> auth
     api -. dev .-> store
@@ -79,28 +79,28 @@ flowchart TD
 
 - **Leaf:** `bakasync-config`, `bakasync-domain`, `bakasync-ratelimit`,
   `bakasync-telemetry` (no bakasync dependencies).
-- **Vocabulary:** `bakasync-wire` (on domain). `bakasync-telemetry` is the
+- **Vocabulary:** `bakasync-schema` (on domain). `bakasync-telemetry` is the
   alert/log vocabulary and stays a leaf so every crate can redact without
   pulling the domain in.
 - **Domain:** `bakasync-domain` is the room and playback vocabulary with
   its pure rules (`state`, `state_split`, `presence`, `actionlog`,
   `ownership`, `room_security`, `room_display_name`, `caller`, `slugs`). It
-  sits below store and wire. The SSRF guard and thumbnail keys live in
+  sits below store and schema. The SSRF guard and thumbnail keys live in
   `bakasync-media`; the proxy token types and store live in
   `bakasync-store`.
-- **Storage:** `bakasync-store` (on domain, telemetry, wire). It owns every
+- **Storage:** `bakasync-store` (on domain, telemetry, schema). It owns every
   Valkey and SQL operation: the outer `Store` holds one repo struct per
   repository (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`,
   `leases`, `throttles`, `audit`, `admin`, `sessions`), the repo traits and
   row types live next to their impls, and they are implemented on those
   structs, never on the inner handles.
-- **Services:** `bakasync-media` (on store, telemetry, wire) and
+- **Services:** `bakasync-media` (on store, telemetry, schema) and
   `bakasync-auth` (on domain, store, telemetry) keep their policy and
   program against the store seams.
 - **Engine:** `bakasync-realtime` (on domain, media, ratelimit, store,
-  telemetry, wire). It owns rooms, playlists, deletion, settings, roles, and
+  telemetry, schema). It owns rooms, playlists, deletion, settings, roles, and
   the socket hub.
-- **Transport:** `bakasync-ws` (on realtime, wire, domain, ratelimit,
+- **Transport:** `bakasync-ws` (on realtime, schema, domain, ratelimit,
   telemetry). The WebSocket upgrade, the socket loop, and the message schema.
 - **HTTP:** `bakasync-api` (on everything above). Route handlers decode the
   request, call the owning crate, and map the result to a response.
@@ -113,8 +113,8 @@ flowchart TD
 - `bakasync-store` is the only crate that talks to Valkey or SQL. Its repos
   take the inner handles at construction, so both backends are required and a
   missing one fails startup.
-- The store depends on `bakasync-wire` for the media record types
-  (`LocalMediaMeta`, `AbrInfo`); `wire` depends only on `domain`, so this adds
+- The store depends on `bakasync-schema` for the media record types
+  (`LocalMediaMeta`, `AbrInfo`); `schema` depends only on `domain`, so this adds
   no cycle.
 - Account rows, OIDC seams, the extract-lock/resolve-lease seams, and the
   session-index TTL live in `bakasync-store`; the OIDC find-or-create flow

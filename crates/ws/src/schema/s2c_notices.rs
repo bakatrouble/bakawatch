@@ -1,9 +1,9 @@
 //! S2C notices: deletion, rejection, admission, capabilities, clock, errors.
 //!
-//! Thin re-export of [`bakasync_wire::notices`]. Small
+//! Thin re-export of [`bakasync_schema::notices`]. Small
 //! notices that answer one socket (or fan out without a projection).
 
-pub use bakasync_wire::notices::{
+pub use bakasync_schema::notices::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
     RoomErrorMessage, RoomErrorPayload, RoomJoinRejectedMessage, RoomJoinRejectedPayload,
     SessionCapabilitiesMessage, SessionCapabilitiesPayload, SessionClockMessage,

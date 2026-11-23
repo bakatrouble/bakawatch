@@ -5,8 +5,8 @@
 use std::future::Future;
 
 use bakasync_domain::caller::Caller;
+use bakasync_schema::fanout::FanoutEvent;
 use bakasync_store::{AuditLog, RoomRegistry};
-use bakasync_wire::fanout::FanoutEvent;
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
 use crate::dispatch::s2c::room_deleted_event;

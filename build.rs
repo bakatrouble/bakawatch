@@ -110,7 +110,7 @@ fn main() {
     let ws_src = root.join("crates/ws/src");
     let store_src = root.join("crates/store/src");
     let domain_src = root.join("crates/domain/src");
-    let wire_src = root.join("crates/wire/src");
+    let schema_src = root.join("crates/schema/src");
     let ratelimit_src = root.join("crates/ratelimit/src");
     generate(
         &root,
@@ -119,7 +119,7 @@ fn main() {
             &ws_src,
             &store_src,
             &domain_src,
-            &wire_src,
+            &schema_src,
             &ratelimit_src,
         ],
     );

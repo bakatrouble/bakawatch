@@ -29,9 +29,9 @@ use bakasync_realtime::playlist_cmd::PlaylistCtx;
 use bakasync_realtime::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
+use bakasync_schema::playback_msg::PlaybackError;
 use bakasync_store::room_state::CasOutcome;
 use bakasync_store::room_state::RoomStoreError;
-use bakasync_wire::playback_msg::PlaybackError;
 
 /// In-memory room map with [`cas`](Fake::cas) semantics: store only on a
 /// revision match. `inject` holds external writes that run inside the next

@@ -13,8 +13,8 @@
 //! `RESOLUTION` width is a 16:9 estimate from height; `CODECS` only when
 //! `mimeType` carries `codecs="..."` (RFC 6381).
 
+use bakasync_schema::abr::{AbrVariant, MAX_BANDWIDTH_BPS, MAX_VARIANT_BYTES};
 use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};
-use bakasync_wire::abr::{AbrVariant, MAX_BANDWIDTH_BPS, MAX_VARIANT_BYTES};
 use m3u8_rs::{ByteRange, MasterPlaylist, MediaPlaylist, MediaPlaylistType, VariantStream};
 use serde_json::Value;
 

@@ -27,8 +27,8 @@ use bakasync_media::resolve::{ResolveInput, resolve_media_source};
 use bakasync_media::url_safety::dns::SystemDns;
 use bakasync_media::url_safety::guard::AllowList;
 use bakasync_media::ytdlp::YtDlp;
+use bakasync_schema::playlist_msg::PlaylistCommand;
 use bakasync_store::Store;
-use bakasync_wire::playlist_msg::PlaylistCommand;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
 #[derive(Debug)]

@@ -6,11 +6,11 @@
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
 use bakasync_domain::state::RoomState;
-use bakasync_wire::playback_msg::MAX_POSITION_MS;
-use bakasync_wire::presence_msg::{
+use bakasync_schema::playback_msg::MAX_POSITION_MS;
+use bakasync_schema::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
-use bakasync_wire::snapshot::PresenceEntry;
+use bakasync_schema::snapshot::PresenceEntry;
 
 use bakasync_domain::presence::SeekPreview;
 

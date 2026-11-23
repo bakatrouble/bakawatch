@@ -20,8 +20,8 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, watch};
 
 use bakasync_media::local::relay::{PendingChunks, ProviderTable};
+use bakasync_schema::fanout::{FANOUT_CAPACITY, Fanout, FanoutEvent};
 use bakasync_store::Store;
-use bakasync_wire::fanout::{FANOUT_CAPACITY, Fanout, FanoutEvent};
 
 use crate::config::WsConfig;
 use crate::dispatch::router::Router as DispatchRouter;

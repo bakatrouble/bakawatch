@@ -1,6 +1,6 @@
 use tokio::sync::mpsc;
 
-use bakasync_wire::fanout::FanoutEvent;
+use bakasync_schema::fanout::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
@@ -11,7 +11,7 @@ use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::playback;
 use bakasync_realtime::store::RoomStateUpdateError;
-use bakasync_wire::playback_msg::PlaybackOp;
+use bakasync_schema::playback_msg::PlaybackOp;
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room

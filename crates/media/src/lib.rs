@@ -3,7 +3,7 @@
 //!
 //! Split out of the single-crate layout: everything here
 //! depends on [`bakasync_store`], [`bakasync_telemetry`], and
-//! [`bakasync_wire`] only, never on the API, WS, or binary crates.
+//! [`bakasync_schema`] only, never on the API, WS, or binary crates.
 //!
 //! Seams where the media pipeline touches API/WS/binary-owned layers (the crate
 //! must not depend on the API, config/CLI, rate-limit, or telemetry layers):

@@ -5,7 +5,7 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
-use bakasync_wire::fanout::{Fanout, FanoutEvent};
+use bakasync_schema::fanout::{Fanout, FanoutEvent};
 
 use super::hls::{master_playlist_text, variant_playlist_text};
 use super::range::{ParsedRange, RangeError, parse_range_header};
