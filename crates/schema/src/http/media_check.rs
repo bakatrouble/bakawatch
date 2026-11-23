@@ -35,3 +35,8 @@ pub struct CheckFailure {
     pub failure_reason: &'static str,
     pub message: String,
 }
+
+#[derive(serde::Deserialize)]
+pub struct MediaCheckBody {
+    pub url: Option<String>,
+}

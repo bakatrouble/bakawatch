@@ -8,7 +8,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde::Serialize;
+use bakasync_schema::http::oidc_link::UnlinkResponse;
 use tower_sessions::Session;
 
 use bakasync_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
@@ -31,14 +31,6 @@ fn unauthenticated() -> OidcResponse {
         "unauthenticated",
         "authentication required",
     )
-}
-
-/// Success body for `DELETE /api/auth/oidc/link`.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct UnlinkResponse {
-    /// Always `true` when the identity is unlinked.
-    pub ok: bool,
 }
 
 /// The HTTP response for a refused or failed unlink.

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bakasync-schema.workspace = true
 governor.workspace = true
 tower_governor.workspace = true
 axum.workspace = true

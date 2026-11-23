@@ -747,6 +747,7 @@ name = "bakasync-ratelimit"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bakasync-schema",
  "governor",
  "http",
  "ipnet",
@@ -787,7 +788,6 @@ name = "bakasync-schema"
 version = "0.1.0"
 dependencies = [
  "bakasync-domain",
- "bakasync-ratelimit",
  "serde",
  "serde_json",
  "tokio",

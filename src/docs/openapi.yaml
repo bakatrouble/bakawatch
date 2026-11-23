@@ -2255,6 +2255,7 @@ components:
           $ref: "#/components/schemas/HealthYtDlp"
           description: yt-dlp hook counters and statistics snapshot.
         rateLimit:
+          $ref: "#/components/schemas/RateLimitSnapshot"
           description: Per-limit 429 rejection counters.
       required:
       - ok
@@ -2325,6 +2326,17 @@ components:
       required:
       - outcome
       description: "Success body for `POST .../playlist/import`: the shared per-entry outcome, the same [`ImportOutcome`] the `playlist:import:result` socket event nests."
+    LimitRejections:
+      type: object
+      properties:
+        rejected:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 429s counted for the limit.
+      required:
+      - rejected
+      description: "Rejection count for one limit name: `{rejected: n}`."
     LogoutResponse:
       type: object
       properties:
@@ -2670,6 +2682,38 @@ components:
           - string
           - "null"
       description: "Provider selector for `DELETE /api/auth/oidc/link`: `?provider=` or a `{\"provider\": ...}` JSON body. Defaults to `oidc`."
+    RateLimitLimits:
+      type: object
+      properties:
+        proxy_ip:
+          $ref: "#/components/schemas/LimitRejections"
+          description: "`GET/HEAD /api/media/proxy/[token]` per-IP rejections."
+        proxy_token:
+          $ref: "#/components/schemas/LimitRejections"
+          description: "`GET/HEAD /api/media/proxy/[token]` per-token rejections."
+        media_check:
+          $ref: "#/components/schemas/LimitRejections"
+          description: "`POST /api/media/check` rejections."
+        playlist_preview:
+          $ref: "#/components/schemas/LimitRejections"
+          description: Playlist-preview rejections (no route wires it yet).
+      required:
+      - proxy_ip
+      - proxy_token
+      - media_check
+      - playlist_preview
+      description: >-
+        Per-limit rejection counts under `rateLimit.limits`, keyed by limit name. All
+        four names are always present so the shape is stable.
+    RateLimitSnapshot:
+      type: object
+      properties:
+        limits:
+          $ref: "#/components/schemas/RateLimitLimits"
+          description: Per-limit rejection counts.
+      required:
+      - limits
+      description: "`rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All four names are always present so the shape is stable."
     ReadyResponse:
       type: object
       properties:

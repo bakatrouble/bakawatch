@@ -1,6 +1,6 @@
 //! Account-deletion endpoint DTOs (`DELETE /api/account`).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Request body for `DELETE /api/account`.
 /// @openapi
@@ -12,4 +12,12 @@ pub struct DeleteAccountRequest {
     /// Typed username confirmation (OIDC-only accounts).
     #[serde(rename = "typedUsername", default)]
     pub typed_username: Option<String>,
+}
+
+/// Success body for `DELETE /api/account`.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DeleteAccountResponse {
+    /// Always `true` when the account is deleted.
+    pub ok: bool,
 }

@@ -19,6 +19,7 @@ use super::c2s_media::{
 };
 use super::c2s_playlist_ingest::PlaylistPreviewMessage;
 use super::c2s_signal::LocalMediaSignalMessage;
+use super::message_kind::MessageKind;
 use crate::join_msg::{RoomDeleteMessage, RoomJoinMessage};
 use crate::playback_msg::{
     PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
@@ -31,7 +32,6 @@ use crate::playlist_msg::{
 use crate::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
-use bakasync_ratelimit::room::MessageKind;
 
 /// Every client-to-server message, one variant per wire `type`.
 #[derive(Clone, Debug, Deserialize)]

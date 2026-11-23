@@ -24,12 +24,16 @@
 //! [`RateLimitMetrics`](bakasync_ratelimit::metrics::RateLimitMetrics)
 //! (attached via [`HealthState::with_rate_metrics`]).
 
+use bakasync_schema::http::health::HealthResponse;
+use bakasync_schema::http::health::HealthYtDlp;
+use bakasync_schema::http::health::ReadyResponse;
+use bakasync_schema::http::health::YtDlpMetricsBody;
+use bakasync_schema::http::rate_limit::RateLimitSnapshot;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
-use serde::Serialize;
 use serde_json::Value;
 
 use bakasync_media::ytdlp::{YtDlp, YtDlpMetrics};
@@ -51,7 +55,7 @@ pub struct HealthState {
     is_draining: Arc<dyn Fn() -> bool + Send + Sync>,
     ytdlp_metrics: Arc<dyn Fn() -> YtDlpMetrics + Send + Sync>,
     ytdlp_statistics: Arc<dyn Fn() -> StatisticsFuture + Send + Sync>,
-    rate_limit: Arc<dyn Fn() -> Value + Send + Sync>,
+    rate_limit: Arc<dyn Fn() -> RateLimitSnapshot + Send + Sync>,
 }
 
 impl HealthState {
@@ -150,7 +154,7 @@ impl HealthState {
         (self.ytdlp_statistics)().await
     }
 
-    fn rate_limit(&self) -> Value {
+    fn rate_limit(&self) -> RateLimitSnapshot {
         (self.rate_limit)()
     }
 }
@@ -159,70 +163,6 @@ impl std::fmt::Debug for HealthState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HealthState").finish_non_exhaustive()
     }
-}
-
-/// `YtDlpMetrics` with camelCase keys for the health body. (The metrics
-/// struct itself keeps snake_case; the rename lives here so the T16-owned
-/// module is untouched.)
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct YtDlpMetricsBody {
-    /// `VideoFetched` events seen since process start.
-    pub video_fetched: u64,
-    /// `VideoFetchFailed` events seen since process start.
-    pub video_fetch_failed: u64,
-    /// `FormatSelected` events seen since process start.
-    pub formats_selected: u64,
-    /// `PostProcessStarted` events seen since process start.
-    pub postprocess_started: u64,
-    /// `PostProcessCompleted` events seen since process start.
-    pub postprocess_completed: u64,
-    /// `PostProcessFailed` events seen since process start.
-    pub postprocess_failed: u64,
-}
-
-/// The `ytDlp` block of the health body: hook counters plus the crate
-/// statistics snapshot (`null` when no yt-dlp handle is attached).
-/// @openapi
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct HealthYtDlp {
-    /// Hook-counter snapshot with camelCase keys.
-    pub metrics: YtDlpMetricsBody,
-    /// Crate statistics snapshot, or `null` with no handle attached.
-    pub statistics: Value,
-}
-
-/// `GET /api/health` response body.
-/// @openapi
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct HealthResponse {
-    /// `true` when the process is up and Valkey answers `PING`.
-    pub ok: bool,
-    /// `"up"` or `"down"`.
-    pub valkey: String,
-    /// Whether the server is draining.
-    pub draining: bool,
-    /// yt-dlp hook counters and statistics snapshot.
-    #[serde(rename = "ytDlp")]
-    pub ytdlp: HealthYtDlp,
-    /// Per-limit 429 rejection counters.
-    #[serde(rename = "rateLimit")]
-    pub rate_limit: Value,
-}
-
-/// `GET /api/ready` response body.
-/// @openapi
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ReadyResponse {
-    /// `true` when ready to serve traffic.
-    pub ok: bool,
-    /// `true` when ready to serve traffic (same as `ok`).
-    pub ready: bool,
-    /// Whether the server is draining.
-    pub draining: bool,
-    /// `"up"` or `"down"`.
-    pub valkey: String,
 }
 
 /// `YtDlpMetrics` with camelCase keys for the health body. (The metrics

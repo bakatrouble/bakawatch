@@ -11,6 +11,9 @@
 //! counted 429 with a response-extension marker; an outer counter skips
 //! marked responses, attributing the rejection to the innermost limit.
 
+use bakasync_schema::http::rate_limit::LimitRejections;
+use bakasync_schema::http::rate_limit::RateLimitLimits;
+use bakasync_schema::http::rate_limit::RateLimitSnapshot;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -18,8 +21,6 @@ use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
-use serde::Serialize;
-use serde_json::Value;
 
 /// Per-IP proxy limit (`GET/HEAD /api/media/proxy/[token]`, 240/min).
 pub const PROXY_IP: &str = "proxy_ip";
@@ -44,38 +45,6 @@ struct Counters {
 #[derive(Debug, Clone, Default)]
 pub struct RateLimitMetrics {
     counters: Arc<Counters>,
-}
-
-/// Rejection count for one limit name: `{rejected: n}`.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct LimitRejections {
-    /// 429s counted for the limit.
-    pub rejected: u64,
-}
-
-/// Per-limit rejection counts under `rateLimit.limits`, keyed by limit
-/// name. All four names are always present so the shape is stable.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct RateLimitLimits {
-    /// `GET/HEAD /api/media/proxy/[token]` per-IP rejections.
-    pub proxy_ip: LimitRejections,
-    /// `GET/HEAD /api/media/proxy/[token]` per-token rejections.
-    pub proxy_token: LimitRejections,
-    /// `POST /api/media/check` rejections.
-    pub media_check: LimitRejections,
-    /// Playlist-preview rejections (no route wires it yet).
-    pub playlist_preview: LimitRejections,
-}
-
-/// `rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All four
-/// names are always present so the shape is stable.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct RateLimitSnapshot {
-    /// Per-limit rejection counts.
-    pub limits: RateLimitLimits,
 }
 
 impl RateLimitMetrics {
@@ -114,8 +83,8 @@ impl RateLimitMetrics {
     /// `rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All
     /// four names are always present so the shape is stable.
     #[must_use]
-    pub fn snapshot(&self) -> Value {
-        let snapshot = RateLimitSnapshot {
+    pub fn snapshot(&self) -> RateLimitSnapshot {
+        RateLimitSnapshot {
             limits: RateLimitLimits {
                 proxy_ip: LimitRejections {
                     rejected: self.rejected(PROXY_IP),
@@ -130,10 +99,7 @@ impl RateLimitMetrics {
                     rejected: self.rejected(PLAYLIST_PREVIEW),
                 },
             },
-        };
-        // Plain counters serialize infallibly in practice (`u64` fields); the
-        // null fallback keeps this infallible instead of panicking.
-        serde_json::to_value(snapshot).unwrap_or(Value::Null)
+        }
     }
 }
 
@@ -296,7 +262,7 @@ mod tests {
         metrics.record_rejected(MEDIA_CHECK);
         metrics.record_rejected("bogus-name");
         assert_eq!(
-            metrics.snapshot(),
+            serde_json::to_value(metrics.snapshot()).expect("snapshot serializes"),
             json!({
                 "limits": {
                     "proxy_ip": { "rejected": 0 },

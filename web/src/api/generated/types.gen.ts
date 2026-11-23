@@ -311,7 +311,7 @@ export type HealthResponse = {
     /**
      * Per-limit 429 rejection counters.
      */
-    rateLimit: unknown;
+    rateLimit: RateLimitSnapshot;
 };
 
 /**
@@ -372,6 +372,16 @@ export type ImportResponse = {
      * Shared per-entry outcome.
      */
     outcome: ImportOutcome;
+};
+
+/**
+ * Rejection count for one limit name: `{rejected: n}`.
+ */
+export type LimitRejections = {
+    /**
+     * 429s counted for the limit.
+     */
+    rejected: number;
 };
 
 /**
@@ -666,6 +676,38 @@ export type ProblemBody = {
  */
 export type ProviderSelect = {
     provider?: string | null;
+};
+
+/**
+ * Per-limit rejection counts under `rateLimit.limits`, keyed by limit name. All four names are always present so the shape is stable.
+ */
+export type RateLimitLimits = {
+    /**
+     * `GET/HEAD /api/media/proxy/[token]` per-IP rejections.
+     */
+    proxy_ip: LimitRejections;
+    /**
+     * `GET/HEAD /api/media/proxy/[token]` per-token rejections.
+     */
+    proxy_token: LimitRejections;
+    /**
+     * `POST /api/media/check` rejections.
+     */
+    media_check: LimitRejections;
+    /**
+     * Playlist-preview rejections (no route wires it yet).
+     */
+    playlist_preview: LimitRejections;
+};
+
+/**
+ * `rateLimit` body fragment: `{limits: {name: {rejected: n}}}`. All four names are always present so the shape is stable.
+ */
+export type RateLimitSnapshot = {
+    /**
+     * Per-limit rejection counts.
+     */
+    limits: RateLimitLimits;
 };
 
 /**

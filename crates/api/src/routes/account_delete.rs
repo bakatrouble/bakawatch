@@ -10,7 +10,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use serde::Serialize;
+use bakasync_schema::http::account_delete::DeleteAccountResponse;
 use tower_sessions::Session;
 
 use bakasync_auth::account::DeleteError;
@@ -19,14 +19,6 @@ use super::account_routes::{PasswordState, internal_error_response, unauthentica
 use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
 use bakasync_schema::http::account_delete::DeleteAccountRequest;
 use bakasync_schema::http::problem::ProblemBody;
-
-/// Success body for `DELETE /api/account`.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct DeleteAccountResponse {
-    /// Always `true` when the account is deleted.
-    pub ok: bool,
-}
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
     problem_response(status, code, Some(message))

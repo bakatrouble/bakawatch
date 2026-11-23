@@ -7,6 +7,7 @@
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).
 
+use bakasync_schema::http::auth::LogoutResponse;
 use std::net::SocketAddr;
 
 use axum::{
@@ -68,14 +69,6 @@ impl AuthState {
 /// Response type of the auth handlers: a JSON success or an RFC 9457
 /// problem (see [`crate::routes::http_problem`]).
 pub type AuthResponse = Response;
-
-/// Success body for `POST /api/auth/logout`.
-/// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct LogoutResponse {
-    /// Always `true` when logout succeeds.
-    pub ok: bool,
-}
 
 fn ok<T: Serialize>(status: StatusCode, body: T) -> AuthResponse {
     (status, Json(body)).into_response()

@@ -11,6 +11,7 @@
 //! failureReason, message}`. The `10/min per IP` limit is installed by
 //! [`router`]; the layer answers 429 itself.
 
+use bakasync_schema::http::media_check::MediaCheckBody;
 use std::sync::Arc;
 
 use axum::{
@@ -41,11 +42,6 @@ use bakasync_schema::http::media_check::{CheckFailure, CheckSuccess, MEDIA_CHECK
 /// Returns `None` for empty input.
 /// The `Response` every check path returns.
 type CheckResponse = Response;
-
-#[derive(serde::Deserialize)]
-struct MediaCheckBody {
-    url: Option<String>,
-}
 
 /// Probe a media URL for playability.
 /// `{url}` in, verdict shape out. Malformed bodies are 400 with

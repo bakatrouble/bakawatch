@@ -31,3 +31,11 @@ pub struct AuthUser {
     #[serde(rename = "siteRole")]
     pub site_role: String,
 }
+
+/// Success body for `POST /api/auth/logout`.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LogoutResponse {
+    /// Always `true` when logout succeeds.
+    pub ok: bool,
+}
