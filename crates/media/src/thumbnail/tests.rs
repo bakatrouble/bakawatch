@@ -18,7 +18,7 @@ static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 fn scratch_dir(name: &str) -> PathBuf {
     let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::SeqCst);
     std::env::temp_dir().join(format!(
-        "bakasync-thumb-{name}-{}-{seq}",
+        "bakawatch-thumb-{name}-{}-{seq}",
         std::process::id()
     ))
 }
@@ -248,7 +248,7 @@ fn default_cache_dir_is_scoped_temp() {
     // Env override unset in CI; only assert the fallback shape here.
     if std::env::var("THUMBNAIL_CACHE_DIR").is_err() {
         assert!(
-            cache_dir().ends_with("bakasync-thumbnails"),
+            cache_dir().ends_with("bakawatch-thumbnails"),
             "unexpected default {:?}",
             cache_dir()
         );

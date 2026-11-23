@@ -6,7 +6,7 @@
 //! carrying the pending `nonce`. `state` comes from the login redirect URL;
 //! the `nonce` is read out of the session backend (the test owns the
 //! [`MemoryStore`]). Discovery and token calls run through the no-proxy
-//! [`oidc_client`](bakasync_auth::oidc::oidc_client) against the
+//! [`oidc_client`](bakawatch_auth::oidc::oidc_client) against the
 //! `http://127.0.0.1:0`-bound server.
 
 use std::collections::HashMap;
@@ -18,12 +18,12 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-use bakasync_api::routes::auth::{AuthConfig, AuthState, router as local_router};
-use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::oidc_flow::OidcConfig;
-pub use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
-pub use bakasync_store::Store;
+use bakawatch_api::routes::auth::{AuthConfig, AuthState, router as local_router};
+use bakawatch_api::routes::oidc_routes::{OidcState, router as oidc_router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::oidc_flow::OidcConfig;
+pub use bakawatch_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
+pub use bakawatch_store::Store;
 
 pub const PASSWORD: &str = "correct-horse-123";
 

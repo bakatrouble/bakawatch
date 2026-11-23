@@ -4,7 +4,7 @@
 
 use std::fmt::{Debug, Display};
 
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 /// Store seam for room deletion: the batched key sweeps and index removals
 /// behind one trait. Backend errors fail the request (never silent).

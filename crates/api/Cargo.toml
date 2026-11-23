@@ -1,18 +1,18 @@
 [package]
-name = "bakasync-api"
+name = "bakawatch-api"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bakasync-store.workspace = true
-bakasync-media.workspace = true
-bakasync-ws.workspace = true
-bakasync-realtime.workspace = true
-bakasync-schema.workspace = true
-bakasync-auth.workspace = true
-bakasync-telemetry.workspace = true
-bakasync-config.workspace = true
-bakasync-ratelimit.workspace = true
+bakawatch-store.workspace = true
+bakawatch-media.workspace = true
+bakawatch-ws.workspace = true
+bakawatch-realtime.workspace = true
+bakawatch-schema.workspace = true
+bakawatch-auth.workspace = true
+bakawatch-telemetry.workspace = true
+bakawatch-config.workspace = true
+bakawatch-ratelimit.workspace = true
 axum.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -36,8 +36,8 @@ problemdetails.workspace = true
 # SYNC-223: this crate's unit tests use the store's test helpers (the store
 # dependency builds without `cfg(test)`), so dev-dependencies enable them.
 [dev-dependencies]
-bakasync-auth = { workspace = true, features = ["test-helpers"] }
-bakasync-store = { workspace = true, features = ["test-helpers"] }
+bakawatch-auth = { workspace = true, features = ["test-helpers"] }
+bakawatch-store = { workspace = true, features = ["test-helpers"] }
 
 # SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`test_session` is gated on it).

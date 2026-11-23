@@ -4,9 +4,9 @@ use clap::{Parser, Subcommand};
 
 use super::serve::ServeConfig;
 
-/// `bakasync` with no subcommand serves; `serve` and `admin create` are explicit.
+/// `bakawatch` with no subcommand serves; `serve` and `admin create` are explicit.
 #[derive(Debug, Parser)]
-#[command(name = "bakasync", version, about = "bakasync room-sync server")]
+#[command(name = "bakawatch", version, about = "bakawatch room-sync server")]
 pub struct Cli {
     /// Explicit subcommand. `None` means `serve` with the flags below.
     #[command(subcommand)]

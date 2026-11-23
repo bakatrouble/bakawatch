@@ -15,12 +15,12 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
-use bakasync_realtime::playlist_rest::{
+use bakawatch_realtime::playlist_rest::{
     PlaylistRestError, RestIdentity, RestMutation, import_preview,
 };
-use bakasync_realtime::room::state::now_ms;
-use bakasync_schema::http::{ImportRequest, ImportResponse};
-use bakasync_ws::WsState;
+use bakawatch_realtime::room::state::now_ms;
+use bakawatch_schema::http::{ImportRequest, ImportResponse};
+use bakawatch_ws::WsState;
 
 /// Import preview entries into the playlist.
 ///
@@ -53,7 +53,7 @@ pub async fn import_handler(
     // non-empty, entry ids an array of strings): the envelope `type` is
     // filled in here because REST has no wire type.
     let Some((preview_id, entry_ids)) =
-        bakasync_realtime::playlist_import::parse_import_payload_value(&serde_json::json!({
+        bakawatch_realtime::playlist_import::parse_import_payload_value(&serde_json::json!({
             "type": "playlist:import",
             "previewId": req.preview_id,
             "entryIds": req.entry_ids,
@@ -87,11 +87,11 @@ pub async fn import_handler(
     };
     let outcome = done.value;
     let body = ImportResponse {
-        outcome: bakasync_schema::shared::ImportOutcome::new(
+        outcome: bakawatch_schema::shared::ImportOutcome::new(
             outcome
                 .added
                 .iter()
-                .map(|item| bakasync_schema::shared::AddedItemView {
+                .map(|item| bakawatch_schema::shared::AddedItemView {
                     entry_id: item.entry_id.clone(),
                     item_id: item.item_id.clone(),
                 })
@@ -99,7 +99,7 @@ pub async fn import_handler(
             outcome
                 .skipped
                 .iter()
-                .map(|issue| bakasync_schema::shared::EntryIssueView {
+                .map(|issue| bakawatch_schema::shared::EntryIssueView {
                     entry_id: issue.entry_id.clone(),
                     reason: issue.reason.clone(),
                 })
@@ -107,7 +107,7 @@ pub async fn import_handler(
             outcome
                 .failed
                 .iter()
-                .map(|issue| bakasync_schema::shared::EntryIssueView {
+                .map(|issue| bakawatch_schema::shared::EntryIssueView {
                     entry_id: issue.entry_id.clone(),
                     reason: issue.reason.clone(),
                 })

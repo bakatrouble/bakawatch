@@ -3,7 +3,7 @@
 //!
 //! These tests need a script-capable backend (lock acquire/renew/release,
 //! lease track/write, reclaim scans, negative-cache read/write), so they
-//! exercise the `bakasync-media` traits through the live store's repos.
+//! exercise the `bakawatch-media` traits through the live store's repos.
 //! Pure formula/table tests stay in the media crate next to the code.
 
 #![allow(
@@ -20,18 +20,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use bakasync_media::ytdlp::heartbeat::HeartbeatGuard;
-use bakasync_media::ytdlp::lease::ResolveLease;
-use bakasync_media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
-use bakasync_media::ytdlp::neg_cache::{GuardedExtractError, fetch_with_neg_cache};
-use bakasync_media::ytdlp::reclaim::{
+use bakawatch_media::ytdlp::heartbeat::HeartbeatGuard;
+use bakawatch_media::ytdlp::lease::ResolveLease;
+use bakawatch_media::ytdlp::lock::{LockBackend, LockError, with_extract_lock_impl};
+use bakawatch_media::ytdlp::neg_cache::{GuardedExtractError, fetch_with_neg_cache};
+use bakawatch_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
 };
-use bakasync_store::leases::LeaseBackend;
-use bakasync_store::media::seams::NegCacheBackend as _;
-use bakasync_store::store::Leases;
-use bakasync_store::valkey::keys;
+use bakawatch_store::leases::LeaseBackend;
+use bakawatch_store::media::seams::NegCacheBackend as _;
+use bakawatch_store::store::Leases;
+use bakawatch_store::valkey::keys;
 
 /// The live lease repo with a count of lease and lock renewals, so the
 /// heartbeat tests can see the renewals happen (and stop). Every other call
@@ -108,7 +108,7 @@ impl LeaseBackend for CountingRenew {
 
 #[tokio::test]
 async fn heartbeat_renews_and_stops_on_drop() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = CountingRenew {
         store: store.leases.clone(),
         renews: Arc::new(AtomicU64::new(0)),
@@ -139,7 +139,7 @@ async fn heartbeat_renews_and_stops_on_drop() {
 
 #[tokio::test]
 async fn begin_registers_lease_and_member_then_finish_clears() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
     let guard =
@@ -179,7 +179,7 @@ async fn begin_registers_lease_and_member_then_finish_clears() {
 
 #[tokio::test]
 async fn lease_heartbeat_renews_and_stops_on_drop() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = CountingRenew {
         store: store.leases.clone(),
         renews: Arc::new(AtomicU64::new(0)),
@@ -208,7 +208,7 @@ async fn lease_heartbeat_renews_and_stops_on_drop() {
 async fn contention_waits_then_reads_cache() {
     use std::sync::Mutex;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     // Another "process" holds the lock; the shared cache fills later.
     backend
@@ -229,14 +229,14 @@ async fn contention_waits_then_reads_cache() {
                 || {
                     let cache = cache.clone();
                     async move {
-                        Ok::<_, bakasync_store::valkey::StoreError>(
+                        Ok::<_, bakawatch_store::valkey::StoreError>(
                             cache.lock().expect("cache").clone(),
                         )
                     }
                 },
                 || {
                     work_ran.fetch_add(1, Ordering::SeqCst);
-                    async { Ok::<_, bakasync_store::valkey::StoreError>("work".to_owned()) }
+                    async { Ok::<_, bakawatch_store::valkey::StoreError>("work".to_owned()) }
                 },
             )
             .await
@@ -255,7 +255,7 @@ async fn contention_waits_then_reads_cache() {
 
 #[tokio::test]
 async fn waiter_times_out_when_lock_never_clears() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     backend
         .try_acquire("media:ytdlp:lock:stuck", "holder", 30)
@@ -268,10 +268,10 @@ async fn waiter_times_out_when_lock_never_clears() {
         30,
         Duration::from_millis(120),
         Duration::from_millis(10),
-        || async { Ok::<_, bakasync_store::valkey::StoreError>(None::<String>) },
+        || async { Ok::<_, bakawatch_store::valkey::StoreError>(None::<String>) },
         || {
             work_ran.fetch_add(1, Ordering::SeqCst);
-            async { Ok::<_, bakasync_store::valkey::StoreError>(String::new()) }
+            async { Ok::<_, bakawatch_store::valkey::StoreError>(String::new()) }
         },
     )
     .await
@@ -282,7 +282,7 @@ async fn waiter_times_out_when_lock_never_clears() {
 
 #[tokio::test]
 async fn hit_avoids_the_extract() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let media = store.media.clone();
     media
         .write_failure("abc", "network down")
@@ -291,7 +291,7 @@ async fn hit_avoids_the_extract() {
     let calls = Arc::new(AtomicU64::new(0));
     let err = fetch_with_neg_cache(&media, "abc", || {
         calls.fetch_add(1, Ordering::SeqCst);
-        async { Ok::<_, bakasync_store::valkey::StoreError>("unreachable".to_owned()) }
+        async { Ok::<_, bakawatch_store::valkey::StoreError>("unreachable".to_owned()) }
     })
     .await
     .expect_err("cached failure");
@@ -301,7 +301,7 @@ async fn hit_avoids_the_extract() {
 
 #[tokio::test]
 async fn miss_runs_extract_and_caches_failure() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let media = store.media.clone();
     let calls = Arc::new(AtomicU64::new(0));
     let err = fetch_with_neg_cache(&media, "abc", || {
@@ -318,7 +318,7 @@ async fn miss_runs_extract_and_caches_failure() {
     // Second call hits the negative entry without running the extract.
     let err = fetch_with_neg_cache(&media, "abc", || async {
         calls.fetch_add(1, Ordering::SeqCst);
-        Ok::<_, bakasync_store::valkey::StoreError>(String::new())
+        Ok::<_, bakawatch_store::valkey::StoreError>(String::new())
     })
     .await
     .expect_err("cached failure");
@@ -328,10 +328,10 @@ async fn miss_runs_extract_and_caches_failure() {
 
 #[tokio::test]
 async fn success_is_never_cached() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let media = store.media.clone();
     let got = fetch_with_neg_cache(&media, "abc", || async {
-        Ok::<_, bakasync_store::valkey::StoreError>("video".to_owned())
+        Ok::<_, bakawatch_store::valkey::StoreError>("video".to_owned())
     })
     .await
     .expect("success passes through");
@@ -341,7 +341,7 @@ async fn success_is_never_cached() {
 
 #[tokio::test]
 async fn expired_entry_runs_the_extract() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let media = store.media.clone();
     // The entry is removed before the lookup, so the extract runs.
     media.write_failure("abc", "stale").await.expect("seed");
@@ -351,7 +351,7 @@ async fn expired_entry_runs_the_extract() {
         .await
         .expect("expire");
     let got = fetch_with_neg_cache(&media, "abc", || async {
-        Ok::<_, bakasync_store::valkey::StoreError>("fresh".to_owned())
+        Ok::<_, bakawatch_store::valkey::StoreError>("fresh".to_owned())
     })
     .await
     .expect("expired entry is ignored");
@@ -362,7 +362,7 @@ async fn expired_entry_runs_the_extract() {
 async fn reclaim_marks_abandoned_and_drops_malformed() {
     use std::sync::Mutex;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     // Live lease: skipped. Missing lease: abandoned. Junk: dropped.
     backend
@@ -407,7 +407,7 @@ async fn reclaim_marks_abandoned_and_drops_malformed() {
 
 #[tokio::test]
 async fn reclaim_task_ticks_on_its_interval() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     backend.track_pending("r9\ti9", 60).await.expect("track");
     let ticks = Arc::new(AtomicU64::new(0));
@@ -429,7 +429,7 @@ async fn reclaim_task_ticks_on_its_interval() {
 
 #[tokio::test]
 async fn reclaim_task_with_shutdown_stops_on_signal() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     backend.track_pending("r9\ti9", 60).await.expect("track");
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);

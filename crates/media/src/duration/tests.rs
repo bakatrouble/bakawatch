@@ -12,7 +12,7 @@ static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 fn scratch_dir(name: &str) -> std::path::PathBuf {
     let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::SeqCst);
     std::env::temp_dir().join(format!(
-        "bakasync-duration-{name}-{}-{seq}",
+        "bakawatch-duration-{name}-{}-{seq}",
         std::process::id()
     ))
 }

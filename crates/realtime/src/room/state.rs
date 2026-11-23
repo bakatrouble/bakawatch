@@ -4,7 +4,7 @@
 //! via `serde(rename_all)`. Ownership transfer itself lives in
 //! [`crate::ownership`]; the helpers here never change owner fields.
 
-use bakasync_schema::room::{ActionLogEntry, Participant, RoomState};
+use bakawatch_schema::room::{ActionLogEntry, Participant, RoomState};
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
 #[allow(clippy::cast_possible_truncation)]

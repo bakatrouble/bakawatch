@@ -13,9 +13,9 @@
 
 use std::time::Duration;
 
-use bakasync_media::ytdlp::lock::{LockBackend, with_extract_lock_impl};
-use bakasync_store::test_helpers::live_valkey;
-use bakasync_store::valkey::Store;
+use bakawatch_media::ytdlp::lock::{LockBackend, with_extract_lock_impl};
+use bakawatch_store::test_helpers::live_valkey;
+use bakawatch_store::valkey::Store;
 
 /// A backend whose `release` always fails.
 #[derive(Clone)]

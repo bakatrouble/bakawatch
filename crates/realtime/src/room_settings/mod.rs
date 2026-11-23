@@ -5,10 +5,10 @@
 use std::future::Future;
 
 use crate::room::state::now_ms;
-use bakasync_schema::room::caller::Caller;
-use bakasync_schema::room::{Role, RoomState};
-use bakasync_store::store::{LiveRooms, Rooms};
-use bakasync_store::{RenameOutcome, RoomRegistry};
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::{Role, RoomState};
+use bakawatch_store::store::{LiveRooms, Rooms};
+use bakawatch_store::{RenameOutcome, RoomRegistry};
 
 use crate::delete::{check_owner, is_site_admin};
 use crate::hub::RoomHub;

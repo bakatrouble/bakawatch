@@ -6,7 +6,7 @@
 //! [`tokio::task::spawn_blocking`] here, so callers only `.await` the
 //! result. The hash parameters and verify semantics are exactly the sync
 //! ones in [`super::identity`], [`super::room_security`], and
-//! [`bakasync_auth`] — this module only changes *where* they run.
+//! [`bakawatch_auth`] — this module only changes *where* they run.
 //!
 //! A panicked or cancelled blocking task (the `JoinError` arm) maps to the
 //! domain's internal error, never to a successful verify: every verify
@@ -16,7 +16,7 @@ use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 
 use super::identity::IdentityError;
 use crate::room::security::RoomSecurityError;
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 /// Shared `JoinError` message: carries no secret and no hash.
 fn blocking_failed(error: &tokio::task::JoinError) -> String {
@@ -150,8 +150,8 @@ pub async fn verify_join_password_async(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_schema::room::OwnerKind;
-    use bakasync_schema::room::create_room_state;
+    use bakawatch_schema::room::OwnerKind;
+    use bakawatch_schema::room::create_room_state;
 
     /// A real `JoinError` from a panicking blocking task. (Parking or aborting a
     /// blocking thread would never return: the runtime waits for blocking threads.)
@@ -257,8 +257,8 @@ mod tests {
 #[cfg(test)]
 mod join_password_tests {
     use super::*;
-    use bakasync_schema::room::OwnerKind;
-    use bakasync_schema::room::create_room_state;
+    use bakawatch_schema::room::OwnerKind;
+    use bakawatch_schema::room::create_room_state;
 
     fn room() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)

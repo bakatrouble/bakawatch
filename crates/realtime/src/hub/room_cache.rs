@@ -14,7 +14,7 @@ use std::time::Duration;
 use super::RoomHub;
 use super::backend::RoomBackend;
 use crate::store::decode_state_message;
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 use futures_util::StreamExt as _;
 use tokio::sync::{RwLock, watch};
 
@@ -166,9 +166,9 @@ async fn shutdown_sleep(shutdown: &mut watch::Receiver<bool>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_schema::room::OwnerKind;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_store::publish::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
+    use bakawatch_schema::room::OwnerKind;
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_store::publish::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
 
     fn sample(room: &str, revision: u64) -> RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
@@ -179,7 +179,7 @@ mod tests {
     /// State whose JSON exceeds the inline limit (revision-only publish).
     fn big(room: &str, revision: u64) -> RoomState {
         let mut state = sample(room, revision);
-        let item = bakasync_schema::room::PlaylistItem {
+        let item = bakawatch_schema::room::PlaylistItem {
             id: "big".to_owned(),
             extra: HashMap::from([(
                 "blob".to_owned(),
@@ -207,7 +207,7 @@ mod tests {
 
     #[tokio::test]
     async fn stale_inline_state_is_ignored_without_get() {
-        let backend = RoomBackend::new(bakasync_store::test_helpers::live_store().await);
+        let backend = RoomBackend::new(bakawatch_store::test_helpers::live_store().await);
         let cache = RoomCache::default();
         assert!(cache.insert_newer(sample("r", 5)).await);
         apply_payload(
@@ -222,7 +222,7 @@ mod tests {
 
     #[tokio::test]
     async fn revision_only_message_costs_one_get() {
-        let backend = RoomBackend::new(bakasync_store::test_helpers::live_store().await);
+        let backend = RoomBackend::new(bakawatch_store::test_helpers::live_store().await);
         let live = backend.store().live.clone();
         live.put_state(&sample("r", 6)).await.expect("seed");
         let seeded = live.get_state("r").await.expect("read").expect("room");
@@ -243,7 +243,7 @@ mod tests {
 
     #[tokio::test]
     async fn respawned_subscriber_resyncs_after_evict() {
-        let state = RoomHub::new(bakasync_store::test_helpers::live_store().await);
+        let state = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
         state
             .backend()
             .store()
@@ -275,7 +275,7 @@ mod tests {
     /// Live pub/sub round trip through the store's room channel.
     #[tokio::test]
     async fn live_state_pubsub_updates_cache() {
-        let store = bakasync_store::test_helpers::live_store().await;
+        let store = bakawatch_store::test_helpers::live_store().await;
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .expect("clock")

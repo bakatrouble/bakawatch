@@ -5,8 +5,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_api::routes::HealthState;
-use bakasync_media::ytdlp::YtDlpMetrics;
+use bakawatch_api::routes::HealthState;
+use bakawatch_media::ytdlp::YtDlpMetrics;
 
 pub(crate) fn app() -> axum::Router {
     let state = HealthState::fake(
@@ -17,7 +17,7 @@ pub(crate) fn app() -> axum::Router {
     );
     axum::Router::new().nest(
         "/api",
-        bakasync_api::routes::health::router(state).merge(bakasync::openapi::router()),
+        bakawatch_api::routes::health::router(state).merge(bakawatch::openapi::router()),
     )
 }
 

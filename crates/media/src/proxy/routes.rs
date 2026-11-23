@@ -2,7 +2,7 @@
 //!
 //! Split out of [`super::handler`] to keep that file under the 400-line
 //! cap. The rate-limit layers live in the API crate (`ratelimit_layers`
-//! module, over `bakasync-ratelimit`), so
+//! module, over `bakawatch-ratelimit`), so
 //! the route takes them as an injected closure: the production call site
 //! passes the per-IP 240/min + per-token 120/min governors with their 429
 //! counters (each counter middleware sits outer to its own governor, so the
@@ -19,8 +19,8 @@ use super::handler::{ProxyError, ProxyState, proxy_handler};
 use super::hooks::{HlsRewrite, StaleRefreshHook};
 use super::transport::UpstreamTransport;
 use crate::url_safety::guard::DnsLookup;
-use bakasync_store::media::seams::RoomExists;
-use bakasync_store::tokens::TokenStore;
+use bakawatch_store::media::seams::RoomExists;
+use bakawatch_store::tokens::TokenStore;
 
 /// Route with the API crate's rate-limit layers applied by `apply_rate_limits`
 /// and failures rendered by `map_error`. Tests use this with the identity

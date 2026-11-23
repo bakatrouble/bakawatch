@@ -3,7 +3,7 @@
 //! Blocks live at `media:local:block:{id}:{start}` with a 1 h TTL; the set
 //! `media:local:blocks:{id}` tracks which starts exist (room deletion scans
 //! both families). Binary bytes travel base64-encoded so the cache only needs
-//! the string [`Store`](bakasync_store::valkey::Store) API — no new store methods.
+//! the string [`Store`](bakawatch_store::valkey::Store) API — no new store methods.
 
 /// Block size (256 KiB).
 pub const BLOCK_BYTES: u64 = 262_144;
@@ -36,7 +36,7 @@ pub fn blocks_for_range(start: u64, end: u64) -> Vec<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_store::media::seams::BlockCache;
+    use bakawatch_store::media::seams::BlockCache;
 
     #[test]
     fn block_starts_align_to_256kib() {
@@ -56,7 +56,7 @@ mod tests {
 
     #[tokio::test]
     async fn live_block_cache_round_trips_and_misses() {
-        let store = bakasync_store::test_helpers::live_store().await;
+        let store = bakawatch_store::test_helpers::live_store().await;
         let id = format!("blk-{}", std::process::id());
         assert_eq!(store.media.block_get(&id, 0).await.unwrap(), None);
         store.media.block_put(&id, 0, &[1, 2, 3]).await.unwrap();

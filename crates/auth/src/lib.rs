@@ -3,9 +3,9 @@
 //! rules, and caller resolution.
 //!
 //! No HTTP handlers, no axum routing, no cookies, no session store: the
-//! HTTP layer lives in `bakasync-api` and calls into here. The session
+//! HTTP layer lives in `bakawatch-api` and calls into here. The session
 //! cookie layer and [`ValkeySessionStore`](https://docs.rs/tower-sessions)
-//! stay in `bakasync-api` (`session` module).
+//! stay in `bakawatch-api` (`session` module).
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
 // while production builds warn on panicking helpers.

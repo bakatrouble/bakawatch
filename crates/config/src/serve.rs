@@ -25,7 +25,7 @@ pub struct ServeConfig {
     pub valkey_url: Option<String>,
 
     /// SQL metadata database URL (SQLite or Postgres):
-    /// `sqlite://data/bakasync.db` by default (relative to the server
+    /// `sqlite://data/bakawatch.db` by default (relative to the server
     /// working directory, created with its parent dirs on first start),
     /// or any `postgres://` URL. Accounts, identities, the room registry,
     /// and the audit log live here; sessions, room state, presence, and
@@ -33,7 +33,7 @@ pub struct ServeConfig {
     #[arg(
         long,
         env = "DATABASE_URL",
-        default_value = "sqlite://data/bakasync.db"
+        default_value = "sqlite://data/bakawatch.db"
     )]
     pub database_url: String,
 
@@ -141,7 +141,7 @@ pub struct ServeConfig {
     pub otel_exporter_otlp_endpoint: Option<String>,
 
     /// `service.name` resource attribute for exported telemetry.
-    #[arg(long, env = "OTEL_SERVICE_NAME", default_value = "bakasync")]
+    #[arg(long, env = "OTEL_SERVICE_NAME", default_value = "bakawatch")]
     pub otel_service_name: String,
 
     /// Uptrace DSN (`UPTRACE_DSN`). When set it replaces the endpoint above:
@@ -153,9 +153,9 @@ pub struct ServeConfig {
 
     /// Log filter (tracing `EnvFilter` syntax, default `info`). Applied to
     /// both stdout and the OTel log/span layers. Verbose backend tracing:
-    /// `info,bakasync=debug` (decision points), `info,bakasync=trace`
+    /// `info,bakawatch=debug` (decision points), `info,bakawatch=trace`
     /// (also per-frame relay ticks, off by default).
-    #[arg(long, env = "BAKASYNC_LOG", default_value = "info")]
+    #[arg(long, env = "BAKAWATCH_LOG", default_value = "info")]
     pub log_filter: String,
 }
 
@@ -229,7 +229,7 @@ impl ServeConfig {
         self.otlp_endpoint().is_some()
     }
 
-    /// Log filter as configured (`BAKASYNC_LOG`, default `info`).
+    /// Log filter as configured (`BAKAWATCH_LOG`, default `info`).
     #[must_use]
     pub fn log_directive(&self) -> &str {
         let directive = self.log_filter.trim();

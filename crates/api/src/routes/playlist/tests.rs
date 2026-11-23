@@ -1,7 +1,7 @@
 use super::*;
-use bakasync_realtime::playlist_cmd::PlaylistCmdError;
-use bakasync_realtime::playlist_rest::{AuthDeny, PlaylistRestError};
-use bakasync_schema::http::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
+use bakawatch_realtime::playlist_cmd::PlaylistCmdError;
+use bakawatch_realtime::playlist_rest::{AuthDeny, PlaylistRestError};
+use bakawatch_schema::http::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
 
 #[test]
 fn reducer_errors_map_to_ws_nack_codes() {
@@ -24,7 +24,7 @@ fn reducer_errors_map_to_ws_nack_codes() {
             PlaylistCmdError::Unauthorized | PlaylistCmdError::SelectLocked => "unauthorized",
         };
         assert_eq!(value["error"], code);
-        assert_eq!(value["type"], format!("bakasync:problem:{code}"));
+        assert_eq!(value["type"], format!("bakawatch:problem:{code}"));
         (status, code)
     }
 
@@ -99,6 +99,6 @@ fn denials_render_403_unauthorized_problems() {
         .expect("body reads");
     let value: Value = serde_json::from_slice(&body).expect("json");
     assert_eq!(value["error"], "unauthorized");
-    assert_eq!(value["type"], "bakasync:problem:unauthorized");
+    assert_eq!(value["type"], "bakawatch:problem:unauthorized");
     assert_eq!(value["status"], 403);
 }

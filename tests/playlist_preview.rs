@@ -17,15 +17,15 @@
 
 use std::net::IpAddr;
 
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_media::ytdlp::YtDlpError;
-use bakasync_realtime::playlist_preview::{
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_media::ytdlp::YtDlpError;
+use bakawatch_realtime::playlist_preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
     caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
     save_preview, validate_preview_url,
 };
-use bakasync_store::test_helpers::live_store;
+use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;
 

@@ -6,10 +6,10 @@ use std::fmt::Debug;
 use std::future::Future;
 
 use crate::room::state::now_ms;
-use bakasync_media::resolve::ResolvedMedia;
-use bakasync_schema::room::caller::Caller;
-use bakasync_schema::room::{Role, RoomState};
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_media::resolve::ResolvedMedia;
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::{Role, RoomState};
+use bakawatch_schema::shared::FanoutEvent;
 
 use crate::config::WsConfig;
 use crate::dispatch::join::SessionKind;
@@ -19,7 +19,7 @@ use crate::hub::RoomHub;
 use crate::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::playlist_live;
 use crate::playlist_preview::PreviewRecord;
-use bakasync_store::seams::{PlaylistAuthStore, SaveRoomState};
+use bakawatch_store::seams::{PlaylistAuthStore, SaveRoomState};
 
 /// Why a playlist REST request was refused or failed.
 #[derive(Debug)]
@@ -197,7 +197,7 @@ pub trait PlaylistStore: PlaylistAuthStore {
     ) -> impl Future<Output = Option<Result<ResolvedMedia, String>>> + Send;
 }
 
-impl PlaylistStore for bakasync_store::store::LiveRooms {
+impl PlaylistStore for bakawatch_store::store::LiveRooms {
     async fn save_state(&self, state: &RoomState) -> Result<(), Self::Error> {
         SaveRoomState::save_room_state(self, state).await
     }
@@ -494,7 +494,7 @@ where
         &record,
         entry_ids,
         &ctx,
-        &bakasync_media::proxy::SystemDns,
+        &bakawatch_media::proxy::SystemDns,
         &allow,
     );
     save_and_fanout(

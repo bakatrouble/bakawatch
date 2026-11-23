@@ -4,7 +4,7 @@
 //! lives in one place:
 //!
 //! - `Content-Type: application/problem+json`
-//! - `type`: `bakasync:problem:<code>`, where `<code>` is the stable
+//! - `type`: `bakawatch:problem:<code>`, where `<code>` is the stable
 //!   error code (percent-encoded only when it has characters a URN cannot
 //!   carry; every code in the tree is plain ASCII and passes unchanged)
 //! - `title`: the canonical reason phrase of the status
@@ -28,7 +28,7 @@ use serde_json::Value;
 /// Media type of every problem body.
 pub const PROBLEM_CONTENT_TYPE: &str = "application/problem+json";
 /// Prefix of the RFC 9457 `type` URN; the stable code follows it.
-pub const PROBLEM_TYPE_PREFIX: &str = "bakasync:problem:";
+pub const PROBLEM_TYPE_PREFIX: &str = "bakawatch:problem:";
 
 /// The `type` value for a stable code. Bytes outside the URI-safe set are
 /// percent-encoded so the value stays a valid URI reference.
@@ -242,7 +242,7 @@ mod tests {
         assert_eq!(
             body,
             json!({
-                "type": "bakasync:problem:room_not_found",
+                "type": "bakawatch:problem:room_not_found",
                 "title": "Not Found",
                 "status": 404,
                 "detail": "no such room",
@@ -295,11 +295,11 @@ mod tests {
     fn type_urn_encodes_only_unsafe_bytes() {
         assert_eq!(
             problem_type("room_not_found"),
-            "bakasync:problem:room_not_found"
+            "bakawatch:problem:room_not_found"
         );
         assert_eq!(
             problem_type("Proxy token expired"),
-            "bakasync:problem:Proxy%20token%20expired"
+            "bakawatch:problem:Proxy%20token%20expired"
         );
     }
 

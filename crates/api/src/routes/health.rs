@@ -12,23 +12,23 @@
 //!   fails, else 200. Shape: `{ok, ready, draining, valkey: "up" | "down"}`.
 //!
 //! Rate-limit metrics come from our own per-limit 429 counters (see
-//! `bakasync_ratelimit::metrics`): `tower-governor` exposes none. The
+//! `bakawatch_ratelimit::metrics`): `tower-governor` exposes none. The
 //! in-process WS buckets
-//! ([`bakasync_ratelimit::room::RoomLimits::key_count`]) have no shared
+//! ([`bakawatch_ratelimit::room::RoomLimits::key_count`]) have no shared
 //! instance to read and stay unreported.
 //!
 //! [`HealthState`] is built from closures so tests can inject a fake Valkey
 //! ping, fake yt-dlp metrics, and a canned rate-limit snapshot; production
 //! uses [`HealthState::live`] with the real [`Store`], [`WsState`], the
 //! shared [`YtDlp`] handle, and the shared
-//! [`RateLimitMetrics`](bakasync_ratelimit::metrics::RateLimitMetrics)
+//! [`RateLimitMetrics`](bakawatch_ratelimit::metrics::RateLimitMetrics)
 //! (attached via [`HealthState::with_rate_metrics`]).
 
-use bakasync_schema::http::HealthResponse;
-use bakasync_schema::http::HealthYtDlp;
-use bakasync_schema::http::RateLimitSnapshot;
-use bakasync_schema::http::ReadyResponse;
-use bakasync_schema::http::YtDlpMetricsBody;
+use bakawatch_schema::http::HealthResponse;
+use bakawatch_schema::http::HealthYtDlp;
+use bakawatch_schema::http::RateLimitSnapshot;
+use bakawatch_schema::http::ReadyResponse;
+use bakawatch_schema::http::YtDlpMetricsBody;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -36,10 +36,10 @@ use std::sync::Arc;
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use serde_json::Value;
 
-use bakasync_media::ytdlp::{YtDlp, YtDlpMetrics};
-use bakasync_ratelimit::metrics::RateLimitMetrics;
-use bakasync_store::Store;
-use bakasync_ws::WsState;
+use bakawatch_media::ytdlp::{YtDlp, YtDlpMetrics};
+use bakawatch_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_store::Store;
+use bakawatch_ws::WsState;
 
 /// Boxed Valkey ping future (owned data only, so handlers stay `'static`).
 type PingFuture = Pin<Box<dyn Future<Output = bool> + Send + 'static>>;

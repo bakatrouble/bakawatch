@@ -25,7 +25,7 @@ use self::stream_plan::plan;
 use crate::url_safety::guard::DnsLookup;
 use crate::url_safety::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
 use crate::ytdlp::{VideoInfo, YtDlp};
-use bakasync_schema::shared::PlaybackMode;
+use bakawatch_schema::shared::PlaybackMode;
 
 pub use crate::model::{
     AudioTrack, MediaStream, PairedAudio, PairedHls, PairedVideo, ResolveFailure, ResolvedMedia,
@@ -63,7 +63,7 @@ impl Extractor for YtDlp {
         url: &str,
         format_args: &[String],
     ) -> Result<VideoInfo, ExtractFailure> {
-        let span = tracing::info_span!("ytdlp.extract", media_host = %bakasync_telemetry::redact::redact("mediaUrl", url));
+        let span = tracing::info_span!("ytdlp.extract", media_host = %bakawatch_telemetry::redact::redact("mediaUrl", url));
         let _guard = span.enter();
         match Box::pin(self.fetch_video_info(url, format_args)).await {
             Ok(info) => {
@@ -119,7 +119,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     // room's YouTube iframe option decides playback, not the resolver.
     let use_native_fast_path = native && !is_native_provider(&shaped);
     if use_native_fast_path {
-        tracing::debug!(branch = "native", media_host = %bakasync_telemetry::redact::redact("url", input.url), "media resolve");
+        tracing::debug!(branch = "native", media_host = %bakawatch_telemetry::redact::redact("url", input.url), "media resolve");
         let stream = MediaStream {
             id: "default".to_owned(),
             src: shaped.clone(),

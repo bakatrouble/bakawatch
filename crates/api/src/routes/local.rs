@@ -57,7 +57,7 @@ mod tests {
         assert_eq!(
             value,
             serde_json::json!({
-                "type": "bakasync:problem:upload-disabled",
+                "type": "bakawatch:problem:upload-disabled",
                 "title": "Gone",
                 "status": 410,
                 "error": "upload-disabled",

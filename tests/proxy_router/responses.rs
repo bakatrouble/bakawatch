@@ -3,8 +3,8 @@
 
 use axum::http::StatusCode;
 
-use bakasync_media::proxy::UpstreamResponse;
-use bakasync_store::tokens::MintMeta;
+use bakawatch_media::proxy::UpstreamResponse;
+use bakawatch_store::tokens::MintMeta;
 
 use super::fakes::*;
 

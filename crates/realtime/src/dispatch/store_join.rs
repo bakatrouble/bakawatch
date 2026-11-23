@@ -1,7 +1,7 @@
 //! Store-backed `room:join` flow.
 //!
 //! Same decision order as [`super::flow::handle_join_fake`], but against the
-//! Valkey [`Store`](bakasync_store::Store): admission
+//! Valkey [`Store`](bakawatch_store::Store): admission
 //! ([`create_room`](super::admission::create_room) claims the slug
 //! atomically), the anonymous-identity check, the room-password gate,
 //! participant insert, and S2C emission. Fake-store behavior is covered by
@@ -19,9 +19,9 @@ use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
 use crate::store::{RoomStateUpdateError, room_state_update};
-use bakasync_schema::room::caller::Caller;
-use bakasync_store::Store;
-use bakasync_store::{RoomRegistration, RoomRegistry};
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_store::Store;
+use bakawatch_store::{RoomRegistration, RoomRegistry};
 
 /// `room:error` for Valkey failures during join (fail-closed).
 fn internal_error() -> Value {
@@ -78,7 +78,7 @@ pub async fn handle_join_live(
         Ok(created) => {
             tracing::debug!(
                 outcome = if created.created { "created" } else { "joined" },
-                room = %bakasync_telemetry::redact::redact("roomId", &created.slug),
+                room = %bakawatch_telemetry::redact::redact("roomId", &created.slug),
                 admission_version = created.state.room_security.admission_version,
                 "room admission"
             );
@@ -182,7 +182,7 @@ mod live_tests {
 
     #[tokio::test]
     async fn live_join_creates_and_rejoins() {
-        let store = bakasync_store::test_helpers::live_store().await;
+        let store = bakawatch_store::test_helpers::live_store().await;
         let config = WsConfig::test_config();
         let slug = "t09-live-room";
         let payload = json!({

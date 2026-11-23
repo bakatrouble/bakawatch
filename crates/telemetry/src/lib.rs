@@ -4,7 +4,7 @@
 //! [`init::init`] installs nothing OpenTelemetry-related and returns `None` (no
 //! exporter, panic, or network). When set, a span layer plus an
 //! event-to-OTel-logs bridge export OTLP/HTTP protobuf to `{base}/v1/*`.
-//! Verbosity comes from `BAKASYNC_LOG` (default `info`); values pass
+//! Verbosity comes from `BAKAWATCH_LOG` (default `info`); values pass
 //! [`redact::redact`].
 //!
 //! Room ids are petname slugs and ship raw; see

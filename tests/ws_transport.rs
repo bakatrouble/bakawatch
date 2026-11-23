@@ -18,11 +18,11 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
-use bakasync_api::routes::HealthState;
-use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::shared::FanoutEvent;
-use bakasync_store::test_helpers::live_store;
-use bakasync_ws::{HeartbeatConfig, SocketConfig, WsState};
+use bakawatch_api::routes::HealthState;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_ws::{HeartbeatConfig, SocketConfig, WsState};
 
 /// Ws state over a fresh live store.
 async fn live_state() -> WsState {
@@ -43,12 +43,12 @@ async fn spawn(state: WsState) -> SocketAddr {
     let health = HealthState::fake(
         true,
         false,
-        bakasync_media::ytdlp::YtDlpMetrics::default(),
+        bakawatch_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
     let app = axum::Router::new()
-        .nest("/api", bakasync_api::routes::health::router(health))
-        .merge(bakasync_ws::router(state));
+        .nest("/api", bakawatch_api::routes::health::router(health))
+        .merge(bakawatch_ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

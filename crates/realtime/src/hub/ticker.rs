@@ -13,7 +13,7 @@ use super::RoomHub;
 use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
 use crate::dispatch::{control_event, s2c::presence_entries};
 use crate::room::state::now_ms;
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_schema::shared::FanoutEvent;
 
 /// Start the ticker for `room` unless one is already running.
 pub fn ensure_started(room_id: &str, state: RoomHub) {
@@ -68,10 +68,10 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_schema::room::OwnerKind;
-    use bakasync_schema::room::create_room_state;
+    use bakawatch_schema::room::OwnerKind;
+    use bakawatch_schema::room::create_room_state;
 
-    fn sample(room: &str, revision: u64, structural: u64) -> bakasync_schema::room::RoomState {
+    fn sample(room: &str, revision: u64, structural: u64) -> bakawatch_schema::room::RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
         state.revision = revision;
         state.structural_revision = structural;
@@ -81,7 +81,7 @@ mod tests {
     /// Live store holding `room` at revision 5 with one member joined so the
     /// ticker stays alive.
     async fn started_state(room: &str) -> (RoomHub, crate::hub::rooms::SocketId) {
-        let state = RoomHub::new(bakasync_store::test_helpers::live_store().await);
+        let state = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
         state
             .backend()
             .store()

@@ -4,14 +4,14 @@
 
 use std::future::Future;
 
-use bakasync_schema::room::caller::Caller;
-use bakasync_schema::shared::FanoutEvent;
-use bakasync_store::{AuditLog, RoomRegistry};
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_store::{AuditLog, RoomRegistry};
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
 use crate::dispatch::s2c::room_deleted_event;
 use crate::hub::RoomHub;
-use bakasync_store::seams::DeleteStore;
+use bakawatch_store::seams::DeleteStore;
 
 /// Why a deletion request was refused or failed.
 #[derive(Debug, PartialEq, Eq)]

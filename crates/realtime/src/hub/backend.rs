@@ -8,9 +8,9 @@ use serde_json::Value;
 use crate::config::WsConfig;
 use crate::dispatch::store_join;
 use crate::store::{RoomStateUpdateError, room_state_update};
-use bakasync_schema::room::RoomState;
-use bakasync_schema::room::caller::Caller;
-use bakasync_store::Store;
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_store::Store;
 
 /// Where room joins and room state read and write: the live store.
 #[derive(Clone, Debug)]
@@ -23,7 +23,7 @@ pub struct RoomBackend {
 pub enum RoomLoadError {
     /// The store read failed.
     #[error(transparent)]
-    Store(#[from] bakasync_store::room_state::RoomStoreError),
+    Store(#[from] bakawatch_store::room_state::RoomStoreError),
 }
 
 impl RoomBackend {

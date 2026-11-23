@@ -37,8 +37,8 @@ use super::mint::MintError;
 use super::mint::mint_or_reuse;
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakasync_store::tokens::TokenStore;
-use bakasync_store::tokens::{MintMeta, ProxyPayload, url_sha256_hex};
+use bakawatch_store::tokens::TokenStore;
+use bakawatch_store::tokens::{MintMeta, ProxyPayload, url_sha256_hex};
 
 /// Content type of every rewritten playlist.
 pub const REWRITTEN_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-8";

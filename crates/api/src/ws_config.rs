@@ -1,16 +1,16 @@
-//! `ServeConfig` → engine [`WsConfig`](bakasync_realtime::config::WsConfig) seam.
+//! `ServeConfig` → engine [`WsConfig`](bakawatch_realtime::config::WsConfig) seam.
 //!
 //! The ws crate never imports the config layer; this filler reads the
 //! ws-owned config here and hands it to the engine.
 
-use bakasync_media::ytdlp::YtDlpConfig;
-use bakasync_realtime::config::WsConfig;
+use bakawatch_media::ytdlp::YtDlpConfig;
+use bakawatch_realtime::config::WsConfig;
 
-use bakasync_config::ServeConfig;
+use bakawatch_config::ServeConfig;
 
 /// Fill the engine [`WsConfig`] from the already-parsed serve config.
 /// Every `ServeConfig` field the engine reads is copied here (plus the media
-/// [`YtDlpConfig`](bakasync_media::ytdlp::YtDlpConfig), built by
+/// [`YtDlpConfig`](bakawatch_media::ytdlp::YtDlpConfig), built by
 /// [`ytdlp_config_from_serve`]).
 #[must_use]
 pub fn ws_config_from_serve(cfg: &ServeConfig) -> WsConfig {

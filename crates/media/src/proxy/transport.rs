@@ -88,7 +88,7 @@ impl ReqwestUpstream {
 impl UpstreamTransport for ReqwestUpstream {
     async fn fetch(&self, request: UpstreamRequest) -> Result<UpstreamResponse, UpstreamError> {
         // Host only: the URL carries token-bound media paths.
-        let span = tracing::info_span!("proxy.fetch", upstream_host = %bakasync_telemetry::redact::redact("url", &request.url), head = request.head);
+        let span = tracing::info_span!("proxy.fetch", upstream_host = %bakawatch_telemetry::redact::redact("url", &request.url), head = request.head);
         let _guard = span.enter();
         let mut builder = if request.head {
             self.client.head(&request.url)

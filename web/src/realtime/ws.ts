@@ -5,7 +5,7 @@
 
 import { logReconnectAttempt, logSocketStatus } from '../telemetry/events';
 import {
-    BakasyncWebSocketAPIClient,
+    BakawatchWebSocketAPIClient,
     type ClientMessage,
     type ServerMessage,
     type ServerMessageType,
@@ -37,8 +37,8 @@ export type MessageHandler = (message: WireMessage) => void;
 
 export type Unsubscribe = () => void;
 
-const ANON_UID_KEY = 'bakasync.anon.uid';
-const ANON_SECRET_KEY = 'bakasync.anon.secret';
+const ANON_UID_KEY = 'bakawatch.anon.uid';
+const ANON_SECRET_KEY = 'bakawatch.anon.secret';
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 10_000;
 
@@ -225,7 +225,7 @@ export class RoomSocket {
     status: SocketStatus = 'connecting';
     onStatusChange: ((status: SocketStatus) => void) | null = null;
 
-    private client: BakasyncWebSocketAPIClient | null = null;
+    private client: BakawatchWebSocketAPIClient | null = null;
     private bridged = new Set<string>();
     private handlers = new Map<string, Set<MessageHandler>>();
     private joinInput: RoomJoinInput | null = null;
@@ -324,7 +324,7 @@ export class RoomSocket {
     private open(): void {
         this.clearReconnectTimer();
         this.setStatus(this.attempts === 0 ? 'connecting' : 'reconnecting');
-        const client = new BakasyncWebSocketAPIClient();
+        const client = new BakawatchWebSocketAPIClient();
         this.client = client;
         this.bridged.clear();
         // Bridge every known server type (so '*' sees all frames) plus any extra subscribed string.
@@ -368,7 +368,7 @@ export class RoomSocket {
         );
     }
 
-    private bridge(client: BakasyncWebSocketAPIClient, type: string): void {
+    private bridge(client: BakawatchWebSocketAPIClient, type: string): void {
         if (this.bridged.has(type)) {
             return;
         }

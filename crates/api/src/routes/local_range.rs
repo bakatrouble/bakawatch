@@ -13,11 +13,11 @@ use axum::routing::get;
 
 use crate::routes::http_problem::problem_response;
 use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
-use bakasync_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
-use bakasync_media::local::{MAX_AGE_SECS, content_range_value};
-use bakasync_schema::http::LocalQuery;
-use bakasync_store::media::seams::LocalStore;
-use bakasync_ws::WsState;
+use bakawatch_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
+use bakawatch_media::local::{MAX_AGE_SECS, content_range_value};
+use bakawatch_schema::http::LocalQuery;
+use bakawatch_store::media::seams::LocalStore;
+use bakawatch_ws::WsState;
 
 pub const PROVIDER_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -29,15 +29,17 @@ pub const LOCAL_VIEWER_BURST: u32 = 1200;
 /// time so a zero literal fails the build. Shared by the range and HLS
 /// routers.
 pub(crate) const LOCAL_VIEWER_PER_MINUTE_NZ: std::num::NonZeroU32 =
-    bakasync_ratelimit::nonzero(LOCAL_VIEWER_PER_MINUTE);
+    bakawatch_ratelimit::nonzero(LOCAL_VIEWER_PER_MINUTE);
 /// [`LOCAL_VIEWER_BURST`] as a [`NonZeroU32`], evaluated at compile time
 /// so a zero literal fails the build. Shared by the range and HLS routers.
 pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
-    bakasync_ratelimit::nonzero(LOCAL_VIEWER_BURST);
+    bakawatch_ratelimit::nonzero(LOCAL_VIEWER_BURST);
 
 /// Production range state from shared WS state. `None` without a store.
 #[must_use]
-pub fn live_range_service(ws: &WsState) -> Option<RangeService<bakasync_store::store::MediaCache>> {
+pub fn live_range_service(
+    ws: &WsState,
+) -> Option<RangeService<bakawatch_store::store::MediaCache>> {
     Some(RangeService {
         store: ws.hub().store().media.clone(),
         fanout: ws.fanout().clone(),
@@ -71,7 +73,7 @@ pub async fn serve_local_range<S: LocalStore>(
     range: Option<&str>,
     head_only: bool,
 ) -> Response {
-    match bakasync_media::local::serve::serve(state, media_id, vt, uid, client_ip, range).await {
+    match bakawatch_media::local::serve::serve(state, media_id, vt, uid, client_ip, range).await {
         Ok(served) => served_response(served, head_only),
         Err(refusal) => refusal_response(refusal, head_only),
     }
@@ -216,7 +218,7 @@ where
             "/media/local/{id}",
             get(local_range_handler::<S>).head(local_range_handler::<S>),
         )
-        .layer(bakasync_ratelimit::http::keyed_limit_nonzero(
+        .layer(bakawatch_ratelimit::http::keyed_limit_nonzero(
             LOCAL_VIEWER_PER_MINUTE_NZ,
             LOCAL_VIEWER_BURST_NZ,
             LocalViewerExtractor,

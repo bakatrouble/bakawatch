@@ -22,21 +22,21 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
 use tower_sessions::{SessionManagerLayer, SessionStore as _, cookie::SameSite};
 
-use bakasync_api::routes::admin::{AdminState, router};
-use bakasync_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_schema::http::account::auth::LoginRequest;
-use bakasync_store::AuditLog;
-use bakasync_store::Store;
-use bakasync_store::accounts::PasswordStore;
-use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
-use bakasync_store::admin::AdminBackend;
+use bakawatch_api::routes::admin::{AdminState, router};
+use bakawatch_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_schema::http::account::auth::LoginRequest;
+use bakawatch_store::AuditLog;
+use bakawatch_store::Store;
+use bakawatch_store::accounts::PasswordStore;
+use bakawatch_store::accounts::{AccountStore, RegisterOutcome, register_account};
+use bakawatch_store::admin::AdminBackend;
 
 /// A fresh live store: the admin backend.
 async fn fresh() -> Store {
-    bakasync_store::test_helpers::live_store().await
+    bakawatch_store::test_helpers::live_store().await
 }
 
 /// Register `username` and return its uid.

@@ -16,10 +16,10 @@ use axum::routing::get;
 use crate::routes::http_problem::problem_response;
 use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
 use crate::routes::local_range;
-use bakasync_media::local::hls::{HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS};
-use bakasync_media::local::serve::{HlsRefusal, RangeService, master_playlist, variant_playlist};
-use bakasync_schema::http::HlsQuery;
-use bakasync_store::media::seams::LocalStore;
+use bakawatch_media::local::hls::{HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS};
+use bakawatch_media::local::serve::{HlsRefusal, RangeService, master_playlist, variant_playlist};
+use bakawatch_schema::http::HlsQuery;
+use bakawatch_store::media::seams::LocalStore;
 
 /// RFC 9457 problem body; the message is the stable error code (HLS routes
 /// are GET-only, so no HEAD form needed).
@@ -149,7 +149,7 @@ where
             "/media/local/{id}/hls/{variantId}",
             get(variant_handler::<S>),
         )
-        .layer(bakasync_ratelimit::http::keyed_limit_nonzero(
+        .layer(bakawatch_ratelimit::http::keyed_limit_nonzero(
             crate::routes::local_range::LOCAL_VIEWER_PER_MINUTE_NZ,
             crate::routes::local_range::LOCAL_VIEWER_BURST_NZ,
             LocalViewerExtractor,

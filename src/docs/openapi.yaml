@@ -1,6 +1,6 @@
 openapi: "3.1.0"
 info:
-  title: bakasync
+  title: bakawatch
   version: "0.1.0"
 paths:
   /api/account:
@@ -1884,7 +1884,7 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: bakasync_session
+      name: bakawatch_session
       description: Session cookie set by login and read by every protected operation.
   schemas:
     ActionLogSnapshotEntry:
@@ -2160,7 +2160,7 @@ components:
           type: string
           description: >-
             At least
-            [`effective_password_min`](bakasync_auth::local::effective_password_min).
+            [`effective_password_min`](bakawatch_auth::local::effective_password_min).
       required:
       - username
       - password
@@ -2640,7 +2640,7 @@ components:
       properties:
         type:
           type: string
-          description: The `bakasync:problem:<code>` URN.
+          description: The `bakawatch:problem:<code>` URN.
         title:
           type: string
           description: The status reason phrase.

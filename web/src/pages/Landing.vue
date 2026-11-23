@@ -84,7 +84,7 @@ tester, custom slug field for logged-in // users.
 <template>
     <main class="landing-page">
         <section class="page-hero">
-            <h1 class="text-5xl font-bold tracking-tight">bakasync</h1>
+            <h1 class="text-5xl font-bold tracking-tight">bakawatch</h1>
             <p class="landing-tagline">Watch together, in sync.</p>
         </section>
         <section class="mt-8" aria-label="join or create a room">

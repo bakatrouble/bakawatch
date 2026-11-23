@@ -5,7 +5,7 @@
 
 use thiserror::Error;
 
-/// Hashing failure for account passwords. [`bakasync_auth`] has no
+/// Hashing failure for account passwords. [`bakawatch_auth`] has no
 /// error type of its own (its sync fns return `String`/`bool`), so the
 /// async wrappers surface this one; HTTP callers map `Err` to `500`.
 #[derive(Debug, Error, PartialEq, Eq)]

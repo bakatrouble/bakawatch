@@ -1,11 +1,11 @@
 //! Session-to-account resolution for the WebSocket join path. The socket asks
-//! through [`bakasync_ws::AccountResolver`] on every `room:join`; this is the
+//! through [`bakawatch_ws::AccountResolver`] on every `room:join`; this is the
 //! api-side answer, backed by the session and the SQL account rows.
 
-use bakasync_auth::accounts::presence_name;
-use bakasync_auth::caller::{account_caller, session_account};
-use bakasync_store::Store;
-use bakasync_ws::{AccountResolver, AccountSession};
+use bakawatch_auth::accounts::presence_name;
+use bakawatch_auth::caller::{account_caller, session_account};
+use bakawatch_store::Store;
+use bakawatch_ws::{AccountResolver, AccountSession};
 use futures_util::future::BoxFuture;
 use tower_sessions::Session;
 

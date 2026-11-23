@@ -22,17 +22,17 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt as _;
 use tower_sessions::{SessionManagerLayer, SessionStore, cookie::SameSite};
 
-use bakasync_api::routes::account_routes::{PasswordState, router};
-use bakasync_api::routes::auth::AuthConfig;
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::local;
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_store::Store;
-use bakasync_store::accounts::PasswordStore;
-use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_api::routes::account_routes::{PasswordState, router};
+use bakawatch_api::routes::auth::AuthConfig;
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::local;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::PasswordStore;
+use bakawatch_store::accounts::{AccountStore, RegisterOutcome, register_account};
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::test_helpers::live_store;
 
 const OLD_PASSWORD: &str = "old-password-xyz";
 const NEW_PASSWORD: &str = "brand-new-password-1";
@@ -330,8 +330,8 @@ async fn success_revokes_other_sessions_and_keeps_current() {
 /// in `ValkeySessionStore::save`.
 #[tokio::test]
 async fn live_valkey_revoke_keeps_current_session() {
-    use bakasync_api::session::layer::session_layer;
-    use bakasync_store::accounts::AccountRepo;
+    use bakawatch_api::session::layer::session_layer;
+    use bakawatch_store::accounts::AccountRepo;
 
     let store = live_store().await;
     let sessions = ValkeySessionStore::new(store.sessions.clone());

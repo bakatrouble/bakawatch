@@ -1,14 +1,14 @@
 [package]
-name = "bakasync-realtime"
+name = "bakawatch-realtime"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bakasync-schema.workspace = true
-bakasync-store.workspace = true
-bakasync-telemetry.workspace = true
-bakasync-media.workspace = true
-bakasync-ratelimit.workspace = true
+bakawatch-schema.workspace = true
+bakawatch-store.workspace = true
+bakawatch-telemetry.workspace = true
+bakawatch-media.workspace = true
+bakawatch-ratelimit.workspace = true
 futures-util.workspace = true
 async-trait.workspace = true
 argon2.workspace = true
@@ -25,7 +25,7 @@ yt-dlp.workspace = true
 [dev-dependencies]
 # The engine's unit tests use the store's test helpers (the store dependency
 # builds without `cfg(test)`), so dev-dependencies enable them.
-bakasync-store = { workspace = true, features = ["test-helpers"] }
+bakawatch-store = { workspace = true, features = ["test-helpers"] }
 
 # Test helpers and doubles behind a `test-helpers` feature, so release builds
 # never contain them (`FakeStore`, the dispatch fakes).

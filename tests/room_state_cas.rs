@@ -1,7 +1,7 @@
 //! Fake-store tests for the room-state compare-and-set loop.
 //!
 //! [`room_state_update_with`] is exercised against an in-memory map with the
-//! same semantics as [`Store::cas_room_state`](bakasync_store::valkey::Store):
+//! same semantics as [`Store::cas_room_state`](bakawatch_store::valkey::Store):
 //! writes commit only on a revision match, so a concurrent winner forces the
 //! loser to re-read and replay its mutation instead of last-writer-wins.
 
@@ -23,16 +23,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use bakasync_realtime::playback::apply_play;
-use bakasync_realtime::playlist_cmd::PlaylistCtx;
-use bakasync_realtime::store::{
+use bakawatch_realtime::playback::apply_play;
+use bakawatch_realtime::playlist_cmd::PlaylistCtx;
+use bakawatch_realtime::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, PlaylistItem, RoomState};
-use bakasync_schema::shared::PlaybackError;
-use bakasync_store::room_state::CasOutcome;
-use bakasync_store::room_state::RoomStoreError;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
+use bakawatch_schema::shared::PlaybackError;
+use bakawatch_store::room_state::CasOutcome;
+use bakawatch_store::room_state::RoomStoreError;
 
 /// In-memory room map with [`cas`](Fake::cas) semantics: store only on a
 /// revision match. `inject` holds external writes that run inside the next
@@ -195,8 +195,8 @@ async fn revision_increments_on_every_successful_write() {
 
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
-    use bakasync_realtime::playlist_cmd::rename;
-    use bakasync_schema::shared::playlist::command::decode_playlist_command;
+    use bakawatch_realtime::playlist_cmd::rename;
+    use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());

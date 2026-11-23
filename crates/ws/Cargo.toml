@@ -1,13 +1,13 @@
 [package]
-name = "bakasync-ws"
+name = "bakawatch-ws"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bakasync-schema.workspace = true
-bakasync-realtime.workspace = true
-bakasync-telemetry.workspace = true
-bakasync-ratelimit.workspace = true
+bakawatch-schema.workspace = true
+bakawatch-realtime.workspace = true
+bakawatch-telemetry.workspace = true
+bakawatch-ratelimit.workspace = true
 axum.workspace = true
 base64.workspace = true
 futures-util.workspace = true
@@ -19,8 +19,8 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-bakasync-realtime = { workspace = true, features = ["test-helpers"] }
-bakasync-store = { workspace = true, features = ["test-helpers"] }
+bakawatch-realtime = { workspace = true, features = ["test-helpers"] }
+bakawatch-store = { workspace = true, features = ["test-helpers"] }
 tracing-subscriber.workspace = true
 # SYNC-223: this crate's unit tests use the store's test helpers (the store
 # dependency builds without `cfg(test)`), so dev-dependencies enable them.
@@ -28,7 +28,7 @@ tracing-subscriber.workspace = true
 # SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`FakeStore`, `RoomBackend::Fake`).
 [features]
-test-helpers = ["bakasync-realtime/test-helpers"]
+test-helpers = ["bakawatch-realtime/test-helpers"]
 
 # SYNC-207 step 6: mirrors the root, domain, store, and media crates' lint
 # policy. `unsafe_code` is forbidden everywhere, and the panicking/debug

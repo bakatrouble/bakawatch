@@ -8,8 +8,8 @@ and errors to a self-hosted SigNoz stack (or any OTel collector).
 | Var | Default | Meaning |
 | --- | ------- | ------- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (OFF) | Collector base URL, OTLP over HTTP, e.g. `http://otel-collector:4318` |
-| `OTEL_SERVICE_NAME` | `bakasync` | `service.name` resource attribute |
-| `BAKASYNC_LOG` | `info` | Log filter (`EnvFilter` syntax), applies to stdout and OTel logs/spans |
+| `OTEL_SERVICE_NAME` | `bakawatch` | `service.name` resource attribute |
+| `BAKAWATCH_LOG` | `info` | Log filter (`EnvFilter` syntax), applies to stdout and OTel logs/spans |
 | `UPTRACE_DSN` | unset (OFF) | Uptrace DSN, `https://<token>@<host>[:port][?grpc=port]`. Replaces `OTEL_EXPORTER_OTLP_ENDPOINT` |
 
 ## Uptrace
@@ -32,14 +32,14 @@ Set the deployment environment with `OTEL_RESOURCE_ATTRIBUTES`, for example
 
 ## Log levels
 
-`BAKASYNC_LOG` accepts any `EnvFilter` directive. The default `info`
+`BAKAWATCH_LOG` accepts any `EnvFilter` directive. The default `info`
 keeps startup, auth outcomes, room joins/deletes, and warnings. Verbose
 backend tracing (decision points: WS dispatch outcomes, admission,
 playback/playlist revisions, CAS retries, rate-limit denials, media
 resolve/fetch, session lifecycle):
 
-- `info,bakasync=debug` — decision points, no payloads or secrets.
-- `info,bakasync=trace` — also per-frame relay chunks and clock ticks
+- `info,bakawatch=debug` — decision points, no payloads or secrets.
+- `info,bakawatch=trace` — also per-frame relay chunks and clock ticks
   (very noisy, off by default).
 
 Every telemetry field passes through `redact` (below): usernames hash to
@@ -79,7 +79,7 @@ proxy below.
 
 ## What is redacted
 
-`bakasync_telemetry::redact::redact(key, value)` guards every span field and every log
+`bakawatch_telemetry::redact::redact(key, value)` guards every span field and every log
 attribute sent to the collector:
 
 - `userSecret`, `joinPassword`, `password`, tokens, proxy tokens, session

@@ -1,17 +1,17 @@
 //! Re-queue handler for abandoned resolve leases.
 //!
-//! [`spawn_reclaim_task`](bakasync_media::ytdlp::spawn_reclaim_task) finds
+//! [`spawn_reclaim_task`](bakawatch_media::ytdlp::spawn_reclaim_task) finds
 //! members of `media:ytdlp:pending-resolves` whose lease key is gone and hands
 //! each `(room, item)` here. [`handle_abandoned_resolve`] loads the room
 //! state: an item still `resolving` is re-run through the T19 resolver plus
 //! the S05 proxy mint (exactly like [`playlist_live`](super::playlist_live)),
 //! anything else is dropped without a re-run. A failed re-run marks the item error
-//! with reason [`RESOLVE_ABANDONED`](bakasync_media::ytdlp::reclaim::RESOLVE_ABANDONED).
+//! with reason [`RESOLVE_ABANDONED`](bakawatch_media::ytdlp::reclaim::RESOLVE_ABANDONED).
 //! Every write goes through the room store and bumps the structural revision
 //! via the [`playlist_cmd`](super::playlist_cmd) touch.
 //! [`should_spawn_reclaim`] gates the spawn in `main.rs` to the live Valkey
 //! backend; [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
-//! through [`reclaim_interval_ms`](bakasync_media::ytdlp::reclaim::reclaim_interval_ms).
+//! through [`reclaim_interval_ms`](bakawatch_media::ytdlp::reclaim::reclaim_interval_ms).
 
 use std::future::Future;
 use std::time::Duration;
@@ -20,10 +20,10 @@ use super::playlist_cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_live::{allowlist, run_resolver};
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
-use bakasync_media::model::{ResolveFailure, ResolvedMedia};
-use bakasync_media::url_safety::dns::SystemDns;
-use bakasync_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-use bakasync_store::seams::ReclaimRoomStore;
+use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
+use bakawatch_media::url_safety::dns::SystemDns;
+use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
+use bakawatch_store::seams::ReclaimRoomStore;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.
@@ -96,7 +96,7 @@ where
 /// exactly as T12 runs it. Any failure — including an unavailable yt-dlp
 /// binary — marks the item `resolve_abandoned`.
 pub async fn handle_abandoned_resolve_live(
-    store: &bakasync_store::Store,
+    store: &bakawatch_store::Store,
     serve: &WsConfig,
     room_id: String,
     item_id: String,
@@ -135,10 +135,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use bakasync_media::model::SourceKind;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::{OwnerKind, PlaylistItem};
-    use bakasync_schema::shared::PlaybackMode;
+    use bakawatch_media::model::SourceKind;
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+    use bakawatch_schema::shared::PlaybackMode;
 
     fn serve_config() -> WsConfig {
         WsConfig::test_config()
@@ -152,11 +152,11 @@ mod tests {
         config
     }
 
-    async fn live_rooms() -> bakasync_store::store::LiveRooms {
-        bakasync_store::test_helpers::live_store().await.live
+    async fn live_rooms() -> bakawatch_store::store::LiveRooms {
+        bakawatch_store::test_helpers::live_store().await.live
     }
 
-    async fn seeded_room(status: &str) -> (bakasync_store::store::LiveRooms, u64) {
+    async fn seeded_room(status: &str) -> (bakawatch_store::store::LiveRooms, u64) {
         let store = live_rooms().await;
         let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
         state.playlist.push(PlaylistItem {
@@ -192,7 +192,7 @@ mod tests {
         }
     }
 
-    async fn saved_item(store: &bakasync_store::store::LiveRooms) -> PlaylistItem {
+    async fn saved_item(store: &bakawatch_store::store::LiveRooms) -> PlaylistItem {
         store
             .get_state("r1")
             .await

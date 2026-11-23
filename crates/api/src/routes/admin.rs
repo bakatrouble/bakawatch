@@ -25,15 +25,15 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
-use bakasync_auth::admin::{
+use bakawatch_auth::admin::{
     AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
 };
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_schema::http::admin::users::ADMIN_LIST_MAX_LIMIT;
-use bakasync_schema::http::{AdminUserRow, ListQuery, PatchUser};
-use bakasync_store::Store;
-use bakasync_store::accounts::AccountRepo;
-use bakasync_store::admin::AdminBackend;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_schema::http::admin::users::ADMIN_LIST_MAX_LIMIT;
+use bakawatch_schema::http::{AdminUserRow, ListQuery, PatchUser};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::AccountRepo;
+use bakawatch_store::admin::AdminBackend;
 
 /// Handler state: the connected store and the session records.
 #[derive(Debug, Clone)]
@@ -138,7 +138,7 @@ pub async fn list_users(
         return *response;
     }
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
-    match bakasync_auth::admin::list_users(&state.store.admin, limit, query.offset).await {
+    match bakawatch_auth::admin::list_users(&state.store.admin, limit, query.offset).await {
         Ok(views) => (
             StatusCode::OK,
             Json(views.into_iter().map(user_row).collect::<Vec<_>>()),

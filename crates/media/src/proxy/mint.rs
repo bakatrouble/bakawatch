@@ -1,13 +1,13 @@
 //! SSRF-gated, deduped proxy-token mint (T20).
 //!
 //! The payload, the [`TokenStore`] port, and the helpers live in
-//! [`bakasync_store::tokens`]; the SSRF gate lives in
+//! [`bakawatch_store::tokens`]; the SSRF gate lives in
 //! [`crate::url_safety::guard`]. Tests exercise these functions through the
 //! Valkey-backed store on a live Valkey.
 
 use std::collections::{HashMap, HashSet};
 
-use bakasync_store::tokens::{
+use bakawatch_store::tokens::{
     MEDIA_PROXY_TTL_SECS, MintMeta, ProxyPayload, TokenStore, TokenStoreError, generate_token,
     url_sha256_hex,
 };

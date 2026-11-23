@@ -10,8 +10,8 @@
 //! or an advance onto a ready/error item — resolves nothing.
 //!
 //! Guard choice: the N02 resolve lease (`media:ytdlp:resolve-lease:{room}:{item}`,
-//! [`LeaseBackend`](bakasync_media::ytdlp::lease::LeaseBackend)) is the single-flight
-//! guard, taken with [`try_acquire`](bakasync_media::ytdlp::lock::LockBackend::try_acquire)
+//! [`LeaseBackend`](bakawatch_media::ytdlp::lease::LeaseBackend)) is the single-flight
+//! guard, taken with [`try_acquire`](bakawatch_media::ytdlp::lock::LockBackend::try_acquire)
 //! (atomic `SET NX`). The item-state check (`resolving` + non-empty source URL)
 //! is only a pre-filter, evaluated twice: once in the pure op (to decide
 //! `Resolve` vs `Done`) and once after re-loading (the loser of a race sees
@@ -25,15 +25,15 @@ use super::playlist_cmd::PlaylistCtx;
 use super::playlist_mint::{MintTarget, finalize_resolve};
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
-use bakasync_media::model::{ResolveFailure, ResolvedMedia};
-use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
-use bakasync_schema::room::RoomState;
-use bakasync_store::leases::{
+use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
+use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
+use bakawatch_schema::room::RoomState;
+use bakawatch_store::leases::{
     LeaseBackend, encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs,
 };
-use bakasync_store::seams::ReclaimRoomStore;
-use bakasync_store::tokens::TokenStore;
-use bakasync_store::valkey::keys;
+use bakawatch_store::seams::ReclaimRoomStore;
+use bakawatch_store::tokens::TokenStore;
+use bakawatch_store::valkey::keys;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was
 /// nothing to do, or a store step failed.

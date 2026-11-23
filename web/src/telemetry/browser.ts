@@ -40,7 +40,7 @@ import {
 import { useEventListener } from '@vueuse/core';
 import { redactText, sanitizeAttributes, stripQuery } from './redact';
 
-const SERVICE_NAME = 'bakasync-web';
+const SERVICE_NAME = 'bakawatch-web';
 // No service.version: package.json is an unreleased 0.0.0 placeholder and the
 // repo has no vite define or import.meta.env version wiring, so the version is
 // omitted rather than shipping a misleading value.

@@ -207,7 +207,7 @@ export type Credentials = {
      */
     username: string;
     /**
-     * At least [`effective_password_min`](bakasync_auth::local::effective_password_min).
+     * At least [`effective_password_min`](bakawatch_auth::local::effective_password_min).
      */
     password: string;
 };
@@ -646,7 +646,7 @@ export type PresenceFields = {
  */
 export type ProblemBody = {
     /**
-     * The `bakasync:problem:<code>` URN.
+     * The `bakawatch:problem:<code>` URN.
      */
     type: string;
     /**

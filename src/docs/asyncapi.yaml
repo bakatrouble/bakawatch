@@ -1,6 +1,6 @@
 asyncapi: "3.1.0"
 info:
-  title: bakasync WebSocket API
+  title: bakawatch WebSocket API
   version: "0.1.0"
   description: "The room WebSocket: one socket per room page, all messages in both directions."
 servers:

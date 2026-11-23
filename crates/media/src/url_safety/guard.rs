@@ -1,7 +1,7 @@
 //! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve.
 //!
 //! Pure parsing, allowlist, and trait-gated DNS checks with no I/O of their
-//! own; the production resolver lives in `bakasync-media` (it does I/O).
+//! own; the production resolver lives in `bakawatch-media` (it does I/O).
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr};

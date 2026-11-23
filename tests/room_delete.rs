@@ -18,23 +18,23 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::routes::rooms::{RoomsState, router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_realtime::identity::hash_secret;
-use bakasync_realtime::playlist_preview::{PreviewRecord, save_preview};
-use bakasync_schema::room::OwnerKind;
-use bakasync_schema::room::create_room_state;
-use bakasync_store::accounts::{RegisterOutcome, register_account};
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::test_helpers::live_store;
-use bakasync_store::valkey::keys;
-use bakasync_store::{AuditLog, Store};
+use bakawatch_api::routes::rooms::{RoomsState, router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_realtime::identity::hash_secret;
+use bakawatch_realtime::playlist_preview::{PreviewRecord, save_preview};
+use bakawatch_schema::room::OwnerKind;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_store::valkey::keys;
+use bakawatch_store::{AuditLog, Store};
 
 /// Persist a room like the claim path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
 /// user-owned rooms.
-async fn put_room(store: &Store, state: &bakasync_schema::room::RoomState) {
+async fn put_room(store: &Store, state: &bakawatch_schema::room::RoomState) {
     store
         .live
         .release_slug(&state.room_id)
@@ -47,9 +47,9 @@ async fn put_room(store: &Store, state: &bakasync_schema::room::RoomState) {
         .await
         .expect("claim slug");
     assert!(claimed, "slug is free for the fixture room");
-    let _ = bakasync_store::RoomRegistry::register_room(
+    let _ = bakawatch_store::RoomRegistry::register_room(
         &store.rooms,
-        bakasync_store::RoomRegistration {
+        bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
@@ -160,7 +160,7 @@ async fn owner_deletes_with_correct_confirm() {
 }
 
 async fn owner_of(store: &Store, username: &str) -> String {
-    bakasync_store::accounts::find_account_by_name(&store.accounts, username)
+    bakawatch_store::accounts::find_account_by_name(&store.accounts, username)
         .await
         .unwrap()
         .expect("registered")
@@ -194,7 +194,7 @@ async fn wrong_confirm_is_400_and_keeps_the_room() {
     assert_eq!(
         body,
         json!({
-            "type": "bakasync:problem:confirm_mismatch",
+            "type": "bakawatch:problem:confirm_mismatch",
             "title": "Bad Request",
             "status": 400,
             "error": "confirm_mismatch",
@@ -261,7 +261,7 @@ async fn non_owner_non_admin_is_403() {
     assert_eq!(
         body,
         json!({
-            "type": "bakasync:problem:forbidden",
+            "type": "bakawatch:problem:forbidden",
             "title": "Forbidden",
             "status": 403,
             "error": "forbidden",
@@ -286,7 +286,7 @@ async fn unknown_room_is_404() {
     assert_eq!(
         body,
         json!({
-            "type": "bakasync:problem:room_not_found",
+            "type": "bakawatch:problem:room_not_found",
             "title": "Not Found",
             "status": 404,
             "error": "room_not_found",

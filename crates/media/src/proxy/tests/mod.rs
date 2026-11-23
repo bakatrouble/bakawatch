@@ -12,10 +12,10 @@ pub mod mint;
 
 /// The live Valkey (own keyspace) and its store, for the proxy tests.
 async fn token_store() -> Option<(
-    bakasync_store::test_helpers::LiveValkey,
-    bakasync_store::valkey::Store,
+    bakawatch_store::test_helpers::LiveValkey,
+    bakawatch_store::valkey::Store,
 )> {
-    let valkey = bakasync_store::test_helpers::live_valkey().await;
+    let valkey = bakawatch_store::test_helpers::live_valkey().await;
     let store = valkey.store.clone();
     Some((valkey, store))
 }

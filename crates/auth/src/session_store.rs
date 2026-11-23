@@ -8,7 +8,7 @@
 //! connection. Records are JSON (`serde_json`); the key TTL tracks the
 //! record's `expiry_date`, giving a sliding ~30-day expiry.
 //!
-//! Valkey is touched only through the `bakasync-store` `Store` helpers
+//! Valkey is touched only through the `bakawatch-store` `Store` helpers
 //! (`session_create_record`, `session_save_record`, `get`, `del`,
 //! `session_delete_record`): no raw Valkey/SQL operations live here.
 
@@ -22,9 +22,9 @@ use tower_sessions::{
 };
 
 use crate::sessions::SESSION_TTL_DAYS;
-use bakasync_store::store::Sessions;
-use bakasync_store::valkey::USER_SESSIONS_TTL_SECS;
-use bakasync_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
+use bakawatch_store::store::Sessions;
+use bakawatch_store::valkey::USER_SESSIONS_TTL_SECS;
+use bakawatch_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
 
 fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
     session_store::Error::Backend(err.to_string())
@@ -32,7 +32,7 @@ fn backend_error<E: std::fmt::Display>(err: E) -> session_store::Error {
 
 /// Valkey key for one session record. Sessions are a `tower-sessions`
 /// concern with a sliding ~30-day expiry;
-/// the format lives in [`session_record`](bakasync_store::valkey::keys::session_record).
+/// the format lives in [`session_record`](bakawatch_store::valkey::keys::session_record).
 #[must_use]
 pub fn session_key(id: &Id) -> String {
     session_record(&id.to_string())
@@ -112,19 +112,19 @@ impl ValkeySessionStore {
 /// Lua step. `ARGV[3]` is the session id, or empty when the record carries
 /// no uid (the index step is skipped but the key slot must still be filled).
 /// The script text lives in the store
-/// ([`bakasync_store::valkey::ops::SESSION_WRITE_SCRIPT`]).
+/// ([`bakawatch_store::valkey::ops::SESSION_WRITE_SCRIPT`]).
 ///
 /// Atomically overwrite a session record and track it: `SETEX`, then the
 /// same conditional index `SADD` + `EXPIRE` as the write script above. The
 /// script text lives in the store
-/// ([`bakasync_store::valkey::ops::SESSION_SAVE_SCRIPT`]).
+/// ([`bakawatch_store::valkey::ops::SESSION_SAVE_SCRIPT`]).
 ///
 /// Atomically drop a session record and untrack it: `GET` the record, `DEL`
 /// it, parse the owner's uid out of the stored JSON, and `SREM` the id
 /// from `user:{uid}:sessions` — one round trip. Returns the uid found, or
 /// empty when the record was absent or carries none. The script text lives
 /// in the store
-/// ([`bakasync_store::valkey::ops::SESSION_DELETE_SCRIPT`]).
+/// ([`bakawatch_store::valkey::ops::SESSION_DELETE_SCRIPT`]).
 
 #[async_trait]
 impl SessionStore for ValkeySessionStore {

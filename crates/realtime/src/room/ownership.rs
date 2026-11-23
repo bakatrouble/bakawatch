@@ -9,7 +9,7 @@
 use serde_json::json;
 
 use crate::room::state::append_action_log;
-use bakasync_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState};
+use bakawatch_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState};
 
 /// Action-log action recorded for every ownership change.
 pub const OWNERSHIP_TRANSFERRED_ACTION: &str = "ownership.transferred";
@@ -79,7 +79,7 @@ pub fn prune_successor(state: &RoomState) -> Option<String> {
 /// Resolves a participant identity to its [`OwnerKind`] from the accounts
 /// schema: an identity with a `user:{uid}` row is a user, otherwise
 /// anonymous. Kept as a trait so tests use a fake and production reads
-/// Valkey through the store (`bakasync-ws` `realtime::store`).
+/// Valkey through the store (`bakawatch-ws` `realtime::store`).
 pub trait OwnerKindResolver {
     /// Lookup failure type.
     type Error;
@@ -112,7 +112,7 @@ pub async fn transfer_ownership_on_prune<R: OwnerKindResolver>(
 mod tests {
     use super::*;
     use crate::room::state::add_participant;
-    use bakasync_schema::room::{Participant, create_room_state};
+    use bakawatch_schema::room::{Participant, create_room_state};
 
     fn rigged_state() -> RoomState {
         let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(s.owner_id, "owner");
         assert_eq!(
             s.action_log,
-            [] as [bakasync_schema::room::ActionLogEntry; 0]
+            [] as [bakawatch_schema::room::ActionLogEntry; 0]
         );
     }
 

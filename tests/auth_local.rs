@@ -1,6 +1,6 @@
 //! Local accounts end-to-end (A01): register, login, logout, sessions.
 //!
-//! HTTP tests run against [`Store`](bakasync_store::Store) (fresh live
+//! HTTP tests run against [`Store`](bakawatch_store::Store) (fresh live
 //! Valkey keyspace plus in-memory SQLite per test) plus a real
 //! `SessionManagerLayer` over [`MemoryStore`]. The ignored
 //! `live_valkey_register_login_logout` test needs a real Valkey:
@@ -25,12 +25,12 @@ use tower_sessions::{
     MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite, session::Id,
 };
 
-use bakasync_api::routes::auth::{AuthConfig, AuthState, router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_store::Store;
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::test_helpers::live_store;
-use bakasync_store::throttle::LOGIN_MAX_FAILS_PER_USER;
+use bakawatch_api::routes::auth::{AuthConfig, AuthState, router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_store::Store;
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_USER;
 
 fn enabled_config() -> AuthConfig {
     AuthConfig {
@@ -292,7 +292,7 @@ async fn throttle_denies_login_after_limit() {
     assert_eq!(body["error"], serde_json::json!("too_many_attempts"));
     assert_eq!(
         body["type"],
-        serde_json::json!("bakasync:problem:too_many_attempts")
+        serde_json::json!("bakawatch:problem:too_many_attempts")
     );
     assert!(headers.contains_key("retry-after"));
     let retry_after: u64 = headers["retry-after"]

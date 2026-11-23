@@ -2,18 +2,18 @@ use tokio::sync::mpsc;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-use bakasync_realtime::room::state::now_ms;
-use bakasync_schema::shared::PlaylistCommand;
-use bakasync_schema::ws::ClientMessage;
-use bakasync_schema::ws::PlaylistPreviewMessage;
-use bakasync_schema::ws::client::playlist_cmd::command_from_message;
+use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
+use bakawatch_realtime::room::state::now_ms;
+use bakawatch_schema::shared::PlaylistCommand;
+use bakawatch_schema::ws::ClientMessage;
+use bakawatch_schema::ws::PlaylistPreviewMessage;
+use bakawatch_schema::ws::client::playlist_cmd::command_from_message;
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
 /// in [`Router::route`], except `playlist:advance`'s reason check, which runs
-/// here ([`authorize_advance`](bakasync_realtime::gate::authorize_advance))
+/// here ([`authorize_advance`](bakawatch_realtime::gate::authorize_advance))
 /// because the router cannot see the payload. `room:error` answers the
 /// sender only; snapshots fan out to the room. On the Fake backend the resolver never runs, so add/retry
 /// leave the item `resolving` (op-level tests cover the resolver run).
@@ -40,7 +40,7 @@ pub(crate) async fn handle_playlist(
     let Ok(cmd) = command_from_message(msg) else {
         return send_values(
             out_tx,
-            &[bakasync_realtime::playlist_cmd::PlaylistCmdError::BadPayload.event()],
+            &[bakawatch_realtime::playlist_cmd::PlaylistCmdError::BadPayload.event()],
         )
         .await;
     };
@@ -62,7 +62,7 @@ pub(crate) async fn handle_playlist(
     // `skip` and for uncorroborated `ended` reports. Threaded
     // into both backends so Fake and Live reject identically.
     let can_mutate = can_mutate(sock.session_kind, sock.role);
-    let direct = bakasync_realtime::hub::playlist::run_playlist_command(
+    let direct = bakawatch_realtime::hub::playlist::run_playlist_command(
         state, serve, &cmd, &room, actor_opt, now, can_mutate,
     )
     .await;
@@ -97,7 +97,7 @@ pub(crate) async fn handle_playlist_preview(
     // (missing or non-string urls fell through to the same code).
     let url = msg.url.clone();
     let caller_id = sock.user_id.clone().unwrap_or_default();
-    let events = bakasync_realtime::hub::preview::run_preview(
+    let events = bakawatch_realtime::hub::preview::run_preview(
         state,
         state.serve_config(),
         &room,

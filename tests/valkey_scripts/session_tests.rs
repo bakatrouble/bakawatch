@@ -4,13 +4,13 @@ use super::*;
 /// round-trip) and the room sweep script.
 #[tokio::test]
 async fn valkey_viewer_bind_and_room_sweep() {
-    use bakasync_media::local::viewer::{
+    use bakawatch_media::local::viewer::{
         ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
         validate_viewer_capability,
     };
-    use bakasync_store::media::seams::ViewerStore as _;
+    use bakawatch_store::media::seams::ViewerStore as _;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let media = &store.media;
     let tag = format!("t-viewer-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
@@ -69,10 +69,10 @@ async fn valkey_viewer_bind_and_room_sweep() {
 /// Valkey runs both throttle scripts (read + increment-with-TTL).
 #[tokio::test]
 async fn valkey_login_throttle() {
-    use bakasync_auth::throttle::{check_login_throttle, record_login_failure};
-    use bakasync_store::throttle::LOGIN_MAX_FAILS_PER_USER;
+    use bakawatch_auth::throttle::{check_login_throttle, record_login_failure};
+    use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_USER;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let throttles = &store.throttles;
     let tag = format!("t15-valkey-{}", stamp());
 
@@ -103,12 +103,12 @@ async fn valkey_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
-    use bakasync_auth::session_store::ValkeySessionStore;
-    use bakasync_auth::sessions::SESSION_TTL_DAYS;
-    use bakasync_store::accounts::PasswordStore as _;
-    use bakasync_store::admin::AdminSessions as _;
+    use bakawatch_auth::session_store::ValkeySessionStore;
+    use bakawatch_auth::sessions::SESSION_TTL_DAYS;
+    use bakawatch_store::accounts::PasswordStore as _;
+    use bakawatch_store::admin::AdminSessions as _;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let uid = format!("revoke-valkey-{}", stamp());
     let vstore = ValkeySessionStore::new(store.sessions.clone());
     let mut ids = Vec::new();
@@ -148,12 +148,12 @@ async fn valkey_session_delete_and_revoke() {
 /// Valkey validation of the `remove_from_index` script.
 #[tokio::test]
 async fn valkey_take_room_previews_and_media() {
-    use bakasync_realtime::playlist_preview::{PreviewRecord, load_preview, save_preview};
-    use bakasync_store::media::model::LocalMediaMeta;
-    use bakasync_store::media::seams::{BlockCache as _, MediaMetaStore as _};
-    use bakasync_store::seams::DeleteStore as _;
+    use bakawatch_realtime::playlist_preview::{PreviewRecord, load_preview, save_preview};
+    use bakawatch_store::media::model::LocalMediaMeta;
+    use bakawatch_store::media::seams::{BlockCache as _, MediaMetaStore as _};
+    use bakawatch_store::seams::DeleteStore as _;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let tag = format!("t25-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
 

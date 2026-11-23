@@ -3,14 +3,14 @@
 //!
 //! The login handler runs discovery from `OIDC_ISSUER`, builds an authorize
 //! URL (PKCE S256, fresh `state` + `nonce`), stores the pending secrets in
-//! the session ([`PendingLogin`](bakasync_auth::oidc_flow::PendingLogin)), and
+//! the session ([`PendingLogin`](bakawatch_auth::oidc_flow::PendingLogin)), and
 //! redirects (302) to the IdP. The callback handler validates `state`,
 //! exchanges the code and verifies the ID token
-//! ([`exchange_code_for_claims`](bakasync_auth::oidc_provider::exchange_code_for_claims)),
+//! ([`exchange_code_for_claims`](bakawatch_auth::oidc_provider::exchange_code_for_claims)),
 //! then finds the account by `user:identity:{provider}:{sub}` or creates one
-//! ([`find_or_create_account`](bakasync_store::identities::find_or_create_account))
-//! and creates the session — the same `bakasync_session` cookie as local
-//! login ([`login_session`](bakasync_auth::sessions::login_session)).
+//! ([`find_or_create_account`](bakawatch_store::identities::find_or_create_account))
+//! and creates the session — the same `bakawatch_session` cookie as local
+//! login ([`login_session`](bakawatch_auth::sessions::login_session)).
 //!
 //! When OIDC is disabled both routes answer 404.
 
@@ -25,20 +25,20 @@ use tower_sessions::Session;
 
 use super::oidc_link;
 use crate::routes::http_problem::problem_response;
-use bakasync_auth::oidc_complete::{
+use bakawatch_auth::oidc_complete::{
     BeginError, CallbackError, CallbackInput, CallbackSuccess, begin_login, complete_callback,
 };
-use bakasync_auth::oidc_flow::OidcConfig;
-use bakasync_auth::oidc_provider::OidcFailure;
-use bakasync_config::ServeConfig;
-use bakasync_schema::http::AuthUser;
-use bakasync_schema::http::CallbackQuery;
-use bakasync_store::Store;
+use bakawatch_auth::oidc_flow::OidcConfig;
+use bakawatch_auth::oidc_provider::OidcFailure;
+use bakawatch_config::ServeConfig;
+use bakawatch_schema::http::AuthUser;
+use bakawatch_schema::http::CallbackQuery;
+use bakawatch_store::Store;
 
 /// Build the OIDC config from the already-parsed serve config.
 ///
 /// Replaces the old `From<&ServeConfig>` impl: after the move both types are
-/// foreign to `bakasync-api`, so the orphan rule forbids the impl. Same seam
+/// foreign to `bakawatch-api`, so the orphan rule forbids the impl. Same seam
 /// pattern as `ws_config_from_serve`.
 #[must_use]
 pub fn oidc_config_from_serve(cfg: &ServeConfig) -> OidcConfig {
@@ -54,7 +54,7 @@ pub fn oidc_config_from_serve(cfg: &ServeConfig) -> OidcConfig {
 
 /// HTTP status for an [`OidcFailure`]: misconfiguration and client build
 /// failures are 500s, transport/exchange gaps are 502s, bad tokens are
-/// 401s. Lives here (not in `bakasync-auth`) because it maps to axum
+/// 401s. Lives here (not in `bakawatch-auth`) because it maps to axum
 /// statuses.
 fn failure_status(failure: &OidcFailure) -> StatusCode {
     match failure {
@@ -71,7 +71,7 @@ fn failure_status(failure: &OidcFailure) -> StatusCode {
 pub struct OidcState {
     /// The store: accounts and identity links.
     pub store: Store,
-    /// Copied from [`ServeConfig`](bakasync_config::ServeConfig) at startup.
+    /// Copied from [`ServeConfig`](bakawatch_config::ServeConfig) at startup.
     pub config: OidcConfig,
 }
 

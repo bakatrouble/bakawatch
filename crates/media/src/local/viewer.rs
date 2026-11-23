@@ -15,14 +15,14 @@ use base64::Engine as _;
 use rand::RngExt as _;
 use sha2::{Digest, Sha256};
 
-use bakasync_store::media::model::{ViewerCapability, ViewerError};
-use bakasync_store::media::seams::ViewerStore;
+use bakawatch_store::media::model::{ViewerCapability, ViewerError};
+use bakawatch_store::media::seams::ViewerStore;
 
 /// Random bytes per viewer token (same size as the proxy tokens).
 pub const VIEWER_TOKEN_BYTES: usize = 32;
 
 /// TTL for `viewer:{room}:{user}` (3600 s).
-pub use bakasync_store::valkey::VIEWER_CAPABILITY_TTL_SECS;
+pub use bakawatch_store::valkey::VIEWER_CAPABILITY_TTL_SECS;
 
 /// Mint a fresh viewer token: 32 random bytes, url-safe base64, no pad.
 #[must_use]
@@ -123,8 +123,8 @@ pub async fn invalidate_room_viewers<S: ViewerStore>(
 mod tests {
     use super::*;
 
-    async fn store() -> bakasync_store::store::MediaCache {
-        bakasync_store::test_helpers::live_store().await.media
+    async fn store() -> bakawatch_store::store::MediaCache {
+        bakawatch_store::test_helpers::live_store().await.media
     }
 
     #[test]

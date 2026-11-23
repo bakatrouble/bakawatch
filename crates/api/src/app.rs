@@ -17,11 +17,11 @@ use crate::routes::{
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
 use crate::session::layer::session_layer;
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_config::ServeConfig;
-use bakasync_ratelimit::metrics::RateLimitMetrics;
-use bakasync_store::Store;
-use bakasync_ws::WsState;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_config::ServeConfig;
+use bakawatch_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_store::Store;
+use bakawatch_ws::WsState;
 
 async fn api_not_found() -> axum::response::Response {
     problem_for_status(StatusCode::NOT_FOUND)
@@ -65,7 +65,7 @@ fn auth_group(config: &ServeConfig, store: &Store, ws_state: &WsState) -> Router
 
 /// Build the combined API router: the `/api` nest (with its own 404
 /// fallback) plus the top-level WS route, wrapped in the origin guard. `docs`
-/// is the document router the binary owns (`bakasync::openapi::router`),
+/// is the document router the binary owns (`bakawatch::openapi::router`),
 /// merged into the nest. The problem normalizer wraps the result; the SPA
 /// and OTLP are not part of it (the binary merges them afterwards).
 ///
@@ -75,7 +75,7 @@ fn auth_group(config: &ServeConfig, store: &Store, ws_state: &WsState) -> Router
 pub fn build_api_router(
     config: &ServeConfig,
     store: &Store,
-    ytdlp: Option<bakasync_media::ytdlp::YtDlp>,
+    ytdlp: Option<bakawatch_media::ytdlp::YtDlp>,
     ws_state: WsState,
     rate_metrics: &RateLimitMetrics,
     docs: Router,
@@ -110,7 +110,7 @@ pub fn build_api_router(
     let api_nested = Router::new().nest("/api", api);
     // The WS upgrade needs the session too, so a logged-in socket joins as
     // its account.
-    let ws = bakasync_ws::router(ws_state).layer(session_layer(
+    let ws = bakawatch_ws::router(ws_state).layer(session_layer(
         &store.sessions,
         config.public_domain.as_deref(),
     ));

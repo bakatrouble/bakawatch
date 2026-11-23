@@ -1,6 +1,6 @@
 //! Caller identity: who is asking, account or anonymous.
 //!
-//! Moved out of `bakasync-ws` (`realtime::admission`) so `bakasync-auth`
+//! Moved out of `bakawatch-ws` (`realtime::admission`) so `bakawatch-auth`
 //! can resolve sessions to callers without depending on the WS engine.
 //! Pure types only: no storage, no sessions, no transport.
 

@@ -31,9 +31,9 @@ use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
 use super::playlist_preview::{PreviewRecord, canonical_video_url};
-use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
-use bakasync_schema::room::RoomState;
-use bakasync_schema::shared::{AddedItemView, EntryIssueView, ImportResultMessage};
+use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportResultMessage};
 
 /// C2S message type handled here.
 pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";

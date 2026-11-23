@@ -1,10 +1,10 @@
 use crate::identity::hash_secret;
 use crate::playlist_rest::{AuthDeny, authorize_playlist_mutation};
-use bakasync_schema::room::Role;
-use bakasync_schema::room::RoomState;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant};
-use bakasync_store::seams::PlaylistAuthStore;
+use bakawatch_schema::room::Role;
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant};
+use bakawatch_store::seams::PlaylistAuthStore;
 
 fn state_with_roles() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
@@ -18,8 +18,8 @@ fn state_with_roles() -> RoomState {
 }
 
 /// Live store with the room and the identity hashes the cases below use.
-async fn fake() -> bakasync_store::store::LiveRooms {
-    let live = bakasync_store::test_helpers::live_store().await.live;
+async fn fake() -> bakawatch_store::store::LiveRooms {
+    let live = bakawatch_store::test_helpers::live_store().await.live;
     live.put_state(&state_with_roles())
         .await
         .expect("seed room");
@@ -37,7 +37,7 @@ async fn fake() -> bakasync_store::store::LiveRooms {
 }
 
 async fn decide(
-    rooms: &bakasync_store::store::LiveRooms,
+    rooms: &bakawatch_store::store::LiveRooms,
     state: &RoomState,
     user_id: Option<&str>,
     user_secret: Option<&str>,

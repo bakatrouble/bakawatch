@@ -14,8 +14,8 @@ use serde_json::json;
 
 use super::playback::{item_duration_ms, projected_ms};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
-use bakasync_schema::room::RoomState;
-use bakasync_schema::shared::AdvanceReason;
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::shared::AdvanceReason;
 
 pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
 

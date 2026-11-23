@@ -143,12 +143,12 @@ pub async fn connect_sql_only(url: &str) -> Result<SqlStore, crate::sql::SqlStor
 }
 
 /// Postgres base URL for scratch-database tests, from
-/// `BAKASYNC_TEST_POSTGRES_URL` (e.g.
-/// `postgres://user:pass@127.0.0.1:5432/bakasync_test`), or `None` when
+/// `BAKAWATCH_TEST_POSTGRES_URL` (e.g.
+/// `postgres://user:pass@127.0.0.1:5432/bakawatch_test`), or `None` when
 /// unset (the test prints SKIP and passes, as in `sql::tests`).
 #[must_use]
 pub fn postgres_test_base_url() -> Option<String> {
-    std::env::var("BAKASYNC_TEST_POSTGRES_URL").ok()
+    std::env::var("BAKAWATCH_TEST_POSTGRES_URL").ok()
 }
 
 /// Create a scratch Postgres database `db` on the admin connection and run
@@ -325,7 +325,7 @@ pub async fn live_sql(valkey: &Store) -> SqlStore {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     let url = format!(
-        "sqlite:file:bakasync-test-{}-{n}?mode=memory&cache=shared",
+        "sqlite:file:bakawatch-test-{}-{n}?mode=memory&cache=shared",
         std::process::id()
     );
     SqlStore::connect(&url, valkey.clone())

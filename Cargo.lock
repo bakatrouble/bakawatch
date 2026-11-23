@@ -593,22 +593,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync"
+name = "bakawatch"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
  "axum-vite-spa-bundle",
- "bakasync-api",
- "bakasync-auth",
- "bakasync-config",
- "bakasync-media",
- "bakasync-ratelimit",
- "bakasync-realtime",
- "bakasync-schema",
- "bakasync-store",
- "bakasync-telemetry",
- "bakasync-ws",
+ "bakawatch-api",
+ "bakawatch-auth",
+ "bakawatch-config",
+ "bakawatch-media",
+ "bakawatch-ratelimit",
+ "bakawatch-realtime",
+ "bakawatch-schema",
+ "bakawatch-store",
+ "bakawatch-telemetry",
+ "bakawatch-ws",
  "base64 0.23.1",
  "clap",
  "dotenvy",
@@ -636,21 +636,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-api"
+name = "bakawatch-api"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
  "axum-reverse-proxy",
- "bakasync-auth",
- "bakasync-config",
- "bakasync-media",
- "bakasync-ratelimit",
- "bakasync-realtime",
- "bakasync-schema",
- "bakasync-store",
- "bakasync-telemetry",
- "bakasync-ws",
+ "bakawatch-auth",
+ "bakawatch-config",
+ "bakawatch-media",
+ "bakawatch-ratelimit",
+ "bakawatch-realtime",
+ "bakawatch-schema",
+ "bakawatch-store",
+ "bakawatch-telemetry",
+ "bakawatch-ws",
  "clap",
  "futures-util",
  "http",
@@ -670,15 +670,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-auth"
+name = "bakawatch-auth"
 version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "bakasync-schema",
- "bakasync-store",
- "bakasync-telemetry",
+ "bakawatch-schema",
+ "bakawatch-store",
+ "bakawatch-telemetry",
  "base64 0.23.1",
  "hmac 0.13.0",
  "http",
@@ -696,7 +696,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-config"
+name = "bakawatch-config"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -705,13 +705,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-media"
+name = "bakawatch-media"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bakasync-schema",
- "bakasync-store",
- "bakasync-telemetry",
+ "bakawatch-schema",
+ "bakawatch-store",
+ "bakawatch-telemetry",
  "base64 0.23.1",
  "ipnet",
  "m3u8-rs",
@@ -729,11 +729,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-ratelimit"
+name = "bakawatch-ratelimit"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bakasync-schema",
+ "bakawatch-schema",
  "governor",
  "http",
  "ipnet",
@@ -746,16 +746,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-realtime"
+name = "bakawatch-realtime"
 version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
- "bakasync-media",
- "bakasync-ratelimit",
- "bakasync-schema",
- "bakasync-store",
- "bakasync-telemetry",
+ "bakawatch-media",
+ "bakawatch-ratelimit",
+ "bakawatch-schema",
+ "bakawatch-store",
+ "bakawatch-telemetry",
  "base64 0.23.1",
  "futures-util",
  "rand 0.10.4",
@@ -769,7 +769,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-schema"
+name = "bakawatch-schema"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -778,12 +778,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-store"
+name = "bakawatch-store"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "bakasync-schema",
- "bakasync-telemetry",
+ "bakawatch-schema",
+ "bakawatch-telemetry",
  "base64 0.23.1",
  "petname",
  "rand 0.10.4",
@@ -801,7 +801,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-telemetry"
+name = "bakawatch-telemetry"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -816,15 +816,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakasync-ws"
+name = "bakawatch-ws"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bakasync-ratelimit",
- "bakasync-realtime",
- "bakasync-schema",
- "bakasync-store",
- "bakasync-telemetry",
+ "bakawatch-ratelimit",
+ "bakawatch-realtime",
+ "bakawatch-schema",
+ "bakawatch-store",
+ "bakawatch-telemetry",
  "base64 0.23.1",
  "futures-util",
  "serde",

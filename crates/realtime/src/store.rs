@@ -1,10 +1,10 @@
 //! Room-state persistence on top of the Valkey [`Store`].
 //!
 //! [`Store::get_room_state`] reads `room:{id}:state` (key from
-//! [`bakasync_store::valkey::keys`]); [`Store::put_room_state`] writes the whole JSON
+//! [`bakawatch_store::valkey::keys`]); [`Store::put_room_state`] writes the whole JSON
 //! with one `SET` — atomic, no TTL. The inherent
 //! `impl Store` block (plus [`RoomStoreError`] and [`CasOutcome`]) lives in
-//! the `bakasync-store` crate; this module keeps the CAS retry seam, the pub/sub decoder, and the
+//! the `bakawatch-store` crate; this module keeps the CAS retry seam, the pub/sub decoder, and the
 //! `SaveRoomState` trait. Concurrent writers must use
 //! [`room_state_update`] instead: it fences the read-modify-write with the
 //! compare-and-set on [`RoomState::revision`],
@@ -17,12 +17,12 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::room::ownership::OwnerKindResolver;
-use bakasync_schema::room::{OwnerKind, RoomState};
-use bakasync_store::Store;
-use bakasync_store::room_state::{CasOutcome, RoomStoreError};
+use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_store::Store;
+use bakawatch_store::room_state::{CasOutcome, RoomStoreError};
 
 #[cfg(test)]
-use bakasync_store::valkey::keys;
+use bakawatch_store::valkey::keys;
 
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —
@@ -143,7 +143,7 @@ where
 /// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
 /// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
 pub async fn room_state_update<T, E>(
-    live: &bakasync_store::store::LiveRooms,
+    live: &bakawatch_store::store::LiveRooms,
     room_id: &str,
     mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
 ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
@@ -171,11 +171,11 @@ impl<'a> StoreOwnerKindResolver<'a> {
 }
 
 impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
-    type Error = bakasync_store::sql::SqlStoreError;
+    type Error = bakawatch_store::sql::SqlStoreError;
 
     async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
         Ok(
-            if bakasync_store::accounts::AccountRepo::find_by_uid(&self.store.accounts, user_id)
+            if bakawatch_store::accounts::AccountRepo::find_by_uid(&self.store.accounts, user_id)
                 .await?
                 .is_some()
             {

@@ -3,7 +3,7 @@
 //! YouTube-style signed URLs die after a few hours, so a proxied item starts
 //! answering upstream 401/403. The proxy handler answers that first request
 //! with 409 `upstream_expired` and fires
-//! [`StaleRefreshHook`](bakasync_media::proxy::StaleRefreshHook); this module is
+//! [`StaleRefreshHook`](bakawatch_media::proxy::StaleRefreshHook); this module is
 //! the real hook. On a 401/403 for a payload carrying `room_id` and
 //! `media_id`, it re-resolves the item's `source_url` through the same
 //! [`run_resolver`](super::playlist_live::run_resolver) the playlist add path
@@ -33,13 +33,13 @@ use super::playlist_live::{allowlist, run_resolver};
 use super::playlist_mint::{MintTarget, mint_playable_url};
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
-use bakasync_media::model::{ResolveFailure, ResolvedMedia};
-use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
-use bakasync_schema::room::RoomState;
-use bakasync_schema::shared::{Fanout, FanoutEvent};
-use bakasync_store::Store;
-use bakasync_store::seams::ReclaimRoomStore;
-use bakasync_store::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
+use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
+use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::shared::{Fanout, FanoutEvent};
+use bakawatch_store::Store;
+use bakawatch_store::seams::ReclaimRoomStore;
+use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook, TokenStore};
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale
 /// response inside this window starts no new refresh.
@@ -152,9 +152,9 @@ impl<R, T, D, V, C> StaleRefresh<R, T, D, V, C> {
 
 impl
     StaleRefresh<
-        bakasync_store::store::LiveRooms,
-        bakasync_store::store::Tokens,
-        bakasync_media::url_safety::dns::SystemDns,
+        bakawatch_store::store::LiveRooms,
+        bakawatch_store::store::Tokens,
+        bakawatch_media::url_safety::dns::SystemDns,
         LiveStaleResolve,
         SystemStaleClock,
     >
@@ -166,7 +166,7 @@ impl
         Self::new(StaleRefreshTarget {
             rooms: store.live.clone(),
             tokens: store.tokens.clone(),
-            dns: bakasync_media::url_safety::dns::SystemDns,
+            dns: bakawatch_media::url_safety::dns::SystemDns,
             fanout: fanout.clone(),
             allow: allowlist(serve),
             youtube_iframe_default: serve.youtube_iframe_default,

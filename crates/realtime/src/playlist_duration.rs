@@ -24,11 +24,11 @@ use super::playlist_thumbnail::is_fetchable_playable;
 use super::store::room_state_update;
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
-use bakasync_media::duration::probe_duration;
-use bakasync_media::url_safety::dns::SystemDns;
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_schema::room::RoomState;
-use bakasync_store::Store;
+use bakawatch_media::duration::probe_duration;
+use bakawatch_media::url_safety::dns::SystemDns;
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_schema::room::RoomState;
+use bakawatch_store::Store;
 
 /// Extra key carrying the probed duration, shared with the client
 /// write-back and the resolver stamp.
@@ -53,7 +53,7 @@ pub struct DurationJob {
 /// and the `ended` check agree on what "known" means.
 #[must_use]
 #[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
-pub fn known_duration_secs(item: &bakasync_schema::room::PlaylistItem) -> Option<f64> {
+pub fn known_duration_secs(item: &bakawatch_schema::room::PlaylistItem) -> Option<f64> {
     item_duration_ms(item).map(|ms| ms as f64 / 1000.0)
 }
 
@@ -123,7 +123,7 @@ pub async fn run_duration_job(
         Ok(secs) => secs,
         Err(e) => {
             tracing::debug!(
-                room = %bakasync_telemetry::redact::redact("roomId", &job.room_id),
+                room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
                 item = %job.item_id,
                 error = %e,
                 "duration probe failed; leaving the item unchanged"

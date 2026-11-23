@@ -18,7 +18,7 @@ use crate::upstream::upstream_buffered_client;
 
 /// Origin sent on probe requests. The value is arbitrary but fixed so ACAO
 /// matching is deterministic.
-pub const PROBE_ORIGIN: &str = "https://playback.bakasync.local";
+pub const PROBE_ORIGIN: &str = "https://playback.bakawatch.local";
 
 /// Probe request budget per HTTP verb (4 s).
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
@@ -274,7 +274,7 @@ mod tests {
         assert!(!acao_allows_browser_playback(Some("null")));
         // Substring of the origin must not match.
         assert!(!acao_allows_browser_playback(Some(
-            "https://playback.bakasync.local.evil.com"
+            "https://playback.bakawatch.local.evil.com"
         )));
     }
 

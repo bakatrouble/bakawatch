@@ -4,32 +4,32 @@
 // describe the answer for display; `detail` is the handler's human message
 // when it has one. The `error` member is not read here.
 
-export const PROBLEM_TYPE_PREFIX = 'bakasync:problem:';
+export const PROBLEM_TYPE_PREFIX = 'bakawatch:problem:';
 
 // Full `type` values the web branches on.
 export const PROBLEM_TYPE = {
-    accountDisabled: 'bakasync:problem:account_disabled',
-    confirmMismatch: 'bakasync:problem:confirm_mismatch',
-    currentPasswordRequired: 'bakasync:problem:current_password_required',
-    forbidden: 'bakasync:problem:forbidden',
-    invalidCurrentPassword: 'bakasync:problem:invalid_current_password',
-    invalidDisplayName: 'bakasync:problem:invalid_display_name',
-    invalidPayload: 'bakasync:problem:invalid_payload',
-    invalidSiteRole: 'bakasync:problem:invalid_site_role',
-    invalidUsername: 'bakasync:problem:invalid_username',
-    lastLoginMethod: 'bakasync:problem:last_login_method',
-    ownedRooms: 'bakasync:problem:owned_rooms',
-    passwordTooShort: 'bakasync:problem:password_too_short',
-    roomNotFound: 'bakasync:problem:room_not_found',
-    playlistLimit: 'bakasync:problem:playlist_limit',
-    selfActionForbidden: 'bakasync:problem:self_action_forbidden',
-    slugInvalid: 'bakasync:problem:slug_invalid',
-    slugTaken: 'bakasync:problem:slug_taken',
-    targetNotInRoom: 'bakasync:problem:target_not_in_room',
-    cannotChangeOwner: 'bakasync:problem:cannot_change_owner',
-    unauthorized: 'bakasync:problem:unauthorized',
-    unknownProvider: 'bakasync:problem:unknown_provider',
-    usernameTaken: 'bakasync:problem:username_taken',
+    accountDisabled: 'bakawatch:problem:account_disabled',
+    confirmMismatch: 'bakawatch:problem:confirm_mismatch',
+    currentPasswordRequired: 'bakawatch:problem:current_password_required',
+    forbidden: 'bakawatch:problem:forbidden',
+    invalidCurrentPassword: 'bakawatch:problem:invalid_current_password',
+    invalidDisplayName: 'bakawatch:problem:invalid_display_name',
+    invalidPayload: 'bakawatch:problem:invalid_payload',
+    invalidSiteRole: 'bakawatch:problem:invalid_site_role',
+    invalidUsername: 'bakawatch:problem:invalid_username',
+    lastLoginMethod: 'bakawatch:problem:last_login_method',
+    ownedRooms: 'bakawatch:problem:owned_rooms',
+    passwordTooShort: 'bakawatch:problem:password_too_short',
+    roomNotFound: 'bakawatch:problem:room_not_found',
+    playlistLimit: 'bakawatch:problem:playlist_limit',
+    selfActionForbidden: 'bakawatch:problem:self_action_forbidden',
+    slugInvalid: 'bakawatch:problem:slug_invalid',
+    slugTaken: 'bakawatch:problem:slug_taken',
+    targetNotInRoom: 'bakawatch:problem:target_not_in_room',
+    cannotChangeOwner: 'bakawatch:problem:cannot_change_owner',
+    unauthorized: 'bakawatch:problem:unauthorized',
+    unknownProvider: 'bakawatch:problem:unknown_provider',
+    usernameTaken: 'bakawatch:problem:username_taken',
 } as const;
 
 // A failed HTTP answer. `type` is '' when the body is not a problem (for

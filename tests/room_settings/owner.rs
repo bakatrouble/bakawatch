@@ -7,7 +7,7 @@ use serde_json::json;
 use tower_sessions::MemoryStore;
 
 use super::helpers::*;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_store::test_helpers::live_store;
 
 #[tokio::test]
 async fn owner_sets_password_and_response_carries_new_version() {
@@ -109,7 +109,7 @@ async fn bad_fields_reject_all_or_nothing() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "slug_invalid");
-    assert_eq!(body["type"], "bakasync:problem:slug_invalid");
+    assert_eq!(body["type"], "bakawatch:problem:slug_invalid");
     let stored = read_room(&store, "room-1").await;
     assert!(!stored.room_security.join_password_enabled);
     assert_eq!(stored.owner_id, uid);

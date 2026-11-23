@@ -5,7 +5,7 @@
 //! no-op stale hook, HLS rewrite, system DNS, and a
 //! manual-redirect transport. Rate layers (IP 240/min, token 120/min) are
 //! installed by the injected closure passed to
-//! [`router_with`](bakasync_media::proxy::router_with); failures render
+//! [`router_with`](bakawatch_media::proxy::router_with); failures render
 //! through [`proxy_error_response`].
 
 use axum::Router;
@@ -13,13 +13,13 @@ use axum::response::Response;
 
 use crate::ratelimit_layers::{proxy_ip_limit, proxy_token_limit};
 use crate::routes::http_problem::problem_response;
-use bakasync_config::ServeConfig;
-use bakasync_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
-use bakasync_realtime::playlist_stale_refresh::StaleRefresh;
-use bakasync_schema::shared::Fanout;
-use bakasync_store::Store;
+use bakawatch_config::ServeConfig;
+use bakawatch_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
+use bakawatch_realtime::playlist_stale_refresh::StaleRefresh;
+use bakawatch_schema::shared::Fanout;
+use bakawatch_store::Store;
 
 /// Map a media proxy failure to its HTTP error: bare status for `HEAD`,
 /// RFC 9457 problem response for `GET`. This is the media crate's error
@@ -44,7 +44,7 @@ pub fn router(store: &Store, config: &ServeConfig, fanout: &Fanout) -> Result<Ro
         store,
         config,
         fanout,
-        bakasync_ratelimit::metrics::RateLimitMetrics::new(),
+        bakawatch_ratelimit::metrics::RateLimitMetrics::new(),
     )
 }
 
@@ -54,11 +54,11 @@ pub fn router_with_metrics(
     store: &Store,
     config: &ServeConfig,
     fanout: &Fanout,
-    metrics: bakasync_ratelimit::metrics::RateLimitMetrics,
+    metrics: bakawatch_ratelimit::metrics::RateLimitMetrics,
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
-    Ok(bakasync_media::proxy::router_with(
+    Ok(bakawatch_media::proxy::router_with(
         ProxyState {
             tokens: store.tokens.clone(),
             dns: SystemDns,

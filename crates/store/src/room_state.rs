@@ -6,7 +6,7 @@
 //! half in SQL, the ephemeral half in the `room:{id}:state` Valkey key.
 //! Nothing here touches an inner handle.
 
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 use thiserror::Error;
 
 /// Atomically replaces the ephemeral half in `room:{id}:state` only when its

@@ -27,7 +27,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const deleteAccount = <ThrowOnError extends boolean = false>(options?: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/account',
@@ -47,7 +47,7 @@ export const deleteAccount = <ThrowOnError extends boolean = false>(options?: Op
 export const setDisplayName = <ThrowOnError extends boolean = false>(options: Options<SetDisplayNameData, ThrowOnError>): RequestResult<SetDisplayNameResponses, SetDisplayNameErrors, ThrowOnError> => (options.client ?? client).post<SetDisplayNameResponses, SetDisplayNameErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/account/display-name',
@@ -68,7 +68,7 @@ export const setDisplayName = <ThrowOnError extends boolean = false>(options: Op
 export const changePassword = <ThrowOnError extends boolean = false>(options: Options<ChangePasswordData, ThrowOnError>): RequestResult<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/account/password',
@@ -87,7 +87,7 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
 export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/admin/users',
@@ -104,7 +104,7 @@ export const listUsers = <ThrowOnError extends boolean = false>(options?: Option
 export const patchUser = <ThrowOnError extends boolean = false>(options: Options<PatchUserData, ThrowOnError>): RequestResult<PatchUserResponses, PatchUserErrors, ThrowOnError> => (options.client ?? client).patch<PatchUserResponses, PatchUserErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/admin/users/{uid}',
@@ -123,7 +123,7 @@ export const patchUser = <ThrowOnError extends boolean = false>(options: Options
 export const listRooms = <ThrowOnError extends boolean = false>(options?: Options<ListRoomsData, ThrowOnError>): RequestResult<ListRoomsResponses, ListRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListRoomsResponses, ListRoomsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/admin/rooms',
@@ -258,7 +258,7 @@ export const checkHandler = <ThrowOnError extends boolean = false>(options: Opti
 export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Options<ListMyRoomsData, ThrowOnError>): RequestResult<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/me/rooms',
@@ -274,7 +274,7 @@ export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Opti
 export const oidcUnlink = <ThrowOnError extends boolean = false>(options?: Options<OidcUnlinkData, ThrowOnError>): RequestResult<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError> => (options?.client ?? client).delete<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/auth/oidc/link',
@@ -294,7 +294,7 @@ export const oidcUnlink = <ThrowOnError extends boolean = false>(options?: Optio
 export const oidcLink = <ThrowOnError extends boolean = false>(options?: Options<OidcLinkData, ThrowOnError>): RequestResult<unknown, OidcLinkErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLinkErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/auth/oidc/link',
@@ -330,7 +330,7 @@ export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Opt
 export const addUrlHandler = <ThrowOnError extends boolean = false>(options: Options<AddUrlHandlerData, ThrowOnError>): RequestResult<AddUrlHandlerResponses, AddUrlHandlerErrors, ThrowOnError> => (options.client ?? client).post<AddUrlHandlerResponses, AddUrlHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/items',
@@ -350,7 +350,7 @@ export const addUrlHandler = <ThrowOnError extends boolean = false>(options: Opt
 export const addLocalHandler = <ThrowOnError extends boolean = false>(options: Options<AddLocalHandlerData, ThrowOnError>): RequestResult<AddLocalHandlerResponses, AddLocalHandlerErrors, ThrowOnError> => (options.client ?? client).post<AddLocalHandlerResponses, AddLocalHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/items/local',
@@ -369,7 +369,7 @@ export const addLocalHandler = <ThrowOnError extends boolean = false>(options: O
 export const removeHandler = <ThrowOnError extends boolean = false>(options: Options<RemoveHandlerData, ThrowOnError>): RequestResult<RemoveHandlerResponses, RemoveHandlerErrors, ThrowOnError> => (options.client ?? client).delete<RemoveHandlerResponses, RemoveHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/items/{itemId}',
@@ -386,7 +386,7 @@ export const removeHandler = <ThrowOnError extends boolean = false>(options: Opt
 export const renameHandler = <ThrowOnError extends boolean = false>(options: Options<RenameHandlerData, ThrowOnError>): RequestResult<RenameHandlerResponses, RenameHandlerErrors, ThrowOnError> => (options.client ?? client).patch<RenameHandlerResponses, RenameHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/items/{itemId}',
@@ -403,7 +403,7 @@ export const renameHandler = <ThrowOnError extends boolean = false>(options: Opt
 export const retryHandler = <ThrowOnError extends boolean = false>(options: Options<RetryHandlerData, ThrowOnError>): RequestResult<RetryHandlerResponses, RetryHandlerErrors, ThrowOnError> => (options.client ?? client).post<RetryHandlerResponses, RetryHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/items/{itemId}/retry',
@@ -420,7 +420,7 @@ export const retryHandler = <ThrowOnError extends boolean = false>(options: Opti
 export const moveHandler = <ThrowOnError extends boolean = false>(options: Options<MoveHandlerData, ThrowOnError>): RequestResult<MoveHandlerResponses, MoveHandlerErrors, ThrowOnError> => (options.client ?? client).post<MoveHandlerResponses, MoveHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/items/{itemId}/move',
@@ -442,7 +442,7 @@ export const moveHandler = <ThrowOnError extends boolean = false>(options: Optio
 export const importHandler = <ThrowOnError extends boolean = false>(options: Options<ImportHandlerData, ThrowOnError>): RequestResult<ImportHandlerResponses, ImportHandlerErrors, ThrowOnError> => (options.client ?? client).post<ImportHandlerResponses, ImportHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/import',
@@ -463,7 +463,7 @@ export const importHandler = <ThrowOnError extends boolean = false>(options: Opt
 export const deleteRoomHandler = <ThrowOnError extends boolean = false>(options: Options<DeleteRoomHandlerData, ThrowOnError>): RequestResult<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}',
@@ -483,7 +483,7 @@ export const deleteRoomHandler = <ThrowOnError extends boolean = false>(options:
 export const updateParticipantRole = <ThrowOnError extends boolean = false>(options: Options<UpdateParticipantRoleData, ThrowOnError>): RequestResult<UpdateParticipantRoleResponses, UpdateParticipantRoleErrors, ThrowOnError> => (options.client ?? client).put<UpdateParticipantRoleResponses, UpdateParticipantRoleErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/participants/{userId}/role',
@@ -505,7 +505,7 @@ export const updateParticipantRole = <ThrowOnError extends boolean = false>(opti
 export const patchRoomSettings = <ThrowOnError extends boolean = false>(options: Options<PatchRoomSettingsData, ThrowOnError>): RequestResult<PatchRoomSettingsResponses, PatchRoomSettingsErrors, ThrowOnError> => (options.client ?? client).patch<PatchRoomSettingsResponses, PatchRoomSettingsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
-            name: 'bakasync_session',
+            name: 'bakawatch_session',
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/settings',

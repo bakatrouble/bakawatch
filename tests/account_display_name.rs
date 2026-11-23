@@ -18,16 +18,16 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::routes::account_routes::{PasswordState, router};
-use bakasync_api::routes::auth::AuthConfig;
-use bakasync_api::routes::me::{MeConfig, MeState};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::accounts::{presence_name, validate_account_display_name};
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_store::Store;
-use bakasync_store::accounts::{AccountStore, RegisterOutcome, register_account};
-use bakasync_store::test_helpers::live_store;
+use bakawatch_api::routes::account_routes::{PasswordState, router};
+use bakawatch_api::routes::auth::AuthConfig;
+use bakawatch_api::routes::me::{MeConfig, MeState};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::accounts::{presence_name, validate_account_display_name};
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::{AccountStore, RegisterOutcome, register_account};
+use bakawatch_store::test_helpers::live_store;
 
 fn config() -> AuthConfig {
     AuthConfig {
@@ -60,7 +60,7 @@ fn me_app(backend: Store) -> axum::Router {
     axum::Router::new()
         .nest(
             "/api",
-            bakasync_api::routes::me::router(MeState::new(
+            bakawatch_api::routes::me::router(MeState::new(
                 backend,
                 MeConfig {
                     allow_anonymous: true,

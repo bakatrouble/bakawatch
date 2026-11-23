@@ -10,13 +10,13 @@
 //! from `room:index` (which frees the slug), from the owner's
 //! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
 //! never indexed), from `room:pending-prunes`, and from the SQL registry
-//! ([`RoomRegistry::remove_room`](bakasync_store::RoomRegistry)). Proxy
-//! tokens need no sweep: [`bakasync_media::proxy::handler::RoomExists`]
+//! ([`RoomRegistry::remove_room`](bakawatch_store::RoomRegistry)). Proxy
+//! tokens need no sweep: [`bakawatch_media::proxy::handler::RoomExists`]
 //! reads the state key, so a deleted room rejects its tokens. The caller must
 //! be the owner (session account, or the anonymous `userId + userSecret`
 //! pair, T06) or a site admin; an admin deleting someone else's room writes
-//! one entry through the [`AuditLog`](bakasync_store::AuditLog) trait (SQL
-//! in production). The Valkey seam is [`bakasync_store::seams::DeleteStore`].
+//! one entry through the [`AuditLog`](bakawatch_store::AuditLog) trait (SQL
+//! in production). The Valkey seam is [`bakawatch_store::seams::DeleteStore`].
 pub mod request;
 
 use std::fmt::Debug;
@@ -24,11 +24,11 @@ use std::fmt::Debug;
 use serde_json::json;
 
 use crate::identity::stored_identity_matches;
-use bakasync_schema::room::caller::{Caller, SiteRole};
-use bakasync_schema::room::{OwnerKind, RoomState};
-use bakasync_store::seams::DeleteStore;
-use bakasync_store::valkey::keys;
-use bakasync_store::{AuditLog, RoomRegistry};
+use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_store::seams::DeleteStore;
+use bakawatch_store::valkey::keys;
+use bakawatch_store::{AuditLog, RoomRegistry};
 
 /// Outcome of [`delete_room`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,8 +154,8 @@ pub async fn delete_room<L: DeleteStore, R: RoomRegistry, A: AuditLog>(
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     }
     tracing::info!(
-        room = %bakasync_telemetry::redact::redact("roomId", room_id),
-        actor = %bakasync_telemetry::redact::redact("userId", actor.user_id()),
+        room = %bakawatch_telemetry::redact::redact("roomId", room_id),
+        actor = %bakawatch_telemetry::redact::redact("userId", actor.user_id()),
         admin = admin,
         "room deleted"
     );
@@ -206,7 +206,7 @@ fn store_error(err: &impl Debug) -> String {
 }
 
 /// Current Unix time in seconds, for audit entries. Local copy of the
-/// `bakasync_store::cli_admin::now_secs` helper, so the crate never imports
+/// `bakawatch_store::cli_admin::now_secs` helper, so the crate never imports
 /// the CLI layer; second resolution matches the A06 entries.
 fn now_secs() -> u64 {
     std::time::SystemTime::now()

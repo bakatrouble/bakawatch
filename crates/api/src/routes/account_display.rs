@@ -12,8 +12,8 @@ use tower_sessions::Session;
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::routes::http_problem::problem_response;
-use bakasync_auth::account::DisplayNameError;
-use bakasync_schema::http::DisplayNameBody;
+use bakawatch_auth::account::DisplayNameError;
+use bakawatch_schema::http::DisplayNameBody;
 
 fn invalid(code: &str, message: &str) -> Response {
     problem_response(StatusCode::BAD_REQUEST, code, Some(message))
@@ -36,7 +36,7 @@ pub async fn set_display_name(
     session: Session,
     Json(body): Json<DisplayNameBody>,
 ) -> Response {
-    let result = bakasync_auth::account::set_display_name(
+    let result = bakawatch_auth::account::set_display_name(
         &state.store.accounts,
         &session,
         body.display_name.as_deref(),

@@ -25,15 +25,15 @@ use axum::http::request::Parts;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use bakasync_realtime::hub::rooms::SocketId;
+use bakawatch_realtime::hub::rooms::SocketId;
 
 use crate::WsState;
-use bakasync_ratelimit::room::RoomUser;
-use bakasync_realtime::dispatch::join::SessionKind;
-use bakasync_realtime::dispatch::router::{RouteOutcome, error_event};
-use bakasync_schema::room::Role;
-use bakasync_schema::shared::RoomErrorMessage;
-use bakasync_schema::ws::ClientMessage;
+use bakawatch_ratelimit::room::RoomUser;
+use bakawatch_realtime::dispatch::join::SessionKind;
+use bakawatch_realtime::dispatch::router::{RouteOutcome, error_event};
+use bakawatch_schema::room::Role;
+use bakawatch_schema::shared::RoomErrorMessage;
+use bakawatch_schema::ws::ClientMessage;
 
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;
@@ -85,7 +85,7 @@ pub struct SocketState {
     pub role: Role,
     /// Caller proven at the last successful `room:join` (account or
     /// anonymous pair); used by `room:delete` for the ownership check.
-    pub caller: Option<bakasync_schema::room::caller::Caller>,
+    pub caller: Option<bakawatch_schema::room::caller::Caller>,
 }
 
 impl SocketState {
@@ -277,8 +277,8 @@ pub async fn dispatch_inbound_envelope(
         msg_type = %msg_type,
         outcome = %outcome,
         elapsed_ms = started.elapsed().as_millis(),
-        room = ?room.as_deref().map(|id| bakasync_telemetry::redact::redact("roomId", id)),
-        user = ?user.as_deref().map(|id| bakasync_telemetry::redact::redact("userId", id)),
+        room = ?room.as_deref().map(|id| bakawatch_telemetry::redact::redact("roomId", id)),
+        user = ?user.as_deref().map(|id| bakawatch_telemetry::redact::redact("userId", id)),
         "ws dispatch"
     );
     ok

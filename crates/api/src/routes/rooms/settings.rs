@@ -41,11 +41,11 @@ use tower_sessions::Session;
 use super::RoomsState;
 use super::settings_patch::into_settings_patch;
 use crate::routes::http_problem::problem_response;
-use bakasync_auth::caller;
-use bakasync_realtime::room_settings::{SettingsAttempt, SettingsRefusal, patch_settings};
-use bakasync_schema::http::RoomSettingsPatch;
-use bakasync_schema::shared::room::snapshot::snapshot_payload;
-use bakasync_ws::WsState;
+use bakawatch_auth::caller;
+use bakawatch_realtime::room_settings::{SettingsAttempt, SettingsRefusal, patch_settings};
+use bakawatch_schema::http::RoomSettingsPatch;
+use bakawatch_schema::shared::room::snapshot::snapshot_payload;
+use bakawatch_ws::WsState;
 
 fn err(status: StatusCode, code: &str) -> Response {
     problem_response(status, code, None)
@@ -127,7 +127,7 @@ pub async fn patch_room_settings(
                 Json(snapshot_payload(
                     &next,
                     youtube_default,
-                    bakasync_store::slugs::is_permanent(&next),
+                    bakawatch_store::slugs::is_permanent(&next),
                 )),
             )
                 .into_response()

@@ -1,7 +1,7 @@
 //! API rate-limit layers: denial-to-response mapping plus the named constructors.
 //!
 //! The generic machinery (quotas, keyed layers, extractors, counters) lives
-//! in `bakasync-ratelimit`; this module passes [`governor_problem`] as the
+//! in `bakawatch-ratelimit`; this module passes [`governor_problem`] as the
 //! denial handler so denials render as problem responses.
 
 use std::num::NonZeroU32;
@@ -10,13 +10,13 @@ use axum::response::Response;
 use tower_governor::GovernorError;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers, status_code};
-use bakasync_ratelimit::http::{
+use bakawatch_ratelimit::http::{
     KeyedRateLimitLayer, MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, OTLP_IP_BURST,
     OTLP_IP_PER_MINUTE, PLAYLIST_PREVIEW_BURST, PLAYLIST_PREVIEW_PER_MINUTE, PROXY_IP_BURST,
     PROXY_IP_PER_MINUTE, PROXY_TOKEN_BURST, PROXY_TOKEN_PER_MINUTE, keyed_limit_nonzero,
 };
-use bakasync_ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
-use bakasync_ratelimit::nonzero;
+use bakawatch_ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
+use bakawatch_ratelimit::nonzero;
 
 /// Problem response for a `tower-governor` denial. Keeps the limiter's
 /// headers (`Retry-After` and friends) and the `retry-after` wait in the

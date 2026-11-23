@@ -2,7 +2,7 @@
 //! nests (roles, owner kind, playlist items, playback, participants, the
 //! action-log entry, and the join-password record). Pure data and the
 //! constructors that keep it well formed; the rules that change a room live
-//! in `bakasync-realtime` (rules) and `bakasync-store` (publish and slugs).
+//! in `bakawatch-realtime` (rules) and `bakawatch-store` (publish and slugs).
 
 use std::collections::HashMap;
 
@@ -282,7 +282,7 @@ pub struct RoomState {
     pub generation: u64,
     pub structural_revision: u64,
     /// CAS fencing counter: `0` for records stored before fencing (`serde(default)` backfills); bumped on
-    /// every `bakasync_realtime::store::room_state_update` write.
+    /// every `bakawatch_realtime::store::room_state_update` write.
     #[serde(default)]
     pub revision: u64,
 }

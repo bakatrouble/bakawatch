@@ -17,21 +17,21 @@
 
 use std::net::IpAddr;
 
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync_realtime::playlist_cmd::PlaylistCtx;
-use bakasync_realtime::playlist_import::{
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::playlist_cmd::PlaylistCtx;
+use bakawatch_realtime::playlist_import::{
     AddedItem, DUPLICATE_REASON, EntryIssue, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE,
     UNKNOWN_ENTRY_REASON, authorize_import, import_entries, import_result_event,
     invalid_payload_event, parse_import_payload_value, preview_not_found_event,
 };
-use bakasync_realtime::playlist_preview::{
+use bakawatch_realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, load_preview, save_preview,
 };
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, RoomState};
-use bakasync_store::test_helpers::live_store;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;
 

@@ -20,14 +20,14 @@
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
-use bakasync::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
-use bakasync_auth::local::{hash_password, verify_password};
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::cli_admin::AdminStore as _;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakawatch::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
+use bakawatch_auth::local::{hash_password, verify_password};
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::cli_admin::AdminStore as _;
+use bakawatch_store::sql::SqlStore;
+use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
-/// Canned [`PasswordReader`](bakasync::cli::admin::PasswordReader) for tests.
+/// Canned [`PasswordReader`](bakawatch::cli::admin::PasswordReader) for tests.
 #[derive(Debug, Clone)]
 struct FakePasswordReader(Result<String, AdminError>);
 
@@ -43,7 +43,7 @@ impl FakePasswordReader {
     }
 }
 
-impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
+impl bakawatch::cli::admin::PasswordReader for FakePasswordReader {
     fn read_password(&self) -> Result<String, AdminError> {
         self.0.clone()
     }
@@ -51,7 +51,7 @@ impl bakasync::cli::admin::PasswordReader for FakePasswordReader {
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
 async fn seed(store: &SqlStore, username: &str, password_hash: &str, role: &str) -> String {
-    use bakasync_store::accounts::{RegisterOutcome, register_account};
+    use bakawatch_store::accounts::{RegisterOutcome, register_account};
     let uid = match register_account(store, username, password_hash)
         .await
         .unwrap()
@@ -227,7 +227,7 @@ async fn audit_entry_carries_actor_action_target_time() {
 }
 
 fn bin() -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_bakasync"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_bakawatch"));
     // Cleared so ambient proxy vars cannot leak into the child; every needed
     // variable is set explicitly per test.
     cmd.env_clear();
@@ -267,8 +267,8 @@ async fn admin_create_without_valkey_url_is_exit_1() {
 /// run with `VALKEY_TEST_URL` set (see the module docs).
 #[tokio::test]
 async fn live_valkey_admin_create_binary() {
-    use bakasync_store::AuditLog as _;
-    use bakasync_store::cli_admin::AdminStore as _;
+    use bakawatch_store::AuditLog as _;
+    use bakawatch_store::cli_admin::AdminStore as _;
 
     fn run_create(url: &str, db_url: &str, username: &str, password: &str) -> std::process::Output {
         let mut child = bin();
@@ -276,22 +276,22 @@ async fn live_valkey_admin_create_binary() {
             .env("VALKEY_URL", url)
             .env("DATABASE_URL", db_url)
             // The result line is asserted on stdout; keep INFO logs out of it.
-            .env("BAKASYNC_LOG", "error")
+            .env("BAKAWATCH_LOG", "error")
             .arg("admin")
             .arg("create")
             .arg(username)
             .stdin(Stdio::piped());
-        let mut child = child.spawn().expect("spawn bakasync");
+        let mut child = child.spawn().expect("spawn bakawatch");
         child
             .stdin
             .as_mut()
             .expect("piped stdin")
             .write_all(format!("{password}\n").as_bytes())
             .expect("write password to stdin");
-        child.wait_with_output().expect("wait for bakasync")
+        child.wait_with_output().expect("wait for bakawatch")
     }
 
-    let url = bakasync_store::test_helpers::valkey_test_url();
+    let url = bakawatch_store::test_helpers::valkey_test_url();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
@@ -319,7 +319,7 @@ async fn live_valkey_admin_create_binary() {
     );
     assert!(!text(&out).contains(password), "password never printed");
 
-    let meta = bakasync_store::test_helpers::connect_sql_only(&db_url)
+    let meta = bakawatch_store::test_helpers::connect_sql_only(&db_url)
         .await
         .expect("connect to SQL metadata");
     let row = meta.find_by_name(&username).await.unwrap().unwrap();
@@ -353,7 +353,7 @@ async fn live_valkey_admin_create_binary() {
 
 /// Audit entries, newest first, as the admin API reads them.
 async fn audit_entries(store: &SqlStore) -> Vec<String> {
-    bakasync_store::AuditLog::list_audit(store, 0, 1000)
+    bakawatch_store::AuditLog::list_audit(store, 0, 1000)
         .await
         .expect("list audit")
 }

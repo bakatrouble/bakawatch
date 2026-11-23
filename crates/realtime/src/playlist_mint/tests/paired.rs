@@ -2,7 +2,7 @@
 //! are dropped, through the store-backed token store.
 
 use super::*;
-use bakasync_store::tokens::PROXY_PATH_PREFIX;
+use bakawatch_store::tokens::PROXY_PATH_PREFIX;
 
 fn public_video(id: &str, height: u32, src: &str) -> PairedVideo {
     PairedVideo {
@@ -67,7 +67,7 @@ async fn finalized_paired_body(
 
 #[tokio::test]
 async fn paired_hls_mints_only_the_master() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
     let mut media = relay_media("https://cdn.example/master.m3u8");
     media.paired_hls = Some(PairedHls {
@@ -103,7 +103,7 @@ async fn paired_hls_mints_only_the_master() {
 
 #[tokio::test]
 async fn paired_master_children_become_proxy_urls() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let videos = vec![
         public_video("v720", 720, "https://cdn.example/v720.m3u8"),
         public_video("v360", 360, "https://cdn.example/v360.m3u8"),
@@ -124,7 +124,7 @@ async fn paired_master_children_become_proxy_urls() {
 
 #[tokio::test]
 async fn paired_master_private_child_is_dropped_not_leaked() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let videos = vec![public_video("v720", 720, "https://cdn.example/v720.m3u8")];
     let audio = public_audio("https://cdn.example/a.m3u8");
     let mut master = build_paired_master(&videos, std::slice::from_ref(&audio));

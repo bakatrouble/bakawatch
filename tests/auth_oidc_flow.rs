@@ -13,12 +13,12 @@
 
 use tower_sessions::MemoryStore;
 
-use bakasync_auth::oidc_flow::{PendingLogin, save_pending, take_pending};
-use bakasync_auth::sessions::test_session;
-use bakasync_store::identities::{
+use bakawatch_auth::oidc_flow::{PendingLogin, save_pending, take_pending};
+use bakawatch_auth::sessions::test_session;
+use bakawatch_store::identities::{
     FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
 };
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn username_prefers_preferred_username() {

@@ -11,11 +11,11 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_auth::throttle::{
+use bakawatch_auth::throttle::{
     check_login_throttle, evaluate_login_throttle, record_login_failure,
 };
-use bakasync_store::test_helpers::live_valkey;
-use bakasync_store::throttle::{
+use bakawatch_store::test_helpers::live_valkey;
+use bakawatch_store::throttle::{
     LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, ThrottleStore,
     login_throttle_keys,
 };

@@ -5,15 +5,15 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
-use bakasync_schema::shared::{Fanout, FanoutEvent};
+use bakawatch_schema::shared::{Fanout, FanoutEvent};
 
 use super::hls::{master_playlist_text, variant_playlist_text};
 use super::range::{ParsedRange, RangeError, parse_range_header};
 use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, invalidate_room_viewers, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
-use bakasync_store::media::model::LocalMediaMeta;
-use bakasync_store::media::seams::LocalStore;
+use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::seams::LocalStore;
 
 /// What a range read needs: the store, the fan-out to ask the owner's
 /// provider for blocks, the pending reads, the provider presence, and how
@@ -238,7 +238,7 @@ pub async fn gate<S: LocalStore>(
     }
     if !service.providers.is_online(&meta.room_id, &meta.id) {
         if let Err(err) = invalidate_room_viewers(&service.store, &meta.room_id).await {
-            tracing::warn!(room = %bakasync_telemetry::redact::redact("room", &meta.room_id), %err, "local hls: viewer invalidation failed");
+            tracing::warn!(room = %bakawatch_telemetry::redact::redact("room", &meta.room_id), %err, "local hls: viewer invalidation failed");
         }
         return Err(RangeRefusal::OwnerOffline);
     }

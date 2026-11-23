@@ -21,12 +21,12 @@ use crate::routes::http_problem::problem_response;
 use tower_sessions::Session;
 
 use super::auth::AuthConfig;
-use bakasync_auth::account::ChangeError;
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_schema::http::PasswordRequest;
-use bakasync_store::Store;
+use bakawatch_auth::account::ChangeError;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_schema::http::PasswordRequest;
+use bakawatch_store::Store;
 
-pub use bakasync_store::password::TRACK_SESSION_SCRIPT;
+pub use bakawatch_store::password::TRACK_SESSION_SCRIPT;
 
 /// Handler state: the connected store, the session records, and config.
 #[derive(Debug, Clone)]
@@ -35,7 +35,7 @@ pub struct PasswordState {
     pub store: Store,
     /// Live session records (deleted on revoke).
     pub sessions: ValkeySessionStore,
-    /// Copied from [`ServeConfig`](bakasync_config::ServeConfig) at startup.
+    /// Copied from [`ServeConfig`](bakawatch_config::ServeConfig) at startup.
     pub config: AuthConfig,
 }
 
@@ -123,7 +123,7 @@ pub async fn change_password(
             "local accounts are disabled",
         );
     }
-    let result = bakasync_auth::account::change_password(
+    let result = bakawatch_auth::account::change_password(
         &state.store.accounts,
         &state.sessions,
         &session,

@@ -1,14 +1,14 @@
 //! Local-file media handlers: decode, gate, then hand the work to
-//! `bakasync_realtime::hub::{local_media, abr}` and send what comes back.
+//! `bakawatch_realtime::hub::{local_media, abr}` and send what comes back.
 
 use tokio::sync::mpsc;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
-use bakasync_realtime::hub::abr;
-use bakasync_realtime::hub::local_media::{self, ReadyMeta};
+use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_realtime::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_realtime::hub::abr;
+use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
 
 /// Run a C2S `local-media:chunk` (L01): route the provider's answer to the
 /// parked `local-media:read` request. Late or unknown `requestId`s are
@@ -17,7 +17,7 @@ pub(crate) async fn handle_local_chunk(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::LocalMediaChunkMessage,
+    msg: &bakawatch_schema::ws::LocalMediaChunkMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
@@ -54,7 +54,7 @@ pub(crate) async fn handle_local_ready(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::LocalMediaReadyMessage,
+    msg: &bakawatch_schema::ws::LocalMediaReadyMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:ready") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
@@ -87,7 +87,7 @@ pub(crate) async fn handle_abr_publish(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::AbrPublishMessage,
+    msg: &bakawatch_schema::ws::AbrPublishMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:abr:publish") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
@@ -113,7 +113,7 @@ pub(crate) async fn handle_viewer_remint(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::ViewerRemintMessage,
+    msg: &bakawatch_schema::ws::ViewerRemintMessage,
 ) -> bool {
     let room = msg
         .envelope

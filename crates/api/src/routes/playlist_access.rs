@@ -1,12 +1,12 @@
 //! The api side of playlist authorization: the session's account, as the
 //! realtime pipeline reads it. The decision itself lives in
-//! `bakasync_realtime::playlist_rest`.
+//! `bakawatch_realtime::playlist_rest`.
 
 use tower_sessions::Session;
 
-use bakasync_auth::caller;
-use bakasync_schema::room::caller::Caller;
-use bakasync_store::accounts::AccountRepo;
+use bakawatch_auth::caller;
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_store::accounts::AccountRepo;
 
 #[allow(clippy::result_unit_err)] // every caller maps a failure to an internal error.
 /// The session's account as a caller: `Ok(None)` for an anonymous session,

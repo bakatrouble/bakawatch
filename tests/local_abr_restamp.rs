@@ -17,11 +17,11 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, PlaylistItem, Role};
-use bakasync_schema::ws::ClientMessage;
-use bakasync_ws::{SocketState, WsState};
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, PlaylistItem, Role};
+use bakawatch_schema::ws::ClientMessage;
+use bakawatch_ws::{SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";
@@ -33,7 +33,7 @@ fn envelope(value: Value) -> ClientMessage {
 
 #[tokio::test]
 async fn abr_publish_restamps_parent_playable_to_hls() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let mut room = create_room_state(ROOM, OWNER, OwnerKind::User, 1_700_000_000_000);
     room.playlist.push(PlaylistItem {
         id: "item-0".to_owned(),
@@ -53,7 +53,7 @@ async fn abr_publish_restamps_parent_playable_to_hls() {
     sock.rooms.insert(ROOM.to_owned());
     sock.user_id = Some(OWNER.to_owned());
     sock.role = Role::Owner;
-    let ok = Box::pin(bakasync_ws::dispatch_inbound_envelope(
+    let ok = Box::pin(bakawatch_ws::dispatch_inbound_envelope(
         &state,
         &tx,
         &mut sock,

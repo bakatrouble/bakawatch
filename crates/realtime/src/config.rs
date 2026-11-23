@@ -1,11 +1,11 @@
 //! WS engine config: the subset of the serve config the
 //! realtime engine and the socket transport read.
 //!
-//! The crate must not import the API config layer, so `bakasync-api`
+//! The crate must not import the API config layer, so `bakawatch-api`
 //! fills this struct through `ws_config_from_serve`. Tests use
 //! [`WsConfig::test_config`], which pins the engine defaults.
 
-use bakasync_media::ytdlp::YtDlpConfig;
+use bakawatch_media::ytdlp::YtDlpConfig;
 
 /// Settings the WS engine reads. Field-for-field the subset of
 /// `ServeConfig` the realtime engine and socket transport touch; every other

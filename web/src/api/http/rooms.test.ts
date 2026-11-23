@@ -62,19 +62,19 @@ describe('updateParticipantRole', () => {
     });
 
     it('maps problem codes to stable ApiError codes', async () => {
-        fail(400, 'bakasync:problem:cannot_change_owner');
+        fail(400, 'bakawatch:problem:cannot_change_owner');
         await expect(codeOf(updateParticipantRole('room-1', 'owner-1', 'guest'))).resolves.toBe(
             'cannot-change-owner',
         );
-        fail(400, 'bakasync:problem:invalid_payload');
+        fail(400, 'bakawatch:problem:invalid_payload');
         await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
             'invalid-payload',
         );
-        fail(403, 'bakasync:problem:unauthorized');
+        fail(403, 'bakawatch:problem:unauthorized');
         await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
             'not-allowed',
         );
-        fail(404, 'bakasync:problem:target_not_in_room');
+        fail(404, 'bakawatch:problem:target_not_in_room');
         await expect(codeOf(updateParticipantRole('room-1', 'nobody', 'guest'))).resolves.toBe(
             'not-found',
         );

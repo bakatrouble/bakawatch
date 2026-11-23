@@ -18,10 +18,10 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
-use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::shared::FanoutEvent;
-use bakasync_store::test_helpers::live_store;
-use bakasync_ws::WsState;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_ws::WsState;
 
 /// Ws state over a fresh live store (its own Valkey keyspace and SQL db).
 async fn live_state() -> WsState {
@@ -31,15 +31,15 @@ async fn live_state() -> WsState {
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn(state: WsState) -> SocketAddr {
-    let health = bakasync_api::routes::HealthState::fake(
+    let health = bakawatch_api::routes::HealthState::fake(
         true,
         false,
-        bakasync_media::ytdlp::YtDlpMetrics::default(),
+        bakawatch_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
     let app = axum::Router::new()
-        .nest("/api", bakasync_api::routes::health::router(health))
-        .merge(bakasync_ws::router(state));
+        .nest("/api", bakawatch_api::routes::health::router(health))
+        .merge(bakawatch_ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -265,7 +265,7 @@ async fn room_deleted_sends_message_and_closes() {
     // transport must deliver it, then close the member socket.
     state.fanout().publish(FanoutEvent::room(
         &room,
-        bakasync_realtime::dispatch::s2c::room_deleted_event(&room),
+        bakawatch_realtime::dispatch::s2c::room_deleted_event(&room),
     ));
 
     let mut saw_deleted = false;
@@ -297,12 +297,12 @@ async fn live_valkey_join_then_snapshot() {
     use clap::Parser as _;
 
     let store = live_store().await;
-    let url = bakasync_store::test_helpers::valkey_test_url();
-    let serve = bakasync_config::Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str()])
+    let url = bakawatch_store::test_helpers::valkey_test_url();
+    let serve = bakawatch_config::Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str()])
         .expect("test config args")
         .serve;
     let state = WsState::new(RoomHub::new(store))
-        .with_serve_config(bakasync_api::ws_config::ws_config_from_serve(&serve));
+        .with_serve_config(bakawatch_api::ws_config::ws_config_from_serve(&serve));
     let addr = spawn(state).await;
 
     let mut ws = connect(addr).await;

@@ -4,7 +4,7 @@
 
 use super::contract::fail;
 use super::{RoomRegistration, RoomRegistry};
-use bakasync_schema::room::OwnerKind;
+use bakawatch_schema::room::OwnerKind;
 
 /// Rename section of [`super::contract::run_storage_contract`]: `uid`
 /// owns the fixtures, `other` holds the taken slug.

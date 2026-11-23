@@ -1,6 +1,6 @@
 //! Session login rules: the logged-in uid marker plus the test session.
 //!
-//! The cookie layer and the Valkey session store live in `bakasync-api`
+//! The cookie layer and the Valkey session store live in `bakawatch-api`
 //! (`session` module); this module holds only the login procedures that
 //! the HTTP handlers and the tests share.
 

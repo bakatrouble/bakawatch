@@ -4,7 +4,7 @@
 //! hosts always relay; otherwise the CORS probe decides.
 
 use crate::url_safety::guard::is_blocked_ip;
-use bakasync_schema::shared::PlaybackMode;
+use bakawatch_schema::shared::PlaybackMode;
 
 /// Hosts that pass a CORS probe but still reject browser playback
 /// (hotlink Referer, signed cookies, CDN ACL). Always relay these.

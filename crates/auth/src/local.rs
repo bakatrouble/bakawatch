@@ -10,7 +10,7 @@ use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use thiserror::Error;
 
-use bakasync_store::identities::{USERNAME_MAX_LEN, USERNAME_MIN_LEN};
+use bakawatch_store::identities::{USERNAME_MAX_LEN, USERNAME_MIN_LEN};
 
 /// Floor for `PASSWORD_MIN_LENGTH` (default 12, floor 8).
 /// The configured value is raised to this floor, never lowered.

@@ -11,9 +11,9 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_store::accounts::SITE_ROLE_USER;
-use bakasync_store::accounts::{RegisterOutcome, find_account_by_name, new_uid, register_account};
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::accounts::SITE_ROLE_USER;
+use bakawatch_store::accounts::{RegisterOutcome, find_account_by_name, new_uid, register_account};
+use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn register_claims_name_once_case_insensitive() {

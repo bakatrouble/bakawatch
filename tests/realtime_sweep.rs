@@ -10,17 +10,17 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_realtime::room::state::add_participant;
-use bakasync_realtime::sweep::{
+use bakawatch_realtime::room::state::add_participant;
+use bakawatch_realtime::sweep::{
     DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant, Role, RoomState};
-use bakasync_store::Store;
-use bakasync_store::slugs::generate_random_slug;
-use bakasync_store::slugs::is_permanent;
-use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
-use bakasync_store::valkey::keys;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
+use bakawatch_store::Store;
+use bakawatch_store::slugs::generate_random_slug;
+use bakawatch_store::slugs::is_permanent;
+use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::valkey::keys;
 
 const T0: i64 = 1_700_000_000_000;
 const HOUR_MS: i64 = 60 * 60 * 1000;
@@ -53,9 +53,9 @@ async fn put_room(store: &Store, state: &RoomState) {
 
 /// Register a room in the SQL registry (the sweep's candidate source).
 async fn register(store: &Store, state: &RoomState) {
-    let _ = bakasync_store::RoomRegistry::register_room(
+    let _ = bakawatch_store::RoomRegistry::register_room(
         &store.rooms,
-        bakasync_store::RoomRegistration {
+        bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
@@ -342,7 +342,7 @@ async fn room_without_live_record_is_swept_as_empty() {
 
 #[tokio::test]
 async fn upgraded_room_is_not_swept_but_control_is() {
-    use bakasync_store::{RenameOutcome, RoomRegistry};
+    use bakawatch_store::{RenameOutcome, RoomRegistry};
 
     let (store, _kv) = fixture().await;
     // An empty temporary room, old enough to sweep...

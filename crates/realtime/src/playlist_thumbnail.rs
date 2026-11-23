@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 use super::store::room_state_update;
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
-use bakasync_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
-use bakasync_media::thumbnail::{ThumbnailCache, generate_thumbnail};
-use bakasync_media::url_safety::dns::SystemDns;
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_schema::room::{PlaylistItem, RoomState};
-use bakasync_store::Store;
+use bakawatch_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
+use bakawatch_media::thumbnail::{ThumbnailCache, generate_thumbnail};
+use bakawatch_media::url_safety::dns::SystemDns;
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_schema::room::{PlaylistItem, RoomState};
+use bakawatch_store::Store;
 
 /// Extra key carrying the served thumbnail on a playlist item. The snapshot
 /// serializes `extra` flattened, so this surfaces as `thumbnailUrl` with no
@@ -139,7 +139,7 @@ pub async fn run_thumbnail_job(
                 Ok(source) => source,
                 Err(e) => {
                     tracing::debug!(
-                        room = %bakasync_telemetry::redact::redact("roomId", &job.room_id),
+                        room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
                         item = %job.item_id,
                         error = ?e,
                         "thumbnail generation failed; leaving the item without a thumbnail"
@@ -148,7 +148,7 @@ pub async fn run_thumbnail_job(
                 }
             };
         tracing::debug!(
-            room = %bakasync_telemetry::redact::redact("roomId", &job.room_id),
+            room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
             item = %job.item_id,
             source = ?source,
             "thumbnail generated"

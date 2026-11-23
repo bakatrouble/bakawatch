@@ -5,11 +5,11 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::room::{Participant, Role};
-use bakasync_store::Store;
-use bakasync_store::test_helpers::live_store;
-use bakasync_ws::WsState;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_schema::room::{Participant, Role};
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_ws::WsState;
 
 use super::helpers::*;
 
@@ -94,7 +94,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(body["error"], "unauthorized");
-    assert_eq!(body["type"], "bakasync:problem:unauthorized");
+    assert_eq!(body["type"], "bakawatch:problem:unauthorized");
 }
 
 #[tokio::test]

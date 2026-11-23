@@ -6,8 +6,8 @@ import {
 } from './useSidebarCollapsed';
 
 describe('sidebar persistence', () => {
-    it('uses the bakasync.room.sidebar storage key', () => {
-        expect(SIDEBAR_STORAGE_KEY).toBe('bakasync.room.sidebar');
+    it('uses the bakawatch.room.sidebar storage key', () => {
+        expect(SIDEBAR_STORAGE_KEY).toBe('bakawatch.room.sidebar');
     });
 
     it('serializes collapsed state to stored values', () => {

@@ -81,7 +81,7 @@ pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
     };
     let service = cfg.service_name.trim();
     let service = if service.is_empty() {
-        "bakasync"
+        "bakawatch"
     } else {
         service
     };
@@ -103,7 +103,7 @@ pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
         .with_resource(resource.clone())
         .build();
     opentelemetry::global::set_tracer_provider(tracer_provider.clone());
-    let tracer = opentelemetry::global::tracer("bakasync");
+    let tracer = opentelemetry::global::tracer("bakawatch");
     let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
 
     let Ok(log_exporter) = LogExporter::builder()
@@ -120,7 +120,7 @@ pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
         .with_resource(resource)
         .build();
     let bridge = super::log_bridge::OtelLogBridge {
-        logger: logger_provider.logger("bakasync"),
+        logger: logger_provider.logger("bakawatch"),
     };
 
     opentelemetry::global::set_text_map_propagator(
@@ -148,7 +148,7 @@ mod tests {
         TelemetryConfig {
             endpoint: endpoint.map(str::to_owned),
             headers: vec![],
-            service_name: "bakasync".to_owned(),
+            service_name: "bakawatch".to_owned(),
             log_directive: "info".to_owned(),
         }
     }
@@ -177,8 +177,8 @@ mod tests {
     fn log_filter_defaults_to_info_and_parses_both_forms() {
         // Both documented forms parse as EnvFilters (no panic, no error).
         let _ = parse_log_filter("info");
-        let _ = parse_log_filter("info,bakasync=debug");
-        let _ = parse_log_filter("info,bakasync=trace");
+        let _ = parse_log_filter("info,bakawatch=debug");
+        let _ = parse_log_filter("info,bakawatch=trace");
         // Blank falls back to info; garbage falls back instead of panicking.
         let _ = parse_log_filter("   ");
         let _ = parse_log_filter("[[[not a filter");

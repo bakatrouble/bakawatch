@@ -9,9 +9,9 @@ use super::FakeDns;
 use crate::proxy::hls::ProxyHls;
 use crate::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
 use crate::url_safety::guard::AllowList;
-use bakasync_store::tokens::TokenStore;
-use bakasync_store::tokens::{ProxyPayload, TokenStoreError, url_sha256_hex};
-use bakasync_store::valkey::{Store, keys};
+use bakawatch_store::tokens::TokenStore;
+use bakawatch_store::tokens::{ProxyPayload, TokenStoreError, url_sha256_hex};
+use bakawatch_store::valkey::{Store, keys};
 
 /// [`Store`] wrapper counting `token_put` calls, so cache-hit
 /// tests can prove no child is re-minted.
@@ -64,7 +64,7 @@ impl TokenStore for CountingStore {
     }
 }
 
-async fn counting() -> Option<(bakasync_store::test_helpers::LiveValkey, CountingStore)> {
+async fn counting() -> Option<(bakawatch_store::test_helpers::LiveValkey, CountingStore)> {
     let (server, store) = super::token_store().await?;
     Some((
         server,

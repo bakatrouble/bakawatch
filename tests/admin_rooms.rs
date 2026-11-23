@@ -14,17 +14,17 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use serde_json::Value;
 
-use bakasync_api::routes::admin::AdminState;
-use bakasync_api::routes::admin_rooms::list_rooms;
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_schema::http::ListQuery;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant, Role, RoomState};
-use bakasync_store::Store;
-use bakasync_store::accounts::{RegisterOutcome, register_account};
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_api::routes::admin::AdminState;
+use bakawatch_api::routes::admin_rooms::list_rooms;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_schema::http::ListQuery;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::test_helpers::live_store;
 
 /// Persist a room the way the claim path does: state JSON and the room index.
 async fn put_room(store: &Store, state: &RoomState) {
@@ -37,9 +37,9 @@ async fn put_room(store: &Store, state: &RoomState) {
         .await
         .expect("claim writes");
     assert!(claimed, "fresh slug claims");
-    let _ = bakasync_store::RoomRegistry::register_room(
+    let _ = bakawatch_store::RoomRegistry::register_room(
         &store.rooms,
-        bakasync_store::RoomRegistration {
+        bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
@@ -65,7 +65,7 @@ async fn index_ghost(store: &Store, room_id: &str) {
         .await
         .expect("ghost claim writes");
     assert!(claimed, "fresh ghost slug claims");
-    bakasync_store::RoomRegistry::remove_room(&store.rooms, room_id)
+    bakawatch_store::RoomRegistry::remove_room(&store.rooms, room_id)
         .await
         .expect("ghost row deletes");
 }
@@ -217,13 +217,13 @@ async fn row_shape_matches_the_contract() {
         OwnerKind::Anonymous,
         1_700_000_000_111,
     );
-    bakasync_realtime::room::state::add_participant(
+    bakawatch_realtime::room::state::add_participant(
         &mut saved,
         "owner-9",
         Participant::new(Role::Owner, 1_700_000_000_112),
         1_700_000_000_112,
     );
-    bakasync_realtime::room::state::add_participant(
+    bakawatch_realtime::room::state::add_participant(
         &mut saved,
         "guest-1",
         Participant::new(Role::Guest, 1_700_000_000_113),

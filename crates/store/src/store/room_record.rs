@@ -11,8 +11,8 @@ use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, Condition, QueryFilter, Set};
 
-use bakasync_schema::room::RoomState;
-use bakasync_schema::room::split::{DurableRoom, EphemeralRoom};
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom};
 
 use crate::sql::entities::room;
 use crate::sql::{SqlStoreError, is_unique_violation};
@@ -108,7 +108,7 @@ pub(crate) async fn durable_list_owned(
                 .add(room::Column::OwnerId.eq(uid.to_owned()))
                 .add(
                     room::Column::OwnerKind
-                        .eq(owner_kind_str(bakasync_schema::room::OwnerKind::User)),
+                        .eq(owner_kind_str(bakawatch_schema::room::OwnerKind::User)),
                 ),
         )
         .all(db)
@@ -185,15 +185,15 @@ pub(crate) async fn ephemeral_cas(
 /// reads (fresh live defaults).
 pub(crate) fn merged(durable: DurableRoom, ephemeral: Option<EphemeralRoom>) -> RoomState {
     let now = durable.updated_at;
-    bakasync_schema::room::split::merge(
+    bakawatch_schema::room::split::merge(
         durable,
         ephemeral.unwrap_or_else(|| EphemeralRoom::empty(now)),
     )
 }
 
-fn owner_kind_str(kind: bakasync_schema::room::OwnerKind) -> &'static str {
+fn owner_kind_str(kind: bakawatch_schema::room::OwnerKind) -> &'static str {
     match kind {
-        bakasync_schema::room::OwnerKind::User => "user",
-        bakasync_schema::room::OwnerKind::Anonymous => "anonymous",
+        bakawatch_schema::room::OwnerKind::User => "user",
+        bakawatch_schema::room::OwnerKind::Anonymous => "anonymous",
     }
 }

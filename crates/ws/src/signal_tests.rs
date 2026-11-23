@@ -1,13 +1,13 @@
-use bakasync_schema::ws::SignalType;
+use bakawatch_schema::ws::SignalType;
 use serde_json::{Value, json};
 
 use super::*;
-use bakasync_realtime::dispatch::join::SessionKind;
-use bakasync_realtime::gate;
-use bakasync_realtime::room::state::add_participant;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant, Role};
-use bakasync_schema::ws::LocalMediaSignalMessage;
+use bakawatch_realtime::dispatch::join::SessionKind;
+use bakawatch_realtime::gate;
+use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant, Role};
+use bakawatch_schema::ws::LocalMediaSignalMessage;
 
 fn offer_envelope() -> Value {
     json!({
@@ -142,8 +142,8 @@ fn blank_ids_are_invalid_payload() {
 }
 
 async fn test_state() -> WsState {
-    WsState::new(bakasync_realtime::hub::RoomHub::new(
-        bakasync_store::test_helpers::live_store().await,
+    WsState::new(bakawatch_realtime::hub::RoomHub::new(
+        bakawatch_store::test_helpers::live_store().await,
     ))
 }
 

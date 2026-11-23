@@ -6,7 +6,7 @@
 //! the extractor, the CORS prober, and the yt-dlp model types. Wire names
 //! and serialization are unchanged.
 
-use bakasync_schema::shared::PlaybackMode;
+use bakawatch_schema::shared::PlaybackMode;
 use serde::Serialize;
 use std::fmt::Write as _;
 

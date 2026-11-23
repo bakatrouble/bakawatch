@@ -1,8 +1,8 @@
 //! Room-change publishes: what a socket sees after a room state changed
 //! through an HTTP route rather than a socket command.
 
-use bakasync_schema::room::RoomState;
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::shared::FanoutEvent;
 
 use super::RoomHub;
 use crate::dispatch::s2c::admission_changed_event;
@@ -23,12 +23,12 @@ pub fn publish_room_changed(hub: &RoomHub, room: &str, state: &RoomState) {
 mod tests {
     use super::*;
     use crate::room::state::add_participant;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::{OwnerKind, Participant, Role};
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::{OwnerKind, Participant, Role};
 
     #[tokio::test]
     async fn publish_carries_snapshot_and_admission() {
-        let hub = RoomHub::new(bakasync_store::test_helpers::live_store().await);
+        let hub = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
         let mut rx = hub.subscribe();
         let mut saved = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         add_participant(

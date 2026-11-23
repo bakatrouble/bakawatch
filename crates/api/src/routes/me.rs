@@ -21,9 +21,9 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
-use bakasync_config::ServeConfig;
-use bakasync_schema::http::{MeResponse, MeUser};
-use bakasync_store::Store;
+use bakawatch_config::ServeConfig;
+use bakawatch_schema::http::{MeResponse, MeUser};
+use bakawatch_store::Store;
 
 /// Config knobs this route reads (copied out of [`ServeConfig`]).
 #[derive(Debug, Clone)]
@@ -66,7 +66,7 @@ impl MeState {
 /// @return 200: $MeResponse "Current user or anonymous rights"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn me(State(state): State<MeState>, session: Session) -> Response {
-    let Ok(view) = bakasync_auth::account::me_view(
+    let Ok(view) = bakawatch_auth::account::me_view(
         &state.store.accounts,
         &state.store.identities,
         &session,

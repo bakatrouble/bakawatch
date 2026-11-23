@@ -35,7 +35,7 @@ pub use snapshot::build_snapshot_value;
 
 use serde_json::Value;
 
-use bakasync_schema::shared::{PresenceBatchMessage, PresenceEntry};
+use bakawatch_schema::shared::{PresenceBatchMessage, PresenceEntry};
 
 /// `presence:batch` cadence in millis (~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -86,9 +86,9 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
-        use bakasync_schema::room::PresenceFields;
-        use bakasync_schema::room::Role;
-        use bakasync_schema::shared::PresenceEntry;
+        use bakawatch_schema::room::PresenceFields;
+        use bakawatch_schema::room::Role;
+        use bakawatch_schema::shared::PresenceEntry;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),
             role: Role::Guest,

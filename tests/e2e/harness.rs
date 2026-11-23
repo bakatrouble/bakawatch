@@ -1,7 +1,7 @@
 //! Shared harness: boot the production-like router on `127.0.0.1:0` and
 //! drive it over HTTP (`reqwest`) plus real WebSocket (`tokio-tungstenite`).
 //!
-//! The composition follows `bakasync_api::app::build_api_router` (the same
+//! The composition follows `bakawatch_api::app::build_api_router` (the same
 //! builder `run_serve` uses): a fresh live store per server (own Valkey
 //! keyspace plus in-memory SQL). Media check stays unmounted (no yt-dlp
 //! handle in tests).
@@ -17,13 +17,13 @@ use tokio_tungstenite::tungstenite::http::Uri;
 use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
-use bakasync_api::app::build_api_router;
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_config::Cli;
-use bakasync_ratelimit::metrics::RateLimitMetrics;
-use bakasync_realtime::hub::RoomHub;
-use bakasync_store::Store;
-use bakasync_ws::WsState;
+use bakawatch_api::app::build_api_router;
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_config::Cli;
+use bakawatch_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_store::Store;
+use bakawatch_ws::WsState;
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -66,23 +66,23 @@ pub fn unique_tag() -> String {
 ///
 /// When `VALKEY_TEST_URL` is unset or Valkey is unreachable.
 pub async fn spawn(allow_anonymous: bool) -> E2e {
-    let url = bakasync_store::test_helpers::valkey_test_url();
+    let url = bakawatch_store::test_helpers::valkey_test_url();
     // Fresh store for this server, so parallel scenarios never share keys.
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let flag = format!("--allow-anonymous={allow_anonymous}");
-    let serve = Cli::try_parse_from(["bakasync", "--valkey-url", url.as_str(), flag.as_str()])
+    let serve = Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str(), flag.as_str()])
         .expect("test config args")
         .serve;
     // Same as production (`run_serve`): the hub owns the store.
     let ws_state = WsState::new(RoomHub::new(store.clone()))
-        .with_serve_config(bakasync_api::ws_config::ws_config_from_serve(&serve));
+        .with_serve_config(bakawatch_api::ws_config::ws_config_from_serve(&serve));
     let app = build_api_router(
         &serve,
         &store,
         None,
         ws_state,
         &RateLimitMetrics::new(),
-        bakasync::openapi::router(),
+        bakawatch::openapi::router(),
     )
     .expect("test router builds");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -98,7 +98,7 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     }
 }
 
-/// First `bakasync_session=<value>` segment of the `set-cookie` headers.
+/// First `bakawatch_session=<value>` segment of the `set-cookie` headers.
 fn session_cookie(headers: &reqwest::header::HeaderMap) -> String {
     headers
         .get_all("set-cookie")
@@ -229,7 +229,7 @@ pub async fn drain_control_generation(ws: &mut WsStream, timeout: Duration) -> i
 /// Remove a room's live keys (state, identity, presence). Best-effort.
 /// Each server owns its keyspace, so this only tidies within the test.
 pub async fn cleanup_room(store: &Store, room: &str) {
-    use bakasync_store::valkey::keys;
+    use bakawatch_store::valkey::keys;
     let _ = store
         .live
         .delete_keys(&[

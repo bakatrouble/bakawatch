@@ -14,7 +14,7 @@ use crate::repos::identities::OidcStore;
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey::Store;
 use crate::valkey::keys::user_sessions;
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 /// Account reads and writes the admin endpoints need. Implemented by
 /// [`SqlStore`] and by the [`Admin`](crate::store::Admin) repo that wraps it.

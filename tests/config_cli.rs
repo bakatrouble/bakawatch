@@ -19,7 +19,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 fn bin() -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_bakasync"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_bakawatch"));
     // Cleared so ambient proxy vars (commonly set on dev boxes) cannot leak
     // into assertions; every needed variable is set explicitly per test.
     cmd.env_clear();
@@ -28,7 +28,7 @@ fn bin() -> Command {
 }
 
 fn spawn(cmd: &mut Command) -> Child {
-    cmd.spawn().expect("spawn bakasync")
+    cmd.spawn().expect("spawn bakawatch")
 }
 
 /// Combined stdout + stderr (tracing logs to stdout by default).

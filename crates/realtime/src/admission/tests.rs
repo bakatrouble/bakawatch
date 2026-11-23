@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::slugs;
-use bakasync_schema::room::OwnerKind;
-use bakasync_schema::room::caller::{Caller, SiteRole};
-use bakasync_store::test_helpers::live_store;
+use bakawatch_schema::room::OwnerKind;
+use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_store::test_helpers::live_store;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
     let mut config = WsConfig::test_config();
@@ -196,7 +196,7 @@ async fn live_valkey_create_room_custom_slug_race() {
         .await
         .expect("random create");
     assert!(random.created);
-    assert!(bakasync_store::slugs::is_valid_slug(&random.slug));
+    assert!(bakawatch_store::slugs::is_valid_slug(&random.slug));
     assert_eq!(random.state.owner_id, "anon-1");
     assert_eq!(random.state.owner_kind, OwnerKind::Anonymous);
 

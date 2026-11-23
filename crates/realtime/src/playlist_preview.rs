@@ -27,12 +27,12 @@ use url::Url;
 
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use super::playlist_cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
-use bakasync_media::url_safety::guard::{
+use bakawatch_media::url_safety::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
-use bakasync_media::ytdlp::{YtDlp, YtDlpError};
-use bakasync_schema::shared::{PreviewEntryView, PreviewResultMessage};
-use bakasync_store::valkey::keys;
+use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
+use bakawatch_schema::shared::{PreviewEntryView, PreviewResultMessage};
+use bakawatch_store::valkey::keys;
 
 /// C2S message type handled here.
 pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
@@ -298,11 +298,11 @@ pub trait PreviewStore {
 }
 
 /// Preview write script lives in the store
-/// ([`bakasync_store::valkey::ops::SAVE_PREVIEW_SCRIPT`]); this trait only
+/// ([`bakawatch_store::valkey::ops::SAVE_PREVIEW_SCRIPT`]); this trait only
 /// describes the write so room deletion never needs a keyspace SCAN.
 
 #[async_trait]
-impl PreviewStore for bakasync_store::store::LiveRooms {
+impl PreviewStore for bakawatch_store::store::LiveRooms {
     async fn put_preview(
         &self,
         key: String,
@@ -333,7 +333,7 @@ pub async fn save_preview<S: PreviewStore + Sync>(
         .put_preview(
             keys::playlist_preview(&record.preview_id),
             value,
-            bakasync_store::valkey::PLAYLIST_PREVIEW_TTL_SECS,
+            bakawatch_store::valkey::PLAYLIST_PREVIEW_TTL_SECS,
             &record.room_id,
             &record.preview_id,
         )

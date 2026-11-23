@@ -3,8 +3,8 @@
 //! deletion, sweep, and the background jobs (duration, thumbnail, live
 //! resolve, stale refresh, reclaim).
 //!
-//! The engine depends on [`bakasync_schema`], [`bakasync_store`], and
-//! [`bakasync_media`] only. The socket transport (`bakasync-ws`) depends on
+//! The engine depends on [`bakawatch_schema`], [`bakawatch_store`], and
+//! [`bakawatch_media`] only. The socket transport (`bakawatch-ws`) depends on
 //! this crate, never the reverse.
 //!
 //! * [`config`]: the engine-owned [`config::WsConfig`] filled from the API

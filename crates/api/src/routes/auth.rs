@@ -7,7 +7,7 @@
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).
 
-use bakasync_schema::http::LogoutResponse;
+use bakawatch_schema::http::LogoutResponse;
 use std::net::SocketAddr;
 
 use axum::{
@@ -21,10 +21,10 @@ use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
-use bakasync_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
-use bakasync_config::ServeConfig;
-use bakasync_schema::http::{AuthUser, Credentials};
-use bakasync_store::Store;
+use bakawatch_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
+use bakawatch_config::ServeConfig;
+use bakawatch_schema::http::{AuthUser, Credentials};
+use bakawatch_store::Store;
 
 /// Shared `invalid username or password` error code: identical for unknown
 /// users and wrong passwords.

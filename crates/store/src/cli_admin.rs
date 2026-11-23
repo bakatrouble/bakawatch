@@ -2,7 +2,7 @@
 //!
 //! The trait, its outcome type, the site-role and audit constants, and the
 //! append script live here together. The `admin create` decision logic
-//! (`ensure_admin`) lives in the binary (`bakasync::cli::admin`), generic
+//! (`ensure_admin`) lives in the binary (`bakawatch::cli::admin`), generic
 //! over [`AdminStore`].
 
 use crate::repos::accounts::{RegisterOutcome, StoredAccount};

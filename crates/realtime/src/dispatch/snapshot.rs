@@ -2,16 +2,16 @@
 //!
 //! The snapshot serializes the room state through a public projection: the
 //! room-security block goes through
-//! [`bakasync_schema::room::public_projection`] so
+//! [`bakawatch_schema::room::public_projection`] so
 //! `joinPasswordHash` / `joinPasswordSalt` never leave the server, and the
 //! action log uses the T13 newest-first helper
-//! ([`bakasync_schema::room::action_log_newest_first`]).
+//! ([`bakawatch_schema::room::action_log_newest_first`]).
 
 use serde_json::Value;
 
-use bakasync_schema::room::RoomState;
-use bakasync_schema::shared::RoomSnapshotMessage;
-use bakasync_schema::shared::room::snapshot::snapshot_payload;
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::shared::RoomSnapshotMessage;
+use bakawatch_schema::shared::room::snapshot::snapshot_payload;
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///
@@ -29,7 +29,7 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
         snapshot_payload(
             state,
             youtube_iframe_default,
-            bakasync_store::slugs::is_permanent(state),
+            bakawatch_store::slugs::is_permanent(state),
         ),
     ))
     .unwrap_or(Value::Null)
@@ -38,8 +38,8 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::{ActionLogEntry, OwnerKind};
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::{ActionLogEntry, OwnerKind};
 
     #[test]
     fn snapshot_never_contains_password_hash_or_salt() {
@@ -60,7 +60,7 @@ mod tests {
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], true);
         // Random shape: the flag decides.
-        s.room_id = bakasync_store::slugs::generate_random_slug();
+        s.room_id = bakawatch_store::slugs::generate_random_slug();
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], false);
         s.permanent = true;
@@ -83,7 +83,7 @@ mod tests {
     fn snapshot_carries_item_author_when_stamped() {
         use std::collections::HashMap;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        s.playlist.push(bakasync_schema::room::PlaylistItem {
+        s.playlist.push(bakawatch_schema::room::PlaylistItem {
             id: "item-1".to_owned(),
             name: "Some Video".to_owned(),
             source_kind: "remote_url".to_owned(),

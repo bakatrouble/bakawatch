@@ -3,7 +3,7 @@
 //! slug claim, rename, and the delete sweeps. The realtime seams are
 //! implemented here.
 
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 use crate::media::model::RoomCheckError;
 use crate::media::seams::RoomExists;
@@ -49,7 +49,7 @@ impl LiveRooms {
     ///
     /// A SQL, Valkey, or serialization failure.
     pub async fn put_state(&self, state: &RoomState) -> Result<(), RoomStoreError> {
-        let (durable, mut ephemeral) = bakasync_schema::room::split::split(state);
+        let (durable, mut ephemeral) = bakawatch_schema::room::split::split(state);
         let durable_changed = match durable_load(self.sql.db(), &state.room_id).await? {
             Some(current) if current.record == durable => false,
             Some(current) => {
@@ -99,7 +99,7 @@ impl LiveRooms {
         } else {
             stored_revision
         };
-        let mut saved = bakasync_schema::room::split::merge(durable, ephemeral);
+        let mut saved = bakawatch_schema::room::split::merge(durable, ephemeral);
         saved.revision = published_revision;
         self.publish(&saved).await;
         Ok(())
@@ -126,7 +126,7 @@ impl LiveRooms {
                 stored.map(|live| merged(row.record.clone(), Some(live))),
             ));
         }
-        let (durable, mut ephemeral) = bakasync_schema::room::split::split(&next);
+        let (durable, mut ephemeral) = bakawatch_schema::room::split::split(&next);
         ephemeral.revision = expected.saturating_add(1);
         if durable != row.record && !durable_cas(self.sql.db(), &durable, row.revision).await? {
             let latest = durable_load(self.sql.db(), room_id).await?;
@@ -148,7 +148,7 @@ impl LiveRooms {
                 .map_or(durable.clone(), |row| row.record);
             return Ok(CasOutcome::Conflict(Some(merged(record, latest))));
         }
-        let mut saved = bakasync_schema::room::split::merge(durable, ephemeral);
+        let mut saved = bakawatch_schema::room::split::merge(durable, ephemeral);
         saved.revision = expected.saturating_add(1);
         self.publish(&saved).await;
         Ok(CasOutcome::Applied(saved))
@@ -162,7 +162,7 @@ impl LiveRooms {
             .publish(&keys::room_state(&state.room_id), &payload)
             .await
         {
-            tracing::warn!(room = %bakasync_telemetry::redact::redact("roomId", &state.room_id), %err, "room state publish failed");
+            tracing::warn!(room = %bakawatch_telemetry::redact::redact("roomId", &state.room_id), %err, "room state publish failed");
         }
     }
 
@@ -214,7 +214,7 @@ impl LiveRooms {
             .map_err(|err| StoreError::client_detail("room record", err.to_string()))?;
         let mut state = state;
         state.room_id = slug.to_owned();
-        let (durable, ephemeral) = bakasync_schema::room::split::split(&state);
+        let (durable, ephemeral) = bakawatch_schema::room::split::split(&state);
         if !durable_insert(self.sql.db(), &durable, ephemeral.empty_since_ms)
             .await
             .map_err(|err| map_sql(&err))?

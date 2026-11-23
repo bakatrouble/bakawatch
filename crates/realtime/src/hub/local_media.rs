@@ -5,15 +5,15 @@
 use serde_json::Value;
 
 use crate::room::state::now_ms;
-use bakasync_media::local::invalidate_room_viewers;
-use bakasync_media::local::relay::{
+use bakawatch_media::local::invalidate_room_viewers;
+use bakawatch_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
 };
-use bakasync_media::local::viewer::issue_viewer_capability;
-use bakasync_schema::room::Role;
-use bakasync_schema::shared::FanoutEvent;
-use bakasync_store::media::model::LocalMediaMeta;
-use bakasync_store::media::seams::MediaMetaStore;
+use bakawatch_media::local::viewer::issue_viewer_capability;
+use bakawatch_schema::room::Role;
+use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::seams::MediaMetaStore;
 
 use super::RoomHub;
 use super::rooms::SocketId;
@@ -78,7 +78,7 @@ fn deliver(hub: &RoomHub, outcome: ChunkOutcome) {
         } => {
             hub.pending_chunks().complete(
                 &request_id,
-                Err(bakasync_media::local::ChunkError::Provider(message)),
+                Err(bakawatch_media::local::ChunkError::Provider(message)),
             );
         }
     }
@@ -155,7 +155,7 @@ pub async fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: Socke
     if hub.providers().mark_unready(room, media_id, sock)
         && let Err(err) = invalidate_room_viewers(&hub.store().media, room).await
     {
-        tracing::warn!(room = %bakasync_telemetry::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
+        tracing::warn!(room = %bakawatch_telemetry::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
     }
 }
 
@@ -184,7 +184,7 @@ pub async fn attach_viewer_token(hub: &RoomHub, room: &str, user: &str, direct: 
     };
     for event in direct {
         if let Ok(mut capabilities) = serde_json::from_value::<
-            bakasync_schema::shared::SessionCapabilitiesMessage,
+            bakawatch_schema::shared::SessionCapabilitiesMessage,
         >(event.clone())
             && capabilities.msg_type == "session:capabilities"
         {

@@ -1,13 +1,13 @@
 [package]
-name = "bakasync-media"
+name = "bakawatch-media"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
 ipnet.workspace = true
-bakasync-schema.workspace = true
-bakasync-store.workspace = true
-bakasync-telemetry.workspace = true
+bakawatch-schema.workspace = true
+bakawatch-store.workspace = true
+bakawatch-telemetry.workspace = true
 axum.workspace = true
 base64.workspace = true
 m3u8-rs.workspace = true
@@ -28,7 +28,7 @@ yt-dlp.workspace = true
 # test helpers, so dev-dependencies enable the store's feature (unit tests
 # build the store dependency without `cfg(test)`).
 [dev-dependencies]
-bakasync-store = { workspace = true, features = ["test-helpers"] }
+bakawatch-store = { workspace = true, features = ["test-helpers"] }
 
 [features]
 test-helpers = []

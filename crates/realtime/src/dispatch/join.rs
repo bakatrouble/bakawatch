@@ -13,12 +13,12 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::admission::RejectReason;
-use bakasync_schema::room::caller::Caller;
-use bakasync_schema::room::{Role, RoomState};
-use bakasync_schema::shared::RoomControlMessage;
-use bakasync_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::{Role, RoomState};
+use bakawatch_schema::shared::RoomControlMessage;
+use bakawatch_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 
-pub use bakasync_schema::shared::SessionKind;
+pub use bakawatch_schema::shared::SessionKind;
 
 /// Validated `room:join` payload. All wire names are camelCase.
 /// Unknown fields (including the dropped `controlToken`) are ignored.
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn typed_join_decoding_rejects_bad_envelopes() {
-        use bakasync_schema::shared::RoomJoinMessage;
+        use bakawatch_schema::shared::RoomJoinMessage;
         // A full valid envelope decodes through the struct.
         let valid: RoomJoinMessage = serde_json::from_value(json!({
             "type": "room:join",
@@ -232,7 +232,7 @@ mod tests {
         );
         let account = Caller::Account {
             user_id: "u1".to_owned(),
-            site_role: bakasync_schema::room::caller::SiteRole::User,
+            site_role: bakawatch_schema::room::caller::SiteRole::User,
         };
         assert!(resolve_caller(&bare, Some(account)).is_ok());
     }

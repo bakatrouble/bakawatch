@@ -16,8 +16,8 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use bakasync_api::app::build_api_router;
-use bakasync_config::{AdminCommand, Cli, Commands, ServeConfig};
+use bakawatch_api::app::build_api_router;
+use bakawatch_config::{AdminCommand, Cli, Commands, ServeConfig};
 
 mod admin_create;
 mod shutdown;
@@ -35,8 +35,8 @@ async fn main() -> ExitCode {
     // Telemetry owns the subscriber (base fmt output always; OTel layers only
     // when OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once, before any
     // log line. The guard flushes the batch exporters on shutdown.
-    let _telemetry = bakasync_telemetry::init::init(
-        &bakasync_api::telemetry_config::telemetry_config_from_serve(&cli.serve),
+    let _telemetry = bakawatch_telemetry::init::init(
+        &bakawatch_api::telemetry_config::telemetry_config_from_serve(&cli.serve),
     );
     let Cli { command, serve } = cli;
     match command {
@@ -60,7 +60,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     }
     tracing::info!("config: {}", config.summary());
 
-    let ws_config = bakasync_api::ws_config::ws_config_from_serve(&config);
+    let ws_config = bakawatch_api::ws_config::ws_config_from_serve(&config);
     // The store: Valkey and the SQL database, both required. A failure to
     // reach either refuses to start.
     let Some(valkey_url) = config
@@ -71,7 +71,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         tracing::error!("VALKEY_URL is required");
         return ExitCode::FAILURE;
     };
-    let store = match bakasync_store::Store::connect(
+    let store = match bakawatch_store::Store::connect(
         &valkey_url,
         std::time::Duration::from_millis(config.valkey_op_timeout_ms),
         &config.database_url_resolved(),
@@ -85,8 +85,8 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         }
     };
     // yt-dlp degrades: without it the media-check route stays unmounted.
-    let ytdlp = match bakasync_media::ytdlp::YtDlp::build(
-        &bakasync_api::ws_config::ytdlp_config_from_serve(&config),
+    let ytdlp = match bakawatch_media::ytdlp::YtDlp::build(
+        &bakawatch_api::ws_config::ytdlp_config_from_serve(&config),
     )
     .await
     {
@@ -96,18 +96,18 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
             None
         }
     };
-    let hub = bakasync_realtime::hub::RoomHub::new(store.clone());
-    let ws_state = bakasync_ws::WsState::new(hub).with_serve_config(ws_config.clone());
+    let hub = bakawatch_realtime::hub::RoomHub::new(store.clone());
+    let ws_state = bakawatch_ws::WsState::new(hub).with_serve_config(ws_config.clone());
     // Rate-limit rejection counters (N04): shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).
-    let rate_metrics = bakasync_ratelimit::metrics::RateLimitMetrics::new();
+    let rate_metrics = bakawatch_ratelimit::metrics::RateLimitMetrics::new();
     // yt-dlp resolve-lease reclaim (N05): re-queue abandoned resolves on
     // `media:ytdlp:pending-resolves` every `derivedResolveReclaimIntervalMs`.
     {
-        let interval = bakasync_realtime::playlist_reclaim::reclaim_task_interval(&ws_config);
+        let interval = bakawatch_realtime::playlist_reclaim::reclaim_task_interval(&ws_config);
         let reclaim_store = store.clone();
         let serve_cfg = ws_config.clone();
-        bakasync_media::ytdlp::spawn_reclaim_task_with_shutdown(
+        bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown(
             store.leases.clone(),
             interval,
             ws_state.shutdown_watcher(),
@@ -116,7 +116,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
                 let serve = serve_cfg.clone();
                 async move {
                     Box::pin(
-                        bakasync_realtime::playlist_reclaim::handle_abandoned_resolve_live(
+                        bakawatch_realtime::playlist_reclaim::handle_abandoned_resolve_live(
                             &store, &serve, room_id, item_id,
                         ),
                     )
@@ -129,7 +129,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         // Sweep: candidates from the SQL registry, live Valkey recheck per
         // room, and the socket registry for rooms that still have members.
         let live_registry = ws_state.registry().clone();
-        bakasync_realtime::sweep::spawn_sweep_task_with_shutdown(
+        bakawatch_realtime::sweep::spawn_sweep_task_with_shutdown(
             store.rooms.clone(),
             store.live.clone(),
             std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
@@ -146,7 +146,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         ytdlp,
         ws_state.clone(),
         &rate_metrics,
-        bakasync::openapi::router(),
+        bakawatch::openapi::router(),
     ) {
         Ok(app) => app,
         Err(err) => {
@@ -157,7 +157,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.
-    if let Some(otlp) = bakasync_api::routes::otlp::router(&config) {
+    if let Some(otlp) = bakawatch_api::routes::otlp::router(&config) {
         app = app.merge(otlp);
     } else {
         tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset");
@@ -166,11 +166,11 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // priority. Release serves the embedded `web/dist` bundle; debug
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
     // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
-    app = app.merge(bakasync::web::spa_router());
+    app = app.merge(bakawatch::web::spa_router());
     // One `http.server` span per request (method, route template, status).
     // Layered last so it covers every route above.
     app = app.layer(axum::middleware::from_fn(
-        bakasync_telemetry::http_span::http_span_middleware,
+        bakawatch_telemetry::http_span::http_span_middleware,
     ));
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     tracing::info!(%addr, "listening");

@@ -3,7 +3,7 @@
 //!
 //! The seams live next to their only implementation so the trait impls and
 //! the scripts share one module. Lock policy (single-flight acquire/wait and
-//! the reclaim pass) lives in `bakasync-media`, generic over these traits.
+//! the reclaim pass) lives in `bakawatch-media`, generic over these traits.
 
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};

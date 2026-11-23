@@ -18,22 +18,22 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
-use bakasync_media::resolve::{
+use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
+use bakawatch_media::resolve::{
     ExtractFailure, Extractor, ResolveInput, ResolvedMedia, SourceKind, resolve_media_source,
 };
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_media::ytdlp::{FormatInfo, VideoInfo};
-use bakasync_realtime::playlist_advance::{AdvanceOutcome, advance};
-use bakasync_realtime::playlist_cmd::{
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
+use bakawatch_realtime::playlist_advance::{AdvanceOutcome, advance};
+use bakawatch_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, RoomState};
-use bakasync_schema::shared::AdvanceReason;
-use bakasync_schema::shared::PlaybackMode;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::shared::AdvanceReason;
+use bakawatch_schema::shared::PlaybackMode;
 
 struct FakeDns;
 
@@ -250,7 +250,7 @@ fn remove_current_item_hands_playback_to_the_next() {
     assert_eq!(s.playlist.first().map(|i| i.id.clone()), Some(cc.clone()));
     assert_eq!(s.playback.timeline_anchor_ms, 0, "timeline restarts");
     remove(&mut s, &cc, &c).expect("remove last");
-    assert_eq!(s.playlist, [] as [bakasync_schema::room::PlaylistItem; 0]);
+    assert_eq!(s.playlist, [] as [bakawatch_schema::room::PlaylistItem; 0]);
 }
 
 #[tokio::test]

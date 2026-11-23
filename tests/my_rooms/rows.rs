@@ -5,8 +5,8 @@
 use axum::http::StatusCode;
 use serde_json::json;
 
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 
 use super::helpers::{account_in, call};
 use super::helpers::{put_room, stores};
@@ -96,7 +96,7 @@ async fn rows_carry_display_name_when_set() {
 
 #[tokio::test]
 async fn rows_carry_permanent() {
-    use bakasync_store::slugs::generate_random_slug;
+    use bakawatch_store::slugs::generate_random_slug;
     let store = stores().await;
     let (session, uid) = account_in(&store, "Alice").await;
     // Custom slug: permanent even without the flag (migration rule).

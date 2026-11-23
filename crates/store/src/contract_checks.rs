@@ -6,7 +6,7 @@ use super::{AuditLog, IdentityRepo, RoomRegistration, RoomRegistry, contract::fa
 use crate::repos::accounts::AccountRepo;
 use crate::repos::accounts::RegisterOutcome;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
-use bakasync_schema::room::OwnerKind;
+use bakawatch_schema::room::OwnerKind;
 
 fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
     RoomRegistration {

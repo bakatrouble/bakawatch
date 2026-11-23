@@ -7,10 +7,10 @@ use openidconnect::core::CoreResponseType;
 use openidconnect::{AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge};
 use tower_sessions::Session;
 
-use bakasync_store::IdentityRepo;
-use bakasync_store::Store;
-use bakasync_store::accounts::AccountRepo;
-use bakasync_store::identities::{
+use bakawatch_store::IdentityRepo;
+use bakawatch_store::Store;
+use bakawatch_store::accounts::AccountRepo;
+use bakawatch_store::identities::{
     FindOrCreateError, FindOrCreateOutcome, LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
     UnlinkOutcome, find_or_create_account,
 };

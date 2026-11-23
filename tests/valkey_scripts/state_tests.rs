@@ -4,11 +4,13 @@ use super::*;
 /// claims wins, and release frees the slug for re-claim.
 #[tokio::test]
 async fn valkey_slug_claim_race() {
-    use bakasync_realtime::slugs::{SlugError, claim_custom_slug, claim_random_slug, release_slug};
-    use bakasync_schema::room::create_room_state;
-    use bakasync_store::slugs::is_valid_slug;
+    use bakawatch_realtime::slugs::{
+        SlugError, claim_custom_slug, claim_random_slug, release_slug,
+    };
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_store::slugs::is_valid_slug;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let live = store.live.clone();
     let slug = format!("race-{}-{}", std::process::id(), stamp());
     release_slug(&live, &slug).await.expect("pre-clean");
@@ -16,7 +18,7 @@ async fn valkey_slug_claim_race() {
     let valid = serde_json::to_string(&create_room_state(
         &slug,
         "u1",
-        bakasync_schema::room::OwnerKind::User,
+        bakawatch_schema::room::OwnerKind::User,
         1,
     ))
     .expect("state serializes");
@@ -41,7 +43,7 @@ async fn valkey_slug_claim_race() {
         Ok(serde_json::to_string(&create_room_state(
             candidate,
             "u1",
-            bakasync_schema::room::OwnerKind::User,
+            bakawatch_schema::room::OwnerKind::User,
             1,
         ))
         .expect("state serializes"))
@@ -62,11 +64,11 @@ async fn valkey_slug_claim_race() {
 /// fresh ones apply.
 #[tokio::test]
 async fn valkey_room_state_cas() {
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::{OwnerKind, RoomState};
-    use bakasync_store::room_state::CasOutcome;
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::{OwnerKind, RoomState};
+    use bakawatch_store::room_state::CasOutcome;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let live = &store.live;
     let room_id = format!("t05-valkey-{}", stamp());
     let mut state = create_room_state(&room_id, "u1", OwnerKind::User, 1_700_000_000_000);
@@ -113,13 +115,13 @@ async fn valkey_room_state_cas() {
 async fn valkey_room_state_pubsub() {
     use std::time::Duration;
 
-    use bakasync_realtime::store::decode_state_message;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::{OwnerKind, RoomState};
-    use bakasync_store::room_state::CasOutcome;
+    use bakawatch_realtime::store::decode_state_message;
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::{OwnerKind, RoomState};
+    use bakawatch_store::room_state::CasOutcome;
     use futures_util::StreamExt as _;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let live = &store.live;
     let room_id = format!("t112-valkey-{}", stamp());
     let mut pubsub = live
@@ -170,7 +172,7 @@ async fn valkey_room_state_pubsub() {
     // An oversize room arrives revision-only; one GET fetches the full state.
     let mut huge = state.clone();
     huge.revision = 2;
-    let item = bakasync_schema::room::PlaylistItem {
+    let item = bakawatch_schema::room::PlaylistItem {
         id: "big".to_owned(),
         extra: std::collections::HashMap::from([(
             "blob".to_owned(),

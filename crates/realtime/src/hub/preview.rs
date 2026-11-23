@@ -3,8 +3,8 @@
 
 use serde_json::Value;
 
-use bakasync_media::proxy::SystemDns;
-use bakasync_media::ytdlp::YtDlp;
+use bakawatch_media::proxy::SystemDns;
+use bakawatch_media::ytdlp::YtDlp;
 
 use super::RoomHub;
 use crate::config::WsConfig;

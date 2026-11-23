@@ -35,7 +35,7 @@ async fn slug_rules_random_custom_and_second_claim() {
         .expect("anonymous random create must succeed");
     let random_room = created["roomId"].as_str().expect("room id").to_owned();
     assert!(
-        bakasync_store::slugs::is_valid_slug(&random_room),
+        bakawatch_store::slugs::is_valid_slug(&random_room),
         "random slug {random_room} must match the charset"
     );
 
@@ -64,14 +64,14 @@ async fn slug_rules_random_custom_and_second_claim() {
     assert_eq!(snapshot["payload"]["ownerId"], uid_a.as_str());
 
     // 4. The atomic claim for the same slug loses: `slug_taken`.
-    let loser_json = serde_json::to_string(&bakasync_schema::room::create_room_state(
+    let loser_json = serde_json::to_string(&bakawatch_schema::room::create_room_state(
         &slug,
         "someone-else",
-        bakasync_schema::room::OwnerKind::User,
+        bakawatch_schema::room::OwnerKind::User,
         1,
     ))
     .expect("loser state serializes");
-    let err = bakasync_realtime::slugs::claim_custom_slug(&e2e.store.live, &slug, &loser_json)
+    let err = bakawatch_realtime::slugs::claim_custom_slug(&e2e.store.live, &slug, &loser_json)
         .await
         .expect_err("second claim must lose");
     assert_eq!(err.reason(), "slug_taken");

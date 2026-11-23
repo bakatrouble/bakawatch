@@ -4,7 +4,7 @@
 //! check are pure — no store, no JSON errors. The atomic Valkey claims
 //! (`claim_custom_slug`, `claim_random_slug`, `release_slug`),
 //! `SlugError`, and the store-flavored `normalize_custom_slug` live in
-//! `bakasync-ws` (`realtime::slugs`): normalizing returns the store-flavored
+//! `bakawatch-ws` (`realtime::slugs`): normalizing returns the store-flavored
 //! error and claiming touches Valkey.
 //!
 //! Custom slugs are trimmed, lowercased, and restricted to `[a-z0-9_-]`,
@@ -13,7 +13,7 @@
 //! word lists are lowercase `[a-z]` only, so output always satisfies the
 //! custom charset.
 
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 /// Maximum slug length (1–128 chars, same bound as `roomId`).
 pub const MAX_SLUG_LENGTH: usize = 128;
@@ -74,7 +74,7 @@ pub enum SlugNormalizeError {
 }
 
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
-/// and the reserved list. Pure: `bakasync-ws` maps this to
+/// and the reserved list. Pure: `bakawatch-ws` maps this to
 /// its store-flavored `SlugError::Invalid`.
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugNormalizeError> {
     let slug = raw.trim().to_lowercase();

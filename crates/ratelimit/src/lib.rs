@@ -3,7 +3,7 @@
 //! HTTP routes get `tower-governor` layers from [`http`]; WS handlers get
 //! in-process per-`(room, user)` GCRA buckets from [`room`]; key types and
 //! key extractors live in [`keys`]; rejection counters live in [`metrics`].
-//! Denial-to-response mapping stays in `bakasync-api` (the crate takes an
+//! Denial-to-response mapping stays in `bakawatch-api` (the crate takes an
 //! error-handler callback instead of depending on the API layer).
 //!
 //! Fail-closed everywhere: a request that cannot be keyed is denied, and the

@@ -21,15 +21,15 @@ use serde_json::json;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::routes::oidc_routes::{OidcState, callback, login, router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
-use bakasync_auth::sessions::test_session;
-use bakasync_schema::http::CallbackQuery;
+use bakawatch_api::routes::oidc_routes::{OidcState, callback, login, router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
+use bakawatch_auth::sessions::test_session;
+use bakawatch_schema::http::CallbackQuery;
 
 use axum::http::header;
-use bakasync_store::Store;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
 
 fn disabled_state(store: Store) -> OidcState {
     OidcState::new(
@@ -97,7 +97,7 @@ async fn disabled_login_and_callback_are_404() {
         json_of(callback(State(disabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(headers[header::CONTENT_TYPE], "application/problem+json");
-    assert_eq!(body["type"], json!("bakasync:problem:oidc_disabled"));
+    assert_eq!(body["type"], json!("bakawatch:problem:oidc_disabled"));
     assert_eq!(body["error"], json!("oidc_disabled"));
 }
 
@@ -126,7 +126,7 @@ async fn callback_rejects_provider_error_and_bad_request() {
     let (status, _, body) =
         json_of(callback(State(enabled_state(store.clone())), session, query).await).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(body["type"], json!("bakasync:problem:oidc_provider_error"));
+    assert_eq!(body["type"], json!("bakawatch:problem:oidc_provider_error"));
     assert_eq!(body["error"], json!("oidc_provider_error"));
 
     // Missing code/state.

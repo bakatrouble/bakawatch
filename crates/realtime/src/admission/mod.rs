@@ -23,7 +23,7 @@ pub use create::{AdmissionError, RoomCreated, create_room};
 
 use super::slugs;
 use crate::config::WsConfig;
-use bakasync_schema::room::caller::Caller;
+use bakawatch_schema::room::caller::Caller;
 
 /// How a new room gets its slug.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -18,23 +18,23 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
-use bakasync_realtime::hub::RoomHub;
-use bakasync_store::Store;
-use bakasync_store::test_helpers::live_store;
-use bakasync_ws::WsState;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_ws::WsState;
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn(state: WsState) -> SocketAddr {
-    let health = bakasync_api::routes::HealthState::fake(
+    let health = bakawatch_api::routes::HealthState::fake(
         true,
         false,
-        bakasync_media::ytdlp::YtDlpMetrics::default(),
+        bakawatch_media::ytdlp::YtDlpMetrics::default(),
         serde_json::Value::Null,
     );
     let app = axum::Router::new()
-        .nest("/api", bakasync_api::routes::health::router(health))
-        .merge(bakasync_ws::router(state));
+        .nest("/api", bakawatch_api::routes::health::router(health))
+        .merge(bakawatch_ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

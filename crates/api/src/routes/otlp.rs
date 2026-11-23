@@ -17,8 +17,8 @@ use axum::http::StatusCode;
 use axum::{Router, middleware};
 
 use crate::routes::http_problem::problem_for_status;
-use bakasync_config::ServeConfig;
-use bakasync_config::uptrace::UPTRACE_DSN_HEADER;
+use bakawatch_config::ServeConfig;
+use bakawatch_config::uptrace::UPTRACE_DSN_HEADER;
 
 /// Same-origin browser proxy paths.
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
@@ -104,7 +104,7 @@ mod tests {
         ServeConfig {
             port: 3000,
             valkey_url: None,
-            database_url: "sqlite://data/bakasync.db".to_owned(),
+            database_url: "sqlite://data/bakawatch.db".to_owned(),
             public_domain: None,
             embed_frame_ancestors: None,
             ytdlp_bin: "yt-dlp".to_owned(),
@@ -130,7 +130,7 @@ mod tests {
             local_auth_enabled: true,
             allow_anonymous: true,
             otel_exporter_otlp_endpoint: endpoint.map(str::to_owned),
-            otel_service_name: "bakasync".to_owned(),
+            otel_service_name: "bakawatch".to_owned(),
             uptrace_dsn: None,
             log_filter: "info".to_owned(),
         }

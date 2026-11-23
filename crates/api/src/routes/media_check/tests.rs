@@ -9,13 +9,13 @@ use http::{Request, StatusCode};
 use tower::ServiceExt as _;
 
 use super::router;
-use bakasync_media::resolve::check::{CheckDeps as MediaCheckDeps, normalize_check_url};
-use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
-use bakasync_media::resolve::{ExtractFailure, Extractor};
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_media::ytdlp::VideoInfo;
-use bakasync_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakawatch_media::resolve::check::{CheckDeps as MediaCheckDeps, normalize_check_url};
+use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
+use bakawatch_media::resolve::{ExtractFailure, Extractor};
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_media::ytdlp::VideoInfo;
+use bakawatch_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
 
 #[derive(Clone)]
 struct FakeDns;
@@ -188,7 +188,7 @@ async fn overlong_url_is_rejected_with_400() {
 #[tokio::test]
 async fn rate_limit_returns_429_after_burst_from_one_ip() {
     let app = router(deps());
-    for _ in 0..bakasync_ratelimit::http::MEDIA_CHECK_BURST {
+    for _ in 0..bakawatch_ratelimit::http::MEDIA_CHECK_BURST {
         let response = app
             .clone()
             .oneshot(post_check(

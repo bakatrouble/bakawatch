@@ -11,19 +11,19 @@
 //! answer to the provider, otherwise P2P never starts. The server still
 //! checks that the target is a participant of the same room, and the WS
 //! bucket (`webrtc:signal`, 60 cells per 20 s, cost 4 per message) runs in
-//! [`Router::route`](bakasync_realtime::dispatch::router::Router) before this
+//! [`Router::route`](bakawatch_realtime::dispatch::router::Router) before this
 //! handler.
 
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_schema::shared::FanoutEvent;
 
 use super::{WsState, inbound::SocketState};
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_schema::ws::ServerMessage;
-use bakasync_schema::ws::SignalType;
-use bakasync_schema::ws::{LocalMediaSignalMessage, SignalBody};
+use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_schema::ws::ServerMessage;
+use bakawatch_schema::ws::SignalType;
+use bakawatch_schema::ws::{LocalMediaSignalMessage, SignalBody};
 
 /// Canonical C2S/S2C message name.
 pub const SIGNAL_MESSAGE_TYPE: &str = "local-media:webrtc:signal";
@@ -82,7 +82,7 @@ fn bounded_str(raw: &str, max: usize) -> Option<String> {
 /// fields were already ignored by the struct decode; the S2C echo is rebuilt
 /// from the known fields only.
 pub fn parse_signal_message(
-    msg: &bakasync_schema::ws::LocalMediaSignalMessage,
+    msg: &bakawatch_schema::ws::LocalMediaSignalMessage,
 ) -> Result<ParsedSignal, SignalError> {
     parse_signal_fields(&msg.local_media_id, &msg.target_user_id, &msg.signal)
 }
@@ -90,7 +90,7 @@ pub fn parse_signal_message(
 fn parse_signal_fields(
     local_media_id: &str,
     target_user_id: &str,
-    signal: &bakasync_schema::ws::SignalBody,
+    signal: &bakawatch_schema::ws::SignalBody,
 ) -> Result<ParsedSignal, SignalError> {
     let local_media_id =
         bounded_str(local_media_id, LOCAL_MEDIA_ID_MAX_LEN).ok_or(SignalError::InvalidPayload)?;

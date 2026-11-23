@@ -4,7 +4,7 @@
 
 <template>
     <footer class="room-footer">
-        <p>&copy; 2026 bakasync</p>
+        <p>&copy; 2026 bakawatch</p>
         <nav class="row-3" aria-label="legal">
             <a
                 href="#"

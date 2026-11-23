@@ -1,16 +1,16 @@
 //! Session cookie layer: name, TTL, `Secure` rule, and middleware.
 //!
 //! The cookie carries the `tower-sessions` session id; the logged-in uid
-//! marker inside the record is read by `bakasync-auth`.
+//! marker inside the record is read by `bakawatch-auth`.
 
 use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_auth::sessions::SESSION_TTL_DAYS;
-use bakasync_store::store::Sessions;
+use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::sessions::SESSION_TTL_DAYS;
+use bakawatch_store::store::Sessions;
 
 /// Name of the session cookie.
-pub const SESSION_COOKIE_NAME: &str = "bakasync_session";
+pub const SESSION_COOKIE_NAME: &str = "bakawatch_session";
 /// Whether the session cookie gets the `Secure` flag.
 /// `Secure` is set whenever `PUBLIC_DOMAIN` points at production https:
 /// either an explicit `https://` URL or a bare production domain. It stays

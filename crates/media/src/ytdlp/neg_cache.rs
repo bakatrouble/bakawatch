@@ -8,7 +8,7 @@
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
-use bakasync_store::media::seams::NegCacheBackend;
+use bakawatch_store::media::seams::NegCacheBackend;
 
 /// Failures from [`fetch_with_neg_cache`].
 #[derive(Debug)]
@@ -64,7 +64,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use bakasync_store::valkey::{YTDLP_NEG_TTL_SECS, keys};
+    use bakawatch_store::valkey::{YTDLP_NEG_TTL_SECS, keys};
 
     #[test]
     fn negative_ttl_is_sixty_seconds() {

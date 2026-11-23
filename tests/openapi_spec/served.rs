@@ -6,7 +6,7 @@ use super::helpers::*;
 #[tokio::test]
 async fn openapi_yaml_serves_title_and_crate_version() {
     let doc = spec().await;
-    assert_eq!(doc["info"]["title"], serde_json::json!("bakasync"));
+    assert_eq!(doc["info"]["title"], serde_json::json!("bakawatch"));
     assert_eq!(
         doc["info"]["version"],
         serde_json::json!(env!("CARGO_PKG_VERSION"))
@@ -105,7 +105,7 @@ async fn openapi_yaml_names_the_session_cookie_scheme_and_its_use() {
         serde_json::json!({
             "type": "apiKey",
             "in": "cookie",
-            "name": "bakasync_session",
+            "name": "bakawatch_session",
             "description": "Session cookie set by login and read by every protected operation.",
         })
     );

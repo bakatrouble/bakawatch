@@ -3,8 +3,8 @@
 //! Owner or moderator only. Preview answers
 //! `playlist:preview:result` on the sender's socket only. Adds and import
 //! moved to REST (`src/rest/playlist.rs`); their reducers live in
-//! [`bakasync_realtime::playlist_cmd`], [`bakasync_realtime::playlist_local`],
-//! and [`bakasync_realtime::playlist_import`].
+//! [`bakawatch_realtime::playlist_cmd`], [`bakawatch_realtime::playlist_local`],
+//! and [`bakawatch_realtime::playlist_import`].
 
 use serde::{Deserialize, Serialize};
 

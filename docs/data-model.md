@@ -1,6 +1,6 @@
 # Data model
 
-Current data model of bakasync, read from the code. Two views: the Rust structs
+Current data model of bakawatch, read from the code. Two views: the Rust structs
 that hold room, account and media state, and the Valkey keys that store them
 (`src/storage/valkey/keys.rs`). Field names are the camelCase wire names where serde
 renames them.

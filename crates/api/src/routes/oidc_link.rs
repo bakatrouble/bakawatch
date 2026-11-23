@@ -8,14 +8,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use bakasync_schema::http::UnlinkResponse;
+use bakawatch_schema::http::UnlinkResponse;
 use tower_sessions::Session;
 
-use bakasync_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
-use bakasync_store::identities::OIDC_PROVIDER;
+use bakawatch_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
+use bakawatch_store::identities::OIDC_PROVIDER;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
-use bakasync_schema::http::ProviderSelect;
+use bakawatch_schema::http::ProviderSelect;
 
 fn internal_error() -> OidcResponse {
     err(
@@ -109,7 +109,7 @@ pub async fn unlink(
         .provider
         .or_else(|| body.and_then(|b| b.0.provider))
         .unwrap_or_else(|| OIDC_PROVIDER.to_owned());
-    match bakasync_auth::oidc_complete::unlink(&state.store, &session, &provider).await {
+    match bakawatch_auth::oidc_complete::unlink(&state.store, &session, &provider).await {
         Ok(()) => (StatusCode::OK, Json(UnlinkResponse { ok: true })).into_response(),
         Err(error) => unlink_error_response(&error),
     }

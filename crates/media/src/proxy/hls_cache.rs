@@ -1,7 +1,7 @@
 //! Bounded LRU cache of rewritten HLS playlists (T21).
 //!
 //! Keyed by playlist URL hash (see
-//! [`url_sha256_hex`](bakasync_store::tokens::url_sha256_hex)). Bounded at
+//! [`url_sha256_hex`](bakawatch_store::tokens::url_sha256_hex)). Bounded at
 //! `HLS_REWRITE_CACHE_MAX_ENTRIES` with a 15 s TTL. Expiry is lazy
 //! on read so no background task is needed; touched entries move to the
 //! back, and the front (oldest) is evicted when full.

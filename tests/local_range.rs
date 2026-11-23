@@ -25,16 +25,16 @@ use axum::extract::ConnectInfo;
 use http::{HeaderMap, Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakasync_api::routes::local_gate::LocalViewerExtractor;
-use bakasync_api::routes::local_range;
-use bakasync_media::local::serve::RangeService;
-use bakasync_media::local::{relay::ProviderTable, viewer::issue_viewer_capability};
-use bakasync_realtime::hub::RoomHub;
-use bakasync_store::Store;
-use bakasync_store::media::model::LocalMediaMeta;
-use bakasync_store::media::seams::{MediaMetaStore as _, ViewerStore as _};
-use bakasync_store::store::MediaCache;
-use bakasync_ws::WsState;
+use bakawatch_api::routes::local_gate::LocalViewerExtractor;
+use bakawatch_api::routes::local_range;
+use bakawatch_media::local::serve::RangeService;
+use bakawatch_media::local::{relay::ProviderTable, viewer::issue_viewer_capability};
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_store::Store;
+use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::seams::{MediaMetaStore as _, ViewerStore as _};
+use bakawatch_store::store::MediaCache;
+use bakawatch_ws::WsState;
 
 const ROOM: &str = "room-1";
 const MEDIA: &str = "m1";
@@ -49,7 +49,7 @@ fn fixture() -> Vec<u8> {
 }
 
 async fn test_state(timeout: Duration) -> (RangeService<MediaCache>, Store) {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let ws = WsState::new(RoomHub::new(store.clone()));
     let mut state = local_range::live_range_service(&ws).expect("live range service");
     state.provider_timeout = timeout;

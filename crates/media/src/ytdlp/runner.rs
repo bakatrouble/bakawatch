@@ -167,7 +167,7 @@ impl YtDlp {
         // The crate requires an output dir for downloads; the metadata-only
         // paths used here never write there. Buffered under the system temp
         // dir so no repo or CWD state is created.
-        let scratch = std::env::temp_dir().join("bakasync-ytdlp");
+        let scratch = std::env::temp_dir().join("bakawatch-ytdlp");
         let mut builder = yt_dlp::Downloader::builder(libraries, scratch.clone())
             .with_timeout(cfg.timeout)
             // Stay playlist-safe: one URL resolves to one video.

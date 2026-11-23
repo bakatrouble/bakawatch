@@ -4,7 +4,7 @@
 
 use crate::repos::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 use super::Admin;
 use crate::admin::{AdminBackend, AdminRoomList, AdminSessions};
@@ -164,7 +164,7 @@ impl Admin {
     /// Merge a durable row with its live half.
     async fn merge_live(
         &self,
-        record: bakasync_schema::room::split::DurableRoom,
+        record: bakawatch_schema::room::split::DurableRoom,
     ) -> Result<RoomState, SqlStoreError> {
         let ephemeral = super::room_record::ephemeral_load(&self.cache, &record.room_id).await?;
         Ok(super::room_record::merged(record, ephemeral))

@@ -13,7 +13,7 @@ use super::{resolve_media_source, shape_jellyfin_emby};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::{DnsLookup, DnsLookupError};
 use crate::ytdlp::{FormatInfo, VideoInfo};
-use bakasync_schema::shared::PlaybackMode;
+use bakawatch_schema::shared::PlaybackMode;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
 struct FakeDns;

@@ -1,7 +1,7 @@
 //! Room-state publish payload: the JSON the store fans out on each change,
 //! and its size cap.
 
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 /// Full state rides the pub/sub message only up to this JSON size;
 /// bigger rooms publish the revision alone and subscribers fetch with one GET.

@@ -11,7 +11,7 @@
 //! failureReason, message}`. The `10/min per IP` limit is installed by
 //! [`router`]; the layer answers 429 itself.
 
-use bakasync_schema::http::MediaCheckBody;
+use bakawatch_schema::http::MediaCheckBody;
 use std::sync::Arc;
 
 use axum::{
@@ -25,19 +25,19 @@ use serde_json::Value;
 
 use crate::ratelimit_layers::media_check_limit;
 use crate::routes::http_problem::problem_response;
-use bakasync_config::ServeConfig;
-use bakasync_media::proxy::SystemDns;
-use bakasync_media::resolve::Extractor;
-use bakasync_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
-use bakasync_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::DnsLookup;
-use bakasync_media::ytdlp::YtDlp;
-use bakasync_ratelimit::metrics::{
+use bakawatch_config::ServeConfig;
+use bakawatch_media::proxy::SystemDns;
+use bakawatch_media::resolve::Extractor;
+use bakawatch_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
+use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::DnsLookup;
+use bakawatch_media::ytdlp::YtDlp;
+use bakawatch_ratelimit::metrics::{
     MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,
 };
-use bakasync_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
-use bakasync_schema::http::{CheckFailure, CheckSuccess};
+use bakawatch_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakawatch_schema::http::{CheckFailure, CheckSuccess};
 
 /// Trimmed input with a bare host upgraded to `https://`.
 /// Returns `None` for empty input.

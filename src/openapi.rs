@@ -13,10 +13,10 @@
 //! shared snippets: the scoped document keeps only the ones the HTTP
 //! operations reference, so WS-only types never appear here.
 //!
-//! Auth: the API authenticates by session cookie (`bakasync_session`, see
-//! [`bakasync_api::session::layer::SESSION_COOKIE_NAME`]), documented as the
+//! Auth: the API authenticates by session cookie (`bakawatch_session`, see
+//! [`bakawatch_api::session::layer::SESSION_COOKIE_NAME`]), documented as the
 //! `sessionCookie` apiKey-in-cookie scheme; protected operations require it.
-//! Errors are the real [`bakasync_schema::http::system::problem`] bodies (oas-forge
+//! Errors are the real [`bakawatch_schema::http::system::problem`] bodies (oas-forge
 //! `@problem` cannot express the `error`/`rooms` members), referenced as
 //! `application/problem+json`.
 
@@ -30,19 +30,19 @@ use axum::{
 /// Root of the HTTP document for the oas-forge generator.
 ///
 /// The generator reads the `@openapi` YAML below (with this block's
-/// `@scope http`) as the document root: OpenAPI 3.1, title `bakasync`, the
+/// `@scope http`) as the document root: OpenAPI 3.1, title `bakawatch`, the
 /// `sessionCookie` scheme for the session cookie. The crate version comes
 /// from the `{{CARGO_PKG_VERSION}}` placeholder, filled in by `build.rs`.
 /// @openapi
 /// @scope http
 /// openapi: 3.1.0
-/// info: { title: bakasync, version: "{{CARGO_PKG_VERSION}}" }
+/// info: { title: bakawatch, version: "{{CARGO_PKG_VERSION}}" }
 /// components:
 ///   securitySchemes:
 ///     sessionCookie:
 ///       type: apiKey
 ///       in: cookie
-///       name: bakasync_session
+///       name: bakawatch_session
 ///       description: Session cookie set by login and read by every protected operation.
 // Anchor for the generator only (never called from Rust code).
 #[allow(dead_code)]

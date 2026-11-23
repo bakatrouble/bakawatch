@@ -20,22 +20,22 @@ use http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
-use bakasync_api::routes::local_hls;
-use bakasync_api::routes::local_range;
-use bakasync_media::local::serve::RangeService;
-use bakasync_media::local::{
+use bakawatch_api::routes::local_hls;
+use bakawatch_api::routes::local_range;
+use bakawatch_media::local::serve::RangeService;
+use bakawatch_media::local::{
     apply_abr_to_meta, parse_abr_publish, viewer::issue_viewer_capability,
 };
-use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Role};
-use bakasync_schema::shared::AbrVariant;
-use bakasync_schema::ws::ClientMessage;
-use bakasync_store::Store;
-use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};
-use bakasync_store::media::seams::MediaMetaStore as _;
-use bakasync_store::store::MediaCache;
-use bakasync_ws::{SocketState, WsState};
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Role};
+use bakawatch_schema::shared::AbrVariant;
+use bakawatch_schema::ws::ClientMessage;
+use bakawatch_store::Store;
+use bakawatch_store::media::model::{AbrInfo, LocalMediaMeta};
+use bakawatch_store::media::seams::MediaMetaStore as _;
+use bakawatch_store::store::MediaCache;
+use bakawatch_ws::{SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";
@@ -69,10 +69,10 @@ fn publish_payload(parent: &str, duration: f64, variants: &[Value]) -> Value {
 /// the same adaptation the WS transport performs.
 fn decode_publish(
     payload: &Value,
-) -> Result<bakasync_media::local::AbrPublish, bakasync_media::local::AbrPublishError> {
-    let msg: bakasync_schema::ws::AbrPublishMessage =
+) -> Result<bakawatch_media::local::AbrPublish, bakawatch_media::local::AbrPublishError> {
+    let msg: bakawatch_schema::ws::AbrPublishMessage =
         serde_json::from_value(payload.clone()).expect("envelope shape");
-    parse_abr_publish(bakasync_media::local::AbrPublishFields {
+    parse_abr_publish(bakawatch_media::local::AbrPublishFields {
         parent_local_media_id: &msg.parent_local_media_id,
         duration_sec: msg.duration_sec,
         variants: &msg.variants,
@@ -107,7 +107,7 @@ fn abr_info() -> AbrInfo {
 }
 
 async fn state() -> (RangeService<MediaCache>, Store) {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let ws = WsState::new(RoomHub::new(store.clone()));
     let range = local_range::live_range_service(&ws).expect("live range service");
     (range, store)

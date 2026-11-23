@@ -6,8 +6,8 @@ use tower_sessions::MemoryStore;
 
 use super::helpers::stores;
 use super::helpers::{account_in, call};
-use bakasync_auth::sessions::test_session;
-use bakasync_store::admin::AdminBackend;
+use bakawatch_auth::sessions::test_session;
+use bakawatch_store::admin::AdminBackend;
 
 #[tokio::test]
 async fn anonymous_request_is_401() {

@@ -2,16 +2,16 @@
 //! to site admin, or create one and set its password.
 //!
 //! The decision logic ([`ensure_admin`]) is backend-agnostic over
-//! [`AdminStore`](bakasync_store::cli_admin::AdminStore) and [`PasswordReader`],
+//! [`AdminStore`](bakawatch_store::cli_admin::AdminStore) and [`PasswordReader`],
 //! so unit tests run on the
-//! the in-process test backend with no Valkey. [`Store`](bakasync_store::valkey::Store)
+//! the in-process test backend with no Valkey. [`Store`](bakawatch_store::valkey::Store)
 //! is the production backend, built on the A01 account helpers (no second
 //! user schema). Exit codes: 0 success, 1 config or store error, 2 usage
 //! error.
 
-use bakasync_auth::local::{effective_password_min, hash_password, validate_username};
-use bakasync_store::accounts::StoredAccount;
-use bakasync_store::cli_admin::{AdminStore, CreateResult, SITE_ROLE_ADMIN};
+use bakawatch_auth::local::{effective_password_min, hash_password, validate_username};
+use bakawatch_store::accounts::StoredAccount;
+use bakawatch_store::cli_admin::{AdminStore, CreateResult, SITE_ROLE_ADMIN};
 
 /// Actor recorded in `audit:admin` entries: the local shell user,
 /// recorded as `"cli"`.
@@ -69,7 +69,7 @@ impl AdminError {
 
 /// One `audit:admin` JSON entry: actor, action, target, time.
 /// Built with `json!` + `Display` (like
-/// [`bakasync_api::routes::admin_store::audit_entry`]): `Value::to_string` is
+/// [`bakawatch_api::routes::admin_store::audit_entry`]): `Value::to_string` is
 /// infallible, so auditing never panics on serialization. Field order
 /// matches the established entry layout.
 #[must_use]
@@ -86,7 +86,7 @@ pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
 /// Current Unix time in seconds, for audit entries.
 #[must_use]
 pub fn now_secs() -> u64 {
-    bakasync_store::cli_admin::now_secs()
+    bakawatch_store::cli_admin::now_secs()
 }
 
 /// Promote `username` to admin, or create it as one.
@@ -198,9 +198,9 @@ async fn append_audit<S: AdminStore>(
 
 #[cfg(test)]
 mod tests {
-    use bakasync_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT};
-    use bakasync_store::test_helpers::live_valkey;
-    use bakasync_store::valkey::keys;
+    use bakawatch_store::cli_admin::{AUDIT_ADMIN_MAX_ENTRIES, AUDIT_APPEND_SCRIPT};
+    use bakawatch_store::test_helpers::live_valkey;
+    use bakawatch_store::valkey::keys;
 
     #[tokio::test]
     async fn audit_append_is_capped_like_the_valkey_script() {
@@ -215,7 +215,7 @@ mod tests {
         }
         let entries = valkey
             .kv
-            .list(bakasync_store::valkey::keys::audit_admin())
+            .list(bakawatch_store::valkey::keys::audit_admin())
             .await;
         assert_eq!(entries.len(), AUDIT_ADMIN_MAX_ENTRIES);
         // The oldest 50 are dropped; the newest entry is always kept.

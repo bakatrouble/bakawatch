@@ -4,7 +4,7 @@
 //! The trait, its snapshot, and the window/cap constants live here
 //! together so both backends share one seam. The throttle policy
 //! (evaluation, key builders, check/record helpers) lives in
-//! `bakasync-api` (`login_throttle`), generic over [`ThrottleStore`].
+//! `bakawatch-api` (`login_throttle`), generic over [`ThrottleStore`].
 
 use crate::sql::{SqlStore, SqlStoreError};
 

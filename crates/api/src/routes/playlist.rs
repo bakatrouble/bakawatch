@@ -25,12 +25,12 @@ use axum::{
 use serde_json::Value;
 
 use crate::routes::http_problem::problem_response;
-use bakasync_config::ServeConfig;
-use bakasync_realtime::playlist_rest::PlaylistRestError;
-use bakasync_schema::http::PlaylistStateResponse;
-use bakasync_schema::room::RoomState;
-use bakasync_store::Store;
-use bakasync_ws::WsState;
+use bakawatch_config::ServeConfig;
+use bakawatch_realtime::playlist_rest::PlaylistRestError;
+use bakawatch_schema::http::PlaylistStateResponse;
+use bakawatch_schema::room::RoomState;
+use bakawatch_store::Store;
+use bakawatch_ws::WsState;
 
 /// Handler state: the connected store, the serve config (limits and snapshot
 /// flags), and the live socket handles for fan-out.
@@ -114,7 +114,7 @@ where
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
         room_id: state.room_id.clone(),
-        state: bakasync_schema::shared::RoomStateView::of(state),
+        state: bakawatch_schema::shared::RoomStateView::of(state),
     }
 }
 

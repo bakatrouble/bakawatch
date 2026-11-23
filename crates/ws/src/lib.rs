@@ -1,10 +1,10 @@
 //! WebSocket transport: the upgrade route, the per-socket loop (heartbeat,
 //! outbound queue, `requestId` dedupe, drain-aware close). The message shapes
-//! live in `bakasync-schema::ws`; the engine (room backend, registry, cache,
-//! ticker) lives in `bakasync-realtime::hub`.
+//! live in `bakawatch-schema::ws`; the engine (room backend, registry, cache,
+//! ticker) lives in `bakawatch-realtime::hub`.
 //!
-//! * WS rate limiting lives in `bakasync-ratelimit` (`room` module).
-//! * The per-inbound-message span helper lives in `bakasync-telemetry`.
+//! * WS rate limiting lives in `bakawatch-ratelimit` (`room` module).
+//! * The per-inbound-message span helper lives in `bakawatch-telemetry`.
 //! * Session to account resolution is injected by the api layer through
 //!   [`AccountResolver`].
 
@@ -56,15 +56,15 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 
-use bakasync_realtime::config::WsConfig;
-use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_realtime::config::WsConfig;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_schema::shared::FanoutEvent;
 
 /// The account a session resolves to, as a socket uses it.
 #[derive(Clone, Debug)]
 pub struct AccountSession {
     /// The caller for rights checks.
-    pub caller: bakasync_schema::room::caller::Caller,
+    pub caller: bakawatch_schema::room::caller::Caller,
     /// Presence name: the display name when set, else the username.
     pub presence_name: String,
 }

@@ -6,14 +6,14 @@ use std::future::Future;
 
 use crate::room::security::{ParticipantRoleError, set_participant_role};
 use crate::room::state::now_ms;
-use bakasync_schema::room::caller::Caller;
-use bakasync_schema::room::{Role, RoomState};
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::{Role, RoomState};
 
 use crate::delete::check_owner;
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
-use bakasync_store::seams::SaveRoomState;
-use bakasync_store::store::LiveRooms;
+use bakawatch_store::seams::SaveRoomState;
+use bakawatch_store::store::LiveRooms;
 
 /// Why a role change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

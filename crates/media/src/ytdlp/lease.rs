@@ -8,11 +8,11 @@
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use bakasync_store::valkey::keys;
+use bakawatch_store::valkey::keys;
 
-pub use bakasync_store::leases::{LeaseBackend, encode_pending_member, parse_pending_member};
-pub use bakasync_store::leases::{TRACK_SCRIPT, UNTRACK_SCRIPT};
-use bakasync_store::leases::{fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs};
+pub use bakawatch_store::leases::{LeaseBackend, encode_pending_member, parse_pending_member};
+pub use bakawatch_store::leases::{TRACK_SCRIPT, UNTRACK_SCRIPT};
+use bakawatch_store::leases::{fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs};
 
 /// A held resolve lease: the heartbeat renews the lease key until the guard
 /// drops; [`finish`](Self::finish) additionally removes the lease key and

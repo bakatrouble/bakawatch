@@ -122,7 +122,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 <template>
     <div class="flex flex-wrap items-center gap-2">
         <router-link to="/" class="text-sm font-semibold tracking-tight text-foreground">
-            bakasync
+            bakawatch
         </router-link>
         <span class="room-header-divider" aria-hidden="true" />
         <h1 class="room-header-title">

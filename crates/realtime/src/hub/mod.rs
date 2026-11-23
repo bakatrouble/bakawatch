@@ -3,7 +3,7 @@
 //! [`RoomHub`] owns the fan-out channel, the room backend (Valkey or the
 //! in-memory fake), the socket registry, the room-state cache, the dispatch
 //! router, and local-file provider state. The WebSocket transport in
-//! `bakasync-ws` wraps it and adds only per-socket config and the drain flag.
+//! `bakawatch-ws` wraps it and adds only per-socket config and the drain flag.
 
 pub mod abr;
 pub mod backend;
@@ -19,10 +19,10 @@ use std::sync::Arc;
 
 use tokio::sync::{broadcast, watch};
 
-use bakasync_media::local::relay::{PendingChunks, ProviderTable};
-use bakasync_schema::shared::fanout::FANOUT_CAPACITY;
-use bakasync_schema::shared::{Fanout, FanoutEvent};
-use bakasync_store::Store;
+use bakawatch_media::local::relay::{PendingChunks, ProviderTable};
+use bakawatch_schema::shared::fanout::FANOUT_CAPACITY;
+use bakawatch_schema::shared::{Fanout, FanoutEvent};
+use bakawatch_store::Store;
 
 use crate::config::WsConfig;
 use crate::dispatch::router::Router as DispatchRouter;

@@ -13,13 +13,13 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_store::valkey::keys;
+use bakawatch_store::valkey::keys;
 
 /// Exercises connect, ping, plain set/get/del, TTL set, and TTL refresh
 /// against a live Valkey.
 #[tokio::test]
 async fn live_valkey_roundtrip() {
-    let store = bakasync_store::test_helpers::connect_test_store()
+    let store = bakawatch_store::test_helpers::connect_test_store()
         .await
         .expect("connect to Valkey");
     assert!(store.is_healthy().await, "PING must succeed");
@@ -68,7 +68,7 @@ async fn live_valkey_roundtrip() {
 
     // Invalid scheme is rejected without touching the network.
     assert!(
-        bakasync_store::test_helpers::connect_store("http://127.0.0.1:6399")
+        bakawatch_store::test_helpers::connect_store("http://127.0.0.1:6399")
             .await
             .is_err(),
         "non-redis scheme must be rejected"

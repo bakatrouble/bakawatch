@@ -46,7 +46,7 @@ export interface PersistedHandleRecord {
     handle: FsFileHandle | null;
 }
 
-const IDB_NAME = 'bakasync-local-media';
+const IDB_NAME = 'bakawatch-local-media';
 const IDB_STORE = 'handles';
 
 function openHandlesDb(): Promise<IDBDatabase> {

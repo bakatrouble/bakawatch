@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
 use super::*;
-use bakasync_media::model::{
+use bakawatch_media::model::{
     PairedAudio, PairedHls, PairedVideo, SourceKind, TextTrack, build_paired_master,
 };
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, PlaylistItem};
-use bakasync_store::tokens::PROXY_PATH_PREFIX;
-use bakasync_store::tokens::url_sha256_hex;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_store::tokens::PROXY_PATH_PREFIX;
+use bakawatch_store::tokens::url_sha256_hex;
 
-use bakasync_store::Store;
+use bakawatch_store::Store;
 
 mod caption_tracks;
 mod paired;
@@ -77,11 +77,11 @@ fn ctx() -> PlaylistCtx<'static> {
     }
 }
 
-async fn live_rooms() -> bakasync_store::store::LiveRooms {
-    bakasync_store::test_helpers::live_store().await.live
+async fn live_rooms() -> bakawatch_store::store::LiveRooms {
+    bakawatch_store::test_helpers::live_store().await.live
 }
 
-async fn saved_item(rooms: &bakasync_store::store::LiveRooms) -> PlaylistItem {
+async fn saved_item(rooms: &bakawatch_store::store::LiveRooms) -> PlaylistItem {
     rooms
         .get_state("r1")
         .await
@@ -109,7 +109,7 @@ fn target(allow: &AllowList) -> MintTarget<'_> {
 
 #[tokio::test]
 async fn relay_item_resolves_to_proxy_playable() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let mut state = seeded_state("https://example.com/watch?v=1", "", "resolving");
     let allow = AllowList::empty();
     finalize_resolve(
@@ -142,7 +142,7 @@ async fn relay_item_resolves_to_proxy_playable() {
 
 #[tokio::test]
 async fn direct_item_keeps_direct_url() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let mut state = seeded_state("https://cdn.example/v.mp4", "", "resolving");
     let allow = AllowList::empty();
     finalize_resolve(
@@ -169,7 +169,7 @@ async fn direct_item_keeps_direct_url() {
 
 #[tokio::test]
 async fn private_relay_target_fails_closed() {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let mut state = seeded_state("http://192.168.1.20/v.mp4", "", "resolving");
     let allow = AllowList::empty();
     finalize_resolve(
@@ -191,7 +191,7 @@ async fn private_relay_target_fails_closed() {
 #[tokio::test]
 async fn retry_path_mints_relay_too() {
     use super::super::playlist_cmd::retry_reset;
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let mut state = seeded_state(
         "https://example.com/watch?v=1",
         "https://cdn.example/old.mp4",
@@ -226,7 +226,7 @@ async fn reclaim_path_mints_relay_too() {
         ))
         .await
         .expect("seed");
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let serve = serve_config();
     let allow = AllowList::empty();
     let decision = handle_abandoned_resolve_with_mint(

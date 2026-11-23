@@ -8,19 +8,19 @@ use serde_json::Value;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::routes::playlist::{PlaylistState, router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_config::Cli;
-use bakasync_realtime::identity::hash_secret;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, PlaylistItem};
-use bakasync_store::Store;
-use bakasync_store::accounts::{RegisterOutcome, register_account};
-use bakasync_ws::WsState;
+use bakawatch_api::routes::playlist::{PlaylistState, router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_config::Cli;
+use bakawatch_realtime::identity::hash_secret;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_ws::WsState;
 
-pub(crate) fn serve_config() -> bakasync_config::ServeConfig {
-    Cli::try_parse_from(["bakasync", "--valkey-url", "redis://127.0.0.1:6379"])
+pub(crate) fn serve_config() -> bakawatch_config::ServeConfig {
+    Cli::try_parse_from(["bakawatch", "--valkey-url", "redis://127.0.0.1:6379"])
         .expect("serve config parses")
         .serve
 }
@@ -60,7 +60,7 @@ pub(crate) async fn register(
     )
 }
 
-pub(crate) async fn put_room(store: &Store, state: &bakasync_schema::room::RoomState) {
+pub(crate) async fn put_room(store: &Store, state: &bakawatch_schema::room::RoomState) {
     store
         .live
         .put_state(state)
@@ -93,7 +93,7 @@ pub(crate) fn room_with_items(
     room: &str,
     owner: &str,
     items: Vec<PlaylistItem>,
-) -> bakasync_schema::room::RoomState {
+) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state(room, owner, OwnerKind::User, 1);
     state.playlist = items;
     state
@@ -130,7 +130,7 @@ pub(crate) async fn call(
 }
 
 pub(crate) fn snapshot_of(
-    rx: &mut tokio::sync::broadcast::Receiver<bakasync_schema::shared::FanoutEvent>,
+    rx: &mut tokio::sync::broadcast::Receiver<bakawatch_schema::shared::FanoutEvent>,
 ) -> Value {
     let event = rx.try_recv().expect("snapshot fanned out");
     assert_eq!(event.room_id.as_deref(), Some("room-1"));

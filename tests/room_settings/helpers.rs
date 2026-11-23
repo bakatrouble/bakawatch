@@ -7,19 +7,19 @@ use serde_json::Value;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakasync_api::routes::rooms::{RoomsState, router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_realtime::room::state::add_participant;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant, Role};
-use bakasync_store::Store;
-use bakasync_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_api::routes::rooms::{RoomsState, router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant, Role};
+use bakawatch_store::Store;
+use bakawatch_store::accounts::{RegisterOutcome, register_account};
 
 /// Seed one room like the admission path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
 /// user-owned rooms.
-pub(crate) async fn put_room(store: &Store, state: &bakasync_schema::room::RoomState) {
+pub(crate) async fn put_room(store: &Store, state: &bakawatch_schema::room::RoomState) {
     store
         .live
         .release_slug(&state.room_id)
@@ -32,9 +32,9 @@ pub(crate) async fn put_room(store: &Store, state: &bakasync_schema::room::RoomS
         .await
         .expect("claim slug");
     assert!(claimed, "slug is free for the fixture room");
-    let _ = bakasync_store::RoomRegistry::register_room(
+    let _ = bakawatch_store::RoomRegistry::register_room(
         &store.rooms,
-        bakasync_store::RoomRegistration {
+        bakawatch_store::RoomRegistration {
             slug: &state.room_id,
             owner_id: &state.owner_id,
             owner_kind: state.owner_kind,
@@ -56,7 +56,7 @@ pub(crate) async fn has_state(store: &Store, room_id: &str) -> bool {
         .is_some()
 }
 
-pub(crate) async fn read_room(store: &Store, room_id: &str) -> bakasync_schema::room::RoomState {
+pub(crate) async fn read_room(store: &Store, room_id: &str) -> bakawatch_schema::room::RoomState {
     store
         .live
         .get_state(room_id)
@@ -126,7 +126,7 @@ pub(crate) async fn patch(
     (status, body)
 }
 
-pub(crate) fn owner_room(owner_uid: &str) -> bakasync_schema::room::RoomState {
+pub(crate) fn owner_room(owner_uid: &str) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
     add_participant(&mut state, owner_uid, Participant::new(Role::Owner, 1), 1);
     state

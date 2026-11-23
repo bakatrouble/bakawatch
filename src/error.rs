@@ -5,13 +5,13 @@
 
 use thiserror::Error;
 
-/// Top-level error for the bakasync backend.
+/// Top-level error for the bakawatch backend.
 #[derive(Debug, Error)]
 pub enum Error {
     /// Configuration failed to load or validate at startup.
     #[error(transparent)]
-    Config(#[from] bakasync_config::ConfigError),
+    Config(#[from] bakawatch_config::ConfigError),
     /// Valkey store failure.
     #[error(transparent)]
-    Store(#[from] bakasync_store::valkey::StoreError),
+    Store(#[from] bakawatch_store::valkey::StoreError),
 }

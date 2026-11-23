@@ -11,7 +11,7 @@ const SESSION_VERIFIER_KEY: &str = "oidc_verifier";
 
 /// OIDC settings copied out of the serve config at startup. Enabled only when
 /// all four `OIDC_*` values are set. The `oidc_config_from_serve` fn lives in
-/// `bakasync-api` (the config type is local to `bakasync-config`); this struct
+/// `bakawatch-api` (the config type is local to `bakawatch-config`); this struct
 /// carries only the copied values.
 #[derive(Debug, Clone)]
 pub struct OidcConfig {

@@ -1,14 +1,14 @@
 //! SYNC-217 regression check: every Valkey and SQL operation lives in
 //! `crates/store`.
 //!
-//! Fails if any crate other than `bakasync-store` (production code or
+//! Fails if any crate other than `bakawatch-store` (production code or
 //! tests) contains:
 //! * `redis::`, `sea_orm::` or `sqlx::` paths (direct client/ORM use), or
 //! * Lua script text (`redis.call`), i.e. a script constant or inline
 //!   script outside the store, or
 //! * raw script handles (`EVALSHA`, `Script::new`).
 //!
-//! Key builders (`keys::`) and named [`Store`](bakasync_store::valkey::Store)
+//! Key builders (`keys::`) and named [`Store`](bakawatch_store::valkey::Store)
 //! methods are the sanctioned cross-crate surface and are not flagged.
 //! Likewise the `redis`/`sea-orm`/`sqlx` dependency edges must exist only
 //! in `crates/store/Cargo.toml`.
@@ -100,7 +100,7 @@ fn no_valkey_or_sql_operations_outside_store() {
     }
     assert!(
         hits.is_empty(),
-        "Valkey/SQL operations outside crates/store (move into bakasync-store):\n{}",
+        "Valkey/SQL operations outside crates/store (move into bakawatch-store):\n{}",
         hits.iter()
             .map(|(file, needles)| format!("  {file}: {}", needles.join(", ")))
             .collect::<Vec<_>>()

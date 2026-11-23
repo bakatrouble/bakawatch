@@ -1,8 +1,8 @@
-//! bakasync storage layer: repository traits, the Valkey backend, and the
+//! bakawatch storage layer: repository traits, the Valkey backend, and the
 //! SQL backend (SeaORM).
 //!
 //! Split out of the single-crate layout: everything here depends on
-//! [`bakasync_schema`] and [`bakasync_telemetry`] only, never on the other
+//! [`bakawatch_schema`] and [`bakawatch_telemetry`] only, never on the other
 //! crates.
 //!
 //! * Repository traits
@@ -32,8 +32,8 @@
 //!   (Valkey).
 //!
 //! I/O lives here: Valkey commands and SQL queries. Pure policy (throttle
-//! evaluation in `bakasync-api`, admin decision logic in the binary's
-//! `cli::admin`, session bookkeeping in `bakasync-api`) stays with its
+//! evaluation in `bakawatch-api`, admin decision logic in the binary's
+//! `cli::admin`, session bookkeeping in `bakawatch-api`) stays with its
 //! callers, generic over these traits.
 
 // See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,

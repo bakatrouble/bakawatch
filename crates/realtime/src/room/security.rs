@@ -1,6 +1,6 @@
 //! Room join passwords and the default join role.
 //!
-//! Passwords are hashed and verified in `bakasync_realtime::argon` (argon2id).
+//! Passwords are hashed and verified in `bakawatch_realtime::argon` (argon2id).
 //! This module stores the PHC string plus its salt, kept server-side only in
 //! [`RoomSecurity::join_password_hash`] / [`RoomSecurity::join_password_salt`].
 //!
@@ -16,11 +16,11 @@
 //! `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion,
 //! defaultJoinRole}`.
 //!
-//! [`RoomSecurity`]: bakasync_schema::room::RoomSecurity
+//! [`RoomSecurity`]: bakawatch_schema::room::RoomSecurity
 
 use thiserror::Error;
 
-use bakasync_schema::room::{Role, RoomState};
+use bakawatch_schema::room::{Role, RoomState};
 
 /// Errors from room-security mutations.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -50,7 +50,7 @@ pub enum ParticipantRoleError {
 }
 
 /// Store a hashed join password on the room. The PHC hash and salt come from
-/// the caller, which hashes with argon2id (see `bakasync_realtime::argon`).
+/// the caller, which hashes with argon2id (see `bakawatch_realtime::argon`).
 /// Enables the join password, stamps `joinPasswordUpdatedAt`, and bumps
 /// `admissionVersion`. See the module docs for the authorization boundary.
 pub fn apply_join_password(
@@ -136,7 +136,7 @@ pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: 
 
 /// Bump `admissionVersion` and touch the room's `updated_at`.
 ///
-/// `pub` (not `pub(crate)`) so the async password-setup path in `bakasync-ws`
+/// `pub` (not `pub(crate)`) so the async password-setup path in `bakawatch-ws`
 /// (`realtime::argon`) can reuse it; conceptually crate-internal to the domain.
 pub fn bump_admission(state: &mut RoomState, now_ms: i64) {
     state.room_security.admission_version = state.room_security.admission_version.saturating_add(1);
@@ -146,9 +146,9 @@ pub fn bump_admission(state: &mut RoomState, now_ms: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_schema::room::OwnerKind;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::public_projection;
+    use bakawatch_schema::room::OwnerKind;
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::public_projection;
 
     fn sample_state() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn participant_role_update_guest_to_moderator() {
         use crate::room::state::add_participant;
-        use bakasync_schema::room::Participant;
+        use bakawatch_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
         add_participant(&mut s, "guest-1", Participant::new(Role::Guest, 12), 13);
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn participant_role_update_rejects_owner_self_demotion() {
         use crate::room::state::add_participant;
-        use bakasync_schema::room::Participant;
+        use bakawatch_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
         assert_eq!(
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn participant_role_update_rejects_unknown_participant() {
         use crate::room::state::add_participant;
-        use bakasync_schema::room::Participant;
+        use bakawatch_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
         assert_eq!(

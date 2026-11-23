@@ -11,19 +11,19 @@
 
 use tokio::sync::mpsc;
 
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_schema::shared::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::dispatch::{presence_batch_event, s2c::presence_entries};
-use bakasync_realtime::playback::control_event;
-use bakasync_realtime::presence::{
+use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_realtime::dispatch::{presence_batch_event, s2c::presence_entries};
+use bakawatch_realtime::playback::control_event;
+use bakawatch_realtime::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
-use bakasync_realtime::room::state::now_ms;
-use bakasync_realtime::store::RoomStateUpdateError;
-use bakasync_schema::shared::{
+use bakawatch_realtime::room::state::now_ms;
+use bakawatch_realtime::store::RoomStateUpdateError;
+use bakawatch_schema::shared::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 
@@ -61,7 +61,7 @@ pub(crate) async fn handle_participant_update(
     // decode below only re-checks the already-typed shape; the room lookup
     // still runs first so `room_not_found` keeps its precedence over
     // `invalid_payload`.
-    let broadcast = |room_state: &bakasync_schema::room::RoomState| {
+    let broadcast = |room_state: &bakawatch_schema::room::RoomState| {
         state.fanout().publish(FanoutEvent::room(
             &room,
             presence_batch_event(&room, presence_entries(room_state)),

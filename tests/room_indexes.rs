@@ -11,16 +11,16 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_realtime::delete::{DeleteOutcome, delete_room};
-use bakasync_schema::room::caller::{Caller, SiteRole};
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, RoomState};
-use bakasync_store::accounts::{RegisterOutcome, new_uid, register_account};
-use bakasync_store::admin::{AdminBackend, AdminRoomList};
-use bakasync_store::identities::{NewOidcAccount, OidcStore};
-use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
-use bakasync_store::valkey::keys;
-use bakasync_store::{RoomRegistration, RoomRegistry, Store};
+use bakawatch_realtime::delete::{DeleteOutcome, delete_room};
+use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_store::accounts::{RegisterOutcome, new_uid, register_account};
+use bakawatch_store::admin::{AdminBackend, AdminRoomList};
+use bakawatch_store::identities::{NewOidcAccount, OidcStore};
+use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::valkey::keys;
+use bakawatch_store::{RoomRegistration, RoomRegistry, Store};
 
 /// Write a room's state and its Valkey index entries the way the claim path
 /// does: state JSON, `room:index`, and the owner member for user-owned rooms.

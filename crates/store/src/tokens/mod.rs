@@ -2,7 +2,7 @@
 //! port, token and URL-hash helpers, and the TTL constants.
 //!
 //! The Valkey impl lives in [`valkey`]. The SSRF-gated mint functions and
-//! [`MintError`] live in `bakasync-media`, which owns the SSRF gate; this
+//! [`MintError`] live in `bakawatch-media`, which owns the SSRF gate; this
 //! module has no network or DNS dependency.
 
 pub mod valkey;
@@ -15,7 +15,7 @@ use thiserror::Error;
 
 /// Sliding TTL for `media:proxy:*` keys (7 d).
 ///
-/// Single source of truth: `bakasync_store::valkey::conn` re-exports this value.
+/// Single source of truth: `bakawatch_store::valkey::conn` re-exports this value.
 pub const MEDIA_PROXY_TTL_SECS: u64 = 7 * 24 * 3600;
 
 /// Random bytes per proxy token (`rand` + `base64`).

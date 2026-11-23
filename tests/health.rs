@@ -12,10 +12,10 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_api::routes::HealthState;
-use bakasync_api::routes::health::router;
-use bakasync_media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
-use bakasync_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_api::routes::HealthState;
+use bakawatch_api::routes::health::router;
+use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
+use bakawatch_ratelimit::metrics::RateLimitMetrics;
 
 fn fake_metrics() -> YtDlpMetrics {
     YtDlpMetrics {
@@ -131,8 +131,8 @@ async fn live_ytdlp_handle_reports_non_null_statistics() {
             return;
         }
     };
-    let store = bakasync_store::test_helpers::live_store().await;
-    let ws = bakasync_ws::WsState::new(bakasync_realtime::hub::RoomHub::new(store.clone()));
+    let store = bakawatch_store::test_helpers::live_store().await;
+    let ws = bakawatch_ws::WsState::new(bakawatch_realtime::hub::RoomHub::new(store.clone()));
     let state = HealthState::live(&store, &ws, Some(&ytdlp));
     let (_, value) = get(
         axum::Router::new().nest("/api", router(state)),
@@ -213,8 +213,8 @@ async fn ready_reports_200_when_all_good() {
 
 #[tokio::test]
 async fn live_valkey_probes_are_200() {
-    let store = bakasync_store::test_helpers::live_store().await;
-    let ws = bakasync_ws::WsState::new(bakasync_realtime::hub::RoomHub::new(store.clone()));
+    let store = bakawatch_store::test_helpers::live_store().await;
+    let ws = bakawatch_ws::WsState::new(bakawatch_realtime::hub::RoomHub::new(store.clone()));
     let state = HealthState::live(&store, &ws, None);
     let (health_status, health) = get(
         axum::Router::new().nest("/api", router(state.clone())),

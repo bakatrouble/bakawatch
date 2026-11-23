@@ -2,7 +2,7 @@
 //!
 //! The throttle policy (evaluation, key builders, and the check/record
 //! helpers) stays here, generic over the [`ThrottleStore`] trait from
-//! [`bakasync_store::throttle`].
+//! [`bakawatch_store::throttle`].
 //!
 //! A request body (username) is awkward to key a `tower-governor` layer on,
 //! so login throttling is a plain function the auth handler calls:
@@ -12,7 +12,7 @@
 //! creation, so failures never extend the window). On any store error the
 //! caller must deny: an unreadable store cannot enforce quotas (fail-closed).
 
-use bakasync_store::throttle::{
+use bakawatch_store::throttle::{
     LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, ThrottleStore,
     login_throttle_keys,
 };
@@ -90,7 +90,7 @@ pub async fn record_login_failure<S: ThrottleStore>(
 mod tests {
     use super::*;
 
-    use bakasync_store::test_helpers::connect_test_store;
+    use bakawatch_store::test_helpers::connect_test_store;
 
     #[test]
     fn login_username_key_is_case_insensitive() {

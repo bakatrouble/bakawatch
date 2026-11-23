@@ -11,14 +11,14 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
 use super::inbound::SocketState;
-use bakasync_schema::shared::FanoutEvent;
-use bakasync_schema::ws::ClientMessage;
+use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::ws::ClientMessage;
 
 use super::{WsState, dispatch_inbound_envelope};
-use bakasync_realtime::dispatch::join::SessionKind;
-use bakasync_realtime::room::state::add_participant;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
+use bakawatch_realtime::dispatch::join::SessionKind;
+use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 
 fn owner_sock() -> SocketState {
     let mut sock = SocketState::new(1);
@@ -114,8 +114,8 @@ async fn persisted_presence(state: &WsState, user_id: &str) -> Value {
 }
 
 async fn test_state() -> WsState {
-    WsState::new(bakasync_realtime::hub::RoomHub::new(
-        bakasync_store::test_helpers::live_store().await,
+    WsState::new(bakawatch_realtime::hub::RoomHub::new(
+        bakawatch_store::test_helpers::live_store().await,
     ))
 }
 

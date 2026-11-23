@@ -12,9 +12,9 @@ use axum::{
 use serde_json::json;
 
 use super::admin::{AdminState, internal_error, require_admin};
-use bakasync_schema::http::AdminRoomRow;
-use bakasync_schema::http::ListQuery;
-use bakasync_schema::http::admin::users::ADMIN_LIST_MAX_LIMIT;
+use bakawatch_schema::http::AdminRoomRow;
+use bakawatch_schema::http::ListQuery;
+use bakawatch_schema::http::admin::users::ADMIN_LIST_MAX_LIMIT;
 
 /// List rooms (admin only).
 /// Paginated admin-only room list sorted by slug.
@@ -38,7 +38,7 @@ pub async fn list_rooms(
     }
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
     let Some(page) =
-        bakasync_realtime::admin_rooms::list_rooms(&state.store.admin, limit, query.offset).await
+        bakawatch_realtime::admin_rooms::list_rooms(&state.store.admin, limit, query.offset).await
     else {
         return internal_error();
     };

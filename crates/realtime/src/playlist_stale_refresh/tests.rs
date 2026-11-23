@@ -9,14 +9,14 @@ use std::time::Duration;
 use tokio::time::timeout;
 
 use super::*;
-use bakasync_media::model::{SourceKind, TextTrack};
-use bakasync_media::url_safety::guard::DnsLookupError;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, PlaylistItem};
-use bakasync_schema::shared::PlaybackMode;
+use bakawatch_media::model::{SourceKind, TextTrack};
+use bakawatch_media::url_safety::guard::DnsLookupError;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_schema::shared::PlaybackMode;
 
-use bakasync_store::Store;
-use bakasync_store::store::{LiveRooms, Tokens};
+use bakawatch_store::Store;
+use bakawatch_store::store::{LiveRooms, Tokens};
 
 #[derive(Clone, Debug, Default)]
 struct FakeDns;
@@ -157,7 +157,7 @@ async fn saved_playable(rooms: &LiveRooms) -> String {
 
 #[tokio::test]
 async fn stale_payload_triggers_one_refresh_and_playable_changes() {
-    let tokens = bakasync_store::test_helpers::live_store().await;
+    let tokens = bakawatch_store::test_helpers::live_store().await;
     let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     f.hook
@@ -172,7 +172,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
     let playable = saved_playable(&f.rooms).await;
     assert_ne!(playable, "/api/media/proxy/old-token");
     assert!(
-        playable.starts_with(bakasync_store::tokens::PROXY_PATH_PREFIX),
+        playable.starts_with(bakawatch_store::tokens::PROXY_PATH_PREFIX),
         "same-origin proxy playable: {playable}"
     );
     assert_eq!(event["type"], "room:snapshot");
@@ -184,7 +184,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
 
 #[tokio::test]
 async fn second_stale_within_cooldown_starts_no_second_refresh() {
-    let tokens = bakasync_store::test_helpers::live_store().await;
+    let tokens = bakawatch_store::test_helpers::live_store().await;
     let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     f.hook
@@ -223,7 +223,7 @@ async fn second_stale_within_cooldown_starts_no_second_refresh() {
 
 #[tokio::test]
 async fn payload_without_room_or_item_ids_does_not_refresh() {
-    let tokens = bakasync_store::test_helpers::live_store().await;
+    let tokens = bakawatch_store::test_helpers::live_store().await;
     let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     for payload in [
@@ -245,7 +245,7 @@ async fn payload_without_room_or_item_ids_does_not_refresh() {
 
 #[tokio::test]
 async fn refreshed_token_is_served() {
-    let tokens = bakasync_store::test_helpers::live_store().await;
+    let tokens = bakawatch_store::test_helpers::live_store().await;
     let f = fixture(tokens).await;
     let mut rx = f.fanout.subscribe();
     f.hook
@@ -257,7 +257,7 @@ async fn refreshed_token_is_served() {
         .expect("fanout live");
     let playable = saved_playable(&f.rooms).await;
     let token = playable
-        .strip_prefix(bakasync_store::tokens::PROXY_PATH_PREFIX)
+        .strip_prefix(bakawatch_store::tokens::PROXY_PATH_PREFIX)
         .expect("same-origin proxy playable");
     // The proxy handler loads this key: present means the token is served.
     let payload = f

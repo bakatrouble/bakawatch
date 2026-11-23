@@ -21,16 +21,16 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_media::proxy::mint::{mint_or_reuse, mint_synthetic_playlist};
-use bakasync_media::proxy::{
+use bakawatch_media::proxy::mint::{mint_or_reuse, mint_synthetic_playlist};
+use bakawatch_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, ProxyHls, ProxyState, StaleRefreshHook, UpstreamRequest,
     UpstreamResponse, UpstreamTransport,
 };
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_store::media::seams::RoomExists;
-use bakasync_store::store::{LiveRooms, Tokens};
-use bakasync_store::tokens::{MintMeta, ProxyPayload};
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_store::media::seams::RoomExists;
+use bakawatch_store::store::{LiveRooms, Tokens};
+use bakawatch_store::tokens::{MintMeta, ProxyPayload};
 
 #[derive(Clone, Default)]
 struct FakeDns;
@@ -68,14 +68,14 @@ impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
         request: UpstreamRequest,
-    ) -> Result<UpstreamResponse, bakasync_media::proxy::UpstreamError> {
+    ) -> Result<UpstreamResponse, bakawatch_media::proxy::UpstreamError> {
         self.seen.lock().expect("seen lock").push(request);
         self.script
             .lock()
             .expect("script lock")
             .pop_front()
             .expect("scripted upstream response")
-            .map_err(bakasync_media::proxy::UpstreamError::Fetch)
+            .map_err(bakawatch_media::proxy::UpstreamError::Fetch)
     }
 }
 
@@ -119,10 +119,10 @@ struct Fixture {
 }
 
 async fn fixture(hls: FakeHls) -> Fixture {
-    use bakasync_schema::room::OwnerKind;
-    use bakasync_schema::room::create_room_state;
+    use bakawatch_schema::room::OwnerKind;
+    use bakawatch_schema::room::create_room_state;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     // Synthetic tokens carry `room_id: "room-1"`: seed it so the live room
     // check passes and the 200 paths stay covered.
     store
@@ -167,7 +167,7 @@ async fn fetch<S, D, T, R, K, H>(
     head: bool,
 ) -> (StatusCode, HeaderMap, Vec<u8>)
 where
-    S: bakasync_store::tokens::TokenStore + Clone + Send + Sync + 'static,
+    S: bakawatch_store::tokens::TokenStore + Clone + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
     T: UpstreamTransport + Clone + Send + Sync + 'static,
     R: RoomExists + Clone + Send + Sync + 'static,
@@ -176,9 +176,9 @@ where
 {
     let app = axum::Router::new().nest(
         "/api",
-        bakasync_media::proxy::routes::router(
+        bakawatch_media::proxy::routes::router(
             state,
-            bakasync_api::routes::proxy::proxy_error_response,
+            bakawatch_api::routes::proxy::proxy_error_response,
         ),
     );
     let mut req = Request::builder()
@@ -268,7 +268,7 @@ async fn synthetic_playlist_body_is_served_without_upstream_fetch() {
     assert_eq!(headers["access-control-allow-origin"], "*");
     assert_eq!(
         f.transport.seen(),
-        [] as [bakasync_media::proxy::UpstreamRequest; 0]
+        [] as [bakawatch_media::proxy::UpstreamRequest; 0]
     );
     let (status, _, head_body) = fetch(f.state, &token, true).await;
     assert_eq!(status, StatusCode::OK);
@@ -296,11 +296,11 @@ async fn synthetic_body_with_raw_uri_is_refused_fail_closed() {
     let (status, _, body) = fetch(f.state.clone(), &token, false).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     let problem: serde_json::Value = serde_json::from_slice(&body).expect("problem JSON");
-    assert_eq!(problem["type"], "bakasync:problem:proxy_body_invalid");
+    assert_eq!(problem["type"], "bakawatch:problem:proxy_body_invalid");
     assert_eq!(problem["error"], "proxy_body_invalid");
     assert_eq!(
         f.transport.seen(),
-        [] as [bakasync_media::proxy::UpstreamRequest; 0]
+        [] as [bakawatch_media::proxy::UpstreamRequest; 0]
     );
     let (status, _, head_body) = fetch(f.state, &token, true).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
@@ -319,7 +319,7 @@ async fn route_serves_rewritten_playlist_as_mpegurl() {
         https://cdn.example/hls/high.m3u8\n\
         #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"en\",DEFAULT=YES,URI=\"audio.m3u8\"\n\
         #EXT-X-SESSION-DATA:DATA-ID=\"com.example.title\",URI=\"sess.json\"\n";
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let transport = FakeTransport::default();
     let state: ProxyState<
         Tokens,

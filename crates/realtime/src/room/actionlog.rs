@@ -1,6 +1,6 @@
 //! Action-log helpers (ticket T13).
 //!
-//! [`bakasync_schema::room::ActionLogEntry`] and [`crate::room::state::append_action_log`]
+//! [`bakawatch_schema::room::ActionLogEntry`] and [`crate::room::state::append_action_log`]
 //! (from T05) are the persisted shape and stay untouched. This module adds:
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use crate::room::state::append_action_log;
-use bakasync_schema::room::{ActionLogEntry, RoomState};
+use bakawatch_schema::room::{ActionLogEntry, RoomState};
 
 /// Why ownership transferred. Serialized kebab-case (`join-missing`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,11 +107,11 @@ pub fn record_ownership_transfer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_schema::room::create_room_state;
-    use bakasync_schema::room::{
+    use bakawatch_schema::room::create_room_state;
+    use bakawatch_schema::room::{
         ActionLogSnapshotEntry, action_log_newest_first, persisted_newest_first, snapshot_entry,
     };
-    use bakasync_schema::room::{OwnerKind, Participant, Role};
+    use bakawatch_schema::room::{OwnerKind, Participant, Role};
 
     fn rigged_state() -> RoomState {
         let mut s = create_room_state("room-9", "owner-0", OwnerKind::User, 1000);

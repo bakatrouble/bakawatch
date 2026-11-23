@@ -21,11 +21,11 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
-use bakasync_auth::caller;
-use bakasync_realtime::delete::request::{DeleteAttempt, RequestError, request_delete};
-use bakasync_schema::http::DeleteRequest;
-use bakasync_store::Store;
-use bakasync_ws::WsState;
+use bakawatch_auth::caller;
+use bakawatch_realtime::delete::request::{DeleteAttempt, RequestError, request_delete};
+use bakawatch_schema::http::DeleteRequest;
+use bakawatch_store::Store;
+use bakawatch_ws::WsState;
 
 pub mod role;
 pub mod settings;

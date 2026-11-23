@@ -16,11 +16,11 @@ use serde_json::json;
 use tower_sessions::Session;
 
 use super::admin::{err, internal_error};
-use bakasync_auth::caller;
-use bakasync_realtime::owned_rooms::{RoomCard, owned_room_cards};
-use bakasync_schema::http::rooms::mine::MY_ROOMS_MAX;
-use bakasync_schema::http::{CurrentItem, MyRoomRow};
-use bakasync_store::Store;
+use bakawatch_auth::caller;
+use bakawatch_realtime::owned_rooms::{RoomCard, owned_room_cards};
+use bakawatch_schema::http::rooms::mine::MY_ROOMS_MAX;
+use bakawatch_schema::http::{CurrentItem, MyRoomRow};
+use bakawatch_store::Store;
 
 /// Handler state: the connected store.
 #[derive(Debug, Clone)]

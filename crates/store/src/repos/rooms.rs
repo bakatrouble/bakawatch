@@ -7,7 +7,7 @@
 //! the live half from the `room:{id}:state` Valkey key. The slug claim and
 //! the key families a rename relocates sit in [`crate::store`].
 
-use bakasync_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::room::{OwnerKind, RoomState};
 
 /// Inputs for one [`RoomRegistry::register_room`] call: the room's slug,
 /// owner, permanence, and display name. `now_ms` stamps the fresh record

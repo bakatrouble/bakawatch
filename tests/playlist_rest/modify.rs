@@ -6,11 +6,11 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_realtime::hub::RoomHub;
-use bakasync_realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
-use bakasync_store::Store;
-use bakasync_store::test_helpers::live_store;
-use bakasync_ws::WsState;
+use bakawatch_realtime::hub::RoomHub;
+use bakawatch_realtime::playlist_preview::{PreviewEntry, PreviewRecord, save_preview};
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_ws::WsState;
 
 use super::helpers::*;
 

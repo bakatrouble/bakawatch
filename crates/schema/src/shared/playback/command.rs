@@ -1,7 +1,7 @@
 //! Typed C2S playback commands (T11).
 //!
 //! Pure serde message types plus the validated decode. The transport-level
-//! `command_from_message(&ClientMessage)` helper lives in `bakasync-ws`
+//! `command_from_message(&ClientMessage)` helper lives in `bakawatch-ws`
 //! (`ws::schema`) — it needs the `ClientMessage` union.
 
 use serde::{Deserialize, Serialize};

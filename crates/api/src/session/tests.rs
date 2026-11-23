@@ -1,8 +1,8 @@
 use super::layer::cookie_secure;
-use bakasync_auth::session_store::{ValkeySessionStore, record_ttl_secs, record_uid, session_key};
-use bakasync_auth::sessions::SESSION_TTL_DAYS;
-use bakasync_auth::sessions::{destroy_session, login_session, session_user, test_session};
-use bakasync_store::valkey::keys::user_sessions as user_sessions_key;
+use bakawatch_auth::session_store::{ValkeySessionStore, record_ttl_secs, record_uid, session_key};
+use bakawatch_auth::sessions::SESSION_TTL_DAYS;
+use bakawatch_auth::sessions::{destroy_session, login_session, session_user, test_session};
+use bakawatch_store::valkey::keys::user_sessions as user_sessions_key;
 use time::OffsetDateTime;
 use tower_sessions::{
     MemoryStore, SessionStore,
@@ -14,11 +14,11 @@ fn user_sessions_key_shape() {
     assert_eq!(user_sessions_key("u1"), "user:u1:sessions");
     assert_ne!(
         user_sessions_key("u1"),
-        bakasync_store::valkey::keys::user("u1")
+        bakawatch_store::valkey::keys::user("u1")
     );
     assert_ne!(
         user_sessions_key("u1"),
-        bakasync_store::valkey::keys::user_identities("u1")
+        bakawatch_store::valkey::keys::user_identities("u1")
     );
 }
 
@@ -110,9 +110,9 @@ async fn session_record_json_roundtrip_shape() {
 /// session records plus the index disappear, and the count comes back.
 #[tokio::test]
 async fn live_valkey_revoke_sessions_fast() {
-    use bakasync_store::admin::AdminSessions;
+    use bakawatch_store::admin::AdminSessions;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")

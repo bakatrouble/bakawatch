@@ -18,14 +18,14 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_auth::oidc_link::{save_link_for, take_link_for};
-use bakasync_auth::sessions::test_session;
-use bakasync_auth::test_helpers::{FakeIdp, spawn_idp};
-use bakasync_store::accounts::AccountRepo;
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::identities::OidcStore;
-use bakasync_store::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
-use bakasync_store::test_helpers::live_store;
+use bakawatch_auth::oidc_link::{save_link_for, take_link_for};
+use bakawatch_auth::sessions::test_session;
+use bakawatch_auth::test_helpers::{FakeIdp, spawn_idp};
+use bakawatch_store::accounts::AccountRepo;
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::identities::OidcStore;
+use bakawatch_store::identities::{LinkOutcome, OidcLinkStore, UnlinkOutcome};
+use bakawatch_store::test_helpers::live_store;
 
 use common::{http_get, http_json, link_flow, oidc_config, oidc_login, register, test_app};
 

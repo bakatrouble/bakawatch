@@ -7,10 +7,10 @@
 use serde_json::{Value, json};
 
 use super::playback::apply_command;
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, RoomState};
-use bakasync_schema::shared::PlaybackError;
-use bakasync_schema::shared::playback::command::decode_command;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::shared::PlaybackError;
+use bakawatch_schema::shared::playback::command::decode_command;
 
 fn seek_entries(state: &RoomState) -> usize {
     state

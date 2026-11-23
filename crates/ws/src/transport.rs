@@ -22,7 +22,7 @@ use tokio::sync::{mpsc, oneshot};
 use tower_sessions::Session;
 use tracing::Instrument as _;
 
-use bakasync_realtime::dispatch::router::error_event;
+use bakawatch_realtime::dispatch::router::error_event;
 
 use super::{
     MaybeSession, RequestIdDedupe, WsState, clock_message,
@@ -31,7 +31,7 @@ use super::{
     now_ms,
     queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
 };
-use bakasync_schema::ws::ClientMessage;
+use bakawatch_schema::ws::ClientMessage;
 
 /// Close code when the per-socket outbound queue overflows (try again later).
 pub const CLOSE_QUEUE_FULL: u16 = 1013;
@@ -115,7 +115,7 @@ fn nack_unparsable(
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
         .or_else(|| sock.rooms.iter().next().cloned());
-    let ws_span = bakasync_telemetry::ws_span::ws_message_span(msg_type, room.as_deref());
+    let ws_span = bakawatch_telemetry::ws_span::ws_message_span(msg_type, room.as_deref());
     let _entered = ws_span.enter();
     tracing::Span::current().record("ws_outcome", "invalid_payload");
     out_tx
@@ -214,7 +214,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // ack is stored. The span carries the message type
                         // and the room slug only, never the payload.
                         let room = room_for_message(&sock, &msg);
-                        let ws_span = bakasync_telemetry::ws_span::ws_message_span(
+                        let ws_span = bakawatch_telemetry::ws_span::ws_message_span(
                             msg.message_type(),
                             room.as_deref(),
                         );
@@ -237,7 +237,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // outbound queue closes the socket.
                         let room = sock.rooms.iter().next().cloned();
                         if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data)
-                            .instrument(bakasync_telemetry::ws_span::ws_message_span(
+                            .instrument(bakawatch_telemetry::ws_span::ws_message_span(
                                 "local-media:chunk",
                                 room.as_deref(),
                             ))
@@ -287,7 +287,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                 }
                 last_ping_at = Some(Instant::now());
                 if out_tx
-                    .try_send(Message::Ping(Bytes::from_static(b"bakasync")))
+                    .try_send(Message::Ping(Bytes::from_static(b"bakawatch")))
                     .is_err()
                 {
                     break (close_frame(CLOSE_QUEUE_FULL, "outbound queue full"), true);
@@ -306,7 +306,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // message above is the last frame this socket sends.
                         // The type is read through the typed S2C struct.
                         let room_deleted = serde_json::from_value::<
-                            bakasync_schema::shared::RoomDeletedMessage,
+                            bakawatch_schema::shared::RoomDeletedMessage,
                         >(event.value.clone())
                         .is_ok_and(|msg| msg.msg_type == "room:deleted");
                         if room_deleted {

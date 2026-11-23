@@ -18,7 +18,7 @@
 
 use std::time::Duration;
 
-use bakasync_store::valkey::{StoreError, with_timeout};
+use bakawatch_store::valkey::{StoreError, with_timeout};
 
 /// The bound fires against a connection that never answers: the TCP
 /// handshake completes, but no RESP byte ever arrives, so the outer bound is
@@ -79,12 +79,14 @@ async fn op_under_timeout_succeeds() {
 /// A live round trip succeeds through [`Store`] with a 2 s bound.
 #[tokio::test]
 async fn store_roundtrip_under_short_timeout() {
-    let url = bakasync_store::test_helpers::valkey_test_url();
-    let store =
-        bakasync_store::test_helpers::connect_store_with_timeout(&url, Duration::from_millis(2000))
-            .await
-            .expect("connect to Valkey")
-            .with_key_prefix("t-timeout:");
+    let url = bakawatch_store::test_helpers::valkey_test_url();
+    let store = bakawatch_store::test_helpers::connect_store_with_timeout(
+        &url,
+        Duration::from_millis(2000),
+    )
+    .await
+    .expect("connect to Valkey")
+    .with_key_prefix("t-timeout:");
     let probe_key = format!("t-timeout-{}", std::process::id());
     store.set(&probe_key, "v").await.expect("set under bound");
     assert_eq!(

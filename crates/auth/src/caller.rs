@@ -1,10 +1,10 @@
-//! Session-to-[`Caller`](bakasync_schema::room::caller::Caller) conversion.
+//! Session-to-[`Caller`](bakawatch_schema::room::caller::Caller) conversion.
 //!
 //! Single home for the session → account-`Caller` mapping. `GET /api/me`,
 //! the HTTP room-creation path, and the WS `room:join` path all resolve
 //! the logged-in side through [`session_caller`]; nothing here changes
 //! their behavior. The anonymous
-//! [`Caller::Anonymous`](bakasync_schema::room::caller::Caller::Anonymous) half
+//! [`Caller::Anonymous`](bakawatch_schema::room::caller::Caller::Anonymous) half
 //! (browser-kept `userId` + `userSecret`) is built by those callers
 //! themselves — this module only answers "which account, if any".
 //!
@@ -14,9 +14,9 @@
 use tower_sessions::Session;
 
 use super::sessions::session_user;
-use bakasync_schema::room::caller::{Caller, SiteRole};
-use bakasync_store::accounts::AccountRepo;
-use bakasync_store::accounts::StoredAccount;
+use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_store::accounts::AccountRepo;
+use bakawatch_store::accounts::StoredAccount;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
 /// to `User`: the admin role is only ever written as `"admin"`.
@@ -50,7 +50,7 @@ pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<Stri
     }
     if identities
         .iter()
-        .any(|member| member == bakasync_store::identities::OIDC_IDENTITY_MEMBER)
+        .any(|member| member == bakawatch_store::identities::OIDC_IDENTITY_MEMBER)
     {
         methods.push("oidc".to_owned());
     }

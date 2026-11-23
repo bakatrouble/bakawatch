@@ -25,10 +25,10 @@ use std::time::Duration;
 
 use super::delete::remove_room_data;
 use crate::room::state::now_ms;
-use bakasync_schema::room::RoomState;
-use bakasync_store::RoomRegistry;
-use bakasync_store::seams::DeleteStore;
-use bakasync_store::slugs::is_permanent;
+use bakawatch_schema::room::RoomState;
+use bakawatch_store::RoomRegistry;
+use bakawatch_store::seams::DeleteStore;
+use bakawatch_store::slugs::is_permanent;
 
 /// Empty age after which a temporary room is swept: 24 h.
 pub const TEMP_ROOM_EMPTY_TTL_MS: i64 = 24 * 60 * 60 * 1000;
@@ -125,7 +125,7 @@ pub async fn sweep_once<R: RoomRegistry, S: DeleteStore>(
             .map_err(SweepError::Registry)?;
         outcome.deleted += 1;
         tracing::debug!(
-            room = %bakasync_telemetry::redact::redact("roomId", room_id),
+            room = %bakawatch_telemetry::redact::redact("roomId", room_id),
             "temporary room swept"
         );
     }

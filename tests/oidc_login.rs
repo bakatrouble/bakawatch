@@ -3,7 +3,7 @@
 //! The fake provider speaks just enough OIDC for the real flow: discovery,
 //! JWKS (empty — the ID token uses HS256, verified against the client
 //! secret per the spec), and a token endpoint that mints an HS256 ID token
-//! carrying the pending `nonce`. The app under test uses [`Store`](bakasync_store::Store)
+//! carrying the pending `nonce`. The app under test uses [`Store`](bakawatch_store::Store)
 //! plus a real `SessionManagerLayer` over [`MemoryStore`], with the same
 //! [`SESSION_COOKIE_NAME`] contract as production.
 //!
@@ -11,7 +11,7 @@
 //! of the session backend (the test owns the [`MemoryStore`]), so the fake
 //! IdP can mint a token the real verifier accepts. Injection works because
 //! discovery and token calls run through the no-proxy
-//! [`oidc_client`](bakasync_auth::oidc::oidc_client) against the
+//! [`oidc_client`](bakawatch_auth::oidc::oidc_client) against the
 //! `http://127.0.0.1:0`-bound server.
 
 #![allow(
@@ -33,17 +33,17 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, SessionStore, cookie::SameSite};
 
-use bakasync_api::routes::me::{MeConfig, MeState, router as me_router};
-use bakasync_api::routes::oidc_routes::{OidcState, router as oidc_router};
-use bakasync_api::session::layer::SESSION_COOKIE_NAME;
-use bakasync_auth::oidc_flow::OidcConfig;
-use bakasync_store::accounts::AccountRepo;
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::identities::OidcStore;
+use bakawatch_api::routes::me::{MeConfig, MeState, router as me_router};
+use bakawatch_api::routes::oidc_routes::{OidcState, router as oidc_router};
+use bakawatch_api::session::layer::SESSION_COOKIE_NAME;
+use bakawatch_auth::oidc_flow::OidcConfig;
+use bakawatch_store::accounts::AccountRepo;
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::identities::OidcStore;
 
-use bakasync_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
-use bakasync_store::Store;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
 
 fn oidc_config(issuer: &str) -> OidcConfig {
     OidcConfig {
@@ -243,7 +243,7 @@ async fn taken_username_gets_collision_suffix() {
 
     let store = live_store().await;
     // A local "Bob" already owns the name (created directly on the store).
-    bakasync_store::accounts::register_account(&store.accounts, "Bob", "hash")
+    bakawatch_store::accounts::register_account(&store.accounts, "Bob", "hash")
         .await
         .unwrap();
     let sessions = MemoryStore::default();

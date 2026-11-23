@@ -3,7 +3,7 @@
 //! Pure serde projections over [`RoomState`](crate::room::RoomState) with no
 //! transport dependency. Realtime builds its `room:snapshot` /
 //! `room:control` / `presence:batch` envelopes from these structs directly;
-//! `ServerMessage` (in `bakasync-ws`) wraps them for the wire.
+//! `ServerMessage` (in `bakawatch-ws`) wraps them for the wire.
 
 use std::collections::HashMap;
 

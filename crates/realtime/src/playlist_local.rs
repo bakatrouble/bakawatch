@@ -7,7 +7,7 @@
 //! with `playbackMode: relay` and `ingestStatus: resolving`. The item stays
 //! `resolving` until the provider publishes `local-media:ready` for that id,
 //! at which point [`apply_local_ready`] flips it to `ready` (called from the
-//! `local-media:ready` arm in `bakasync_ws::inbound`). Both ops bump
+//! `local-media:ready` arm in `bakawatch_ws::inbound`). Both ops bump
 //! `structural_revision` and record one action-log entry; the caller fans out
 //! `room:snapshot`, exactly like the [`super::playlist_cmd`] pattern.
 //!
@@ -18,7 +18,7 @@
 use serde_json::json;
 
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
-use bakasync_schema::room::RoomState;
+use bakawatch_schema::room::RoomState;
 
 /// C2S message type handled here.
 pub const ADD_LOCAL_MESSAGE_TYPE: &str = "playlist:add:local";
@@ -176,7 +176,7 @@ pub fn add_local(
     if let Some(secs) = parsed.duration_secs {
         extra.insert("durationSeconds".to_owned(), json!(secs));
     }
-    state.playlist.push(bakasync_schema::room::PlaylistItem {
+    state.playlist.push(bakawatch_schema::room::PlaylistItem {
         id: id.clone(),
         name: parsed.name.clone(),
         source_kind: "local_file".to_owned(),
@@ -189,7 +189,7 @@ pub fn add_local(
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry =
-        bakasync_schema::room::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);
+        bakawatch_schema::room::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);
     entry.detail = Some(json!({"itemId": id, "localMediaId": parsed.local_media_id}));
     crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     Ok(id)
@@ -229,7 +229,7 @@ pub fn apply_local_ready(
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry =
-        bakasync_schema::room::ActionLogEntry::new("playlist.resolve", ctx.actor_id, ctx.now_ms);
+        bakawatch_schema::room::ActionLogEntry::new("playlist.resolve", ctx.actor_id, ctx.now_ms);
     entry.detail =
         Some(json!({"itemId": item_id, "status": "ready", "localMediaId": local_media_id}));
     crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);

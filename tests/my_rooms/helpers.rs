@@ -5,15 +5,15 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use tower_sessions::{MemoryStore, Session};
 
-use bakasync_api::routes::my_rooms::{MyRoomsState, list_my_rooms};
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_store::accounts::{RegisterOutcome, register_account};
+use bakawatch_api::routes::my_rooms::{MyRoomsState, list_my_rooms};
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_store::accounts::{RegisterOutcome, register_account};
 
-use bakasync_schema::room::RoomState;
-use bakasync_store::RoomRegistration;
-use bakasync_store::RoomRegistry;
-use bakasync_store::Store;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_schema::room::RoomState;
+use bakawatch_store::RoomRegistration;
+use bakawatch_store::RoomRegistry;
+use bakawatch_store::Store;
+use bakawatch_store::test_helpers::live_store;
 
 /// The full store for one test, on a fresh keyspace and registry.
 pub(crate) async fn stores() -> Store {

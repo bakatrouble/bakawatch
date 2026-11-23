@@ -4,10 +4,10 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakasync_store::RoomRegistry;
-use bakasync_store::accounts::{AccountRepo, PasswordStore};
-use bakasync_store::identities::OidcStore;
-use bakasync_telemetry::redact::redact;
+use bakawatch_store::RoomRegistry;
+use bakawatch_store::accounts::{AccountRepo, PasswordStore};
+use bakawatch_store::identities::OidcStore;
+use bakawatch_telemetry::redact::redact;
 
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
 use crate::caller::{login_methods, session_account};
@@ -135,7 +135,7 @@ where
 /// [`DeleteError`] for the refusal or failure the api maps to a status.
 pub async fn delete_account<A, T>(
     backend: &A,
-    rooms: &bakasync_store::store::Rooms,
+    rooms: &bakawatch_store::store::Rooms,
     sessions: &T,
     session: &Session,
     current_password: Option<&str>,
@@ -280,7 +280,7 @@ impl std::error::Error for AccountBackendError {}
 /// [`AccountBackendError`] when the account backend fails.
 pub async fn me_view<S>(
     backend: &S,
-    identities: &bakasync_store::store::Identities,
+    identities: &bakawatch_store::store::Identities,
     session: &Session,
     allow_anonymous: bool,
 ) -> Result<MeView, AccountBackendError>

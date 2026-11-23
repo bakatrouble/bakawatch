@@ -11,9 +11,9 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_store::accounts::AccountStore as _;
-use bakasync_store::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::accounts::AccountStore as _;
+use bakawatch_store::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore as _};
+use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
 async fn lookup_miss_then_claim_then_hit() {

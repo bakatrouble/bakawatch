@@ -6,7 +6,7 @@
 //! through the media upstream client. Discovery runs per login (no metadata
 //! cache: correctness over one saved round-trip).
 //!
-//! The HTTP status mapping for [`OidcFailure`] lives in `bakasync-api`
+//! The HTTP status mapping for [`OidcFailure`] lives in `bakawatch-api`
 //! (`failure_status` in the OIDC routes): this crate must not depend on
 //! axum, so it exposes only the stable `code()` and the log-safe `detail()`.
 

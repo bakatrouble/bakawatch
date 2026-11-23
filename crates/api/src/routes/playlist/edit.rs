@@ -15,11 +15,11 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
-use bakasync_realtime::playlist_cmd::{PlaylistCmdError, remove, rename, reorder, retry_reset};
-use bakasync_realtime::playlist_rest::{FollowUp, RestIdentity, RestMutation, mutate};
-use bakasync_realtime::room::state::now_ms;
-use bakasync_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest};
-use bakasync_ws::WsState;
+use bakawatch_realtime::playlist_cmd::{PlaylistCmdError, remove, rename, reorder, retry_reset};
+use bakawatch_realtime::playlist_rest::{FollowUp, RestIdentity, RestMutation, mutate};
+use bakawatch_realtime::room::state::now_ms;
+use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest};
+use bakawatch_ws::WsState;
 
 /// Rename a playlist item by id (blank names rejected).
 /// @route PATCH /api/rooms/{id}/playlist/items/{itemId}

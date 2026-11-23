@@ -1,6 +1,6 @@
 // Playback debug log: one browser-console line per player state change,
 // remote action, sync decision and playback command sent. Dev builds log by
-// default; production builds log when localStorage `bakasync.debugPlayer` is
+// default; production builds log when localStorage `bakawatch.debugPlayer` is
 // "1". Console only: nothing here reaches the telemetry exporters.
 import { useEventListener } from '@vueuse/core';
 
@@ -32,7 +32,7 @@ export function playerDebugEnabled(): boolean {
         return true;
     }
     try {
-        return window.localStorage.getItem('bakasync.debugPlayer') === '1';
+        return window.localStorage.getItem('bakawatch.debugPlayer') === '1';
     } catch {
         return false;
     }

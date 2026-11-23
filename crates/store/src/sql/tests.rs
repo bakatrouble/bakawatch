@@ -3,14 +3,14 @@
 //!
 //! Each SQLite run gets its own temp-dir database; each Postgres run gets
 //! its own scratch database inside the server named by
-//! `BAKASYNC_TEST_POSTGRES_URL` (e.g.
-//! `postgres://user:pass@127.0.0.1:5432/bakasync_test`), created before
+//! `BAKAWATCH_TEST_POSTGRES_URL` (e.g.
+//! `postgres://user:pass@127.0.0.1:5432/bakawatch_test`), created before
 //! the run and dropped after, so runs never see each other's data. No
 //! Valkey is needed: the suite only exercises the SQL-backed halves.
 //! [`run_storage_contract`](crate::contract::run_storage_contract)
 //! then proves the same behaviour on every SQL backend.
 //!
-//! Without `BAKASYNC_TEST_POSTGRES_URL` the Postgres test prints SKIP and
+//! Without `BAKAWATCH_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
 
 use crate::contract::run_storage_contract;
@@ -111,8 +111,8 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
 
 /// Postgres flavour of the shared suite: a scratch database
 /// per run, dropped afterwards. Needs a reachable server; set
-/// `BAKASYNC_TEST_POSTGRES_URL` to e.g.
-/// `postgres://user:pass@127.0.0.1:5432/bakasync_test`.
+/// `BAKAWATCH_TEST_POSTGRES_URL` to e.g.
+/// `postgres://user:pass@127.0.0.1:5432/bakawatch_test`.
 #[tokio::test]
 async fn storage_contract_holds_for_postgres_backend() {
     let Some(base_url) = crate::test_helpers::postgres_test_base_url()
@@ -120,13 +120,13 @@ async fn storage_contract_holds_for_postgres_backend() {
         .filter(|v| !v.is_empty())
     else {
         println!(
-            "SKIP postgres contract: BAKASYNC_TEST_POSTGRES_URL is unset; set it to e.g. \
-             postgres://user:pass@127.0.0.1:5432/bakasync_test to run"
+            "SKIP postgres contract: BAKAWATCH_TEST_POSTGRES_URL is unset; set it to e.g. \
+             postgres://user:pass@127.0.0.1:5432/bakawatch_test to run"
         );
         return;
     };
     let scratch = format!(
-        "bakasync_test_{}_{}",
+        "bakawatch_test_{}_{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

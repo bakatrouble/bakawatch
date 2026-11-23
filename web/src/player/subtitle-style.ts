@@ -20,7 +20,7 @@ export interface SubtitleStyle {
     align: SubtitleAlign;
 }
 
-export const SUBTITLE_STYLE_KEY = 'bakasync.subtitleStyle';
+export const SUBTITLE_STYLE_KEY = 'bakawatch.subtitleStyle';
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
     font: 'sans',

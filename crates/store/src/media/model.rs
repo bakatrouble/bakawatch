@@ -2,7 +2,7 @@
 //! [`MediaCache`](crate::store::MediaCache); the media crate builds its
 //! policy on these.
 
-use bakasync_schema::shared::AbrVariant;
+use bakawatch_schema::shared::AbrVariant;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

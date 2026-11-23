@@ -5,11 +5,11 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_realtime::room::state::add_participant;
-use bakasync_schema::room::{Participant, Role};
+use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::{Participant, Role};
 
 use super::helpers::*;
-use bakasync_store::test_helpers::live_store;
+use bakawatch_store::test_helpers::live_store;
 
 #[tokio::test]
 async fn guest_cannot_change_any_field() {
@@ -37,7 +37,7 @@ async fn guest_cannot_change_any_field() {
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "guest refused {body}");
         assert_eq!(response["error"], "unauthorized");
-        assert_eq!(response["type"], "bakasync:problem:unauthorized");
+        assert_eq!(response["type"], "bakawatch:problem:unauthorized");
     }
     let stored = read_room(&store, "room-1").await;
     assert!(!stored.room_security.join_password_enabled);

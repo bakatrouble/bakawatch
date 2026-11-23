@@ -9,7 +9,7 @@
 //! answer back. A request with no answer inside the route's timeout 504s.
 //!
 //! Provider presence for one media id lives in [`ProviderTable`] (in-process,
-//! owned by the WS state in `bakasync-ws`): `local-media:ready` marks the owner's socket, disconnects unmark it. Zero sockets invalidates the room's
+//! owned by the WS state in `bakawatch-ws`): `local-media:ready` marks the owner's socket, disconnects unmark it. Zero sockets invalidates the room's
 //! viewer capabilities (the range route then answers 410).
 //!
 //! Binary fast path (G03): [`encode_chunk_frame`] / [`parse_chunk_frame`]
@@ -25,7 +25,7 @@ use rand::RngExt as _;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-/// Provider socket id. Mirrors the WS `SocketId` in `bakasync-ws`: both are `u64`,
+/// Provider socket id. Mirrors the WS `SocketId` in `bakawatch-ws`: both are `u64`,
 /// so values cross the crate boundary unchanged.
 pub type SocketId = u64;
 

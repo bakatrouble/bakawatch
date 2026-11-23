@@ -26,7 +26,7 @@ use thiserror::Error;
 pub enum IdentityError {
     /// The underlying Valkey command failed.
     #[error(transparent)]
-    Store(#[from] bakasync_store::valkey::StoreError),
+    Store(#[from] bakawatch_store::valkey::StoreError),
     /// The stored PHC hash did not parse (surfaces only from
     /// [`store_identity`]; [`verify_secret`] maps this to `false`).
     #[error(transparent)]
@@ -82,7 +82,7 @@ pub fn verify_secret(secret: &str, hash: &str) -> bool {
 /// secret never touches Valkey. Hashing runs on the blocking pool via
 /// [`super::argon::hash_secret_async`].
 pub async fn store_identity(
-    live: &bakasync_store::store::LiveRooms,
+    live: &bakawatch_store::store::LiveRooms,
     room_id: &str,
     user_id: &str,
     secret: &str,
@@ -99,7 +99,7 @@ pub async fn store_identity(
 /// [`super::argon::verify_secret_async`]; a blocking failure is `Err`
 /// (fail closed), never `Ok(false)`.
 pub async fn verify_identity(
-    live: &bakasync_store::store::LiveRooms,
+    live: &bakawatch_store::store::LiveRooms,
     room_id: &str,
     user_id: &str,
     secret: &str,
@@ -157,7 +157,7 @@ mod tests {
     /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
     #[tokio::test]
     async fn live_valkey_identity_roundtrip() {
-        let live = bakasync_store::test_helpers::live_store().await.live;
+        let live = bakawatch_store::test_helpers::live_store().await.live;
 
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

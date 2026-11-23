@@ -8,7 +8,7 @@
 //! [`crate::room::ownership`] and is untouched by this module.
 
 use super::dispatch::join::SessionKind;
-use bakasync_schema::room::Role;
+use bakawatch_schema::room::Role;
 
 /// `room:error` code for a message the sender's role may not send.
 pub const UNAUTHORIZED_CODE: &str = "unauthorized";
@@ -95,7 +95,7 @@ pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
 /// guests on the room/player/embed surfaces, and the server dedupes by
 /// item id). So the type is never role-gated in [`op_class_for`], and this
 /// coarse predicate runs in the transport
-/// (`bakasync_ws::inbound`) before dispatching to either backend — it is
+/// (`bakawatch_ws::inbound`) before dispatching to either backend — it is
 /// not the whole `ended` rule. The advance op itself additionally requires
 /// the room's own projection to have reached the item's known duration
 /// (minus tolerance), and only accepts an `ended` report for an unknown

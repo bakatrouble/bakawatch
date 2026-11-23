@@ -15,7 +15,7 @@ use axum::{
 };
 
 use crate::routes::http_problem::problem_for_status;
-use bakasync_media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache};
+use bakawatch_media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache};
 
 /// Production route over the shared disk cache.
 pub fn router() -> Router {
@@ -50,7 +50,7 @@ mod tests {
     use tower::ServiceExt as _;
 
     use super::*;
-    use bakasync_media::thumbnail::keys::thumbnail_key;
+    use bakawatch_media::thumbnail::keys::thumbnail_key;
 
     fn test_app(dir: &std::path::Path) -> Router {
         router_with_cache(ThumbnailCache::new(dir.to_path_buf()))
@@ -69,7 +69,8 @@ mod tests {
 
     #[tokio::test]
     async fn missing_and_malformed_keys_404() {
-        let dir = std::env::temp_dir().join(format!("bakasync-thumb-route-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("bakawatch-thumb-route-{}", std::process::id()));
         let app = test_app(&dir);
         let missing = thumbnail_key("https://cdn.example/never-generated.mp4");
         assert_eq!(
@@ -94,7 +95,7 @@ mod tests {
     #[tokio::test]
     async fn cached_key_serves_jpeg_with_immutable_cache_header() {
         let dir =
-            std::env::temp_dir().join(format!("bakasync-thumb-route-hit-{}", std::process::id()));
+            std::env::temp_dir().join(format!("bakawatch-thumb-route-hit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("scratch dir");
         let key = thumbnail_key("https://cdn.example/v.mp4");
         let cache = ThumbnailCache::new(dir.clone());

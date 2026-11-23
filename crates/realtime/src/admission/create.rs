@@ -1,6 +1,6 @@
 //! Store-backed room creation: runs the admission decision, then claims the
 //! slug atomically through `slugs.rs` (T04) and persists ownership through
-//! T05's [`create_room_state`](bakasync_schema::room::create_room_state).
+//! T05's [`create_room_state`](bakawatch_schema::room::create_room_state).
 
 use thiserror::Error;
 
@@ -8,10 +8,10 @@ use super::{Admission, SlugMode, decide};
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
 use crate::slugs::{self, SlugError};
-use bakasync_schema::room::RoomState;
-use bakasync_schema::room::create_room_state;
-use bakasync_store::room_state::RoomStoreError;
-use bakasync_store::{Store, valkey::StoreError};
+use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_store::room_state::RoomStoreError;
+use bakawatch_store::{Store, valkey::StoreError};
 
 /// A room [`create_room`] produced: freshly claimed (`created: true`) or an
 /// already-claimed room the caller now joins (`created: false`).
@@ -74,7 +74,7 @@ impl From<SlugError> for AdmissionError {
 /// * Random: [`slugs::claim_random_slug`] generates and retries. Random
 ///   rooms are temporary: swept after 24 h empty.
 /// * The owner is the caller: account user id, or the anonymous `userId`
-///   ([`OwnerKind`](bakasync_schema::room::OwnerKind) accordingly), stored
+///   ([`OwnerKind`](bakawatch_schema::room::OwnerKind) accordingly), stored
 ///   via T05's [`create_room_state`].
 pub async fn create_room(
     store: &Store,

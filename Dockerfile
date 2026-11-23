@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# bakasync single-image deploy: Rust API + static web/dist + yt-dlp binary.
+# bakawatch single-image deploy: Rust API + static web/dist + yt-dlp binary.
 # Base images pinned by digest (human-readable tag kept in comments).
 #   rust:alpine             -> sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409
 #   oven/bun:1.4.4-alpine   -> sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a (1.4.4 tag exists; pinned bun version)
@@ -44,14 +44,14 @@ COPY Cargo.toml Cargo.lock ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     mkdir -p src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs \
     && cargo build --release --locked \
-    && rm -rf src target/release/bakasync target/release/deps/bakasync-* \
-              target/release/deps/libbakasync-* target/release/.fingerprint/bakasync-*
+    && rm -rf src target/release/bakawatch target/release/deps/bakawatch-* \
+              target/release/deps/libbakawatch-* target/release/.fingerprint/bakawatch-*
 COPY src/ ./src/
 COPY --from=web-build /build/web/dist ./web/dist
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     touch src/lib.rs src/main.rs \
     && cargo build --release --locked \
-    && cp target/release/bakasync /tmp/bakasync
+    && cp target/release/bakawatch /tmp/bakawatch
 
 # ---- final ----
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
@@ -77,9 +77,9 @@ RUN set -eu; \
     install -m 0755 "/tmp/${asset}" /usr/local/bin/yt-dlp; \
     rm -f "/tmp/${asset}" /tmp/SHA2-256SUMS; \
     /usr/local/bin/yt-dlp --version
-COPY --from=rust-build /tmp/bakasync /usr/local/bin/bakasync
+COPY --from=rust-build /tmp/bakawatch /usr/local/bin/bakawatch
 COPY --from=web-build /build/web/dist /app/web/dist
-RUN adduser -D -u 10001 -g 10001 bakasync
+RUN adduser -D -u 10001 -g 10001 bakawatch
 WORKDIR /app
 USER 10001
 ENV PORT=3000
@@ -87,4 +87,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/health | grep -q '"ok":true'
 ENTRYPOINT ["/sbin/tini","--"]
-CMD ["bakasync"]
+CMD ["bakawatch"]

@@ -21,11 +21,11 @@
 
 use serde_json::{Value, json};
 
-use bakasync_realtime::playback::{apply_command, control_event};
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{LoopMode, OwnerKind, RoomState};
-use bakasync_schema::shared::playback::command::decode_command;
-use bakasync_schema::shared::{PlaybackCommand, PlaybackError};
+use bakawatch_realtime::playback::{apply_command, control_event};
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{LoopMode, OwnerKind, RoomState};
+use bakawatch_schema::shared::playback::command::decode_command;
+use bakawatch_schema::shared::{PlaybackCommand, PlaybackError};
 
 fn rig() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1000)
@@ -103,7 +103,7 @@ fn play_unpauses_without_trusting_client_time() {
 #[test]
 fn seek_clamps_to_item_duration_and_advances_clock() {
     let mut s = rig();
-    s.playlist.push(bakasync_schema::room::PlaylistItem {
+    s.playlist.push(bakawatch_schema::room::PlaylistItem {
         id: "item-1".to_owned(),
         extra: [("durationSeconds".to_owned(), json!(60.0))]
             .into_iter()

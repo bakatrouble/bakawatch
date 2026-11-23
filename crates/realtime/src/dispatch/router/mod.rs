@@ -7,7 +7,7 @@
 //! `invalid_payload` directly. Every mutating type is role-gated here
 //! first (T10): unauthorized senders get `room:error` / `unauthorized`.
 //!
-//! Rate limits: the WS buckets from `bakasync-ratelimit` (`room`) are
+//! Rate limits: the WS buckets from `bakawatch-ratelimit` (`room`) are
 //! checked in [`Router::route`] for the hot types below. A hot message that
 //! passes its bucket routes to its handler; one that exhausts its bucket
 //! ends in `rate_limited` — the mechanism runs before the handlers do.
@@ -22,11 +22,11 @@ mod tests;
 use serde_json::Value;
 
 use crate::gate::{self, UNAUTHORIZED_CODE};
-use bakasync_ratelimit::room::{RoomLimits, RoomUser};
-use bakasync_schema::room::Role;
-use bakasync_schema::shared::PlaybackOp;
-use bakasync_schema::shared::SessionKind;
-use bakasync_schema::ws::MessageKind;
+use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
+use bakawatch_schema::room::Role;
+use bakawatch_schema::shared::PlaybackOp;
+use bakawatch_schema::shared::SessionKind;
+use bakawatch_schema::ws::MessageKind;
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;
@@ -54,7 +54,7 @@ pub enum HandlerId {
     ViewerPreferences,
     /// A T23 playlist preview (see [`crate::playlist_preview`]).
     PlaylistPreview,
-    /// An L02 P2P signal (see `bakasync_ws::signal`).
+    /// An L02 P2P signal (see `bakawatch_ws::signal`).
     Signal,
 }
 

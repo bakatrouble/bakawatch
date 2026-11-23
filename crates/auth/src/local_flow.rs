@@ -4,9 +4,9 @@
 
 use tower_sessions::Session;
 
-use bakasync_store::accounts::{AccountRepo, RegisterOutcome, SITE_ROLE_USER};
-use bakasync_store::throttle::ThrottleStore;
-use bakasync_telemetry::redact::redact;
+use bakawatch_store::accounts::{AccountRepo, RegisterOutcome, SITE_ROLE_USER};
+use bakawatch_store::throttle::ThrottleStore;
+use bakawatch_telemetry::redact::redact;
 
 use crate::local::{effective_password_min, validate_username};
 use crate::{local_async, sessions, throttle};
@@ -113,7 +113,7 @@ pub async fn register<S: AccountRepo>(
 /// [`LoginRefusal`] for the refusal or failure the api maps to a status.
 pub async fn login<S: AccountRepo>(
     accounts: &S,
-    throttles: &bakasync_store::store::Throttles,
+    throttles: &bakawatch_store::store::Throttles,
     session: &Session,
     enabled: bool,
     client_ip: &str,

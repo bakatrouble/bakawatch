@@ -1,7 +1,7 @@
 //! Flat S2C media events: preview/import results.
 //!
 //! The preview/import view types only. The local-media relay reads, ABR
-//! replies, and P2P signal echoes live in `bakasync-ws` — realtime never
+//! replies, and P2P signal echoes live in `bakawatch-ws` — realtime never
 //! builds them.
 
 use serde::{Deserialize, Serialize};

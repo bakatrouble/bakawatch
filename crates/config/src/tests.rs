@@ -11,7 +11,7 @@ use super::{AdminCommand, Cli, Commands, ConfigError, ServeConfig};
 const VALKEY_URL: &str = "redis://valkey:6379";
 
 fn parse(args: &[&str]) -> Cli {
-    let mut command_line = vec!["bakasync"];
+    let mut command_line = vec!["bakawatch"];
     command_line.extend(args);
     Cli::try_parse_from(command_line).unwrap()
 }
@@ -46,8 +46,8 @@ fn defaults_match_documented_section_5() {
     assert_eq!(cfg.password_min_length, 12);
     assert_eq!(cfg.valkey_op_timeout_ms, 2000);
     assert_eq!(cfg.proxy_allow_private_hosts, [] as [String; 0]);
-    assert_eq!(cfg.database_url, "sqlite://data/bakasync.db");
-    assert_eq!(cfg.database_url_resolved(), "sqlite://data/bakasync.db");
+    assert_eq!(cfg.database_url, "sqlite://data/bakawatch.db");
+    assert_eq!(cfg.database_url_resolved(), "sqlite://data/bakawatch.db");
     assert!(!cfg.oidc_enabled());
     assert!(cfg.local_auth_enabled);
     assert!(cfg.allow_anonymous);
@@ -119,7 +119,7 @@ fn bounds_are_rejected() {
         ("--valkey-op-timeout-ms", "60001"),
     ] {
         assert!(
-            Cli::try_parse_from(["bakasync", "--valkey-url", VALKEY_URL, flag, bad]).is_err(),
+            Cli::try_parse_from(["bakawatch", "--valkey-url", VALKEY_URL, flag, bad]).is_err(),
             "{flag}={bad} should fail"
         );
     }
@@ -163,7 +163,7 @@ fn bools_are_strict_case_insensitive() {
     for bad in ["yes", "1", "0", "on", "off"] {
         assert!(
             Cli::try_parse_from([
-                "bakasync",
+                "bakawatch",
                 "--valkey-url",
                 VALKEY_URL,
                 "--allow-anonymous",
@@ -364,17 +364,17 @@ fn log_filter_defaults_to_info_and_parses_both_forms() {
         "--valkey-url",
         VALKEY_URL,
         "--log-filter",
-        "info,bakasync=debug",
+        "info,bakawatch=debug",
     ]);
-    assert_eq!(verbose.log_directive(), "info,bakasync=debug");
+    assert_eq!(verbose.log_directive(), "info,bakawatch=debug");
     let trace = serve_cfg(&[
         "--valkey-url",
         VALKEY_URL,
         "--log-filter",
-        "info,bakasync=trace",
+        "info,bakawatch=trace",
     ]);
-    assert_eq!(trace.log_directive(), "info,bakasync=trace");
-    // Blank falls back to info (the parse fallback lives in bakasync-telemetry).
+    assert_eq!(trace.log_directive(), "info,bakawatch=trace");
+    // Blank falls back to info (the parse fallback lives in bakawatch-telemetry).
     let mut blank = serve_cfg(&["--valkey-url", VALKEY_URL]);
     blank.log_filter = "   ".to_owned();
     assert_eq!(blank.log_directive(), "info");

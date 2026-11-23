@@ -10,12 +10,12 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_realtime::delete::{
+use bakawatch_realtime::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
-use bakasync_schema::room::caller::{Caller, SiteRole};
-use bakasync_schema::room::create_room_state;
-use bakasync_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::{OwnerKind, RoomState};
 #[tokio::test]
 async fn confirm_is_exact_slug_match() {
     let state = create_room_state("my-room", "u1", OwnerKind::User, 1);
@@ -42,12 +42,12 @@ async fn audit_entry_shape_matches_admin_list() {
     assert_eq!(entry["time"], 7);
 }
 
-use bakasync_realtime::playlist_preview::{PreviewRecord, save_preview};
-use bakasync_store::media::model::LocalMediaMeta;
-use bakasync_store::media::seams::{BlockCache, MediaMetaStore};
-use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
-use bakasync_store::valkey::keys;
-use bakasync_store::{RoomRegistration, RoomRegistry, Store};
+use bakawatch_realtime::playlist_preview::{PreviewRecord, save_preview};
+use bakawatch_store::media::model::LocalMediaMeta;
+use bakawatch_store::media::seams::{BlockCache, MediaMetaStore};
+use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::valkey::keys;
+use bakawatch_store::{RoomRegistration, RoomRegistry, Store};
 
 /// A store on a fresh keyspace, plus the raw handle on the same keyspace for
 /// the index sets no repo reads (owner sets, room media and preview indexes).
@@ -90,7 +90,7 @@ async fn put_room(store: &Store, state: &RoomState) {
 /// Whether `room_id` is in the SQL owner list for `uid` (the canonical
 /// owner membership; the legacy Valkey owner set is write-only).
 async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
-    use bakasync_store::RoomRegistry as _;
+    use bakawatch_store::RoomRegistry as _;
     store
         .rooms
         .list_owned_rooms(uid)

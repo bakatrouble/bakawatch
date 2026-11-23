@@ -1,7 +1,7 @@
 //! HTTP rate-limit layers.
 //!
 //! [`keyed_limit`] builds a `tower-governor` [`GovernorLayer`] for a
-//! per-minute quota; the named constructors live in `bakasync-api`
+//! per-minute quota; the named constructors live in `bakawatch-api`
 //! (`ratelimit_layers`), which passes its denial-to-response handler in.
 //! Login throttling is a plain function the auth handler calls: a body key
 //! (username) is awkward in a layer.
@@ -41,7 +41,7 @@ pub const PLAYLIST_PREVIEW_BURST: u32 = 30;
 /// Concrete layer type returned by [`keyed_limit`] and the named
 /// constructors: key extractor `K`, default (no-op) middleware, and axum
 /// responses. The denial handler (429/400/500 responses) is passed in by the
-/// caller (in `bakasync-api` it builds problem responses); without it the
+/// caller (in `bakawatch-api` it builds problem responses); without it the
 /// layer would fall back to `tower-governor`'s `axum` feature conversion.
 pub type KeyedRateLimitLayer<K> = GovernorLayer<K, NoOpMiddleware, Body>;
 

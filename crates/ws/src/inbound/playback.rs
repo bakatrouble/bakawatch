@@ -1,17 +1,17 @@
 use tokio::sync::mpsc;
 
-use bakasync_schema::shared::FanoutEvent;
+use bakawatch_schema::shared::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
-use bakasync_realtime::playback;
-use bakasync_realtime::room::state::now_ms;
-use bakasync_realtime::store::RoomStateUpdateError;
-use bakasync_schema::shared::PlaybackOp;
-use bakasync_schema::ws::ClientMessage;
-use bakasync_schema::ws::client::playback::command_from_message;
+use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::playback;
+use bakawatch_realtime::room::state::now_ms;
+use bakawatch_realtime::store::RoomStateUpdateError;
+use bakawatch_schema::shared::PlaybackOp;
+use bakawatch_schema::ws::ClientMessage;
+use bakawatch_schema::ws::client::playback::command_from_message;
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room
@@ -73,6 +73,6 @@ pub(crate) async fn handle_playback(
         &room,
         build_snapshot_value(&room_state, youtube_iframe_default),
     ));
-    tracing::debug!(op = ?op, room = %bakasync_telemetry::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
+    tracing::debug!(op = ?op, room = %bakawatch_telemetry::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
     true
 }

@@ -258,7 +258,7 @@ mod tests {
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["error"], "forbidden");
-        assert_eq!(body["type"], "bakasync:problem:forbidden");
+        assert_eq!(body["type"], "bakawatch:problem:forbidden");
         assert!(body["detail"].is_string());
     }
 

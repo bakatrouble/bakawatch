@@ -10,16 +10,16 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
-use bakasync_media::proxy::mint::mint_or_reuse;
-use bakasync_media::proxy::{
+use bakawatch_media::proxy::mint::mint_or_reuse;
+use bakawatch_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, ProxyState, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
     UpstreamTransport,
 };
-use bakasync_media::url_safety::guard::AllowList;
-use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
-use bakasync_store::tokens::{MintMeta, ProxyPayload};
+use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_store::tokens::{MintMeta, ProxyPayload};
 
-use bakasync_store::store::{LiveRooms, Tokens};
+use bakawatch_store::store::{LiveRooms, Tokens};
 
 #[derive(Clone, Default)]
 pub(crate) struct FakeDns;
@@ -58,14 +58,14 @@ impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
         request: UpstreamRequest,
-    ) -> Result<UpstreamResponse, bakasync_media::proxy::UpstreamError> {
+    ) -> Result<UpstreamResponse, bakawatch_media::proxy::UpstreamError> {
         self.seen.lock().expect("seen lock").push(request);
         self.script
             .lock()
             .expect("script lock")
             .pop_front()
             .expect("scripted upstream response")
-            .map_err(bakasync_media::proxy::UpstreamError::Fetch)
+            .map_err(bakawatch_media::proxy::UpstreamError::Fetch)
     }
 }
 
@@ -108,7 +108,7 @@ pub(crate) struct Fixture {
 }
 
 pub(crate) async fn fixture() -> Fixture {
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let transport = FakeTransport::default();
     let recorder = RecordingStaleHook::default();
     let state = ProxyState {
@@ -165,9 +165,9 @@ pub(crate) async fn fetch(
 ) -> (StatusCode, HeaderMap, Vec<u8>) {
     let app = axum::Router::new().nest(
         "/api",
-        bakasync_media::proxy::routes::router(
+        bakawatch_media::proxy::routes::router(
             state,
-            bakasync_api::routes::proxy::proxy_error_response,
+            bakawatch_api::routes::proxy::proxy_error_response,
         ),
     );
     let mut builder = Request::builder()
@@ -192,6 +192,6 @@ pub(crate) async fn fetch(
 /// Assert an RFC 9457 problem body: the `type` URN and the `error` code.
 pub(crate) fn assert_problem(body: &[u8], code: &str, error: &str) {
     let value: serde_json::Value = serde_json::from_slice(body).expect("problem JSON");
-    assert_eq!(value["type"], format!("bakasync:problem:{code}"));
+    assert_eq!(value["type"], format!("bakawatch:problem:{code}"));
     assert_eq!(value["error"], error);
 }

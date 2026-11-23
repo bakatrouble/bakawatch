@@ -13,15 +13,15 @@
 
 use tower_sessions::MemoryStore;
 
-use bakasync_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
-use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_schema::room::caller::{Caller, SiteRole};
-use bakasync_store::accounts::{
+use bakawatch_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
+use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_store::accounts::{
     AccountStore as _, RegisterOutcome, StoredAccount, register_account,
 };
-use bakasync_store::admin::AdminBackend;
-use bakasync_store::sql::SqlStore;
-use bakasync_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::admin::AdminBackend;
+use bakawatch_store::sql::SqlStore;
+use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
 async fn stored(store: &SqlStore, username: &str, hash: &str) -> StoredAccount {
     let outcome = register_account(store, username, hash).await.unwrap();

@@ -3,17 +3,17 @@ use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, WsState};
 use super::{SocketState, send_values};
-use bakasync_realtime::delete::delete_room;
-use bakasync_realtime::dispatch::join::join_display_fields_valid;
-use bakasync_realtime::dispatch::router::error_event;
-use bakasync_realtime::dispatch::s2c::room_deleted_event;
-use bakasync_realtime::dispatch::{parse_join_payload, resolve_caller};
-use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
-use bakasync_realtime::room::state::now_ms;
-use bakasync_schema::room::Role;
-use bakasync_schema::shared::{RoomControlMessage, RoomSnapshotMessage};
-use bakasync_schema::shared::{RoomDeleteMessage, RoomJoinMessage};
-use bakasync_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakawatch_realtime::delete::delete_room;
+use bakawatch_realtime::dispatch::join::join_display_fields_valid;
+use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_realtime::dispatch::s2c::room_deleted_event;
+use bakawatch_realtime::dispatch::{parse_join_payload, resolve_caller};
+use bakawatch_realtime::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_realtime::room::state::now_ms;
+use bakawatch_schema::room::Role;
+use bakawatch_schema::shared::{RoomControlMessage, RoomSnapshotMessage};
+use bakawatch_schema::shared::{RoomDeleteMessage, RoomJoinMessage};
+use bakawatch_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 
 /// Run `room:delete` from the owner only (T25): confirm check, store
 /// deletion, `room:deleted` fan-out to every socket in the room (the
@@ -41,7 +41,7 @@ pub(crate) async fn handle_room_delete(
         Ok(None) => return send_values(out_tx, &[error_event("room_not_found", None)]).await,
         Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     };
-    if !bakasync_realtime::delete::confirm_matches(&saved, confirm) {
+    if !bakawatch_realtime::delete::confirm_matches(&saved, confirm) {
         return send_values(out_tx, &[error_event("confirm_mismatch", None)]).await;
     }
     let Some(actor) = sock.caller.clone() else {
@@ -55,7 +55,7 @@ pub(crate) async fn handle_room_delete(
                 .publish(FanoutEvent::room(&room, room_deleted_event(&room)));
             state.registry().remove_room(&room).await;
             tracing::info!(
-                room = %bakasync_telemetry::redact::redact("roomId", &room),
+                room = %bakawatch_telemetry::redact::redact("roomId", &room),
                 "room deleted"
             );
             true
@@ -144,7 +144,7 @@ pub(crate) async fn handle_join(
             .map(|caller| caller.user_id().to_owned())
             .or_else(|| msg.user_id.clone());
         if let Some(user) = join_user {
-            bakasync_realtime::hub::local_media::attach_viewer_token(
+            bakawatch_realtime::hub::local_media::attach_viewer_token(
                 state.hub(),
                 room,
                 &user,
@@ -193,12 +193,12 @@ pub(crate) async fn handle_join(
     state.registry().join(&room, sock.id).await;
     tracing::debug!(
         outcome = "joined",
-        room = %bakasync_telemetry::redact::redact("roomId", &room),
+        room = %bakawatch_telemetry::redact::redact("roomId", &room),
         session_kind = ?sock.session_kind,
         role = ?sock.role,
         "room join"
     );
-    bakasync_realtime::hub::ticker::ensure_started(&room, state.hub().clone());
+    bakawatch_realtime::hub::ticker::ensure_started(&room, state.hub().clone());
     if let Some(control) = reply.control {
         state.fanout().publish(FanoutEvent::room(&room, control));
     }

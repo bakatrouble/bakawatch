@@ -1,5 +1,5 @@
 [package]
-name = "bakasync"
+name = "bakawatch"
 version = "0.1.0"
 edition = "2024"
 
@@ -11,16 +11,16 @@ members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtim
 # but may not change the version or default-features.
 [workspace.dependencies]
 # First-party crates (path dependencies).
-bakasync-schema = { version = "0.1.0", path = "crates/schema" }
-bakasync-store = { version = "0.1.0", path = "crates/store" }
-bakasync-media = { version = "0.1.0", path = "crates/media" }
-bakasync-ws = { version = "0.1.0", path = "crates/ws" }
-bakasync-realtime = { version = "0.1.0", path = "crates/realtime" }
-bakasync-api = { version = "0.1.0", path = "crates/api" }
-bakasync-auth = { version = "0.1.0", path = "crates/auth" }
-bakasync-telemetry = { version = "0.1.0", path = "crates/telemetry" }
-bakasync-config = { version = "0.1.0", path = "crates/config" }
-bakasync-ratelimit = { version = "0.1.0", path = "crates/ratelimit" }
+bakawatch-schema = { version = "0.1.0", path = "crates/schema" }
+bakawatch-store = { version = "0.1.0", path = "crates/store" }
+bakawatch-media = { version = "0.1.0", path = "crates/media" }
+bakawatch-ws = { version = "0.1.0", path = "crates/ws" }
+bakawatch-realtime = { version = "0.1.0", path = "crates/realtime" }
+bakawatch-api = { version = "0.1.0", path = "crates/api" }
+bakawatch-auth = { version = "0.1.0", path = "crates/auth" }
+bakawatch-telemetry = { version = "0.1.0", path = "crates/telemetry" }
+bakawatch-config = { version = "0.1.0", path = "crates/config" }
+bakawatch-ratelimit = { version = "0.1.0", path = "crates/ratelimit" }
 # Third-party crates.
 axum = { version = "=0.8.9", features = ["ws"] }
 problemdetails = { version = "0.7.0", features = ["axum"] }
@@ -72,15 +72,15 @@ tokio-tungstenite = "=0.30.0"
 hmac = "=0.13.0"
 
 [dependencies]
-bakasync-store.workspace = true
-bakasync-media.workspace = true
-bakasync-ws.workspace = true
-bakasync-realtime.workspace = true
-bakasync-api.workspace = true
-bakasync-auth.workspace = true
-bakasync-telemetry.workspace = true
-bakasync-config.workspace = true
-bakasync-ratelimit.workspace = true
+bakawatch-store.workspace = true
+bakawatch-media.workspace = true
+bakawatch-ws.workspace = true
+bakawatch-realtime.workspace = true
+bakawatch-api.workspace = true
+bakawatch-auth.workspace = true
+bakawatch-telemetry.workspace = true
+bakawatch-config.workspace = true
+bakawatch-ratelimit.workspace = true
 axum.workspace = true
 futures-util.workspace = true
 clap.workspace = true
@@ -107,16 +107,16 @@ axum-vite-spa-bundle.workspace = true
 oas-forge.workspace = true
 
 [dev-dependencies]
-bakasync-schema.workspace = true
+bakawatch-schema.workspace = true
 # SYNC-223: integration tests use test helpers from these crates, so the
 # `test-helpers` feature is enabled here (never in [dependencies], so
 # release builds never contain the helpers or doubles).
-bakasync-store = { workspace = true, features = ["test-helpers"] }
-bakasync-media = { workspace = true, features = ["test-helpers"] }
-bakasync-ws = { workspace = true, features = ["test-helpers"] }
-bakasync-realtime = { workspace = true, features = ["test-helpers"] }
-bakasync-api = { workspace = true, features = ["test-helpers"] }
-bakasync-auth = { workspace = true, features = ["test-helpers"] }
+bakawatch-store = { workspace = true, features = ["test-helpers"] }
+bakawatch-media = { workspace = true, features = ["test-helpers"] }
+bakawatch-ws = { workspace = true, features = ["test-helpers"] }
+bakawatch-realtime = { workspace = true, features = ["test-helpers"] }
+bakawatch-api = { workspace = true, features = ["test-helpers"] }
+bakawatch-auth = { workspace = true, features = ["test-helpers"] }
 oas-forge.workspace = true
 serde-saphyr.workspace = true
 tempfile.workspace = true

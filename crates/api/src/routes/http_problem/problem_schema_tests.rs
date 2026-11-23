@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 
 use super::{problem_response, problem_response_with_members};
-use bakasync_schema::http::system::problem::*;
+use bakawatch_schema::http::system::problem::*;
 
 async fn body_of(response: axum::response::Response) -> Value {
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -22,7 +22,7 @@ async fn problem_body_matches_the_builder() {
     ))
     .await;
     let typed = serde_json::to_value(ProblemBody {
-        ty: "bakasync:problem:room_not_found".to_owned(),
+        ty: "bakawatch:problem:room_not_found".to_owned(),
         title: "Not Found".to_owned(),
         status: 404,
         detail: Some("no such room".to_owned()),
@@ -34,7 +34,7 @@ async fn problem_body_matches_the_builder() {
     assert_eq!(
         served,
         json!({
-            "type": "bakasync:problem:room_not_found",
+            "type": "bakawatch:problem:room_not_found",
             "title": "Not Found",
             "status": 404,
             "detail": "no such room",
@@ -54,7 +54,7 @@ async fn owned_rooms_problem_matches_the_builder() {
     ))
     .await;
     let typed = serde_json::to_value(OwnedRoomsProblem {
-        ty: "bakasync:problem:owned_rooms".to_owned(),
+        ty: "bakawatch:problem:owned_rooms".to_owned(),
         title: "Bad Request".to_owned(),
         status: 400,
         detail: Some("delete or transfer owned rooms first".to_owned()),

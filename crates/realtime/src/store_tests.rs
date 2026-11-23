@@ -1,7 +1,7 @@
 use super::*;
-use bakasync_schema::room::OwnerKind;
-use bakasync_schema::room::create_room_state;
-use bakasync_store::publish::state_publish_payload;
+use bakawatch_schema::room::OwnerKind;
+use bakawatch_schema::room::create_room_state;
+use bakawatch_store::publish::state_publish_payload;
 
 #[test]
 fn room_state_key_holds_the_ephemeral_half() {

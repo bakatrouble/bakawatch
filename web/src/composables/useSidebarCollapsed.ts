@@ -3,7 +3,7 @@
 import { useLocalStorage, useMediaQuery } from '@vueuse/core';
 import { computed } from 'vue';
 
-export const SIDEBAR_STORAGE_KEY = 'bakasync.room.sidebar';
+export const SIDEBAR_STORAGE_KEY = 'bakawatch.room.sidebar';
 
 export type SidebarStoredState = 'open' | 'collapsed';
 

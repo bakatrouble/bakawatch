@@ -2,8 +2,8 @@
 //! local-file relay, and the yt-dlp wrapper.
 //!
 //! Split out of the single-crate layout: everything here
-//! depends on [`bakasync_store`], [`bakasync_telemetry`], and
-//! [`bakasync_schema`] only, never on the API, WS, or binary crates.
+//! depends on [`bakawatch_store`], [`bakawatch_telemetry`], and
+//! [`bakawatch_schema`] only, never on the API, WS, or binary crates.
 //!
 //! Seams where the media pipeline touches API/WS/binary-owned layers (the crate
 //! must not depend on the API, config/CLI, rate-limit, or telemetry layers):
@@ -20,7 +20,7 @@
 //! * `proxy::handler` reports failures as [`proxy::ProxyError`], which the
 //!   API crate maps to an RFC 9457 problem response (`GET`) or a bare status
 //!   (`HEAD`); the media crate never imports the API layer.
-//! * Telemetry redaction is the shared [`bakasync_telemetry::redact`] copy
+//! * Telemetry redaction is the shared [`bakawatch_telemetry::redact`] copy
 //!   for span fields.
 //! * [`local::relay`] / [`local::hls`]: the S2C `local-media:read` /
 //!   `local-media:ready` JSON is built directly (shapes pinned by unit
@@ -32,7 +32,7 @@
 //! I/O lives here: Valkey commands, reqwest fetches, yt-dlp extracts, and
 //! ffprobe/ffmpeg runs. Pure policy (ladder selection, token mint logic,
 //! safety predicates) lives beside the I/O here; the Valkey backends live
-//! in [`bakasync_store`].
+//! in [`bakawatch_store`].
 //!
 //! The ffmpeg and yt-dlp integration tests are ignored-by-default:
 //! `real_binary_extracts_metadata` (needs `YTDLP_BIN`), and the

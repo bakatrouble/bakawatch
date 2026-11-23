@@ -8,13 +8,13 @@ function response(status: number): Response {
 describe('problemFrom', () => {
     it('reads type, code, status, title and detail from a problem body', () => {
         const problem = problemFrom(response(404), {
-            type: 'bakasync:problem:room_not_found',
+            type: 'bakawatch:problem:room_not_found',
             title: 'Not Found',
             status: 404,
             detail: 'no such room',
             error: 'room_not_found',
         });
-        expect(problem.type).toBe('bakasync:problem:room_not_found');
+        expect(problem.type).toBe('bakawatch:problem:room_not_found');
         expect(problem.code).toBe('room_not_found');
         expect(problem.status).toBe(404);
         expect(problem.title).toBe('Not Found');
@@ -23,7 +23,7 @@ describe('problemFrom', () => {
 
     it('leaves detail undefined when the body has none', () => {
         const problem = problemFrom(response(403), {
-            type: 'bakasync:problem:forbidden',
+            type: 'bakawatch:problem:forbidden',
             title: 'Forbidden',
             status: 403,
             error: 'forbidden',
@@ -33,7 +33,7 @@ describe('problemFrom', () => {
 
     it('ignores the error member and reads the code from type', () => {
         const problem = problemFrom(response(400), {
-            type: 'bakasync:problem:confirm_mismatch',
+            type: 'bakawatch:problem:confirm_mismatch',
             title: 'Bad Request',
             status: 400,
             error: 'something_else',
@@ -44,7 +44,7 @@ describe('problemFrom', () => {
 
     it('decodes a percent-encoded code', () => {
         const problem = problemFrom(response(403), {
-            type: 'bakasync:problem:Forbidden%20redirect',
+            type: 'bakawatch:problem:Forbidden%20redirect',
             title: 'Forbidden',
             status: 403,
         });
@@ -69,7 +69,7 @@ describe('problemFrom', () => {
 describe('problemText', () => {
     it('shows the detail when present', () => {
         const problem = problemFrom(response(400), {
-            type: 'bakasync:problem:owned_rooms',
+            type: 'bakawatch:problem:owned_rooms',
             title: 'Bad Request',
             status: 400,
             detail: 'delete or transfer owned rooms first',
@@ -79,7 +79,7 @@ describe('problemText', () => {
 
     it('shows title and status when there is no detail', () => {
         const problem = problemFrom(response(404), {
-            type: 'bakasync:problem:room_not_found',
+            type: 'bakawatch:problem:room_not_found',
             title: 'Not Found',
             status: 404,
         });

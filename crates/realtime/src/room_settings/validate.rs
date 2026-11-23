@@ -4,8 +4,8 @@
 use crate::room::display_name::set_display_name;
 use crate::room::security::{clear_join_password, set_default_role, set_youtube_iframe};
 use crate::room::state::now_ms;
-use bakasync_schema::room::caller::Caller;
-use bakasync_schema::room::{OwnerKind, Role, RoomState};
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::{OwnerKind, Role, RoomState};
 
 use super::{SettingsPatch, SettingsRefusal};
 

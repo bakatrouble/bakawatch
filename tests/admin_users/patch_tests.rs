@@ -87,7 +87,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(
         body["type"],
-        serde_json::json!("bakasync:problem:account_disabled")
+        serde_json::json!("bakawatch:problem:account_disabled")
     );
     assert_eq!(body["error"], serde_json::json!("account_disabled"));
     // The audit entry records the disable.
@@ -148,16 +148,16 @@ async fn no_op_patch_writes_no_audit() {
 /// Live-store full cycle (list + patch + audit).
 #[tokio::test]
 async fn live_valkey_admin_list_and_disable() {
-    use bakasync_store::admin::AdminBackend as _;
+    use bakawatch_store::admin::AdminBackend as _;
 
-    let store = bakasync_store::test_helpers::live_store().await;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
         .as_nanos();
     let name = format!("a07-admin-{stamp}");
     let uid =
-        match bakasync_store::accounts::register_account(&store.accounts, &name, "argon2id-hash")
+        match bakawatch_store::accounts::register_account(&store.accounts, &name, "argon2id-hash")
             .await
             .expect("register")
         {

@@ -28,8 +28,12 @@
         <div class="app-root app-shell">
             <header v-if="!isBare" class="border-b border-border">
                 <div class="app-header-inner">
-                    <router-link to="/" class="text-sm font-semibold tracking-tight">
-                        bakasync
+                    <router-link
+                        to="/"
+                        class="flex items-center gap-2 text-sm font-semibold tracking-tight"
+                    >
+                        <img src="/logo.svg" alt="" width="24" height="24" class="size-6">
+                        bakawatch
                     </router-link>
                     <nav class="flex items-center gap-1 text-sm" aria-label="account">
                         <button
@@ -64,7 +68,7 @@
             </div>
             <footer v-if="!isBare" class="border-t border-border">
                 <div class="app-footer-inner">
-                    <p>&copy; 2026 bakasync</p>
+                    <p>&copy; 2026 bakawatch</p>
                     <nav class="row-3" aria-label="legal">
                         <router-link to="/imprint" class="hover:text-foreground"
                             >Imprint</router-link

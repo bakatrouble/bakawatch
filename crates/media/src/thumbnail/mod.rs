@@ -53,11 +53,11 @@ const FFMPEG_IO_TIMEOUT_USEC: &str = "10000000";
 pub const THUMBNAIL_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 
 /// Disk cache directory: `THUMBNAIL_CACHE_DIR` when set, else a
-/// `bakasync-thumbnails` directory in the OS temp dir.
+/// `bakawatch-thumbnails` directory in the OS temp dir.
 #[must_use]
 pub fn cache_dir() -> PathBuf {
     std::env::var("THUMBNAIL_CACHE_DIR").map_or_else(
-        |_| std::env::temp_dir().join("bakasync-thumbnails"),
+        |_| std::env::temp_dir().join("bakawatch-thumbnails"),
         PathBuf::from,
     )
 }
