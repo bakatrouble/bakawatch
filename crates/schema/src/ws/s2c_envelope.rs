@@ -19,14 +19,14 @@ use super::c2s_signal::SignalBody;
 use super::s2c_media::{
     LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
 };
-use crate::import_views::{
+use crate::shared::import_views::{
     AddedItemView, EntryIssueView, ImportResultMessage, PreviewEntryView, PreviewResultMessage,
 };
-use crate::notices::{
+use crate::shared::notices::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
     SessionCapabilitiesMessage, SessionClockMessage,
 };
-use crate::snapshot::{
+use crate::shared::snapshot::{
     PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
     RoomSnapshotPayload, snapshot_payload,
 };

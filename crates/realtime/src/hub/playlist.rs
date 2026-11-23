@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use bakasync_schema::fanout::FanoutEvent;
+use bakasync_schema::shared::fanout::FanoutEvent;
 
 use super::RoomHub;
 use crate::config::WsConfig;
@@ -11,8 +11,8 @@ use crate::dispatch::build_snapshot_value;
 use crate::playlist_duration::{self, DurationJob};
 use crate::playlist_live::{self, SyncOutcome};
 use crate::playlist_thumbnail::{self, ThumbnailJob};
-use bakasync_schema::notices::RoomErrorMessage;
-use bakasync_schema::playlist_msg::PlaylistCommand;
+use bakasync_schema::shared::notices::RoomErrorMessage;
+use bakasync_schema::shared::playlist_msg::PlaylistCommand;
 
 /// Run one playlist command for `room` and publish what it changes.
 ///

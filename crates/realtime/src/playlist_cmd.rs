@@ -158,8 +158,8 @@ pub fn apply_resolved(
     let item = find(state, item_id)?;
     item.name.clone_from(&resolved.title);
     let mode = match resolved.playback_mode {
-        bakasync_schema::playback_mode::PlaybackMode::Direct => "direct",
-        bakasync_schema::playback_mode::PlaybackMode::Relay => "relay",
+        bakasync_schema::shared::playback_mode::PlaybackMode::Direct => "direct",
+        bakasync_schema::shared::playback_mode::PlaybackMode::Relay => "relay",
     };
     mode.clone_into(&mut item.playback_mode);
     "remote_url".clone_into(&mut item.source_kind);

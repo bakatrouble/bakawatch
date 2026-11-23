@@ -20,16 +20,16 @@ use super::c2s_media::{
 use super::c2s_playlist_ingest::PlaylistPreviewMessage;
 use super::c2s_signal::LocalMediaSignalMessage;
 use super::message_kind::MessageKind;
-use crate::join_msg::{RoomDeleteMessage, RoomJoinMessage};
-use crate::playback_msg::{
+use crate::shared::join_msg::{RoomDeleteMessage, RoomJoinMessage};
+use crate::shared::playback_msg::{
     PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
     PlaybackSeekMessage,
 };
-use crate::playlist_msg::{
+use crate::shared::playlist_msg::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
     PlaylistItemTitleMessage, PlaylistSelectMessage,
 };
-use crate::presence_msg::{
+use crate::shared::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 

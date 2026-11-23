@@ -87,30 +87,36 @@ pub async fn import_handler(
     };
     let outcome = done.value;
     let body = ImportResponse {
-        outcome: bakasync_schema::import_views::ImportOutcome::new(
+        outcome: bakasync_schema::shared::import_views::ImportOutcome::new(
             outcome
                 .added
                 .iter()
-                .map(|item| bakasync_schema::import_views::AddedItemView {
-                    entry_id: item.entry_id.clone(),
-                    item_id: item.item_id.clone(),
-                })
+                .map(
+                    |item| bakasync_schema::shared::import_views::AddedItemView {
+                        entry_id: item.entry_id.clone(),
+                        item_id: item.item_id.clone(),
+                    },
+                )
                 .collect(),
             outcome
                 .skipped
                 .iter()
-                .map(|issue| bakasync_schema::import_views::EntryIssueView {
-                    entry_id: issue.entry_id.clone(),
-                    reason: issue.reason.clone(),
-                })
+                .map(
+                    |issue| bakasync_schema::shared::import_views::EntryIssueView {
+                        entry_id: issue.entry_id.clone(),
+                        reason: issue.reason.clone(),
+                    },
+                )
                 .collect(),
             outcome
                 .failed
                 .iter()
-                .map(|issue| bakasync_schema::import_views::EntryIssueView {
-                    entry_id: issue.entry_id.clone(),
-                    reason: issue.reason.clone(),
-                })
+                .map(
+                    |issue| bakasync_schema::shared::import_views::EntryIssueView {
+                        entry_id: issue.entry_id.clone(),
+                        reason: issue.reason.clone(),
+                    },
+                )
                 .collect(),
         ),
     };

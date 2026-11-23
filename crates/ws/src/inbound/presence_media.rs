@@ -11,7 +11,7 @@
 
 use tokio::sync::mpsc;
 
-use bakasync_schema::fanout::FanoutEvent;
+use bakasync_schema::shared::fanout::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
@@ -23,7 +23,7 @@ use bakasync_realtime::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
 use bakasync_realtime::store::RoomStateUpdateError;
-use bakasync_schema::presence_msg::{
+use bakasync_schema::shared::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 

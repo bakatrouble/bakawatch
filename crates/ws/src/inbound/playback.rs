@@ -1,6 +1,6 @@
 use tokio::sync::mpsc;
 
-use bakasync_schema::fanout::FanoutEvent;
+use bakasync_schema::shared::fanout::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
@@ -9,7 +9,7 @@ use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::playback;
 use bakasync_realtime::store::RoomStateUpdateError;
-use bakasync_schema::playback_msg::PlaybackOp;
+use bakasync_schema::shared::playback_msg::PlaybackOp;
 use bakasync_schema::ws::c2s::ClientMessage;
 use bakasync_schema::ws::c2s_playback::command_from_message;
 

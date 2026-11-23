@@ -1,10 +1,11 @@
 //! Shared schema: every message and DTO shape the server and clients share.
 //!
-//! * [`ws`]: the WebSocket messages (client envelopes and commands, server
-//!   snapshots and notices).
+//! * [`ws`]: the WebSocket protocol: client envelopes and commands, and the
+//!   server envelope.
+//! * [`shared`]: payloads both the WebSocket and HTTP layers use (snapshots,
+//!   notices, playlist and playback messages, the ABR rendition, the playback
+//!   mode, and the in-process fan-out channel).
 //! * [`http`]: the HTTP request and response DTOs.
-//! * The playlist and room wire types, the ABR rendition, the playback mode,
-//!   and the in-process fan-out channel at the crate root.
 //!
 //! Pure serde types with no transport.
 
@@ -21,16 +22,6 @@
     )
 )]
 
-pub mod abr;
-pub mod envelope;
-pub mod fanout;
 pub mod http;
-pub mod import_views;
-pub mod join_msg;
-pub mod notices;
-pub mod playback_mode;
-pub mod playback_msg;
-pub mod playlist_msg;
-pub mod presence_msg;
-pub mod snapshot;
+pub mod shared;
 pub mod ws;

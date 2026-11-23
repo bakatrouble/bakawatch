@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::envelope::Envelope;
+use crate::ws::envelope::Envelope;
 
 /// P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the
 /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by

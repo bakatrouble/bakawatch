@@ -21,6 +21,7 @@ pub mod c2s_playlist_cmd;
 pub mod c2s_playlist_ingest;
 pub mod c2s_room;
 pub mod c2s_signal;
+pub mod envelope;
 pub mod message_kind;
 pub mod s2c;
 pub mod s2c_envelope;

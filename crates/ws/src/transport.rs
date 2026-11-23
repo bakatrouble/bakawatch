@@ -306,7 +306,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // message above is the last frame this socket sends.
                         // The type is read through the typed S2C struct.
                         let room_deleted = serde_json::from_value::<
-                            bakasync_schema::notices::RoomDeletedMessage,
+                            bakasync_schema::shared::notices::RoomDeletedMessage,
                         >(event.value.clone())
                         .is_ok_and(|msg| msg.msg_type == "room:deleted");
                         if room_deleted {

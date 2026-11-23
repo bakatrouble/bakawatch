@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
-use bakasync_schema::presence_msg::{
+use bakasync_schema::shared::presence_msg::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 

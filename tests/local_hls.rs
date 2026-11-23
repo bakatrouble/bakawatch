@@ -28,7 +28,7 @@ use bakasync_media::local::{
     apply_abr_to_meta, parse_abr_publish, viewer::issue_viewer_capability,
 };
 use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::abr::AbrVariant;
+use bakasync_schema::shared::abr::AbrVariant;
 use bakasync_schema::ws::c2s::ClientMessage;
 use bakasync_store::Store;
 use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};

@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::envelope::{Envelope, opt_finite_lenient, opt_opt_string};
+use crate::ws::envelope::{Envelope, opt_finite_lenient, opt_opt_string};
 
 /// Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
 /// `error`, `currentTimeMs`; all optional, provided fields patch).

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use bakasync_domain::actionlog::append_with_limit;
 use bakasync_domain::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
-use bakasync_schema::playback_msg::PlaybackCommand;
-use bakasync_schema::snapshot::RoomControlMessage;
+use bakasync_schema::shared::playback_msg::PlaybackCommand;
+use bakasync_schema::shared::snapshot::RoomControlMessage;
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
 /// elapsed wall-clock × rate, capped at the

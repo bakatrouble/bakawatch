@@ -8,8 +8,8 @@ use bakasync_domain::state::{RoomState, now_ms};
 use bakasync_media::local::hls::{
     AbrPublishFields, abr_ready_event, apply_abr_to_meta, parse_abr_publish,
 };
-use bakasync_schema::abr::AbrVariant;
-use bakasync_schema::fanout::FanoutEvent;
+use bakasync_schema::shared::abr::AbrVariant;
+use bakasync_schema::shared::fanout::FanoutEvent;
 use bakasync_store::media::model::LocalMediaMeta;
 use bakasync_store::media::seams::MediaMetaStore;
 

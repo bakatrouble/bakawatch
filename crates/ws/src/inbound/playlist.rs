@@ -5,7 +5,7 @@ use crate::WsState;
 use bakasync_domain::state::now_ms;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-use bakasync_schema::playlist_msg::PlaylistCommand;
+use bakasync_schema::shared::playlist_msg::PlaylistCommand;
 use bakasync_schema::ws::c2s::ClientMessage;
 use bakasync_schema::ws::c2s_playlist_cmd::command_from_message;
 use bakasync_schema::ws::c2s_playlist_ingest::PlaylistPreviewMessage;

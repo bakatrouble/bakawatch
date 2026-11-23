@@ -10,9 +10,9 @@ use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::s2c::room_deleted_event;
 use bakasync_realtime::dispatch::{parse_join_payload, resolve_caller};
 use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
-use bakasync_schema::join_msg::{RoomDeleteMessage, RoomJoinMessage};
-use bakasync_schema::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
-use bakasync_schema::snapshot::{RoomControlMessage, RoomSnapshotMessage};
+use bakasync_schema::shared::join_msg::{RoomDeleteMessage, RoomJoinMessage};
+use bakasync_schema::shared::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakasync_schema::shared::snapshot::{RoomControlMessage, RoomSnapshotMessage};
 
 /// Run `room:delete` from the owner only (T25): confirm check, store
 /// deletion, `room:deleted` fan-out to every socket in the room (the

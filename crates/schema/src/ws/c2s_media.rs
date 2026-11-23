@@ -1,14 +1,14 @@
 //! Flat C2S local-media and presence messages.
 //!
 //! Presence message types (`participant:update`, `seek:preview`,
-//! `viewer:media:preferences`) live in [`crate::presence_msg`]
+//! `viewer:media:preferences`) live in [`crate::shared::presence_msg`]
 //! and are re-exported here. The local-media provider
 //! messages stay here — realtime never decodes them.
 
 use serde::{Deserialize, Serialize};
 
-use crate::abr::AbrVariant;
-use crate::envelope::Envelope;
+use crate::shared::abr::AbrVariant;
+use crate::ws::envelope::Envelope;
 
 /// Provider answer to a parked `local-media:read` (L01).
 ///

@@ -17,7 +17,7 @@
 use serde_json::Value;
 use tokio::sync::mpsc;
 
-use bakasync_schema::fanout::FanoutEvent;
+use bakasync_schema::shared::fanout::FanoutEvent;
 
 use super::{WsState, inbound::SocketState};
 use bakasync_realtime::dispatch::router::error_event;

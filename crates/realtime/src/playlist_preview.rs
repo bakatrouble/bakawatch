@@ -31,7 +31,7 @@ use bakasync_media::url_safety::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 use bakasync_media::ytdlp::{YtDlp, YtDlpError};
-use bakasync_schema::import_views::{PreviewEntryView, PreviewResultMessage};
+use bakasync_schema::shared::import_views::{PreviewEntryView, PreviewResultMessage};
 use bakasync_store::valkey::keys;
 
 /// C2S message type handled here.

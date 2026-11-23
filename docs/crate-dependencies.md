@@ -101,9 +101,10 @@ flowchart TD
   telemetry, schema). It owns rooms, playlists, deletion, settings, roles, and
   the socket hub.
 - **Schema:** `bakasync-schema` holds every message and DTO shape the server
-  and clients share: the WebSocket messages (`ws`), the HTTP request and
-  response DTOs (`http`), the playlist and room wire types, and the fan-out
-  channel. Pure serde with no transport.
+  and clients share, in three modules: `ws` (the WebSocket protocol
+  envelopes), `shared` (payloads both the WebSocket and HTTP layers use, and
+  the fan-out channel), and `http` (request and response DTOs). Pure serde
+  with no transport.
 - **Transport:** `bakasync-ws` (on realtime, schema, domain, ratelimit,
   telemetry). The WebSocket upgrade and the socket loop.
 - **HTTP:** `bakasync-api` (on everything above). Route handlers decode the

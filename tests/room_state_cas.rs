@@ -29,7 +29,7 @@ use bakasync_realtime::playlist_cmd::PlaylistCtx;
 use bakasync_realtime::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
-use bakasync_schema::playback_msg::PlaybackError;
+use bakasync_schema::shared::playback_msg::PlaybackError;
 use bakasync_store::room_state::CasOutcome;
 use bakasync_store::room_state::RoomStoreError;
 
@@ -195,7 +195,7 @@ async fn revision_increments_on_every_successful_write() {
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
     use bakasync_realtime::playlist_cmd::rename;
-    use bakasync_schema::playlist_msg::decode_playlist_command;
+    use bakasync_schema::shared::playlist_msg::decode_playlist_command;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());
