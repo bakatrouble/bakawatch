@@ -11,8 +11,8 @@ use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, Condition, QueryFilter, Set};
 
-use bakasync_domain::state_split::{DurableRoom, EphemeralRoom};
 use bakasync_schema::room::RoomState;
+use bakasync_schema::room::split::{DurableRoom, EphemeralRoom};
 
 use crate::sql::entities::room;
 use crate::sql::{SqlStoreError, is_unique_violation};
@@ -185,7 +185,7 @@ pub(crate) async fn ephemeral_cas(
 /// reads (fresh live defaults).
 pub(crate) fn merged(durable: DurableRoom, ephemeral: Option<EphemeralRoom>) -> RoomState {
     let now = durable.updated_at;
-    bakasync_domain::state_split::merge(
+    bakasync_schema::room::split::merge(
         durable,
         ephemeral.unwrap_or_else(|| EphemeralRoom::empty(now)),
     )

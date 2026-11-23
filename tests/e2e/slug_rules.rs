@@ -35,7 +35,7 @@ async fn slug_rules_random_custom_and_second_claim() {
         .expect("anonymous random create must succeed");
     let random_room = created["roomId"].as_str().expect("room id").to_owned();
     assert!(
-        bakasync_domain::slugs::is_valid_slug(&random_room),
+        bakasync_store::slugs::is_valid_slug(&random_room),
         "random slug {random_room} must match the charset"
     );
 

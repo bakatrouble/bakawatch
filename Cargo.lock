@@ -602,7 +602,6 @@ dependencies = [
  "bakasync-api",
  "bakasync-auth",
  "bakasync-config",
- "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-realtime",
@@ -645,7 +644,6 @@ dependencies = [
  "axum-reverse-proxy",
  "bakasync-auth",
  "bakasync-config",
- "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-realtime",
@@ -678,7 +676,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum",
- "bakasync-domain",
+ "bakasync-schema",
  "bakasync-store",
  "bakasync-telemetry",
  "base64 0.23.1",
@@ -704,19 +702,6 @@ dependencies = [
  "clap",
  "http",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "bakasync-domain"
-version = "0.1.0"
-dependencies = [
- "bakasync-schema",
- "petname",
- "rand 0.10.4",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
 ]
 
 [[package]]
@@ -766,7 +751,6 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
- "bakasync-domain",
  "bakasync-media",
  "bakasync-ratelimit",
  "bakasync-schema",
@@ -798,10 +782,10 @@ name = "bakasync-store"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "bakasync-domain",
  "bakasync-schema",
  "bakasync-telemetry",
  "base64 0.23.1",
+ "petname",
  "rand 0.10.4",
  "redis",
  "sea-orm",
@@ -836,7 +820,6 @@ name = "bakasync-ws"
 version = "0.1.0"
 dependencies = [
  "axum",
- "bakasync-domain",
  "bakasync-ratelimit",
  "bakasync-realtime",
  "bakasync-schema",

@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+petname.workspace = true
 sha2.workspace = true
-bakasync-domain.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-schema.workspace = true
 base64.workspace = true

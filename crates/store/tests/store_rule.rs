@@ -27,7 +27,6 @@ use std::path::{Path, PathBuf};
 
 /// Crate roots outside the store whose `.rs` files are scanned.
 const SCAN_ROOTS: &[&str] = &[
-    "crates/domain/src",
     "crates/media/src",
     "crates/ws/src",
     "crates/api/src",
@@ -117,7 +116,6 @@ fn only_store_depends_on_valkey_or_sql_clients() {
     let mut offenders = Vec::new();
     for manifest in [
         "Cargo.toml",
-        "crates/domain/Cargo.toml",
         "crates/media/Cargo.toml",
         "crates/ws/Cargo.toml",
         "crates/api/Cargo.toml",

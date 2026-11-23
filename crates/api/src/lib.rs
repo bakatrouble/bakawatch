@@ -1,6 +1,6 @@
 //! HTTP API layer: session, config, rate limits, telemetry, and the REST routes.
 //!
-//! Everything here depends on [`bakasync_domain`], [`bakasync_store`], [`bakasync_media`], and
+//! Everything here depends on [`bakasync_schema`], [`bakasync_store`], [`bakasync_media`], and
 //! [`bakasync_ws`] only. Auth procedures (account rules, OIDC flows, caller
 //! resolution) live in `bakasync-auth`; this crate keeps the HTTP handlers,
 //! the session cookie layer, and the session store.

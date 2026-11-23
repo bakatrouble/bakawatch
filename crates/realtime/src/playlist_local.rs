@@ -191,7 +191,7 @@ pub fn add_local(
     let mut entry =
         bakasync_schema::room::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);
     entry.detail = Some(json!({"itemId": id, "localMediaId": parsed.local_media_id}));
-    bakasync_domain::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
+    crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     Ok(id)
 }
 
@@ -232,7 +232,7 @@ pub fn apply_local_ready(
         bakasync_schema::room::ActionLogEntry::new("playlist.resolve", ctx.actor_id, ctx.now_ms);
     entry.detail =
         Some(json!({"itemId": item_id, "status": "ready", "localMediaId": local_media_id}));
-    bakasync_domain::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
+    crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     true
 }
 

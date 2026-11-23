@@ -44,7 +44,7 @@ pub enum ParticipantRoleError {
     UnknownParticipant,
     /// The target is the persisted room owner, whose role is ownership
     /// itself (WS `cannot_change_owner`). Ownership moves only via
-    /// [`crate::ownership::transfer_ownership`], never by role edit.
+    /// [`crate::room::ownership::transfer_ownership`], never by role edit.
     #[error("cannot change the owner's role")]
     CannotChangeOwner,
 }
@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn participant_role_update_guest_to_moderator() {
-        use crate::state::add_participant;
+        use crate::room::state::add_participant;
         use bakasync_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn participant_role_update_rejects_owner_self_demotion() {
-        use crate::state::add_participant;
+        use crate::room::state::add_participant;
         use bakasync_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn participant_role_update_rejects_unknown_participant() {
-        use crate::state::add_participant;
+        use crate::room::state::add_participant;
         use bakasync_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);

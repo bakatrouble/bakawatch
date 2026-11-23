@@ -1,7 +1,7 @@
 //! bakasync library root.
 //!
 //! Integration tests use the split-out crates directly (`bakasync-api`, `bakasync-store`,
-//! `bakasync-ws`, `bakasync-media`, `bakasync-domain`); the binary (`main.rs`)
+//! `bakasync-ws`, `bakasync-media`); the binary (`main.rs`)
 //! does the same. What remains here are the binary-owned modules with no
 //! crate home yet:
 //!

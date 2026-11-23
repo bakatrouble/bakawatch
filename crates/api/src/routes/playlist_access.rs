@@ -5,7 +5,7 @@
 use tower_sessions::Session;
 
 use bakasync_auth::caller;
-use bakasync_domain::caller::Caller;
+use bakasync_schema::room::caller::Caller;
 use bakasync_store::accounts::AccountRepo;
 
 #[allow(clippy::result_unit_err)] // every caller maps a failure to an internal error.

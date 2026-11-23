@@ -12,8 +12,8 @@ use serde_json::Value;
 
 use super::join::{JoinPayload, JoinReject, capabilities_event, check_password, control_event};
 use super::snapshot::build_snapshot_value;
-use bakasync_domain::caller::Caller;
-use bakasync_domain::state::add_participant;
+use crate::room::state::add_participant;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::room::{Participant, Role, RoomState};
 
 /// Display name for a joining participant. An explicit username wins. A guest
@@ -34,7 +34,7 @@ pub fn join_username(
             .participants
             .get(user_id)
             .and_then(|existing| existing.username.clone())
-            .or_else(|| Some(bakasync_domain::slugs::generate_random_slug())),
+            .or_else(|| Some(bakasync_store::slugs::generate_random_slug())),
         Caller::Account { .. } => None,
     }
 }
@@ -118,7 +118,7 @@ mod tests {
     fn guest_without_name_gets_petname_slug_shape() {
         let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
         let name = join_username(&state, &anon("u1"), None).expect("guest name");
-        assert!(bakasync_domain::slugs::is_valid_slug(&name), "{name}");
+        assert!(bakasync_store::slugs::is_valid_slug(&name), "{name}");
         assert!(name.chars().count() <= 64);
     }
 
@@ -139,7 +139,7 @@ mod tests {
         let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
         let caller = Caller::Account {
             user_id: "acc".to_owned(),
-            site_role: bakasync_domain::caller::SiteRole::User,
+            site_role: bakasync_schema::room::caller::SiteRole::User,
         };
         assert_eq!(join_username(&state, &caller, None), None);
     }
@@ -171,7 +171,7 @@ mod tests {
             .username
             .clone()
             .expect("generated name");
-        assert!(bakasync_domain::slugs::is_valid_slug(&name), "{name}");
+        assert!(bakasync_store::slugs::is_valid_slug(&name), "{name}");
     }
 
     #[test]

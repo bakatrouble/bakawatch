@@ -22,7 +22,7 @@ pub fn publish_room_changed(hub: &RoomHub, room: &str, state: &RoomState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::add_participant;
+    use crate::room::state::add_participant;
     use bakasync_schema::room::create_room_state;
     use bakasync_schema::room::{OwnerKind, Participant, Role};
 

@@ -89,8 +89,8 @@ pub(crate) fn generated() -> serde_json::Value {
     // only excludes each run's own output, so the sibling document would
     // otherwise count as an extra spec root), plus `crates/api/src`,
     // `crates/media/src`,
-    // `crates/ws/src`, `crates/store/src`, and `crates/domain/src` holding
-    // annotated types (api, then media, then ws, then store, then domain,
+    // `crates/ws/src`, `crates/store/src`, and `crates/schema/src` holding
+    // annotated types (api, then media, then ws, then store, then schema,
     // preserving the relative order).
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let docs = root.join("src/docs");
@@ -105,7 +105,6 @@ pub(crate) fn generated() -> serde_json::Value {
         root.join("crates/media/src"),
         root.join("crates/ws/src"),
         root.join("crates/store/src"),
-        root.join("crates/domain/src"),
         root.join("crates/schema/src"),
     ] {
         if extra.is_dir() {

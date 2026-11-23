@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::store::room_state_update;
 use crate::config::WsConfig;
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
 use bakasync_media::thumbnail::{ThumbnailCache, generate_thumbnail};
 use bakasync_media::url_safety::dns::SystemDns;

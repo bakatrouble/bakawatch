@@ -6,8 +6,8 @@ use thiserror::Error;
 
 use super::{Admission, SlugMode, decide};
 use crate::config::WsConfig;
+use crate::room::state::now_ms;
 use crate::slugs::{self, SlugError};
-use bakasync_domain::state::now_ms;
 use bakasync_schema::room::RoomState;
 use bakasync_schema::room::create_room_state;
 use bakasync_store::room_state::RoomStoreError;

@@ -5,9 +5,9 @@
 use std::fmt::Debug;
 use std::future::Future;
 
-use bakasync_domain::caller::Caller;
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::resolve::ResolvedMedia;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::room::{Role, RoomState};
 use bakasync_schema::shared::FanoutEvent;
 

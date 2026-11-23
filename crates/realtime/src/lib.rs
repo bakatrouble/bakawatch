@@ -3,7 +3,7 @@
 //! deletion, sweep, and the background jobs (duration, thumbnail, live
 //! resolve, stale refresh, reclaim).
 //!
-//! The engine depends on [`bakasync_domain`], [`bakasync_store`], and
+//! The engine depends on [`bakasync_schema`], [`bakasync_store`], and
 //! [`bakasync_media`] only. The socket transport (`bakasync-ws`) depends on
 //! this crate, never the reverse.
 //!
@@ -74,3 +74,4 @@ pub use store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, StoreOwnerKindResolver, room_state_update,
     room_state_update_with,
 };
+pub mod room;

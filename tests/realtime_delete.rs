@@ -10,10 +10,10 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_realtime::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
+use bakasync_schema::room::caller::{Caller, SiteRole};
 use bakasync_schema::room::create_room_state;
 use bakasync_schema::room::{OwnerKind, RoomState};
 #[tokio::test]

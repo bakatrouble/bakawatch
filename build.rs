@@ -14,7 +14,7 @@
 //! excluded from the scan inputs explicitly: oas-forge only excludes each
 //! run's own output, and the sibling document would otherwise count as an
 //! extra spec root (`MultipleRootsFound`). The same exclusion keeps the
-//! `crates/domain` annotations in the documents: both trees are scanned, the
+//! `crates/schema` annotations in the documents: both trees are scanned, the
 //! outputs are not, and regeneration stays byte-identical.
 
 use std::path::{Path, PathBuf};
@@ -109,18 +109,10 @@ fn main() {
     let media_src = root.join("crates/media/src");
     let ws_src = root.join("crates/ws/src");
     let store_src = root.join("crates/store/src");
-    let domain_src = root.join("crates/domain/src");
     let schema_src = root.join("crates/schema/src");
     let ratelimit_src = root.join("crates/ratelimit/src");
     generate(
         &root,
-        &[
-            &media_src,
-            &ws_src,
-            &store_src,
-            &domain_src,
-            &schema_src,
-            &ratelimit_src,
-        ],
+        &[&media_src, &ws_src, &store_src, &schema_src, &ratelimit_src],
     );
 }

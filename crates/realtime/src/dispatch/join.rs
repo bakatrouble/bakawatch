@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::admission::RejectReason;
-use bakasync_domain::caller::Caller;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::room::{Role, RoomState};
 use bakasync_schema::shared::RoomControlMessage;
 use bakasync_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
@@ -232,7 +232,7 @@ mod tests {
         );
         let account = Caller::Account {
             user_id: "u1".to_owned(),
-            site_role: bakasync_domain::caller::SiteRole::User,
+            site_role: bakasync_schema::room::caller::SiteRole::User,
         };
         assert!(resolve_caller(&bare, Some(account)).is_ok());
     }

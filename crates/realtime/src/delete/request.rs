@@ -4,7 +4,7 @@
 
 use std::future::Future;
 
-use bakasync_domain::caller::Caller;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::shared::FanoutEvent;
 use bakasync_store::{AuditLog, RoomRegistry};
 

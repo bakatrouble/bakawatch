@@ -8,7 +8,7 @@
 
 use serde_json::json;
 
-use crate::state::append_action_log;
+use crate::room::state::append_action_log;
 use bakasync_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState};
 
 /// Action-log action recorded for every ownership change.
@@ -111,7 +111,7 @@ pub async fn transfer_ownership_on_prune<R: OwnerKindResolver>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::add_participant;
+    use crate::room::state::add_participant;
     use bakasync_schema::room::{Participant, create_room_state};
 
     fn rigged_state() -> RoomState {

@@ -23,7 +23,7 @@ use super::playlist_cmd::{PlaylistCtx, item_duration};
 use super::playlist_thumbnail::is_fetchable_playable;
 use super::store::room_state_update;
 use crate::config::WsConfig;
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::duration::probe_duration;
 use bakasync_media::url_safety::dns::SystemDns;
 use bakasync_media::url_safety::guard::AllowList;

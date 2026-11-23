@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
-use bakasync_schema::room::PresenceFields;
-use bakasync_schema::room::{
+use crate::room::PresenceFields;
+use crate::room::{
     ActionLogEntry, Creator, Participant, Playback, PlaylistItem, Role, RoomSecurity, RoomState,
 };
 
@@ -22,7 +22,7 @@ use bakasync_schema::room::{
 pub struct DurableRoom {
     pub room_id: String,
     pub owner_id: String,
-    pub owner_kind: bakasync_schema::room::OwnerKind,
+    pub owner_kind: crate::room::OwnerKind,
     pub owner_updated_at: i64,
     pub creator: Creator,
     #[serde(default, skip_serializing_if = "Option::is_none")]

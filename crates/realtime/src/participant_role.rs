@@ -4,9 +4,9 @@
 
 use std::future::Future;
 
-use bakasync_domain::caller::Caller;
-use bakasync_domain::room_security::{ParticipantRoleError, set_participant_role};
-use bakasync_domain::state::now_ms;
+use crate::room::security::{ParticipantRoleError, set_participant_role};
+use crate::room::state::now_ms;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::room::{Role, RoomState};
 
 use crate::delete::check_owner;

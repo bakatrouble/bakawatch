@@ -15,13 +15,13 @@ use bakasync_schema::shared::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_domain::state::now_ms;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::{presence_batch_event, s2c::presence_entries};
 use bakasync_realtime::playback::control_event;
 use bakasync_realtime::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
+use bakasync_realtime::room::state::now_ms;
 use bakasync_realtime::store::RoomStateUpdateError;
 use bakasync_schema::shared::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,

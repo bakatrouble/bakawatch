@@ -4,9 +4,9 @@ use super::*;
 /// claims wins, and release frees the slug for re-claim.
 #[tokio::test]
 async fn valkey_slug_claim_race() {
-    use bakasync_domain::slugs::is_valid_slug;
     use bakasync_realtime::slugs::{SlugError, claim_custom_slug, claim_random_slug, release_slug};
     use bakasync_schema::room::create_room_state;
+    use bakasync_store::slugs::is_valid_slug;
 
     let store = bakasync_store::test_helpers::live_store().await;
     let live = store.live.clone();

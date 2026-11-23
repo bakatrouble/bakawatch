@@ -4,8 +4,8 @@
 
 use std::future::Future;
 
-use bakasync_domain::caller::Caller;
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::room::{Role, RoomState};
 use bakasync_store::store::{LiveRooms, Rooms};
 use bakasync_store::{RenameOutcome, RoomRegistry};

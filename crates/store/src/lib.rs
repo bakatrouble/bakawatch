@@ -2,7 +2,7 @@
 //! SQL backend (SeaORM).
 //!
 //! Split out of the single-crate layout: everything here depends on
-//! [`bakasync_domain`] and [`bakasync_telemetry`] only, never on the other
+//! [`bakasync_schema`] and [`bakasync_telemetry`] only, never on the other
 //! crates.
 //!
 //! * Repository traits
@@ -81,3 +81,5 @@ pub use repos::{accounts, audit, identities, rooms};
 pub use room_state::{CasOutcome, RoomStoreError};
 pub use store::Store;
 pub use throttle::{ThrottleSnapshot, ThrottleStore};
+pub mod publish;
+pub mod slugs;

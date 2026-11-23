@@ -19,7 +19,7 @@ use std::time::Duration;
 use super::playlist_cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_live::{allowlist, run_resolver};
 use crate::config::WsConfig;
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::model::{ResolveFailure, ResolvedMedia};
 use bakasync_media::url_safety::dns::SystemDns;
 use bakasync_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};

@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn presence_entries_keep_join_order() {
-        use bakasync_domain::state::add_participant;
+        use crate::room::state::add_participant;
         use bakasync_schema::room::Participant;
         let mut state = sample_state();
         add_participant(&mut state, "u-late", Participant::new(Role::Guest, 30), 30);
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn presence_entries_list_participants() {
-        use bakasync_domain::state::add_participant;
+        use crate::room::state::add_participant;
         use bakasync_schema::room::Participant;
         let mut state = sample_state();
         add_participant(&mut state, "u1", Participant::new(Role::Guest, 10), 10);

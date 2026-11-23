@@ -8,8 +8,8 @@ use serde_json::Value;
 use crate::config::WsConfig;
 use crate::dispatch::store_join;
 use crate::store::{RoomStateUpdateError, room_state_update};
-use bakasync_domain::caller::Caller;
 use bakasync_schema::room::RoomState;
+use bakasync_schema::room::caller::Caller;
 use bakasync_store::Store;
 
 /// Where room joins and room state read and write: the live store.
@@ -60,7 +60,7 @@ impl RoomBackend {
     /// Mark `room_id` empty as of `now_ms`: the caller (socket disconnect)
     /// already verified no member is left. Persists through the fenced
     /// write, best-effort (a deleted room simply misses). Joins clear the
-    /// stamp through [`add_participant`](bakasync_domain::state::add_participant).
+    /// stamp through [`add_participant`](crate::room::state::add_participant).
     pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
         let _ = room_state_update(&self.store.live, room_id, |state| {
             state.empty_since_ms = Some(now_ms);

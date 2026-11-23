@@ -5,7 +5,6 @@ edition = "2024"
 
 [dependencies]
 bakasync-schema.workspace = true
-bakasync-domain.workspace = true
 bakasync-store.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-media.workspace = true

@@ -1,5 +1,5 @@
 use super::*;
-use bakasync_domain::slugs::{RESERVED_SLUGS, is_valid_slug};
+use bakasync_store::slugs::{RESERVED_SLUGS, is_valid_slug};
 
 #[test]
 fn validation_table() {

@@ -2,9 +2,9 @@ use bakasync_schema::ws::SignalType;
 use serde_json::{Value, json};
 
 use super::*;
-use bakasync_domain::state::add_participant;
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::gate;
+use bakasync_realtime::room::state::add_participant;
 use bakasync_schema::room::create_room_state;
 use bakasync_schema::room::{OwnerKind, Participant, Role};
 use bakasync_schema::ws::LocalMediaSignalMessage;

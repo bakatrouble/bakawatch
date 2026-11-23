@@ -127,7 +127,7 @@ pub async fn patch_room_settings(
                 Json(snapshot_payload(
                     &next,
                     youtube_default,
-                    bakasync_domain::state::is_permanent(&next),
+                    bakasync_store::slugs::is_permanent(&next),
                 )),
             )
                 .into_response()

@@ -5,7 +5,7 @@
 //! token-gated — the identity's room role decides, exactly like `room`
 //! sessions. `embed` follows the `room` rule. Owner-only security ops stay
 //! owner-only. Ownership transfer (T05) lives in
-//! [`bakasync_domain::ownership`] and is untouched by this module.
+//! [`crate::room::ownership`] and is untouched by this module.
 
 use super::dispatch::join::SessionKind;
 use bakasync_schema::room::Role;

@@ -166,9 +166,9 @@ async fn shutdown_sleep(shutdown: &mut watch::Receiver<bool>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
     use bakasync_schema::room::OwnerKind;
     use bakasync_schema::room::create_room_state;
+    use bakasync_store::publish::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
 
     fn sample(room: &str, revision: u64) -> RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);

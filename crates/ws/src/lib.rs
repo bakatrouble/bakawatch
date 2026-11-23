@@ -64,7 +64,7 @@ use bakasync_schema::shared::FanoutEvent;
 #[derive(Clone, Debug)]
 pub struct AccountSession {
     /// The caller for rights checks.
-    pub caller: bakasync_domain::caller::Caller,
+    pub caller: bakasync_schema::room::caller::Caller,
     /// Presence name: the display name when set, else the username.
     pub presence_name: String,
 }

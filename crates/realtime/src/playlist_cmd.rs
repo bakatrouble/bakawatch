@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use super::gate::UNAUTHORIZED_CODE;
-use bakasync_domain::actionlog::append_with_limit;
+use crate::room::actionlog::append_with_limit;
 use bakasync_media::url_safety::guard::{
     AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
 };

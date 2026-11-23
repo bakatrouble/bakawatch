@@ -13,6 +13,8 @@
 //! word lists are lowercase `[a-z]` only, so output always satisfies the
 //! custom charset.
 
+use bakasync_schema::room::RoomState;
+
 /// Maximum slug length (1–128 chars, same bound as `roomId`).
 pub const MAX_SLUG_LENGTH: usize = 128;
 /// Words per random slug (adverb–adjective–noun).
@@ -80,6 +82,14 @@ pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugNormalizeError> {
         return Err(SlugNormalizeError::Invalid);
     }
     Ok(slug)
+}
+
+/// Effective permanence: the stored flag, or a custom (non-random-petname)
+/// slug. Custom-slug rooms stay permanent without a rewrite; only random-shaped
+/// slugs rely on the flag.
+#[must_use]
+pub fn is_permanent(state: &RoomState) -> bool {
+    state.permanent || !crate::slugs::looks_like_random_slug(&state.room_id)
 }
 
 #[cfg(test)]

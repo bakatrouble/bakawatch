@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::slugs;
-use bakasync_domain::caller::{Caller, SiteRole};
 use bakasync_schema::room::OwnerKind;
+use bakasync_schema::room::caller::{Caller, SiteRole};
 use bakasync_store::test_helpers::live_store;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {
@@ -196,7 +196,7 @@ async fn live_valkey_create_room_custom_slug_race() {
         .await
         .expect("random create");
     assert!(random.created);
-    assert!(bakasync_domain::slugs::is_valid_slug(&random.slug));
+    assert!(bakasync_store::slugs::is_valid_slug(&random.slug));
     assert_eq!(random.state.owner_id, "anon-1");
     assert_eq!(random.state.owner_kind, OwnerKind::Anonymous);
 

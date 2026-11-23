@@ -217,13 +217,13 @@ async fn row_shape_matches_the_contract() {
         OwnerKind::Anonymous,
         1_700_000_000_111,
     );
-    bakasync_domain::state::add_participant(
+    bakasync_realtime::room::state::add_participant(
         &mut saved,
         "owner-9",
         Participant::new(Role::Owner, 1_700_000_000_112),
         1_700_000_000_112,
     );
-    bakasync_domain::state::add_participant(
+    bakasync_realtime::room::state::add_participant(
         &mut saved,
         "guest-1",
         Participant::new(Role::Guest, 1_700_000_000_113),

@@ -15,7 +15,7 @@ use tower_sessions::MemoryStore;
 
 use bakasync_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_domain::caller::{Caller, SiteRole};
+use bakasync_schema::room::caller::{Caller, SiteRole};
 use bakasync_store::accounts::{
     AccountStore as _, RegisterOutcome, StoredAccount, register_account,
 };

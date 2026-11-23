@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use bakasync_domain::state::add_participant;
+use crate::room::state::add_participant;
 use bakasync_schema::room::create_room_state;
 use bakasync_schema::room::{OwnerKind, Participant, Role};
 use bakasync_schema::shared::{

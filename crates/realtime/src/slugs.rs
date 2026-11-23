@@ -13,8 +13,8 @@
 
 use thiserror::Error;
 
-use bakasync_domain::slugs::{generate_random_slug, is_valid_slug};
 use bakasync_store::room_state::RoomStoreError;
+use bakasync_store::slugs::{generate_random_slug, is_valid_slug};
 use bakasync_store::valkey::StoreError;
 
 /// Random-claim attempts before giving up.
@@ -56,9 +56,9 @@ impl SlugError {
 
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
 /// and the reserved list. Pure check lives in
-/// [`bakasync_domain::slugs`]; this maps the failure to [`SlugError::Invalid`].
+/// [`bakasync_store::slugs`]; this maps the failure to [`SlugError::Invalid`].
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
-    bakasync_domain::slugs::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
+    bakasync_store::slugs::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
 }
 
 /// Run the store slug claim: `true` when this caller won the slug.

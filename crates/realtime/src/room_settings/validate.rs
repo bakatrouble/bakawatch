@@ -1,10 +1,10 @@
 //! Room-settings validation: who may change what, and whether every value is
 //! acceptable, both before anything is written; then the in-memory apply.
 
-use bakasync_domain::caller::Caller;
-use bakasync_domain::room_display_name::set_display_name;
-use bakasync_domain::room_security::{clear_join_password, set_default_role, set_youtube_iframe};
-use bakasync_domain::state::now_ms;
+use crate::room::display_name::set_display_name;
+use crate::room::security::{clear_join_password, set_default_role, set_youtube_iframe};
+use crate::room::state::now_ms;
+use bakasync_schema::room::caller::Caller;
 use bakasync_schema::room::{OwnerKind, Role, RoomState};
 
 use super::{SettingsPatch, SettingsRefusal};

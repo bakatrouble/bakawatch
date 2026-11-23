@@ -24,7 +24,7 @@ use std::future::Future;
 use super::playlist_cmd::PlaylistCtx;
 use super::playlist_mint::{MintTarget, finalize_resolve};
 use crate::config::WsConfig;
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::model::{ResolveFailure, ResolvedMedia};
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
 use bakasync_schema::room::RoomState;

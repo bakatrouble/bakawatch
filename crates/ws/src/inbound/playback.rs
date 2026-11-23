@@ -4,10 +4,10 @@ use bakasync_schema::shared::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use bakasync_domain::state::now_ms;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
 use bakasync_realtime::playback;
+use bakasync_realtime::room::state::now_ms;
 use bakasync_realtime::store::RoomStateUpdateError;
 use bakasync_schema::shared::PlaybackOp;
 use bakasync_schema::ws::ClientMessage;

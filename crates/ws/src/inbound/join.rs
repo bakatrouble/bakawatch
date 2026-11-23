@@ -3,13 +3,13 @@ use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, WsState};
 use super::{SocketState, send_values};
-use bakasync_domain::state::now_ms;
 use bakasync_realtime::delete::delete_room;
 use bakasync_realtime::dispatch::join::join_display_fields_valid;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::s2c::room_deleted_event;
 use bakasync_realtime::dispatch::{parse_join_payload, resolve_caller};
 use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
+use bakasync_realtime::room::state::now_ms;
 use bakasync_schema::room::Role;
 use bakasync_schema::shared::{RoomControlMessage, RoomSnapshotMessage};
 use bakasync_schema::shared::{RoomDeleteMessage, RoomJoinMessage};

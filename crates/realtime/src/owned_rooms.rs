@@ -1,7 +1,7 @@
 //! The rooms an account owns, shaped as the account page's cards read them.
 
-use bakasync_domain::state::is_permanent;
 use bakasync_schema::room::{OwnerKind, RoomState};
+use bakasync_store::slugs::is_permanent;
 use bakasync_store::{LiveRoomState, RoomRegistry};
 
 use crate::playlist_thumbnail::item_thumbnail_url;

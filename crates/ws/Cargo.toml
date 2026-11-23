@@ -6,7 +6,6 @@ edition = "2024"
 [dependencies]
 bakasync-schema.workspace = true
 bakasync-realtime.workspace = true
-bakasync-domain.workspace = true
 bakasync-telemetry.workspace = true
 bakasync-ratelimit.workspace = true
 axum.workspace = true

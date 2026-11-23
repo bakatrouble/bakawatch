@@ -10,68 +10,50 @@ flowchart TD
     api["bakasync-api"]
     auth["bakasync-auth"]
     config["bakasync-config"]
-    domain["bakasync-domain"]
     media["bakasync-media"]
     ratelimit["bakasync-ratelimit"]
     realtime["bakasync-realtime"]
+    schema["bakasync-schema"]
     store["bakasync-store"]
     telemetry["bakasync-telemetry"]
-    schema["bakasync-schema"]
     ws["bakasync-ws"]
+    root --> store
+    root --> media
+    root --> ws
+    root --> realtime
     root --> api
     root --> auth
-    root --> config
-    root --> domain
-    root --> media
-    root --> ratelimit
-    root --> realtime
-    root --> store
     root --> telemetry
-    root --> ws
+    root --> config
+    root --> ratelimit
     api --> auth
     api --> config
-    api --> domain
     api --> media
     api --> ratelimit
     api --> realtime
+    api --> schema
     api --> store
     api --> telemetry
-    api --> schema
     api --> ws
-    auth --> domain
+    auth --> schema
     auth --> store
     auth --> telemetry
+    media --> schema
     media --> store
     media --> telemetry
-    media --> schema
-    realtime --> domain
+    ratelimit --> schema
     realtime --> media
     realtime --> ratelimit
+    realtime --> schema
     realtime --> store
     realtime --> telemetry
-    realtime --> schema
-    store --> domain
-    store --> telemetry
     store --> schema
-    domain --> schema
-    ws --> domain
+    store --> telemetry
     ws --> ratelimit
     ws --> realtime
-    ws --> telemetry
     ws --> schema
-    root -. dev .-> api
-    root -. dev .-> auth
-    root -. dev .-> domain
-    root -. dev .-> media
-    root -. dev .-> realtime
-    root -. dev .-> store
+    ws --> telemetry
     root -. dev .-> schema
-    root -. dev .-> ws
-    api -. dev .-> auth
-    api -. dev .-> store
-    media -. dev .-> store
-    realtime -. dev .-> store
-    ws -. dev .-> realtime
     ws -. dev .-> store
 ```
 
@@ -79,53 +61,45 @@ flowchart TD
 
 - **Leaf:** `bakasync-config`, `bakasync-ratelimit`, `bakasync-schema`,
   `bakasync-telemetry` (no bakasync dependencies).
-- **Vocabulary:** `bakasync-schema` (no bakasync dependencies). `bakasync-telemetry` is the
-  alert/log vocabulary and stays a leaf so every crate can redact without
-  pulling the domain in.
-- **Domain:** `bakasync-domain` (on schema) holds the room rules (`state`,
-  `state_split`, `actionlog`, `ownership`, `room_security`,
-  `room_display_name`, `caller`, `slugs`). The room record and its value types
-  live in `bakasync-schema::room`. It sits below store. The SSRF guard and thumbnail keys live in
-  `bakasync-media`; the proxy token types and store live in
-  `bakasync-store`.
-- **Storage:** `bakasync-store` (on domain, telemetry, schema). It owns every
-  Valkey and SQL operation: the outer `Store` holds one repo struct per
-  repository (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`,
-  `leases`, `throttles`, `audit`, `admin`, `sessions`), the repo traits and
-  row types live next to their impls, and they are implemented on those
-  structs, never on the inner handles.
+- **Schema:** `bakasync-schema` holds every shape the server and clients
+  share, in four modules: `ws` (WebSocket protocol envelopes), `shared`
+  (payloads both the WebSocket and HTTP layers use, and the fan-out
+  channel), `room` (the room record and its value types: roles, playlist,
+  playback, participants, presence, the action log, the join-password
+  record, and the pure split into durable and ephemeral halves), and `http`
+  (request and response DTOs). Pure serde with no transport.
+- **Storage:** `bakasync-store` (on schema, telemetry). It owns every Valkey
+  and SQL operation: the outer `Store` holds one repo struct per repository
+  (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`, `leases`,
+  `throttles`, `audit`, `admin`, `sessions`), the repo traits and row types
+  live next to their impls, and they are implemented on those structs, never
+  on the inner handles. It also holds the room slug rules (`slugs`) and the
+  room-state publish payload (`publish`).
 - **Services:** `bakasync-media` (on store, telemetry, schema) and
-  `bakasync-auth` (on domain, store, telemetry) keep their policy and
+  `bakasync-auth` (on schema, store, telemetry) keep their policy and
   program against the store seams.
-- **Engine:** `bakasync-realtime` (on domain, media, ratelimit, store,
-  telemetry, schema). It owns rooms, playlists, deletion, settings, roles, and
-  the socket hub.
-- **Schema:** `bakasync-schema` holds every message and DTO shape the server
-  and clients share, in three modules: `ws` (the WebSocket protocol
-  envelopes), `shared` (payloads both the WebSocket and HTTP layers use, and
-  the fan-out channel), and `http` (request and response DTOs). Pure serde
-  with no transport.
-- **Transport:** `bakasync-ws` (on realtime, schema, domain, ratelimit,
-  telemetry). The WebSocket upgrade and the socket loop.
+- **Engine:** `bakasync-realtime` (on media, ratelimit, store, telemetry,
+  schema). It owns rooms, playlists, deletion, settings, roles, the socket
+  hub, and the room rules (`room`: state changes, ownership transfer, the
+  action-log writers, security, display names).
+- **Transport:** `bakasync-ws` (on realtime, schema, ratelimit, telemetry).
+  The WebSocket upgrade and the socket loop.
 - **HTTP:** `bakasync-api` (on everything above). Route handlers decode the
   request, call the owning crate, and map the result to a response.
 - **Binary:** the root package connects the store, builds the yt-dlp handle,
-  and wires the API, the config and the background tasks together. The
-  former `bakasync-backends` crate is gone: its startup work lives in `main`.
+  and wires the API, the config and the background tasks together.
 
 ## Notes
 
 - `bakasync-store` is the only crate that talks to Valkey or SQL. Its repos
   take the inner handles at construction, so both backends are required and a
   missing one fails startup.
-- The store depends on `bakasync-schema` for the media record types
-  (`LocalMediaMeta`, `AbrInfo`); `schema` has no bakasync dependency, so this adds
-  no cycle.
+- The store depends on `bakasync-schema` for the room record and the media
+  record types; `schema` has no bakasync dependency, so this adds no cycle.
 - Account rows, OIDC seams, the extract-lock/resolve-lease seams, and the
   session-index TTL live in `bakasync-store`; the OIDC find-or-create flow
   lives with them because it only orchestrates the claim seams. The proxy
-  token types, the `TokenStore` port, and the session-index TTL live in
-  `bakasync-store`. `redact` lives in `bakasync-telemetry`. The SSRF guard,
+  token types and the `TokenStore` port live in `bakasync-store`. `redact` lives in `bakasync-telemetry`. The SSRF guard,
   the thumbnail keys, the resolved-media model, the mint functions, and the
   production DNS resolver live in `bakasync-media`.
 - `bakasync-ws` does not depend on the store. It receives the engine hub

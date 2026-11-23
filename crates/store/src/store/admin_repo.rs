@@ -164,7 +164,7 @@ impl Admin {
     /// Merge a durable row with its live half.
     async fn merge_live(
         &self,
-        record: bakasync_domain::state_split::DurableRoom,
+        record: bakasync_schema::room::split::DurableRoom,
     ) -> Result<RoomState, SqlStoreError> {
         let ephemeral = super::room_record::ephemeral_load(&self.cache, &record.room_id).await?;
         Ok(super::room_record::merged(record, ephemeral))

@@ -4,7 +4,7 @@
 //! can resolve sessions to callers without depending on the WS engine.
 //! Pure types only: no storage, no sessions, no transport.
 
-use bakasync_schema::room::OwnerKind;
+use crate::room::OwnerKind;
 
 /// Site role of a logged-in caller.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

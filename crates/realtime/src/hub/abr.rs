@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::local::hls::{
     AbrPublishFields, abr_ready_event, apply_abr_to_meta, parse_abr_publish,
 };

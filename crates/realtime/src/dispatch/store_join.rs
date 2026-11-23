@@ -19,7 +19,7 @@ use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
 use crate::store::{RoomStateUpdateError, room_state_update};
-use bakasync_domain::caller::Caller;
+use bakasync_schema::room::caller::Caller;
 use bakasync_store::Store;
 use bakasync_store::{RoomRegistration, RoomRegistry};
 

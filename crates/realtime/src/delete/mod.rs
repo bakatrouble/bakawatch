@@ -24,7 +24,7 @@ use std::fmt::Debug;
 use serde_json::json;
 
 use crate::identity::stored_identity_matches;
-use bakasync_domain::caller::{Caller, SiteRole};
+use bakasync_schema::room::caller::{Caller, SiteRole};
 use bakasync_schema::room::{OwnerKind, RoomState};
 use bakasync_store::seams::DeleteStore;
 use bakasync_store::valkey::keys;

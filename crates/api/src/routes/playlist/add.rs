@@ -16,7 +16,6 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
-use bakasync_domain::state::now_ms;
 use bakasync_media::proxy::SystemDns;
 use bakasync_realtime::playlist_cmd::add_resolving;
 use bakasync_realtime::playlist_live::allowlist;
@@ -24,6 +23,7 @@ use bakasync_realtime::playlist_local::{AddLocalParams, add_local, parse_add_loc
 use bakasync_realtime::playlist_rest::{
     FollowUp, PlaylistRestError, RestIdentity, RestMutation, mutate,
 };
+use bakasync_realtime::room::state::now_ms;
 use bakasync_schema::http::{AddLocalRequest, AddUrlRequest};
 use bakasync_ws::WsState;
 

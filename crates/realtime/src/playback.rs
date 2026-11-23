@@ -11,7 +11,7 @@
 
 use serde_json::{Value, json};
 
-use bakasync_domain::actionlog::append_with_limit;
+use crate::room::actionlog::append_with_limit;
 use bakasync_schema::room::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
 use bakasync_schema::shared::PlaybackCommand;
 use bakasync_schema::shared::RoomControlMessage;

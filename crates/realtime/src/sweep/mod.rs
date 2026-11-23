@@ -24,10 +24,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::delete::remove_room_data;
-use bakasync_domain::state::{is_permanent, now_ms};
+use crate::room::state::now_ms;
 use bakasync_schema::room::RoomState;
 use bakasync_store::RoomRegistry;
 use bakasync_store::seams::DeleteStore;
+use bakasync_store::slugs::is_permanent;
 
 /// Empty age after which a temporary room is swept: 24 h.
 pub const TEMP_ROOM_EMPTY_TTL_MS: i64 = 24 * 60 * 60 * 1000;

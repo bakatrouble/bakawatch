@@ -1,6 +1,6 @@
 //! Action-log helpers (ticket T13).
 //!
-//! [`bakasync_schema::room::ActionLogEntry`] and [`crate::state::append_action_log`]
+//! [`bakasync_schema::room::ActionLogEntry`] and [`crate::room::state::append_action_log`]
 //! (from T05) are the persisted shape and stay untouched. This module adds:
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
@@ -15,8 +15,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::ownership::OWNERSHIP_TRANSFERRED_ACTION;
-use crate::state::append_action_log;
+use crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
+use crate::room::state::append_action_log;
 use bakasync_schema::room::{ActionLogEntry, RoomState};
 
 /// Why ownership transferred. Serialized kebab-case (`join-missing`).
@@ -87,7 +87,7 @@ pub fn transfer_entry_with_reason(
 
 /// Append an ownership-transfer entry (old/new ids + reason), bounded by
 /// the passed-in configured limit. Additive to T05's
-/// [`crate::ownership::transfer_ownership`]: use this at prune / cleanup /
+/// [`crate::room::ownership::transfer_ownership`]: use this at prune / cleanup /
 /// join-missing call sites that move the owner themselves.
 pub fn record_ownership_transfer(
     state: &mut RoomState,

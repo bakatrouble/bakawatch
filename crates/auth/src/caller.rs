@@ -1,10 +1,10 @@
-//! Session-to-[`Caller`](bakasync_domain::caller::Caller) conversion.
+//! Session-to-[`Caller`](bakasync_schema::room::caller::Caller) conversion.
 //!
 //! Single home for the session → account-`Caller` mapping. `GET /api/me`,
 //! the HTTP room-creation path, and the WS `room:join` path all resolve
 //! the logged-in side through [`session_caller`]; nothing here changes
 //! their behavior. The anonymous
-//! [`Caller::Anonymous`](bakasync_domain::caller::Caller::Anonymous) half
+//! [`Caller::Anonymous`](bakasync_schema::room::caller::Caller::Anonymous) half
 //! (browser-kept `userId` + `userSecret`) is built by those callers
 //! themselves — this module only answers "which account, if any".
 //!
@@ -14,7 +14,7 @@
 use tower_sessions::Session;
 
 use super::sessions::session_user;
-use bakasync_domain::caller::{Caller, SiteRole};
+use bakasync_schema::room::caller::{Caller, SiteRole};
 use bakasync_store::accounts::AccountRepo;
 use bakasync_store::accounts::StoredAccount;
 

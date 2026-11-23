@@ -1,14 +1,14 @@
 use super::*;
-use bakasync_domain::caller::{Caller, SiteRole};
-use bakasync_domain::room_display_name::set_display_name;
-use bakasync_domain::room_security::{set_default_role, set_youtube_iframe};
-use bakasync_domain::state::add_participant;
-use bakasync_domain::state::now_ms;
+use bakasync_realtime::room::display_name::set_display_name;
+use bakasync_realtime::room::security::{set_default_role, set_youtube_iframe};
+use bakasync_realtime::room::state::add_participant;
+use bakasync_realtime::room::state::now_ms;
 use bakasync_realtime::room_settings::SettingsRefusal as SettingsError;
 use bakasync_realtime::room_settings::validate::{
     ValidatedPatch, apply_patch, authorize_and_validate,
 };
 use bakasync_schema::http::RoomSettingsPatch;
+use bakasync_schema::room::caller::{Caller, SiteRole};
 use bakasync_schema::room::create_room_state;
 use bakasync_schema::room::{OwnerKind, Participant, Role, RoomState};
 

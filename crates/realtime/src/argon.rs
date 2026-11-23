@@ -15,7 +15,7 @@
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 
 use super::identity::IdentityError;
-use bakasync_domain::room_security::RoomSecurityError;
+use crate::room::security::RoomSecurityError;
 use bakasync_schema::room::RoomState;
 
 /// Shared `JoinError` message: carries no secret and no hash.
@@ -96,7 +96,7 @@ pub fn set_join_password(
         return Err(RoomSecurityError::EmptyPassword);
     }
     let (hash, salt) = hash_join_password(password)?;
-    bakasync_domain::room_security::apply_join_password(state, hash, salt, now_ms);
+    crate::room::security::apply_join_password(state, hash, salt, now_ms);
     Ok(())
 }
 
@@ -127,7 +127,7 @@ pub async fn set_join_password_async(
     let (hash, salt) = blocking(move || hash_join_password(&owned))
         .await
         .map_err(|error| room_security_join_error(&error))??;
-    bakasync_domain::room_security::apply_join_password(state, hash, salt, now_ms);
+    crate::room::security::apply_join_password(state, hash, salt, now_ms);
     Ok(())
 }
 
@@ -245,7 +245,7 @@ mod tests {
             "same false as sync"
         );
         let mut unset = create_room_state("room-2", "owner-1", OwnerKind::User, 100);
-        bakasync_domain::room_security::clear_join_password(&mut unset, 300);
+        crate::room::security::clear_join_password(&mut unset, 300);
         assert_eq!(
             verify_join_password_async(&unset, "s3cret-pw").await,
             Ok(false),

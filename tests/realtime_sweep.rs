@@ -10,14 +10,15 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakasync_domain::slugs::generate_random_slug;
-use bakasync_domain::state::{add_participant, is_permanent};
+use bakasync_realtime::room::state::add_participant;
 use bakasync_realtime::sweep::{
     DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
 use bakasync_schema::room::create_room_state;
 use bakasync_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakasync_store::Store;
+use bakasync_store::slugs::generate_random_slug;
+use bakasync_store::slugs::is_permanent;
 use bakasync_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakasync_store::valkey::keys;
 

@@ -2,7 +2,7 @@
 //! nests (roles, owner kind, playlist items, playback, participants, the
 //! action-log entry, and the join-password record). Pure data and the
 //! constructors that keep it well formed; the rules that change a room live
-//! in `bakasync-domain`.
+//! in `bakasync-realtime` (rules) and `bakasync-store` (publish and slugs).
 
 use std::collections::HashMap;
 

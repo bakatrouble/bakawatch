@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use bakasync_domain::state::now_ms;
+use crate::room::state::now_ms;
 use bakasync_media::local::invalidate_room_viewers;
 use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,

@@ -29,7 +29,7 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
         snapshot_payload(
             state,
             youtube_iframe_default,
-            bakasync_domain::state::is_permanent(state),
+            bakasync_store::slugs::is_permanent(state),
         ),
     ))
     .unwrap_or(Value::Null)
@@ -60,7 +60,7 @@ mod tests {
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], true);
         // Random shape: the flag decides.
-        s.room_id = bakasync_domain::slugs::generate_random_slug();
+        s.room_id = bakasync_store::slugs::generate_random_slug();
         let snap = build_snapshot_value(&s, false);
         assert_eq!(snap["payload"]["permanent"], false);
         s.permanent = true;
@@ -70,7 +70,7 @@ mod tests {
 
     #[test]
     fn snapshot_carries_display_name_null_when_unset() {
-        use bakasync_domain::room_display_name::set_display_name;
+        use crate::room::display_name::set_display_name;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         let snap = build_snapshot_value(&s, false);
         assert!(snap["payload"]["displayName"].is_null());
@@ -104,7 +104,7 @@ mod tests {
     fn snapshot_action_log_is_newest_first() {
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         for i in 0..3 {
-            bakasync_domain::state::append_action_log(
+            crate::room::state::append_action_log(
                 &mut s,
                 ActionLogEntry::new(&format!("e{i}"), None, i),
                 500,
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn snapshot_carries_effective_youtube_iframe() {
-        use bakasync_domain::room_security::set_youtube_iframe;
+        use crate::room::security::set_youtube_iframe;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         // No override: the server default shines through.
         let snap = build_snapshot_value(&s, true);

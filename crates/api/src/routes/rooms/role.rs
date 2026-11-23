@@ -109,7 +109,7 @@ pub async fn update_participant_role(
                 Json(snapshot_payload(
                     &next,
                     youtube_default,
-                    bakasync_domain::state::is_permanent(&next),
+                    bakasync_store::slugs::is_permanent(&next),
                 )),
             )
                 .into_response()
