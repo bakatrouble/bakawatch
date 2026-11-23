@@ -1,4 +1,8 @@
 use super::*;
+use bakasync_schema::room::{
+    ActionLogEntry, OwnerKind, Participant, PlaylistItem, PresenceFields, Role, RoomState,
+    create_room_state, youtube_iframe_effective,
+};
 
 fn sample_state() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)

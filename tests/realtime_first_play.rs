@@ -15,13 +15,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use std::future::Future;
 
-use bakasync_domain::state::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakasync_media::model::{ResolveFailure, ResolvedMedia, SourceKind, TextTrack};
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup, DnsLookupError};
 use bakasync_realtime::config::WsConfig;
 use bakasync_realtime::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use bakasync_realtime::playlist_first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakasync_realtime::playlist_live::{SyncOutcome, apply_sync_op};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakasync_schema::shared::PlaybackMode;
 use bakasync_schema::shared::playlist::command::decode_playlist_command;
 use bakasync_store::Store;

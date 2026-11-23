@@ -4,12 +4,13 @@
 
 use serde_json::Value;
 
-use bakasync_domain::state::{Role, now_ms};
+use bakasync_domain::state::now_ms;
 use bakasync_media::local::invalidate_room_viewers;
 use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
 };
 use bakasync_media::local::viewer::issue_viewer_capability;
+use bakasync_schema::room::Role;
 use bakasync_schema::shared::FanoutEvent;
 use bakasync_store::media::model::LocalMediaMeta;
 use bakasync_store::media::seams::MediaMetaStore;

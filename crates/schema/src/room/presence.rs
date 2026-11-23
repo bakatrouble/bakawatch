@@ -1,11 +1,5 @@
-//! Presence value types: the per-viewer heartbeat flattened onto
-//! [`Participant`](crate::state::Participant) and the live seek-bar probe on
-//! [`Playback`](crate::state::Playback).
-//!
-//! These three structs are pure serde value types with no wire-schema
-//! dependency. The `apply_*` mutation functions, [`PresenceError`], the
-//! validation bounds, and the presence tests live in `bakasync-ws`
-//! (`realtime::presence`) — they decode the WS C2S message types.
+//! Presence fields of a room member: the media-preference record, the seek
+//! preview, and the presence fields the snapshot carries.
 
 use std::collections::HashMap;
 

@@ -28,10 +28,10 @@ use tokio::sync::mpsc;
 use bakasync_realtime::hub::rooms::SocketId;
 
 use crate::WsState;
-use bakasync_domain::state::Role;
 use bakasync_ratelimit::room::RoomUser;
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::dispatch::router::{RouteOutcome, error_event};
+use bakasync_schema::room::Role;
 use bakasync_schema::shared::RoomErrorMessage;
 use bakasync_schema::ws::ClientMessage;
 

@@ -11,7 +11,7 @@
 
 use serde_json::Value;
 
-use bakasync_domain::state::{Role, RoomState};
+use bakasync_schema::room::{Role, RoomState};
 use bakasync_schema::shared::PresenceEntry;
 use bakasync_schema::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
@@ -76,7 +76,8 @@ pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
 mod tests {
     use super::*;
     use crate::argon::set_join_password;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     fn sample_state() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 100)
@@ -115,7 +116,8 @@ mod tests {
 
     #[test]
     fn presence_entries_keep_join_order() {
-        use bakasync_domain::state::{Participant, add_participant};
+        use bakasync_domain::state::add_participant;
+        use bakasync_schema::room::Participant;
         let mut state = sample_state();
         add_participant(&mut state, "u-late", Participant::new(Role::Guest, 30), 30);
         add_participant(&mut state, "u-early", Participant::new(Role::Guest, 10), 10);
@@ -127,7 +129,8 @@ mod tests {
 
     #[test]
     fn presence_entries_list_participants() {
-        use bakasync_domain::state::{Participant, add_participant};
+        use bakasync_domain::state::add_participant;
+        use bakasync_schema::room::Participant;
         let mut state = sample_state();
         add_participant(&mut state, "u1", Participant::new(Role::Guest, 10), 10);
         let entries = presence_entries(&state);

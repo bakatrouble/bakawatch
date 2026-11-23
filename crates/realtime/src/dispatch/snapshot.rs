@@ -2,14 +2,14 @@
 //!
 //! The snapshot serializes the room state through a public projection: the
 //! room-security block goes through
-//! [`bakasync_domain::room_security::public_projection`] so
+//! [`bakasync_schema::room::public_projection`] so
 //! `joinPasswordHash` / `joinPasswordSalt` never leave the server, and the
 //! action log uses the T13 newest-first helper
-//! ([`bakasync_domain::actionlog::action_log_newest_first`]).
+//! ([`bakasync_schema::room::action_log_newest_first`]).
 
 use serde_json::Value;
 
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 use bakasync_schema::shared::RoomSnapshotMessage;
 use bakasync_schema::shared::room::snapshot::snapshot_payload;
 
@@ -26,7 +26,11 @@ use bakasync_schema::shared::room::snapshot::snapshot_payload;
 pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
     serde_json::to_value(RoomSnapshotMessage::new(
         state.room_id.clone(),
-        snapshot_payload(state, youtube_iframe_default),
+        snapshot_payload(
+            state,
+            youtube_iframe_default,
+            bakasync_domain::state::is_permanent(state),
+        ),
     ))
     .unwrap_or(Value::Null)
 }
@@ -34,7 +38,8 @@ pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{ActionLogEntry, OwnerKind, create_room_state};
+    use bakasync_schema::room::create_room_state;
+    use bakasync_schema::room::{ActionLogEntry, OwnerKind};
 
     #[test]
     fn snapshot_never_contains_password_hash_or_salt() {
@@ -78,7 +83,7 @@ mod tests {
     fn snapshot_carries_item_author_when_stamped() {
         use std::collections::HashMap;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        s.playlist.push(bakasync_domain::state::PlaylistItem {
+        s.playlist.push(bakasync_schema::room::PlaylistItem {
             id: "item-1".to_owned(),
             name: "Some Video".to_owned(),
             source_kind: "remote_url".to_owned(),

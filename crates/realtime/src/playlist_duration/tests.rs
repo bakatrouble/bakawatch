@@ -6,7 +6,8 @@ use serde_json::json;
 
 use super::{apply_duration_result, duration_job_for, known_duration_secs};
 use crate::dispatch::snapshot::build_snapshot_value;
-use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem};
 
 fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     PlaylistItem {
@@ -21,7 +22,7 @@ fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     }
 }
 
-fn state_with(item: PlaylistItem) -> bakasync_domain::state::RoomState {
+fn state_with(item: PlaylistItem) -> bakasync_schema::room::RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     state.playlist.push(item);
     state

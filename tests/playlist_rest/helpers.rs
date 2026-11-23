@@ -12,8 +12,9 @@ use bakasync_api::routes::playlist::{PlaylistState, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_config::Cli;
-use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_realtime::identity::hash_secret;
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem};
 use bakasync_store::Store;
 use bakasync_store::accounts::{RegisterOutcome, register_account};
 use bakasync_ws::WsState;
@@ -59,7 +60,7 @@ pub(crate) async fn register(
     )
 }
 
-pub(crate) async fn put_room(store: &Store, state: &bakasync_domain::state::RoomState) {
+pub(crate) async fn put_room(store: &Store, state: &bakasync_schema::room::RoomState) {
     store
         .live
         .put_state(state)
@@ -92,7 +93,7 @@ pub(crate) fn room_with_items(
     room: &str,
     owner: &str,
     items: Vec<PlaylistItem>,
-) -> bakasync_domain::state::RoomState {
+) -> bakasync_schema::room::RoomState {
     let mut state = create_room_state(room, owner, OwnerKind::User, 1);
     state.playlist = items;
     state

@@ -1,7 +1,7 @@
 //! Room-change publishes: what a socket sees after a room state changed
 //! through an HTTP route rather than a socket command.
 
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 use bakasync_schema::shared::FanoutEvent;
 
 use super::RoomHub;
@@ -22,9 +22,9 @@ pub fn publish_room_changed(hub: &RoomHub, room: &str, state: &RoomState) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{
-        OwnerKind, Participant, Role, add_participant, create_room_state,
-    };
+    use bakasync_domain::state::add_participant;
+    use bakasync_schema::room::create_room_state;
+    use bakasync_schema::room::{OwnerKind, Participant, Role};
 
     #[tokio::test]
     async fn publish_carries_snapshot_and_admission() {

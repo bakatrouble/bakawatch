@@ -3,8 +3,8 @@
 //! caption mint drops the track without failing the item.
 
 use super::*;
-use bakasync_domain::state::RoomState;
 use bakasync_media::model::{AudioTrack, TrackKind};
+use bakasync_schema::room::RoomState;
 use serde_json::Value;
 
 /// Signed-URL-shaped YouTube timedtext caption source.

@@ -14,7 +14,7 @@ use std::time::Duration;
 use super::RoomHub;
 use super::backend::RoomBackend;
 use crate::store::decode_state_message;
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 use futures_util::StreamExt as _;
 use tokio::sync::{RwLock, watch};
 
@@ -166,8 +166,9 @@ async fn shutdown_sleep(shutdown: &mut watch::Receiver<bool>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
     use bakasync_domain::state::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     fn sample(room: &str, revision: u64) -> RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
@@ -178,7 +179,7 @@ mod tests {
     /// State whose JSON exceeds the inline limit (revision-only publish).
     fn big(room: &str, revision: u64) -> RoomState {
         let mut state = sample(room, revision);
-        let item = bakasync_domain::state::PlaylistItem {
+        let item = bakasync_schema::room::PlaylistItem {
             id: "big".to_owned(),
             extra: HashMap::from([(
                 "blob".to_owned(),

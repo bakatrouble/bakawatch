@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use crate::http::AnonymousIdentity;
-use bakasync_domain::state::Role;
+use crate::room::Role;
 
 /// `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new
 /// role for one participant (`moderator` or `guest`; `owner` is rejected

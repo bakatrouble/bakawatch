@@ -22,8 +22,8 @@ mod tests;
 use serde_json::Value;
 
 use crate::gate::{self, UNAUTHORIZED_CODE};
-use bakasync_domain::state::Role;
 use bakasync_ratelimit::room::{RoomLimits, RoomUser};
+use bakasync_schema::room::Role;
 use bakasync_schema::shared::PlaybackOp;
 use bakasync_schema::shared::SessionKind;
 use bakasync_schema::ws::MessageKind;

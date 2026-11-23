@@ -4,10 +4,11 @@
 
 use serde_json::Value;
 
-use bakasync_domain::state::{RoomState, now_ms};
+use bakasync_domain::state::now_ms;
 use bakasync_media::local::hls::{
     AbrPublishFields, abr_ready_event, apply_abr_to_meta, parse_abr_publish,
 };
+use bakasync_schema::room::RoomState;
 use bakasync_schema::shared::AbrVariant;
 use bakasync_schema::shared::FanoutEvent;
 use bakasync_store::media::model::LocalMediaMeta;

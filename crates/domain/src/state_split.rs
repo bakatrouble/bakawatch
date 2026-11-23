@@ -3,7 +3,7 @@
 //! [`RoomState`] is the engine's working shape. Storage keeps two halves:
 //! the durable half (ownership, settings, playlist, roles, admission) in
 //! SQL, and the ephemeral half (playback, presence, action log, empty age)
-//! in Valkey. [`RoomState::split`] and [`RoomState::merge`] convert between
+//! in Valkey. [`split`] and [`merge`] convert between
 //! the working shape and the two halves, so a field move between them is a
 //! compile error at both ends.
 
@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
-use crate::presence::PresenceFields;
-use crate::state::{
+use bakasync_schema::room::PresenceFields;
+use bakasync_schema::room::{
     ActionLogEntry, Creator, Participant, Playback, PlaylistItem, Role, RoomSecurity, RoomState,
 };
 
@@ -22,7 +22,7 @@ use crate::state::{
 pub struct DurableRoom {
     pub room_id: String,
     pub owner_id: String,
-    pub owner_kind: crate::state::OwnerKind,
+    pub owner_kind: bakasync_schema::room::OwnerKind,
     pub owner_updated_at: i64,
     pub creator: Creator,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,106 +85,104 @@ impl EphemeralRoom {
     }
 }
 
-impl RoomState {
-    /// Split the working record into its durable and ephemeral halves.
-    #[must_use]
-    pub fn split(&self) -> (DurableRoom, EphemeralRoom) {
-        let roles = self
-            .participants
-            .iter()
-            .map(|(uid, participant)| (uid.clone(), participant.role))
-            .collect();
-        let participants = self
-            .participants
-            .iter()
-            .map(|(uid, participant)| {
-                (
-                    uid.clone(),
-                    EphemeralParticipant {
-                        username: participant.username.clone(),
-                        connected_at: participant.connected_at,
-                        presence: participant.presence.clone(),
-                    },
-                )
-            })
-            .collect();
-        (
-            DurableRoom {
-                room_id: self.room_id.clone(),
-                owner_id: self.owner_id.clone(),
-                owner_kind: self.owner_kind,
-                owner_updated_at: self.owner_updated_at,
-                creator: self.creator.clone(),
-                youtube_iframe: self.youtube_iframe,
-                display_name: self.display_name.clone(),
-                permanent: self.permanent,
-                playlist: self.playlist.clone(),
-                roles,
-                room_security: self.room_security.clone(),
-                structural_revision: self.structural_revision,
-                updated_at: self.updated_at,
-            },
-            EphemeralRoom {
-                playback: self.playback.clone(),
-                generation: self.generation,
-                action_log: self.action_log.clone(),
-                empty_since_ms: self.empty_since_ms,
-                participants,
-                updated_at: self.updated_at,
-                revision: self.revision,
-            },
-        )
-    }
-
-    /// Merge the two halves into the working record. Presence rows without a
-    /// stored role are guests; the durable half is the source of truth for
-    /// everything it holds.
-    #[must_use]
-    pub fn merge(durable: DurableRoom, ephemeral: EphemeralRoom) -> Self {
-        let mut participants =
-            HashMap::with_capacity(ephemeral.participants.len().max(durable.roles.len()));
-        for (uid, role) in &durable.roles {
-            let transient = ephemeral.participants.get(uid);
-            participants.insert(
+/// Split the working record into its durable and ephemeral halves.
+#[must_use]
+pub fn split(state: &RoomState) -> (DurableRoom, EphemeralRoom) {
+    let roles = state
+        .participants
+        .iter()
+        .map(|(uid, participant)| (uid.clone(), participant.role))
+        .collect();
+    let participants = state
+        .participants
+        .iter()
+        .map(|(uid, participant)| {
+            (
                 uid.clone(),
-                Participant {
-                    role: *role,
-                    username: transient.and_then(|live| live.username.clone()),
-                    connected_at: transient.map_or(0, |live| live.connected_at),
-                    presence: transient
-                        .map_or_else(PresenceFields::default, |live| live.presence.clone()),
+                EphemeralParticipant {
+                    username: participant.username.clone(),
+                    connected_at: participant.connected_at,
+                    presence: participant.presence.clone(),
                 },
-            );
-        }
-        for (uid, live) in &ephemeral.participants {
-            participants
-                .entry(uid.clone())
-                .or_insert_with(|| Participant {
-                    role: Role::Guest,
-                    username: live.username.clone(),
-                    connected_at: live.connected_at,
-                    presence: live.presence.clone(),
-                });
-        }
-        Self {
-            room_id: durable.room_id,
-            owner_id: durable.owner_id,
-            owner_kind: durable.owner_kind,
-            owner_updated_at: durable.owner_updated_at,
-            creator: durable.creator,
-            youtube_iframe: durable.youtube_iframe,
-            display_name: durable.display_name,
-            permanent: durable.permanent,
-            empty_since_ms: ephemeral.empty_since_ms,
-            playlist: durable.playlist,
-            playback: ephemeral.playback,
+            )
+        })
+        .collect();
+    (
+        DurableRoom {
+            room_id: state.room_id.clone(),
+            owner_id: state.owner_id.clone(),
+            owner_kind: state.owner_kind,
+            owner_updated_at: state.owner_updated_at,
+            creator: state.creator.clone(),
+            youtube_iframe: state.youtube_iframe,
+            display_name: state.display_name.clone(),
+            permanent: state.permanent,
+            playlist: state.playlist.clone(),
+            roles,
+            room_security: state.room_security.clone(),
+            structural_revision: state.structural_revision,
+            updated_at: state.updated_at,
+        },
+        EphemeralRoom {
+            playback: state.playback.clone(),
+            generation: state.generation,
+            action_log: state.action_log.clone(),
+            empty_since_ms: state.empty_since_ms,
             participants,
-            action_log: ephemeral.action_log,
-            room_security: durable.room_security,
-            updated_at: durable.updated_at.max(ephemeral.updated_at),
-            generation: ephemeral.generation,
-            structural_revision: durable.structural_revision,
-            revision: ephemeral.revision,
-        }
+            updated_at: state.updated_at,
+            revision: state.revision,
+        },
+    )
+}
+
+/// Merge the two halves into the working record. Presence rows without a
+/// stored role are guests; the durable half is the source of truth for
+/// everything it holds.
+#[must_use]
+pub fn merge(durable: DurableRoom, ephemeral: EphemeralRoom) -> RoomState {
+    let mut participants =
+        HashMap::with_capacity(ephemeral.participants.len().max(durable.roles.len()));
+    for (uid, role) in &durable.roles {
+        let transient = ephemeral.participants.get(uid);
+        participants.insert(
+            uid.clone(),
+            Participant {
+                role: *role,
+                username: transient.and_then(|live| live.username.clone()),
+                connected_at: transient.map_or(0, |live| live.connected_at),
+                presence: transient
+                    .map_or_else(PresenceFields::default, |live| live.presence.clone()),
+            },
+        );
+    }
+    for (uid, live) in &ephemeral.participants {
+        participants
+            .entry(uid.clone())
+            .or_insert_with(|| Participant {
+                role: Role::Guest,
+                username: live.username.clone(),
+                connected_at: live.connected_at,
+                presence: live.presence.clone(),
+            });
+    }
+    RoomState {
+        room_id: durable.room_id,
+        owner_id: durable.owner_id,
+        owner_kind: durable.owner_kind,
+        owner_updated_at: durable.owner_updated_at,
+        creator: durable.creator,
+        youtube_iframe: durable.youtube_iframe,
+        display_name: durable.display_name,
+        permanent: durable.permanent,
+        empty_since_ms: ephemeral.empty_since_ms,
+        playlist: durable.playlist,
+        playback: ephemeral.playback,
+        participants,
+        action_log: ephemeral.action_log,
+        room_security: durable.room_security,
+        updated_at: durable.updated_at.max(ephemeral.updated_at),
+        generation: ephemeral.generation,
+        structural_revision: durable.structural_revision,
+        revision: ephemeral.revision,
     }
 }

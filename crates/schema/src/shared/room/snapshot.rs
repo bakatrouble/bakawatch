@@ -1,6 +1,6 @@
 //! Flat S2C room events: snapshot, control, presence.
 //!
-//! Pure serde projections over [`RoomState`](bakasync_domain::state::RoomState) with no
+//! Pure serde projections over [`RoomState`](crate::room::RoomState) with no
 //! transport dependency. Realtime builds its `room:snapshot` /
 //! `room:control` / `presence:batch` envelopes from these structs directly;
 //! `ServerMessage` (in `bakasync-ws`) wraps them for the wire.
@@ -9,12 +9,10 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use bakasync_domain::actionlog::{ActionLogSnapshotEntry, action_log_newest_first};
-use bakasync_domain::presence::PresenceFields;
-use bakasync_domain::room_security::{RoomSecurityPublic, public_projection};
-use bakasync_domain::state::{
-    Participant, Playback, PlaylistItem, Role, RoomState, is_permanent, youtube_iframe_effective,
-};
+use crate::room::PresenceFields;
+use crate::room::{ActionLogSnapshotEntry, action_log_newest_first};
+use crate::room::{Participant, Playback, PlaylistItem, Role, RoomState, youtube_iframe_effective};
+use crate::room::{RoomSecurityPublic, public_projection};
 
 /// Shared playback position: the anchor block plus the playlist index.
 /// Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two
@@ -103,7 +101,11 @@ pub struct RoomSnapshotPayload {
 
 /// Build the [`RoomSnapshotPayload`] projection for `state`.
 #[must_use]
-pub fn snapshot_payload(state: &RoomState, youtube_iframe_default: bool) -> RoomSnapshotPayload {
+pub fn snapshot_payload(
+    state: &RoomState,
+    youtube_iframe_default: bool,
+    permanent: bool,
+) -> RoomSnapshotPayload {
     RoomSnapshotPayload {
         room_id: state.room_id.clone(),
         owner_id: state.owner_id.clone(),
@@ -114,7 +116,7 @@ pub fn snapshot_payload(state: &RoomState, youtube_iframe_default: bool) -> Room
         room_security: public_projection(state),
         youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,
-        permanent: is_permanent(state),
+        permanent,
         updated_at: state.updated_at,
         generation: state.generation,
     }

@@ -64,10 +64,10 @@ async fn slug_rules_random_custom_and_second_claim() {
     assert_eq!(snapshot["payload"]["ownerId"], uid_a.as_str());
 
     // 4. The atomic claim for the same slug loses: `slug_taken`.
-    let loser_json = serde_json::to_string(&bakasync_domain::state::create_room_state(
+    let loser_json = serde_json::to_string(&bakasync_schema::room::create_room_state(
         &slug,
         "someone-else",
-        bakasync_domain::state::OwnerKind::User,
+        bakasync_schema::room::OwnerKind::User,
         1,
     ))
     .expect("loser state serializes");

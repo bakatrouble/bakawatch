@@ -1,6 +1,7 @@
 use super::*;
 use crate::gate;
-use bakasync_domain::state::{OwnerKind, Role, create_room_state};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, Role};
 
 const UUID: &str = "550e8400-e29b-41d4-a716-446655440000";
 
@@ -87,7 +88,7 @@ fn ready_flips_resolving_item_to_ready() {
 #[test]
 fn ready_leaves_non_local_items_alone() {
     let mut s = state();
-    s.playlist.push(bakasync_domain::state::PlaylistItem {
+    s.playlist.push(bakasync_schema::room::PlaylistItem {
         id: "item-0".to_owned(),
         name: "remote".to_owned(),
         source_kind: "url".to_owned(),

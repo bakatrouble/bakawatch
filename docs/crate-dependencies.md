@@ -53,7 +53,7 @@ flowchart TD
     store --> domain
     store --> telemetry
     store --> schema
-    schema --> domain
+    domain --> schema
     ws --> domain
     ws --> ratelimit
     ws --> realtime
@@ -77,15 +77,15 @@ flowchart TD
 
 ## Layers
 
-- **Leaf:** `bakasync-config`, `bakasync-domain`, `bakasync-ratelimit`,
+- **Leaf:** `bakasync-config`, `bakasync-ratelimit`, `bakasync-schema`,
   `bakasync-telemetry` (no bakasync dependencies).
-- **Vocabulary:** `bakasync-schema` (on domain, ratelimit). `bakasync-telemetry` is the
+- **Vocabulary:** `bakasync-schema` (no bakasync dependencies). `bakasync-telemetry` is the
   alert/log vocabulary and stays a leaf so every crate can redact without
   pulling the domain in.
-- **Domain:** `bakasync-domain` is the room and playback vocabulary with
-  its pure rules (`state`, `state_split`, `presence`, `actionlog`,
-  `ownership`, `room_security`, `room_display_name`, `caller`, `slugs`). It
-  sits below store and schema. The SSRF guard and thumbnail keys live in
+- **Domain:** `bakasync-domain` (on schema) holds the room rules (`state`,
+  `state_split`, `actionlog`, `ownership`, `room_security`,
+  `room_display_name`, `caller`, `slugs`). The room record and its value types
+  live in `bakasync-schema::room`. It sits below store. The SSRF guard and thumbnail keys live in
   `bakasync-media`; the proxy token types and store live in
   `bakasync-store`.
 - **Storage:** `bakasync-store` (on domain, telemetry, schema). It owns every
@@ -119,7 +119,7 @@ flowchart TD
   take the inner handles at construction, so both backends are required and a
   missing one fails startup.
 - The store depends on `bakasync-schema` for the media record types
-  (`LocalMediaMeta`, `AbrInfo`); `schema` depends only on `domain`, so this adds
+  (`LocalMediaMeta`, `AbrInfo`); `schema` has no bakasync dependency, so this adds
   no cycle.
 - Account rows, OIDC seams, the extract-lock/resolve-lease seams, and the
   session-index TTL live in `bakasync-store`; the OIDC find-or-create flow

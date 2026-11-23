@@ -23,12 +23,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::json;
 
-use bakasync_domain::state::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakasync_realtime::playback::apply_play;
 use bakasync_realtime::playlist_cmd::PlaylistCtx;
 use bakasync_realtime::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakasync_schema::shared::PlaybackError;
 use bakasync_store::room_state::CasOutcome;
 use bakasync_store::room_state::RoomStoreError;

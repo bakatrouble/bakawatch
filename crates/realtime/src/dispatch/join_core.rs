@@ -13,7 +13,8 @@ use serde_json::Value;
 use super::join::{JoinPayload, JoinReject, capabilities_event, check_password, control_event};
 use super::snapshot::build_snapshot_value;
 use bakasync_domain::caller::Caller;
-use bakasync_domain::state::{Participant, Role, RoomState, add_participant};
+use bakasync_domain::state::add_participant;
+use bakasync_schema::room::{Participant, Role, RoomState};
 
 /// Display name for a joining participant. An explicit username wins. A guest
 /// with none keeps the name it already has in this room, otherwise gets a
@@ -85,7 +86,8 @@ pub fn join_events(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     fn anon(user_id: &str) -> Caller {
         Caller::Anonymous {

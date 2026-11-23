@@ -86,8 +86,8 @@ mod tests {
 
     #[test]
     fn presence_batch_envelope_shape() {
-        use bakasync_domain::presence::PresenceFields;
-        use bakasync_domain::state::Role;
+        use bakasync_schema::room::PresenceFields;
+        use bakasync_schema::room::Role;
         use bakasync_schema::shared::PresenceEntry;
         let entry = PresenceEntry {
             user_id: "u1".to_owned(),

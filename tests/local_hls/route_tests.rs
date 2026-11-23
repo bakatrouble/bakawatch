@@ -1,5 +1,5 @@
 use super::*;
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 
 // --- master route ---
 

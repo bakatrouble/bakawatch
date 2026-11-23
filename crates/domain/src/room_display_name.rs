@@ -13,7 +13,7 @@
 
 use thiserror::Error;
 
-use crate::state::RoomState;
+use bakasync_schema::room::RoomState;
 
 /// Errors from room display-name changes ([`set_display_name`]).
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -59,7 +59,8 @@ pub fn set_display_name(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     fn sample_state() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)

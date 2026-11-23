@@ -1,8 +1,8 @@
-//! bakasync domain layer: room and playback vocabulary with its pure rules.
-//! No I/O.
+//! bakasync domain layer: the pure rules that change a room. No I/O.
 //!
-//! Sits below `bakasync-store` and `bakasync-schema`, which is why it cannot
-//! move into `bakasync-realtime`. The SSRF guard lives in `bakasync-media`,
+//! The room record and its value types live in `bakasync-schema::room`;
+//! this crate depends on schema and adds the rules: ownership transfer,
+//! admission, playlist and playback state changes, the action-log writers. The SSRF guard lives in `bakasync-media`,
 //! the proxy tokens in `bakasync-store`.
 //!
 //! Everything here is pure types and functions: no storage, Valkey, reqwest,
@@ -26,7 +26,6 @@
 pub mod actionlog;
 pub mod caller;
 pub mod ownership;
-pub mod presence;
 pub mod room_display_name;
 pub mod room_security;
 pub mod slugs;

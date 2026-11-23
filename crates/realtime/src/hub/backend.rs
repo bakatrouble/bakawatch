@@ -9,7 +9,7 @@ use crate::config::WsConfig;
 use crate::dispatch::store_join;
 use crate::store::{RoomStateUpdateError, room_state_update};
 use bakasync_domain::caller::Caller;
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 use bakasync_store::Store;
 
 /// Where room joins and room state read and write: the live store.

@@ -25,12 +25,12 @@ use std::future::Future;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use super::playlist_reclaim::handle_abandoned_resolve;
 use crate::config::WsConfig;
-use bakasync_domain::state::RoomState;
 use bakasync_media::model::{ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url};
 use bakasync_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
+use bakasync_schema::room::RoomState;
 use bakasync_schema::shared::PlaybackMode;
 use bakasync_store::leases::ReclaimDecision;
 use bakasync_store::seams::ReclaimRoomStore;

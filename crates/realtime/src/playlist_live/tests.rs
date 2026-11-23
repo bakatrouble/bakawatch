@@ -5,9 +5,10 @@ use std::net::IpAddr;
 use std::str::FromStr as _;
 
 use crate::playlist_cmd::{PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved};
-use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::model::{ResolvedMedia, SourceKind, TextTrack};
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup, DnsLookupError};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, RoomState};
 use bakasync_schema::shared::PlaybackMode;
 use serde_json::json;
 

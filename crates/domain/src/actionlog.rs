@@ -1,6 +1,6 @@
 //! Action-log helpers (ticket T13).
 //!
-//! [`crate::state::ActionLogEntry`] and [`crate::state::append_action_log`]
+//! [`bakasync_schema::room::ActionLogEntry`] and [`crate::state::append_action_log`]
 //! (from T05) are the persisted shape and stay untouched. This module adds:
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
@@ -12,11 +12,12 @@
 //! - [`ActionLogSnapshotEntry`] + [`action_log_newest_first`]: the
 //!   `room:snapshot` `actionLog` view, newest entry first.
 
-use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::{Map, Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::ownership::OWNERSHIP_TRANSFERRED_ACTION;
-use crate::state::{ActionLogEntry, RoomState, append_action_log};
+use crate::state::append_action_log;
+use bakasync_schema::room::{ActionLogEntry, RoomState};
 
 /// Why ownership transferred. Serialized kebab-case (`join-missing`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,108 +104,14 @@ pub fn record_ownership_transfer(
     );
 }
 
-/// `room:snapshot` view of one log entry (the `actionLog` field).
-///
-/// Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`,
-/// `actorUserId`, `actorUsername?`, `action`, `payload` (always an object),
-/// `error?`.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActionLogSnapshotEntry {
-    pub at: i64,
-    pub room_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub actor_user_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub actor_username: Option<String>,
-    pub action: String,
-    #[serde(default = "empty_object")]
-    pub payload: Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-fn empty_object() -> Value {
-    Value::Object(Map::new())
-}
-
-/// Typed view of an object detail for the snapshot `error` field: only a
-/// string `"error"` lifts out. Any other JSON type (number, object, null)
-/// decodes to `None`, matching the previous `as_str` read.
-#[derive(Debug, Deserialize)]
-struct DetailError {
-    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
-    error: Option<String>,
-}
-
-/// `Some(string)` for JSON strings, `None` for everything else (including
-/// `null`/missing) — never an error, so a non-string `"error"` degrades
-/// to no error instead of failing the envelope.
-fn deserialize_optional_string_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let raw = Option::<Value>::deserialize(deserializer)?;
-    Ok(raw.and_then(|v| v.as_str().map(str::to_owned)))
-}
-
-/// Project one persisted entry into its snapshot view.
-///
-/// - `payload` is the entry's `detail` when it is a JSON object, otherwise
-///   `{}` (an absent detail) or `{"value": detail}` (a non-object detail).
-/// - `error` is lifted out of an object detail's string `"error"` field.
-/// - `actor_username` resolves through the room's participants when the
-///   actor still has a username set.
-#[must_use]
-pub fn snapshot_entry(state: &RoomState, entry: &ActionLogEntry) -> ActionLogSnapshotEntry {
-    let actor_username = entry
-        .actor_id
-        .as_deref()
-        .and_then(|id| state.participants.get(id).and_then(|p| p.username.clone()));
-    let (payload, error) = match &entry.detail {
-        None => (empty_object(), None),
-        Some(Value::Object(map)) => {
-            let value = Value::Object(map.clone());
-            // Typed read of the string `"error"` field; a non-string or
-            // otherwise unparsable detail degrades to no error.
-            let error = serde_json::from_value::<DetailError>(value.clone())
-                .ok()
-                .and_then(|typed| typed.error);
-            (value, error)
-        }
-        Some(other) => (json!({ "value": other }), None),
-    };
-    ActionLogSnapshotEntry {
-        at: entry.at,
-        room_id: state.room_id.clone(),
-        actor_user_id: entry.actor_id.clone(),
-        actor_username,
-        action: entry.action.clone(),
-        payload,
-        error,
-    }
-}
-
-/// Persisted entries, newest first (reverse of append order).
-#[must_use]
-pub fn persisted_newest_first(state: &RoomState) -> Vec<&ActionLogEntry> {
-    state.action_log.iter().rev().collect()
-}
-
-/// Snapshot `actionLog` for `room:snapshot`: newest entry first.
-#[must_use]
-pub fn action_log_newest_first(state: &RoomState) -> Vec<ActionLogSnapshotEntry> {
-    persisted_newest_first(state)
-        .into_iter()
-        .map(|entry| snapshot_entry(state, entry))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{OwnerKind, Participant, Role, create_room_state};
+    use bakasync_schema::room::create_room_state;
+    use bakasync_schema::room::{
+        ActionLogSnapshotEntry, action_log_newest_first, persisted_newest_first, snapshot_entry,
+    };
+    use bakasync_schema::room::{OwnerKind, Participant, Role};
 
     fn rigged_state() -> RoomState {
         let mut s = create_room_state("room-9", "owner-0", OwnerKind::User, 1000);
@@ -372,7 +279,7 @@ mod tests {
             actor_user_id: None,
             actor_username: None,
             action: "e".to_owned(),
-            payload: empty_object(),
+            payload: json!({}),
             error: None,
         };
         let anon_json = serde_json::to_string(&anon).expect("serialize");

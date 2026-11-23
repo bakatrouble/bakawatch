@@ -53,7 +53,8 @@ fn validation_table() {
 /// [`bakasync_store::valkey::ops::RELEASE_SLUG_SCRIPT`]).
 #[test]
 fn claim_scripts_owner_field_contract() {
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
     let owned = create_room_state("r1", "u1", OwnerKind::User, 7);
     let json = serde_json::to_string(&owned).expect("serialize");
     let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
@@ -87,10 +88,10 @@ async fn live_valkey_slug_claim_race() {
     let slug = format!("race-{tag}");
     release_slug(&store, &slug).await.expect("pre-clean");
 
-    let valid = serde_json::to_string(&bakasync_domain::state::create_room_state(
+    let valid = serde_json::to_string(&bakasync_schema::room::create_room_state(
         &slug,
         "u1",
-        bakasync_domain::state::OwnerKind::User,
+        bakasync_schema::room::OwnerKind::User,
         1,
     ))
     .expect("state serializes");
@@ -118,10 +119,10 @@ async fn live_valkey_slug_claim_race() {
     // Random claim lands a valid slug; release frees state + index entry.
     let random = claim_random_slug(&store, |candidate| {
         Ok(
-            serde_json::to_string(&bakasync_domain::state::create_room_state(
+            serde_json::to_string(&bakasync_schema::room::create_room_state(
                 candidate,
                 "u1",
-                bakasync_domain::state::OwnerKind::User,
+                bakasync_schema::room::OwnerKind::User,
                 1,
             ))
             .expect("state serializes"),
@@ -143,7 +144,8 @@ async fn live_valkey_slug_claim_race() {
 /// release allows an immediate re-claim of the same slug.
 #[tokio::test]
 async fn live_valkey_slug_reclaim_after_release() {
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     let store = bakasync_store::test_helpers::live_store().await.live;
     let slug = format!("reclaim-{}", unique_tag());

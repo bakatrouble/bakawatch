@@ -1,6 +1,6 @@
 //! Playback commands: play / pause / seek / rate / loop.
 //!
-//! Pure mutations over [`RoomState`](bakasync_domain::state::RoomState). Parsing from
+//! Pure mutations over [`RoomState`](bakasync_schema::room::RoomState). Parsing from
 //! the flat envelope fields lives in the `parse_*` helpers; persistence and
 //! `room:control` fan-out stay with the WS transport. The gate rejects guests
 //! first; the `playback:seek` WS bucket runs in the router.
@@ -12,7 +12,7 @@
 use serde_json::{Value, json};
 
 use bakasync_domain::actionlog::append_with_limit;
-use bakasync_domain::state::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
+use bakasync_schema::room::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
 use bakasync_schema::shared::PlaybackCommand;
 use bakasync_schema::shared::RoomControlMessage;
 

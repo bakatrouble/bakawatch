@@ -16,12 +16,11 @@
 //! `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion,
 //! defaultJoinRole}`.
 //!
-//! [`RoomSecurity`]: crate::state::RoomSecurity
+//! [`RoomSecurity`]: bakasync_schema::room::RoomSecurity
 
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::state::{Role, RoomState};
+use bakasync_schema::room::{Role, RoomState};
 
 /// Errors from room-security mutations.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -135,32 +134,6 @@ pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: 
     state.updated_at = now_ms;
 }
 
-/// The client-facing room-security view: exactly `{joinPasswordEnabled,
-/// joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and
-/// salt are never included.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RoomSecurityPublic {
-    pub join_password_enabled: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub join_password_updated_at: Option<i64>,
-    pub admission_version: u64,
-    pub default_join_role: Role,
-}
-
-/// Build the client-facing projection of the room's security block.
-#[must_use]
-pub fn public_projection(state: &RoomState) -> RoomSecurityPublic {
-    let security = &state.room_security;
-    RoomSecurityPublic {
-        join_password_enabled: security.join_password_enabled,
-        join_password_updated_at: security.join_password_updated_at,
-        admission_version: security.admission_version,
-        default_join_role: security.default_join_role,
-    }
-}
-
 /// Bump `admissionVersion` and touch the room's `updated_at`.
 ///
 /// `pub` (not `pub(crate)`) so the async password-setup path in `bakasync-ws`
@@ -173,7 +146,9 @@ pub fn bump_admission(state: &mut RoomState, now_ms: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
+    use bakasync_schema::room::public_projection;
 
     fn sample_state() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
@@ -284,7 +259,8 @@ mod tests {
 
     #[test]
     fn participant_role_update_guest_to_moderator() {
-        use crate::state::{Participant, add_participant};
+        use crate::state::add_participant;
+        use bakasync_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
         add_participant(&mut s, "guest-1", Participant::new(Role::Guest, 12), 13);
@@ -298,7 +274,8 @@ mod tests {
 
     #[test]
     fn participant_role_update_rejects_owner_self_demotion() {
-        use crate::state::{Participant, add_participant};
+        use crate::state::add_participant;
+        use bakasync_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
         assert_eq!(
@@ -310,7 +287,8 @@ mod tests {
 
     #[test]
     fn participant_role_update_rejects_unknown_participant() {
-        use crate::state::{Participant, add_participant};
+        use crate::state::add_participant;
+        use bakasync_schema::room::Participant;
         let mut s = sample_state();
         add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
         assert_eq!(

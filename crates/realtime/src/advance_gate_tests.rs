@@ -16,14 +16,15 @@ use serde_json::json;
 use super::gate::UNAUTHORIZED_CODE;
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx};
 use super::playlist_live::SyncOutcome;
-use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem};
 use bakasync_schema::shared::playlist::command::decode_playlist_command;
 
 const NOW: i64 = 1_700_000_000_000;
 
 /// `false` is a guest (no mutation permission), `true` a mutator.
 fn ended(
-    state: &mut bakasync_domain::state::RoomState,
+    state: &mut bakasync_schema::room::RoomState,
     item_id: &str,
     can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
@@ -33,7 +34,7 @@ fn ended(
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
 fn run_advance(
-    state: &mut bakasync_domain::state::RoomState,
+    state: &mut bakasync_schema::room::RoomState,
     item_id: &str,
     reason: &str,
     can_mutate: bool,
@@ -76,7 +77,7 @@ fn item(id: &str, duration_secs: Option<f64>) -> PlaylistItem {
 
 /// Two-item room paused at `anchor_ms` on the head item (the projection is
 /// the anchor while paused, so the position is exact).
-fn paused_state(head_duration: Option<f64>, anchor_ms: i64) -> bakasync_domain::state::RoomState {
+fn paused_state(head_duration: Option<f64>, anchor_ms: i64) -> bakasync_schema::room::RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
     state.playlist.push(item("item-1", head_duration));
     state.playlist.push(item("item-2", Some(20.0)));

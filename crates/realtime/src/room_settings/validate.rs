@@ -4,7 +4,8 @@
 use bakasync_domain::caller::Caller;
 use bakasync_domain::room_display_name::set_display_name;
 use bakasync_domain::room_security::{clear_join_password, set_default_role, set_youtube_iframe};
-use bakasync_domain::state::{OwnerKind, Role, RoomState, now_ms};
+use bakasync_domain::state::now_ms;
+use bakasync_schema::room::{OwnerKind, Role, RoomState};
 
 use super::{SettingsPatch, SettingsRefusal};
 

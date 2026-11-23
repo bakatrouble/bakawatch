@@ -5,7 +5,8 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakasync_domain::state::{Participant, Role, add_participant};
+use bakasync_domain::state::add_participant;
+use bakasync_schema::room::{Participant, Role};
 
 use super::helpers::*;
 use bakasync_store::test_helpers::live_store;

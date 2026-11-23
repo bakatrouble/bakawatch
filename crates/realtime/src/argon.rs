@@ -16,7 +16,7 @@ use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 
 use super::identity::IdentityError;
 use bakasync_domain::room_security::RoomSecurityError;
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 
 /// Shared `JoinError` message: carries no secret and no hash.
 fn blocking_failed(error: &tokio::task::JoinError) -> String {
@@ -150,7 +150,8 @@ pub async fn verify_join_password_async(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     /// A real `JoinError` from a panicking blocking task. (Parking or aborting a
     /// blocking thread would never return: the runtime waits for blocking threads.)
@@ -256,7 +257,8 @@ mod tests {
 #[cfg(test)]
 mod join_password_tests {
     use super::*;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     fn room() -> RoomState {
         create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)

@@ -12,8 +12,9 @@
 // errors everywhere (see `Cargo.toml [lints]`).
 
 use bakasync_domain::caller::{Caller, SiteRole};
-use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_realtime::delete::{DeleteOutcome, delete_room};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, RoomState};
 use bakasync_store::accounts::{RegisterOutcome, new_uid, register_account};
 use bakasync_store::admin::{AdminBackend, AdminRoomList};
 use bakasync_store::identities::{NewOidcAccount, OidcStore};

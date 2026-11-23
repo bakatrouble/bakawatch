@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::super::admission::RejectReason;
 use bakasync_domain::caller::Caller;
-use bakasync_domain::state::{Role, RoomState};
+use bakasync_schema::room::{Role, RoomState};
 use bakasync_schema::shared::RoomControlMessage;
 use bakasync_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 

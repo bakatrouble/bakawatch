@@ -18,8 +18,9 @@ use crate::store::room_record::{
 };
 use crate::{LiveRoomState, RenameOutcome, RoomRegistration, RoomRegistry};
 use bakasync_domain::slugs::normalize_custom_slug;
-use bakasync_domain::state::{RoomState, create_room_state};
 use bakasync_domain::state_split::DurableRoom;
+use bakasync_schema::room::RoomState;
+use bakasync_schema::room::create_room_state;
 
 impl SqlStore {
     /// Merge a durable row with its live half (empty when absent).
@@ -47,13 +48,15 @@ impl RoomRegistry for SqlStore {
         let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
-        let (durable, ephemeral) = fresh.split();
+        let (durable, ephemeral) = bakasync_domain::state_split::split(&fresh);
         if !durable_insert(&self.db, &durable, ephemeral.empty_since_ms).await? {
             // The slug is taken: the first claim wins and later claims read
             // back `None` (the caller already holds the winner's record).
             return Ok(None);
         }
-        Ok(Some(RoomState::merge(durable, ephemeral)))
+        Ok(Some(bakasync_domain::state_split::merge(
+            durable, ephemeral,
+        )))
     }
 
     async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, Self::Error> {

@@ -17,7 +17,6 @@
 
 use std::net::IpAddr;
 
-use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::url_safety::guard::AllowList;
 use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_realtime::dispatch::snapshot::build_snapshot_value;
@@ -30,6 +29,8 @@ use bakasync_realtime::playlist_import::{
 use bakasync_realtime::playlist_preview::{
     PreviewEntry, PreviewRecord, load_preview, save_preview,
 };
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, RoomState};
 use bakasync_store::test_helpers::live_store;
 
 struct FakeDns;

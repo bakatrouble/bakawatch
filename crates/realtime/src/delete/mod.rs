@@ -25,7 +25,7 @@ use serde_json::json;
 
 use crate::identity::stored_identity_matches;
 use bakasync_domain::caller::{Caller, SiteRole};
-use bakasync_domain::state::{OwnerKind, RoomState};
+use bakasync_schema::room::{OwnerKind, RoomState};
 use bakasync_store::seams::DeleteStore;
 use bakasync_store::valkey::keys;
 use bakasync_store::{AuditLog, RoomRegistry};

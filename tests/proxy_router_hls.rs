@@ -119,7 +119,8 @@ struct Fixture {
 }
 
 async fn fixture(hls: FakeHls) -> Fixture {
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
     let store = bakasync_store::test_helpers::live_store().await;
     // Synthetic tokens carry `room_id: "room-1"`: seed it so the live room

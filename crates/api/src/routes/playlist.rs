@@ -26,9 +26,9 @@ use serde_json::Value;
 
 use crate::routes::http_problem::problem_response;
 use bakasync_config::ServeConfig;
-use bakasync_domain::state::RoomState;
 use bakasync_realtime::playlist_rest::PlaylistRestError;
 use bakasync_schema::http::PlaylistStateResponse;
+use bakasync_schema::room::RoomState;
 use bakasync_store::Store;
 use bakasync_ws::WsState;
 

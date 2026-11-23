@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 
 use super::*;
-use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
 use bakasync_media::model::{
     PairedAudio, PairedHls, PairedVideo, SourceKind, TextTrack, build_paired_master,
 };
 use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem};
 use bakasync_store::tokens::PROXY_PATH_PREFIX;
 use bakasync_store::tokens::url_sha256_hex;
 

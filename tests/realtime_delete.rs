@@ -11,10 +11,11 @@
 // errors everywhere (see `Cargo.toml [lints]`).
 
 use bakasync_domain::caller::{Caller, SiteRole};
-use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_realtime::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, RoomState};
 #[tokio::test]
 async fn confirm_is_exact_slug_match() {
     let state = create_room_state("my-room", "u1", OwnerKind::User, 1);

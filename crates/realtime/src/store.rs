@@ -17,7 +17,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 use bakasync_domain::ownership::OwnerKindResolver;
-use bakasync_domain::state::{OwnerKind, RoomState};
+use bakasync_schema::room::{OwnerKind, RoomState};
 use bakasync_store::Store;
 use bakasync_store::room_state::{CasOutcome, RoomStoreError};
 

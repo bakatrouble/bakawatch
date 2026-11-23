@@ -4,7 +4,7 @@
 use serde::{Deserialize, Deserializer};
 
 use crate::http::AnonymousIdentity;
-use bakasync_domain::state::Role;
+use crate::room::Role;
 
 /// Absent reads as `None` (leave unchanged); present-null reads as
 /// `Some(None)` (clear); any other value decodes as `Some(Some(_))`. A

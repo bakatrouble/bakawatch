@@ -1,8 +1,9 @@
 use crate::identity::hash_secret;
 use crate::playlist_rest::{AuthDeny, authorize_playlist_mutation};
-use bakasync_domain::state::Role;
-use bakasync_domain::state::RoomState;
-use bakasync_domain::state::{OwnerKind, Participant, create_room_state};
+use bakasync_schema::room::Role;
+use bakasync_schema::room::RoomState;
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, Participant};
 use bakasync_store::seams::PlaylistAuthStore;
 
 fn state_with_roles() -> RoomState {

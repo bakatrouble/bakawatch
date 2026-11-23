@@ -10,7 +10,8 @@ use super::playback::{apply_pause, projected_ms};
 use super::playlist_advance::{AdvanceOutcome, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
 use super::playlist_live::SyncOutcome;
-use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem};
 use bakasync_schema::shared::AdvanceReason;
 use bakasync_schema::shared::PlaybackOp;
 use bakasync_schema::shared::playlist::command::decode_playlist_command;
@@ -32,7 +33,7 @@ const NOW: i64 = 1_700_000_000_000;
 /// run the pure op — the same path the transport handler takes.
 #[allow(clippy::too_many_arguments)]
 fn run_cmd(
-    state: &mut bakasync_domain::state::RoomState,
+    state: &mut bakasync_schema::room::RoomState,
     msg_type: &str,
     fields: serde_json::Value,
     can_mutate: bool,

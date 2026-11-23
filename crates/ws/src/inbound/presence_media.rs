@@ -61,7 +61,7 @@ pub(crate) async fn handle_participant_update(
     // decode below only re-checks the already-typed shape; the room lookup
     // still runs first so `room_not_found` keeps its precedence over
     // `invalid_payload`.
-    let broadcast = |room_state: &bakasync_domain::state::RoomState| {
+    let broadcast = |room_state: &bakasync_schema::room::RoomState| {
         state.fanout().publish(FanoutEvent::room(
             &room,
             presence_batch_event(&room, presence_entries(room_state)),

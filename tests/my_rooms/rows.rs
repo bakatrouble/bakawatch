@@ -5,7 +5,8 @@
 use axum::http::StatusCode;
 use serde_json::json;
 
-use bakasync_domain::state::{OwnerKind, Participant, PlaylistItem, Role, create_room_state};
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 
 use super::helpers::{account_in, call};
 use super::helpers::{put_room, stores};

@@ -15,10 +15,10 @@ use bakasync_schema::shared::FanoutEvent;
 use bakasync_schema::ws::ClientMessage;
 
 use super::{WsState, dispatch_inbound_envelope};
-use bakasync_domain::state::{
-    OwnerKind, Participant, PlaylistItem, Role, add_participant, create_room_state,
-};
+use bakasync_domain::state::add_participant;
 use bakasync_realtime::dispatch::join::SessionKind;
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 
 fn owner_sock() -> SocketState {
     let mut sock = SocketState::new(1);

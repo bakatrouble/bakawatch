@@ -135,8 +135,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
     use bakasync_media::model::SourceKind;
+    use bakasync_schema::room::create_room_state;
+    use bakasync_schema::room::{OwnerKind, PlaylistItem};
     use bakasync_schema::shared::PlaybackMode;
 
     fn serve_config() -> WsConfig {

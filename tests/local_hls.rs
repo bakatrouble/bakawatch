@@ -22,12 +22,13 @@ use tower::ServiceExt as _;
 
 use bakasync_api::routes::local_hls;
 use bakasync_api::routes::local_range;
-use bakasync_domain::state::{OwnerKind, Role, create_room_state};
 use bakasync_media::local::serve::RangeService;
 use bakasync_media::local::{
     apply_abr_to_meta, parse_abr_publish, viewer::issue_viewer_capability,
 };
 use bakasync_realtime::hub::RoomHub;
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, Role};
 use bakasync_schema::shared::AbrVariant;
 use bakasync_schema::ws::ClientMessage;
 use bakasync_store::Store;

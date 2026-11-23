@@ -1,7 +1,7 @@
 //! The admin room listing: every room state, sorted by slug, one page at a
 //! time with the total.
 
-use bakasync_domain::state::OwnerKind;
+use bakasync_schema::room::OwnerKind;
 use bakasync_store::admin::AdminRoomList;
 
 /// One room in the admin listing.

@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use bakasync_domain::state::OwnerKind;
+use crate::room::OwnerKind;
 
 /// One row of `GET /api/admin/rooms`: the room record projected to the list shape.
 /// @openapi

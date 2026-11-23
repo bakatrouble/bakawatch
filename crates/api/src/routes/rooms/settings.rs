@@ -124,7 +124,11 @@ pub async fn patch_room_settings(
                 .is_some_and(|ws| ws.serve_config().youtube_iframe_default);
             (
                 StatusCode::OK,
-                Json(snapshot_payload(&next, youtube_default)),
+                Json(snapshot_payload(
+                    &next,
+                    youtube_default,
+                    bakasync_domain::state::is_permanent(&next),
+                )),
             )
                 .into_response()
         }

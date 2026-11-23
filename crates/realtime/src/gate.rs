@@ -8,7 +8,7 @@
 //! [`bakasync_domain::ownership`] and is untouched by this module.
 
 use super::dispatch::join::SessionKind;
-use bakasync_domain::state::Role;
+use bakasync_schema::room::Role;
 
 /// `room:error` code for a message the sender's role may not send.
 pub const UNAUTHORIZED_CODE: &str = "unauthorized";

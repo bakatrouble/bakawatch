@@ -15,6 +15,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::room::{Role, RoomState};
 use crate::shared::room::snapshot::snapshot_payload;
 use crate::shared::{
     AddedItemView, EntryIssueView, ImportResultMessage, PreviewEntryView, PreviewResultMessage,
@@ -31,7 +32,6 @@ use crate::ws::SignalBody;
 use crate::ws::{
     LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
 };
-use bakasync_domain::state::{Role, RoomState};
 
 /// Every server-to-client message, one variant per wire `type`.
 ///
@@ -88,10 +88,10 @@ pub enum ServerMessage {
 impl ServerMessage {
     /// Full room projection for `state`.
     #[must_use]
-    pub fn room_snapshot(state: &RoomState, youtube_iframe_default: bool) -> Self {
+    pub fn room_snapshot(state: &RoomState, youtube_iframe_default: bool, permanent: bool) -> Self {
         Self::RoomSnapshot(RoomSnapshotMessage::new(
             state.room_id.clone(),
-            snapshot_payload(state, youtube_iframe_default),
+            snapshot_payload(state, youtube_iframe_default, permanent),
         ))
     }
 
@@ -297,14 +297,10 @@ mod tests {
 
     #[test]
     fn every_variant_reports_its_wire_type() {
-        let state = bakasync_domain::state::create_room_state(
-            "room-1",
-            "owner-1",
-            bakasync_domain::state::OwnerKind::User,
-            100,
-        );
+        let state =
+            crate::room::create_room_state("room-1", "owner-1", crate::room::OwnerKind::User, 100);
         let messages = [
-            ServerMessage::room_snapshot(&state, false),
+            ServerMessage::room_snapshot(&state, false, false),
             ServerMessage::room_control_structure(&state),
             ServerMessage::room_control_playback(&state, 101),
             ServerMessage::room_deleted("room-1"),
@@ -360,14 +356,10 @@ mod tests {
 
     #[test]
     fn room_id_accessor_matches_envelope() {
-        let state = bakasync_domain::state::create_room_state(
-            "room-9",
-            "owner-1",
-            bakasync_domain::state::OwnerKind::User,
-            100,
-        );
+        let state =
+            crate::room::create_room_state("room-9", "owner-1", crate::room::OwnerKind::User, 100);
         assert_eq!(
-            ServerMessage::room_snapshot(&state, false).room_id(),
+            ServerMessage::room_snapshot(&state, false, false).room_id(),
             Some("room-9")
         );
         assert_eq!(

@@ -3,7 +3,7 @@
 use super::*;
 use crate::slugs;
 use bakasync_domain::caller::{Caller, SiteRole};
-use bakasync_domain::state::OwnerKind;
+use bakasync_schema::room::OwnerKind;
 use bakasync_store::test_helpers::live_store;
 
 fn test_config(allow_anonymous: bool) -> WsConfig {

@@ -9,7 +9,7 @@ use bakasync_api::routes::my_rooms::{MyRoomsState, list_my_rooms};
 use bakasync_auth::sessions::{login_session, test_session};
 use bakasync_store::accounts::{RegisterOutcome, register_account};
 
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 use bakasync_store::RoomRegistration;
 use bakasync_store::RoomRegistry;
 use bakasync_store::Store;

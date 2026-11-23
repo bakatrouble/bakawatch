@@ -17,8 +17,9 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use bakasync_domain::state::{OwnerKind, PlaylistItem, Role, create_room_state};
 use bakasync_realtime::hub::RoomHub;
+use bakasync_schema::room::create_room_state;
+use bakasync_schema::room::{OwnerKind, PlaylistItem, Role};
 use bakasync_schema::ws::ClientMessage;
 use bakasync_ws::{SocketState, WsState};
 

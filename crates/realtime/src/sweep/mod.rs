@@ -24,7 +24,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::delete::remove_room_data;
-use bakasync_domain::state::{RoomState, is_permanent, now_ms};
+use bakasync_domain::state::{is_permanent, now_ms};
+use bakasync_schema::room::RoomState;
 use bakasync_store::RoomRegistry;
 use bakasync_store::seams::DeleteStore;
 

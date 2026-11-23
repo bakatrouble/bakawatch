@@ -1,5 +1,7 @@
 use super::*;
-use bakasync_domain::state::{OwnerKind, create_room_state, state_publish_payload};
+use bakasync_domain::state::state_publish_payload;
+use bakasync_schema::room::OwnerKind;
+use bakasync_schema::room::create_room_state;
 
 #[test]
 fn room_state_key_holds_the_ephemeral_half() {

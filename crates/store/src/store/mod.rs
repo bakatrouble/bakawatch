@@ -14,7 +14,7 @@ use crate::repos::accounts::{
 use crate::repos::identities::{
     ClaimOidcOutcome, LinkOutcome, NewOidcAccount, OidcLinkStore, OidcStore, UnlinkOutcome,
 };
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 
 use crate::cli_admin::{AdminStore as AdminStoreTrait, CreateResult};
 use crate::repos::audit::AuditLog;

@@ -23,10 +23,11 @@ use super::playlist_cmd::{PlaylistCtx, item_duration};
 use super::playlist_thumbnail::is_fetchable_playable;
 use super::store::room_state_update;
 use crate::config::WsConfig;
-use bakasync_domain::state::{RoomState, now_ms};
+use bakasync_domain::state::now_ms;
 use bakasync_media::duration::probe_duration;
 use bakasync_media::url_safety::dns::SystemDns;
 use bakasync_media::url_safety::guard::AllowList;
+use bakasync_schema::room::RoomState;
 use bakasync_store::Store;
 
 /// Extra key carrying the probed duration, shared with the client
@@ -52,7 +53,7 @@ pub struct DurationJob {
 /// and the `ended` check agree on what "known" means.
 #[must_use]
 #[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
-pub fn known_duration_secs(item: &bakasync_domain::state::PlaylistItem) -> Option<f64> {
+pub fn known_duration_secs(item: &bakasync_schema::room::PlaylistItem) -> Option<f64> {
     item_duration_ms(item).map(|ms| ms as f64 / 1000.0)
 }
 

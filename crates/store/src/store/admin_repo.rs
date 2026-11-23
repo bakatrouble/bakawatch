@@ -4,7 +4,7 @@
 
 use crate::repos::accounts::{AccountStore, ClaimOutcome, NewAccount, StoredAccount};
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount, OidcStore};
-use bakasync_domain::state::RoomState;
+use bakasync_schema::room::RoomState;
 
 use super::Admin;
 use crate::admin::{AdminBackend, AdminRoomList, AdminSessions};

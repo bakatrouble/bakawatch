@@ -68,9 +68,10 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bakasync_domain::state::{OwnerKind, create_room_state};
+    use bakasync_schema::room::OwnerKind;
+    use bakasync_schema::room::create_room_state;
 
-    fn sample(room: &str, revision: u64, structural: u64) -> bakasync_domain::state::RoomState {
+    fn sample(room: &str, revision: u64, structural: u64) -> bakasync_schema::room::RoomState {
         let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
         state.revision = revision;
         state.structural_revision = structural;
