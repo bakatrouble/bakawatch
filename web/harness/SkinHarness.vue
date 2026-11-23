@@ -17,7 +17,7 @@
 </script>
 
 <template>
-    <div class="app-shell absolute inset-0 -z-10" aria-hidden="true" />
+    <div class="absolute inset-0 -z-10 app-shell" aria-hidden="true" />
     <div
         class="absolute overflow-hidden rounded-xl border border-[#1a1a1a]"
         :style="{
@@ -28,7 +28,7 @@
         }"
     >
         <div
-            class="absolute left-0 top-0 overflow-hidden"
+            class="absolute top-0 left-0 overflow-hidden"
             :class="narrow ? 'shadow-[inset_0_0_0_1px_#262626]' : ''"
             :style="{ width: `${inner.w}px`, height: `${inner.h}px` }"
         >
@@ -45,7 +45,7 @@
         }"
     >
         <div
-            class="absolute left-0 top-0 overflow-hidden"
+            class="absolute top-0 left-0 overflow-hidden"
             :style="{
                 width: inner.w + 'px',
                 height: inner.h + 'px',
@@ -53,7 +53,7 @@
                 top: (outer.h - inner.h) / 2 + 'px',
             }"
         >
-            <div class="h-full w-full" v-html="stockHtml" />
+            <div class="size-full" v-html="stockHtml" />
         </div>
     </div>
     <div
