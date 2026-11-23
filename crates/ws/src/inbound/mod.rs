@@ -28,12 +28,12 @@ use tokio::sync::mpsc;
 use bakasync_realtime::hub::rooms::SocketId;
 
 use crate::WsState;
-use crate::schema::ClientMessage;
-use crate::schema::s2c_notices::RoomErrorMessage;
 use bakasync_domain::state::Role;
 use bakasync_ratelimit::room::RoomUser;
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::dispatch::router::{RouteOutcome, error_event};
+use bakasync_schema::notices::RoomErrorMessage;
+use bakasync_schema::ws::c2s::ClientMessage;
 
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;

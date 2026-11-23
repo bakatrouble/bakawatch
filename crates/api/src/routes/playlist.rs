@@ -114,7 +114,7 @@ where
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
         room_id: state.room_id.clone(),
-        state: bakasync_ws::schema::s2c::RoomStateView::of(state),
+        state: bakasync_schema::snapshot::RoomStateView::of(state),
     }
 }
 

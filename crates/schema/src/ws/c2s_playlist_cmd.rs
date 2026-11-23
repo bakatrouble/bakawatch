@@ -1,13 +1,12 @@
 //! Typed C2S playlist command union: decode the flat envelope into one of
 //! the five socket-kept `playlist:*` message structs.
 //!
-//! Thin re-export of [`bakasync_schema::playlist_msg`] for
+//! Thin re-export of [`crate::playlist_msg`] for
 //! the command enum and the envelope decode; the typed-message conversion
 //! stays here — it needs the [`ClientMessage`] union.
 
 use super::c2s::ClientMessage;
-
-pub use bakasync_schema::playlist_msg::{PlaylistCommand, decode_playlist_command};
+use crate::playlist_msg::PlaylistCommand;
 
 /// Build one playlist command from its already-parsed typed message: no
 /// re-decode. `Err` is the wire-shaped decode failure the caller maps to

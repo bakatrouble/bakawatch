@@ -21,7 +21,7 @@ use bakasync_media::local::relay::{
     parse_chunk_payload,
 };
 use bakasync_schema::fanout::Fanout;
-use bakasync_ws::schema::LocalMediaChunkMessage;
+use bakasync_schema::ws::c2s_media::LocalMediaChunkMessage;
 use base64::Engine as _;
 
 /// Decode the flat JSON envelope into the media-owned view, then parse —

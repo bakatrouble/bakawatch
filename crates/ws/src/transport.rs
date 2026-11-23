@@ -25,12 +25,13 @@ use tracing::Instrument as _;
 use bakasync_realtime::dispatch::router::error_event;
 
 use super::{
-    ClientMessage, MaybeSession, RequestIdDedupe, WsState, clock_message,
+    MaybeSession, RequestIdDedupe, WsState, clock_message,
     heartbeat::HeartbeatConfig,
     inbound::{SocketState, dispatch_inbound_envelope, room_for_message},
     now_ms,
     queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
 };
+use bakasync_schema::ws::c2s::ClientMessage;
 
 /// Close code when the per-socket outbound queue overflows (try again later).
 pub const CLOSE_QUEUE_FULL: u16 = 1013;
@@ -305,7 +306,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // message above is the last frame this socket sends.
                         // The type is read through the typed S2C struct.
                         let room_deleted = serde_json::from_value::<
-                            crate::schema::s2c_notices::RoomDeletedMessage,
+                            bakasync_schema::notices::RoomDeletedMessage,
                         >(event.value.clone())
                         .is_ok_and(|msg| msg.msg_type == "room:deleted");
                         if room_deleted {

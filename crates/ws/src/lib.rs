@@ -24,7 +24,6 @@
 mod heartbeat;
 mod inbound;
 mod queue;
-pub mod schema;
 pub(crate) mod signal;
 mod transport;
 
@@ -37,7 +36,6 @@ pub use heartbeat::{HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message,
 pub(crate) use inbound::handle_binary_chunk;
 pub use inbound::{MaybeSession, SocketState, dispatch_inbound_envelope};
 pub use queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP, RequestIdDedupe};
-pub use schema::{ClientMessage, Envelope};
 pub use signal::{
     SDP_MAX_LEN, SIGNAL_MESSAGE_TYPE, TARGET_NOT_IN_ROOM_CODE, handle_webrtc_signal, signal_event,
     target_in_room,

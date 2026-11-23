@@ -16,18 +16,19 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::c2s_signal::SignalBody;
-use super::s2c::{
-    PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
-    RoomSnapshotPayload, snapshot_payload,
-};
 use super::s2c_media::{
-    AddedItemView, EntryIssueView, ImportResultMessage, LocalMediaReadMessage,
-    LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage, PreviewEntryView,
-    PreviewResultMessage,
+    LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
 };
-use super::s2c_notices::{
+use crate::import_views::{
+    AddedItemView, EntryIssueView, ImportResultMessage, PreviewEntryView, PreviewResultMessage,
+};
+use crate::notices::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
     SessionCapabilitiesMessage, SessionClockMessage,
+};
+use crate::snapshot::{
+    PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
+    RoomSnapshotPayload, snapshot_payload,
 };
 use bakasync_domain::state::{Role, RoomState};
 
@@ -322,7 +323,7 @@ mod tests {
                 "u1",
                 "m1",
                 SignalBody {
-                    signal_type: crate::signal::SignalType::Offer,
+                    signal_type: crate::ws::c2s_signal::SignalType::Offer,
                     sdp: Some("v=0".to_owned()),
                     candidate: None,
                     sdp_mid: None,

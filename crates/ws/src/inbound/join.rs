@@ -3,9 +3,6 @@ use tokio::sync::mpsc;
 
 use super::super::{FanoutEvent, WsState};
 use super::{SocketState, send_values};
-use crate::schema::c2s_room::{RoomDeleteMessage, RoomJoinMessage};
-use crate::schema::s2c::{RoomControlMessage, RoomSnapshotMessage};
-use crate::schema::s2c_notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
 use bakasync_domain::state::{Role, now_ms};
 use bakasync_realtime::delete::delete_room;
 use bakasync_realtime::dispatch::join::join_display_fields_valid;
@@ -13,6 +10,9 @@ use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::s2c::room_deleted_event;
 use bakasync_realtime::dispatch::{parse_join_payload, resolve_caller};
 use bakasync_realtime::gate::{self, UNAUTHORIZED_CODE};
+use bakasync_schema::join_msg::{RoomDeleteMessage, RoomJoinMessage};
+use bakasync_schema::notices::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakasync_schema::snapshot::{RoomControlMessage, RoomSnapshotMessage};
 
 /// Run `room:delete` from the owner only (T25): confirm check, store
 /// deletion, `room:deleted` fan-out to every socket in the room (the

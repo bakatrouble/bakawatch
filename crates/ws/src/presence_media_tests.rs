@@ -10,9 +10,9 @@
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
-use super::ClientMessage;
 use super::inbound::SocketState;
 use bakasync_schema::fanout::FanoutEvent;
+use bakasync_schema::ws::c2s::ClientMessage;
 
 use super::{WsState, dispatch_inbound_envelope};
 use bakasync_domain::state::{

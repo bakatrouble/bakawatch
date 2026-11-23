@@ -14,16 +14,16 @@
 //! [`Router::route`](bakasync_realtime::dispatch::router::Router) before this
 //! handler.
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
 use bakasync_schema::fanout::FanoutEvent;
 
 use super::{WsState, inbound::SocketState};
-use crate::schema::ServerMessage;
-use crate::schema::c2s_signal::{LocalMediaSignalMessage, SignalBody};
 use bakasync_realtime::dispatch::router::error_event;
+use bakasync_schema::ws::c2s_signal::SignalType;
+use bakasync_schema::ws::c2s_signal::{LocalMediaSignalMessage, SignalBody};
+use bakasync_schema::ws::s2c_envelope::ServerMessage;
 
 /// Canonical C2S/S2C message name.
 pub const SIGNAL_MESSAGE_TYPE: &str = "local-media:webrtc:signal";
@@ -42,17 +42,6 @@ pub const SDP_MLINE_INDEX_MAX: i64 = 64;
 pub const USER_ID_MAX_LEN: usize = 128;
 /// Media id bound: non-empty, room for a uuid and schema growth.
 pub const LOCAL_MEDIA_ID_MAX_LEN: usize = 128;
-
-/// The four signal kinds (`schemas.ts`: offer | answer | ice | hangup).
-/// @openapi
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SignalType {
-    Offer,
-    Answer,
-    Ice,
-    Hangup,
-}
 
 /// A validated C2S signal: who serves which media, who receives it, and the
 /// bounded SDP/ICE body.
@@ -93,7 +82,7 @@ fn bounded_str(raw: &str, max: usize) -> Option<String> {
 /// fields were already ignored by the struct decode; the S2C echo is rebuilt
 /// from the known fields only.
 pub fn parse_signal_message(
-    msg: &crate::schema::c2s_signal::LocalMediaSignalMessage,
+    msg: &bakasync_schema::ws::c2s_signal::LocalMediaSignalMessage,
 ) -> Result<ParsedSignal, SignalError> {
     parse_signal_fields(&msg.local_media_id, &msg.target_user_id, &msg.signal)
 }
@@ -101,7 +90,7 @@ pub fn parse_signal_message(
 fn parse_signal_fields(
     local_media_id: &str,
     target_user_id: &str,
-    signal: &crate::schema::c2s_signal::SignalBody,
+    signal: &bakasync_schema::ws::c2s_signal::SignalBody,
 ) -> Result<ParsedSignal, SignalError> {
     let local_media_id =
         bounded_str(local_media_id, LOCAL_MEDIA_ID_MAX_LEN).ok_or(SignalError::InvalidPayload)?;

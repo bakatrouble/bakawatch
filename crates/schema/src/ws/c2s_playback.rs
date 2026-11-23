@@ -1,20 +1,13 @@
 //! Flat C2S playback commands (T11).
 //!
-//! Thin re-export of [`bakasync_schema::playback_msg`]
+//! Thin re-export of [`crate::playback_msg`]
 //! plus the typed-message conversion (needs the [`ClientMessage`] union).
 //! Owner or moderator only; guests are nacked before the handler runs.
 //! Success answers nothing directly — the sender learns the new state through
 //! the fanned-out `room:control`, like every other member.
 
 use super::c2s::ClientMessage;
-
-pub use bakasync_schema::playback_msg::{
-    PlaybackCommand, PlaybackError, PlaybackOp, decode_command,
-};
-pub use bakasync_schema::playback_msg::{
-    PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
-    PlaybackSeekMessage, check_command,
-};
+use crate::playback_msg::{PlaybackCommand, PlaybackError, check_command};
 
 /// Build one playback command from its already-parsed typed message: no
 /// re-decode, just the range checks. `Err` means nack `invalid_payload`.

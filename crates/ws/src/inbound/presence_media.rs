@@ -15,9 +15,6 @@ use bakasync_schema::fanout::FanoutEvent;
 
 use super::{SocketState, send_values};
 use crate::WsState;
-use crate::schema::c2s_media::{
-    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
-};
 use bakasync_domain::state::now_ms;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::dispatch::{presence_batch_event, s2c::presence_entries};
@@ -26,6 +23,9 @@ use bakasync_realtime::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
 use bakasync_realtime::store::RoomStateUpdateError;
+use bakasync_schema::presence_msg::{
+    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+};
 
 /// Resolve the target room: the envelope's `roomId`, else the socket's
 /// joined room.

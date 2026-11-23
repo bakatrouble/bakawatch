@@ -195,7 +195,7 @@ async fn revision_increments_on_every_successful_write() {
 #[tokio::test]
 async fn concurrent_play_and_playlist_rename_both_survive() {
     use bakasync_realtime::playlist_cmd::rename;
-    use bakasync_ws::schema::decode_playlist_command;
+    use bakasync_schema::playlist_msg::decode_playlist_command;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());

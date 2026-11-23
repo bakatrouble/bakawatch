@@ -7,8 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Envelope;
-use crate::signal::SignalType;
+use crate::envelope::Envelope;
 
 /// P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the
 /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by
@@ -65,4 +64,15 @@ pub struct LocalMediaSignalMessage {
     /// Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus
     /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`.
     pub signal: SignalBody,
+}
+
+/// The four signal kinds (`schemas.ts`: offer | answer | ice | hangup).
+/// @openapi
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SignalType {
+    Offer,
+    Answer,
+    Ice,
+    Hangup,
 }

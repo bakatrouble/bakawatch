@@ -25,3 +25,4 @@ pub mod playback_msg;
 pub mod playlist_msg;
 pub mod presence_msg;
 pub mod snapshot;
+pub mod ws;

@@ -11,7 +11,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::schema::ServerMessage;
+use bakasync_schema::ws::s2c_envelope::ServerMessage;
 
 /// Default interval between server pings.
 pub const PING_INTERVAL: Duration = Duration::from_secs(20);

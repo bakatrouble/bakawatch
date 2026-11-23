@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 
 use bakasync_domain::state::{OwnerKind, PlaylistItem, Role, create_room_state};
 use bakasync_realtime::hub::RoomHub;
-use bakasync_ws::{ClientMessage, SocketState, WsState};
+use bakasync_schema::ws::c2s::ClientMessage;
+use bakasync_ws::{SocketState, WsState};
 
 const ROOM: &str = "room-1";
 const PARENT: &str = "parent-1";

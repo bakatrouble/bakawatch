@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Envelope;
+use crate::envelope::Envelope;
 
 /// SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
 ///

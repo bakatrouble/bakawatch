@@ -79,7 +79,7 @@ flowchart TD
 
 - **Leaf:** `bakasync-config`, `bakasync-domain`, `bakasync-ratelimit`,
   `bakasync-telemetry` (no bakasync dependencies).
-- **Vocabulary:** `bakasync-schema` (on domain). `bakasync-telemetry` is the
+- **Vocabulary:** `bakasync-schema` (on domain, ratelimit). `bakasync-telemetry` is the
   alert/log vocabulary and stays a leaf so every crate can redact without
   pulling the domain in.
 - **Domain:** `bakasync-domain` is the room and playback vocabulary with
