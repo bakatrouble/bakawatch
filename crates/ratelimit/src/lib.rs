@@ -10,19 +10,6 @@
 //! in-process WS buckets have no I/O to fail. WS buckets are per-process by
 //! design: a single node holds no Valkey pub/sub.
 
-// See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
-// while production builds warn on panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod http;
 pub mod keys;
 pub mod metrics;

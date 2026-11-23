@@ -36,19 +36,6 @@
 //! `cli::admin`, session bookkeeping in `bakawatch-api`) stays with its
 //! callers, generic over these traits.
 
-// See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
-// while production builds warn on panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod admin;
 pub mod cli_admin;
 pub mod contract;

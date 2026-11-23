@@ -16,19 +16,6 @@
 //! only link the library crate, never the binary (`main.rs`), so the
 //! `admin_cli` tests need `bakawatch::cli::admin` from here.
 
-// See `Cargo.toml [lints]`: test code may unwrap/expect freely (unit tests
-// run under `cfg(test)`), while production builds deny panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod cli;
 pub mod error;
 pub mod openapi;

@@ -21,19 +21,6 @@
 //!   ws-owned [`bakawatch_realtime::config::WsConfig`] from [`bakawatch_config::ServeConfig`] (the ws
 //!   crate never imports the config layer).
 
-// See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
-// while production builds warn on panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod app;
 pub mod ratelimit_layers;
 pub mod routes;

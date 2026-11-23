@@ -1,16 +1,3 @@
-// Unit tests for the binary target may unwrap/expect freely (see
-// `Cargo.toml [lints]`); the served code still denies panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 use std::net::SocketAddr;
 use std::process::ExitCode;
 

@@ -11,19 +11,6 @@
 //!
 //! Pure serde types with no transport.
 
-// See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
-// while production builds warn on panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod http;
 pub mod room;
 pub mod shared;

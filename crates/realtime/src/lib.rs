@@ -10,19 +10,6 @@
 //! * [`config`]: the engine-owned [`config::WsConfig`] filled from the API
 //!   serve config (the crate never imports the config layer).
 
-// See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
-// while production builds warn on panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod admin_rooms;
 pub mod admission;
 pub mod argon;

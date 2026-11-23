@@ -38,19 +38,6 @@
 //! `real_binary_extracts_metadata` (needs `YTDLP_BIN`), and the
 //! live-Valkey round-trips (need `VALKEY_URL` / `VALKEY_TEST_URL`).
 
-// See the crate `Cargo.toml [lints]`: test code may unwrap/expect freely,
-// while production builds warn on panicking helpers.
-#![cfg_attr(
-    test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::dbg_macro,
-        clippy::todo,
-        clippy::unimplemented
-    )
-)]
-
 pub mod duration;
 pub mod local;
 pub mod model;
