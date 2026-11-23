@@ -25,7 +25,7 @@ use self::stream_plan::plan;
 use crate::url_safety::guard::DnsLookup;
 use crate::url_safety::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
 use crate::ytdlp::{VideoInfo, YtDlp};
-use bakasync_schema::shared::playback_mode::PlaybackMode;
+use bakasync_schema::shared::PlaybackMode;
 
 pub use crate::model::{
     AudioTrack, MediaStream, PairedAudio, PairedHls, PairedVideo, ResolveFailure, ResolvedMedia,

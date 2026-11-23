@@ -10,7 +10,7 @@ use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
 };
 use bakasync_media::local::viewer::issue_viewer_capability;
-use bakasync_schema::shared::fanout::FanoutEvent;
+use bakasync_schema::shared::FanoutEvent;
 use bakasync_store::media::model::LocalMediaMeta;
 use bakasync_store::media::seams::MediaMetaStore;
 
@@ -183,7 +183,7 @@ pub async fn attach_viewer_token(hub: &RoomHub, room: &str, user: &str, direct: 
     };
     for event in direct {
         if let Ok(mut capabilities) = serde_json::from_value::<
-            bakasync_schema::shared::notices::SessionCapabilitiesMessage,
+            bakasync_schema::shared::SessionCapabilitiesMessage,
         >(event.clone())
             && capabilities.msg_type == "session:capabilities"
         {

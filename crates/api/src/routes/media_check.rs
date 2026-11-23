@@ -11,7 +11,7 @@
 //! failureReason, message}`. The `10/min per IP` limit is installed by
 //! [`router`]; the layer answers 429 itself.
 
-use bakasync_schema::http::media_check::MediaCheckBody;
+use bakasync_schema::http::MediaCheckBody;
 use std::sync::Arc;
 
 use axum::{
@@ -36,7 +36,8 @@ use bakasync_media::ytdlp::YtDlp;
 use bakasync_ratelimit::metrics::{
     MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,
 };
-use bakasync_schema::http::media_check::{CheckFailure, CheckSuccess, MEDIA_CHECK_URL_MAX_BYTES};
+use bakasync_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakasync_schema::http::{CheckFailure, CheckSuccess};
 
 /// Trimmed input with a bare host upgraded to `https://`.
 /// Returns `None` for empty input.

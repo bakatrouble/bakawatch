@@ -5,7 +5,7 @@
 use std::future::Future;
 
 use bakasync_domain::caller::Caller;
-use bakasync_schema::shared::fanout::FanoutEvent;
+use bakasync_schema::shared::FanoutEvent;
 use bakasync_store::{AuditLog, RoomRegistry};
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};

@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Deserializer};
 
-use super::shared::AnonymousIdentity;
+use crate::http::AnonymousIdentity;
 use bakasync_domain::state::Role;
 
 /// Absent reads as `None` (leave unchanged); present-null reads as

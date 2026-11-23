@@ -10,7 +10,7 @@ use bakasync_realtime::room_settings::SettingsRefusal as SettingsError;
 use bakasync_realtime::room_settings::validate::{
     ValidatedPatch, apply_patch, authorize_and_validate,
 };
-use bakasync_schema::http::room_settings::RoomSettingsPatch;
+use bakasync_schema::http::RoomSettingsPatch;
 
 fn owner_actor() -> Caller {
     Caller::Account {

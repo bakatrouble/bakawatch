@@ -9,9 +9,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::shared::AnonymousIdentity;
-use crate::shared::import_views::ImportOutcome;
-use crate::shared::snapshot::RoomStateView;
+use crate::http::AnonymousIdentity;
+use crate::shared::ImportOutcome;
+use crate::shared::RoomStateView;
 
 /// `POST /api/rooms/{id}/playlist/items` JSON body: queue a remote URL.
 #[derive(Debug, Deserialize)]

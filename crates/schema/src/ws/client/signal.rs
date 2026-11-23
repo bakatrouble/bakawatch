@@ -2,12 +2,12 @@
 //!
 //! Signaling is never gated so a guest viewer can offer/answer the provider.
 //! The same wire name travels S2C as the forwarded echo
-//! ([`super::s2c_media::LocalMediaSignalReceiveMessage`]); unknown C2S fields
+//! ([`crate::ws::LocalMediaSignalReceiveMessage`]); unknown C2S fields
 //! are stripped when the echo is rebuilt.
 
 use serde::{Deserialize, Serialize};
 
-use crate::ws::envelope::Envelope;
+use crate::ws::Envelope;
 
 /// P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the
 /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by

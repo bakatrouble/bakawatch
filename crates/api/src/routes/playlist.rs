@@ -28,7 +28,7 @@ use crate::routes::http_problem::problem_response;
 use bakasync_config::ServeConfig;
 use bakasync_domain::state::RoomState;
 use bakasync_realtime::playlist_rest::PlaylistRestError;
-use bakasync_schema::http::playlist::PlaylistStateResponse;
+use bakasync_schema::http::PlaylistStateResponse;
 use bakasync_store::Store;
 use bakasync_ws::WsState;
 
@@ -114,7 +114,7 @@ where
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
         room_id: state.room_id.clone(),
-        state: bakasync_schema::shared::snapshot::RoomStateView::of(state),
+        state: bakasync_schema::shared::RoomStateView::of(state),
     }
 }
 

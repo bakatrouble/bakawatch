@@ -25,7 +25,7 @@ use bakasync_api::routes::oidc_routes::{OidcState, callback, login, router};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::oidc_flow::{OidcConfig, PendingLogin, save_pending};
 use bakasync_auth::sessions::test_session;
-use bakasync_schema::http::oidc_routes::CallbackQuery;
+use bakasync_schema::http::CallbackQuery;
 
 use axum::http::header;
 use bakasync_store::Store;

@@ -31,8 +31,8 @@ use bakasync_realtime::playlist_cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
-use bakasync_schema::shared::playback_mode::PlaybackMode;
-use bakasync_schema::shared::playlist_msg::AdvanceReason;
+use bakasync_schema::shared::AdvanceReason;
+use bakasync_schema::shared::PlaybackMode;
 
 struct FakeDns;
 

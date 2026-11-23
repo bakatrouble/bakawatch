@@ -1,7 +1,7 @@
 use super::*;
 use bakasync_realtime::playlist_cmd::PlaylistCmdError;
 use bakasync_realtime::playlist_rest::{AuthDeny, PlaylistRestError};
-use bakasync_schema::http::playlist::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
+use bakasync_schema::http::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
 
 #[test]
 fn reducer_errors_map_to_ws_nack_codes() {

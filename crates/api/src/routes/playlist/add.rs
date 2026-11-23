@@ -24,7 +24,7 @@ use bakasync_realtime::playlist_local::{AddLocalParams, add_local, parse_add_loc
 use bakasync_realtime::playlist_rest::{
     FollowUp, PlaylistRestError, RestIdentity, RestMutation, mutate,
 };
-use bakasync_schema::http::playlist::{AddLocalRequest, AddUrlRequest};
+use bakasync_schema::http::{AddLocalRequest, AddUrlRequest};
 use bakasync_ws::WsState;
 
 /// Queue a remote URL.

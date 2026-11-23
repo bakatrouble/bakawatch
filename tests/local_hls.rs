@@ -28,8 +28,8 @@ use bakasync_media::local::{
     apply_abr_to_meta, parse_abr_publish, viewer::issue_viewer_capability,
 };
 use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::shared::abr::AbrVariant;
-use bakasync_schema::ws::c2s::ClientMessage;
+use bakasync_schema::shared::AbrVariant;
+use bakasync_schema::ws::ClientMessage;
 use bakasync_store::Store;
 use bakasync_store::media::model::{AbrInfo, LocalMediaMeta};
 use bakasync_store::media::seams::MediaMetaStore as _;
@@ -69,7 +69,7 @@ fn publish_payload(parent: &str, duration: f64, variants: &[Value]) -> Value {
 fn decode_publish(
     payload: &Value,
 ) -> Result<bakasync_media::local::AbrPublish, bakasync_media::local::AbrPublishError> {
-    let msg: bakasync_schema::ws::c2s_media::AbrPublishMessage =
+    let msg: bakasync_schema::ws::AbrPublishMessage =
         serde_json::from_value(payload.clone()).expect("envelope shape");
     parse_abr_publish(bakasync_media::local::AbrPublishFields {
         parent_local_media_id: &msg.parent_local_media_id,

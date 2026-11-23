@@ -7,7 +7,7 @@ use super::cors_probe::{CorsProbe, ProbeTransport};
 use super::{Extractor, ResolveFailure, ResolveInput, resolve_media_source};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakasync_schema::shared::playback_mode::PlaybackMode;
+use bakasync_schema::shared::PlaybackMode;
 
 /// What a check depends on: the extractor, the CORS probe, DNS, and the
 /// private-host allow list.

@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
 use super::inbound::SocketState;
-use bakasync_schema::shared::fanout::FanoutEvent;
-use bakasync_schema::ws::c2s::ClientMessage;
+use bakasync_schema::shared::FanoutEvent;
+use bakasync_schema::ws::ClientMessage;
 
 use super::{WsState, dispatch_inbound_envelope};
 use bakasync_domain::state::{

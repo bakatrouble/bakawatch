@@ -5,10 +5,10 @@ use crate::WsState;
 use bakasync_domain::state::now_ms;
 use bakasync_realtime::dispatch::router::error_event;
 use bakasync_realtime::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-use bakasync_schema::shared::playlist_msg::PlaylistCommand;
-use bakasync_schema::ws::c2s::ClientMessage;
-use bakasync_schema::ws::c2s_playlist_cmd::command_from_message;
-use bakasync_schema::ws::c2s_playlist_ingest::PlaylistPreviewMessage;
+use bakasync_schema::shared::PlaylistCommand;
+use bakasync_schema::ws::ClientMessage;
+use bakasync_schema::ws::PlaylistPreviewMessage;
+use bakasync_schema::ws::client::playlist_cmd::command_from_message;
 
 /// Run a `playlist:*` command (T12): apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran

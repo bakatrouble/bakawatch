@@ -10,15 +10,15 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use bakasync_schema::http::account_delete::DeleteAccountResponse;
+use bakasync_schema::http::DeleteAccountResponse;
 use tower_sessions::Session;
 
 use bakasync_auth::account::DeleteError;
 
 use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
 use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
-use bakasync_schema::http::account_delete::DeleteAccountRequest;
-use bakasync_schema::http::problem::ProblemBody;
+use bakasync_schema::http::DeleteAccountRequest;
+use bakasync_schema::http::ProblemBody;
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
     problem_response(status, code, Some(message))

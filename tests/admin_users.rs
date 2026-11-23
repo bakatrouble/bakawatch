@@ -27,7 +27,7 @@ use bakasync_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
 use bakasync_api::session::layer::SESSION_COOKIE_NAME;
 use bakasync_auth::session_store::ValkeySessionStore;
 use bakasync_auth::sessions::{login_session, test_session};
-use bakasync_schema::http::auth::LoginRequest;
+use bakasync_schema::http::account::auth::LoginRequest;
 use bakasync_store::AuditLog;
 use bakasync_store::Store;
 use bakasync_store::accounts::PasswordStore;

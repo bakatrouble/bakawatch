@@ -20,8 +20,8 @@ use bakasync_media::local::relay::{
     ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
     parse_chunk_payload,
 };
-use bakasync_schema::shared::fanout::Fanout;
-use bakasync_schema::ws::c2s_media::LocalMediaChunkMessage;
+use bakasync_schema::shared::Fanout;
+use bakasync_schema::ws::LocalMediaChunkMessage;
 use base64::Engine as _;
 
 /// Decode the flat JSON envelope into the media-owned view, then parse —
@@ -106,7 +106,7 @@ async fn binary_chunk_completes_pending_read() {
     ready_rx.await.unwrap();
 
     let (request_id, parked) = pending.begin();
-    fanout.publish(bakasync_schema::shared::fanout::FanoutEvent::broadcast(
+    fanout.publish(bakasync_schema::shared::FanoutEvent::broadcast(
         bakasync_media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
     ));
     let got = tokio::time::timeout(Duration::from_secs(5), parked)

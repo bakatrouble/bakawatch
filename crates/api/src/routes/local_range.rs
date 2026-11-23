@@ -15,7 +15,7 @@ use crate::routes::http_problem::problem_response;
 use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
 use bakasync_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
 use bakasync_media::local::{MAX_AGE_SECS, content_range_value};
-use bakasync_schema::http::local_range::LocalQuery;
+use bakasync_schema::http::LocalQuery;
 use bakasync_store::media::seams::LocalStore;
 use bakasync_ws::WsState;
 

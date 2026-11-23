@@ -22,7 +22,7 @@ use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
 use bakasync_config::ServeConfig;
-use bakasync_schema::http::me::{MeResponse, MeUser};
+use bakasync_schema::http::{MeResponse, MeUser};
 use bakasync_store::Store;
 
 /// Config knobs this route reads (copied out of [`ServeConfig`]).

@@ -14,23 +14,21 @@
 
 use serde::Deserialize;
 
-use super::c2s_media::{
-    AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage,
-};
-use super::c2s_playlist_ingest::PlaylistPreviewMessage;
-use super::c2s_signal::LocalMediaSignalMessage;
-use super::message_kind::MessageKind;
-use crate::shared::join_msg::{RoomDeleteMessage, RoomJoinMessage};
-use crate::shared::playback_msg::{
+use crate::shared::{ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage};
+use crate::shared::{
     PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
     PlaybackSeekMessage,
 };
-use crate::shared::playlist_msg::{
+use crate::shared::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
     PlaylistItemTitleMessage, PlaylistSelectMessage,
 };
-use crate::shared::presence_msg::{
-    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+use crate::shared::{RoomDeleteMessage, RoomJoinMessage};
+use crate::ws::LocalMediaSignalMessage;
+use crate::ws::MessageKind;
+use crate::ws::PlaylistPreviewMessage;
+use crate::ws::{
+    AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage,
 };
 
 /// Every client-to-server message, one variant per wire `type`.

@@ -6,7 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ws::envelope::{Envelope, opt_bool_lenient};
+use crate::ws::Envelope;
+use crate::ws::envelope::opt_bool_lenient;
 use bakasync_domain::state::LoopMode;
 
 /// Position cap (ms): one day. Larger is rejected.

@@ -15,7 +15,7 @@ use bakasync_media::resolve::{ExtractFailure, Extractor};
 use bakasync_media::url_safety::guard::AllowList;
 use bakasync_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakasync_media::ytdlp::VideoInfo;
-use bakasync_schema::http::media_check::MEDIA_CHECK_URL_MAX_BYTES;
+use bakasync_schema::http::media::check::MEDIA_CHECK_URL_MAX_BYTES;
 
 #[derive(Clone)]
 struct FakeDns;

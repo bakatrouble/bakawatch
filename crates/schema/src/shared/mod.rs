@@ -1,13 +1,39 @@
 //! Shared payloads: value types the WebSocket and HTTP layers both use, plus
 //! the in-process fan-out channel. Each module stays a single vocabulary.
 
-pub mod abr;
 pub mod fanout;
-pub mod import_views;
-pub mod join_msg;
-pub mod notices;
-pub mod playback_mode;
-pub mod playback_msg;
-pub mod playlist_msg;
-pub mod presence_msg;
-pub mod snapshot;
+pub mod media;
+pub mod playback;
+pub mod playlist;
+pub mod room;
+
+pub use fanout::{Fanout, FanoutEvent};
+pub use media::abr::AbrVariant;
+pub use playback::command::{
+    PlaybackCommand, PlaybackError, PlaybackLoopVideoMessage, PlaybackOp, PlaybackPauseMessage,
+    PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
+};
+pub use playback::mode::PlaybackMode;
+pub use playlist::command::{
+    AdvanceReason, PlaylistAdvanceMessage, PlaylistCommand, PlaylistItemDurationMessage,
+    PlaylistItemErrorMessage, PlaylistItemTitleMessage, PlaylistSelectMessage,
+};
+pub use playlist::import::{
+    AddedItemView, EntryIssueView, ImportOutcome, ImportResultMessage, PreviewEntryView,
+    PreviewResultMessage,
+};
+pub use room::join::{RoomDeleteMessage, RoomJoinMessage, SessionKind};
+pub use room::notices::{
+    AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
+    RoomErrorMessage, RoomErrorPayload, RoomJoinRejectedMessage, RoomJoinRejectedPayload,
+    SessionCapabilitiesMessage, SessionCapabilitiesPayload, SessionClockMessage,
+    SessionClockPayload,
+};
+pub use room::presence::{
+    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+};
+pub use room::snapshot::{
+    PlaybackPosition, PresenceBatchBody, PresenceBatchMessage, PresenceEntry, RoomControlMessage,
+    RoomControlPayload, RoomPlaybackPayload, RoomSnapshotMessage, RoomSnapshotPayload,
+    RoomStateView, RoomStructurePayload,
+};

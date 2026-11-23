@@ -32,8 +32,8 @@ use bakasync_domain::state::Role;
 use bakasync_ratelimit::room::RoomUser;
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::dispatch::router::{RouteOutcome, error_event};
-use bakasync_schema::shared::notices::RoomErrorMessage;
-use bakasync_schema::ws::c2s::ClientMessage;
+use bakasync_schema::shared::RoomErrorMessage;
+use bakasync_schema::ws::ClientMessage;
 
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;

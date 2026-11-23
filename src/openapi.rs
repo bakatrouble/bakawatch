@@ -16,7 +16,7 @@
 //! Auth: the API authenticates by session cookie (`bakasync_session`, see
 //! [`bakasync_api::session::layer::SESSION_COOKIE_NAME`]), documented as the
 //! `sessionCookie` apiKey-in-cookie scheme; protected operations require it.
-//! Errors are the real [`bakasync_schema::http::problem`] bodies (oas-forge
+//! Errors are the real [`bakasync_schema::http::system::problem`] bodies (oas-forge
 //! `@problem` cannot express the `error`/`rooms` members), referenced as
 //! `application/problem+json`.
 

@@ -8,7 +8,7 @@ use crate::playlist_cmd::{PlaylistCtx, add_resolving, apply_resolve_error, apply
 use bakasync_domain::state::{OwnerKind, RoomState, create_room_state};
 use bakasync_media::model::{ResolvedMedia, SourceKind, TextTrack};
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup, DnsLookupError};
-use bakasync_schema::shared::playback_mode::PlaybackMode;
+use bakasync_schema::shared::PlaybackMode;
 use serde_json::json;
 
 struct PublicDns;
@@ -118,7 +118,7 @@ fn failed_resolve_sets_error_and_keeps_row() {
 /// transport maps the failure to `invalid_payload`).
 #[test]
 fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
-    use bakasync_schema::shared::playlist_msg::decode_playlist_command;
+    use bakasync_schema::shared::playlist::command::decode_playlist_command;
     fn envelope(msg_type: &str, fields: serde_json::Value) -> serde_json::Value {
         let mut envelope = fields;
         envelope.as_object_mut().expect("fields object").insert(

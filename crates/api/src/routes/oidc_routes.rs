@@ -31,8 +31,8 @@ use bakasync_auth::oidc_complete::{
 use bakasync_auth::oidc_flow::OidcConfig;
 use bakasync_auth::oidc_provider::OidcFailure;
 use bakasync_config::ServeConfig;
-use bakasync_schema::http::auth::AuthUser;
-use bakasync_schema::http::oidc_routes::CallbackQuery;
+use bakasync_schema::http::AuthUser;
+use bakasync_schema::http::CallbackQuery;
 use bakasync_store::Store;
 
 /// Build the OIDC config from the already-parsed serve config.

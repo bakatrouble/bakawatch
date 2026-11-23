@@ -23,7 +23,7 @@ use tower_sessions::Session;
 use super::auth::AuthConfig;
 use bakasync_auth::account::ChangeError;
 use bakasync_auth::session_store::ValkeySessionStore;
-use bakasync_schema::http::account_routes::PasswordRequest;
+use bakasync_schema::http::PasswordRequest;
 use bakasync_store::Store;
 
 pub use bakasync_store::password::TRACK_SESSION_SCRIPT;

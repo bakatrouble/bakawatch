@@ -31,7 +31,7 @@ use super::{
     now_ms,
     queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
 };
-use bakasync_schema::ws::c2s::ClientMessage;
+use bakasync_schema::ws::ClientMessage;
 
 /// Close code when the per-socket outbound queue overflows (try again later).
 pub const CLOSE_QUEUE_FULL: u16 = 1013;
@@ -306,7 +306,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         // message above is the last frame this socket sends.
                         // The type is read through the typed S2C struct.
                         let room_deleted = serde_json::from_value::<
-                            bakasync_schema::shared::notices::RoomDeletedMessage,
+                            bakasync_schema::shared::RoomDeletedMessage,
                         >(event.value.clone())
                         .is_ok_and(|msg| msg.msg_type == "room:deleted");
                         if room_deleted {

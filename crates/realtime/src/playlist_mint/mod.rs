@@ -31,7 +31,7 @@ use bakasync_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
 use bakasync_media::url_safety::guard::{AllowList, DnsLookup};
-use bakasync_schema::shared::playback_mode::PlaybackMode;
+use bakasync_schema::shared::PlaybackMode;
 use bakasync_store::leases::ReclaimDecision;
 use bakasync_store::seams::ReclaimRoomStore;
 use bakasync_store::tokens::{MintMeta, TokenStore, proxy_url};

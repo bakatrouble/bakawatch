@@ -3,7 +3,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use super::rate_limit::RateLimitSnapshot;
+use crate::http::RateLimitSnapshot;
 
 /// `YtDlpMetrics` with camelCase keys for the health body. (The metrics
 /// struct itself keeps snake_case; the rename lives here so the T16-owned

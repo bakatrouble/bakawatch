@@ -23,7 +23,8 @@ use serde_json::{Value, json};
 
 use bakasync_domain::state::{LoopMode, OwnerKind, RoomState, create_room_state};
 use bakasync_realtime::playback::{apply_command, control_event};
-use bakasync_schema::shared::playback_msg::{PlaybackCommand, PlaybackError, decode_command};
+use bakasync_schema::shared::playback::command::decode_command;
+use bakasync_schema::shared::{PlaybackCommand, PlaybackError};
 
 fn rig() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1000)

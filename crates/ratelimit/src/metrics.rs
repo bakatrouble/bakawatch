@@ -11,9 +11,9 @@
 //! counted 429 with a response-extension marker; an outer counter skips
 //! marked responses, attributing the rejection to the innermost limit.
 
-use bakasync_schema::http::rate_limit::LimitRejections;
-use bakasync_schema::http::rate_limit::RateLimitLimits;
-use bakasync_schema::http::rate_limit::RateLimitSnapshot;
+use bakasync_schema::http::LimitRejections;
+use bakasync_schema::http::RateLimitLimits;
+use bakasync_schema::http::RateLimitSnapshot;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 

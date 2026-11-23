@@ -1,11 +1,11 @@
-use bakasync_schema::ws::c2s_signal::SignalType;
+use bakasync_schema::ws::SignalType;
 use serde_json::{Value, json};
 
 use super::*;
 use bakasync_domain::state::{OwnerKind, Participant, Role, add_participant, create_room_state};
 use bakasync_realtime::dispatch::join::SessionKind;
 use bakasync_realtime::gate;
-use bakasync_schema::ws::c2s_signal::LocalMediaSignalMessage;
+use bakasync_schema::ws::LocalMediaSignalMessage;
 
 fn offer_envelope() -> Value {
     json!({

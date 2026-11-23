@@ -17,7 +17,7 @@ pub(crate) async fn handle_local_chunk(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::c2s_media::LocalMediaChunkMessage,
+    msg: &bakasync_schema::ws::LocalMediaChunkMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
@@ -54,7 +54,7 @@ pub(crate) async fn handle_local_ready(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::c2s_media::LocalMediaReadyMessage,
+    msg: &bakasync_schema::ws::LocalMediaReadyMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:ready") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
@@ -87,7 +87,7 @@ pub(crate) async fn handle_abr_publish(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::c2s_media::AbrPublishMessage,
+    msg: &bakasync_schema::ws::AbrPublishMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:abr:publish") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
@@ -113,7 +113,7 @@ pub(crate) async fn handle_viewer_remint(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
     sock: &mut SocketState,
-    msg: &bakasync_schema::ws::c2s_media::ViewerRemintMessage,
+    msg: &bakasync_schema::ws::ViewerRemintMessage,
 ) -> bool {
     let room = msg
         .envelope

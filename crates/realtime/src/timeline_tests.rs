@@ -11,9 +11,9 @@ use super::playlist_advance::{AdvanceOutcome, advance};
 use super::playlist_cmd::{PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder};
 use super::playlist_live::SyncOutcome;
 use bakasync_domain::state::{OwnerKind, PlaylistItem, create_room_state};
-use bakasync_schema::shared::playback_msg::PlaybackOp;
-use bakasync_schema::shared::playlist_msg::AdvanceReason;
-use bakasync_schema::shared::playlist_msg::decode_playlist_command;
+use bakasync_schema::shared::AdvanceReason;
+use bakasync_schema::shared::PlaybackOp;
+use bakasync_schema::shared::playlist::command::decode_playlist_command;
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
 /// cap: the C2S playback commands round-trip through their wire names.

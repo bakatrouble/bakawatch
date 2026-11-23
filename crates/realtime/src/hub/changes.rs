@@ -2,7 +2,7 @@
 //! through an HTTP route rather than a socket command.
 
 use bakasync_domain::state::RoomState;
-use bakasync_schema::shared::fanout::FanoutEvent;
+use bakasync_schema::shared::FanoutEvent;
 
 use super::RoomHub;
 use crate::dispatch::s2c::admission_changed_event;

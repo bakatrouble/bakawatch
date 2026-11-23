@@ -24,11 +24,11 @@
 //! [`RateLimitMetrics`](bakasync_ratelimit::metrics::RateLimitMetrics)
 //! (attached via [`HealthState::with_rate_metrics`]).
 
-use bakasync_schema::http::health::HealthResponse;
-use bakasync_schema::http::health::HealthYtDlp;
-use bakasync_schema::http::health::ReadyResponse;
-use bakasync_schema::http::health::YtDlpMetricsBody;
-use bakasync_schema::http::rate_limit::RateLimitSnapshot;
+use bakasync_schema::http::HealthResponse;
+use bakasync_schema::http::HealthYtDlp;
+use bakasync_schema::http::RateLimitSnapshot;
+use bakasync_schema::http::ReadyResponse;
+use bakasync_schema::http::YtDlpMetricsBody;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;

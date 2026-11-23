@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::shared::playback_mode::PlaybackMode;
+use crate::shared::PlaybackMode;
 
 /// Max media-check URL length in bytes (raw input, before normalization).
 /// Bounds the buffer the handler parses and echoes back.

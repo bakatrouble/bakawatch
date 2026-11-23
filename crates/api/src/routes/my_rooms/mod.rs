@@ -18,7 +18,8 @@ use tower_sessions::Session;
 use super::admin::{err, internal_error};
 use bakasync_auth::caller;
 use bakasync_realtime::owned_rooms::{RoomCard, owned_room_cards};
-use bakasync_schema::http::my_rooms::{CurrentItem, MY_ROOMS_MAX, MyRoomRow};
+use bakasync_schema::http::rooms::mine::MY_ROOMS_MAX;
+use bakasync_schema::http::{CurrentItem, MyRoomRow};
 use bakasync_store::Store;
 
 /// Handler state: the connected store.

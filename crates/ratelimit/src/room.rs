@@ -6,7 +6,7 @@
 //! in the sibling [`crate::http`], [`crate::keys`] and [`crate::metrics`]
 //! modules.
 
-use bakasync_schema::ws::message_kind::MessageKind;
+use bakasync_schema::ws::MessageKind;
 use std::num::NonZeroU32;
 use std::time::Duration;
 

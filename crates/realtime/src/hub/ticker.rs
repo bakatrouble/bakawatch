@@ -13,7 +13,7 @@ use super::RoomHub;
 use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
 use crate::dispatch::{control_event, s2c::presence_entries};
 use bakasync_domain::state::now_ms;
-use bakasync_schema::shared::fanout::FanoutEvent;
+use bakasync_schema::shared::FanoutEvent;
 
 /// Start the ticker for `room` unless one is already running.
 pub fn ensure_started(room_id: &str, state: RoomHub) {

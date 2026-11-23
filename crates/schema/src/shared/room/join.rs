@@ -4,7 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ws::envelope::{Envelope, opt_string_lenient};
+use crate::ws::Envelope;
+use crate::ws::envelope::opt_string_lenient;
 
 /// Session kind from `room:join`. Defaults to `room`.
 /// @openapi

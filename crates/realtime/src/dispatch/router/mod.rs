@@ -24,9 +24,9 @@ use serde_json::Value;
 use crate::gate::{self, UNAUTHORIZED_CODE};
 use bakasync_domain::state::Role;
 use bakasync_ratelimit::room::{RoomLimits, RoomUser};
-use bakasync_schema::shared::join_msg::SessionKind;
-use bakasync_schema::shared::playback_msg::PlaybackOp;
-use bakasync_schema::ws::message_kind::MessageKind;
+use bakasync_schema::shared::PlaybackOp;
+use bakasync_schema::shared::SessionKind;
+use bakasync_schema::ws::MessageKind;
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;

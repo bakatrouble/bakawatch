@@ -5,7 +5,7 @@
 //! through its constructor and serializes it with [`ServerMessage::into_value`],
 //! so the JSON the server sends matches the AsyncAPI schema by construction
 //! instead of an ad hoc `json!` literal. The per-variant `@receive` channel
-//! blocks in [`super::channels`] keep one AsyncAPI operation per message.
+//! blocks in [`crate::ws::channels`] keep one AsyncAPI operation per message.
 //!
 //! The enum is serialize-only on purpose: the inner structs own the `type`
 //! field the AsyncAPI document pins with `const`, so a tagged round-trip
@@ -15,20 +15,21 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use super::c2s_signal::SignalBody;
-use super::s2c_media::{
-    LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
-};
-use crate::shared::import_views::{
+use crate::shared::room::snapshot::snapshot_payload;
+use crate::shared::{
     AddedItemView, EntryIssueView, ImportResultMessage, PreviewEntryView, PreviewResultMessage,
 };
-use crate::shared::notices::{
+use crate::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
     SessionCapabilitiesMessage, SessionClockMessage,
 };
-use crate::shared::snapshot::{
+use crate::shared::{
     PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
-    RoomSnapshotPayload, snapshot_payload,
+    RoomSnapshotPayload,
+};
+use crate::ws::SignalBody;
+use crate::ws::{
+    LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
 };
 use bakasync_domain::state::{Role, RoomState};
 
@@ -323,7 +324,7 @@ mod tests {
                 "u1",
                 "m1",
                 SignalBody {
-                    signal_type: crate::ws::c2s_signal::SignalType::Offer,
+                    signal_type: crate::ws::SignalType::Offer,
                     sdp: Some("v=0".to_owned()),
                     candidate: None,
                     sdp_mid: None,

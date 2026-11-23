@@ -18,7 +18,7 @@ use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
 use crate::routes::local_range;
 use bakasync_media::local::hls::{HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS};
 use bakasync_media::local::serve::{HlsRefusal, RangeService, master_playlist, variant_playlist};
-use bakasync_schema::http::local_hls::HlsQuery;
+use bakasync_schema::http::HlsQuery;
 use bakasync_store::media::seams::LocalStore;
 
 /// RFC 9457 problem body; the message is the stable error code (HLS routes

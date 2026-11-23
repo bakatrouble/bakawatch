@@ -20,7 +20,7 @@ use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 use bakasync_api::routes::HealthState;
 use bakasync_realtime::hub::RoomHub;
-use bakasync_schema::shared::fanout::FanoutEvent;
+use bakasync_schema::shared::FanoutEvent;
 use bakasync_store::test_helpers::live_store;
 use bakasync_ws::{HeartbeatConfig, SocketConfig, WsState};
 

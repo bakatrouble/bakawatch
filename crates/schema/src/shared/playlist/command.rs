@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ws::envelope::Envelope;
+use crate::ws::Envelope;
 
 /// Why the queue advances: the skip button (`skip`, mutators only) or a
 /// viewer's end-of-media report (`ended`, any joined member).

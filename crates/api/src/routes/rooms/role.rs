@@ -32,8 +32,8 @@ use super::RoomsState;
 use crate::routes::http_problem::problem_response;
 use bakasync_auth::caller;
 use bakasync_realtime::participant_role::{RoleAttempt, RoleRefusal, set_role};
-use bakasync_schema::http::rooms::ParticipantRoleRequest;
-use bakasync_schema::shared::snapshot::snapshot_payload;
+use bakasync_schema::http::ParticipantRoleRequest;
+use bakasync_schema::shared::room::snapshot::snapshot_payload;
 use bakasync_ws::WsState;
 
 fn err(status: StatusCode, code: &str) -> Response {

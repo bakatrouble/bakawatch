@@ -10,7 +10,8 @@
 use serde_json::Value;
 
 use bakasync_domain::state::RoomState;
-use bakasync_schema::shared::snapshot::{RoomSnapshotMessage, snapshot_payload};
+use bakasync_schema::shared::RoomSnapshotMessage;
+use bakasync_schema::shared::room::snapshot::snapshot_payload;
 
 /// Build the `room:snapshot` S2C envelope for `state`.
 ///

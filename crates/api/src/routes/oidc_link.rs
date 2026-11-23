@@ -8,14 +8,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use bakasync_schema::http::oidc_link::UnlinkResponse;
+use bakasync_schema::http::UnlinkResponse;
 use tower_sessions::Session;
 
 use bakasync_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
 use bakasync_store::identities::OIDC_PROVIDER;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
-use bakasync_schema::http::oidc_link::ProviderSelect;
+use bakasync_schema::http::ProviderSelect;
 
 fn internal_error() -> OidcResponse {
     err(

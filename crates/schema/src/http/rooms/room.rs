@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use super::shared::AnonymousIdentity;
+use crate::http::AnonymousIdentity;
 use bakasync_domain::state::Role;
 
 /// `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new
