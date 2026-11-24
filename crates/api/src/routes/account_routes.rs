@@ -22,7 +22,7 @@ use tower_sessions::Session;
 
 use super::auth::AuthConfig;
 use bakawatch_auth::account::ChangeError;
-use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_schema::http::PasswordRequest;
 use bakawatch_store::Store;
 

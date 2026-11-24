@@ -102,8 +102,8 @@ async fn valkey_session_delete_and_revoke() {
     use tower_sessions::SessionStore as _;
     use tower_sessions::session::{Id, Record};
 
-    use bakawatch_auth::session_store::ValkeySessionStore;
-    use bakawatch_auth::sessions::SESSION_TTL_DAYS;
+    use bakawatch_auth::session::SESSION_TTL_DAYS;
+    use bakawatch_auth::session::store::ValkeySessionStore;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let uid = format!("revoke-valkey-{}", stamp());

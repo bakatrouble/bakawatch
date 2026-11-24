@@ -11,7 +11,7 @@ use axum::{
 use bakawatch_schema::http::UnlinkResponse;
 use tower_sessions::Session;
 
-use bakawatch_auth::oidc_complete::{CallbackError, UnlinkError, begin_link};
+use bakawatch_auth::oidc::complete::{CallbackError, UnlinkError, begin_link};
 use bakawatch_store::identities::OIDC_PROVIDER;
 
 use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
@@ -109,7 +109,7 @@ pub async fn unlink(
         .provider
         .or_else(|| body.and_then(|b| b.0.provider))
         .unwrap_or_else(|| OIDC_PROVIDER.to_owned());
-    match bakawatch_auth::oidc_complete::unlink(&state.store, &session, &provider).await {
+    match bakawatch_auth::oidc::complete::unlink(&state.store, &session, &provider).await {
         Ok(()) => (StatusCode::OK, Json(UnlinkResponse { ok: true })).into_response(),
         Err(error) => unlink_error_response(&error),
     }

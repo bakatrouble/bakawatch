@@ -10,8 +10,8 @@
 
 use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 
-use bakawatch_auth::session_store::ValkeySessionStore;
-use bakawatch_auth::sessions::SESSION_TTL_DAYS;
+use bakawatch_auth::session::SESSION_TTL_DAYS;
+use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_store::repos::SessionsRepo;
 
 /// Name of the session cookie.
@@ -51,11 +51,11 @@ pub fn session_layer(
 #[cfg(test)]
 mod tests {
     use super::cookie_secure;
-    use bakawatch_auth::session_store::{
+    use bakawatch_auth::session::SESSION_TTL_DAYS;
+    use bakawatch_auth::session::store::{
         ValkeySessionStore, record_ttl_secs, record_uid, session_key,
     };
-    use bakawatch_auth::sessions::SESSION_TTL_DAYS;
-    use bakawatch_auth::sessions::{destroy_session, login_session, session_user, test_session};
+    use bakawatch_auth::session::{destroy_session, login_session, session_user, test_session};
     use bakawatch_store::valkey::keys::user_sessions as user_sessions_key;
     use time::OffsetDateTime;
     use tower_sessions::{

@@ -20,7 +20,7 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_api::routes::rooms::{RoomsState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
-use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_realtime::identity::hash_secret;
 use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
 use bakawatch_schema::room::OwnerKind;

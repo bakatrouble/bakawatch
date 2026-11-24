@@ -13,8 +13,8 @@
 
 use tower_sessions::MemoryStore;
 
-use bakawatch_auth::oidc_flow::{PendingLogin, save_pending, take_pending};
-use bakawatch_auth::sessions::test_session;
+use bakawatch_auth::oidc::flow::{PendingLogin, save_pending, take_pending};
+use bakawatch_auth::session::test_session;
 use bakawatch_store::identities::{
     FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
 };

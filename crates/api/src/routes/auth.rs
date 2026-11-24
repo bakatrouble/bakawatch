@@ -22,7 +22,7 @@ use tower_sessions::Session;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
 use bakawatch_auth::config::AuthArgs;
-use bakawatch_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
+use bakawatch_auth::local::flow::{self, LoginRefusal, RegisterRefusal};
 use bakawatch_schema::http::{AuthUser, Credentials};
 use bakawatch_store::Store;
 
@@ -131,7 +131,7 @@ pub async fn register(
     session: Session,
     Json(body): Json<Credentials>,
 ) -> AuthResponse {
-    let result = local_flow::register(
+    let result = flow::register(
         &state.store.accounts,
         &session,
         state.config.local_auth_enabled,
@@ -175,7 +175,7 @@ pub async fn login(
     Json(body): Json<Credentials>,
 ) -> AuthResponse {
     let ip = client_ip(&client);
-    let result = local_flow::login(
+    let result = flow::login(
         &state.store.accounts,
         &state.store.throttles,
         &session,
@@ -216,7 +216,7 @@ pub async fn logout(State(state): State<AuthState>, session: Session) -> AuthRes
             "local accounts are disabled",
         );
     }
-    match local_flow::logout(&session).await {
+    match flow::logout(&session).await {
         Ok(()) => ok(StatusCode::OK, LogoutResponse { ok: true }),
         Err(_) => internal_error(),
     }

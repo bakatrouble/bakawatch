@@ -12,6 +12,11 @@
 //! clients share no configuration or connection pool.
 //!
 
+pub mod complete;
+pub mod flow;
+pub mod link;
+pub mod provider;
+
 /// Build the proxy-bypassing client for OIDC traffic.
 ///
 /// Takes no config: bypassing the proxy is unconditional by design. Fails

@@ -6,6 +6,9 @@
 //! parameters. Verification goes through the crate's constant-time verify,
 //! never a handrolled comparison.
 
+pub mod flow;
+pub mod hash_async;
+
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use thiserror::Error;

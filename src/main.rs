@@ -5,7 +5,7 @@ use clap::Parser;
 
 use bakawatch_api::app::{build_api_router, surface};
 use bakawatch_api::session::session_layer;
-use bakawatch_auth::session_accounts::SessionAccounts;
+use bakawatch_auth::session::accounts::SessionAccounts;
 
 mod shutdown;
 

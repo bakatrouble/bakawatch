@@ -10,7 +10,7 @@ use bakawatch_telemetry::redact::redact;
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
 use crate::caller::{login_methods, session_account};
 use crate::local::effective_password_min;
-use crate::local_async::{hash_account_password_async, verify_account_password_async};
+use crate::local::hash_async::{hash_account_password_async, verify_account_password_async};
 
 /// Why a password change was refused or failed.
 #[derive(Clone, Debug, PartialEq, Eq)]

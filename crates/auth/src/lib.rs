@@ -13,16 +13,8 @@ pub mod admin;
 pub mod caller;
 pub mod config;
 pub mod local;
-pub mod local_async;
-pub mod local_flow;
 pub mod oidc;
-pub mod oidc_complete;
-pub mod oidc_flow;
-pub mod oidc_link;
-pub mod oidc_provider;
-pub mod session_accounts;
-pub mod session_store;
-pub mod sessions;
+pub mod session;
 pub mod throttle;
 // Behind `test-helpers` only (not `cfg(test)`): the FakeIdp OIDC test server
 // needs the optional axum/base64/hmac/sha2 deps, which the feature enables.

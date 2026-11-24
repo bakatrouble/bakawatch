@@ -89,7 +89,7 @@ flowchart TD
 - **Services:** `bakawatch-media` (on store, telemetry, schema) and
   `bakawatch-auth` (on schema, store, telemetry) keep their policy and
   program against the store seams. `auth` also owns the session-to-account
-  resolver (`session_accounts`: `AccountResolver`, `AccountSession`,
+  resolver (`session::accounts`: `AccountResolver`, `AccountSession`,
   `SessionAccounts`) that the socket asks on every `room:join`.
 - **Engine:** `bakawatch-realtime` (on media, ratelimit, store, telemetry,
   schema). Its modules: `room` (the room rules: state changes, ownership

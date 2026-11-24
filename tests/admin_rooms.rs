@@ -16,8 +16,8 @@ use serde_json::Value;
 
 use bakawatch_api::routes::admin::AdminState;
 use bakawatch_api::routes::admin_rooms::list_rooms;
-use bakawatch_auth::session_store::ValkeySessionStore;
-use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_auth::session::store::ValkeySessionStore;
+use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::http::ListQuery;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};

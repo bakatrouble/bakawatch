@@ -3,14 +3,14 @@
 //!
 //! The login handler runs discovery from `OIDC_ISSUER`, builds an authorize
 //! URL (PKCE S256, fresh `state` + `nonce`), stores the pending secrets in
-//! the session ([`PendingLogin`](bakawatch_auth::oidc_flow::PendingLogin)), and
+//! the session ([`PendingLogin`](bakawatch_auth::oidc::flow::PendingLogin)), and
 //! redirects (302) to the IdP. The callback handler validates `state`,
 //! exchanges the code and verifies the ID token
-//! ([`exchange_code_for_claims`](bakawatch_auth::oidc_provider::exchange_code_for_claims)),
+//! ([`exchange_code_for_claims`](bakawatch_auth::oidc::provider::exchange_code_for_claims)),
 //! then finds the account by `user:identity:{provider}:{sub}` or creates one
 //! ([`find_or_create_account`](bakawatch_store::identities::find_or_create_account))
 //! and creates the session — the same `bakawatch_session` cookie as local
-//! login ([`login_session`](bakawatch_auth::sessions::login_session)).
+//! login ([`login_session`](bakawatch_auth::session::login_session)).
 //!
 //! When OIDC is disabled both routes answer 404.
 
@@ -26,11 +26,11 @@ use tower_sessions::Session;
 use super::oidc_link;
 use crate::routes::http_problem::problem_response;
 use bakawatch_auth::config::AuthArgs;
-use bakawatch_auth::oidc_complete::{
+use bakawatch_auth::oidc::complete::{
     BeginError, CallbackError, CallbackInput, CallbackSuccess, begin_login, complete_callback,
 };
-use bakawatch_auth::oidc_flow::OidcConfig;
-use bakawatch_auth::oidc_provider::OidcFailure;
+use bakawatch_auth::oidc::flow::OidcConfig;
+use bakawatch_auth::oidc::provider::OidcFailure;
 use bakawatch_schema::http::AuthUser;
 use bakawatch_schema::http::CallbackQuery;
 use bakawatch_store::Store;

@@ -13,7 +13,7 @@
 use tower_sessions::MemoryStore;
 
 use bakawatch_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
-use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::Store;
 use bakawatch_store::accounts::{RegisterOutcome, StoredAccount};

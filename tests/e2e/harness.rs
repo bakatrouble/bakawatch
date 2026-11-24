@@ -20,7 +20,7 @@ use tokio_tungstenite::{MaybeTlsStream, connect_async};
 use bakawatch::cli::Cli;
 use bakawatch_api::app::{build_api_router, surface};
 use bakawatch_api::session::{SESSION_COOKIE_NAME, session_layer};
-use bakawatch_auth::session_accounts::SessionAccounts;
+use bakawatch_auth::session::accounts::SessionAccounts;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;

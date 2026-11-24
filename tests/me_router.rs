@@ -20,7 +20,7 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_api::routes::me::{MeConfig, MeState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
-use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::Store;
 use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;

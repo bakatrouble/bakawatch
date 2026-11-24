@@ -11,7 +11,7 @@ use bakawatch_store::repos::AdminRepo;
 use bakawatch_store::sql::SqlStoreError;
 
 use crate::caller::login_methods;
-use crate::sessions::session_user;
+use crate::session::session_user;
 
 /// Why the session may not act as an admin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

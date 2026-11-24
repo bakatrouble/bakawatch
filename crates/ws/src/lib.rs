@@ -5,7 +5,7 @@
 //!
 //! * WS rate limiting lives in `bakawatch-ratelimit` (`room` module).
 //! * The per-inbound-message span helper lives in `bakawatch-telemetry`.
-//! * Session to account resolution lives in `bakawatch-auth` (`session_accounts`);
+//! * Session to account resolution lives in `bakawatch-auth` (`session::accounts`);
 //!   the binary injects it into [`WsState`].
 
 mod inbound;
@@ -36,7 +36,7 @@ use transport::ws_handler as upgrade_handler;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use bakawatch_auth::session_accounts::{AccountResolver, AccountSession};
+use bakawatch_auth::session::accounts::{AccountResolver, AccountSession};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::shared::FanoutEvent;

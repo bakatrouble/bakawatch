@@ -18,7 +18,7 @@ use crate::routes::{
 };
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
-use bakawatch_auth::session_store::ValkeySessionStore;
+use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;

@@ -8,8 +8,9 @@ use bakawatch_store::accounts::{RegisterOutcome, SITE_ROLE_USER};
 use bakawatch_store::repos::{AccountsRepo, ThrottlesRepo};
 use bakawatch_telemetry::redact::redact;
 
-use crate::local::{effective_password_min, validate_username};
-use crate::{local_async, sessions, throttle};
+use crate::local::{effective_password_min, hash_async, validate_username};
+use crate::session::{destroy_session, login_session};
+use crate::throttle;
 
 /// The account a flow signed in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,7 +81,7 @@ pub async fn register(
     if (min as usize) > password.chars().count() {
         return Err(RegisterRefusal::PasswordTooShort { min });
     }
-    let hash = local_async::hash_account_password_async(password)
+    let hash = hash_async::hash_account_password_async(password)
         .await
         .map_err(|_| RegisterRefusal::Internal)?;
     let outcome = accounts
@@ -93,7 +94,7 @@ pub async fn register(
             Err(RegisterRefusal::NameTaken)
         }
         RegisterOutcome::Created { uid } => {
-            sessions::login_session(session, &uid)
+            login_session(session, &uid)
                 .await
                 .map_err(|_| RegisterRefusal::Internal)?;
             tracing::info!(outcome = "created", user = %redact("username", username), "auth register");
@@ -154,7 +155,7 @@ pub async fn login(
         return Err(LoginRefusal::InvalidCredentials);
     }
     // Blocking failure: fail closed, never a denial and never a login.
-    match local_async::verify_account_password_async(password, &account.password_hash).await {
+    match hash_async::verify_account_password_async(password, &account.password_hash).await {
         Ok(true) => {}
         Ok(false) => {
             record_failure(throttles, client_ip, username).await;
@@ -163,7 +164,7 @@ pub async fn login(
         }
         Err(_) => return Err(LoginRefusal::Internal),
     }
-    sessions::login_session(session, &account.uid)
+    login_session(session, &account.uid)
         .await
         .map_err(|_| LoginRefusal::Internal)?;
     tracing::info!(outcome = "ok", user = %redact("username", &account.username), "auth login");
@@ -179,7 +180,7 @@ pub async fn login(
 /// # Errors
 /// The session store's error when the session cannot be deleted.
 pub async fn logout(session: &Session) -> Result<(), tower_sessions::session::Error> {
-    sessions::destroy_session(session).await?;
+    destroy_session(session).await?;
     tracing::info!("auth logout");
     Ok(())
 }

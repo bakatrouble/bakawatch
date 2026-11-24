@@ -4,6 +4,9 @@
 //! (`session` module); this module holds only the login procedures that
 //! the HTTP handlers and the tests share.
 
+pub mod accounts;
+pub mod store;
+
 // Only `test_session` (gated below) needs `Arc` and `SessionStore`.
 #[cfg(any(test, feature = "test-helpers"))]
 use std::sync::Arc;

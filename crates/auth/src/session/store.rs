@@ -21,7 +21,7 @@ use tower_sessions::{
     session_store,
 };
 
-use crate::sessions::SESSION_TTL_DAYS;
+use crate::session::SESSION_TTL_DAYS;
 use bakawatch_store::repos::SessionsRepo;
 use bakawatch_store::valkey::USER_SESSIONS_TTL_SECS;
 use bakawatch_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
@@ -60,11 +60,11 @@ where
 /// The logged-in uid carried inside a session record, if any.
 #[must_use]
 pub fn record_uid(record: &Record) -> Option<&str> {
-    let raw = record.data.get(crate::sessions::SESSION_USER_KEY)?;
+    let raw = record.data.get(crate::session::SESSION_USER_KEY)?;
     // Typed read through the session-data struct; a non-string uid
     // validates to `None` and the record counts as anonymous.
     let single = serde_json::Value::Object(
-        [(crate::sessions::SESSION_USER_KEY.to_owned(), raw.clone())]
+        [(crate::session::SESSION_USER_KEY.to_owned(), raw.clone())]
             .into_iter()
             .collect(),
     );

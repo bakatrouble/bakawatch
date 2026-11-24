@@ -2,7 +2,7 @@
 //! verification.
 //!
 //! All HTTP goes through the proxy-bypassing
-//! [`oidc_client`](super::oidc::oidc_client) via [`NoProxyAdapter`], never
+//! [`oidc_client`](super::oidc_client) via [`NoProxyAdapter`], never
 //! through the media upstream client. Discovery runs per login (no metadata
 //! cache: correctness over one saved round-trip).
 //!
@@ -19,8 +19,8 @@ use openidconnect::{
     core::{CoreClient, CoreProviderMetadata},
 };
 
-use super::oidc::oidc_client;
-use super::oidc_flow::OidcConfig;
+use super::flow::OidcConfig;
+use super::oidc_client;
 
 /// `oauth2` HTTP adapter over the proxy-bypassing [`oidc_client`]
 /// (reqwest 0.13, `.no_proxy()`): mirrors `oauth2`'s own `AsyncHttpClient`

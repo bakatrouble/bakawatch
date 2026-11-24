@@ -18,8 +18,8 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakawatch_auth::oidc_link::{save_link_for, take_link_for};
-use bakawatch_auth::sessions::test_session;
+use bakawatch_auth::oidc::link::{save_link_for, take_link_for};
+use bakawatch_auth::session::test_session;
 use bakawatch_auth::test_helpers::{FakeIdp, spawn_idp};
 use bakawatch_store::identities::{LinkOutcome, UnlinkOutcome};
 use bakawatch_store::test_helpers::live_store;

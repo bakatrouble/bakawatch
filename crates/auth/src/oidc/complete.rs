@@ -13,15 +13,13 @@ use bakawatch_store::identities::{
     UnlinkOutcome,
 };
 
-use crate::oidc_flow::{OidcConfig, PendingLogin, save_pending, take_pending};
-use crate::oidc_link::take_link_for;
-use crate::oidc_provider::{
-    NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims,
-};
-use crate::sessions::{login_session, session_user};
-use crate::{caller, oidc_link};
+use super::flow::{OidcConfig, PendingLogin, save_pending, take_pending};
+use super::link::{save_link_for, take_link_for};
+use super::provider::{NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims};
 
-use crate::local_flow::SignedIn;
+use crate::caller;
+use crate::local::flow::SignedIn;
+use crate::session::{login_session, session_user};
 
 /// The callback query, as the provider sent it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -220,7 +218,7 @@ pub async fn begin_link(store: &Store, session: &Session) -> Result<(), Callback
         Ok(None) => return Err(CallbackError::UnknownAccount),
         Ok(Some(row)) => row,
     };
-    oidc_link::save_link_for(session, &account.uid)
+    save_link_for(session, &account.uid)
         .await
         .map_err(|_| CallbackError::Session)
 }
@@ -231,7 +229,7 @@ pub async fn begin_link(store: &Store, session: &Session) -> Result<(), Callback
 /// The session store's error when the pending login cannot be saved.
 pub async fn remember_pending(
     session: &Session,
-    pending: &crate::oidc_flow::PendingLogin,
+    pending: &super::flow::PendingLogin,
 ) -> Result<(), tower_sessions::session::Error> {
     save_pending(session, pending).await
 }

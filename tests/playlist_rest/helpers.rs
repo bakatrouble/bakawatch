@@ -11,7 +11,7 @@ use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 use bakawatch::cli::Cli;
 use bakawatch_api::routes::playlist::{PlaylistState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
-use bakawatch_auth::sessions::{login_session, test_session};
+use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::identity::hash_secret;
 use bakawatch_schema::room::create_room_state;

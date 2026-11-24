@@ -13,7 +13,7 @@
 //! (same as A01 login, which refuses it outright).
 use tower_sessions::Session;
 
-use super::sessions::session_user;
+use crate::session::session_user;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::accounts::StoredAccount;
 use bakawatch_store::repos::AccountsRepo;
