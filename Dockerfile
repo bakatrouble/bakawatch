@@ -35,7 +35,11 @@ RUN pnpm run build
 # (rust-embed reads the folder at compile time).
 # No openssl anywhere: current deps need no TLS in Rust (reqwest uses rustls).
 FROM rust:alpine@sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409 AS rust-build
-RUN apk add --no-cache musl-dev
+# mold (Alpine package) links the release binary instead of GNU ld. Measured with one
+# root-crate recompile: release step 56.3 s with mold vs 58.8 s with GNU ld. Codegen
+# dominates the step; the link is a small share.
+RUN apk add --no-cache musl-dev mold
+ENV RUSTFLAGS="-C link-arg=-fuse-ld=mold"
 WORKDIR /build
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY crates/ ./crates/
