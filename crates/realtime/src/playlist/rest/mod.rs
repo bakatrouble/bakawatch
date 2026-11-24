@@ -14,9 +14,11 @@ use crate::config::WsConfig;
 use crate::dispatch::join::SessionKind;
 use crate::dispatch::snapshot::build_snapshot_value;
 use crate::hub::RoomHub;
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
+use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error};
 use crate::resolve::live;
+use crate::resolve::mint::{MintTarget, finalize_resolve};
 use crate::room::gate::can_mutate;
+use bakawatch_egress::dns::SystemDns;
 use bakawatch_store::Store;
 
 /// Why a playlist REST request was refused or failed.
@@ -237,9 +239,7 @@ pub async fn finish_resolve(
         return Ok(());
     }
     let allow = live::allowlist(serve);
-    let resolved = Box::pin(live::run_resolver(serve, &allow, url, name))
-        .await
-        .map_err(|err| err.to_string());
+    let outcome = Box::pin(live::run_resolver(serve, &allow, url, name)).await;
     let now = now_ms();
     let ctx = PlaylistCtx {
         actor_id: Some(actor_id),
@@ -247,15 +247,20 @@ pub async fn finish_resolve(
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    match resolved {
-        Ok(media) => {
-            apply_resolved(state, item_id, &media, &ctx)
-                .map_err(|_| PlaylistRestError::Internal)?;
-        }
-        Err(message) => {
-            apply_resolve_error(state, item_id, &message, &ctx)
-                .map_err(|_| PlaylistRestError::Internal)?;
-        }
+    // Same mint-then-apply step as the WebSocket and first-play paths: relay
+    // plans get same-origin proxy URLs before the item is stored.
+    let target = MintTarget {
+        room_id: state.room_id.clone(),
+        item_id: item_id.to_owned(),
+        allow: &allow,
+        now_ms: u64::try_from(now).unwrap_or(0),
+    };
+    match outcome {
+        Ok(media) => finalize_resolve(state, store, &SystemDns, Ok(media), &ctx, &target)
+            .await
+            .map_err(|_| PlaylistRestError::Internal)?,
+        Err(failure) => apply_resolve_error(state, item_id, &failure.to_string(), &ctx)
+            .map_err(|_| PlaylistRestError::Internal)?,
     }
     save_and_fanout(store, hub, serve.youtube_iframe_default, state).await
 }
