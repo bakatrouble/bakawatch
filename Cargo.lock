@@ -1610,7 +1610,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "easy-ffprobe"
 version = "0.5.7"
-source = "git+https://github.com/bakatrouble/ffprobe-rs?branch=working-copy#fcf621096272e12f1f53e5be19ff464acab7cb14"
+source = "git+https://github.com/bakatrouble/ffprobe-rs?branch=working-copy#d6cbe1454824bd3d2fa9d51991679b438e886fa1"
 dependencies = [
  "chrono",
  "serde",

@@ -17,17 +17,14 @@
 //!
 //! # Leniency
 //!
-//! The old parser was lenient field by field: a missing or non-numeric
-//! `index`/`attached_pic` skipped that stream, a non-object `disposition`
-//! counted as no picture, and one malformed stream never hid a later one.
-//! easy-ffprobe deserializes the whole document in one step, so a single
-//! malformed stream (or `format`) field fails the whole parse. That leniency
-//! is gone by construction; what remains is the same outcome as before — an
-//! unparsable document is a failed probe (unknown duration, no picture), not
-//! an error the caller sees. ffprobe's own output is well-typed, but a field
-//! it omits for a stream kind the crate requires still fails the document
-//! (the reason for the fork's optional `level`); [`tests`] pins the
-//! malformed-field behaviour.
+//! Stream parsing is lenient (fork `working-copy`, `FfProbe.streams`): a
+//! stream whose body does not parse is kept as `StreamKinds::Unknown` with
+//! its `index` and `disposition`, so a later attached picture is still
+//! found. A stream without a usable numeric `index` cannot be placed and is
+//! dropped. A malformed `format` field still fails the whole document, which
+//! is then a failed probe (unknown duration, no picture), not an error the
+//! caller sees. ffprobe's own output is well-typed; [`tests`] pins both
+//! stream cases.
 //!
 //! # Options and timeout
 //!

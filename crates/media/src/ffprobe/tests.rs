@@ -1,5 +1,5 @@
 //! Unit + fixture coverage for the ffprobe module: whole-document parsing
-//! (including the strict-parser behaviour for a malformed stream field) and
+//! (including the lenient handling of a malformed stream) and
 //! the real attached-picture read.
 //!
 //! The pure tests build a synthetic, complete ffprobe document (the fields
@@ -254,19 +254,22 @@ fn image_cover_stream_without_level_parses() {
 /// no attached picture (the caller falls back to the frame). This pins the
 /// strict-parser behaviour that replaced the old lenient deserializers.
 #[test]
-fn malformed_stream_field_loses_the_whole_document() {
-    // The malformed field sits in the *other* stream: the old lenient
-    // parser would still have found the picture on stream 1.
+fn malformed_stream_field_keeps_the_rest_of_the_document() {
+    // The picture stream's index is not a number, so it cannot be placed:
+    // only that stream is dropped and the document still parses.
     let bytes = document(&serde_json::json!("one"));
-    let parsed = parse(&bytes);
-    assert!(
-        parsed.is_err(),
-        "a non-numeric index must fail the whole document"
-    );
-    assert!(
-        !parsed.is_ok_and(|info| attached_pic_index(&info).is_some()),
-        "a failed parse must not report a picture"
-    );
+    let info = parse(&bytes).expect("document parses without the unusable stream");
+    assert_eq!(info.streams.len(), 1);
+    assert_eq!(attached_pic_index(&info), None);
+
+    // A malformed body in the video stream keeps its index as Unknown, so the
+    // picture stream after it is still reported.
+    let mut doc: serde_json::Value =
+        serde_json::from_slice(&document(&serde_json::json!(1))).unwrap();
+    doc["streams"][0]["width"] = serde_json::Value::from("wide");
+    let info = parse(&serde_json::to_vec(&doc).unwrap()).expect("document parses");
+    assert_eq!(info.streams.len(), 2);
+    assert_eq!(attached_pic_index(&info), Some(1));
 }
 
 /// A real fixture with embedded cover art: the attached picture is found by
