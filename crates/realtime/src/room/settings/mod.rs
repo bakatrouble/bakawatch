@@ -7,14 +7,19 @@ use std::future::Future;
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
+use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::RenameOutcome;
 use bakawatch_store::Store;
 
+use crate::dispatch::s2c::room_renamed_event;
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::{check_owner, is_site_admin};
 
 pub mod validate;
+
+#[cfg(test)]
+mod tests;
 
 use validate::{apply_patch, authorize_and_validate};
 
@@ -164,6 +169,12 @@ async fn rename(
     match store.rooms.rename_room(room_id, new, now).await {
         Ok(RenameOutcome::Renamed(moved)) => {
             if let Some(hub) = hub {
+                // Sockets still joined to the old slug hear the move on the
+                // old channel; the snapshot below goes to the new one.
+                hub.fanout().publish(FanoutEvent::room(
+                    room_id,
+                    room_renamed_event(room_id, &moved.room_id),
+                ));
                 publish_room_changed(hub, &moved.room_id, &moved);
                 hub.room_cache().evict(room_id).await;
             }

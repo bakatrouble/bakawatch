@@ -62,15 +62,11 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     await viewer.close();
 });
 
-// Known bug: a room created with the landing page's random-room button keeps an
-// empty `room.id`/`room.slug` in the room page (Room.vue adopts the new slug in
-// the URL but never in `room`), so the header title loses the slug, the delete
-// dialog compares against an empty confirmation, and the request goes to
-// `DELETE /api/rooms/` and answers 404.
-test.fixme('a randomly created room can be deleted with its slug confirmation', async ({
-    page,
-}) => {
+test('a randomly created room can be deleted with its slug confirmation', async ({ page }) => {
     const roomId = await createRandomRoom(page);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(roomId, {
+        timeout: TIMEOUTS.ui,
+    });
     await page.getByRole('button', { name: 'Delete room' }).click();
     const dialog = page.getByRole('dialog', { name: /Delete room/ });
     const confirm = dialog.getByRole('button', { name: 'Delete room' });

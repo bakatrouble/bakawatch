@@ -91,11 +91,9 @@ test('a display name change and a slug rename reach the owner', async ({ page, b
     await viewer.close();
 });
 
-// Known bug: a slug rename publishes the snapshot only on the new room id, so
-// sockets still joined to the old slug never hear about it. The page that sent
-// the rename moves (its REST answer carries the new id); every other client
-// stays on the dead slug and its later mutations fail with room_not_found.
-test.fixme('a slug rename moves the other clients to the new slug', async ({ page, browser }) => {
+// A slug rename is announced on the old slug's channel, so every other client
+// re-joins the new slug and moves its URL.
+test('a slug rename moves the other clients to the new slug', async ({ page, browser }) => {
     const slug = uniqueTag('rename-both');
     await registerViaApi(page.context());
     await createSlugRoom(page, slug);

@@ -2,25 +2,24 @@
     import UApp from '@nuxt/ui/components/App.vue';
     import { computed } from 'vue';
     import { useRoute } from 'vue-router';
+    import AccountControls from './components/account/AccountControls.vue';
     import AuthModal from './components/auth/AuthModal.vue';
     import AccountDialog from './components/dialogs/AccountDialog.vue';
     import MyRoomsDialog from './components/dialogs/MyRoomsDialog.vue';
+    import SettingsDialog from './components/dialogs/SettingsDialog.vue';
     import { useAccountDialogStore } from './stores/account-dialog';
-    import { useAuthModalStore } from './stores/auth-modal';
     import { useMyRoomsStore } from './stores/my-rooms';
-    import { useSessionStore } from './stores/session';
+    import { useSettingsDialogStore } from './stores/settings-dialog';
 
     // The room page renders its own compact top bar and footer, so the
     // global shell chrome hides there and stays everywhere else.
     const route = useRoute();
-    const authModal = useAuthModalStore();
     const accountDialog = useAccountDialogStore();
-    const sessionStore = useSessionStore();
     const myRooms = useMyRoomsStore();
+    const settingsDialog = useSettingsDialogStore();
     // Reference pages render their own minimal bar (toggle + back link),
     // so the global shell chrome hides there just like in rooms.
     const isBare = computed(() => route.name === 'room' || route.path.startsWith('/docs'));
-    const isLoggedIn = computed(() => sessionStore.session.status === 'logged-in');
 </script>
 
 <template>
@@ -36,30 +35,7 @@
                         bakawatch
                     </router-link>
                     <nav class="flex items-center gap-1 text-sm" aria-label="account">
-                        <button
-                            v-if="isLoggedIn"
-                            class="app-nav-button"
-                            type="button"
-                            @click="myRooms.show()"
-                        >
-                            My rooms
-                        </button>
-                        <button
-                            v-if="!isLoggedIn"
-                            class="app-nav-button"
-                            type="button"
-                            @click="authModal.openLogin()"
-                        >
-                            Log in
-                        </button>
-                        <button
-                            v-if="!isLoggedIn"
-                            class="app-nav-button"
-                            type="button"
-                            @click="authModal.openRegister()"
-                        >
-                            Register
-                        </button>
+                        <account-controls />
                     </nav>
                 </div>
             </header>
@@ -86,6 +62,7 @@
             <auth-modal />
             <account-dialog v-model:open="accountDialog.open" />
             <my-rooms-dialog v-model:open="myRooms.open" />
+            <settings-dialog v-model:open="settingsDialog.open" />
         </div>
     </u-app>
 </template>
@@ -99,10 +76,6 @@
 
     .app-header-inner {
         @apply mx-auto flex h-12 max-w-5xl items-center justify-between px-4;
-    }
-
-    .app-nav-button {
-        @apply rounded px-2 py-1 text-muted-foreground hover:text-foreground;
     }
 
     .app-footer-inner {

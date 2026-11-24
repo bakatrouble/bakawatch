@@ -53,6 +53,56 @@ impl RoomDeletedMessage {
     }
 }
 
+/// `room:renamed` payload: the old room id and the slug the room moved to.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct RoomRenamedPayload {
+    /// Room id before the rename (the socket's old slug).
+    pub room_id: String,
+    /// Room id after the rename: the slug to re-join.
+    pub next_room_id: String,
+}
+
+/// The room moved to a new slug (owner rename).
+///
+/// Fanned out on the old slug's channel, so every socket still joined to the
+/// old slug hears it. Clients re-join `nextRoomId` and update their URL; the
+/// old slug is dead from this point on.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:renamed"
+pub struct RoomRenamedMessage {
+    /// Message name, fixed to `room:renamed`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Room id before the rename (the channel the event travels on).
+    pub room_id: String,
+    /// `{roomId, nextRoomId}`.
+    pub payload: RoomRenamedPayload,
+}
+
+impl RoomRenamedMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:renamed";
+
+    /// Build the move notice from `old_room_id` to `next_room_id`.
+    #[must_use]
+    pub fn new(old_room_id: &str, next_room_id: &str) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: old_room_id.to_owned(),
+            payload: RoomRenamedPayload {
+                room_id: old_room_id.to_owned(),
+                next_room_id: next_room_id.to_owned(),
+            },
+        }
+    }
+}
+
 /// `room:join:rejected` payload: the reject reason plus the room id (null
 /// when no room was resolved).
 #[derive(Clone, Debug, Serialize, Deserialize)]

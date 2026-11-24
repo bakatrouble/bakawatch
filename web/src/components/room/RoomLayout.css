@@ -1,0 +1,175 @@
+/* Room page layout: the stage and the sidebar. Imported by pages/Room.vue;
+   the rules sit here because the page would pass the 400-line cap.
+   Narrow screens use one of two containers for the sidebar, chosen by the
+   device setting (.room-layout-sheet marks the bottom sheet; without it the
+   sidebar is the side panel). Desktop (lg+) ignores the setting. */
+@reference "../../style.css";
+
+/* Viewport of the stage and the sidebar. Clips the track on narrow screens.
+   --room-panel-width: the narrow-screen side panel, 85% of the screen. */
+.room-layout {
+    @apply relative flex min-h-0 flex-1 overflow-hidden;
+    --room-panel-width: 85vw;
+}
+
+/* Stage and sidebar move together: the track is pushed left on narrow screens
+   and sits side by side on desktop. Width and push are scoped rules (no
+   utility classes), so nothing else overrides them. */
+.room-track {
+    @apply flex min-h-0 w-full min-w-0 flex-1 transition-transform duration-200 ease-out;
+}
+
+.room-track.room-track-open {
+    /* Pushes the stage and the panel left by the panel width and its gutter. */
+    transform: translateX(calc(-1 * var(--room-panel-width) - 0.75rem));
+}
+
+.room-main {
+    @apply flex min-h-0 min-w-0 flex-col gap-2;
+    flex: 0 0 100%;
+}
+
+.room-stage {
+    @apply flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black;
+}
+
+.room-stage-empty {
+    @apply flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground;
+}
+
+/* Title row: the sidebar tabs, and the close X in the bottom sheet. */
+.room-sidebar-head {
+    @apply flex shrink-0 items-center justify-between gap-2 px-3 pt-3 pb-2;
+}
+
+/* Narrow screens: a side panel pushed in from the right. */
+.room-sidebar {
+    @apply flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card;
+    flex: 0 0 var(--room-panel-width);
+    margin-left: 0.75rem;
+    outline: none;
+}
+
+.room-sidebar-inner {
+    @apply flex min-h-0 w-full flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3;
+}
+
+/* Grab handle and close X: only in the bottom sheet. */
+.room-sheet-handle,
+.room-sheet-close {
+    display: none;
+}
+
+/* Narrow screens: the strip of video left of the panel closes it. */
+.room-strip-close {
+    @apply absolute inset-y-0 left-0 z-10 cursor-pointer bg-transparent;
+    width: calc(100% - var(--room-panel-width));
+}
+
+/* Bottom sheet (narrow screens): the video is pinned at the top at 16:9 and
+   the sidebar sits under it, filling the rest of the screen. Closed, the video
+   takes the whole area. The sheet's drag offset is set inline (useBottomSheet). */
+.room-layout-sheet .room-track {
+    flex-direction: column;
+}
+
+.room-layout-sheet .room-track.room-track-open {
+    transform: none;
+}
+
+.room-layout-sheet .room-main {
+    flex: 1 1 auto;
+}
+
+.room-layout-sheet .room-track-open .room-main {
+    flex: none;
+}
+
+.room-layout-sheet .room-track-open .room-stage {
+    flex: none;
+    aspect-ratio: 16 / 9;
+}
+
+.room-layout-sheet .room-sidebar {
+    flex: 1 1 0;
+    margin-left: 0;
+    border-radius: 1rem 1rem 0 0;
+    border-bottom-width: 0;
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
+    transition: transform 200ms ease-out;
+}
+
+.room-layout-sheet .room-sidebar.room-sidebar-collapsed {
+    display: none;
+}
+
+.room-layout-sheet .room-sidebar-inner {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.room-layout-sheet .room-sheet-handle {
+    @apply flex shrink-0 cursor-grab items-center justify-center pt-2 pb-1;
+    touch-action: none;
+}
+
+.room-sheet-grip {
+    @apply block h-1 w-10 rounded-full bg-muted-foreground/50;
+}
+
+.room-layout-sheet .room-sidebar-head {
+    touch-action: none;
+}
+
+.room-layout-sheet .room-sheet-close {
+    display: inline-flex;
+}
+
+.room-layout-sheet .room-strip-close {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .room-track,
+    .room-track.room-track-open {
+        transform: none;
+    }
+
+    .room-main {
+        flex: 1 1 auto;
+    }
+
+    /* Desktop: the column animates its width between 0 and 22rem; the
+       gutter goes with it so nothing is left behind when it is hidden. */
+    .room-sidebar {
+        flex: none;
+        width: 22rem;
+        margin-left: 0.75rem;
+        border-width: 1px;
+        transition:
+            width 200ms ease,
+            margin-left 200ms ease;
+    }
+
+    .room-sidebar.room-sidebar-collapsed {
+        width: 0;
+        margin-left: 0;
+        border-width: 0;
+    }
+
+    .room-sidebar-head,
+    .room-sidebar-inner {
+        width: 22rem;
+        flex: none;
+    }
+
+    .room-strip-close {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .room-track,
+    .room-sidebar {
+        transition: none;
+    }
+}

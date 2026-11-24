@@ -1,5 +1,7 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
+    import { XIcon } from '@lucide/vue';
+    import UButton from '@nuxt/ui/components/Button.vue';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { RoomDetail } from '../api';
@@ -16,9 +18,12 @@
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
     import RoomSidebarActions from '../components/room/RoomSidebarActions.vue';
     import RoomSidebarTabs from '../components/room/RoomSidebarTabs.vue';
+    import '../components/room/RoomLayout.css';
+    import { useBottomSheet } from '../composables/useBottomSheet';
     import { useJoinPassword } from '../composables/useJoinPassword';
     import { useLocalShare } from '../composables/useLocalShare';
     import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
+    import { useMobileRoomLayout } from '../composables/useMobileRoomLayout';
     import {
         type PlaylistSnapshotItem,
         parseRoomErrorText,
@@ -31,6 +36,7 @@
     import { useRoomFeed } from '../composables/useRoomFeed';
     import { useRoomPlayback } from '../composables/useRoomPlayback';
     import { useRoomSecurity } from '../composables/useRoomSecurity';
+    import { useRoomSidePanel } from '../composables/useRoomSidePanel';
     import { useSession } from '../composables/useSession';
     import { useSidebarCollapsed } from '../composables/useSidebarCollapsed';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
@@ -80,6 +86,35 @@
     const selfUid = ref<string | null>(null);
     const playerRef = ref<RoomPlayerApi | null>(null);
     const { sidebarCollapsed, panelOpen, toggleSidebar } = useSidebarCollapsed();
+    const headerRef = ref<{ focusToggle: () => void } | null>(null);
+    const layoutRef = ref<HTMLElement | null>(null);
+    const panelRef = ref<HTMLElement | null>(null);
+    const sheetBodyRef = ref<HTMLElement | null>(null);
+    // Narrow screens: the sidebar is a bottom sheet or a side panel, per the
+    // device setting. Only the container differs between the two.
+    const { sheetMode } = useMobileRoomLayout();
+    const { mobilePanelOpen } = useRoomSidePanel({
+        layoutEl: layoutRef,
+        panelEl: panelRef,
+        collapsed: sidebarCollapsed,
+        focusToggle: () => headerRef.value?.focusToggle(),
+        sheetMode,
+    });
+    const sheet = useBottomSheet({
+        sheetEl: panelRef,
+        bodyEl: sheetBodyRef,
+        enabled: sheetMode,
+        collapsed: sidebarCollapsed,
+    });
+
+    // The header toggle closes the sheet with the same animation as its X.
+    function onToggleClick(): void {
+        if (sheetMode.value && panelOpen.value) {
+            sheet.close();
+        } else {
+            toggleSidebar();
+        }
+    }
     const panelTab = ref<'playlist' | 'logs'>('playlist');
     const settingsOpen = ref(false);
     const snapshotSeen = ref(false);
@@ -208,13 +243,32 @@
         const createdId = onSnapshot(message);
         if (creationPending.value && createdId !== null) {
             creationPending.value = false;
-            void router.replace({ name: 'room', params: { id: createdId } });
+            adoptRoomId(createdId);
         } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
-            // The room moved (slug upgrade). Adopt the new slug so
-            // later sends address the room, and move the URL with it.
-            room.value = { ...room.value, id: createdId, slug: createdId };
-            void router.replace({ name: 'room', params: { id: createdId } });
+            // The room moved (slug upgrade): adopt the new slug.
+            adoptRoomId(createdId);
         }
+    }
+
+    // Sets the room's id and slug from the server and moves the URL with
+    // them, so later sends and the delete dialog address the room.
+    function adoptRoomId(id: string): void {
+        if (room.value !== null) {
+            room.value = { ...room.value, id, slug: id };
+        }
+        void router.replace({ name: 'room', params: { id } });
+    }
+
+    // The room moved to a new slug (sent on the old slug's channel): join
+    // the new one and move the URL. The owner's own PATCH answer may have
+    // moved already; the re-join is harmless then.
+    function onSocketRenamed(message: WireMessage): void {
+        const next = unwrapPayload(message).nextRoomId;
+        if (typeof next !== 'string' || next === '') {
+            return;
+        }
+        socket.rejoin(next);
+        adoptRoomId(next);
     }
 
     function onCapabilities(message: WireMessage): void {
@@ -265,6 +319,7 @@
         socket.on('session:capabilities', onCapabilities);
         socket.on('session:clock', onClockFeed);
         socket.on('room:deleted', () => void handleRoomDeleted());
+        socket.on('room:renamed', onSocketRenamed);
         socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
         void (async () => {
@@ -308,13 +363,14 @@
         <local-file-picker />
         <room-header
             v-if="room"
+            ref="headerRef"
             class="shrink-0"
             :slug="room.slug"
             :panel-open="panelOpen"
             :paused="playback?.paused ?? null"
             :media-name="currentItem?.name ?? 'None'"
             :media-author="currentItem?.author ?? null"
-            @toggle-panel="toggleSidebar"
+            @toggle-panel="onToggleClick"
         />
         <div class="shrink-0 space-y-1">
             <p v-if="error !== ''" class="text-sm text-destructive">{{ error }}</p>
@@ -330,77 +386,127 @@
             </p>
         </div>
         <template v-if="room">
-            <div class="room-layout">
-                <div class="room-main">
-                    <section class="room-stage" aria-label="player">
-                        <room-player
-                            v-if="currentSrc !== ''"
-                            ref="playerRef"
-                            class="size-full min-h-0"
-                            :src="playerSrc"
-                            :use-hls="isHls"
-                            :mime-type="currentItem?.mimeType ?? null"
-                            :playback-rate="roomRate"
-                            :room-id="roomId"
-                            :youtube-iframe="youtubeIframe"
-                            :source-url="currentItem?.sourceUrl ?? ''"
-                            :remote-seeker="seekPreviewText"
-                            :advance-on-ended="advanceOnEndedId"
-                            :streams="streams"
-                            :captions="captions"
-                            :stream-id="preferredStreamId"
-                            :caption-id="preferredCaptionId"
-                            @ready="onPlayerReady"
-                            @stream-change="chooseStream"
-                            @caption-change="chooseCaption"
-                            @local-play="sendPlayback('playback:play')"
-                            @local-pause="sendPlayback('playback:pause')"
-                            @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
-                            @local-seek-progress="
-                                sendPlayback('playback:seek', Math.round($event * 1000), true)
-                            "
-                            @local-ended="sendAdvanceEnded"
-                            @presence-change="reporter.reportNow()"
-                            @seek-preview="sendSeekPreview"
-                        />
-                        <div v-else class="room-stage-empty">
-                            {{ currentName }}
-                        </div>
-                    </section>
-                </div>
-                <aside
-                    class="room-sidebar"
-                    :class="
-                        sidebarCollapsed
-                            ? 'max-h-0 border-0 opacity-0 lg:w-0'
-                            : 'max-h-72 opacity-100 lg:w-88'
-                    "
-                    :inert="sidebarCollapsed"
-                >
-                    <div class="room-sidebar-inner">
-                        <room-sidebar-tabs :panel-tab="panelTab" @update:tab="panelTab = $event" />
-                        <room-sidebar-actions
-                            :room-id="roomId"
-                            :can-mutate="canMutate"
-                            :can-settings="canSettings"
-                            :can-delete="canDelete"
-                            @settings-click="settingsOpen = true"
-                            @delete-click="openDeleteDialog"
-                        />
-                        <div class="flex min-h-0 flex-1 flex-col">
-                            <playlist-panel
-                                v-if="panelTab === 'playlist'"
-                                class="min-h-0 flex-1"
-                                :items="panelItems"
-                                :can-mutate="canMutate"
-                                :controller="playlist"
-                                :share="localShare"
+            <div ref="layoutRef" class="room-layout" :class="{ 'room-layout-sheet': sheetMode }">
+                <div class="room-track" :class="{ 'room-track-open': panelOpen }">
+                    <div class="room-main" :inert="mobilePanelOpen">
+                        <section class="room-stage" aria-label="player">
+                            <room-player
+                                v-if="currentSrc !== ''"
+                                ref="playerRef"
+                                class="size-full min-h-0"
+                                :src="playerSrc"
+                                :use-hls="isHls"
+                                :mime-type="currentItem?.mimeType ?? null"
+                                :playback-rate="roomRate"
+                                :room-id="roomId"
+                                :youtube-iframe="youtubeIframe"
+                                :source-url="currentItem?.sourceUrl ?? ''"
+                                :remote-seeker="seekPreviewText"
+                                :advance-on-ended="advanceOnEndedId"
+                                :streams="streams"
+                                :captions="captions"
+                                :stream-id="preferredStreamId"
+                                :caption-id="preferredCaptionId"
+                                @ready="onPlayerReady"
+                                @stream-change="chooseStream"
+                                @caption-change="chooseCaption"
+                                @local-play="sendPlayback('playback:play')"
+                                @local-pause="sendPlayback('playback:pause')"
+                                @local-seek="
+                                    sendPlayback('playback:seek', Math.round($event * 1000))
+                                "
+                                @local-seek-progress="
+                                    sendPlayback('playback:seek', Math.round($event * 1000), true)
+                                "
+                                @local-ended="sendAdvanceEnded"
+                                @presence-change="reporter.reportNow()"
+                                @seek-preview="sendSeekPreview"
                             />
-                            <room-action-log v-else class="min-h-0 flex-1" :default-open="true" />
-                        </div>
-                        <room-presence :users="presenceUsers" />
+                            <div v-else class="room-stage-empty">
+                                {{ currentName }}
+                            </div>
+                        </section>
                     </div>
-                </aside>
+                    <aside
+                        ref="panelRef"
+                        class="room-sidebar"
+                        :class="{ 'room-sidebar-collapsed': sidebarCollapsed }"
+                        :style="sheet.sheetStyle.value"
+                        tabindex="-1"
+                        :inert="sidebarCollapsed"
+                    >
+                        <!-- Bottom sheet only: the grab handle and the title row drag it. -->
+                        <div
+                            class="room-sheet-handle"
+                            aria-hidden="true"
+                            @pointerdown="sheet.grab.pointerdown"
+                            @pointermove="sheet.grab.pointermove"
+                            @pointerup="sheet.grab.pointerup"
+                            @pointercancel="sheet.grab.pointercancel"
+                        >
+                            <span class="room-sheet-grip" />
+                        </div>
+                        <div
+                            class="room-sidebar-head"
+                            @pointerdown="sheet.grab.pointerdown"
+                            @pointermove="sheet.grab.pointermove"
+                            @pointerup="sheet.grab.pointerup"
+                            @pointercancel="sheet.grab.pointercancel"
+                        >
+                            <room-sidebar-tabs
+                                :panel-tab="panelTab"
+                                @update:tab="panelTab = $event"
+                            />
+                            <u-button
+                                type="button"
+                                class="room-sheet-close"
+                                color="neutral"
+                                variant="ghost"
+                                square
+                                size="sm"
+                                aria-label="Close panel"
+                                title="Close panel"
+                                @click="sheet.close()"
+                            >
+                                <x-icon class="size-4" aria-hidden="true" />
+                            </u-button>
+                        </div>
+                        <div ref="sheetBodyRef" class="room-sidebar-inner">
+                            <room-sidebar-actions
+                                :room-id="roomId"
+                                :can-mutate="canMutate"
+                                :can-settings="canSettings"
+                                :can-delete="canDelete"
+                                @settings-click="settingsOpen = true"
+                                @delete-click="openDeleteDialog"
+                            />
+                            <div class="flex min-h-0 flex-1 flex-col">
+                                <playlist-panel
+                                    v-if="panelTab === 'playlist'"
+                                    class="min-h-0 flex-1"
+                                    :items="panelItems"
+                                    :can-mutate="canMutate"
+                                    :controller="playlist"
+                                    :share="localShare"
+                                />
+                                <room-action-log
+                                    v-else
+                                    class="min-h-0 flex-1"
+                                    :default-open="true"
+                                />
+                            </div>
+                            <room-presence :users="presenceUsers" />
+                        </div>
+                    </aside>
+                </div>
+                <!-- Narrow screens: the visible strip of video closes the panel. -->
+                <button
+                    v-if="mobilePanelOpen"
+                    type="button"
+                    class="room-strip-close"
+                    aria-label="Close panel"
+                    @click="sidebarCollapsed = true"
+                />
             </div>
             <room-settings-dialog
                 v-if="canSettings"
@@ -431,27 +537,5 @@
         @apply flex h-dvh min-h-0 w-full flex-col gap-3 p-3 sm:p-4;
     }
 
-    .room-layout {
-        @apply grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)];
-    }
-
-    .room-main {
-        @apply flex min-h-0 min-w-0 flex-col gap-2;
-    }
-
-    .room-stage {
-        @apply flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black;
-    }
-
-    .room-stage-empty {
-        @apply flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground;
-    }
-
-    .room-sidebar {
-        @apply flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-[width,max-height,opacity] duration-200 motion-reduce:transition-none lg:max-h-none;
-    }
-
-    .room-sidebar-inner {
-        @apply flex min-h-0 flex-1 flex-col gap-2 p-3 lg:w-88 lg:shrink-0;
-    }
+    /* The room layout rules live in components/room/RoomLayout.css. */
 </style>

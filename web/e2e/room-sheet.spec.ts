@@ -1,0 +1,262 @@
+// Mobile room layout, bottom-sheet mode (the default): the video stays pinned
+// at the top and the sidebar opens as a sheet under it. Opened and closed by
+// the header toggle, the X, a handle drag (pointer events) and a content swipe
+// (touch events). Phone viewport 390x844.
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { MEDIA, TIMEOUTS } from './support/config';
+import {
+    addMedia,
+    enterRandomRoom,
+    expectMedia,
+    expectReady,
+    mediaState,
+    preferMobileLayout,
+    togglePlayback,
+} from './support/helpers';
+
+interface SheetGeometry {
+    viewport: number;
+    layoutTop: number;
+    layoutBottom: number;
+    layoutLeft: number;
+    stageTop: number;
+    stageBottom: number;
+    stageLeft: number;
+    stageWidth: number;
+    stageHeight: number;
+    sheetTop: number;
+    sheetBottom: number;
+    sheetHeight: number;
+    sheetTranslateY: number;
+}
+
+/** Boxes of the stage and the sheet, and the sheet's drag offset, in one read. */
+function geometry(page: Page): Promise<SheetGeometry> {
+    return page.evaluate(() => {
+        const box = (selector: string): DOMRect => {
+            const el = document.querySelector(selector);
+            if (el === null) {
+                throw new Error(`missing ${selector}`);
+            }
+            return el.getBoundingClientRect();
+        };
+        const sheetEl = document.querySelector('.room-sidebar');
+        if (sheetEl === null) {
+            throw new Error('missing .room-sidebar');
+        }
+        const layout = box('.room-layout');
+        const stage = box('.room-stage');
+        const sheet = box('.room-sidebar');
+        return {
+            viewport: window.innerHeight,
+            layoutTop: layout.top,
+            layoutBottom: layout.bottom,
+            layoutLeft: layout.left,
+            stageTop: stage.top,
+            stageBottom: stage.bottom,
+            stageLeft: stage.left,
+            stageWidth: stage.width,
+            stageHeight: stage.height,
+            sheetTop: sheet.top,
+            sheetBottom: sheet.bottom,
+            sheetHeight: sheet.height,
+            sheetTranslateY: new DOMMatrix(getComputedStyle(sheetEl).transform).m42,
+        };
+    });
+}
+
+/** Centre of a locator's box, for the mouse. */
+async function centre(locator: Locator): Promise<{ x: number; y: number }> {
+    const box = await locator.boundingBox();
+    if (box === null) {
+        throw new Error('no bounding box');
+    }
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Drag with the mouse from a point down by `distance` px, in steps. */
+async function dragDown(page: Page, from: { x: number; y: number }, distance: number) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + distance, { steps: 12 });
+    await page.mouse.up();
+}
+
+/** Dispatch a vertical touch swipe on an element (synthetic touch events). */
+function touchSwipeDown(locator: Locator, distance: number): Promise<void> {
+    return locator.evaluate((el, dy) => {
+        const x = 200;
+        const y0 = 400;
+        const touch = (y: number) =>
+            new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+        const fire = (type: string, y: number | null, ended = false) => {
+            const list = y === null ? [] : [touch(y)];
+            el.dispatchEvent(
+                new TouchEvent(type, {
+                    touches: ended ? [] : list,
+                    targetTouches: ended ? [] : list,
+                    changedTouches: list,
+                    bubbles: true,
+                    cancelable: true,
+                }),
+            );
+        };
+        fire('touchstart', y0);
+        for (let step = 1; step <= 8; step += 1) {
+            fire('touchmove', y0 + (dy * step) / 8);
+        }
+        fire('touchend', null, true);
+    }, distance);
+}
+
+/** The sheet is hidden once it has been closed (collapsed class, display none). */
+async function expectSheetClosed(page: Page): Promise<void> {
+    await expect(page.locator('.room-sidebar')).toHaveClass(/room-sidebar-collapsed/, {
+        timeout: TIMEOUTS.ui,
+    });
+    await expect(page.locator('.room-sidebar')).toBeHidden();
+}
+
+async function expectSheetOpen(page: Page): Promise<void> {
+    const sheet = page.locator('.room-sidebar');
+    await expect(sheet).not.toHaveClass(/room-sidebar-collapsed/, { timeout: TIMEOUTS.ui });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).not.toHaveAttribute('inert', '');
+}
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+test.describe('bottom sheet', () => {
+    test.beforeEach(async ({ page }) => {
+        await preferMobileLayout(page.context(), 'sheet');
+    });
+
+    test('the sheet opens under the video, which stays on top and keeps playing', async ({
+        page,
+    }) => {
+        await enterRandomRoom(page);
+        await expect(page.locator('.room-layout')).toHaveClass(/room-layout-sheet/);
+        // Closed by default: the video takes the whole area.
+        await expectSheetClosed(page);
+
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+        await addMedia(page, MEDIA.long);
+        await expectReady(page, 0);
+        await expectMedia(page);
+
+        const shown = await geometry(page);
+        // The video is pinned to the top of the layout at 16:9, full width.
+        expect(Math.abs(shown.stageTop - shown.layoutTop)).toBeLessThan(1);
+        expect(Math.abs(shown.stageLeft - shown.layoutLeft)).toBeLessThan(1);
+        expect(Math.abs(shown.stageHeight / shown.stageWidth - 9 / 16)).toBeLessThan(0.02);
+        // The sheet starts right under the video and runs down to the layout's bottom.
+        expect(Math.abs(shown.sheetTop - shown.stageBottom)).toBeLessThan(1);
+        expect(Math.abs(shown.sheetBottom - shown.layoutBottom)).toBeLessThan(1);
+        expect(shown.sheetHeight).toBeGreaterThan(300);
+        expect(shown.sheetTranslateY).toBeCloseTo(0, 0);
+
+        // The video keeps playing under the open sheet.
+        await togglePlayback(page);
+        await expect
+            .poll(async () => (await mediaState(page))?.paused ?? true, {
+                timeout: TIMEOUTS.playback,
+            })
+            .toBe(false);
+        const before = (await mediaState(page))?.currentTime ?? 0;
+        await expect
+            .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
+                timeout: TIMEOUTS.playback,
+            })
+            .toBeGreaterThan(before + 0.3);
+    });
+
+    test('the X closes the sheet, the video takes the area, and focus returns to the toggle', async ({
+        page,
+    }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+        const openStageHeight = (await geometry(page)).stageHeight;
+
+        await page.getByRole('button', { name: 'Close panel' }).click();
+        await expectSheetClosed(page);
+        await expect(page.getByRole('button', { name: 'Show panel' })).toBeFocused();
+        await expect
+            .poll(async () => (await geometry(page)).stageHeight, { timeout: TIMEOUTS.ui })
+            .toBeGreaterThan(openStageHeight + 200);
+        expect((await geometry(page)).stageWidth).toBeGreaterThan(340);
+    });
+
+    test('the header toggle opens and closes the sheet', async ({ page }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+        await page.getByRole('button', { name: 'Hide panel' }).click();
+        await expectSheetClosed(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+    });
+
+    test('dragging the handle down past the threshold closes the sheet', async ({ page }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+
+        const handle = page.locator('.room-sheet-handle');
+        await dragDown(page, await centre(handle), 360);
+        await expectSheetClosed(page);
+        await expect(page.getByRole('button', { name: 'Show panel' })).toBeFocused();
+    });
+
+    test('a short drag snaps the sheet back open', async ({ page }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+
+        await dragDown(page, await centre(page.locator('.room-sheet-handle')), 30);
+        await expectSheetOpen(page);
+        // Back at rest: no drag offset, and the sheet sits under the video.
+        await expect
+            .poll(async () => (await geometry(page)).sheetTranslateY, { timeout: TIMEOUTS.ui })
+            .toBeCloseTo(0, 0);
+        const rest = await geometry(page);
+        expect(Math.abs(rest.sheetTop - rest.stageBottom)).toBeLessThan(1);
+    });
+
+    test('dragging the title row closes the sheet too', async ({ page }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+
+        // The title row is the tabs' row; grab it between the tabs and the X.
+        const row = page.locator('.room-sidebar-head');
+        const box = await row.boundingBox();
+        if (box === null) {
+            throw new Error('no title row');
+        }
+        const from = { x: box.x + box.width - 60, y: box.y + box.height / 2 };
+        await dragDown(page, from, 360);
+        await expectSheetClosed(page);
+    });
+
+    test('a downward swipe on the content closes the sheet', async ({ page }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+
+        const body = page.locator('.room-sidebar-inner');
+        await touchSwipeDown(body, 360);
+        await expectSheetClosed(page);
+
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+    });
+
+    test('the sheet is not used in landscape on a phone', async ({ page }) => {
+        await page.setViewportSize({ width: 844, height: 390 });
+        await enterRandomRoom(page);
+        await expect(page.locator('.room-layout')).not.toHaveClass(/room-layout-sheet/);
+        await expect(page.locator('.room-sidebar')).toHaveAttribute('inert', '');
+    });
+});

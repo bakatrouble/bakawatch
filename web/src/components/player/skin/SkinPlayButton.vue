@@ -78,7 +78,7 @@ state visibility, Tailwind styled.
                           'h-auto w-auto rounded-full bg-white text-black hover:bg-skin-hover-solid',
                           compact ? 'p-3' : 'p-4',
                       ]
-                    : 'h-9 w-9 bg-transparent text-inherit outline-2 outline-transparent -outline-offset-2 hover:bg-skin-surface-hover hover:text-current'
+                    : 'h-9 w-9 p-0 bg-transparent text-inherit outline-2 outline-transparent -outline-offset-2 hover:bg-skin-surface-hover hover:text-current'
             "
             @click="onClick"
         >
@@ -119,6 +119,6 @@ state visibility, Tailwind styled.
     @reference "../../../style.css";
 
     .skin-play-button {
-        @apply grid shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 p-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
+        @apply grid shrink-0 cursor-pointer touch-manipulation place-items-center rounded-full border-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
     }
 </style>
