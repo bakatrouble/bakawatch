@@ -1,8 +1,9 @@
 //! Local-file playlist add + ready flip (G04).
 //!
-//! C2S `playlist:add:local {localMediaId, name, mimeType, sizeBytes,
-//! durationSeconds?}` (owner or moderator only; the gate runs in the router
-//! first): validates the payload against the `playlistAddLocalSchema`
+//! Reached over REST only: `POST /api/rooms/{id}/playlist/items/local` with
+//! `{localMediaId, name, mimeType, sizeBytes, durationSeconds?}` (owner or
+//! moderator only; the REST mutation gate runs first): validates the payload
+//! against the `playlistAddLocalSchema`
 //! bounds, enforces `ROOM_PLAYLIST_LIMIT`, and inserts a `local_file` item
 //! with `playbackMode: relay` and `ingestStatus: resolving`. The item stays
 //! `resolving` until the provider publishes `local-media:ready` for that id,
@@ -20,8 +21,6 @@ use serde_json::json;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use bakawatch_schema::room::RoomState;
 
-/// C2S message type handled here.
-pub const ADD_LOCAL_MESSAGE_TYPE: &str = "playlist:add:local";
 /// `name` bound from `mediaTitleSchema` (1–256 chars after sanitizing).
 pub const MAX_NAME_CHARS: usize = 256;
 /// `mimeType` bound from `playlistAddLocalSchema` (1–128 chars).

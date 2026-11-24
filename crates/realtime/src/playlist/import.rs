@@ -35,8 +35,6 @@ use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportResultMessage};
 
-/// C2S message type handled here.
-pub const IMPORT_MESSAGE_TYPE: &str = "playlist:import";
 /// S2C result type.
 pub const IMPORT_RESULT_TYPE: &str = "playlist:import:result";
 /// `room:error` code when the preview id is unknown or expired.

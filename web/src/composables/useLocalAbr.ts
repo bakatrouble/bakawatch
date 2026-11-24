@@ -1,13 +1,14 @@
 // ABR publish from the provider browser (task S06): the owner
 // picks up to 8 files of different heights in one dialog (first file is
-// the parent). Each file is shared like a single file (playlist:add:local
-// + local-media:ready), then local-media:abr:publish ties the renditions
+// the parent). Each file is shared like a single file (HTTP add-local, then
+// local-media:ready), then local-media:abr:publish ties the renditions
 // to the parent ({parentLocalMediaId, durationSec,
 // variants[1..8] {localMediaId, height, bandwidth, label, mimeType,
 // sizeBytes, name}}). Heights come from the metadata probe, bandwidth
 // from size and the parent duration, labels from height (720p). Transcode
 // is out of scope: the user picks the variant files.
 import { onUnmounted, ref } from 'vue';
+import { addPlaylistLocal } from '../api/http/playlist';
 import type { RoomSocket } from '../realtime/ws';
 import {
     estimateBandwidth,
@@ -36,15 +37,16 @@ export function useLocalAbr(socket: RoomSocket, getRoomId: () => string) {
         return socket.send({ type, roomId: getRoomId(), ...fields });
     }
 
-    // Share one variant file: hold the File, persist the FSA handle,
-    // announce playlist:add:local, then flip it ready. Returns its id or
-    // null when the socket is down.
-    function shareVariantFile(
+    // Share one variant file: hold the File, persist the FSA handle, queue it
+    // over HTTP (POST /api/rooms/{id}/playlist/items/local), then announce
+    // local-media:ready on the socket. Returns its id or null when the queue
+    // call fails.
+    async function shareVariantFile(
         file: File,
         handle: { getFile: () => Promise<File> } | null,
         mimeType: string,
         durationSeconds: number | null,
-    ): string | null {
+    ): Promise<string | null> {
         const localMediaId = crypto.randomUUID();
         registerSharedFile(localMediaId, file);
         if (handle) {
@@ -56,14 +58,15 @@ export function useLocalAbr(socket: RoomSocket, getRoomId: () => string) {
                 sizeBytes: file.size,
             });
         }
-        const added = send('playlist:add:local', {
-            localMediaId,
-            name: file.name || 'Local media',
-            mimeType,
-            sizeBytes: file.size,
-            ...(durationSeconds !== null ? { durationSeconds } : {}),
-        });
-        if (!added) {
+        try {
+            await addPlaylistLocal(getRoomId(), {
+                localMediaId,
+                name: file.name || 'Local media',
+                mimeType,
+                sizeBytes: file.size,
+                ...(durationSeconds !== null ? { durationSeconds } : {}),
+            });
+        } catch {
             forgetSharedFile(localMediaId);
             return null;
         }
@@ -130,7 +133,7 @@ export function useLocalAbr(socket: RoomSocket, getRoomId: () => string) {
                 if (!entry) {
                     continue;
                 }
-                const id = shareVariantFile(
+                const id = await shareVariantFile(
                     entry.file,
                     entry.handle,
                     mimeTypes[index] ?? 'video/mp4',
@@ -140,7 +143,7 @@ export function useLocalAbr(socket: RoomSocket, getRoomId: () => string) {
                     for (const shared of ids) {
                         forgetSharedFile(shared);
                     }
-                    return fail('Not connected.');
+                    return fail('Could not add the file to the playlist.');
                 }
                 ids.push(id);
             }
