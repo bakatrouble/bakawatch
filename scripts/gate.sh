@@ -29,14 +29,24 @@ if ! step check "timeout 900 cargo check --workspace --all-targets"; then
     exit 1
 fi
 
-step tests "timeout 900 ./scripts/test-suite.sh --no-fail-fast"
+failed=()
+
+if step tests "timeout 900 ./scripts/test-suite.sh --no-fail-fast"; then :; else failed+=(tests); fi
 sed 's/\x1b\[[0-9;]*m//g' "$LOG_DIR/tests.txt" | grep -E "Summary|^\s+FAIL|TIMEOUT" | sort -u | head -15
 
-step fmt "cargo fmt --check"
-step clippy "timeout 900 cargo clippy --all-targets --workspace -- -D warnings"
-step clippy_nodef "timeout 900 cargo clippy --all-targets --workspace --no-default-features -- -D warnings"
+if step fmt "cargo fmt --check"; then :; else failed+=(fmt); fi
+if step clippy "timeout 900 cargo clippy --all-targets --workspace -- -D warnings"; then :; else failed+=(clippy); fi
+if step clippy_nodef "timeout 900 cargo clippy --all-targets --workspace --no-default-features -- -D warnings"; then :; else failed+=(clippy_nodef); fi
 
 if git show HEAD:src/docs/openapi.yaml 2>/dev/null | cmp -s - src/docs/openapi.yaml; then o=same; else o=DIFF; fi
 if git show HEAD:src/docs/asyncapi.yaml 2>/dev/null | cmp -s - src/docs/asyncapi.yaml; then a=same; else a=DIFF; fi
 echo "docs: openapi=$o asyncapi=$a"
+[ "$o" = same ] && [ "$a" = same ] || failed+=(docs)
 grep -E "^(error|warning)" -A6 "$LOG_DIR/clippy.txt" | head -30
+
+if [ "${#failed[@]}" -gt 0 ]; then
+    echo "GATE FAIL: ${failed[*]}"
+    exit 1
+fi
+echo "GATE PASS"
+exit 0
