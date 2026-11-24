@@ -7,6 +7,8 @@ import { defineStore } from 'pinia';
 import { computed } from 'vue';
 
 export const MOBILE_ROOM_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
+export const PLAYER_VOLUME_KEY = 'bakawatch.playerVolume';
+export const PLAYER_MUTED_KEY = 'bakawatch.playerMuted';
 
 // 'sheet': the sidebar opens as a bottom sheet under the video (default).
 // 'panel': the sidebar slides in from the right and pushes the video.
@@ -17,6 +19,22 @@ export const DEFAULT_MOBILE_ROOM_LAYOUT: MobileRoomLayout = 'sheet';
 /** Any stored value other than 'panel' (absent, corrupt) reads as the default. */
 export function parseMobileRoomLayout(stored: string | null): MobileRoomLayout {
     return stored === 'panel' ? 'panel' : DEFAULT_MOBILE_ROOM_LAYOUT;
+}
+
+export const DEFAULT_PLAYER_VOLUME = 1;
+
+/** A stored volume in 0..1; anything else (absent, corrupt, out of range) is full volume. */
+export function parsePlayerVolume(stored: string | null): number {
+    if (stored === null || stored.trim() === '') {
+        return DEFAULT_PLAYER_VOLUME;
+    }
+    const volume = Number(stored);
+    return Number.isFinite(volume) && volume >= 0 && volume <= 1 ? volume : DEFAULT_PLAYER_VOLUME;
+}
+
+/** Only the exact stored 'true' is muted; anything else (absent, corrupt) is not muted. */
+export function parsePlayerMuted(stored: string | null): boolean {
+    return stored === 'true';
 }
 
 export const useDevicePrefsStore = defineStore('devicePrefs', () => {
@@ -40,5 +58,44 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         stored.value = layout;
     }
 
-    return { mobileRoomLayout, setMobileRoomLayout };
+    // Player volume (0..1) and mute, applied to every player and kept across reloads.
+    const storedVolume = useLocalStorage<number>(PLAYER_VOLUME_KEY, DEFAULT_PLAYER_VOLUME, {
+        serializer: {
+            read: (raw) => parsePlayerVolume(raw),
+            write: (value) => String(value),
+        },
+        writeDefaults: false,
+        listenToStorageChanges: false,
+        flush: 'sync',
+        onError: () => undefined,
+    });
+    const storedMuted = useLocalStorage<boolean>(PLAYER_MUTED_KEY, false, {
+        serializer: {
+            read: (raw) => parsePlayerMuted(raw),
+            write: (value) => (value ? 'true' : 'false'),
+        },
+        writeDefaults: false,
+        listenToStorageChanges: false,
+        flush: 'sync',
+        onError: () => undefined,
+    });
+    const playerVolume = computed<number>(() => storedVolume.value);
+    const playerMuted = computed<boolean>(() => storedMuted.value);
+
+    function setPlayerVolume(volume: number): void {
+        storedVolume.value = Math.min(1, Math.max(0, volume));
+    }
+
+    function setPlayerMuted(muted: boolean): void {
+        storedMuted.value = muted;
+    }
+
+    return {
+        mobileRoomLayout,
+        setMobileRoomLayout,
+        playerVolume,
+        playerMuted,
+        setPlayerVolume,
+        setPlayerMuted,
+    };
 });

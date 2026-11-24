@@ -2,6 +2,7 @@
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
     import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+    import { usePlayerVolume } from '../../composables/usePlayerVolume';
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
     import { scrubbing } from '../../player/scrubbing';
@@ -125,6 +126,8 @@ Playback corrections arrive imperatively // through applyActions.
     // The browser refused autoplay even muted: the element stays paused until
     // the viewer clicks the prompt (see resumeFromPrompt).
     const autoplayBlocked = ref(false);
+    // The device's saved volume and mute: applied on every load, saved on change.
+    const volume = usePlayerVolume(() => mediaElement());
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
     let lastLocalSeekAt = 0;
@@ -162,6 +165,7 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onReady(): void {
+        volume.apply();
         emit('ready');
     }
 
@@ -279,6 +283,7 @@ Playback corrections arrive imperatively // through applyActions.
         logTransition('loading-start', readTimeSec());
         buffering = true;
         mediaError = null;
+        volume.apply();
     }
 
     function onMediaError(): void {
@@ -327,7 +332,8 @@ Playback corrections arrive imperatively // through applyActions.
         if (!handle || !media) {
             return;
         }
-        media.muted = false;
+        // The saved volume and mute, not a forced unmute: a mute the viewer chose stays.
+        volume.apply();
         echoKind = 'play';
         echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
         try {

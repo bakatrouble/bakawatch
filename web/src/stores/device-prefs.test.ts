@@ -1,5 +1,40 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_MOBILE_ROOM_LAYOUT, parseMobileRoomLayout } from './device-prefs';
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    DEFAULT_MOBILE_ROOM_LAYOUT,
+    PLAYER_MUTED_KEY,
+    PLAYER_VOLUME_KEY,
+    parseMobileRoomLayout,
+    parsePlayerMuted,
+    parsePlayerVolume,
+    useDevicePrefsStore,
+} from './device-prefs';
+
+// The store persists through localStorage when a window exists. The node test
+// environment has none, so a map-backed stub is installed before the store
+// module loads (vueuse reads the window when it is imported).
+const storage = vi.hoisted(() => {
+    const map = new Map<string, string>();
+    const local = {
+        getItem: (key: string) => map.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+            map.set(key, value);
+        },
+        removeItem: (key: string) => {
+            map.delete(key);
+        },
+        clear: () => map.clear(),
+        key: () => null,
+        get length() {
+            return map.size;
+        },
+    };
+    Object.assign(globalThis, {
+        window: { localStorage: local },
+        document: { createElement: () => ({ style: {} }) },
+    });
+    return map;
+});
 
 describe('parseMobileRoomLayout', () => {
     it('defaults to the bottom sheet when nothing is stored', () => {
@@ -15,5 +50,88 @@ describe('parseMobileRoomLayout', () => {
         expect(parseMobileRoomLayout('')).toBe('sheet');
         expect(parseMobileRoomLayout('drawer')).toBe('sheet');
         expect(parseMobileRoomLayout('"panel"')).toBe('sheet');
+    });
+});
+
+describe('parsePlayerVolume', () => {
+    it('defaults to full volume when nothing is stored', () => {
+        expect(parsePlayerVolume(null)).toBe(1);
+        expect(parsePlayerVolume('')).toBe(1);
+    });
+
+    it('reads a stored volume in 0..1 back', () => {
+        expect(parsePlayerVolume('0.25')).toBe(0.25);
+        expect(parsePlayerVolume('0')).toBe(0);
+        expect(parsePlayerVolume('1')).toBe(1);
+    });
+
+    it('treats corrupt or out-of-range values as full volume', () => {
+        expect(parsePlayerVolume('loud')).toBe(1);
+        expect(parsePlayerVolume('NaN')).toBe(1);
+        expect(parsePlayerVolume('Infinity')).toBe(1);
+        expect(parsePlayerVolume('1.5')).toBe(1);
+        expect(parsePlayerVolume('-0.1')).toBe(1);
+        expect(parsePlayerVolume('{"volume":0.5}')).toBe(1);
+    });
+});
+
+describe('parsePlayerMuted', () => {
+    it('is not muted when nothing is stored or the value is corrupt', () => {
+        expect(parsePlayerMuted(null)).toBe(false);
+        expect(parsePlayerMuted('')).toBe(false);
+        expect(parsePlayerMuted('yes')).toBe(false);
+        expect(parsePlayerMuted('1')).toBe(false);
+    });
+
+    it('reads only the stored true back as muted', () => {
+        expect(parsePlayerMuted('true')).toBe(true);
+        expect(parsePlayerMuted('false')).toBe(false);
+    });
+});
+
+describe('device prefs store, player volume', () => {
+    beforeEach(() => {
+        storage.clear();
+        setActivePinia(createPinia());
+    });
+
+    it('starts at full volume, not muted, when nothing is stored', () => {
+        const prefs = useDevicePrefsStore();
+        expect(prefs.playerVolume).toBe(1);
+        expect(prefs.playerMuted).toBe(false);
+    });
+
+    it('falls back to the defaults for corrupt stored values', () => {
+        storage.set(PLAYER_VOLUME_KEY, 'loud');
+        storage.set(PLAYER_MUTED_KEY, 'maybe');
+        const prefs = useDevicePrefsStore();
+        expect(prefs.playerVolume).toBe(1);
+        expect(prefs.playerMuted).toBe(false);
+    });
+
+    it('writes volume and mute to storage on every change, clamped to 0..1', () => {
+        const prefs = useDevicePrefsStore();
+        prefs.setPlayerVolume(0.4);
+        prefs.setPlayerMuted(true);
+        expect(storage.get(PLAYER_VOLUME_KEY)).toBe('0.4');
+        expect(storage.get(PLAYER_MUTED_KEY)).toBe('true');
+        expect(prefs.playerVolume).toBe(0.4);
+        expect(prefs.playerMuted).toBe(true);
+
+        prefs.setPlayerVolume(1.7);
+        expect(prefs.playerVolume).toBe(1);
+        prefs.setPlayerVolume(-2);
+        expect(storage.get(PLAYER_VOLUME_KEY)).toBe('0');
+        prefs.setPlayerMuted(false);
+        expect(storage.get(PLAYER_MUTED_KEY)).toBe('false');
+    });
+
+    it('reads a stored choice back in a new store instance', () => {
+        storage.set(PLAYER_VOLUME_KEY, '0.3');
+        storage.set(PLAYER_MUTED_KEY, 'true');
+        setActivePinia(createPinia());
+        const prefs = useDevicePrefsStore();
+        expect(prefs.playerVolume).toBe(0.3);
+        expect(prefs.playerMuted).toBe(true);
     });
 });
