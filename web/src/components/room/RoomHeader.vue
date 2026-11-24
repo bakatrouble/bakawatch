@@ -133,7 +133,10 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     }
 
     .room-header-status {
-        @apply flex min-w-0 flex-1 items-center gap-2 text-sm;
+        /* Grows from 8rem, so at phone widths the group wraps onto its own line
+           with room for the badge and a truncated title instead of being squeezed
+           under the badge and overflowing the header. */
+        @apply flex min-w-0 grow shrink basis-32 items-center gap-2 text-sm;
     }
 
     .room-header-media-link {
