@@ -29,6 +29,7 @@ const MULTI: &str = "fedcba9876543210fedcba9876543210";
 const SERIES: &str = "11111111111111111111111111111111";
 const BOOK: &str = "22222222222222222222222222222222";
 const MISSING: &str = "33333333333333333333333333333333";
+const TRACKS: &str = "44444444444444444444444444444444";
 
 fn jf(base: &str, key: &str) -> JellyfinServer {
     JellyfinServer {
@@ -51,6 +52,17 @@ async fn item(Path(id): Path<String>, Query(query): Query<HashMap<String, String
         MULTI => json!({
             "Id": MULTI, "Type": "Movie", "Name": "Film", "RunTimeTicks": 0,
             "MediaSources": [{"Id": "v1"}, {"Id": "v2"}], "ImageTags": {}
+        }),
+        TRACKS => json!({
+            "Id": TRACKS, "Type": "Movie", "Name": "Tracked", "RunTimeTicks": 0,
+            "MediaSources": [{"Id": "src1", "MediaStreams": [
+                {"Type": "Video", "Index": 0, "Codec": "h264"},
+                {"Type": "Audio", "Index": 1, "Language": "jpn", "Codec": "aac", "IsDefault": false},
+                {"Type": "Audio", "Index": 2, "Language": "eng", "Codec": "aac", "IsDefault": true},
+                {"Type": "Subtitle", "Index": 3, "Language": "eng", "Codec": "srt", "IsDefault": true},
+                {"Type": "Subtitle", "Index": 4, "Language": "eng", "Codec": "hdmv_pgs_subtitle"}
+            ]}],
+            "ImageTags": {}
         }),
         SERIES => json!({"Id": SERIES, "Type": "Series", "Name": "Show"}),
         BOOK => json!({"Id": BOOK, "Type": "Book", "Name": "Novel"}),
@@ -213,6 +225,40 @@ async fn episode_resolves_to_a_relay_plan_with_no_key_in_source_url() {
     let thumb = media.thumbnail_url.expect("primary image");
     assert!(thumb.starts_with(&format!("{base}/Items/{EP}/Images/Primary?")));
     assert!(thumb.contains(&format!("ApiKey={KEY}")));
+}
+
+#[tokio::test]
+async fn item_tracks_come_from_the_first_media_source() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media = resolve_link(&link(&server, TRACKS))
+        .await
+        .expect("resolves");
+    let audio: Vec<(&str, bool)> = media
+        .audio_tracks
+        .iter()
+        .map(|t| (t.id.as_str(), t.is_default))
+        .collect();
+    assert_eq!(audio, [("2", true), ("1", false)]);
+    let first = media.audio_tracks[0].src.as_deref().expect("audio src");
+    let url = Url::parse(first).expect("audio master");
+    assert_eq!(param(&url, "AudioStreamIndex").as_deref(), Some("2"));
+    assert_eq!(param(&url, "MediaSourceId").as_deref(), Some("src1"));
+    assert_eq!(param(&url, "ApiKey").as_deref(), Some(KEY));
+
+    assert_eq!(media.text_tracks.len(), 1);
+    let track = &media.text_tracks[0];
+    assert!(track.needs_mint);
+    assert!(track.is_default);
+    let vtt = Url::parse(&track.src).expect("subtitle url");
+    assert_eq!(
+        vtt.path(),
+        format!("/Videos/{TRACKS}/src1/Subtitles/3/Stream.vtt")
+    );
+    assert_eq!(param(&vtt, "ApiKey").as_deref(), Some(KEY));
+    assert_eq!(media.unavailable_text_tracks, ["eng"]);
+    assert!(!media.source_url.contains(KEY));
+    assert!(!media.playable_url.is_empty());
 }
 
 #[tokio::test]

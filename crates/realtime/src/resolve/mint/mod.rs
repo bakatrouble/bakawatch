@@ -26,7 +26,9 @@ use crate::config::WsConfig;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::reclaim::handle_abandoned_resolve;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
-use bakawatch_media::model::{ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url};
+use bakawatch_media::model::{
+    AudioTrack, ResolveFailure, ResolvedMedia, TextTrack, carries_api_key, is_youtube_timedtext_url,
+};
 use bakawatch_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
@@ -115,15 +117,16 @@ where
     Ok(proxy_url(&token))
 }
 
-/// Mint YouTube timedtext caption tracks through the same-origin proxy.
+/// Mint caption tracks through the same-origin proxy.
 ///
-/// `youtube.com/api/timedtext` serves no CORS headers, so browsers refuse
-/// the raw upstream URL. Each timedtext track is minted through T20
-/// ([`mint_or_reuse`]: SSRF-gated, deduped, room + item context) and its
-/// `src` becomes the same-origin `/api/media/proxy/{token}` URL with
+/// Two kinds of `src` are minted: YouTube timedtext URLs (no CORS headers,
+/// browsers refuse the raw URL) and any URL that carries a server API key
+/// (Jellyfin subtitles, which must never reach a browser). Each is minted
+/// through T20 ([`mint_or_reuse`]: SSRF-gated, deduped, room + item context)
+/// and its `src` becomes the same-origin `/api/media/proxy/{token}` URL with
 /// `needs_mint` cleared. A track whose mint fails is dropped (warning
-/// logged) — captions are best-effort, and a raw cross-origin URL must
-/// never take its place. Non-YouTube tracks keep their raw `src` untouched.
+/// logged, without the URL) — tracks are best-effort, and a raw URL must
+/// never take its place. Other tracks keep their raw `src` untouched.
 pub async fn mint_caption_tracks<D>(
     store: &Store,
     dns: &D,
@@ -135,29 +138,84 @@ where
 {
     let mut out = Vec::with_capacity(tracks.len());
     for mut track in tracks {
-        if !is_youtube_timedtext_url(&track.src) {
+        if !must_mint(&track.src) {
             out.push(track);
             continue;
         }
-        let meta = MintMeta {
-            playlist_body: None,
-            referer: None,
-            user_agent: None,
-            room_id: Some(target.room_id.clone()),
-            media_id: Some(target.item_id.clone()),
-        };
-        match mint_or_reuse(store, dns, target.allow, &track.src, meta, target.now_ms).await {
-            Ok(token) => {
-                track.src = proxy_url(&token);
+        match mint_track_src(store, dns, target, &track.src).await {
+            Ok(src) => {
+                track.src = src;
                 track.needs_mint = false;
                 out.push(track);
             }
             Err(e) => {
-                tracing::warn!(src = %track.src, error = %e, "caption track mint failed; dropping track");
+                tracing::warn!(error = %e, "caption track mint failed; dropping track");
             }
         }
     }
     out
+}
+
+/// Mint the per-track audio sources (Jellyfin: one transcoded master per
+/// audio stream). Best-effort like the caption tracks: a failed mint drops
+/// that audio track, never a raw URL. Renditions without a source (yt-dlp)
+/// pass through unchanged.
+pub async fn mint_audio_tracks<D>(
+    store: &Store,
+    dns: &D,
+    tracks: Vec<AudioTrack>,
+    target: &MintTarget<'_>,
+) -> Vec<AudioTrack>
+where
+    D: DnsLookup,
+{
+    let mut out = Vec::with_capacity(tracks.len());
+    for mut track in tracks {
+        let Some(raw) = track.src.clone() else {
+            out.push(track);
+            continue;
+        };
+        if !carries_api_key(&raw) {
+            out.push(track);
+            continue;
+        }
+        match mint_track_src(store, dns, target, &raw).await {
+            Ok(src) => {
+                track.src = Some(src);
+                out.push(track);
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "audio track mint failed; dropping track");
+            }
+        }
+    }
+    out
+}
+
+/// True for a caption `src` that must be minted before it is stored.
+fn must_mint(src: &str) -> bool {
+    is_youtube_timedtext_url(src) || carries_api_key(src)
+}
+
+/// Mint one track source through T20 and return its proxy URL.
+async fn mint_track_src<D>(
+    store: &Store,
+    dns: &D,
+    target: &MintTarget<'_>,
+    raw: &str,
+) -> Result<String, bakawatch_media::proxy::mint::MintError>
+where
+    D: DnsLookup,
+{
+    let meta = MintMeta {
+        playlist_body: None,
+        referer: None,
+        user_agent: None,
+        room_id: Some(target.room_id.clone()),
+        media_id: Some(target.item_id.clone()),
+    };
+    let token = mint_or_reuse(store, dns, target.allow, raw, meta, target.now_ms).await?;
+    Ok(proxy_url(&token))
 }
 
 /// Mint every upstream URL of a resolved item before it is stored: the
@@ -185,6 +243,7 @@ where
         minted.thumbnail_url = mint_thumbnail(store, dns, &raw, target).await;
     }
     minted.text_tracks = mint_caption_tracks(store, dns, minted.text_tracks, target).await;
+    minted.audio_tracks = mint_audio_tracks(store, dns, minted.audio_tracks, target).await;
     Ok(minted)
 }
 

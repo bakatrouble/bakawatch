@@ -57,6 +57,7 @@ fn resolved_media() -> ResolvedMedia {
         is_live: false,
         paired_hls: None,
         thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
     }
 }
 

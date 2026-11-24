@@ -2962,10 +2962,14 @@ components:
           type:
           - string
           - "null"
+        audioTrackId:
+          type:
+          - string
+          - "null"
         updatedAt:
           type: integer
           format: int64
-      description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
+      description: "One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`)."
     YtDlpMetricsBody:
       type: object
       properties:

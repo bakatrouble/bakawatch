@@ -127,6 +127,7 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
         is_live: false,
         paired_hls: None,
         thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
     };
     apply_resolved(state, &id, &media, ctx).expect("resolve");
     id

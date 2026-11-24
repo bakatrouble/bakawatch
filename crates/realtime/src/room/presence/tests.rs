@@ -209,6 +209,28 @@ fn viewer_preferences_bound_oldest_first() {
 }
 
 #[test]
+fn viewer_audio_track_choice_is_stored_per_item_and_clears() {
+    let mut state = room();
+    let msg = decode_preferences(json!({"itemId": "item-1", "audioTrackId": "2"})).unwrap();
+    apply_viewer_preferences(&mut state, "owner-1", &msg, 1000).unwrap();
+    let pref = &state.participants["owner-1"].presence.preferences["item-1"];
+    assert_eq!(pref.audio_track_id.as_deref(), Some("2"));
+    assert_eq!(pref.stream_id, None, "absent keys do not change");
+
+    // A text-track write leaves the audio choice in place.
+    let msg = decode_preferences(json!({"itemId": "item-1", "textTrackId": "en-1"})).unwrap();
+    apply_viewer_preferences(&mut state, "owner-1", &msg, 1001).unwrap();
+    let pref = &state.participants["owner-1"].presence.preferences["item-1"];
+    assert_eq!(pref.audio_track_id.as_deref(), Some("2"));
+
+    let msg = decode_preferences(json!({"itemId": "item-1", "audioTrackId": null})).unwrap();
+    apply_viewer_preferences(&mut state, "owner-1", &msg, 1002).unwrap();
+    let pref = &state.participants["owner-1"].presence.preferences["item-1"];
+    assert_eq!(pref.audio_track_id, None);
+    assert_eq!(pref.text_track_id.as_deref(), Some("en-1"));
+}
+
+#[test]
 fn viewer_preferences_typed_decoding_rejects_bad_envelopes() {
     // Valid envelopes (set, clear one key, clear both) decode.
     decode_preferences(

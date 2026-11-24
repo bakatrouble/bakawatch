@@ -9,8 +9,10 @@
 //! once [`super::super::resolve`] output is minted.
 
 mod client;
+mod language;
 #[cfg(test)]
 mod tests;
+mod tracks;
 
 pub use client::resolve_link;
 

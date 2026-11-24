@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseItemMediaChoices } from './media-choices';
+import type { WireMessage } from '../realtime/ws';
+import { parseItemMediaChoices, parseOwnPreferences } from './media-choices';
 
 function extras(audioTracks: unknown): Record<string, unknown> {
     return { mediaStreams: [], textTracks: [], audioTracks };
@@ -23,7 +24,14 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
             extras([{ id: 'a', label: 'English', language: 'en', isDefault: false }]),
         );
         expect(parsed.audios).toEqual([
-            { id: 'a', label: 'English', language: 'en', isDefault: false, autoDubbed: false },
+            {
+                id: 'a',
+                label: 'English',
+                language: 'en',
+                isDefault: false,
+                autoDubbed: false,
+                src: null,
+            },
         ]);
     });
 
@@ -41,5 +49,42 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
     it('skips entries without an id and non-array input', () => {
         expect(parseItemMediaChoices(extras(undefined)).audios).toEqual([]);
         expect(parseItemMediaChoices(extras([{ label: 'No id' }])).audios).toEqual([]);
+    });
+
+    it('keeps a switchable rendition source and drops blank ones', () => {
+        const parsed = parseItemMediaChoices(
+            extras([
+                { id: '2', label: 'English', src: '/api/media/proxy/t1', isDefault: true },
+                { id: '1', label: 'Japanese', src: '   ' },
+            ]),
+        );
+        expect(parsed.audios.map((audio) => audio.src)).toEqual(['/api/media/proxy/t1', null]);
+    });
+});
+
+describe('parseOwnPreferences audio choice', () => {
+    const frame = (preferences: Record<string, unknown>): WireMessage => ({
+        type: 'room:snapshot',
+        participants: [{ userId: 'me', preferences }],
+    });
+
+    it('reads the stored audio track next to the other keys', () => {
+        const stored = parseOwnPreferences(
+            frame({ 'item-1': { audioTrackId: '2', textTrackId: null } }),
+            'me',
+        );
+        expect(stored.get('item-1')).toEqual({
+            streamId: null,
+            textTrackId: null,
+            audioTrackId: '2',
+        });
+    });
+
+    it('drops an entry whose every key is cleared', () => {
+        const stored = parseOwnPreferences(
+            frame({ 'item-1': { audioTrackId: null, streamId: null, textTrackId: null } }),
+            'me',
+        );
+        expect(stored.has('item-1')).toBe(false);
     });
 });

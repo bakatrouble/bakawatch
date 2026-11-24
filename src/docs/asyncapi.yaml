@@ -1959,10 +1959,14 @@ components:
           type:
           - string
           - "null"
+        audioTrackId:
+          type:
+          - string
+          - "null"
         updatedAt:
           type: integer
           format: int64
-      description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
+      description: "One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`)."
     ViewerMediaPreferencesMessage:
       type: object
       properties:
@@ -1989,6 +1993,13 @@ components:
           description: >-
             Caption-track choice (`null` disables captions explicitly). Absent means no
             change; explicit `null` clears.
+        audioTrackId:
+          type:
+          - string
+          - "null"
+          description: >-
+            Audio-track choice (`audioTracks[].id`, `null` clears it to the item default).
+            Absent means no change; explicit `null` clears.
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-

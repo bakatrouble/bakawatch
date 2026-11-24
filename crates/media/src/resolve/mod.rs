@@ -125,6 +125,35 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub jellyfin: &'a [JellyfinServer],
 }
 
+/// The native fast-path plan: the shaped URL plays directly, no extract.
+fn native_media(input_url: &str, shaped: &str, title: String) -> ResolvedMedia {
+    let stream = MediaStream {
+        id: "default".to_owned(),
+        src: shaped.to_owned(),
+        height: None,
+        label: "Default".to_owned(),
+        codecs: None,
+        adaptive: has_direct_extension(shaped) && shaped.contains(".m3u8"),
+    };
+    ResolvedMedia {
+        source_url: input_url.to_owned(),
+        playable_url: shaped.to_owned(),
+        title,
+        author: None,
+        duration_secs: None,
+        playback_mode: PlaybackMode::Direct,
+        source_kind: SourceKind::Native,
+        streams: vec![stream],
+        default_stream_id: Some("default".to_owned()),
+        text_tracks: Vec::new(),
+        audio_tracks: Vec::new(),
+        is_live: false,
+        paired_hls: None,
+        thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
+    }
+}
+
 /// Run the pipeline (network only via injected dependencies).
 pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     input: ResolveInput<'_, E, T>,
@@ -153,30 +182,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     let use_native_fast_path = native && !is_native_provider(&shaped);
     if use_native_fast_path {
         tracing::debug!(branch = "native", media_host = %bakawatch_telemetry::redact::redact("url", input.url), "media resolve");
-        let stream = MediaStream {
-            id: "default".to_owned(),
-            src: shaped.clone(),
-            height: None,
-            label: "Default".to_owned(),
-            codecs: None,
-            adaptive: has_direct_extension(&shaped) && shaped.contains(".m3u8"),
-        };
-        return Ok(ResolvedMedia {
-            source_url: input.url.to_owned(),
-            playable_url: shaped.clone(),
-            title: title_fallback,
-            author: None,
-            duration_secs: None,
-            playback_mode: PlaybackMode::Direct,
-            source_kind: SourceKind::Native,
-            streams: vec![stream],
-            default_stream_id: Some("default".to_owned()),
-            text_tracks: Vec::new(),
-            audio_tracks: Vec::new(),
-            is_live: false,
-            paired_hls: None,
-            thumbnail_url: None,
-        });
+        return Ok(native_media(input.url, &shaped, title_fallback));
     }
 
     // The 1080 cap is enforced at extraction time: these selection args go
@@ -245,6 +251,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         is_live: info.is_live,
         paired_hls: paired,
         thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
     })
 }
 

@@ -174,6 +174,10 @@ pub fn apply_resolved(
     item.extra
         .insert("audioTracks".to_owned(), json!(resolved.audio_tracks));
     item.extra.insert(
+        "unavailableTextTracks".to_owned(),
+        json!(resolved.unavailable_text_tracks),
+    );
+    item.extra.insert(
         "defaultStreamId".to_owned(),
         json!(resolved.default_stream_id),
     );

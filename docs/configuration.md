@@ -259,6 +259,18 @@ A configured Jellyfin host joins the private-host allowlist automatically, so
 a Jellyfin server on a private address needs no `proxy_allow_private_hosts`
 entry. The configured hosts are the only addresses this rule adds.
 
+Tracks (SYNC-246), read from the chosen media source's streams:
+
+- audio: every audio stream is an `audioTracks` entry. Each names its own
+  transcoded master with `AudioStreamIndex`, and a viewer's pick swaps to that
+  source (stored per viewer as `audioTrackId`, never room state). The default
+  is the flagged stream, else the first.
+- subtitles: text streams (srt, subrip, ass, ssa, vtt, webvtt) are
+  `textTracks` served as WebVTT by Jellyfin. ASS styling is lost in that
+  conversion. Image streams (PGS, VobSub, DVB) are not burned in; their labels
+  are listed in `unavailableTextTracks` on the item.
+- every track URL carries the key and is minted before it is stored.
+
 ## `.env` files
 
 `--env-file <path>` or `BAKAWATCH_ENV_FILE` reads one `.env` file, above the

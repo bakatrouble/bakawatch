@@ -7,6 +7,7 @@
 // stream surfaces as `preferredSrc` for the page to feed the player.
 import { computed, onUnmounted, ref, watch } from 'vue';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
+import { publishSwitchableAudio, registerAudioChooser } from '../player/audio-choices';
 import { autoDubbedLabelSet, setAutoDubbedAudioLabels } from '../player/auto-tracks';
 import {
     type AudioChoice,
@@ -33,9 +34,11 @@ export interface ViewerMediaPreferencesOptions {
 export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions) {
     const streams = ref<StreamChoice[]>([]);
     const captions = ref<CaptionChoice[]>([]);
-    // Null means the default: default stream, server-default captions.
+    const audios = ref<AudioChoice[]>([]);
+    // Null means the default: default stream, server-default captions and audio.
     const streamId = ref<string | null>(null);
     const captionId = ref<string | null>(null);
+    const audioId = ref<string | null>(null);
     // Full-playlist choices from the last snapshot (controls can move the
     // current item without a snapshot following immediately). Audios ride
     // along so the skin can mark auto-dubbed labels without a second map.
@@ -53,6 +56,17 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         }
         const choice = streams.value.find((stream) => stream.id === streamId.value);
         return choice && choice.src !== '' ? choice.src : null;
+    });
+
+    // A chosen non-default audio rendition with its own source (Jellyfin:
+    // a per-track master) plays that source. It takes precedence over the
+    // stream choice, since each such source already carries its audio.
+    const preferredAudioSrc = computed<string | null>(() => {
+        if (audioId.value === null) {
+            return null;
+        }
+        const choice = audios.value.find((audio) => audio.id === audioId.value);
+        return choice && !choice.isDefault && choice.src !== null ? choice.src : null;
     });
 
     function send(itemId: string, fields: Record<string, string | null>): void {
@@ -81,6 +95,20 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         }
         streamId.value = id;
         send(itemId, { streamId: id });
+    }
+
+    function chooseAudio(id: string): void {
+        const itemId = options.getItemId();
+        if (!itemId) {
+            return;
+        }
+        const choice = audios.value.find((audio) => audio.id === id);
+        if (!choice || choice.src === null) {
+            return;
+        }
+        audioId.value = id;
+        send(itemId, { audioTrackId: id });
+        publishAudio();
     }
 
     function chooseCaption(id: string | null): void {
@@ -124,11 +152,19 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
     // Resolve the current item against the last snapshot: choices plus the
     // stored preference when it names a choice that still exists; otherwise
     // the default (and the player keeps whatever it is already showing).
+    // Publish the switchable audio list and the effective selection to the
+    // skin menu (the stored choice when it still exists, else the default).
+    function publishAudio(): void {
+        const selected = audioId.value ?? audios.value.find((audio) => audio.isDefault)?.id ?? null;
+        publishSwitchableAudio(audios.value, selected);
+    }
+
     function resolveCurrent(): void {
         const itemId = options.getItemId();
         const choices = itemId ? (choicesByItem.get(itemId) ?? null) : null;
         streams.value = choices?.streams ?? [];
         captions.value = choices?.captions ?? [];
+        audios.value = choices?.audios ?? [];
         // The skin matches its audio tracks by label, so it only needs the
         // current item's auto-dubbed labels, not the full audio list.
         setAutoDubbedAudioLabels(autoDubbedLabelSet(choices?.audios ?? []));
@@ -141,6 +177,11 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
             pref?.textTrackId && captions.value.some((track) => track.id === pref.textTrackId)
                 ? pref.textTrackId
                 : null;
+        audioId.value =
+            pref?.audioTrackId && audios.value.some((audio) => audio.id === pref.audioTrackId)
+                ? pref.audioTrackId
+                : null;
+        publishAudio();
         applyCaptionToPlayer();
     }
 
@@ -174,19 +215,25 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         () => resolveCurrent(),
     );
     const offSnapshot = options.socket.on('room:snapshot', onSnapshot);
+    registerAudioChooser(chooseAudio);
     onUnmounted(() => {
         stopWatch();
         offSnapshot();
+        registerAudioChooser(null);
     });
 
     return {
         streams,
         captions,
+        audios,
         streamId,
         captionId,
+        audioId,
         preferredSrc,
+        preferredAudioSrc,
         chooseStream,
         chooseCaption,
+        chooseAudio,
         onPlayerReady: applyCaptionToPlayer,
     };
 }

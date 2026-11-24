@@ -175,6 +175,7 @@
         streamId: preferredStreamId,
         captionId: preferredCaptionId,
         preferredSrc,
+        preferredAudioSrc,
         chooseStream,
         chooseCaption,
         onPlayerReady: applyPrefsToPlayer,
@@ -186,7 +187,12 @@
         getPlayer: () => playerRef.value,
         canSend: () => canMutate.value,
     });
-    const playerSrc = computed(() => preferredSrc.value ?? currentSrc.value);
+    // A switchable audio source (Jellyfin per-track master) wins over the
+    // stream choice; a viewer's position follows the room's shared sync after
+    // the swap, the same as after a fresh load.
+    const playerSrc = computed(
+        () => preferredAudioSrc.value ?? preferredSrc.value ?? currentSrc.value,
+    );
     // A 403 on the local source remints the viewer capability once
     // per source load; the rotated token rebuilds the URL for the retry.
     useLocalSourceRetry(

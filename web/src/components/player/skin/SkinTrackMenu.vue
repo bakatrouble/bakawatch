@@ -4,7 +4,8 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
 "Auto-generated" nested row; search resets on // view switches so each view filters its own list.
 <script setup lang="ts">
     import { selectAudioTrack, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
-    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { chooseSwitchableAudio, useSwitchableAudio } from '../../../player/audio-choices';
     import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../../player/auto-tracks';
     import { filterTracks } from '../../../player/track-filter';
     import SkinIcon from './SkinIcon';
@@ -28,6 +29,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
     const query = ref('');
     const showAuto = ref(false);
     const autoLabels = useAutoDubbedAudioLabels();
+    const switchable = useSwitchableAudio();
     const entries = ref<MenuEntry[]>([]);
     const selectedId = ref('');
     let unsubscribe: (() => void) | null = null;
@@ -48,6 +50,20 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
             return { list: [], selected: '' };
         }
         try {
+            // Switchable renditions (own source per track) replace the native
+            // audio list, which a single master leaves empty or unselectable.
+            if (props.kind === 'audio' && switchable.published.value.length > 0) {
+                return {
+                    list: switchable.published.value.map((choice) => ({
+                        id: choice.id,
+                        label: choice.label,
+                        language: choice.language,
+                        badge: null,
+                        kind: null,
+                    })),
+                    selected: switchable.selectedId.value ?? '',
+                };
+            }
             if (props.kind === 'audio') {
                 const audio = selectAudioTrack(store.state);
                 const list = (audio?.audioTrackList ?? []).map((track) => ({
@@ -114,7 +130,9 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
             return;
         }
         try {
-            if (props.kind === 'audio') {
+            if (props.kind === 'audio' && switchable.published.value.length > 0) {
+                chooseSwitchableAudio(entry.id);
+            } else if (props.kind === 'audio') {
                 selectAudioTrack(store.state)?.selectAudioTrack(entry.id);
             } else {
                 selectTextTrack(store.state)?.selectSubtitlesTrack(
@@ -170,6 +188,10 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
             edge?.focus();
         }
     }
+
+    // A new item or a stored audio choice changes the switchable list without
+    // a store update, so the menu re-reads on those too.
+    watch([switchable.published, switchable.selectedId], () => refresh());
 
     onMounted(() => {
         store = findPlayerStore(rootRef.value);

@@ -12,6 +12,7 @@ use reqwest::StatusCode;
 use serde::Deserialize;
 use url::Url;
 
+use super::tracks::{MediaStreamDto, SourceTracks, source_tracks};
 use super::{JellyfinLink, item_page_url};
 use crate::config::JellyfinServer;
 use crate::model::{MediaStream, ResolveFailure, ResolvedMedia, SourceKind};
@@ -50,6 +51,8 @@ struct ItemDto {
 #[serde(rename_all = "PascalCase")]
 struct MediaSourceDto {
     id: String,
+    #[serde(default)]
+    media_streams: Vec<MediaStreamDto>,
 }
 
 /// Resolve one classified link to its relay plan.
@@ -79,11 +82,15 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
             )));
         }
     };
-    let media_source_id = match item.media_sources.as_slice() {
-        [first, _, ..] => first.id.clone(),
-        _ => link.item_id.clone(),
+    let source = item.media_sources.first();
+    let media_source_id = source.map_or_else(|| link.item_id.clone(), |source| source.id.clone());
+    let master = playable_master_url(link.server, &link.item_id, &media_source_id, audio)?;
+    let tracks = if audio {
+        SourceTracks::default()
+    } else {
+        let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
+        source_tracks(link.server, &link.item_id, &media_source_id, streams)?
     };
-    let master = master_url(link.server, &link.item_id, &media_source_id, audio)?;
     let thumbnail_url = if item.image_tags.contains_key("Primary") {
         Some(keyed_url(
             link.server,
@@ -114,11 +121,12 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
             adaptive: true,
         }],
         default_stream_id: Some("default".to_owned()),
-        text_tracks: Vec::new(),
-        audio_tracks: Vec::new(),
+        text_tracks: tracks.text,
+        audio_tracks: tracks.audio,
         is_live: false,
         paired_hls: None,
         thumbnail_url: thumbnail_url.map(|url| url.to_string()),
+        unavailable_text_tracks: tracks.unavailable,
     })
 }
 
@@ -156,32 +164,53 @@ async fn fetch_item(server: &JellyfinServer, item_id: &str) -> Result<ItemDto, R
         .map_err(|_| ResolveFailure::MetadataFailed("unexpected response from Jellyfin".to_owned()))
 }
 
-/// The master playlist URL for the item: `Videos/{id}/master.m3u8` (or
+/// The item's default playable master: `Videos/{id}/master.m3u8` (or
 /// `Audio/{id}/master.m3u8` for audio items), with the transcode params.
-fn master_url(
+fn playable_master_url(
     server: &JellyfinServer,
     item_id: &str,
     media_source_id: &str,
     audio: bool,
 ) -> Result<Url, ResolveFailure> {
-    let (root, codec_pairs): (&str, Vec<(&str, &str)>) = if audio {
-        ("Audio", vec![])
-    } else {
-        ("Videos", vec![("VideoCodec", "h264")])
-    };
+    if audio {
+        let bitrate = MAX_STREAMING_BITRATE.to_string();
+        let pairs = [
+            ("MediaSourceId", media_source_id),
+            ("AudioCodec", "aac"),
+            ("SegmentContainer", "ts"),
+            ("MaxStreamingBitrate", bitrate.as_str()),
+        ];
+        return keyed_url(server, &format!("Audio/{item_id}/master.m3u8"), &pairs);
+    }
+    video_master_url(server, item_id, media_source_id, None)
+}
+
+/// `Videos/{id}/master.m3u8` for one item and media source. `audio_index`
+/// picks the audio stream (`AudioStreamIndex`); `None` keeps Jellyfin's
+/// default audio.
+pub(super) fn video_master_url(
+    server: &JellyfinServer,
+    item_id: &str,
+    media_source_id: &str,
+    audio_index: Option<i64>,
+) -> Result<Url, ResolveFailure> {
     let bitrate = MAX_STREAMING_BITRATE.to_string();
-    let mut pairs = vec![("MediaSourceId", media_source_id)];
-    pairs.extend(codec_pairs);
-    pairs.extend([
+    let index = audio_index.map(|index| index.to_string());
+    let mut pairs = vec![
+        ("MediaSourceId", media_source_id),
+        ("VideoCodec", "h264"),
         ("AudioCodec", "aac"),
         ("SegmentContainer", "ts"),
         ("MaxStreamingBitrate", bitrate.as_str()),
-    ]);
-    keyed_url(server, &format!("{root}/{item_id}/master.m3u8"), &pairs)
+    ];
+    if let Some(index) = index.as_deref() {
+        pairs.push(("AudioStreamIndex", index));
+    }
+    keyed_url(server, &format!("Videos/{item_id}/master.m3u8"), &pairs)
 }
 
 /// `<base>/<path>?<pairs…>&ApiKey=<key>`. The key is always last.
-fn keyed_url(
+pub(super) fn keyed_url(
     server: &JellyfinServer,
     path: &str,
     pairs: &[(&str, &str)],

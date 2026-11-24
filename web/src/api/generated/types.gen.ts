@@ -898,11 +898,12 @@ export type UnlinkResponse = {
 };
 
 /**
- * One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly).
+ * One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`).
  */
 export type ViewerMediaPreference = {
     streamId?: string | null;
     textTrackId?: string | null;
+    audioTrackId?: string | null;
     updatedAt?: number;
 };
 

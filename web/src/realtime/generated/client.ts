@@ -187,6 +187,8 @@ export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:prefe
   streamId?: (string | null);
   /** Caption-track choice (`null` disables captions explicitly). Absent means no change; explicit `null` clears. */
   textTrackId?: (string | null);
+  /** Audio-track choice (`audioTracks[].id`, `null` clears it to the item default). Absent means no change; explicit `null` clears. */
+  audioTrackId?: (string | null);
 });
 
 export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & ({
@@ -535,6 +537,7 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
           [key: string]: {
             streamId?: (string | null);
             textTrackId?: (string | null);
+            audioTrackId?: (string | null);
             updatedAt?: number;
           };
         };
@@ -675,6 +678,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           [key: string]: {
             streamId?: (string | null);
             textTrackId?: (string | null);
+            audioTrackId?: (string | null);
             updatedAt?: number;
           };
         };

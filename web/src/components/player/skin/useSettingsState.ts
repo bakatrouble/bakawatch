@@ -9,8 +9,10 @@ import {
     type VideoPlayerStore,
 } from '@videojs/html';
 import { computed, ref } from 'vue';
+import { useSwitchableAudio } from '../../../player/audio-choices';
 
 export function useSettingsState() {
+    const switchable = useSwitchableAudio();
     const qualityValue = ref('auto');
     const qualityHint = ref('Auto');
     const qualityOptions = ref<Array<{ id: string; label: string }>>([]);
@@ -50,13 +52,23 @@ export function useSettingsState() {
         } catch {
             hasQuality.value = false;
         }
-        try {
-            const audio = selectAudioTrack(store.state);
-            const list = audio?.audioTrackList ?? [];
-            hasAudio.value = list.length > 1;
-            audioHint.value = list.find((track) => track.enabled)?.label ?? list[0]?.label ?? '';
-        } catch {
-            hasAudio.value = false;
+        const switchableList = switchable.published.value;
+        if (switchableList.length > 0) {
+            hasAudio.value = switchableList.length > 1;
+            const selected = switchableList.find(
+                (choice) => choice.id === switchable.selectedId.value,
+            );
+            audioHint.value = (selected ?? switchableList[0])?.label ?? '';
+        } else {
+            try {
+                const audio = selectAudioTrack(store.state);
+                const list = audio?.audioTrackList ?? [];
+                hasAudio.value = list.length > 1;
+                audioHint.value =
+                    list.find((track) => track.enabled)?.label ?? list[0]?.label ?? '';
+            } catch {
+                hasAudio.value = false;
+            }
         }
         try {
             const text = selectTextTrack(store.state);

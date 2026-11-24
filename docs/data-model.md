@@ -109,6 +109,7 @@ classDiagram
     class ViewerMediaPreference {
         +Option~String~ streamId
         +Option~String~ textTrackId
+        +Option~String~ audioTrackId
         +i64 updatedAt
     }
 
