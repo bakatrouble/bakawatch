@@ -1,0 +1,179 @@
+// Local media fixture host for the web e2e suite. Started by Playwright's
+// `webServer` (see playwright.config.ts), so it lives as long as the run.
+//
+// Serves generated WebM clips with Range support under two prefixes:
+//   /cors/...     Access-Control-Allow-Origin: *
+//   /no-cors/...  no CORS headers
+// plus `/text/nope` (not media) and `/cors/unsupported.ts` (an extension the
+// resolver rejects before fetching). `POST /__control/status` flips one path
+// between 200 and 404 for the retry test; state is per path, so parallel tests
+// use their own paths.
+import { execFileSync } from 'node:child_process';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const PORT = Number(process.env.E2E_FIXTURE_PORT ?? 4410);
+const HOST = '127.0.0.1';
+const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
+const CLIPS = {
+    'short.webm': { seconds: 3, file: 'short.webm' },
+    'long.webm': { seconds: 15, file: 'long.webm' },
+};
+
+function generate() {
+    mkdirSync(MEDIA_DIR, { recursive: true });
+    for (const clip of Object.values(CLIPS)) {
+        const target = join(MEDIA_DIR, clip.file);
+        if (existsSync(target) && statSync(target).size > 0) {
+            continue;
+        }
+        execFileSync(
+            'ffmpeg',
+            [
+                '-y',
+                '-loglevel',
+                'error',
+                '-f',
+                'lavfi',
+                '-i',
+                `testsrc=size=320x180:rate=25:duration=${clip.seconds}`,
+                '-f',
+                'lavfi',
+                '-i',
+                `sine=frequency=440:duration=${clip.seconds}`,
+                '-c:v',
+                'libvpx-vp9',
+                '-b:v',
+                '200k',
+                '-c:a',
+                'libopus',
+                '-shortest',
+                target,
+            ],
+            { stdio: 'inherit' },
+        );
+    }
+}
+
+/** path -> forced status (200 or 404). */
+const statusOverride = new Map();
+
+function clipNameFor(pathname) {
+    const base = pathname.split('/').pop() ?? '';
+    return base in CLIPS ? base : null;
+}
+
+function serveClip(req, res, pathname, cors) {
+    const name = clipNameFor(pathname);
+    const file = join(MEDIA_DIR, CLIPS[name].file);
+    const size = statSync(file).size;
+    const headers = {
+        'content-type': 'video/webm',
+        'accept-ranges': 'bytes',
+        'cache-control': 'no-store',
+        ...(cors ? { 'access-control-allow-origin': '*' } : {}),
+    };
+    const range = req.headers.range;
+    if (typeof range === 'string' && range.startsWith('bytes=')) {
+        const [startText, endText] = range.slice('bytes='.length).split('-');
+        const start = Number.parseInt(startText ?? '', 10) || 0;
+        const end =
+            endText === undefined || endText === '' ? size - 1 : Number.parseInt(endText, 10);
+        const last = Math.min(end, size - 1);
+        if (start > last) {
+            res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
+            return;
+        }
+        res.writeHead(206, {
+            ...headers,
+            'content-range': `bytes ${start}-${last}/${size}`,
+            'content-length': String(last - start + 1),
+        });
+        createReadStream(file, { start, end: last }).pipe(res);
+        return;
+    }
+    res.writeHead(200, { ...headers, 'content-length': String(size) });
+    createReadStream(file).pipe(res);
+}
+
+function readBody(req) {
+    return new Promise((resolve) => {
+        let body = '';
+        req.on('data', (chunk) => {
+            body += chunk;
+        });
+        req.on('end', () => {
+            try {
+                resolve(body === '' ? {} : JSON.parse(body));
+            } catch {
+                resolve({});
+            }
+        });
+    });
+}
+
+function json(res, status, value) {
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+}
+
+generate();
+
+const server = createServer(async (req, res) => {
+    const pathname = new URL(req.url ?? '/', `http://${HOST}:${PORT}`).pathname;
+    if (pathname === '/health') {
+        res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+        return;
+    }
+    if (pathname === '/__control/status' && req.method === 'POST') {
+        const body = await readBody(req);
+        const path = typeof body.path === 'string' ? body.path : '';
+        const status = body.status === 404 ? 404 : 200;
+        if (path === '') {
+            json(res, 400, { error: 'path required' });
+            return;
+        }
+        statusOverride.set(path, status);
+        json(res, 200, { path, status });
+        return;
+    }
+    if (pathname === '/__control/reset' && req.method === 'POST') {
+        statusOverride.clear();
+        json(res, 200, { ok: true });
+        return;
+    }
+    if (statusOverride.get(pathname) === 404) {
+        res.writeHead(404, { 'content-type': 'text/plain' }).end('not found yet');
+        return;
+    }
+    if (pathname === '/text/nope') {
+        res.writeHead(200, { 'content-type': 'text/plain' }).end('this is not media at all');
+        return;
+    }
+    if (pathname.startsWith('/cors/unsupported.ts')) {
+        res.writeHead(200, { 'content-type': 'video/mp2t' }).end(
+            readFileSync(join(MEDIA_DIR, 'short.webm')),
+        );
+        return;
+    }
+    if (pathname.startsWith('/cors/') && clipNameFor(pathname) !== null) {
+        serveClip(req, res, pathname, true);
+        return;
+    }
+    if (pathname.startsWith('/no-cors/') && clipNameFor(pathname) !== null) {
+        serveClip(req, res, pathname, false);
+        return;
+    }
+    res.writeHead(404, { 'content-type': 'text/plain' }).end('no such fixture');
+});
+
+server.listen(PORT, HOST, () => {
+    process.stdout.write(`fixture media server on http://${HOST}:${PORT}\n`);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+        server.close(() => process.exit(0));
+    });
+}

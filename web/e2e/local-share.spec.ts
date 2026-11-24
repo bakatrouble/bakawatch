@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test';
+import { CLIP_FILES, TIMEOUTS } from './support/config';
+import { createRandomRoom, expectReady } from './support/helpers';
+
+test('sharing a local file queues it through the REST local-media route', async ({ page }) => {
+    const roomId = await createRandomRoom(page);
+    // Headless Chromium exposes showOpenFilePicker; remove it so the share
+    // button uses the documented <input type="file"> fallback, which Playwright
+    // can drive with a real file chooser.
+    await page.addInitScript(() => {
+        Reflect.deleteProperty(window, 'showOpenFilePicker');
+    });
+    await page.reload();
+    await expect(page.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
+
+    const addLocal = page.waitForResponse(
+        (response) =>
+            response.url().includes(`/api/rooms/${roomId}/playlist/items/local`) &&
+            response.request().method() === 'POST',
+    );
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Share Local File' }).click();
+    await (await chooser).setFiles(CLIP_FILES.short);
+
+    const response = await addLocal;
+    expect(response.status()).toBe(201);
+    const body = (await response.json()) as { ingestStatus: string; sourceUrl: string };
+    expect(body.sourceUrl).toBe('');
+
+    // The provider answers local-media:ready over the socket right after the
+    // add, so the row leaves `resolving`; the relay of the bytes is what the
+    // viewer capability would gate, not this transition.
+    const row = await expectReady(page, 0);
+    await expect(row).toContainText('short.webm');
+});

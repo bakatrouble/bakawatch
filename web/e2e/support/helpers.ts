@@ -1,0 +1,209 @@
+// Shared page helpers for the web e2e suite. Every helper drives the app the
+// way a person would (accessible names, real clicks) so the specs stay short.
+import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { APP_URL, FIXTURE_URL, PASSWORD, TIMEOUTS } from './config';
+
+let counter = 0;
+
+/** A lowercase tag valid in usernames and room slugs. */
+export function uniqueTag(prefix: string): string {
+    counter += 1;
+    const stamp = `${Date.now().toString(36)}${counter.toString(36)}`;
+    const salt = Math.random().toString(36).slice(2, 7);
+    return `${prefix}-${stamp}${salt}`.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+}
+
+export interface Credentials {
+    username: string;
+    password: string;
+}
+
+/** Register through the real API; the session cookie lands in the context. */
+export async function registerViaApi(
+    context: BrowserContext,
+    username = uniqueTag('user'),
+    password = PASSWORD,
+): Promise<Credentials> {
+    const response = await context.request.post(`${APP_URL}/api/auth/register`, {
+        data: { username, password },
+    });
+    if (response.status() !== 201) {
+        throw new Error(
+            `register ${username} failed: ${response.status()} ${await response.text()}`,
+        );
+    }
+    return { username, password };
+}
+
+/** Open a fresh room from the landing page's random-room button. */
+export async function createRandomRoom(page: Page): Promise<string> {
+    await page.goto('/');
+    await page.getByLabel('random room').click();
+    await expect(page).toHaveURL(/\/room\/[^/]+$/, { timeout: TIMEOUTS.ui });
+    await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    return roomIdFromUrl(page);
+}
+
+/** The slug in `/room/<slug>`. */
+export function roomIdFromUrl(page: Page): string {
+    const match = /\/room\/([^/?#]+)/.exec(page.url());
+    if (match?.[1] === undefined) {
+        throw new Error(`not on a room page: ${page.url()}`);
+    }
+    return match[1];
+}
+
+/** Join an existing room as whoever this context is. */
+export async function joinRoom(page: Page, roomId: string): Promise<void> {
+    await page.goto(`/room/${roomId}`);
+    // The room stage; `getByLabel('player')` would also match the video skin's
+    // "Media player" group.
+    await expect(page.getByRole('region', { name: 'player', exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+}
+
+/** Queue one media URL through the playlist panel's add form. */
+export async function addMedia(page: Page, url: string): Promise<void> {
+    await page.getByRole('textbox', { name: 'media url', exact: true }).fill(url);
+    await page.getByRole('button', { name: 'Add Media' }).click();
+}
+
+/**
+ * Click the player's own click surface, which toggles play/pause like a person
+ * clicking the video. `force` skips Playwright's hit test: the transparent
+ * overlay above the video is exactly the element that receives the click, and
+ * the layering check reports it as an interceptor.
+ */
+export async function togglePlayback(page: Page): Promise<void> {
+    await page.locator('[data-click-layer]').first().click({ force: true });
+}
+
+/** The playlist rows, in order. */
+export function playlistRows(page: Page) {
+    return page.getByLabel('playlist').locator('li.playlist-row');
+}
+
+/** Wait for the item at `index` to reach `ready` and return its row. */
+export async function expectReady(page: Page, index = 0) {
+    const row = playlistRows(page).nth(index);
+    await expect(row).toBeVisible({ timeout: TIMEOUTS.resolve });
+    await expect(page.locator('.playlist-resolving')).toHaveCount(0, { timeout: TIMEOUTS.resolve });
+    await expect(row.locator('.playlist-row-status')).toHaveCount(0);
+    return row;
+}
+
+/** Wait for the item at `index` to end in the error state. */
+export async function expectErrorRow(page: Page, index = 0) {
+    const row = playlistRows(page).nth(index);
+    await expect(row).toBeVisible({ timeout: TIMEOUTS.resolve });
+    await expect(row.getByLabel('retry')).toBeVisible({ timeout: TIMEOUTS.resolve });
+    return row;
+}
+
+/** Total viewers shown by the presence panel. */
+export async function expectViewerCount(page: Page, count: number): Promise<void> {
+    await expect(page.getByLabel('Viewers').locator('.room-presence-total')).toHaveAttribute(
+        'aria-label',
+        `${count} viewers`,
+        { timeout: TIMEOUTS.ui },
+    );
+}
+
+/** A `<video>` element inside the room player, or null when not mounted yet. */
+export function mediaState(page: Page) {
+    return page.evaluate(() => {
+        const video = document.querySelector('video');
+        if (!video) {
+            return null;
+        }
+        return {
+            src: video.currentSrc || video.src,
+            paused: video.paused,
+            currentTime: video.currentTime,
+            ended: video.ended,
+            readyState: video.readyState,
+        };
+    });
+}
+
+/** Flip one fixture path between 200 and 404. */
+export async function setFixtureStatus(path: string, status: 200 | 404): Promise<void> {
+    const response = await fetch(`${FIXTURE_URL}/__control/status`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ path, status }),
+    });
+    if (!response.ok) {
+        throw new Error(`fixture control failed: ${response.status}`);
+    }
+}
+
+/** The auth modal, which the /login and /register routes open on mount. */
+export function authDialog(page: Page) {
+    return page.getByRole('dialog');
+}
+
+/** Register through the auth modal that /register opens. */
+export async function registerViaUi(page: Page, username: string, password: string): Promise<void> {
+    await page.goto('/register');
+    const dialog = authDialog(page);
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    await dialog.getByRole('textbox', { name: /^Username/ }).fill(username);
+    await dialog.getByRole('textbox', { name: /^Password \(min/ }).fill(password);
+    await dialog.getByRole('button', { name: 'Register', exact: true }).click();
+    await expect(dialog).toBeHidden({ timeout: TIMEOUTS.ui });
+}
+
+/** Log in through the auth modal that /login opens. */
+export async function loginViaUi(
+    page: Page,
+    username: string,
+    password: string,
+    options: { redirect?: string } = {},
+): Promise<void> {
+    const query = options.redirect ? `?redirect=${encodeURIComponent(options.redirect)}` : '';
+    await page.goto(`/login${query}`);
+    const dialog = authDialog(page);
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    await dialog.getByRole('textbox', { name: 'Username' }).fill(username);
+    await dialog.getByRole('textbox', { name: 'Password' }).fill(password);
+    await dialog.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(dialog).toBeHidden({ timeout: TIMEOUTS.ui });
+}
+
+/** The account dialog, reached through the /account route. */
+export async function openAccountDialog(page: Page) {
+    await page.goto('/account');
+    const dialog = page.getByRole('dialog', { name: 'Account' });
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    return dialog;
+}
+
+/** The room settings dialog, opened from the sidebar's Settings button. */
+export async function openRoomSettings(page: Page) {
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Room settings' });
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    return dialog;
+}
+
+/** Pick a Nuxt UI select option by the select's accessible name. */
+export async function chooseSelectOption(
+    page: Page,
+    selectName: string,
+    option: string,
+): Promise<void> {
+    await page.getByRole('combobox', { name: selectName }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+/** Wait until the room player has a media element and return its state. */
+export async function expectMedia(page: Page) {
+    await expect
+        .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.resolve })
+        .not.toBe('');
+    return mediaState(page);
+}

@@ -14,7 +14,8 @@
         "check": "biome ci . && eslint .",
         "gen:api": "openapi-ts -i ../src/docs/openapi.yaml -o src/api/generated -p @hey-api/client-fetch",
         "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o src/realtime/generated --force-write",
-        "test": "vitest run"
+        "test": "vitest run",
+        "test:e2e": "playwright test"
     },
     "dependencies": {
         "@lucide/vue": "^1.74.0",
@@ -52,6 +53,7 @@
         "@biomejs/biome": "2.6.8",
         "@eslint/js": "10.0.1",
         "@hey-api/openapi-ts": "0.99.0",
+        "@playwright/test": "1.65.0",
         "@tailwindcss/vite": "4.3.5",
         "@vitejs/plugin-vue": "6.0.11",
         "asyncapi-websocket-ts-client-template": "^0.1.0",
