@@ -156,10 +156,18 @@
         border-width: 0;
     }
 
-    .room-sidebar-head,
-    .room-sidebar-inner {
+    /* The fixed width keeps the column from reflowing during the width animation.
+       The inner grows vertically so the playlist fills the height and the viewers
+       list sits at the bottom; the head keeps its height. */
+    .room-sidebar-head {
         width: 22rem;
         flex: none;
+    }
+
+    .room-sidebar-inner {
+        width: 22rem;
+        flex: 1 1 0;
+        min-height: 0;
     }
 
     .room-strip-close {
