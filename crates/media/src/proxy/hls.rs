@@ -368,3 +368,7 @@ fn rewrite_body(
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+#[cfg(test)]
+#[path = "hls_tests.rs"]
+mod hls_tests;

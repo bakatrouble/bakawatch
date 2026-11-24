@@ -160,6 +160,73 @@ where
     out
 }
 
+/// Mint every upstream URL of a resolved item before it is stored: the
+/// playable URL (and the stream copies that carry the same upstream URL),
+/// the thumbnail, and the YouTube caption tracks. A playable mint failure
+/// fails the item; the thumbnail and caption mints are best-effort and drop
+/// on failure, so no raw upstream URL takes their place.
+///
+/// # Errors
+///
+/// The playable mint failure message.
+pub async fn mint_resolved<D>(
+    store: &Store,
+    dns: &D,
+    media: ResolvedMedia,
+    target: &MintTarget<'_>,
+) -> Result<ResolvedMedia, String>
+where
+    D: DnsLookup,
+{
+    let playable = mint_playable_url(store, dns, &media, target).await?;
+    let mut minted = media;
+    apply_minted_playable(&mut minted, &playable);
+    if let Some(raw) = minted.thumbnail_url.take() {
+        minted.thumbnail_url = mint_thumbnail(store, dns, &raw, target).await;
+    }
+    minted.text_tracks = mint_caption_tracks(store, dns, minted.text_tracks, target).await;
+    Ok(minted)
+}
+
+/// Set the minted playable URL, and point every stream that carried the
+/// upstream URL at the same minted URL, so the snapshot's `mediaStreams`
+/// never holds a raw upstream URL.
+fn apply_minted_playable(media: &mut ResolvedMedia, playable: &str) {
+    let upstream = std::mem::replace(&mut media.playable_url, playable.to_owned());
+    for stream in &mut media.streams {
+        if stream.src == upstream {
+            playable.clone_into(&mut stream.src);
+        }
+    }
+}
+
+/// Mint a resolved thumbnail image through T20. `None` on failure: the item
+/// then keeps its generated (or no) thumbnail, never the raw URL.
+async fn mint_thumbnail<D>(
+    store: &Store,
+    dns: &D,
+    raw: &str,
+    target: &MintTarget<'_>,
+) -> Option<String>
+where
+    D: DnsLookup,
+{
+    let meta = MintMeta {
+        playlist_body: None,
+        referer: None,
+        user_agent: None,
+        room_id: Some(target.room_id.clone()),
+        media_id: Some(target.item_id.clone()),
+    };
+    match mint_or_reuse(store, dns, target.allow, raw, meta, target.now_ms).await {
+        Ok(token) => Some(proxy_url(&token)),
+        Err(e) => {
+            tracing::warn!(error = %e, "thumbnail mint failed; dropping thumbnail");
+            None
+        }
+    }
+}
+
 /// Apply a resolver outcome to `item_id`, minting relay plans first (see
 /// module docs). Pure state mutation + revision bump; persisting stays with
 /// the caller.
@@ -175,14 +242,8 @@ where
     D: DnsLookup,
 {
     match outcome {
-        Ok(media) => match mint_playable_url(store, dns, &media, target).await {
-            Ok(playable) => {
-                let mut minted = media;
-                minted.playable_url = playable;
-                minted.text_tracks =
-                    mint_caption_tracks(store, dns, minted.text_tracks, target).await;
-                apply_resolved(state, &target.item_id, &minted, ctx)
-            }
+        Ok(media) => match mint_resolved(store, dns, media, target).await {
+            Ok(minted) => apply_resolved(state, &target.item_id, &minted, ctx),
             Err(message) => {
                 if let Some(item) = state.playlist.iter_mut().find(|i| i.id == target.item_id) {
                     item.playable_url.clear();
@@ -226,18 +287,11 @@ where
             allow,
             now_ms,
         };
-        match mint_playable_url(store, dns, &media, &target).await {
-            Ok(playable) => {
-                let mut minted = media;
-                minted.playable_url = playable;
-                minted.text_tracks =
-                    mint_caption_tracks(store, dns, minted.text_tracks, &target).await;
-                Ok(minted)
-            }
-            Err(message) => Err(ResolveFailure::MetadataFailed(format!(
-                "proxy mint failed: {message}"
-            ))),
-        }
+        mint_resolved(store, dns, media, &target)
+            .await
+            .map_err(|message| {
+                ResolveFailure::MetadataFailed(format!("proxy mint failed: {message}"))
+            })
     })
     .await
 }

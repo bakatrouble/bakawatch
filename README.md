@@ -116,6 +116,7 @@ Defaults are shown as they apply when the key is absent from every layer.
 | `https_proxy` | `MEDIA__HTTPS_PROXY` | `--https-proxy` | unset | Upstream for targets on port 443, same form. An `https://` value fails startup. |
 | `no_proxy` | `MEDIA__NO_PROXY` | `--no-proxy` | unset | Hosts dialed directly, bypassing the upstream. `*` matches all; a bare name matches the host and its subdomains; `.name` matches subdomains only. |
 | `proxy_allow_private_hosts` | `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS` | `--proxy-allow-private-hosts` | empty | Hostnames, IPs, or CIDRs exempt from the private-address block. Cloud metadata addresses and hostnames can never be listed. |
+| `jellyfin` | `MEDIA__JELLYFIN_BASE_URL` + `MEDIA__JELLYFIN_API_KEY` (one server) | none (keys stay out of argv) | empty | Jellyfin servers as `[[media.jellyfin]]` tables with `base_url` and `api_key`. Pasted item, Download and stream links on them play through the relay; keys stay server-side. Configured hosts join the private-host allowlist. |
 
 #### `[realtime]`: rooms and imports
 
@@ -185,7 +186,11 @@ valkey_url = "redis://valkey:6379"          # required
 database_url = "sqlite://data/bakawatch.db"
 
 [media]
-proxy_allow_private_hosts = ["jellyfin.lan", "10.0.0.0/24"]
+proxy_allow_private_hosts = ["nas.lan", "10.0.0.0/24"]
+
+[[media.jellyfin]]                          # key: set MEDIA__JELLYFIN_API_KEY instead
+base_url = "https://jellyfin.home.example"
+api_key = "from-a-local-file-only"
 
 [auth]
 oidc_issuer = "https://id.example/"         # all four oidc_* values enable OIDC

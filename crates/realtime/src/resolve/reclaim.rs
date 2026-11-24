@@ -187,6 +187,7 @@ mod tests {
             audio_tracks: Vec::new(),
             is_live: false,
             paired_hls: None,
+            thumbnail_url: None,
         }
     }
 

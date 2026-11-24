@@ -111,6 +111,12 @@ no_proxy = ".internal.example,printer.lan"
 # A list is a TOML array; the environment form is comma-separated.
 proxy_allow_private_hosts = ["jellyfin.lan", "192.168.1.20", "10.0.0.0/24"]
 
+# Jellyfin servers (a list of tables). Keep api_key out of committed files;
+# MEDIA__JELLYFIN_API_KEY is the usual place for it.
+[[media.jellyfin]]
+base_url = "https://jellyfin.home.example"
+api_key = "from-a-local-file-only"
+
 [auth]
 allow_anonymous = true
 oidc_issuer = "https://id.example/"
@@ -222,6 +228,37 @@ The duration probe also passes `-probesize 5M`, `-analyzeduration 5000000`
 `httpproxy` when the egress is used, because ffmpeg opens HTTPS through a
 proxy with that internal protocol.
 
+## Jellyfin links (SYNC-245)
+
+A pasted Jellyfin link on a configured server plays as one transcoded item
+through the relay. Configure each server with `[[media.jellyfin]]` in TOML
+(`base_url`, `api_key`), or with the single-server env pair
+`MEDIA__JELLYFIN_BASE_URL` + `MEDIA__JELLYFIN_API_KEY` (both or neither).
+There is no flag form: a key on the command line shows in process listings.
+
+Startup validation checks each entry: `base_url` must be an absolute http or
+https URL with no credentials, query, or fragment; `api_key` must not be
+empty; base URLs must be unique. A bad entry stops startup, and the message
+names the entry index, never the key. The keys are sent as the `ApiKey` query
+parameter (Jellyfin 12.4 rejects `api_key`).
+
+Accepted links, per configured host:
+
+- item page: `<base>/web/#/details?id=<itemId>`;
+- Download: `<base>/Items/<itemId>/Download`;
+- stream: `<base>/Videos/<itemId>/…`.
+
+Any `ApiKey` in a pasted URL is dropped. The item stores the key-free item
+page link as its `sourceUrl`. A key-carrying link on a configured server in
+another shape is refused. Movie, episode, video and audio items resolve to one
+playable item; the playable URL is the minted `/api/media/proxy/{token}`. The
+master playlist URL, with the key, lives only in the proxy token record.
+Series and season links are not single items and are rejected here.
+
+A configured Jellyfin host joins the private-host allowlist automatically, so
+a Jellyfin server on a private address needs no `proxy_allow_private_hosts`
+entry. The configured hosts are the only addresses this rule adds.
+
 ## `.env` files
 
 `--env-file <path>` or `BAKAWATCH_ENV_FILE` reads one `.env` file, above the
@@ -236,4 +273,6 @@ without being named, and the loader never writes to the process environment.
 three proxy URLs never appear in the startup summary or in the per-key source
 report (logged at `debug`): the summary prints the Valkey URL with credentials
 replaced by `***` and the proxies as set/unset, and the report hides
-secret-looking keys plus the URL-valued ones.
+secret-looking keys plus the URL-valued ones. `MEDIA__JELLYFIN_API_KEY` and the
+`media.jellyfin` list (which holds keys) are hidden the same way; the summary
+shows only the server count.

@@ -168,7 +168,7 @@ impl ServeArgs {
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
              ytdlp_timeout_ms={} egress_listen={} youtube_caption_enrich={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} temp_room_sweep_interval_secs={} \
-             proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
+             proxy_allow_private_hosts={:?} jellyfin_servers={} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
             self.port,
             self.redacted_valkey_url(),
@@ -187,6 +187,9 @@ impl ServeArgs {
             self.store.valkey_op_timeout_ms,
             self.realtime.temp_room_sweep_interval_secs,
             self.media.proxy_allow_private_hosts_normalized(),
+            self.media
+                .jellyfin_servers()
+                .map_or(0, |servers| servers.len()),
             self.media.http_proxy.is_some(),
             self.media.https_proxy.is_some(),
             self.media.no_proxy.is_some(),
@@ -242,6 +245,15 @@ impl ServeArgs {
             1,
             Some(60_000),
         )?;
+        // Malformed Jellyfin servers stop startup; the message never echoes a
+        // key (see `JellyfinConfigError`).
+        self.media
+            .jellyfin_servers()
+            .map_err(|e| ConfigError::Invalid {
+                key: "MEDIA__JELLYFIN",
+                value: "<redacted>".to_owned(),
+                reason: e.to_string(),
+            })?;
         bounds(
             "MEDIA__YTDLP_MAX_CONCURRENT",
             u64::from(self.media.ytdlp_max_concurrent),

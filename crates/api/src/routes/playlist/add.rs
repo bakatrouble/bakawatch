@@ -17,6 +17,7 @@ use tower_sessions::Session;
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_egress::dns::SystemDns;
+use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_realtime::playlist::cmd::add_resolving;
 use bakawatch_realtime::playlist::local::{AddLocalParams, add_local, parse_add_local};
 use bakawatch_realtime::playlist::rest::{
@@ -59,7 +60,11 @@ pub async fn add_url_handler(
         serve: &engine,
         session_actor: session_actor(&state.store, &session),
     };
-    let url = req.url.clone();
+    // A Jellyfin link is stored, logged and resolved as its key-free item
+    // page link. A keyed link in an unsupported shape is refused here.
+    let Ok(url) = normalize_pasted(req.url.trim(), &engine.jellyfin) else {
+        return error_response(PlaylistRestError::InvalidPayload);
+    };
     let name = req.name.clone();
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),

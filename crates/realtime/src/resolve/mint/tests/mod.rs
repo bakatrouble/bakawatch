@@ -13,6 +13,7 @@ use bakawatch_store::tokens::url_sha256_hex;
 use bakawatch_store::Store;
 
 mod caption_tracks;
+mod jellyfin;
 mod paired;
 
 struct FakeDns;
@@ -43,6 +44,7 @@ fn relay_media(playable: &str) -> ResolvedMedia {
         audio_tracks: Vec::new(),
         is_live: false,
         paired_hls: None,
+        thumbnail_url: None,
     }
 }
 

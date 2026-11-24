@@ -169,6 +169,10 @@ pub struct ResolvedMedia {
     pub is_live: bool,
     /// Split-AV pairing for T20 (YouTube-style separate video/audio HLS).
     pub paired_hls: Option<PairedHls>,
+    /// Upstream thumbnail image (Jellyfin `Images/Primary`), unminted. The
+    /// mint step replaces it with a same-origin proxy URL before it is
+    /// stored as the item's `thumbnailUrl`.
+    pub thumbnail_url: Option<String>,
 }
 
 /// Why resolution failed (maps to `resolveUserMessage` call sites later).

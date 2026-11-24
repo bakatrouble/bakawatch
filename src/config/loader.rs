@@ -30,13 +30,15 @@ const SECTIONS: [&str; 6] = ["store", "media", "realtime", "auth", "telemetry", 
 
 /// Keys whose values may carry `user:pass@` credentials, so the source
 /// report hides them. (`auth.oidc_client_secret` needs no entry: the loader
-/// already hides secret-looking names.)
-const SECRET_KEYS: [&str; 5] = [
+/// already hides secret-looking names.) `media.jellyfin` holds API keys
+/// inside a list, so the whole list is hidden.
+const SECRET_KEYS: [&str; 6] = [
     "store.valkey_url",
     "store.database_url",
     "media.http_proxy",
     "media.https_proxy",
     "media.no_proxy",
+    "media.jellyfin",
 ];
 
 /// The two optional file layers. `None` means "not selected", and then no
@@ -151,6 +153,18 @@ pub fn env_mapping() -> EnvMapping {
             "MEDIA__PROXY_ALLOW_PRIVATE_HOSTS",
             "media.proxy_allow_private_hosts",
             ValueKind::StringList,
+        )
+        // Explicit kinds: an API key may look like a number, and the
+        // automatic guess would turn it into an integer.
+        .var_as(
+            "MEDIA__JELLYFIN_BASE_URL",
+            "media.jellyfin_base_url",
+            ValueKind::String,
+        )
+        .var_as(
+            "MEDIA__JELLYFIN_API_KEY",
+            "media.jellyfin_api_key",
+            ValueKind::String,
         )
         .var_as(
             "AUTH__LOCAL_AUTH_ENABLED",

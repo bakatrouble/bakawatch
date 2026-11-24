@@ -12,11 +12,96 @@
 //! TOML file they are `[media] ytdlp_bin`, `egress_listen`, `http_proxy`,
 //! `proxy_allow_private_hosts`, and so on.
 
+use std::collections::HashSet;
+use std::fmt;
+
 use serde::Deserialize;
+use thiserror::Error;
+use url::Url;
 
 use bakawatch_egress::config::{ConfigError as EgressConfigError, DEFAULT_LISTEN, EgressConfig};
 
 use crate::ytdlp::YtDlpConfig;
+
+/// A Jellyfin API key. `Debug` prints a placeholder, so a derived `Debug`
+/// on any struct that holds one never shows the key.
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct JellyfinApiKey(String);
+
+impl JellyfinApiKey {
+    /// Wrap a key. The text is not trimmed here; validation does that.
+    #[must_use]
+    pub fn new(key: &str) -> Self {
+        Self(key.to_owned())
+    }
+
+    /// The key text, for the outgoing `ApiKey` parameter only.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for JellyfinApiKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
+/// One Jellyfin server the resolver may fetch from (`[[media.jellyfin]]`).
+///
+/// The key is sent to the server only: it never reaches a browser or a room
+/// member.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct JellyfinServer {
+    /// Server root, for example `https://jellyfin.example`. An optional path
+    /// prefix is kept; a trailing slash is dropped at validation.
+    pub base_url: String,
+    /// Server API key, sent as the `ApiKey` query parameter.
+    pub api_key: JellyfinApiKey,
+}
+
+/// A Jellyfin setting that cannot be used. Messages never echo a key.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum JellyfinConfigError {
+    /// An entry of the server list is malformed (`#` is its 0-based index).
+    #[error("media.jellyfin entry #{0}: {1}")]
+    Entry(usize, &'static str),
+    /// Two entries name the same base URL.
+    #[error("media.jellyfin entry #{0}: duplicate base_url")]
+    Duplicate(usize),
+    /// Only one of the single-server env keys is set.
+    #[error("MEDIA__JELLYFIN_BASE_URL and MEDIA__JELLYFIN_API_KEY must be set together")]
+    PartialSingleServer,
+}
+
+impl JellyfinServer {
+    /// Check the entry and return it with its base URL normalized (no
+    /// trailing slash). `index` labels the error.
+    fn validated(self, index: usize) -> Result<Self, JellyfinConfigError> {
+        let reason = |text: &'static str| JellyfinConfigError::Entry(index, text);
+        let api_key = self.api_key.expose().trim();
+        if api_key.is_empty() {
+            return Err(reason("api_key must not be empty"));
+        }
+        let url = Url::parse(self.base_url.trim())
+            .map_err(|_| reason("base_url must be an absolute http or https URL"))?;
+        if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+            return Err(reason("base_url must be an absolute http or https URL"));
+        }
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err(reason("base_url must not carry credentials"));
+        }
+        if url.query().is_some() || url.fragment().is_some() {
+            return Err(reason("base_url must not carry a query or fragment"));
+        }
+        Ok(Self {
+            base_url: url.as_str().trim_end_matches('/').to_owned(),
+            api_key: JellyfinApiKey(api_key.to_owned()),
+        })
+    }
+}
 
 /// yt-dlp binary/timeouts, the egress proxy settings, and the SSRF allowlist.
 #[derive(Debug, Clone, Deserialize)]
@@ -52,6 +137,18 @@ pub struct MediaArgs {
     /// Private hosts exempt from the SSRF block (comma-separated;
     /// `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS`, or a TOML list).
     pub proxy_allow_private_hosts: Vec<String>,
+
+    /// Jellyfin servers the resolver may fetch from (`[[media.jellyfin]]` in
+    /// TOML, a list of `{ base_url, api_key }`). Validated by
+    /// [`Self::jellyfin_servers`].
+    pub jellyfin: Vec<JellyfinServer>,
+
+    /// Single-server form: the base URL (`MEDIA__JELLYFIN_BASE_URL`). Needs
+    /// `jellyfin_api_key` too; both join the list.
+    pub jellyfin_base_url: Option<String>,
+
+    /// Single-server form: the API key (`MEDIA__JELLYFIN_API_KEY`).
+    pub jellyfin_api_key: Option<JellyfinApiKey>,
 }
 
 impl Default for MediaArgs {
@@ -65,22 +162,79 @@ impl Default for MediaArgs {
             https_proxy: None,
             no_proxy: None,
             proxy_allow_private_hosts: Vec::new(),
+            jellyfin: Vec::new(),
+            jellyfin_base_url: None,
+            jellyfin_api_key: None,
         }
     }
 }
 
 impl MediaArgs {
+    /// The configured Jellyfin servers: the `[[media.jellyfin]]` list plus
+    /// the single-server env form, each validated and base-normalized. A
+    /// duplicate base URL is an error.
+    ///
+    /// # Errors
+    ///
+    /// A malformed entry, a duplicate base URL, or one half of the
+    /// single-server pair without the other.
+    pub fn jellyfin_servers(&self) -> Result<Vec<JellyfinServer>, JellyfinConfigError> {
+        let mut raw = self.jellyfin.clone();
+        let base = self
+            .jellyfin_base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let key = self
+            .jellyfin_api_key
+            .as_ref()
+            .map(JellyfinApiKey::expose)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        match (base, key) {
+            (None, None) => {}
+            (Some(base_url), Some(key)) => raw.push(JellyfinServer {
+                base_url: base_url.to_owned(),
+                api_key: JellyfinApiKey(key.to_owned()),
+            }),
+            _ => return Err(JellyfinConfigError::PartialSingleServer),
+        }
+        let mut seen = HashSet::new();
+        let mut servers = Vec::with_capacity(raw.len());
+        for (index, entry) in raw.into_iter().enumerate() {
+            let server = entry.validated(index)?;
+            if !seen.insert(server.base_url.clone()) {
+                return Err(JellyfinConfigError::Duplicate(index));
+            }
+            servers.push(server);
+        }
+        Ok(servers)
+    }
+
     /// Trim whitespace and drop empty entries of the allowlist. This is a
     /// real rule for the list's element type: a comma-separated env value
     /// keeps raw entries, and a flag override or TOML list may carry them
-    /// too.
+    /// too. The hosts of the configured Jellyfin servers are merged in: a
+    /// configured Jellyfin host is trusted, so it may sit on a private
+    /// address without a separate entry. A malformed Jellyfin list adds
+    /// nothing here; startup validation rejects it.
     #[must_use]
     pub fn proxy_allow_private_hosts_normalized(&self) -> Vec<String> {
-        self.proxy_allow_private_hosts
+        let explicit = self
+            .proxy_allow_private_hosts
             .iter()
             .map(|h| h.trim().to_owned())
-            .filter(|h| !h.is_empty())
-            .collect()
+            .filter(|h| !h.is_empty());
+        let jellyfin = self
+            .jellyfin_servers()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|server| Url::parse(&server.base_url).ok())
+            .filter_map(|url| {
+                url.host_str()
+                    .map(|h| h.trim_matches(['[', ']']).to_owned())
+            });
+        explicit.chain(jellyfin).collect()
     }
 
     /// Build the egress settings the binary validates and starts: bind
@@ -130,3 +284,7 @@ impl MediaArgs {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "config_tests.rs"]
+mod config_tests;

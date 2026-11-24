@@ -76,8 +76,13 @@ pub(crate) fn looks_like_jellyfin_emby(raw_url: &str) -> bool {
     if path.contains(".m3u8") || path.ends_with("/main.m3u8") || path.ends_with("/master.m3u8") {
         return true;
     }
-    url.query_pairs()
-        .any(|(k, _)| k.eq_ignore_ascii_case("mediasourceid") || k.eq_ignore_ascii_case("api_key"))
+    // Jellyfin 12.4 rejects `api_key` and takes `ApiKey` (SYNC-245); both
+    // spellings still mark a Jellyfin/Emby playback path.
+    url.query_pairs().any(|(k, _)| {
+        k.eq_ignore_ascii_case("mediasourceid")
+            || k.eq_ignore_ascii_case("apikey")
+            || k.eq_ignore_ascii_case("api_key")
+    })
 }
 
 /// Force browser-safe remux/transcode params on Jellyfin/Emby HLS URLs.
