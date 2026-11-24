@@ -58,7 +58,7 @@ yt-dlp = { version = "=2.10.0", default-features = false, features = ["cache-red
 m3u8-rs = "=6.0.1"
 easy-ffprobe = { git = "https://github.com/bakatrouble/ffprobe-rs", branch = "working-copy", default-features = false, features = ["format", "streams", "async"] }
 rust-embed = "8.14.0"
-axum-vite-spa-bundle = "1.0.1"
+axum-vite-spa-bundle = "1.1.0"
 tracing-opentelemetry = "0.34.0"
 opentelemetry = "0.33.1"
 opentelemetry_sdk = "0.33.1"
