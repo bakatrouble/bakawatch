@@ -6,6 +6,7 @@ Playback corrections arrive imperatively // through applyActions.
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
     import { scrubbing } from '../../player/scrubbing';
+    import type { SponsorMark } from '../../player/sponsorblock';
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
     import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
     import { extractYouTubeVideoId } from '../../player/youtube';
@@ -43,6 +44,8 @@ Playback corrections arrive imperatively // through applyActions.
             mimeType?: string | null;
             // Chapters of the current item for the seekbar (SYNC-260).
             chapters?: ChapterMark[];
+            // SponsorBlock segments the room shows on the seekbar (SYNC-259).
+            sponsorMarks?: SponsorMark[];
             // Queue advance: the current item's id when a next
             // item exists, else null. End-of-media emits `local-ended` instead
             // of the seek+pause stop; Embed/Player omit it (no queue advance there).
@@ -63,6 +66,7 @@ Playback corrections arrive imperatively // through applyActions.
             captionId: null,
             mimeType: null,
             chapters: () => [],
+            sponsorMarks: () => [],
             advanceOnEnded: null,
             itemId: null,
             waitText: null,
@@ -506,6 +510,7 @@ Playback corrections arrive imperatively // through applyActions.
             :caption-id="props.captionId"
             :mime-type="props.mimeType"
             :chapters="props.chapters"
+            :sponsor-marks="props.sponsorMarks"
             class="size-full"
             @ready="onReady"
             @play="onPlay"

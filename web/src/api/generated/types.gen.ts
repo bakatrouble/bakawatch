@@ -580,6 +580,28 @@ export type PatchUser = {
 };
 
 /**
+ * A segment the room entered and will seek past once the grace ends.
+ */
+export type PendingSkip = {
+    /**
+     * Segment start (ms) on the item timeline.
+     */
+    startMs: number;
+    /**
+     * Segment end (ms): the seek target.
+     */
+    endMs: number;
+    /**
+     * Category of the segment.
+     */
+    category: string;
+    /**
+     * Server clock (ms) when the room entered the segment.
+     */
+    sinceMs: number;
+};
+
+/**
  * Playback anchor block of the room state.
  */
 export type Playback = {
@@ -606,6 +628,10 @@ export type Playback = {
      * Set when the last wait ended with viewers stalled past the cap.
      */
     stallNotice?: StallNotice | null;
+    /**
+     * SponsorBlock skip state of the current item; `None` until a segment is entered.
+     */
+    sponsor?: SponsorPlayback | null;
 };
 
 /**
@@ -684,6 +710,10 @@ export type PlaylistItem = {
      * Chapters from the resolver (two or more, or none). Omitted when empty.
      */
     chapters?: Array<PlaylistChapter>;
+    /**
+     * SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
+     */
+    sponsorSegments?: Array<SponsorSegment>;
     [key: string]: unknown;
 };
 
@@ -864,6 +894,10 @@ export type RoomSettingsPatch = {
      */
     slug?: string | null;
     /**
+     * SponsorBlock settings (owner only): on/off and per-category modes.
+     */
+    sponsorBlock?: SponsorBlockPatch | null;
+    /**
      * Anonymous owner identity (ignored when a session is present).
      */
     identity?: AnonymousIdentity;
@@ -914,6 +948,10 @@ export type RoomSnapshotPayload = {
      */
     youtubeIframeOverride?: boolean | null;
     /**
+     * SponsorBlock settings with every known category filled in (defaults included): `enabled` plus the mode of each category.
+     */
+    sponsorBlock: SponsorBlockView;
+    /**
      * Custom-slug rooms are permanent; random-slug rooms are swept.
      */
     permanent: boolean;
@@ -953,6 +991,113 @@ export type SeekPreview = {
     targetMs: number;
     active: boolean;
     updatedAt: number;
+};
+
+/**
+ * The last automatic skip, kept so an owner or moderator can undo it.
+ */
+export type SkipRecord = {
+    /**
+     * Segment start (ms).
+     */
+    startMs: number;
+    /**
+     * Segment end (ms): where the room was seeked to.
+     */
+    endMs: number;
+    /**
+     * Category of the segment.
+     */
+    category: string;
+    /**
+     * Playhead (ms) the room was at before the seek.
+     */
+    fromMs: number;
+    /**
+     * Server clock (ms) of the skip.
+     */
+    atMs: number;
+};
+
+/**
+ * `sponsorBlock` in the settings body. Absent parts stay unchanged; each category value must be `skip`, `show`, or `off`.
+ */
+export type SponsorBlockPatch = {
+    /**
+     * Turn SponsorBlock on or off for the room.
+     */
+    enabled?: boolean | null;
+    /**
+     * Per-category choices to set; categories not listed keep their value.
+     */
+    categories?: {
+        [key: string]: SponsorMode;
+    };
+};
+
+/**
+ * SponsorBlock settings as the snapshot carries them: `enabled` and the effective mode of every known category.
+ */
+export type SponsorBlockView = {
+    /**
+     * Whether SponsorBlock applies to the room.
+     */
+    enabled: boolean;
+    /**
+     * Effective mode per category id.
+     */
+    categories: {
+        [key: string]: SponsorMode;
+    };
+};
+
+/**
+ * Per-category choice: `skip` seeks past the segment, `show` only draws it, `off` neither draws nor skips it.
+ */
+export type SponsorMode = 'skip' | 'show' | 'off';
+
+/**
+ * Ephemeral SponsorBlock state of the current item. Reset when the item changes.
+ */
+export type SponsorPlayback = {
+    /**
+     * Item the state belongs to.
+     */
+    itemId: string;
+    /**
+     * Skip in its grace period, when the room entered a skip segment.
+     */
+    pending?: PendingSkip | null;
+    /**
+     * Start (ms) of each segment the room plays through without skipping (cancelled, or undone). A seek back before the start clears its entry.
+     */
+    cancelled?: Array<number>;
+    /**
+     * Last automatic skip, for undo.
+     */
+    lastSkip?: SkipRecord | null;
+};
+
+/**
+ * One SponsorBlock segment on an item's timeline. Only `skip` actions are kept by the resolver; `actionType` is kept on the wire for clients.
+ */
+export type SponsorSegment = {
+    /**
+     * Segment start on the item timeline (ms).
+     */
+    startMs: number;
+    /**
+     * Segment end on the item timeline (ms), after the start.
+     */
+    endMs: number;
+    /**
+     * SponsorBlock category id, one of [`SPONSOR_CATEGORIES`].
+     */
+    category: string;
+    /**
+     * SponsorBlock action type; `skip` for every segment kept.
+     */
+    actionType: string;
 };
 
 /**

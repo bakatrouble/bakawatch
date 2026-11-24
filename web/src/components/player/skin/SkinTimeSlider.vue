@@ -13,13 +13,25 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     } from '../../../player/chapters';
     import { usePlaybackRights } from '../../../player/playback-rights';
     import { scrubbing } from '../../../player/scrubbing';
+    import {
+        type SponsorMark,
+        sponsorMarkAt,
+        sponsorMarkLabel,
+        sponsorMarkStyle,
+    } from '../../../player/sponsorblock';
     import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 
     // Chapters of the current item (SYNC-260): the rail splits into segments at
     // their boundaries. Empty (or a single entry) keeps the plain seekbar.
-    const props = withDefaults(defineProps<{ chapters?: ChapterMark[] }>(), {
-        chapters: () => [],
-    });
+    // SponsorBlock segments the room shows (SYNC-259): a thin bar along the rail
+    // in each category's color; the hover legend names the segment under the pointer.
+    const props = withDefaults(
+        defineProps<{ chapters?: ChapterMark[]; sponsorMarks?: SponsorMark[] }>(),
+        {
+            chapters: () => [],
+            sponsorMarks: () => [],
+        },
+    );
 
     const rootRef = ref<HTMLDivElement | null>(null);
     // Seeks are server-gated: viewers without playback rights may not scrub or step.
@@ -52,14 +64,24 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             ? segmentIndexAt(segments.value, pointerPercent.value * 100)
             : -1,
     );
-    // Preview bubble: the chapter under the pointer, then the time.
-    const previewText = computed(() =>
-        previewLabel(
+    const sponsorBars = computed(() =>
+        props.sponsorMarks.flatMap((mark) => {
+            const style = sponsorMarkStyle(mark, duration.value);
+            return style ? [{ key: `${mark.startSec}-${mark.category}`, style }] : [];
+        }),
+    );
+    // Preview bubble: the sponsor segment under the pointer, then the chapter, then the time.
+    const previewText = computed(() => {
+        const sponsor = sponsorMarkAt(props.sponsorMarks, pointerTime.value);
+        if (sponsor) {
+            return sponsorMarkLabel(sponsor);
+        }
+        return previewLabel(
             props.chapters,
             pointerTime.value,
             formatTime(pointerTime.value, duration.value),
-        ),
-    );
+        );
+    });
 
     function readState(): void {
         if (!store) {
@@ -210,6 +232,12 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
                     :style="{ width: `${coveredWithin(segment, displaySeconds)}%` }"
                 />
             </span>
+            <span
+                v-for="bar in sponsorBars"
+                :key="bar.key"
+                class="skin-time-slider-sponsor"
+                :style="bar.style"
+            />
         </div>
         <span
             class="skin-time-slider-thumb"
@@ -257,6 +285,10 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 
     .skin-time-slider-rail {
         @apply pointer-events-none absolute inset-0 rounded-full bg-white/20;
+    }
+
+    .skin-time-slider-sponsor {
+        @apply pointer-events-none absolute bottom-0 h-[3px] rounded-full;
     }
 
     .skin-time-slider-buffered {

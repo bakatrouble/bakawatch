@@ -42,6 +42,7 @@
     import { useRoomSidePanel } from '../composables/useRoomSidePanel';
     import { useSession } from '../composables/useSession';
     import { useSidebarCollapsed } from '../composables/useSidebarCollapsed';
+    import { useSponsorBlockToasts } from '../composables/useSponsorBlockToasts';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
     import { providePlaybackRights } from '../player/playback-rights';
     import { toRoomRole } from '../player/sync';
@@ -180,6 +181,7 @@
                 author: null,
                 mimeType: null,
                 chapters: [],
+                sponsorSegments: [],
             })),
         () => roomId.value,
     );
@@ -197,6 +199,8 @@
         presenceUsers,
         seekPreviewText,
         waitText,
+        sponsor,
+        sponsorMarks,
         onSnapshot,
         onCapabilities: onCapabilitiesFeed,
         onControl,
@@ -298,12 +302,20 @@
     }
 
     // Playback/seek-preview/advance senders live in useRoomPlayback.
-    const { sendPlayback, sendSeekPreview, sendAdvanceEnded } = useRoomPlayback({
-        socket,
-        getRoomId: () => roomId.value,
-        canSend: () => canMutate.value,
-        isConnected: () => connected.value,
-        isSnapshotSeen: () => snapshotSeen.value,
+    const { sendPlayback, sendSeekPreview, sendAdvanceEnded, sendSponsorCommand } = useRoomPlayback(
+        {
+            socket,
+            getRoomId: () => roomId.value,
+            canSend: () => canMutate.value,
+            isConnected: () => connected.value,
+            isSnapshotSeen: () => snapshotSeen.value,
+        },
+    );
+    // SponsorBlock toasts (SYNC-259): Skipping/Skipped with owner and moderator actions.
+    useSponsorBlockToasts({
+        sponsor,
+        canControl: () => canMutate.value,
+        send: sendSponsorCommand,
     });
 
     function onPlayerReady(): void {
@@ -414,6 +426,7 @@
                                 :use-hls="isHls"
                                 :mime-type="currentItem?.mimeType ?? null"
                                 :chapters="currentItem?.chapters ?? []"
+                                :sponsor-marks="sponsorMarks"
                                 :playback-rate="roomRate"
                                 :room-id="roomId"
                                 :youtube-iframe="youtubeIframe"

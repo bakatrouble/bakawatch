@@ -5,6 +5,7 @@
 // is re-exported through usePlaylist.
 import type { ChapterMark } from '../player/chapters';
 import { parseChapters } from '../player/chapters';
+import { parseSponsorSegments, type SponsorMark } from '../player/sponsorblock';
 import type { WireMessage } from '../realtime/ws';
 
 export interface PlaylistPreviewEntry {
@@ -59,6 +60,9 @@ export interface PlaylistSnapshotItem {
     mimeType: string | null;
     // Resolver chapters of the item (SYNC-260); empty when there are fewer than two.
     chapters: ChapterMark[];
+    // SponsorBlock segments of the item (SYNC-259), without the room's modes:
+    // the room settings decide what shows (see visibleSponsorMarks).
+    sponsorSegments: Array<Omit<SponsorMark, 'mode'>>;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -162,6 +166,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
         author: asString(record.author),
         mimeType: asString(record.localMimeType),
         chapters: parseChapters(record.chapters),
+        sponsorSegments: parseSponsorSegments(record.sponsorSegments),
     };
 }
 

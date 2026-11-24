@@ -17,6 +17,15 @@ import { waitNoticeText } from '../player/buffering-wait';
 import { isRemoteSeekActive } from '../player/playback-sync';
 import { playerLog } from '../player/playerLog';
 import { getLastRttMs, serverNowEstimateMs } from '../player/server-clock';
+import {
+    DEFAULT_SPONSOR_SETTINGS,
+    parseSponsorPlayback,
+    parseSponsorSettings,
+    type SponsorBlockSettings,
+    type SponsorMark,
+    type SponsorPlaybackView,
+    visibleSponsorMarks,
+} from '../player/sponsorblock';
 import { decideSyncAction, type RoomPlayback, toRoomPlayback, toSeekPreview } from '../player/sync';
 import type { PresenceBatchBody, PresenceEntry } from '../realtime/wire-types';
 import type { WireMessage } from '../realtime/ws';
@@ -186,6 +195,16 @@ export const useRoomStore = defineStore('room', () => {
     // Optional room display name from the latest snapshot (null
     // means the slug shows). Never logged; the slug stays the telemetry key.
     const displayName = ref<string | null>(null);
+    // SponsorBlock (SYNC-259): the room's settings from the snapshot, and the
+    // skip state (pending and last skip) from the room clock.
+    const sponsorSettings = ref<SponsorBlockSettings>(DEFAULT_SPONSOR_SETTINGS);
+    const sponsor = ref<SponsorPlaybackView | null>(null);
+
+    // Overlay marks of the current item under the room's settings: none when
+    // SponsorBlock is off, none in a category set to off.
+    const sponsorMarks = computed<SponsorMark[]>(() =>
+        visibleSponsorMarks(currentItem.value?.sponsorSegments ?? [], sponsorSettings.value),
+    );
 
     function applyToPlayer(player: RoomPlayerApi | null): void {
         const roomState = playback.value;
@@ -215,6 +234,8 @@ export const useRoomStore = defineStore('room', () => {
         youtubeIframe.value = false;
         youtubeIframeOverride.value = null;
         displayName.value = null;
+        sponsorSettings.value = DEFAULT_SPONSOR_SETTINGS;
+        sponsor.value = null;
         presenceCount.value = 0;
         presenceLines.value = [];
         presenceEntries.value = [];
@@ -290,6 +311,9 @@ export const useRoomStore = defineStore('room', () => {
             typeof frame.displayName === 'string' && frame.displayName.trim() !== ''
                 ? frame.displayName
                 : null;
+        sponsorSettings.value =
+            parseSponsorSettings(frame.sponsorBlock) ?? DEFAULT_SPONSOR_SETTINGS;
+        sponsor.value = parseSponsorPlayback(frame.sponsor);
         logSnapshotReceived(
             participantInfo.value.size,
             items.length,
@@ -310,6 +334,8 @@ export const useRoomStore = defineStore('room', () => {
         }
         playerLog('control', 'received', { room: parsed });
         playback.value = parsed;
+        // The skip state rides every playback frame; absent means none now.
+        sponsor.value = parseSponsorPlayback(message.sponsor);
         stallNotice.note(parsed.stallNotice?.atMs ?? null);
         const preview = toSeekPreview(message);
         if (preview) {
@@ -387,6 +413,9 @@ export const useRoomStore = defineStore('room', () => {
         youtubeIframe,
         youtubeIframeOverride,
         displayName,
+        sponsorSettings,
+        sponsor,
+        sponsorMarks,
         applyToPlayer,
         resetRoom,
         ensureRoom,

@@ -11,6 +11,7 @@ player store. */
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import type { ChapterMark } from '../../../player/chapters';
     import type { CaptionChoice, StreamChoice } from '../../../player/media-choices';
+    import type { SponsorMark } from '../../../player/sponsorblock';
     import { heightForStreamId } from '../../../player/videojs-choices';
     import CustomVideoSkin from '../skin/VideoSkin.vue';
     import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
@@ -41,9 +42,12 @@ player store. */
             mimeType?: string | null;
             // Chapters of the item for the seekbar (SYNC-260); empty for none.
             chapters?: ChapterMark[];
+            // SponsorBlock segments the room shows on the seekbar (SYNC-259).
+            sponsorMarks?: SponsorMark[];
         }>(),
         {
             chapters: () => [],
+            sponsorMarks: () => [],
             streams: () => [],
             captions: () => [],
             streamId: null,
@@ -360,7 +364,11 @@ player store. */
 <template>
     <div class="size-full bg-black">
         <video-player ref="playerRef" class="block size-full">
-            <custom-video-skin class="block size-full" :chapters="props.chapters">
+            <custom-video-skin
+                class="block size-full"
+                :chapters="props.chapters"
+                :sponsor-marks="props.sponsorMarks"
+            >
                 <component
                     :is="isHlsMedia ? 'hlsjs-video' : 'video'"
                     ref="mediaRef"
