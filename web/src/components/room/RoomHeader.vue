@@ -72,6 +72,14 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 
     const { copied, set: setCopied } = useCopiedFlag();
     const copyButton = ref<ComponentPublicInstance | null>(null);
+    const panelToggle = ref<ComponentPublicInstance | null>(null);
+
+    // The page sends focus back here when the mobile panel closes.
+    function focusToggle(): void {
+        (panelToggle.value?.$el as HTMLElement | undefined)?.focus();
+    }
+
+    defineExpose({ focusToggle });
     const playbackLabel = computed(() => {
         if (props.paused === null) {
             return 'Idle';
@@ -151,6 +159,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         </div>
         <div class="flex items-center gap-1.5">
             <u-button
+                ref="panelToggle"
                 type="button"
                 color="neutral"
                 variant="outline"
