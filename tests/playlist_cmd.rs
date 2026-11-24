@@ -31,7 +31,7 @@ use bakawatch_realtime::playlist::cmd::{
     item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
 };
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::room::{OwnerKind, PendingSkip, RoomState, SponsorPlayback};
 use bakawatch_schema::shared::AdvanceReason;
 use bakawatch_schema::shared::PlaybackMode;
 
@@ -352,5 +352,30 @@ fn write_backs_reject_unknown_item() {
         item_duration(&mut s, &id, -1.0, &c),
         Err(PlaylistCmdError::BadPayload),
         "negative durations are rejected"
+    );
+}
+
+#[test]
+fn advancing_drops_the_sponsorblock_state_of_the_old_item() {
+    let mut s = state();
+    let c = ctx();
+    let first = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    add_ready(&mut s, &c, "https://cdn.example/b.mp4");
+    s.playback.sponsor = Some(Box::new(SponsorPlayback {
+        item_id: first.clone(),
+        pending: Some(PendingSkip {
+            start_ms: 10_000,
+            end_ms: 20_000,
+            category: "sponsor".to_owned(),
+            since_ms: c.now_ms,
+        }),
+        cancelled: Vec::new(),
+        last_skip: None,
+    }));
+    let outcome = advance(&mut s, &first, AdvanceReason::Skip, &c, true).expect("advance");
+    assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
+    assert!(
+        s.playback.sponsor.is_none(),
+        "the new head item starts without the old item's skip state"
     );
 }

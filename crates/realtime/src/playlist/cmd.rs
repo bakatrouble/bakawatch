@@ -245,6 +245,9 @@ pub fn apply_resolve_error(
 pub(super) fn reset_timeline(state: &mut RoomState, now_ms: i64) {
     state.playback.timeline_anchor_ms = 0;
     state.playback.server_now_ms = state.playback.server_now_ms.saturating_add(1).max(now_ms);
+    // SponsorBlock skip state (pending skip, cancellations, undo target)
+    // describes the item that was playing; the new head starts clean.
+    state.playback.sponsor = None;
 }
 
 /// Move the item at `from` to `to`, tracking the current item by id. The

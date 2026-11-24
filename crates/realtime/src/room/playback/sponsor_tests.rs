@@ -120,6 +120,17 @@ fn show_only_and_off_segments_never_skip() {
     assert!(state.playback.sponsor.is_none());
     evaluate_skip(&mut state, NOW + 15_000, LIMIT);
     assert_eq!(playhead(&state, NOW + 15_000), 15_000);
+    // Sponsor set to off: still no pending, no seek.
+    state
+        .sponsor_block
+        .as_mut()
+        .expect("settings")
+        .categories
+        .insert("sponsor".to_owned(), SponsorMode::Off);
+    evaluate_skip(&mut state, NOW + 12_000, LIMIT);
+    assert!(state.playback.sponsor.is_none());
+    evaluate_skip(&mut state, NOW + 18_000, LIMIT);
+    assert_eq!(playhead(&state, NOW + 18_000), 18_000);
 }
 
 #[test]
