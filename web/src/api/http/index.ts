@@ -13,6 +13,7 @@ export type { AdminApiUser, AdminRoomRow, UpdateUserPatch } from './admin';
 export { listAllRooms, listUsers, updateUser } from './admin';
 export type { AuthApiUser, AuthCredentials } from './auth';
 export {
+    getPasswordPolicy,
     isAuthUser,
     login,
     logout,

@@ -100,6 +100,17 @@ pub struct MeUser {
     pub site_role: String,
 }
 
+/// `GET /api/auth/policy` response body: the rules the server applies to
+/// local accounts, so clients can validate the same way.
+/// @openapi
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct AuthPolicy {
+    /// Shortest password the server accepts for local accounts: the configured
+    /// `AUTH__PASSWORD_MIN_LENGTH`, raised to at least 8.
+    #[serde(rename = "passwordMinLength")]
+    pub password_min_length: u32,
+}
+
 /// `GET /api/me` response body.
 /// @openapi
 #[derive(Debug, Serialize, PartialEq, Eq)]

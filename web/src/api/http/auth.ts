@@ -8,6 +8,7 @@ import {
     login as loginSdk,
     logout as logoutSdk,
     oidcUnlink as oidcUnlinkSdk,
+    policy as policySdk,
     register as registerSdk,
 } from '../generated';
 import { ApiError } from '../types';
@@ -177,6 +178,16 @@ export async function login(input: AuthCredentials): Promise<AuthApiUser> {
         throw new ApiError('too-many-attempts', `Too many login attempts${wait}.`);
     }
     throw new ApiError('login-failed', problemText(problem, `Login failed (HTTP ${status}).`));
+}
+
+// GET /api/auth/policy: the password minimum the server enforces for local
+// accounts (AUTH__PASSWORD_MIN_LENGTH, never below 8).
+export async function getPasswordPolicy(): Promise<number> {
+    const result = await policySdk();
+    if (result.error === undefined && result.data !== undefined) {
+        return result.data.passwordMinLength;
+    }
+    throw new ApiError('policy-failed', 'Could not load the password rules.');
 }
 
 // POST /api/auth/logout: destroys the session, always 200 while local

@@ -445,6 +445,23 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  /api/auth/policy:
+    get:
+      summary: Read the local-account password rules.
+      description: |-
+        Always `200`; no session or account is needed, so clients can validate
+        before they register or change a password.
+      operationId: policy
+      tags:
+      - Auth
+      security: []
+      responses:
+        "200":
+          description: Password rules the server enforces
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthPolicy"
   /api/health:
     get:
       summary: Liveness probe.
@@ -2075,6 +2092,18 @@ components:
           - "null"
           description: Anonymous caller secret (ignored when a session is present).
       description: "Anonymous caller identity: the browser-kept pair, verified against the stored hash when no session is present. Both members are optional so an absent `identity` object and `{}` behave the same (no identity)."
+    AuthPolicy:
+      type: object
+      properties:
+        passwordMinLength:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+          description: "Shortest password the server accepts for local accounts: the configured `AUTH__PASSWORD_MIN_LENGTH`, raised to at least 8."
+      required:
+      - passwordMinLength
+      description: "`GET /api/auth/policy` response body: the rules the server applies to local accounts, so clients can validate the same way."
     AuthUser:
       type: object
       properties:

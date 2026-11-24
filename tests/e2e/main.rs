@@ -17,6 +17,7 @@
 // errors everywhere (see `Cargo.toml [lints]`).
 
 mod anon_gate;
+mod auth_policy;
 mod delete_room;
 mod harness;
 mod join_playback;

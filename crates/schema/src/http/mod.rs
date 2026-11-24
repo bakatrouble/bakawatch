@@ -13,7 +13,7 @@ pub mod system;
 pub use account::CallbackQuery;
 pub use account::DisplayNameBody;
 pub use account::PasswordRequest;
-pub use account::{AuthUser, Credentials, LogoutResponse};
+pub use account::{AuthPolicy, AuthUser, Credentials, LogoutResponse};
 pub use account::{DeleteAccountRequest, DeleteAccountResponse};
 pub use account::{MeResponse, MeUser};
 pub use account::{ProviderSelect, UnlinkResponse};

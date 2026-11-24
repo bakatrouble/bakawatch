@@ -155,6 +155,16 @@ export type AnonymousIdentity = {
 };
 
 /**
+ * `GET /api/auth/policy` response body: the rules the server applies to local accounts, so clients can validate the same way.
+ */
+export type AuthPolicy = {
+    /**
+     * Shortest password the server accepts for local accounts: the configured `AUTH__PASSWORD_MIN_LENGTH`, raised to at least 8.
+     */
+    passwordMinLength: number;
+};
+
+/**
  * Success body for register (`201`) and login (`200`).
  */
 export type AuthUser = {
@@ -1283,6 +1293,22 @@ export type LogoutResponses = {
 };
 
 export type LogoutResponse2 = LogoutResponses[keyof LogoutResponses];
+
+export type PolicyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/policy';
+};
+
+export type PolicyResponses = {
+    /**
+     * Password rules the server enforces
+     */
+    200: AuthPolicy;
+};
+
+export type PolicyResponse = PolicyResponses[keyof PolicyResponses];
 
 export type HealthData = {
     body?: never;

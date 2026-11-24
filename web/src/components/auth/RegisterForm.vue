@@ -8,8 +8,8 @@ the session refresh lives here.
     import { computed, ref } from 'vue';
     import { api } from '../../api';
     import { useRegisterMutation } from '../../api/mutations';
+    import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
     import { useSession } from '../../composables/useSession';
-    import { PASSWORD_MIN_LENGTH } from '../../constants';
 
     const props = defineProps<{ idPrefix?: string }>();
 
@@ -26,25 +26,32 @@ the session refresh lives here.
     const usernameId = computed(() => `${props.idPrefix ?? 'register'}-username`);
     const passwordId = computed(() => `${props.idPrefix ?? 'register'}-password`);
 
-    const schema = v.object({
-        username: v.pipe(
-            v.string(),
-            v.minLength(3, 'Username needs 3–32 characters.'),
-            v.maxLength(32, 'Username needs 3–32 characters.'),
-            v.regex(/^[a-zA-Z0-9_.-]+$/, 'Username may use letters, digits, _ . -.'),
-        ),
-        password: v.pipe(
-            v.string(),
-            v.minLength(PASSWORD_MIN_LENGTH, `Password needs ${PASSWORD_MIN_LENGTH}+ characters.`),
-        ),
-    });
+    const minPassword = usePasswordMinLength();
+
+    const schema = computed(() =>
+        v.object({
+            username: v.pipe(
+                v.string(),
+                v.minLength(3, 'Username needs 3–32 characters.'),
+                v.maxLength(32, 'Username needs 3–32 characters.'),
+                v.regex(/^[a-zA-Z0-9_.-]+$/, 'Username may use letters, digits, _ . -.'),
+            ),
+            password: v.pipe(
+                v.string(),
+                v.minLength(minPassword.value, `Password needs ${minPassword.value}+ characters.`),
+            ),
+        }),
+    );
 
     function onOidc(): void {
         api.auth.startOidcLogin();
     }
 
     async function onSubmit(): Promise<void> {
-        const parsed = v.safeParse(schema, { username: username.value, password: password.value });
+        const parsed = v.safeParse(schema.value, {
+            username: username.value,
+            password: password.value,
+        });
         if (!parsed.success) {
             error.value = parsed.issues.map((i) => i.message).join(' ');
             return;
@@ -77,7 +84,7 @@ the session refresh lives here.
                 />
             </label>
             <label class="field-label" :for="passwordId">
-                Password (min {{ PASSWORD_MIN_LENGTH }} chars)
+                Password (min {{ minPassword }} chars)
                 <u-input
                     v-model="password"
                     class="input-tint"

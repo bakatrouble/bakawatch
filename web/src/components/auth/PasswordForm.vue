@@ -6,7 +6,7 @@ length from a shared constant.
     import * as v from 'valibot';
     import { computed, ref } from 'vue';
     import { useChangePasswordMutation } from '../../api/mutations';
-    import { PASSWORD_MIN_LENGTH } from '../../constants';
+    import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
 
     const props = defineProps<{ hasPassword: boolean }>();
 
@@ -21,6 +21,8 @@ length from a shared constant.
     const error = ref('');
     const done = ref('');
 
+    const minPassword = usePasswordMinLength();
+
     const schema = computed(() =>
         v.object({
             currentPassword: props.hasPassword
@@ -28,7 +30,7 @@ length from a shared constant.
                 : v.string(),
             newPassword: v.pipe(
                 v.string(),
-                v.minLength(PASSWORD_MIN_LENGTH, `At least ${PASSWORD_MIN_LENGTH} characters.`),
+                v.minLength(minPassword.value, `At least ${minPassword.value} characters.`),
             ),
         }),
     );
@@ -86,7 +88,7 @@ length from a shared constant.
                 />
             </label>
             <label class="field-stack text-sm" for="account-new">
-                New password (min {{ PASSWORD_MIN_LENGTH }} chars)
+                New password (min {{ minPassword }} chars)
                 <u-input
                     v-model="newPassword"
                     class="input-tint"

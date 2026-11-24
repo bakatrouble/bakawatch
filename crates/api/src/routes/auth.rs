@@ -1,5 +1,6 @@
 //! Local-account HTTP API: `POST /api/auth/register`,
-//! `POST /api/auth/login`, `POST /api/auth/logout`.
+//! `POST /api/auth/login`, `POST /api/auth/logout`, and the public
+//! `GET /api/auth/policy` password rules.
 //!
 //! Login checks the throttle first
 //! ([`crate::throttle::check_login_throttle`]), then looks
@@ -7,7 +8,7 @@
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).
 
-use bakawatch_schema::http::LogoutResponse;
+use bakawatch_schema::http::{AuthPolicy, LogoutResponse};
 use std::net::SocketAddr;
 
 use axum::{
@@ -15,13 +16,14 @@ use axum::{
     extract::{ConnectInfo, FromRequestParts, State},
     http::{HeaderMap, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
 };
 use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
 use bakawatch_auth::config::AuthArgs;
+use bakawatch_auth::local::effective_password_min;
 use bakawatch_auth::local::flow::{self, LoginRefusal, RegisterRefusal};
 use bakawatch_schema::http::{AuthUser, Credentials};
 use bakawatch_store::Store;
@@ -287,12 +289,27 @@ fn uniform_denial() -> AuthResponse {
     )
 }
 
-/// Routes for the three local-auth endpoints. The caller wraps the merged
-/// app in the [`session_layer`](crate::session::session_layer) middleware.
+/// Read the local-account password rules.
+/// Always `200`; no session or account is needed, so clients can validate
+/// before they register or change a password.
+/// @route GET /api/auth/policy
+/// @tag Auth
+/// @scope http
+/// @security none
+/// @return 200: $AuthPolicy application/json "Password rules the server enforces"
+pub async fn policy(State(state): State<AuthState>) -> Json<AuthPolicy> {
+    Json(AuthPolicy {
+        password_min_length: effective_password_min(state.config.password_min_length),
+    })
+}
+
+/// Routes for the local-auth endpoints. The caller wraps the merged app in
+/// the [`session_layer`](crate::session::session_layer) middleware.
 pub fn router(state: AuthState) -> Router {
     Router::new()
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
         .route("/auth/logout", post(logout))
+        .route("/auth/policy", get(policy))
         .with_state(state)
 }

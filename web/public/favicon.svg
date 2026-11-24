@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <rect x="1" y="1" width="22" height="22" rx="5" fill="#f08a3c"/>
-  <path d="M9.5 7.5v9l7-4.5z" fill="#ffffff"/>
+    <title>bakawatch</title>
+    <rect x="1" y="1" width="22" height="22" rx="5" fill="#f08a3c" />
+    <path d="M9.5 7.5v9l7-4.5z" fill="#ffffff" />
 </svg>

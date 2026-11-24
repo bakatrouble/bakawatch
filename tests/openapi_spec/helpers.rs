@@ -135,6 +135,7 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
     "/api/media/local/{id}",
     "/api/media/local/{id}/hls",
     "/api/media/local/{id}/hls/{variantId}",
+    "/api/auth/policy",
     "/api/me",
     "/api/me/rooms",
     "/api/rooms/{id}",
@@ -177,6 +178,7 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
 /// pair, `ImportOutcome` nests the import result, and `RoomStateView` plus
 /// `PlaybackPosition` nest the playlist/position slice.
 pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
+    "AuthPolicy",
     "MeUser",
     "MeResponse",
     "HealthResponse",
