@@ -3,8 +3,8 @@
 //! A capability binds a viewer (`room_id`, `user_id`) to a random token and
 //! to the IP that first uses it. It lives at `viewer:{room}:{user}` with a
 //! 3600 s TTL, refreshed on every validated range hit. It is minted on room
-//! join, re-minted on `viewer:remint`, and invalidated when the owner's
-//! presence for that local media reaches zero.
+//! join, re-minted on `viewer:remint`, and invalidated only by an explicit
+//! single-viewer or room sweep (owner presence never invalidates them).
 //!
 //! The bound IP is fixed on first HTTP use (bind-on-first-use): the WS join
 //! path never sees the peer address, so minting stores an empty `bound_ip`

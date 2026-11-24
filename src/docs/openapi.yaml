@@ -572,7 +572,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
         "410":
-          description: Provider offline; room viewers invalidated
+          description: Provider offline (owner away; the capability stays valid)
           content:
             application/problem+json:
               schema:
@@ -642,7 +642,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
         "410":
-          description: Provider offline; room viewers invalidated
+          description: Provider offline (owner away; the capability stays valid)
           content:
             application/problem+json:
               schema:
@@ -723,7 +723,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
         "410":
-          description: Provider offline; room viewers invalidated
+          description: Provider offline (owner away; the capability stays valid)
           content:
             application/problem+json:
               schema:
@@ -821,7 +821,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
         "410":
-          description: Provider offline; room viewers invalidated
+          description: Provider offline (owner away; the capability stays valid)
           content:
             application/problem+json:
               schema:

@@ -83,7 +83,7 @@ pub(crate) async fn handle_local_ready(
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
     if !msg.ready.unwrap_or(true) {
-        local_media::mark_unready(state.hub(), &room, &media_id, sock.id).await;
+        local_media::mark_unready(state.hub(), &room, &media_id, sock.id);
         return true;
     }
     let meta = ReadyMeta {

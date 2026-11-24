@@ -172,7 +172,7 @@ fn served_response(served: ServedRange, head_only: bool) -> Response {
 /// @return 400: $ProblemBody application/problem+json "Missing viewer id"
 /// @return 403: $ProblemBody application/problem+json "Missing or invalid viewer capability"
 /// @return 404: $ProblemBody application/problem+json "Unknown id or media not ready"
-/// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
+/// @return 410: $ProblemBody application/problem+json "Provider offline (owner away; the capability stays valid)"
 /// @return 416: $ProblemBody application/problem+json "Unsatisfiable range"
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
