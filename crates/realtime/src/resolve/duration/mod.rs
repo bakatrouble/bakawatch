@@ -24,9 +24,9 @@ use crate::resolve::thumbnail::is_fetchable_playable;
 use crate::room::playback::item_duration_ms;
 use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
+use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_media::duration::probe_duration;
-use bakawatch_media::url_safety::dns::SystemDns;
-use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 

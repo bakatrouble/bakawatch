@@ -1,4 +1,4 @@
-//! Media-side egress HTTP client (egress via proxy).
+//! Media-side egress HTTP client (egress via the in-process proxy).
 //!
 //! Every server-side media fetch (resolve, media proxy, HLS children, CORS
 //! probe, captions, playlist preview) goes through [`upstream_client`].
@@ -11,29 +11,22 @@
 //! segments mid-transfer, so they use [`upstream_client`] and rely on their
 //! own read budgets instead.
 //!
+//! Proxy handling is explicit, never ambient:
+//! - [`egress_client_builder`] first calls [`reqwest::ClientBuilder::no_proxy`],
+//!   which disables reqwest's system-proxy detection (`HTTP_PROXY`,
+//!   `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, both cases).
+//! - When the binary started the in-process egress
+//!   ([`bakawatch_egress::endpoint`]), an explicit
+//!   [`reqwest::Proxy::all`] to that loopback address is installed. The
+//!   egress owns the upstream (`MEDIA__HTTP_PROXY`/`MEDIA__HTTPS_PROXY`) and
+//!   the direct list (`MEDIA__NO_PROXY`).
 //!
-//! Proxy handling is reqwest's default behavior, with no manual setup:
-//! `ClientBuilder` installs the system proxy matcher automatically
-//! (`auto_sys_proxy: true`), which reads `HTTP_PROXY`/`http_proxy`,
-//! `HTTPS_PROXY`/`https_proxy`, `ALL_PROXY`/`all_proxy` and
-//! `NO_PROXY`/`no_proxy` from the process environment on every `build()`
-//! (reqwest 0.13.5 `src/async_impl/client.rs`; hyper-util
-//! `matcher::Matcher::from_system`). The `system-proxy` cargo feature is NOT
-//! needed for this: it only adds macOS/Windows OS-level proxy settings on
-//! top of the env vars, and this service targets Linux.
+//! Without an installed endpoint (unit and integration tests), clients stay
+//! direct with ambient proxies disabled, so local test listeners are never
+//! reached through a proxy.
 //!
-//! Consequences, all deliberate (owner: no workarounds around libraries):
-//! - `Proxy::from_environment()` does not exist in reqwest 0.13: env handling
-//!   is automatic and always on unless [`reqwest::ClientBuilder::no_proxy`]
-//!   is called. Nothing is added here.
-//! - Clap parses the uppercase `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` into
-//!   the media args for logging and for yt-dlp
-//!   (`Downloader::builder().with_proxy`), but this client does NOT re-read
-//!   those fields. A second manual lookup would miss the lowercase
-//!   spellings and `ALL_PROXY`, so no config is threaded through at all:
-//!   reqwest honors the process environment on every `build()` by itself.
-//! - OIDC traffic must NOT use this client; the API `auth::oidc`
-//!   module documents why.
+//! OIDC traffic must NOT use this client; the API `auth::oidc` module
+//! documents why.
 
 use std::time::Duration;
 
@@ -42,6 +35,22 @@ pub const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Total request budget for buffered playlist/metadata fetches only.
 pub const UPSTREAM_BUFFERED_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// Build the shared egress client builder: ambient proxies disabled, the
+/// in-process egress installed as an explicit proxy when the binary started
+/// it. Callers add their own timeouts and redirect policy.
+///
+/// # Errors
+///
+/// A `reqwest::Proxy::all` parse error (the address always comes from the
+/// egress, so this is a programming error rather than a config one).
+pub(crate) fn egress_client_builder() -> Result<reqwest::ClientBuilder, reqwest::Error> {
+    let mut builder = reqwest::Client::builder().no_proxy();
+    if let Some(proxy_url) = bakawatch_egress::endpoint::proxy_url() {
+        builder = builder.proxy(reqwest::Proxy::all(proxy_url)?);
+    }
+    Ok(builder)
+}
+
 /// Build the shared media egress client with explicit timeouts. Fails only
 /// when the TLS backend cannot initialize; callers surface the error
 /// (startup fails closed, request paths answer 500/502).
@@ -49,7 +58,7 @@ fn build_upstream_client(
     connect: Duration,
     total: Option<Duration>,
 ) -> Result<reqwest::Client, reqwest::Error> {
-    let mut builder = reqwest::Client::builder().connect_timeout(connect);
+    let mut builder = egress_client_builder()?.connect_timeout(connect);
     if let Some(total) = total {
         builder = builder.timeout(total);
     }
@@ -58,11 +67,10 @@ fn build_upstream_client(
 
 /// Build the shared media egress client.
 ///
-/// Honors the process proxy environment by default (see module docs):
-/// reqwest reads the variables itself, in both cases. Sets only a connect
-/// timeout; streaming callers manage their own read budgets. Takes no
-/// config argument: the media args carry nothing this client needs beyond
-/// what reqwest already reads.
+/// Goes through the in-process egress when it is running (see module docs)
+/// and sets only a connect timeout; streaming callers manage their own read
+/// budgets. Takes no config argument: the egress endpoint is the process
+/// address recorded at startup.
 pub fn upstream_client() -> Result<reqwest::Client, reqwest::Error> {
     build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)
 }

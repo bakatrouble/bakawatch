@@ -439,7 +439,7 @@ where
         &record,
         entry_ids,
         &ctx,
-        &bakawatch_media::proxy::SystemDns,
+        &bakawatch_egress::dns::SystemDns,
         &allow,
     );
     save_and_fanout(

@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use std::future::Future;
 
+use bakawatch_egress::guard::{AllowList, DnsLookup, DnsLookupError};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia, SourceKind, TextTrack};
-use bakawatch_media::url_safety::guard::{AllowList, DnsLookup, DnsLookupError};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use bakawatch_realtime::resolve::first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};

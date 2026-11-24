@@ -20,8 +20,8 @@ use url::Url;
 use super::headers::{DEFAULT_FETCH_UA, hls_target_hint, passthrough_headers, playlist_headers};
 use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
 use super::transport::{UpstreamRequest, UpstreamTransport};
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::DnsLookup;
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::DnsLookup;
 use bakawatch_store::Store;
 use bakawatch_store::tokens::url_sha256_hex;
 use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
@@ -112,7 +112,7 @@ where
         }
     }
 
-    if let Err(ssrf) = crate::url_safety::guard::assert_public_http_url_resolved_with_allowlist(
+    if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
         &payload.url,
         &state.dns,
         &state.allow,
@@ -209,7 +209,7 @@ where
                 );
             }
         };
-        if let Err(ssrf) = crate::url_safety::guard::assert_public_http_url_resolved_with_allowlist(
+        if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
             &redirected,
             &state.dns,
             &state.allow,

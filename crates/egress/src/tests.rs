@@ -1,4 +1,4 @@
-use super::guard::*;
+use crate::guard::*;
 use std::net::IpAddr;
 use std::str::FromStr;
 

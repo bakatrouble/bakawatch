@@ -5,8 +5,8 @@ use std::net::IpAddr;
 use std::str::FromStr as _;
 
 use crate::playlist::cmd::{PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved};
+use bakawatch_egress::guard::{AllowList, DnsLookup, DnsLookupError};
 use bakawatch_media::model::{ResolvedMedia, SourceKind, TextTrack};
-use bakawatch_media::url_safety::guard::{AllowList, DnsLookup, DnsLookupError};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::PlaybackMode;

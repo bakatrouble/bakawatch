@@ -13,9 +13,10 @@ use axum::response::Response;
 
 use crate::ratelimit_layers::{proxy_ip_limit, proxy_token_limit};
 use crate::routes::http_problem::problem_response;
+use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_media::config::MediaArgs;
-use bakawatch_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
-use bakawatch_media::url_safety::guard::AllowList;
+use bakawatch_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream};
 use bakawatch_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::fanout::Fanout;

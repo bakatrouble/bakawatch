@@ -26,7 +26,7 @@ use url::Url;
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
 use crate::playlist::cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
-use bakawatch_media::url_safety::guard::{
+use bakawatch_egress::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};

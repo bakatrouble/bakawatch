@@ -9,8 +9,8 @@ use super::{
     GenerateError, ThumbnailCache, ThumbnailSource, ffmpeg_available, generate_thumbnail,
     is_valid_key, offset_secs,
 };
-use crate::proxy::SystemDns;
-use crate::url_safety::guard::AllowList;
+use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 

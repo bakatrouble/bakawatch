@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/ratelimit"]
+members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/ratelimit", "crates/egress"]
 
 # Every dependency is declared once here. Members reference an entry with
 # `name.workspace = true`. A member may add features next to `workspace = true`,
@@ -13,6 +13,7 @@ members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtim
 # First-party crates (path dependencies).
 bakawatch-schema = { version = "0.1.0", path = "crates/schema" }
 bakawatch-store = { version = "0.1.0", path = "crates/store" }
+bakawatch-egress = { version = "0.1.0", path = "crates/egress" }
 bakawatch-media = { version = "0.1.0", path = "crates/media" }
 bakawatch-ws = { version = "0.1.0", path = "crates/ws" }
 bakawatch-realtime = { version = "0.1.0", path = "crates/realtime" }
@@ -35,6 +36,10 @@ rune-config = { version = "=0.2.0" }
 http = "=1.5.0"
 url = "=2.5.8"
 ipnet = "=2.12.2"
+bytes = "=1.12.1"
+http-body-util = "=0.1.5"
+hyper = { version = "=1.12.0", features = ["client", "server", "http1"] }
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "hickory-dns"] }
 thiserror = "2.0.21"
 tower_governor = "=0.8.0"
@@ -72,6 +77,7 @@ hmac = "=0.13.0"
 
 [dependencies]
 bakawatch-store.workspace = true
+bakawatch-egress.workspace = true
 bakawatch-media.workspace = true
 bakawatch-ws.workspace = true
 bakawatch-realtime.workspace = true

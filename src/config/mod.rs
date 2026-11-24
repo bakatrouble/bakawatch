@@ -36,10 +36,11 @@
 //! missing by [`ServeArgs::validate`], and empty `AUTH__OIDC_*` values count
 //! as unset in [`AuthArgs::oidc_enabled`].
 //!
-//! `MEDIA__HTTP_PROXY`/`MEDIA__HTTPS_PROXY`/`MEDIA__NO_PROXY` are the only
-//! proxy settings read into config. Ambient `HTTP_PROXY` and the lowercase
-//! spellings are still honored by reqwest's `Proxy::from_environment` at the
-//! HTTP client layer, but never become configuration.
+//! `MEDIA__EGRESS_LISTEN` and `MEDIA__HTTP_PROXY`/`MEDIA__HTTPS_PROXY`/
+//! `MEDIA__NO_PROXY` are the only proxy settings read into config. The
+//! proxies are the upstream the in-process egress forwards to; ambient
+//! `HTTP_PROXY` and the lowercase spellings are not read (the media HTTP
+//! clients call `no_proxy()` and install the egress explicitly).
 
 mod flags;
 mod loader;
@@ -165,7 +166,7 @@ impl ServeArgs {
     pub fn summary(&self) -> String {
         format!(
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
-             ytdlp_timeout_ms={} youtube_caption_enrich={} youtube_iframe_default={} \
+             ytdlp_timeout_ms={} egress_listen={} youtube_caption_enrich={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} temp_room_sweep_interval_secs={} \
              proxy_allow_private_hosts={:?} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
@@ -175,6 +176,7 @@ impl ServeArgs {
             self.media.ytdlp_bin,
             self.media.ytdlp_max_concurrent,
             self.media.ytdlp_timeout_ms,
+            self.media.egress_listen,
             self.realtime.youtube_caption_enrich,
             self.realtime.youtube_iframe_default,
             self.realtime.room_participants_limit,

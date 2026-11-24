@@ -33,8 +33,8 @@ use crate::playlist::cmd::{PlaylistCtx, touch};
 use crate::resolve::live::{allowlist, run_resolver};
 use crate::resolve::mint::{MintTarget, mint_playable_url};
 use crate::room::state::now_ms;
+use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
-use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::FanoutEvent;
 
@@ -148,14 +148,14 @@ impl<D, V, C> StaleRefresh<D, V, C> {
     }
 }
 
-impl StaleRefresh<bakawatch_media::url_safety::dns::SystemDns, LiveStaleResolve, SystemStaleClock> {
+impl StaleRefresh<bakawatch_egress::dns::SystemDns, LiveStaleResolve, SystemStaleClock> {
     /// Production hook: Valkey rooms + tokens, system DNS, the T19 resolver,
     /// and the room clock, fanning refreshed snapshots out on `fanout`.
     #[must_use]
     pub fn live(store: &Store, fanout: &Fanout, serve: &WsConfig) -> Self {
         Self::new(StaleRefreshTarget {
             store: store.clone(),
-            dns: bakawatch_media::url_safety::dns::SystemDns,
+            dns: bakawatch_egress::dns::SystemDns,
             fanout: fanout.clone(),
             allow: allowlist(serve),
             youtube_iframe_default: serve.youtube_iframe_default,

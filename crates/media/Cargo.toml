@@ -4,9 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-ipnet.workspace = true
 bakawatch-schema.workspace = true
 bakawatch-store.workspace = true
+bakawatch-egress.workspace = true
 bakawatch-telemetry.workspace = true
 axum.workspace = true
 base64.workspace = true

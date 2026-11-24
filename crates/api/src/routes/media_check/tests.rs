@@ -9,11 +9,11 @@ use http::{Request, StatusCode};
 use tower::ServiceExt as _;
 
 use super::router;
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::resolve::check::{CheckDeps as MediaCheckDeps, normalize_check_url};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakawatch_media::resolve::{ExtractFailure, Extractor};
-use bakawatch_media::url_safety::guard::AllowList;
-use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::VideoInfo;
 use bakawatch_schema::http::media::MEDIA_CHECK_URL_MAX_BYTES;
 

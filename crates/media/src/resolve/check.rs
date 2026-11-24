@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::cors_probe::{CorsProbe, ProbeTransport};
 use super::{Extractor, ResolveFailure, ResolveInput, resolve_media_source};
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::DnsLookup;
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::DnsLookup;
 use bakawatch_schema::shared::PlaybackMode;
 
 /// What a check depends on: the extractor, the CORS probe, DNS, and the

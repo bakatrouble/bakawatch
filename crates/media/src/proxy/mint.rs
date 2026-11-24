@@ -2,7 +2,7 @@
 //!
 //! The payload and the helpers live in [`bakawatch_store::tokens`], the
 //! token repo is reached through the store handle, and the SSRF gate lives
-//! in [`crate::url_safety::guard`]. Tests exercise these functions against
+//! in [`bakawatch_egress::guard`]. Tests exercise these functions against
 //! the live Valkey backend.
 
 use std::collections::{HashMap, HashSet};
@@ -13,7 +13,7 @@ use bakawatch_store::tokens::{
 };
 use thiserror::Error;
 
-use crate::url_safety::guard::{
+use bakawatch_egress::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
 

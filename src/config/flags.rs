@@ -64,7 +64,12 @@ pub struct ServeFlags {
     #[arg(long)]
     pub ytdlp_timeout_ms: Option<u64>,
 
-    /// Egress proxy for media fetches, also passed to yt-dlp; never OIDC
+    /// Loopback address for the in-process egress CONNECT proxy
+    /// (`MEDIA__EGRESS_LISTEN`, default `127.0.0.1:0`).
+    #[arg(long)]
+    pub egress_listen: Option<String>,
+
+    /// Upstream proxy the egress forwards CONNECT tunnels to
     /// (`MEDIA__HTTP_PROXY`).
     #[arg(long)]
     pub http_proxy: Option<String>,
@@ -224,6 +229,11 @@ impl ServeFlags {
                 "--ytdlp-timeout-ms",
                 "media.ytdlp_timeout_ms",
                 self.ytdlp_timeout_ms.map(as_int),
+            )
+            .set_opt(
+                "--egress-listen",
+                "media.egress_listen",
+                self.egress_listen.clone(),
             )
             .set_opt("--http-proxy", "media.http_proxy", self.http_proxy.clone())
             .set_opt(

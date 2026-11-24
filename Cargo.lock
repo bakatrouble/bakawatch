@@ -601,6 +601,7 @@ dependencies = [
  "axum-vite-spa-bundle",
  "bakawatch-api",
  "bakawatch-auth",
+ "bakawatch-egress",
  "bakawatch-media",
  "bakawatch-ratelimit",
  "bakawatch-realtime",
@@ -642,6 +643,7 @@ dependencies = [
  "axum",
  "axum-reverse-proxy",
  "bakawatch-auth",
+ "bakawatch-egress",
  "bakawatch-media",
  "bakawatch-ratelimit",
  "bakawatch-realtime",
@@ -694,15 +696,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "bakawatch-egress"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "ipnet",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "bakawatch-media"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bakawatch-egress",
  "bakawatch-schema",
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
- "ipnet",
  "m3u8-rs",
  "rand 0.10.4",
  "reqwest 0.13.5",
@@ -740,6 +759,7 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
+ "bakawatch-egress",
  "bakawatch-media",
  "bakawatch-ratelimit",
  "bakawatch-schema",

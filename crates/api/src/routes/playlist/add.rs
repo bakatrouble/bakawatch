@@ -16,7 +16,7 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
-use bakawatch_media::proxy::SystemDns;
+use bakawatch_egress::dns::SystemDns;
 use bakawatch_realtime::playlist::cmd::add_resolving;
 use bakawatch_realtime::playlist::local::{AddLocalParams, add_local, parse_add_local};
 use bakawatch_realtime::playlist::rest::{

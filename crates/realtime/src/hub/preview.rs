@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use bakawatch_media::proxy::SystemDns;
+use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::ytdlp::YtDlp;
 
 use super::RoomHub;

@@ -1,11 +1,11 @@
 //! Production DNS resolver for the SSRF resolved check.
 //!
-//! The [`DnsLookup`] trait and its errors live in [`super::guard`]; the
+//! The [`DnsLookup`] trait and its errors live in [`crate::guard`]; the
 //! resolver lives here because it does I/O.
 
 use std::net::IpAddr;
 
-use super::guard::{DnsLookup, DnsLookupError};
+use crate::guard::{DnsLookup, DnsLookupError};
 
 /// Production [`DnsLookup`] over the system resolver (`ToSocketAddrs`, port
 /// 443 is only a dial placeholder — no connection is made). Literal IPs

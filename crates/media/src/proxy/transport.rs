@@ -1,13 +1,12 @@
 //! Upstream transport for the media proxy (T20).
 //!
 //! [`UpstreamTransport`] buffers one fetch without following redirects;
-//! the handler re-checks every hop through the SSRF gate. [`SystemDns`]
-//! resolves over the system resolver; [`ReqwestUpstream`] is the
-//! production transport on a redirect-disabled client.
+//! the handler re-checks every hop through the SSRF gate.
+//! [`bakawatch_egress::dns::SystemDns`] resolves over the system resolver;
+//! [`ReqwestUpstream`] is the production transport on a redirect-disabled
+//! client built with an explicit egress proxy and no ambient proxy.
 
 use thiserror::Error;
-
-pub use crate::url_safety::dns::SystemDns;
 
 /// One upstream fetch: method, URL, and the forwarded headers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,9 +59,10 @@ pub trait UpstreamTransport: Clone + Send + Sync {
 /// Deviation from `upstream_client()` (documented, deliberate): reqwest's
 /// redirect policy is client-level, so the shared egress client (which
 /// follows up to 10) cannot serve this endpoint — a manual single hop with
-/// an SSRF re-check is required. Env-proxy handling is identical:
-/// the builder's default `auto_sys_proxy` reads `HTTP(S)_PROXY`/`NO_PROXY`
-/// (both cases) exactly like [`crate::upstream::upstream_client`].
+/// an SSRF re-check is required. Proxy handling is identical: the builder
+/// comes from [`crate::upstream::egress_client_builder`], so ambient
+/// `HTTP(S)_PROXY`/`NO_PROXY` (both cases) are disabled and the in-process
+/// egress is the only proxy.
 #[derive(Clone, Debug)]
 pub struct ReqwestUpstream {
     client: reqwest::Client,
@@ -72,7 +72,7 @@ impl ReqwestUpstream {
     /// Build the manual-redirect egress client. Fails only when the TLS
     /// backend cannot initialize; route constructors surface the error.
     pub fn proxy_client() -> Result<reqwest::Client, reqwest::Error> {
-        reqwest::Client::builder()
+        crate::upstream::egress_client_builder()?
             .redirect(reqwest::redirect::Policy::none())
             .build()
     }

@@ -10,13 +10,13 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, StatusCode};
 use tower::ServiceExt;
 
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::proxy::mint::mint_or_reuse;
 use bakawatch_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, ProxyState, StaleRefreshHook, UpstreamRequest, UpstreamResponse,
     UpstreamTransport,
 };
-use bakawatch_media::url_safety::guard::AllowList;
-use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::tokens::{MintMeta, ProxyPayload};
 
 #[derive(Clone, Default)]

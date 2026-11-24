@@ -1,7 +1,8 @@
 //! SSRF guard: `assertPublicHttpUrl` + DNS re-resolve.
 //!
 //! Pure parsing, allowlist, and trait-gated DNS checks with no I/O of their
-//! own; the production resolver lives in `bakawatch-media` (it does I/O).
+//! own; the production resolver lives in this crate's [`super::dns`] module
+//! (it does I/O).
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr};
@@ -202,7 +203,8 @@ impl AllowList {
 }
 
 /// Lowercase, strip brackets and trailing FQDN dots (`LOCALHOST.` → `localhost`).
-fn normalize_hostname(hostname: &str) -> String {
+#[must_use]
+pub fn normalize_hostname(hostname: &str) -> String {
     let mut host = hostname.trim().trim_matches(['[', ']']).to_lowercase();
     while host.ends_with('.') && host.len() > 1 {
         host.pop();
@@ -225,9 +227,28 @@ fn is_valid_hostname_entry(host: &str) -> bool {
     })
 }
 
-/// Literal-IP check shared by the sync and resolved paths. The metadata
-/// address is rejected before the allowlist is consulted.
-fn check_literal_ip(ip: IpAddr, allow: &AllowList) -> Result<(), UrlSafetyError> {
+/// Hostname policy shared by the URL gate and the CONNECT target gate.
+///
+/// Rejects the always-blocked hostnames (including the metadata hostnames)
+/// and the local resolver suffixes unless the full hostname is allowlisted.
+pub fn check_hostname(host: &str, allow: &AllowList) -> Result<(), UrlSafetyError> {
+    let host = normalize_hostname(host);
+    if BLOCKED_HOSTNAMES.contains(&host.as_str()) {
+        return Err(UrlSafetyError::BlockedHostname(host));
+    }
+    let suffix_blocked = BLOCKED_HOSTNAME_SUFFIXES
+        .iter()
+        .any(|suffix| host.ends_with(suffix));
+    if suffix_blocked && !allow.allows_hostname(&host) {
+        return Err(UrlSafetyError::BlockedHostname(host));
+    }
+    Ok(())
+}
+
+/// Literal-IP and resolved-IP check shared by the URL and CONNECT gates. The
+/// metadata address is rejected before the allowlist is consulted; other
+/// blocked addresses are refused unless the allowlist covers them.
+pub fn check_ip(ip: IpAddr, allow: &AllowList) -> Result<(), UrlSafetyError> {
     if is_metadata_ip(ip) {
         return Err(UrlSafetyError::BlockedIp(ip.to_string()));
     }
@@ -259,20 +280,11 @@ pub fn assert_public_http_url_with_allowlist(
     allow: &AllowList,
 ) -> Result<Url, UrlSafetyError> {
     let (url, host) = parse_http_url(raw)?;
-
-    if BLOCKED_HOSTNAMES.contains(&host.as_str()) {
-        return Err(UrlSafetyError::BlockedHostname(host));
-    }
-    let suffix_blocked = BLOCKED_HOSTNAME_SUFFIXES
-        .iter()
-        .any(|suffix| host.ends_with(suffix));
-    if suffix_blocked && !allow.allows_hostname(&host) {
-        return Err(UrlSafetyError::BlockedHostname(host));
-    }
+    check_hostname(&host, allow)?;
 
     match url.host() {
-        Some(Host::Ipv4(v4)) => check_literal_ip(IpAddr::V4(v4), allow)?,
-        Some(Host::Ipv6(v6)) => check_literal_ip(IpAddr::V6(v6), allow)?,
+        Some(Host::Ipv4(v4)) => check_ip(IpAddr::V4(v4), allow)?,
+        Some(Host::Ipv6(v6)) => check_ip(IpAddr::V6(v6), allow)?,
         _ => {}
     }
     Ok(url)
@@ -314,7 +326,7 @@ fn assert_public_http_url_resolved_with_allowlist_impl(
         return Err(UrlSafetyError::DnsLookupFailed(host));
     }
     for address in addresses {
-        check_literal_ip(address, allow)?;
+        check_ip(address, allow)?;
     }
     Ok(url)
 }

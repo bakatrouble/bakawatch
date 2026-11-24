@@ -3,7 +3,7 @@
 //! Native providers play direct without a probe; private/loopback hosts and SoundCloud-family
 //! hosts always relay; otherwise the CORS probe decides.
 
-use crate::url_safety::guard::is_blocked_ip;
+use bakawatch_egress::guard::is_blocked_ip;
 use bakawatch_schema::shared::PlaybackMode;
 
 /// Hosts that pass a CORS probe but still reject browser playback

@@ -35,8 +35,8 @@ use super::hls_cache::{HLS_REWRITE_CACHE_TTL_SECS, HlsCache};
 use super::hooks::{HlsRewrite, HlsRewriteOutcome};
 use super::mint::MintError;
 use super::mint::mint_or_reuse;
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::DnsLookup;
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::DnsLookup;
 use bakawatch_store::Store;
 use bakawatch_store::tokens::{MintMeta, ProxyPayload, url_sha256_hex};
 

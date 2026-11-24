@@ -22,9 +22,9 @@ use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
 use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
 use self::paired_hls::pick_paired_hls;
 use self::stream_plan::plan;
-use crate::url_safety::guard::DnsLookup;
-use crate::url_safety::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
 use crate::ytdlp::{VideoInfo, YtDlp};
+use bakawatch_egress::guard::DnsLookup;
+use bakawatch_egress::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
 use bakawatch_schema::shared::PlaybackMode;
 
 pub use crate::model::{

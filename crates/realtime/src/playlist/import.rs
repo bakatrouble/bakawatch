@@ -31,7 +31,7 @@ use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use crate::playlist::cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
 use crate::playlist::preview::{PreviewRecord, canonical_video_url};
 use crate::room::gate::UNAUTHORIZED_CODE;
-use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
+use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportResultMessage};
 

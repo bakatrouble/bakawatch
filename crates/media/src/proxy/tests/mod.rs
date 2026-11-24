@@ -5,7 +5,7 @@
 
 use std::net::IpAddr;
 
-use crate::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey};
 

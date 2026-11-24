@@ -26,9 +26,9 @@
 
 use std::time::Duration;
 
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::DnsLookup;
-use crate::url_safety::guard::assert_public_http_url_resolved_with_allowlist;
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::DnsLookup;
+use bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist;
 
 /// Process budget for one `ffprobe` duration read (spawn + container parse).
 pub const DURATION_TIMEOUT: Duration = Duration::from_secs(15);
@@ -128,8 +128,8 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::{DurationError, ffprobe_available, probe_duration};
-    use crate::proxy::SystemDns;
-    use crate::url_safety::guard::AllowList;
+    use bakawatch_egress::dns::SystemDns;
+    use bakawatch_egress::guard::AllowList;
 
     static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 

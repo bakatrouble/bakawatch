@@ -37,5 +37,5 @@ pub use mint::{
 };
 pub use routes::{router, router_with};
 pub use transport::{
-    ReqwestUpstream, SystemDns, UpstreamError, UpstreamRequest, UpstreamResponse, UpstreamTransport,
+    ReqwestUpstream, UpstreamError, UpstreamRequest, UpstreamResponse, UpstreamTransport,
 };

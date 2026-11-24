@@ -70,6 +70,30 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
     }
     tracing::info!("config: {}", config.summary());
 
+    // Egress: the in-process CONNECT proxy every media fetch and yt-dlp goes
+    // through. It starts before any HTTP client or the yt-dlp handle exists,
+    // so the recorded endpoint is the only proxy those builders install.
+    // The handle lives for the whole serve loop; dropping it aborts the
+    // accept task.
+    let egress = match config.media.egress_config() {
+        Ok(egress_config) => match bakawatch_egress::proxy::Proxy::start(egress_config).await {
+            Ok(proxy) => proxy,
+            Err(err) => {
+                tracing::error!("egress proxy failed to start: {err}");
+                return ExitCode::FAILURE;
+            }
+        },
+        Err(err) => {
+            tracing::error!("invalid egress configuration: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !bakawatch_egress::endpoint::install(egress.local_addr()) {
+        tracing::error!("egress endpoint is already installed with a different address");
+        return ExitCode::FAILURE;
+    }
+    tracing::info!("egress: {}", egress.proxy_url());
+
     let ws_config = bakawatch_api::ws_config::ws_config(
         &config.auth,
         &config.realtime,

@@ -2,8 +2,8 @@
 
 use crate::proxy::mint::MintError;
 use crate::proxy::mint::{mint_or_reuse, mint_synthetic_playlist};
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::{DnsLookup, DnsLookupError};
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::tokens::{MintMeta, url_sha256_hex};
 use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 use bakawatch_store::valkey::keys;

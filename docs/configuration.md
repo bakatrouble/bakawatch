@@ -1,4 +1,4 @@
-# Configuration (SYNC-235)
+# Configuration (SYNC-235; egress in SYNC-236)
 
 The server builds its settings from ordered layers with `rune-config`.
 Precedence, highest first:
@@ -27,6 +27,7 @@ Each setting belongs to the crate that owns it, in a section:
 | (top level) | root | `port = 3000` | `PORT` | `--port` |
 | `store` | `bakawatch-store` | `[store] valkey_url` | `STORE__VALKEY_URL` | `--valkey-url` |
 | `media` | `bakawatch-media` | `[media] ytdlp_bin` | `MEDIA__YTDLP_BIN` | `--ytdlp-bin` |
+| `media` (egress) | `bakawatch-egress` | `[media] egress_listen` | `MEDIA__EGRESS_LISTEN` | `--egress-listen` |
 | `realtime` | `bakawatch-realtime` | `[realtime] room_playlist_limit` | `REALTIME__ROOM_PLAYLIST_LIMIT` | `--room-playlist-limit` |
 | `auth` | `bakawatch-auth` | `[auth] oidc_issuer` | `AUTH__OIDC_ISSUER` | `--oidc-issuer` |
 | `telemetry` | `bakawatch-telemetry` | `[telemetry] log_filter` | `TELEMETRY__LOG_FILTER` | `--log-filter` |
@@ -78,6 +79,11 @@ not reported as an error).
 New in SYNC-235: `BAKAWATCH_CONFIG` (same as `--config`) and
 `BAKAWATCH_ENV_FILE` (same as `--env-file`).
 
+New in SYNC-236: `MEDIA__EGRESS_LISTEN` (`[media] egress_listen`, flag
+`--egress-listen`). The three proxy values keep their names but changed
+meaning: they are the upstream the in-process egress forwards to, not the
+proxy the HTTP clients read.
+
 Not part of the layered config, and therefore unchanged: `WEB_DEV_URL` (read
 by the debug-build SPA bundle), `THUMBNAIL_CACHE_DIR` (thumbnail disk cache),
 and the test-only `VALKEY_TEST_URL` / `BAKAWATCH_TEST_POSTGRES_URL`.
@@ -95,6 +101,13 @@ valkey_op_timeout_ms = 2000
 [media]
 ytdlp_bin = "/usr/local/bin/yt-dlp"
 ytdlp_max_concurrent = 2
+# In-process egress proxy bind (loopback only; port 0 = any free port).
+egress_listen = "127.0.0.1:0"
+# Upstream the egress forwards CONNECT tunnels to (optional).
+http_proxy = "http://proxy:3128"
+https_proxy = "http://proxy:3128"
+# Hosts the egress dials directly, bypassing the upstream.
+no_proxy = ".internal.example,printer.lan"
 # A list is a TOML array; the environment form is comma-separated.
 proxy_allow_private_hosts = ["jellyfin.lan", "192.168.1.20", "10.0.0.0/24"]
 
@@ -132,6 +145,57 @@ with another tool does not break startup. Keys keep the flag names in
 - **Empty values** pass through as-is: an empty number or boolean fails to
   load, an empty optional string becomes `""`, and an empty
   `STORE__VALKEY_URL` is reported as missing.
+
+## Egress proxy
+
+Media fetches and yt-dlp never talk to the internet directly. The binary
+starts an in-process HTTP **CONNECT** proxy on `MEDIA__EGRESS_LISTEN`
+(loopback only; a non-loopback value is refused at startup, and port `0`
+picks a free port), records its address, and builds every media HTTP client
+with `.no_proxy()` plus an explicit proxy to it. yt-dlp gets the same address
+through its proxy setting. Ambient `HTTP_PROXY`/`NO_PROXY` variables (both
+cases, and `ALL_PROXY`) have no effect on this path. The OIDC client stays
+direct.
+
+The guard is the same SSRF policy as before, applied in the egress:
+
+- A hostname listed in `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS` skips the
+  resolved-IP check (full whitelist by hostname). It is still resolved,
+  because a connection needs an address.
+- Any other hostname is refused when **any** resolved address is blocked,
+  unless an IP/CIDR allowlist entry covers that address. Literal IP targets
+  go through the same rule.
+- Metadata addresses (`169.254.169.254`) and metadata hostnames are always
+  refused, even when an entry names them.
+
+The proxy accepts CONNECT only and refuses plain-HTTP absolute-form requests
+(`405`), so an `http://` media URL cannot travel through it. It dials one of
+the checked addresses and pins the connection: the name is never resolved a
+second time.
+
+`MEDIA__HTTP_PROXY` and `MEDIA__HTTPS_PROXY` are the **upstream** the egress
+forwards CONNECT tunnels to (not the proxy the HTTP clients read). A 443
+target uses `MEDIA__HTTPS_PROXY` first, anything else `MEDIA__HTTP_PROXY`
+first, and each falls back to the other. Only `http://` upstream URLs
+(`http://[user:password@]host:port`, userinfo sent as Basic auth) are
+supported; an `https://` upstream fails startup instead of speaking
+plaintext to a TLS port.
+
+`MEDIA__NO_PROXY` is a comma-separated host list the egress dials directly,
+bypassing the upstream: `*` matches everything, a bare entry matches the host
+and its subdomains, a `.`-prefixed entry matches subdomains only. A `:port`
+on an entry is ignored (the decision is per host).
+
+With an upstream configured, the upstream resolves the target name, so the
+address pin does not apply on that path: the guard still resolves and
+refuses blocked names, but the upstream's own resolution is the one that
+connects. That residual gap is the cost of an upstream proxy and is accepted
+here.
+
+ffmpeg and ffprobe are **not** routed through the egress: they fetch remote
+URLs themselves (thumbnail and duration probes). They read only
+SSRF-checked direct URLs, but their own HTTP client resolves the name again.
+This is a known gap, tracked as a follow-up task.
 
 ## `.env` files
 

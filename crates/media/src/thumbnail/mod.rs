@@ -30,8 +30,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::{DnsLookup, assert_public_http_url_resolved_with_allowlist};
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::{DnsLookup, assert_public_http_url_resolved_with_allowlist};
 
 pub mod keys;
 

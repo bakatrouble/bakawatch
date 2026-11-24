@@ -20,8 +20,8 @@ use crate::config::WsConfig;
 use crate::playlist::cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::live::{allowlist, run_resolver};
 use crate::room::state::now_ms;
+use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
-use bakawatch_media::url_safety::dns::SystemDns;
 use bakawatch_store::Store;
 use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 

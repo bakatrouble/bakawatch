@@ -20,11 +20,11 @@ use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, item_duration, item_er
 use crate::resolve::duration::{DurationJob, duration_job_for};
 use crate::resolve::thumbnail::{ThumbnailJob, thumbnail_job_for};
 use crate::room::store::RoomStateUpdateError;
+use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
-use bakawatch_media::url_safety::dns::SystemDns;
-use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;

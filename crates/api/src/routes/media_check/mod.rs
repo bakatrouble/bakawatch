@@ -25,13 +25,13 @@ use serde_json::Value;
 
 use crate::ratelimit_layers::media_check_limit;
 use crate::routes::http_problem::problem_response;
+use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::DnsLookup;
 use bakawatch_media::config::MediaArgs;
-use bakawatch_media::proxy::SystemDns;
 use bakawatch_media::resolve::Extractor;
 use bakawatch_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
-use bakawatch_media::url_safety::guard::AllowList;
-use bakawatch_media::url_safety::guard::DnsLookup;
 use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_ratelimit::metrics::{
     MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,

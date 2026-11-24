@@ -9,6 +9,7 @@ flowchart TD
     root["bakawatch"]
     api["bakawatch-api"]
     auth["bakawatch-auth"]
+    egress["bakawatch-egress"]
     media["bakawatch-media"]
     ratelimit["bakawatch-ratelimit"]
     realtime["bakawatch-realtime"]
@@ -18,6 +19,7 @@ flowchart TD
     ws["bakawatch-ws"]
     root --> api
     root --> auth
+    root --> egress
     root --> media
     root --> ratelimit
     root --> realtime
@@ -25,6 +27,7 @@ flowchart TD
     root --> telemetry
     root --> ws
     api --> auth
+    api --> egress
     api --> media
     api --> ratelimit
     api --> realtime
@@ -34,10 +37,12 @@ flowchart TD
     auth --> schema
     auth --> store
     auth --> telemetry
+    media --> egress
     media --> schema
     media --> store
     media --> telemetry
     ratelimit --> schema
+    realtime --> egress
     realtime --> media
     realtime --> ratelimit
     realtime --> schema
@@ -69,6 +74,10 @@ flowchart TD
 
 - **Leaf:** `bakawatch-schema`, `bakawatch-telemetry` (no bakawatch
   dependencies).
+- **Egress:** `bakawatch-egress` (no bakawatch dependencies) owns the SSRF
+  guard (`guard`, `dns`), the CONNECT target policy (`target`), and the
+  in-process HTTP CONNECT proxy (`proxy`, `config`, `endpoint`). Media, the
+  API, and the engine depend on it; it depends on none of them.
 - **Schema:** `bakawatch-schema` holds every shape the server and clients
   share, in four modules: `ws` (WebSocket protocol envelopes), `shared`
   (payloads both the WebSocket and HTTP layers use, and the `FanoutEvent`
@@ -86,7 +95,7 @@ flowchart TD
   live next to their impls, and they are implemented on those structs, never
   on the inner handles. It also holds the room slug rules (`slugs`) and the
   room-state publish payload (`publish`).
-- **Services:** `bakawatch-media` (on store, telemetry, schema) and
+- **Services:** `bakawatch-media` (on store, telemetry, schema, egress) and
   `bakawatch-auth` (on schema, store, telemetry) keep their policy and
   program against the store seams. `auth` also owns the session-to-account
   resolver (`session::accounts`: `AccountResolver`, `AccountSession`,
@@ -131,9 +140,10 @@ flowchart TD
   session-index TTL live in `bakawatch-store`; the OIDC find-or-create flow
   lives with them because it only orchestrates the claim seams. The proxy
   token types and the `TokenStore` port live in `bakawatch-store`. `redact`
-  lives in `bakawatch-telemetry`. The SSRF guard, the thumbnail keys, the
-  resolved-media model, the mint functions, and the production DNS resolver
-  live in `bakawatch-media`.
+  lives in `bakawatch-telemetry`. The SSRF guard, the production DNS
+  resolver, and the in-process egress proxy live in `bakawatch-egress`; the
+  thumbnail keys, the resolved-media model, and the mint functions live in
+  `bakawatch-media`.
 - `bakawatch-ws` does not depend on the store or on the api. It receives the
   engine hub (`RoomHub`, built over the store) and asks `bakawatch-auth` for
   accounts through `AccountResolver`; the binary installs `SessionAccounts`.

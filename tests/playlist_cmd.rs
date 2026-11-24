@@ -18,12 +18,12 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakawatch_media::resolve::{
     ExtractFailure, Extractor, ResolveInput, ResolvedMedia, SourceKind, resolve_media_source,
 };
-use bakawatch_media::url_safety::guard::AllowList;
-use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
 use bakawatch_realtime::playlist::cmd::{

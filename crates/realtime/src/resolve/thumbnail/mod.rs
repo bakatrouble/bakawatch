@@ -15,10 +15,10 @@ use serde_json::{Value, json};
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
+use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
 use bakawatch_media::thumbnail::{ThumbnailCache, generate_thumbnail};
-use bakawatch_media::url_safety::dns::SystemDns;
-use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_store::Store;
 

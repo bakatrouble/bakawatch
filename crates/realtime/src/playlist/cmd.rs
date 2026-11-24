@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use crate::room::actionlog::append_with_limit;
 use crate::room::gate::UNAUTHORIZED_CODE;
-use bakawatch_media::url_safety::guard::{
+use bakawatch_egress::guard::{
     AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
 };
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};

@@ -7,7 +7,7 @@ use super::FakeDns;
 use super::token_repo;
 use crate::proxy::hls::ProxyHls;
 use crate::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
-use crate::url_safety::guard::AllowList;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_store::Store;
 use bakawatch_store::tokens::{ProxyPayload, url_sha256_hex};
 use bakawatch_store::valkey::keys;

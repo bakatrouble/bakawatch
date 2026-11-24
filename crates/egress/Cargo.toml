@@ -1,0 +1,23 @@
+[package]
+name = "bakawatch-egress"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base64.workspace = true
+bytes.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+ipnet.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+# Mirrors the root, domain, store, and media crates' lint policy: no
+# `unsafe`, and panicking/debug helpers warn so new code threads typed
+# errors. Test code (`#[cfg(test)]`) is exempt through `clippy.toml`.
+[lints]
+workspace = true

@@ -31,8 +31,9 @@ use super::metrics::{MetricsHook, YtDlpMetrics};
 
 /// Settings for [`YtDlp`]: the small config struct
 /// [`MediaArgs::ytdlp_config`](crate::config::MediaArgs::ytdlp_config) fills
-/// from its already-parsed media args (uppercase `HTTP_PROXY`/`HTTPS_PROXY`/
-/// `NO_PROXY` via clap; no second env lookup happens here).
+/// from its already-parsed media args. The proxy is the in-process egress
+/// address; the upstream proxy and `MEDIA__NO_PROXY` are handled by the
+/// egress, not by the crate.
 #[derive(Debug, Clone)]
 pub struct YtDlpConfig {
     /// `YTDLP_BIN`: path to the pinned yt-dlp binary. Never auto-installed.
@@ -48,9 +49,12 @@ pub struct YtDlpConfig {
     pub timeout: Duration,
     /// `timeout` in ms, kept for the [`YtDlpError::Timeout`] payload.
     pub timeout_ms: u64,
-    /// Proxy URL: `HTTPS_PROXY` first, else `HTTP_PROXY`. `None` = direct.
+    /// Proxy URL: the in-process egress (`http://127.0.0.1:PORT`). `None`
+    /// when no egress was installed in this process (unit tests build
+    /// direct clients).
     pub proxy_url: Option<String>,
-    /// `NO_PROXY`, comma-separated entries.
+    /// Always empty: the egress applies `MEDIA__NO_PROXY` itself, so yt-dlp
+    /// never bypasses the guard with a direct connection.
     pub no_proxy: Vec<String>,
     /// `VALKEY_URL`: the crate `cache-redis` backend points here. `None`
     /// disables the persistent cache (transient/metadata tests).

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use super::*;
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::model::{
     PairedAudio, PairedHls, PairedVideo, SourceKind, TextTrack, build_paired_master,
 };
-use bakawatch_media::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_store::tokens::PROXY_PATH_PREFIX;

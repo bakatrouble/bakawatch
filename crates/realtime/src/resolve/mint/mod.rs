@@ -25,11 +25,11 @@ use std::future::Future;
 use crate::config::WsConfig;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::reclaim::handle_abandoned_resolve;
+use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia, TextTrack, is_youtube_timedtext_url};
 use bakawatch_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
-use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::Store;

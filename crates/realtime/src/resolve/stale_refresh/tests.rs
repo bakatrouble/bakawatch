@@ -9,8 +9,8 @@ use std::time::Duration;
 use tokio::time::timeout;
 
 use super::*;
+use bakawatch_egress::guard::DnsLookupError;
 use bakawatch_media::model::{SourceKind, TextTrack};
-use bakawatch_media::url_safety::guard::DnsLookupError;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::PlaybackMode;

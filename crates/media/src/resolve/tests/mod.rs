@@ -10,9 +10,9 @@ use std::sync::Mutex;
 use super::ladder::{PLAYBACK_MAX_HEIGHT, ytdlp_format_args, ytdlp_selection_args};
 use super::{ExtractFailure, Extractor, ResolveFailure, ResolveInput, SourceKind};
 use super::{resolve_media_source, shape_jellyfin_emby};
-use crate::url_safety::guard::AllowList;
-use crate::url_safety::guard::{DnsLookup, DnsLookupError};
 use crate::ytdlp::{FormatInfo, VideoInfo};
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_schema::shared::PlaybackMode;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
