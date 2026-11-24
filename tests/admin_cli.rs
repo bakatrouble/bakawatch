@@ -230,7 +230,8 @@ fn bin() -> Command {
 
 #[tokio::test]
 async fn admin_create_rejects_bad_username_without_valkey() {
-    // Usage is checked before config: no VALKEY_URL is needed for exit 2.
+    // Usage is checked before config: no store settings are needed for
+    // exit 2.
     let out = bin()
         .arg("admin")
         .arg("create")
@@ -242,8 +243,8 @@ async fn admin_create_rejects_bad_username_without_valkey() {
 
 #[tokio::test]
 async fn admin_create_without_valkey_url_is_exit_1() {
-    // Run outside the project root: the binary loads a `.env` from its working
-    // directory, and the project's dev `.env` sets VALKEY_URL.
+    // Run outside the project root with a cleared environment: no layer sets
+    // `STORE__VALKEY_URL`, so validation refuses before the store is used.
     let out = bin()
         .current_dir(std::env::temp_dir())
         .arg("admin")
@@ -263,10 +264,10 @@ async fn live_valkey_admin_create_binary() {
     fn run_create(url: &str, db_url: &str, username: &str, password: &str) -> std::process::Output {
         let mut child = bin();
         child
-            .env("VALKEY_URL", url)
-            .env("DATABASE_URL", db_url)
+            .env("STORE__VALKEY_URL", url)
+            .env("STORE__DATABASE_URL", db_url)
             // The result line is asserted on stdout; keep INFO logs out of it.
-            .env("BAKAWATCH_LOG", "error")
+            .env("TELEMETRY__LOG_FILTER", "error")
             .arg("admin")
             .arg("create")
             .arg(username)

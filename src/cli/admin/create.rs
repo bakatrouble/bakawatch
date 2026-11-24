@@ -40,7 +40,7 @@ pub async fn run_create(username: String, serve: ServeArgs) {
         .map(str::trim)
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| {
-            eprintln!("admin create: VALKEY_URL is required");
+            eprintln!("admin create: STORE__VALKEY_URL is required");
             std::process::exit(1);
         });
     // Accounts live in the SQL metadata backend (SQLite or Postgres); the CLI

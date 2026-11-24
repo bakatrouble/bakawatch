@@ -42,7 +42,7 @@ tester, custom slug field for logged-in // users.
     // Random room: the slug comes from the server. Navigate to
     // the create flow with no roomId; the room page sends room:join without
     // one and follows the snapshot to the generated slug. Anonymous callers
-    // need ALLOW_ANONYMOUS=true, otherwise the server rejects the join with
+    // need AUTH__ALLOW_ANONYMOUS=true, otherwise the server rejects the join with
     // create_forbidden. There is no dice button: a client-picked random id
     // would count as a custom slug and be rejected for anonymous callers.
     async function onRandomRoom(): Promise<void> {

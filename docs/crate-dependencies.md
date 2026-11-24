@@ -111,9 +111,11 @@ flowchart TD
   store, telemetry). Route handlers decode the request, call the
   owning crate, and map the result to a response. `app::surface` wraps the
   `/api` routes in the origin guard and the problem normalizer.
-- **Binary:** the root package parses the serve settings (`config`: one clap
-  group per owning crate, flattened into `ServeArgs`; the cross-field rules
-  live there) and connects the store, builds the yt-dlp handle and the engine
+- **Binary:** the root package owns the clap flags (`config::ServeFlags`) and
+  the layered loader (`config`: TOML file < `.env` file < environment < flags,
+  built with `rune-config`) that fills the typed `ServeArgs` each crate's
+  settings struct comes from; the cross-field rules live there. It connects the
+  store, builds the yt-dlp handle and the engine
   hub, builds the `WsState` with the account resolver, mounts the WS route
   beside the API, applies `api::app::surface`, and merges the OTLP proxy and
   the SPA. It also starts the background tasks.

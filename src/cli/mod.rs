@@ -1,13 +1,14 @@
 //! Top-level CLI shape: `serve` (default) and `admin create <username>`.
 //!
-//! The serve settings themselves live in [`crate::config`]: one clap group
-//! per owning crate, flattened into [`ServeArgs`].
+//! Only flags live here (`src/config/flags.rs`); the layered loader in
+//! [`crate::config`] turns the serve flags into the typed
+//! [`ServeArgs`](crate::config::ServeArgs).
 
 pub mod admin;
 
 use clap::{Parser, Subcommand};
 
-use crate::config::ServeArgs;
+use crate::config::ServeFlags;
 
 /// `bakawatch` with no subcommand serves; `serve` and `admin create` are explicit.
 #[derive(Debug, Parser)]
@@ -17,15 +18,15 @@ pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Commands>,
 
-    /// Serve settings as top-level flags, used when no subcommand is given.
+    /// Serve flags as top-level flags, used when no subcommand is given.
     #[command(flatten)]
-    pub serve: ServeArgs,
+    pub serve: ServeFlags,
 }
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum Commands {
     /// Run the server.
-    Serve(Box<ServeArgs>),
+    Serve(Box<ServeFlags>),
     /// Admin operations (bootstrap only).
     Admin {
         #[command(subcommand)]

@@ -1,25 +1,28 @@
-//! Realtime-owned settings: the clap group ([`RealtimeArgs`]) and the WS
-//! engine config ([`WsConfig`]) the realtime engine and the socket
-//! transport read.
+//! Realtime-owned settings ([`RealtimeArgs`]) and the WS engine config
+//! ([`WsConfig`]) the realtime engine and the socket transport read.
 //!
 //! The engine and the socket never read the environment: the root crate
-//! parses [`RealtimeArgs`] and `bakawatch-api` fills [`WsConfig`] through
-//! `ws_config`. Tests use [`WsConfig::test_config`], which pins the engine
-//! defaults.
+//! merges the layers (`src/config/loader.rs`) into [`RealtimeArgs`], and
+//! `bakawatch-api` fills [`WsConfig`] through `ws_config`. Tests use
+//! [`WsConfig::test_config`], which pins the engine defaults.
+//!
+//! Environment names are the `[realtime]` TOML keys in upper case under the
+//! `REALTIME__` prefix (`REALTIME__ROOM_PLAYLIST_LIMIT`, ...); in a TOML file
+//! they are `[realtime] room_playlist_limit`, and so on.
 
 use bakawatch_media::ytdlp::YtDlpConfig;
-use clap::Args;
+use serde::Deserialize;
 
 /// Room limits and the YouTube defaults the engine applies.
-#[derive(Debug, Clone, Args)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
 pub struct RealtimeArgs {
     /// Temporary-room sweep interval in seconds: how often the
-    /// server deletes random-slug rooms empty for 24 h. Default 600 (10 min).
-    #[arg(long, env = "TEMP_ROOM_SWEEP_INTERVAL_SECS", default_value = "600",
-        value_parser = clap::value_parser!(u64).range(60..=86400))]
+    /// server deletes random-slug rooms empty for 24 h. Default 600 (10 min),
+    /// range 60..=86400, enforced by the root crate's validation.
     pub temp_room_sweep_interval_secs: u64,
 
-    #[arg(long, env = "YOUTUBE_CAPTION_ENRICH", default_value = "false", default_missing_value = "true", num_args = 0..=1)]
+    /// Enrich YouTube captions via yt-dlp (default false).
     pub youtube_caption_enrich: bool,
 
     /// Global default for YouTube IFrame playback: when true,
@@ -27,23 +30,36 @@ pub struct RealtimeArgs {
     /// instead of the proxy/HLS path. A per-room `youtubeIframe` override
     /// (owner-set over WS) wins when present; the effective value rides in
     /// `room:snapshot`.
-    #[arg(long, env = "YOUTUBE_IFRAME_DEFAULT", default_value = "false", default_missing_value = "true", num_args = 0..=1)]
     pub youtube_iframe_default: bool,
 
-    #[arg(long, env = "ROOM_PARTICIPANTS_LIMIT", default_value = "100",
-        value_parser = clap::value_parser!(u32).range(1..=100))]
+    /// Cap on participants per room (default 100, range 1..=100, enforced by
+    /// the root crate's validation).
     pub room_participants_limit: u32,
 
-    #[arg(long, env = "ROOM_PLAYLIST_LIMIT", default_value = "50",
-        value_parser = clap::value_parser!(u32).range(1..=200))]
+    /// Cap on playlist items per room (default 50, range 1..=200, enforced
+    /// by the root crate's validation).
     pub room_playlist_limit: u32,
 
-    #[arg(long, env = "ROOM_ACTION_LOG_LIMIT", default_value = "500",
-        value_parser = clap::value_parser!(u32).range(1..=1000))]
+    /// Cap on the room action log (default 500, range 1..=1000, enforced by
+    /// the root crate's validation).
     pub room_action_log_limit: u32,
 
-    #[arg(long, env = "PLAYLIST_IMPORT_MAX_ITEMS", default_value = "50")]
+    /// Max playlist-import entries enumerated per preview (default 50).
     pub playlist_import_max_items: u32,
+}
+
+impl Default for RealtimeArgs {
+    fn default() -> Self {
+        Self {
+            temp_room_sweep_interval_secs: 600,
+            youtube_caption_enrich: false,
+            youtube_iframe_default: false,
+            room_participants_limit: 100,
+            room_playlist_limit: 50,
+            room_action_log_limit: 500,
+            playlist_import_max_items: 50,
+        }
+    }
 }
 
 /// Settings the WS engine reads. Field-for-field the subset of the serve
@@ -51,20 +67,23 @@ pub struct RealtimeArgs {
 /// setting (ports, OIDC, logging, session cookies) stays API-only.
 #[derive(Debug, Clone)]
 pub struct WsConfig {
-    /// `ALLOW_ANONYMOUS`: anonymous callers may create random-slug rooms.
+    /// `AUTH__ALLOW_ANONYMOUS`: anonymous callers may create random-slug
+    /// rooms.
     pub allow_anonymous: bool,
-    /// `YOUTUBE_IFRAME_DEFAULT`: global default for YouTube IFrame playback.
+    /// `REALTIME__YOUTUBE_IFRAME_DEFAULT`: global default for YouTube IFrame
+    /// playback.
     pub youtube_iframe_default: bool,
-    /// `ROOM_PLAYLIST_LIMIT`: cap on playlist items per room.
+    /// `REALTIME__ROOM_PLAYLIST_LIMIT`: cap on playlist items per room.
     pub room_playlist_limit: u32,
-    /// `ROOM_ACTION_LOG_LIMIT`: cap on the bounded action log.
+    /// `REALTIME__ROOM_ACTION_LOG_LIMIT`: cap on the bounded action log.
     pub room_action_log_limit: u32,
-    /// `PLAYLIST_IMPORT_MAX_ITEMS`: cap on import entries per request.
+    /// `REALTIME__PLAYLIST_IMPORT_MAX_ITEMS`: cap on import entries per
+    /// request.
     pub playlist_import_max_items: u32,
-    /// `YTDLP_TIMEOUT_MS`: per-extract wall-clock budget (also derives the
-    /// resolve-lease heartbeat TTL and the reclaim interval).
+    /// `MEDIA__YTDLP_TIMEOUT_MS`: per-extract wall-clock budget (also derives
+    /// the resolve-lease heartbeat TTL and the reclaim interval).
     pub ytdlp_timeout_ms: u64,
-    /// `PROXY_ALLOW_PRIVATE_HOSTS`: SSRF exemptions for the media gate.
+    /// `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS`: SSRF exemptions for the media gate.
     pub proxy_allow_private_hosts: Vec<String>,
     /// Media-pipeline config (yt-dlp binary, proxy, timeouts, Valkey URL),
     /// filled from the same media settings the API `ws_config` helper reads.

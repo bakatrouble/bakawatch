@@ -22,7 +22,9 @@ use bakawatch_store::accounts::RegisterOutcome;
 pub(crate) fn ws_config() -> bakawatch_realtime::config::WsConfig {
     let serve = Cli::try_parse_from(["bakawatch", "--valkey-url", "redis://127.0.0.1:6379"])
         .expect("serve config parses")
-        .serve;
+        .serve
+        .settings()
+        .expect("serve settings");
     bakawatch_api::ws_config::ws_config(&serve.auth, &serve.realtime, &serve.media, &serve.store)
 }
 

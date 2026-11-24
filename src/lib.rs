@@ -8,8 +8,9 @@
 //! * [`cli`]: the `Cli`/`Commands` shape and the `admin create` subcommand
 //!   handler (`cli::admin::create`). The decision logic is in
 //!   `bakawatch_auth::admin::create`.
-//! * [`config`]: the serve settings: one clap group per owning crate
-//!   ([`config::ServeArgs`]), plus the cross-field rules and the startup
+//! * [`config`]: the serve settings: the clap flags ([`config::ServeFlags`]),
+//!   the layered loader (TOML file < `.env` file < environment < flags) and
+//!   the merged [`config::ServeArgs`] with its cross-field rules and startup
 //!   summary.
 //! * [`web`]: the SPA router the binary merges last (`main.rs`).
 //! * [`error`]: the crate-wide error type.

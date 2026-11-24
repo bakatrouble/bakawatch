@@ -7,7 +7,7 @@ services:
       - path: .env
         required: false
     environment:
-      VALKEY_URL: redis://valkey:6379
+      STORE__VALKEY_URL: redis://valkey:6379
     restart: unless-stopped
     depends_on:
       valkey:

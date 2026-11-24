@@ -1,14 +1,18 @@
-//! Serve-settings tests. Process env is never mutated here (edition 2024
-//! makes `set_var` unsafe, and tests run in parallel): flag-based behavior
-//! goes through `Cli::try_parse_from`; env-var behavior (env names, exit
-//! codes of `admin create` and config errors) is covered by
-//! `tests/config_cli.rs`, which spawns the binary with per-child env
-//! overrides.
+//! Serve-settings tests: flags through the clap surface, then every loader
+//! layer through [`load_with`]. Process env is never mutated here (edition
+//! 2024 makes `set_var` unsafe, and tests run in parallel): the env layer is
+//! fed explicit pairs, and the file layers use `tempfile`. The spawned-binary
+//! behavior (real env names, exit codes) is covered by `tests/config_cli.rs`.
+
+use std::path::Path;
 
 use clap::Parser;
+use rune_config::ConfigErrors;
 
 use crate::cli::{AdminCommand, Cli, Commands};
-use crate::config::{ConfigError, ServeArgs};
+use crate::config::{ConfigError, FileLayers, ServeArgs, load_with};
+
+mod layers;
 
 const VALKEY_URL: &str = "redis://valkey:6379";
 
@@ -18,24 +22,52 @@ fn parse(args: &[&str]) -> Cli {
     Cli::try_parse_from(command_line).unwrap()
 }
 
-/// Parse serve flags (the same post-parse state `main` sees).
+/// Settings from flags only: defaults plus the flags, no env, no files.
 fn serve_cfg(args: &[&str]) -> ServeArgs {
-    parse(args).serve
+    parse(args).serve.settings().unwrap()
+}
+
+/// Settings from flags plus env pairs, no files.
+fn serve_env(args: &[&str], vars: &[(&str, &str)]) -> Result<ServeArgs, ConfigErrors> {
+    let flags = parse(args).serve;
+    load_with(&flags, &FileLayers::default(), pairs(vars)).map(|loaded| loaded.config)
+}
+
+/// Settings from flags, env pairs, and (optionally) the two files.
+fn serve_all(
+    args: &[&str],
+    vars: &[(&str, &str)],
+    files: &FileLayers,
+) -> Result<ServeArgs, ConfigErrors> {
+    let flags = parse(args).serve;
+    load_with(&flags, files, pairs(vars)).map(|loaded| loaded.config)
+}
+
+fn pairs(vars: &[(&str, &str)]) -> Vec<(String, String)> {
+    vars.iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect()
+}
+
+fn write(path: &Path, text: &str) {
+    std::fs::write(path, text).unwrap();
 }
 
 #[test]
 fn no_subcommand_means_serve() {
     let cli = parse(&["--valkey-url", VALKEY_URL]);
     assert!(cli.command.is_none());
-    assert_eq!(cli.serve.port, 3000);
+    assert_eq!(cli.serve.port, None);
+    assert_eq!(serve_cfg(&["--valkey-url", VALKEY_URL]).port, 3000);
 }
 
 #[test]
 fn serve_subcommand_parses() {
     let cli = parse(&["serve", "--valkey-url", VALKEY_URL, "--port", "3999"]);
     assert!(matches!(cli.command, Some(Commands::Serve(_))));
-    if let Some(Commands::Serve(cfg)) = cli.command {
-        assert_eq!(cfg.port, 3999);
+    if let Some(Commands::Serve(flags)) = cli.command {
+        assert_eq!(flags.port, Some(3999));
+        assert_eq!(flags.settings().unwrap().port, 3999);
     }
 }
 
@@ -60,20 +92,20 @@ fn admin_create_parses() {
 
 #[test]
 fn valkey_url_is_required() {
-    // NOTE: passes only when the ambient environment has no VALKEY_URL set,
-    // which holds for a normal dev/CI shell (env is never mutated here).
-    // Requiredness is enforced in `validate` (not by clap) so `admin create`
-    // and `--help` work without any serve env set.
-    let cfg = parse(&[]).serve;
+    // Requiredness is enforced in `validate` (not by the loader) so `admin
+    // create` and `--help` work without any serve settings.
+    let cfg = parse(&[]).serve.settings().unwrap();
     assert_eq!(
         cfg.validate().unwrap_err(),
-        ConfigError::Missing("VALKEY_URL")
+        ConfigError::Missing("STORE__VALKEY_URL")
     );
 }
 
 #[test]
-fn bounds_are_rejected() {
-    for (flag, bad) in [
+fn bounds_are_rejected_by_validate_for_every_layer() {
+    // Ranges live in `validate`, so a flag and an environment value get the
+    // same rule and the same message.
+    for (flag_env, bad) in [
         ("--ytdlp-max-concurrent", "0"),
         ("--ytdlp-timeout-ms", "999"),
         ("--ytdlp-timeout-ms", "120001"),
@@ -87,10 +119,22 @@ fn bounds_are_rejected() {
         ("--valkey-op-timeout-ms", "0"),
         ("--valkey-op-timeout-ms", "60001"),
     ] {
-        assert!(
-            Cli::try_parse_from(["bakawatch", "--valkey-url", VALKEY_URL, flag, bad]).is_err(),
-            "{flag}={bad} should fail"
-        );
+        let flag_cfg = serve_cfg(&["--valkey-url", VALKEY_URL, flag_env, bad]);
+        assert!(flag_cfg.validate().is_err(), "{flag_env}={bad} should fail");
+    }
+    for (var, bad) in [
+        ("MEDIA__YTDLP_MAX_CONCURRENT", "0"),
+        ("MEDIA__YTDLP_TIMEOUT_MS", "999"),
+        ("REALTIME__ROOM_PARTICIPANTS_LIMIT", "101"),
+        ("AUTH__PASSWORD_MIN_LENGTH", "7"),
+        ("STORE__VALKEY_OP_TIMEOUT_MS", "60001"),
+    ] {
+        let cfg = serve_env(
+            &["--valkey-url", VALKEY_URL],
+            &[(var, bad), ("STORE__VALKEY_URL", VALKEY_URL)],
+        )
+        .unwrap();
+        assert!(cfg.validate().is_err(), "{var}={bad} should fail");
     }
     // Edges are accepted.
     let cfg = serve_cfg(&[
@@ -133,9 +177,9 @@ fn proxy_hosts_split_trim_drop_empty() {
 
 #[test]
 fn explicit_proxy_value_is_kept() {
-    // An explicit value (flag here, `HTTPS_PROXY` in production) is used
-    // as-is. Only the uppercase names are read; the lowercase spellings
-    // are left to reqwest's `Proxy::from_environment`.
+    // An explicit value (flag here, `MEDIA__HTTPS_PROXY` in production) is
+    // used as-is. Only the `MEDIA__*` settings are read; the lowercase
+    // spellings are left to reqwest's `Proxy::from_environment`.
     let cfg = serve_cfg(&[
         "--valkey-url",
         VALKEY_URL,
@@ -208,7 +252,7 @@ fn valkey_scheme_is_checked() {
     assert!(matches!(
         bad.validate(),
         Err(ConfigError::Invalid {
-            key: "VALKEY_URL",
+            key: "STORE__VALKEY_URL",
             ..
         })
     ));
@@ -224,7 +268,7 @@ fn empty_valkey_is_reported_missing() {
     cfg.store.valkey_url = Some("   ".to_owned());
     assert_eq!(
         cfg.validate().unwrap_err(),
-        ConfigError::Missing("VALKEY_URL")
+        ConfigError::Missing("STORE__VALKEY_URL")
     );
 }
 
@@ -247,7 +291,7 @@ fn database_url_accepts_sqlite_and_postgres_and_rejects_the_rest() {
             matches!(
                 cfg.validate(),
                 Err(ConfigError::Invalid {
-                    key: "DATABASE_URL",
+                    key: "STORE__DATABASE_URL",
                     ..
                 })
             ),
@@ -258,7 +302,7 @@ fn database_url_accepts_sqlite_and_postgres_and_rejects_the_rest() {
 
 #[test]
 fn empty_oidc_values_count_as_disabled() {
-    // Empty `OIDC_*` values are not configured URLs/ids: OIDC stays
+    // Empty `AUTH__OIDC_*` values are not configured URLs/ids: OIDC stays
     // disabled instead of counting as enabled.
     let cfg = serve_cfg(&[
         "--valkey-url",
@@ -296,6 +340,32 @@ fn summary_never_leaks_secrets() {
     assert!(!summary.contains("s3cret"), "{summary}");
     assert!(!summary.contains("u:p"), "{summary}");
     assert_eq!(cfg.redacted_valkey_url(), "redis://***@valkey:6379");
+}
+
+#[test]
+fn source_report_names_the_layer_and_hides_secrets() {
+    let flags = parse(&[]).serve;
+    let loaded = load_with(
+        &flags,
+        &FileLayers::default(),
+        pairs(&[
+            ("STORE__VALKEY_URL", "redis://:pw@valkey:6379"),
+            ("STORE__DATABASE_URL", "postgres://u:pw@db:5432/app"),
+            ("MEDIA__HTTP_PROXY", "http://u:pw@proxy:8080"),
+            ("AUTH__OIDC_CLIENT_SECRET", "hunter2"),
+            ("AUTH__ALLOW_ANONYMOUS", "false"),
+        ]),
+    )
+    .unwrap();
+    let report = &loaded.report;
+    for secret in ["pw", "hunter2", "valkey:6379", "db:5432"] {
+        assert!(!report.contains(secret), "{secret} in {report}");
+    }
+    assert!(
+        report.contains("AUTH__ALLOW_ANONYMOUS"),
+        "layer named: {report}"
+    );
+    assert!(report.contains("auth.oidc_client_secret"), "{report}");
 }
 
 #[test]

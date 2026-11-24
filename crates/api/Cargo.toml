@@ -26,7 +26,6 @@ futures-util.workspace = true
 openidconnect.workspace = true
 time.workspace = true
 async-trait.workspace = true
-clap.workspace = true
 axum-reverse-proxy.workspace = true
 rustls.workspace = true
 problemdetails.workspace = true

@@ -74,7 +74,9 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     let flag = format!("--allow-anonymous={allow_anonymous}");
     let serve = Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str(), flag.as_str()])
         .expect("test config args")
-        .serve;
+        .serve
+        .settings()
+        .expect("test serve settings");
     // Same composition as production (`run_serve`): the hub owns the store,
     // the WS route is mounted here, and the API surface wraps both.
     let ws_config = bakawatch_api::ws_config::ws_config(

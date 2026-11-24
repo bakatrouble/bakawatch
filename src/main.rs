@@ -10,31 +10,55 @@ use bakawatch_auth::session::accounts::SessionAccounts;
 mod shutdown;
 
 use bakawatch::cli::admin::create::run_create;
-use bakawatch::cli::{AdminCommand, Cli, Commands};
+use bakawatch::cli::{AdminCommand, Cli};
 use bakawatch::config::ServeArgs;
 use shutdown::wait_for_shutdown_signal;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    // Load `.env` before parsing configuration (no-op when the file is absent).
-    let _ = dotenvy::dotenv();
-
     // clap exits non-zero itself on parse errors (exit code 2).
-    let cli = Cli::parse();
+    let Cli { command, serve } = Cli::parse();
+    // `serve <flags>` wins over the top-level flags when both are given.
+    let (flags, admin) = match command {
+        Some(bakawatch::cli::Commands::Serve(flags)) => {
+            let mut flags = *flags;
+            // clap accepts the file selectors on either side of `serve`; a
+            // `--config` the operator typed at the top level must not be
+            // dropped, because it decides what is read. Value flags keep the
+            // subcommand level authoritative, as they always were.
+            flags.config = flags.config.or(serve.config);
+            flags.env_file = flags.env_file.or(serve.env_file);
+            (flags, None)
+        }
+        Some(bakawatch::cli::Commands::Admin { cmd }) => (serve, Some(cmd)),
+        // No subcommand means `serve`.
+        None => (serve, None),
+    };
+    // The layered loader: TOML file < `.env` file < environment < flags. No
+    // file is read unless `--config`/`--env-file` (or their env names) select
+    // one, so production never reads a stray `./.env`.
+    let loaded = match bakawatch::config::load(&flags) {
+        Ok(loaded) => loaded,
+        Err(err) => {
+            // Before the subscriber exists, so write straight to stderr.
+            eprintln!("{err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let config = loaded.config;
     // Telemetry owns the subscriber (base fmt output always; OTel layers only
-    // when OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once, before any
-    // log line. The guard flushes the batch exporters on shutdown.
-    let _telemetry = bakawatch_telemetry::init::init(&cli.serve.telemetry.telemetry_config());
-    let Cli { command, serve } = cli;
-    match command {
-        Some(Commands::Admin { cmd }) => {
-            let AdminCommand::Create { username } = cmd;
-            run_create(username, serve).await;
+    // when TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once,
+    // before any log line. The guard flushes the batch exporters on shutdown.
+    let _telemetry = bakawatch_telemetry::init::init(&config.telemetry.telemetry_config());
+    // Per-key provenance, secrets redacted; debug level keeps normal runs
+    // quiet.
+    tracing::debug!("config sources:\n{}", loaded.report);
+    match admin {
+        Some(AdminCommand::Create { username }) => {
+            run_create(username, config).await;
             ExitCode::SUCCESS
         }
-        Some(Commands::Serve(cfg)) => run_serve(*cfg).await,
-        // No subcommand means `serve`.
-        None => run_serve(serve).await,
+        None => run_serve(config).await,
     }
 }
 
@@ -60,7 +84,7 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
         .clone()
         .filter(|url| !url.trim().is_empty())
     else {
-        tracing::error!("VALKEY_URL is required");
+        tracing::error!("STORE__VALKEY_URL is required");
         return ExitCode::FAILURE;
     };
     let store = match bakawatch_store::Store::connect(
@@ -165,7 +189,7 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
     if let Some(otlp) = bakawatch_api::routes::otlp::router(config.telemetry.otlp_endpoint()) {
         app = app.merge(otlp);
     } else {
-        tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset");
+        tracing::info!("otlp proxy disabled: TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT unset");
     }
     // Web frontend (SPA): merged LAST so every API route above keeps
     // priority. Release serves the embedded `web/dist` bundle; debug

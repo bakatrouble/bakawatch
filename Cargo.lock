@@ -610,14 +610,15 @@ dependencies = [
  "bakawatch-ws",
  "base64 0.23.1",
  "clap",
- "dotenvy",
  "futures-util",
  "hmac 0.13.0",
  "http",
  "m3u8-rs",
  "oas-forge",
  "reqwest 0.13.5",
+ "rune-config",
  "rust-embed",
+ "serde",
  "serde-saphyr",
  "serde_json",
  "sha2 0.11.1",
@@ -647,7 +648,6 @@ dependencies = [
  "bakawatch-schema",
  "bakawatch-store",
  "bakawatch-telemetry",
- "clap",
  "futures-util",
  "http",
  "openidconnect",
@@ -676,7 +676,6 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
- "clap",
  "futures-util",
  "hmac 0.13.0",
  "http",
@@ -703,7 +702,6 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
- "clap",
  "ipnet",
  "m3u8-rs",
  "rand 0.10.4",
@@ -748,7 +746,6 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
- "clap",
  "futures-util",
  "rand 0.10.4",
  "serde",
@@ -776,7 +773,6 @@ dependencies = [
  "bakawatch-schema",
  "bakawatch-telemetry",
  "base64 0.23.1",
- "clap",
  "petname",
  "rand 0.10.4",
  "redis",
@@ -797,10 +793,10 @@ name = "bakawatch-telemetry"
 version = "0.1.0"
 dependencies = [
  "axum",
- "clap",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "serde",
  "sha2 0.11.1",
  "tracing",
  "tracing-opentelemetry",
@@ -4187,6 +4183,28 @@ checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rune-config"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a57ed1469f6f328c2b337b53550e68ad440901d37bd73af2092a35367ffd5fc5"
+dependencies = [
+ "rune-dirs",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "rune-dirs"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "962739acb5c8780d743590c30e23bedf6bed88e17a98179d34ee5ebedd166aee"
+dependencies = [
+ "thiserror 2.0.21",
 ]
 
 [[package]]

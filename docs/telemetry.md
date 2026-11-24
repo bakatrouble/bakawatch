@@ -1,22 +1,24 @@
 # Backend telemetry (SYNC-100)
 
-Off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to ship traces, logs
+Off by default. Set `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` to ship traces, logs
 and errors to a self-hosted SigNoz stack (or any OTel collector).
 
 ## Env vars
 
-| Var | Default | Meaning |
-| --- | ------- | ------- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (OFF) | Collector base URL, OTLP over HTTP, e.g. `http://otel-collector:4318` |
-| `OTEL_SERVICE_NAME` | `bakawatch` | `service.name` resource attribute |
-| `BAKAWATCH_LOG` | `info` | Log filter (`EnvFilter` syntax), applies to stdout and OTel logs/spans |
+| Setting | Env | TOML | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `otel_exporter_otlp_endpoint` | `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` | `[telemetry]` | unset (OFF) | Collector base URL, OTLP over HTTP, e.g. `http://otel-collector:4318` |
+| `otel_service_name` | `TELEMETRY__OTEL_SERVICE_NAME` | `[telemetry]` | `bakawatch` | `service.name` resource attribute |
+| `log_filter` | `TELEMETRY__LOG_FILTER` | `[telemetry]` | `info` | Log filter (`EnvFilter` syntax), applies to stdout and OTel logs/spans |
 
-Set the deployment environment with `OTEL_RESOURCE_ATTRIBUTES`, for example
-`OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`.
+`OTEL_RESOURCE_ATTRIBUTES` is read by the OpenTelemetry SDK itself, not by the
+layered config, so its name is unchanged. Set the deployment environment with
+it, for example `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`.
 
 ## Log levels
 
-`BAKAWATCH_LOG` accepts any `EnvFilter` directive. The default `info`
+`TELEMETRY__LOG_FILTER` (formerly `BAKAWATCH_LOG`) accepts any
+`EnvFilter` directive. The default `info`
 keeps startup, auth outcomes, room joins/deletes, and warnings. Verbose
 backend tracing (decision points: WS dispatch outcomes, admission,
 playback/playlist revisions, CAS retries, rate-limit denials, media

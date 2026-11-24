@@ -57,7 +57,7 @@ export function parseActionLogEntry(
 }
 
 // Snapshot actionLog rows in received order (the server sends newest
-// first and caps the length at ROOM_ACTION_LOG_LIMIT). `frame` is the
+// first and caps the length at REALTIME__ROOM_ACTION_LOG_LIMIT). `frame` is the
 // unwrapped snapshot payload.
 export function parseActionLog(frame: WireMessage): ActionLogEntry[] {
     if (!Array.isArray(frame.actionLog)) {
