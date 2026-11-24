@@ -1,5 +1,5 @@
-// Room settings dialog: opens the RoomSettings panel from the sidebar's Room settings icon, // and
-holds the Danger zone's Delete room (shown only when canDelete). The page gates the // dialog with
+// Room settings dialog: opens the RoomSettings panel from the sidebar's Room settings icon, and //
+holds the Danger zone's Delete room (shown only when canDelete). The page gates the dialog with //
 v-if on canSettings.
 <script setup lang="ts">
     import { Trash2Icon } from '@lucide/vue';
@@ -22,6 +22,12 @@ v-if on canSettings.
         if (!open) {
             emit('close');
         }
+    }
+
+    // The delete confirmation is a dialog of its own: leave settings for it.
+    function onDelete(): void {
+        emit('close');
+        emit('delete-click');
     }
 </script>
 
@@ -49,12 +55,7 @@ v-if on canSettings.
                     Deleting the room ends it for everyone in it. You confirm with the room slug on
                     the next step.
                 </p>
-                <u-button
-                    type="button"
-                    color="error"
-                    variant="outline"
-                    @click="emit('delete-click')"
-                >
+                <u-button type="button" color="error" variant="outline" @click="onDelete">
                     <trash2-icon class="size-3.5" aria-hidden="true" />
                     Delete room
                 </u-button>

@@ -527,10 +527,7 @@
                 :can-delete="canDelete"
                 :open="settingsOpen"
                 @close="settingsOpen = false"
-                @delete-click="
-                    settingsOpen = false;
-                    openDeleteDialog();
-                "
+                @delete-click="openDeleteDialog"
             />
             <delete-room-dialog
                 v-if="confirmDelete"
