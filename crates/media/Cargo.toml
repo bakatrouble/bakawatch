@@ -23,6 +23,7 @@ tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 yt-dlp.workspace = true
+rust_iso639 = "0.1.0"
 
 # SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them. This crate's unit tests use the store's
