@@ -722,6 +722,7 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
+ "easy-ffprobe",
  "m3u8-rs",
  "rand 0.10.4",
  "reqwest 0.13.5",
@@ -1605,6 +1606,18 @@ name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
+
+[[package]]
+name = "easy-ffprobe"
+version = "0.5.7"
+source = "git+https://github.com/bakatrouble/ffprobe-rs?branch=working-copy#a608fb46c59ec86eeb9a25e40f2c41c933dc7286"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde-value",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "ecdsa"

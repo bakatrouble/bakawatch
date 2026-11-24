@@ -42,6 +42,7 @@
 
 pub mod config;
 pub mod duration;
+pub mod ffprobe;
 pub mod local;
 pub mod model;
 pub mod proxy;

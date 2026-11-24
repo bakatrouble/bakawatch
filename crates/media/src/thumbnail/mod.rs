@@ -35,18 +35,13 @@ use bakawatch_egress::guard::{DnsLookup, assert_public_http_url_resolved_with_al
 
 pub mod keys;
 
+use crate::ffprobe::probe_attached_pic;
 use keys::{is_valid_key, offset_secs};
-
-mod ffprobe;
-
-use self::ffprobe::probe_attached_pic;
 
 /// Width of the generated thumbnail image in px (height follows aspect).
 pub const THUMBNAIL_WIDTH: u32 = 320;
 /// Per-step ffmpeg budget, including process spawn and the image build.
 pub const GENERATION_TIMEOUT: Duration = Duration::from_secs(25);
-/// ffprobe cover-detection budget (container metadata only, no decode).
-pub const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 /// ffmpeg HTTP I/O timeout, in microseconds (`-timeout` takes µs).
 const FFMPEG_IO_TIMEOUT_USEC: &str = "10000000";
 /// Cache-Control for served thumbnails: keys are content-addressed.
@@ -324,8 +319,5 @@ async fn publish(tmp: &Path, out: &Path) -> Result<(), GenerateError> {
     Ok(())
 }
 
-#[cfg(test)]
-#[path = "ffprobe_tests.rs"]
-mod ffprobe_tests;
 #[cfg(test)]
 mod tests;

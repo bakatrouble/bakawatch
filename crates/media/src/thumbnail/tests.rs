@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::ffprobe::probe_attached_pic;
 use super::keys::{thumbnail_key, thumbnail_url};
 use super::{
     GenerateError, ThumbnailCache, ThumbnailSource, ffmpeg_available, generate_thumbnail,
     is_valid_key, offset_secs,
 };
+use crate::ffprobe::probe_attached_pic;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 
