@@ -70,7 +70,7 @@ async fn seed_ready(store: &Store, providers: &ProviderTable, socket: u64) -> St
         .unwrap();
     store.media.owner_add(ROOM, OWNER, MEDIA).await.unwrap();
     providers.mark_ready(ROOM, MEDIA, OWNER, socket);
-    issue_viewer_capability(&store, ROOM, VIEWER).await.unwrap()
+    issue_viewer_capability(store, ROOM, VIEWER).await.unwrap()
 }
 
 /// Fake provider: answers every `local-media:read` from `data`, counting

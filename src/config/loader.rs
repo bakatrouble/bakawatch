@@ -98,16 +98,16 @@ pub fn load_with(
     vars: impl IntoIterator<Item = (String, String)>,
 ) -> Result<Loaded, ConfigErrors> {
     let mapping = env_mapping();
-    let mut loader = ConfigLoader::new();
+    let mut builder = ConfigLoader::new();
     if let Some(path) = &files.config {
         // Required: a `--config` file the caller named must exist.
-        loader = loader.with_project_file(path, true);
+        builder = builder.with_project_file(path, true);
     }
     if let Some(path) = &files.env_file {
         // Required, and never expanded: values are taken literally.
-        loader = loader.with_dotenv_file(path, true, &mapping, &DotenvOptions::new());
+        builder = builder.with_dotenv_file(path, true, &mapping, &DotenvOptions::new());
     }
-    let loaded = loader
+    let loaded = builder
         .with_env(vars, &mapping)
         .with_cli(&flags.overrides())
         .load()?;

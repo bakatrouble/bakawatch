@@ -59,19 +59,31 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).expect("write test file");
 }
 
+// The loader, not clap, now parses the environment: an empty value is a load
+// error naming the variable (exit 1, not clap's 2). rune-config reports one
+// problem per load, so each empty variable is checked on its own.
 #[test]
-fn empty_numeric_and_bool_env_fails_to_load() {
-    // The loader, not clap, now parses the environment: an empty value is a
-    // load error naming the variable (exit 1, not clap's 2).
+fn empty_numeric_env_fails_to_load() {
     let mut cmd = bin();
     cmd.env("STORE__VALKEY_URL", "redis://127.0.0.1:9")
-        .env("PORT", "")
+        .env("PORT", "");
+    let out = cmd.output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(text(&out).contains("PORT"), "{}", text(&out));
+}
+
+#[test]
+fn empty_bool_env_fails_to_load() {
+    let mut cmd = bin();
+    cmd.env("STORE__VALKEY_URL", "redis://127.0.0.1:9")
         .env("AUTH__ALLOW_ANONYMOUS", "");
     let out = cmd.output().unwrap();
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
-    let err = text(&out);
-    assert!(err.contains("PORT"), "{err}");
-    assert!(err.contains("AUTH__ALLOW_ANONYMOUS"), "{err}");
+    assert!(
+        text(&out).contains("AUTH__ALLOW_ANONYMOUS"),
+        "{}",
+        text(&out)
+    );
 }
 
 #[test]

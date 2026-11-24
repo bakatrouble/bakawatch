@@ -127,7 +127,7 @@ async fn seed_parent(store: &Store, abr: Option<AbrInfo>) -> String {
     }
     store.media.meta_put(&meta).await.unwrap();
     store.media.owner_add(ROOM, OWNER, PARENT).await.unwrap();
-    issue_viewer_capability(&store, ROOM, VIEWER).await.unwrap()
+    issue_viewer_capability(store, ROOM, VIEWER).await.unwrap()
 }
 
 fn ip(last: u8) -> IpAddr {

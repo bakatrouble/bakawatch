@@ -61,7 +61,7 @@ fn auth_group(
         .merge(playlist::router(playlist_state))
         .merge(admin::router(admin_state.clone()))
         .merge(admin_rooms::router(admin_state))
-        .layer(session_layer(&store, api.public_domain.as_deref()))
+        .layer(session_layer(store, api.public_domain.as_deref()))
 }
 
 /// Build the `/api` router: every REST route under the nest, with its own

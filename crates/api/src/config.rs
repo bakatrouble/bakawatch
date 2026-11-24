@@ -14,7 +14,7 @@ use bakawatch_media::config::MediaArgs;
 use serde::Deserialize;
 
 /// Domain and embedding settings for the HTTP surface.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct ApiArgs {
     /// Public origin used for CORS, CSP frame-ancestors and the Secure
@@ -23,15 +23,6 @@ pub struct ApiArgs {
 
     /// Extra origins allowed to embed rooms, space-separated.
     pub embed_frame_ancestors: Option<String>,
-}
-
-impl Default for ApiArgs {
-    fn default() -> Self {
-        Self {
-            public_domain: None,
-            embed_frame_ancestors: None,
-        }
-    }
 }
 
 /// The owning arg groups [`build_api_router`](crate::app::build_api_router)

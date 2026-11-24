@@ -41,7 +41,7 @@ async fn finalized_paired_body(
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store,
+        store,
         &FakeDns,
         Ok(media),
         &ctx(),
