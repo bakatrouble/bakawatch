@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run the project gates in order and print how long each step took:
 # cargo check, the test suite (scripts/test-suite.sh), fmt, clippy with
-# default and no-default features, and the generated-docs comparison
-# against HEAD. Step logs go to /tmp/opencode. Stops at the first failing
+# default and no-default features, the generated-docs comparison against
+# HEAD, then the web checks (biome + eslint, vue-tsc, vitest) and the
+# Playwright suite (scripts/web-e2e.sh). Step logs go to /tmp/opencode. Stops at the first failing
 # check step; the later steps still run and report their own status.
 set -uo pipefail
 
@@ -43,6 +44,13 @@ if git show HEAD:src/docs/asyncapi.yaml 2>/dev/null | cmp -s - src/docs/asyncapi
 echo "docs: openapi=$o asyncapi=$a"
 [ "$o" = same ] && [ "$a" = same ] || failed+=(docs)
 grep -E "^(error|warning)" -A6 "$LOG_DIR/clippy.txt" | head -30
+
+# Web: biome + eslint, type check, unit tests, then the Playwright suite.
+if step web_check "cd web && bun run check"; then :; else failed+=(web_check); fi
+if step web_types "cd web && bunx vue-tsc --noEmit"; then :; else failed+=(web_types); fi
+if step web_test "cd web && bun run test"; then :; else failed+=(web_test); fi
+if step web_e2e "timeout 900 ./scripts/web-e2e.sh"; then :; else failed+=(web_e2e); fi
+sed 's/\x1b\[[0-9;]*m//g' "$LOG_DIR/web_e2e.txt" | grep -E "^\s+[0-9]+ (passed|failed|skipped|flaky)|✘" | head -15
 
 if [ "${#failed[@]}" -gt 0 ]; then
     echo "GATE FAIL: ${failed[*]}"
