@@ -157,7 +157,23 @@ export async function expectViewerCount(page: Page, count: number): Promise<void
 /** A `<video>` element inside the room player, or null when not mounted yet. */
 export function mediaState(page: Page) {
     return page.evaluate(() => {
-        const video = document.querySelector('video');
+        // The HLS path renders the element inside the hlsjs-video shadow root.
+        const findVideo = (root: Document | ShadowRoot | Element): HTMLVideoElement | null => {
+            const direct = root.querySelector('video');
+            if (direct) {
+                return direct;
+            }
+            for (const element of root.querySelectorAll('*')) {
+                if (element.shadowRoot) {
+                    const found = findVideo(element.shadowRoot);
+                    if (found) {
+                        return found;
+                    }
+                }
+            }
+            return null;
+        };
+        const video = findVideo(document);
         if (!video) {
             return null;
         }

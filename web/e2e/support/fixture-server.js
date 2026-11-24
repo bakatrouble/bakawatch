@@ -23,6 +23,10 @@ const CLIPS = {
     'short.webm': { seconds: 3, file: 'short.webm' },
     'long.webm': { seconds: 15, file: 'long.webm' },
 };
+// The Jellyfin movie's HLS segments (SYNC-246): one TS per audio track, the
+// same picture with a different tone, so a switch changes what plays.
+const JF_SEGMENT_SECONDS = 20;
+const JF_AUDIO_TONES = { 1: 440, 2: 880 };
 
 // Extensionless alias -> CLIPS key. The yt-dlp generic-extractor fixtures
 // have no media extension; each e2e test keeps its own alias so the per-path
@@ -34,6 +38,41 @@ const CLIP_ALIASES = {
 
 function generate() {
     mkdirSync(MEDIA_DIR, { recursive: true });
+    for (const [index, tone] of Object.entries(JF_AUDIO_TONES)) {
+        const target = join(MEDIA_DIR, `jf-segment-${index}.ts`);
+        if (existsSync(target) && statSync(target).size > 0) {
+            continue;
+        }
+        execFileSync(
+            'ffmpeg',
+            [
+                '-y',
+                '-loglevel',
+                'error',
+                '-f',
+                'lavfi',
+                '-i',
+                `testsrc=size=320x180:rate=25:duration=${JF_SEGMENT_SECONDS}`,
+                '-f',
+                'lavfi',
+                '-i',
+                `sine=frequency=${tone}:duration=${JF_SEGMENT_SECONDS}`,
+                '-c:v',
+                'libx264',
+                '-preset',
+                'ultrafast',
+                '-pix_fmt',
+                'yuv420p',
+                '-c:a',
+                'aac',
+                '-shortest',
+                '-f',
+                'mpegts',
+                target,
+            ],
+            { stdio: 'inherit' },
+        );
+    }
     for (const clip of Object.values(CLIPS)) {
         const target = join(MEDIA_DIR, clip.file);
         if (existsSync(target) && statSync(target).size > 0) {
@@ -143,6 +182,45 @@ const JF_SEASONS = {
     '00000000000000000000000000000300': { kind: 'Season', number: 2 },
     '00000000000000000000000000000400': { kind: 'Season', number: 0 },
 };
+// A movie with two audio languages, a text subtitle and an image subtitle
+// (SYNC-246). Its master carries `AudioStreamIndex` as the variant's track.
+const JF_MOVIE = '00000000000000000000000000005000';
+const JF_SOURCE = '00000000000000000000000000005001';
+const JF_MOVIE_STREAMS = [
+    { Type: 'Video', Index: 0, Codec: 'h264' },
+    {
+        Type: 'Audio',
+        Index: 1,
+        Language: 'eng',
+        DisplayTitle: 'English',
+        Codec: 'aac',
+        IsDefault: true,
+    },
+    {
+        Type: 'Audio',
+        Index: 2,
+        Language: 'ger',
+        DisplayTitle: 'German',
+        Codec: 'aac',
+        IsDefault: false,
+    },
+    {
+        Type: 'Subtitle',
+        Index: 3,
+        Language: 'eng',
+        DisplayTitle: 'English',
+        Codec: 'srt',
+        IsDefault: true,
+    },
+    {
+        Type: 'Subtitle',
+        Index: 4,
+        Language: 'ger',
+        DisplayTitle: 'German PGS',
+        Codec: 'hdmv_pgs_subtitle',
+        IsDefault: false,
+    },
+];
 const JF_EPISODES = [
     jfEpisode('00000000000000000000000000002000', 2, 1, 'Return', 9e9),
     jfEpisode('00000000000000000000000000004000', 0, 1, 'Special', 6e9),
@@ -171,6 +249,63 @@ function jfEpisode(id, season, index, name, ticks, virtual = false) {
     };
 }
 
+// The movie's playable files, keyed like Jellyfin's: `master.m3u8` answers
+// one variant per `AudioStreamIndex` (default track 1), each variant is a VOD
+// playlist of one segment, and text subtitles come as WebVTT. Every URI keeps
+// the key so the relay can fetch it.
+function serveJellyfinMovie(res, url, rest) {
+    const key = `ApiKey=${JELLYFIN_KEY}`;
+    const playlist = (body) =>
+        res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' }).end(body);
+    if (rest === 'master.m3u8') {
+        const index = url.searchParams.get('AudioStreamIndex') ?? '1';
+        if (!(index in JF_AUDIO_TONES)) {
+            json(res, 404, { error: 'no such audio stream' });
+            return;
+        }
+        playlist(
+            [
+                '#EXTM3U',
+                '#EXT-X-VERSION:3',
+                '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=320x180',
+                `variant-${index}.m3u8?${key}`,
+                '',
+            ].join('\n'),
+        );
+        return;
+    }
+    const variant = /^variant-([12])\.m3u8$/.exec(rest);
+    if (variant !== null) {
+        playlist(
+            [
+                '#EXTM3U',
+                '#EXT-X-VERSION:3',
+                `#EXT-X-TARGETDURATION:${JF_SEGMENT_SECONDS}`,
+                '#EXT-X-PLAYLIST-TYPE:VOD',
+                `#EXTINF:${JF_SEGMENT_SECONDS}.0,`,
+                `segment-${variant[1]}.ts?${key}`,
+                '#EXT-X-ENDLIST',
+                '',
+            ].join('\n'),
+        );
+        return;
+    }
+    const segment = /^segment-([12])\.ts$/.exec(rest);
+    if (segment !== null) {
+        const file = join(MEDIA_DIR, `jf-segment-${segment[1]}.ts`);
+        res.writeHead(200, { 'content-type': 'video/mp2t', 'content-length': statSync(file).size });
+        createReadStream(file).pipe(res);
+        return;
+    }
+    if (rest === `${JF_SOURCE}/Subtitles/3/Stream.vtt`) {
+        res.writeHead(200, { 'content-type': 'text/vtt' }).end(
+            'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nHello\n',
+        );
+        return;
+    }
+    json(res, 404, { error: 'not found' });
+}
+
 function serveJellyfin(req, res, pathname) {
     const url = new URL(req.url ?? '/', `http://${HOST}:${PORT}`);
     if (url.searchParams.get('ApiKey') !== JELLYFIN_KEY) {
@@ -192,6 +327,10 @@ function serveJellyfin(req, res, pathname) {
         json(res, 200, { Items: items, TotalRecordCount: items.length });
         return;
     }
+    if (path.startsWith(`/Videos/${JF_MOVIE}/`)) {
+        serveJellyfinMovie(res, url, path.slice(`/Videos/${JF_MOVIE}/`.length));
+        return;
+    }
     // Jellyfin 12.4 refuses the single-item path without a user id, which an
     // API key never has; the server must use the list query below.
     if (/^\/Items\/([0-9a-f]{32})$/.test(path)) {
@@ -204,6 +343,15 @@ function serveJellyfin(req, res, pathname) {
         let found = null;
         if (id === JF_SERIES) {
             found = { Id: id, Type: 'Series', Name: 'Show' };
+        } else if (id === JF_MOVIE) {
+            found = {
+                Id: id,
+                Type: 'Movie',
+                Name: 'Bilingual',
+                RunTimeTicks: JF_SEGMENT_SECONDS * 10_000_000,
+                ImageTags: {},
+                MediaSources: [{ Id: JF_SOURCE, MediaStreams: JF_MOVIE_STREAMS }],
+            };
         } else if (season !== undefined) {
             found = {
                 Id: id,

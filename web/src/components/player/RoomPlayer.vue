@@ -273,6 +273,10 @@ Playback corrections arrive imperatively // through applyActions.
         }
         buffering = false;
         emit('presence-change');
+        // The room's drift correction skips a stalled element, so a freshly
+        // loaded source (a switched audio rendition) gets its position and play
+        // state once it can play, not while it is still loading.
+        emit('ready');
     }
 
     function onLoadstart(): void {
