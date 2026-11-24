@@ -66,6 +66,12 @@ function throwPlaylistError(
     if (status === 409 && problem.type === PROBLEM_TYPE.playlistLimit) {
         throw new ApiError('playlist-full', 'The playlist is full.');
     }
+    if (status === 409 && problem.type === PROBLEM_TYPE.playlistPreviewRequired) {
+        throw new ApiError(
+            'playlist-preview-required',
+            'This link names a series or season. Its episodes import as a playlist preview.',
+        );
+    }
     throw new ApiError('playlist-failed', problemText(problem, `${action} (HTTP ${status}).`));
 }
 

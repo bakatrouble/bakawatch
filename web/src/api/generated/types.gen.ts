@@ -1920,7 +1920,7 @@ export type AddUrlHandlerErrors = {
      */
     404: ProblemBody;
     /**
-     * playlist_limit
+     * playlist_limit, or playlist_preview_required for a Jellyfin series or season link (preview it instead)
      */
     409: ProblemBody;
     /**

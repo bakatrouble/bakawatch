@@ -196,6 +196,7 @@ fn preview(room: &str, id: &str) -> PreviewRecord {
         caller_id: "owner-1".to_owned(),
         entries: vec![],
         truncated: false,
+        total_count: 0,
     }
 }
 

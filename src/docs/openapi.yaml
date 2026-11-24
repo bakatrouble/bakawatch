@@ -1221,7 +1221,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
         "409":
-          description: playlist_limit
+          description: >-
+            playlist_limit, or playlist_preview_required for a Jellyfin series or season
+            link (preview it instead)
           content:
             application/problem+json:
               schema:

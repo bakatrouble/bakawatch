@@ -120,6 +120,7 @@ async fn import_adds_entries_and_enforces_binding() {
                 is_live: false,
                 duplicate: false,
                 unavailable: None,
+                thumbnail_url: None,
             },
             PreviewEntry {
                 entry_id: "entry-1".to_owned(),
@@ -130,9 +131,11 @@ async fn import_adds_entries_and_enforces_binding() {
                 is_live: false,
                 duplicate: false,
                 unavailable: Some("private".to_owned()),
+                thumbnail_url: None,
             },
         ],
         truncated: false,
+        total_count: 2,
     };
     save_preview(&store, &record).await.expect("preview saves");
     let hub = plain_hub(&store);

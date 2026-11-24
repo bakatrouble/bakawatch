@@ -728,7 +728,9 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
   previewId: string;
   /** True when enumeration was cut at the import cap. */
   truncated: boolean;
-  /** `{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?}` entries. */
+  /** Entries the source listed before the import cap was applied. */
+  totalCount: number;
+  /** `{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?, thumbnailUrl?}` entries. */
   entries: ({
     /** Stable within the preview: `entry-{index}`. */
     entryId: string;
@@ -744,6 +746,8 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
     duplicate: boolean;
     /** Unavailability reason; absent when the entry can be imported. */
     unavailable?: (string | null);
+    /** Minted proxy URL of the entry's thumbnail, when it has one. */
+    thumbnailUrl?: (string | null);
   })[];
 };
 

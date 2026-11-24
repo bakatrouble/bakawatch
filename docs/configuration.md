@@ -253,7 +253,19 @@ page link as its `sourceUrl`. A key-carrying link on a configured server in
 another shape is refused. Movie, episode, video and audio items resolve to one
 playable item; the playable URL is the minted `/api/media/proxy/{token}`. The
 master playlist URL, with the key, lives only in the proxy token record.
-Series and season links are not single items and are rejected here.
+
+Series and season links (SYNC-247) are collections, not single items. Pasted
+into the Media URL field, they open the playlist preview instead of adding
+an item (the REST add answers `playlist_preview_required`). The preview lists
+the episodes through `GET /Shows/{seriesId}/Episodes` (with `SeasonId` for a
+season), in season then episode order. A series lists its specials (season 0)
+last; a season link lists its season as is. Each entry is titled
+`SxxEyy – Name`, carries its runtime, and links to the episode's key-free item
+page, so an import adds plain items that resolve when they play. Episodes the
+server lists as virtual (missing from disk) stay in the preview, unavailable.
+The preview cap (`playlist_import_max_items`) applies, and the result carries
+`truncated` and `totalCount`. A Movie or Episode link given to the preview
+answers `not_a_playlist`.
 
 A configured Jellyfin host joins the private-host allowlist automatically, so
 a Jellyfin server on a private address needs no `proxy_allow_private_hosts`

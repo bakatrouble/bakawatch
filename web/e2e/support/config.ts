@@ -26,6 +26,14 @@ export const MEDIA = {
 };
 
 /** Passwords are above the server's 12-character minimum. */
+// The fake Jellyfin the fixture host serves under /jellyfin/ (SYNC-247). The
+// debug server reads the same base and key from MEDIA__JELLYFIN_* in
+// playwright.config.ts; the fixture server checks the key.
+export const JELLYFIN = {
+    base: `${FIXTURE_URL}/jellyfin`,
+    key: 'e2e-jellyfin-key',
+};
+
 export const PASSWORD = 'e2e-password-123';
 export const NEW_PASSWORD = 'e2e-password-456';
 

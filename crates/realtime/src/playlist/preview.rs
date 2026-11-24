@@ -15,6 +15,11 @@
 //!
 //! Flat entries carry no live flag in the crate model, so `isLive` is always
 //! false here; live items are marked during lazy resolution at import (T24).
+//!
+//! A configured Jellyfin series or season link is enumerated through the
+//! Jellyfin API instead (SYNC-247, [`super::preview_jellyfin`]); it shares
+//! the cap, the duplicate flags, and the stored record. `totalCount` is the
+//! listed size before the cap.
 
 use std::collections::HashSet;
 
@@ -29,6 +34,8 @@ use crate::playlist::cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE};
 use bakawatch_egress::guard::{
     AllowList, DnsLookup, UrlSafetyError, assert_public_http_url_resolved_with_allowlist,
 };
+use bakawatch_media::config::JellyfinServer;
+use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
 use bakawatch_schema::shared::{PreviewEntryView, PreviewResultMessage};
 use bakawatch_store::Store;
@@ -40,6 +47,8 @@ pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
 pub const PREVIEW_RESULT_TYPE: &str = "playlist:preview:result";
 /// `room:error` code when flat enumeration exceeds its wall-clock budget.
 pub const PREVIEW_TIMEOUT_CODE: &str = "preview_timeout";
+/// `room:error` code for a configured Jellyfin link to a single item.
+pub const NOT_A_PLAYLIST_CODE: &str = "not_a_playlist";
 
 /// One flat playlist entry, as enumerated (fake in tests, mapped from the
 /// crate [`yt_dlp::model::playlist::PlaylistEntry`] in production).
@@ -54,6 +63,9 @@ pub struct RawEntry {
     /// Reason the entry cannot be imported, when yt-dlp flagged it
     /// (private, deleted, age-gated, …). `None` means available.
     pub unavailable: Option<String>,
+    /// Keyed thumbnail URL of a Jellyfin entry. Minted into a proxy URL
+    /// before the preview is stored; never kept on [`PreviewEntry`].
+    pub thumbnail_source: Option<String>,
 }
 
 impl From<&yt_dlp::model::playlist::PlaylistEntry> for RawEntry {
@@ -78,13 +90,15 @@ impl From<&yt_dlp::model::playlist::PlaylistEntry> for RawEntry {
             title,
             duration_secs: entry.duration,
             unavailable,
+            thumbnail_source: None,
         }
     }
 }
 
 /// One stored preview entry; [`PreviewEntry::view`] renders the S2C shape
 /// (`{entryId, index, title, durationSeconds?, isLive, duplicate,
-/// unavailable?}` — the stored `url` never goes on the wire here).
+/// unavailable?, thumbnailUrl?}` — the stored `url` never goes on the wire
+/// here).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PreviewEntry {
     /// Stable within the preview: `entry-{index}`.
@@ -109,6 +123,10 @@ pub struct PreviewEntry {
     /// Unavailability reason; absent when the entry can be imported.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub unavailable: Option<String>,
+    /// Minted proxy URL of the thumbnail (Jellyfin entries with a Primary
+    /// image). Never the keyed upstream URL.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub thumbnail_url: Option<String>,
 }
 
 impl PreviewEntry {
@@ -123,6 +141,7 @@ impl PreviewEntry {
             is_live: self.is_live,
             duplicate: self.duplicate,
             unavailable: self.unavailable.clone(),
+            thumbnail_url: self.thumbnail_url.clone(),
         }
     }
 }
@@ -141,6 +160,9 @@ pub struct PreviewRecord {
     pub entries: Vec<PreviewEntry>,
     /// True when enumeration was cut at `PLAYLIST_IMPORT_MAX_ITEMS`.
     pub truncated: bool,
+    /// Entries the source listed before the cut (`totalCount` on the wire).
+    #[serde(default)]
+    pub total_count: usize,
 }
 
 /// Preview failure, mapped to a `room:error` code.
@@ -154,6 +176,9 @@ pub enum PreviewError {
     Timeout,
     /// Enumeration failed for another reason (private playlist, …).
     FetchFailed(String),
+    /// A configured Jellyfin link to one item (movie, episode, …): it
+    /// imports as a single item, not as a preview.
+    NotAPlaylist,
 }
 
 impl PreviewError {
@@ -165,6 +190,7 @@ impl PreviewError {
             Self::Ssrf(_) => SSRF_BLOCKED_CODE,
             Self::Timeout => PREVIEW_TIMEOUT_CODE,
             Self::FetchFailed(_) => RESOLVE_FAILED_CODE,
+            Self::NotAPlaylist => NOT_A_PLAYLIST_CODE,
         }
     }
 
@@ -172,13 +198,36 @@ impl PreviewError {
     #[must_use]
     pub fn event(&self) -> Value {
         match self {
-            Self::InvalidPayload => error_event(self.code(), None),
+            Self::InvalidPayload | Self::NotAPlaylist => error_event(self.code(), None),
             Self::Ssrf(reason) | Self::FetchFailed(reason) => {
                 error_event_with_reason(self.code(), reason)
             }
             Self::Timeout => error_event_with_reason(self.code(), "playlist enumeration timed out"),
         }
     }
+}
+
+/// Normalize a pasted preview URL: a configured Jellyfin link becomes its
+/// key-free item page link; any other URL passes through trimmed. A keyed
+/// link in an unsupported shape is `invalid_payload`.
+///
+/// # Errors
+///
+/// [`PreviewError::InvalidPayload`] for such a keyed link.
+pub fn normalize_preview_input(
+    url_raw: &str,
+    servers: &[JellyfinServer],
+) -> Result<String, PreviewError> {
+    normalize_pasted(url_raw.trim(), servers).map_err(|_| PreviewError::InvalidPayload)
+}
+
+/// Room playlist URLs in canonical form for the duplicate check: Jellyfin
+/// links become their item page link, so one item never counts twice.
+#[must_use]
+pub fn canonical_existing(urls: Vec<String>, servers: &[JellyfinServer]) -> Vec<String> {
+    urls.into_iter()
+        .map(|url| normalize_pasted(&url, servers).unwrap_or(url))
+        .collect()
 }
 
 /// Canonical form for duplicate comparison: trimmed. Video ids are
@@ -218,6 +267,7 @@ pub fn build_preview_entries(
                 is_live: false,
                 duplicate,
                 unavailable: entry.unavailable.clone(),
+                thumbnail_url: None,
             }
         })
         .collect();
@@ -281,6 +331,7 @@ pub fn preview_result_event(record: &PreviewRecord) -> Value {
     serde_json::to_value(PreviewResultMessage::new(
         record.preview_id.clone(),
         record.truncated,
+        record.total_count,
         record.entries.iter().map(PreviewEntry::view).collect(),
     ))
     .unwrap_or(Value::Null)

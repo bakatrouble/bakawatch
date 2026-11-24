@@ -84,6 +84,11 @@ fn error_response(error: PlaylistRestError) -> Response {
             "playlist_limit",
             Some("the room playlist is full"),
         ),
+        PlaylistRestError::PreviewRequired => err(
+            StatusCode::CONFLICT,
+            "playlist_preview_required",
+            Some("the link names a series or season: preview it to import its episodes"),
+        ),
         PlaylistRestError::Ssrf(reason) => {
             err(StatusCode::BAD_REQUEST, "ssrf_blocked", Some(&reason))
         }

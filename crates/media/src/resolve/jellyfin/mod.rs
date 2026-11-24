@@ -9,12 +9,16 @@
 //! once [`super::super::resolve`] output is minted.
 
 mod client;
+mod collection;
+#[cfg(test)]
+mod collection_tests;
 mod language;
 #[cfg(test)]
 mod tests;
 mod tracks;
 
 pub use client::resolve_link;
+pub use collection::{CollectionEntry, collection_entries, is_collection};
 
 use url::Url;
 
@@ -156,7 +160,7 @@ fn fragment_item_id(url: &Url) -> Option<String> {
 
 /// Accept only what an item id can be: 32 hex digits, optionally grouped
 /// with dashes (at most 36 characters). Anything else never reaches a path.
-fn valid_item_id(id: &str) -> Option<String> {
+pub(super) fn valid_item_id(id: &str) -> Option<String> {
     let digits = id.chars().filter(char::is_ascii_hexdigit).count();
     let shaped = id.len() <= 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     (digits == 32 && shaped).then(|| id.to_owned())

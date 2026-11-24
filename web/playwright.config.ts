@@ -10,6 +10,7 @@ import {
     APP_URL,
     FIXTURE_PORT,
     FIXTURE_URL,
+    JELLYFIN,
     TIMEOUTS,
     VITE_PORT,
 } from './e2e/support/config';
@@ -86,7 +87,11 @@ export default defineConfig({
                 '12',
             ].join(' '),
             url: `${APP_URL}/api/auth/policy`,
-            env: { WEB_DEV_URL: `http://127.0.0.1:${VITE_PORT}` },
+            env: {
+                WEB_DEV_URL: `http://127.0.0.1:${VITE_PORT}`,
+                MEDIA__JELLYFIN_BASE_URL: JELLYFIN.base,
+                MEDIA__JELLYFIN_API_KEY: JELLYFIN.key,
+            },
             reuseExistingServer: false,
             timeout: 180_000,
             stdout: 'pipe',

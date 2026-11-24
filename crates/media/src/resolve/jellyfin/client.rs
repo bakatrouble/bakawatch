@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use reqwest::StatusCode;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use url::Url;
 
 use super::tracks::{MediaStreamDto, SourceTracks, source_tracks};
@@ -23,15 +24,18 @@ use bakawatch_schema::shared::PlaybackMode;
 pub const MAX_STREAMING_BITRATE: u64 = 120_000_000;
 
 /// Jellyfin reports `RunTimeTicks` in 100 ns units.
-const TICKS_PER_SECOND: i64 = 10_000_000;
+pub(super) const TICKS_PER_SECOND: i64 = 10_000_000;
 
 /// The subset of `GET /Items/{id}` the resolver reads.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct ItemDto {
+pub(super) struct ItemDto {
     #[serde(rename = "Type")]
-    kind: String,
+    pub(super) kind: String,
     name: String,
+    /// Owning series of a season or episode (`SeriesId`).
+    #[serde(default)]
+    pub(super) series_id: Option<String>,
     #[serde(default)]
     series_name: Option<String>,
     #[serde(default)]
@@ -131,11 +135,24 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
 }
 
 /// `GET /Items/{id}` with the server key.
-async fn fetch_item(server: &JellyfinServer, item_id: &str) -> Result<ItemDto, ResolveFailure> {
+pub(super) async fn fetch_item(
+    server: &JellyfinServer,
+    item_id: &str,
+) -> Result<ItemDto, ResolveFailure> {
+    get_json(server, &format!("Items/{item_id}"), &[]).await
+}
+
+/// `GET <base>/<path>?<pairs…>&ApiKey=<key>`, decoded as JSON. Status and
+/// transport failures map to fixed wording (see [`unreachable_text`]).
+pub(super) async fn get_json<T: DeserializeOwned>(
+    server: &JellyfinServer,
+    path: &str,
+    pairs: &[(&str, &str)],
+) -> Result<T, ResolveFailure> {
     let client = upstream_buffered_client().map_err(|_| {
         ResolveFailure::MetadataFailed("resolver unavailable: egress client failed".to_owned())
     })?;
-    let url = keyed_url(server, &format!("Items/{item_id}"), &[])?;
+    let url = keyed_url(server, path, pairs)?;
     let response = client
         .get(url)
         .send()
@@ -159,7 +176,7 @@ async fn fetch_item(server: &JellyfinServer, item_id: &str) -> Result<ItemDto, R
         )));
     }
     response
-        .json::<ItemDto>()
+        .json::<T>()
         .await
         .map_err(|_| ResolveFailure::MetadataFailed("unexpected response from Jellyfin".to_owned()))
 }
