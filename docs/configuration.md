@@ -177,9 +177,13 @@ must use CONNECT. Each request, including every redirect, is guarded on its
 own. The egress dials one of the checked addresses and pins the connection:
 the name is never resolved a second time.
 
-Plain-HTTP forwarding is direct only. When an upstream proxy is configured for
-the port, a plain-HTTP request is refused (`502`) rather than sent to the
-upstream, because the upstream would resolve the name unchecked.
+Plain HTTP follows the same upstream rule as CONNECT. When an upstream proxy
+is configured for the port and the host is not in `MEDIA__NO_PROXY`, the
+absolute-form request goes to the upstream unchanged, with its
+`Proxy-Authorization` when the URL carries credentials. The upstream resolves
+the name, so the address pin does not apply on this path; the guard still
+resolves and refuses blocked names first, the same residual gap as CONNECT.
+An unreachable or failing upstream returns `502`.
 
 `MEDIA__HTTP_PROXY` and `MEDIA__HTTPS_PROXY` are the **upstream** the egress
 forwards CONNECT tunnels to (not the proxy the HTTP clients read). A 443

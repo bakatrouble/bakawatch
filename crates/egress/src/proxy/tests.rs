@@ -261,17 +261,65 @@ async fn absolute_https_and_origin_form_are_refused() {
 }
 
 #[tokio::test]
-async fn absolute_http_with_an_upstream_proxy_is_refused() {
+async fn absolute_http_chains_through_the_upstream_with_credentials() {
+    // The echo origin plays the upstream proxy: it answers with the head it received.
+    let upstream = spawn_origin().await;
+    let upstream_url = format!("http://user:pw@127.0.0.1:{}", upstream.port());
+    let proxy = Proxy::start(config(&["127.0.0.1"], Some(&upstream_url), None))
+        .await
+        .expect("start proxy");
+    let response = request_full(
+        proxy.local_addr(),
+        "GET http://127.0.0.1/file.mp4?x=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\
+         Proxy-Connection: keep-alive\r\nConnection: close\r\n\r\n",
+    )
+    .await;
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    // The upstream receives the absolute URI, credentials, and no hop headers.
+    assert!(
+        response.contains("GET http://127.0.0.1/file.mp4?x=1 HTTP/1.1"),
+        "{response}"
+    );
+    let lower = response.to_ascii_lowercase();
+    assert!(lower.contains("proxy-authorization: basic "), "{response}");
+    assert!(!lower.contains("proxy-connection"), "{response}");
+}
+
+#[tokio::test]
+async fn absolute_http_with_a_dead_upstream_is_bad_gateway() {
     let proxy = Proxy::start(config(&["127.0.0.1"], Some("http://127.0.0.1:9"), None))
         .await
         .expect("start proxy");
     let response = request_full(
         proxy.local_addr(),
-        "GET http://127.0.0.1:80/ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+        "GET http://127.0.0.1/ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
     )
     .await;
     assert!(response.starts_with("HTTP/1.1 502"), "{response}");
     assert!(response.contains("upstream proxy"), "{response}");
+}
+
+#[tokio::test]
+async fn no_proxy_host_is_forwarded_directly_for_plain_http() {
+    let origin = spawn_origin().await;
+    // The upstream is dead, so a chained request would fail; no_proxy must bypass it.
+    let proxy = Proxy::start(config(
+        &["127.0.0.1"],
+        Some("http://127.0.0.1:9"),
+        Some("127.0.0.1"),
+    ))
+    .await
+    .expect("start proxy");
+    let response = request_full(
+        proxy.local_addr(),
+        &format!(
+            "GET http://127.0.0.1:{}/direct.mp4 HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+            origin.port()
+        ),
+    )
+    .await;
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    assert!(response.contains("GET /direct.mp4 HTTP/1.1"), "{response}");
 }
 
 #[tokio::test]

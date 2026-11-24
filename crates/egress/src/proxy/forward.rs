@@ -6,10 +6,15 @@
 //! address (pinned, never re-resolved), and the origin's response streams
 //! back. Every redirect ffmpeg follows is a new request and is guarded again.
 //!
-//! The forwarded request is origin-form with `Connection: close`, and the
-//! proxy's own hop headers are removed. HTTPS never comes here: it uses
-//! CONNECT. With an upstream proxy configured for the port, plain HTTP is
-//! refused: forwarding it would send the name to the upstream unchecked.
+//! Direct: the forwarded request is origin-form with `Connection: close`, and
+//! the proxy's own hop headers are removed. Chained: when an upstream proxy
+//! is configured for the port (and the host is not in `MEDIA__NO_PROXY`), the
+//! absolute-form request goes to the upstream unchanged, with its
+//! `Proxy-Authorization`, as [`super::upstream::forward`] does. The upstream
+//! resolves the name, so the address pin does not apply on that path (the
+//! same residual gap as CONNECT chaining).
+//!
+//! HTTPS never comes here: it uses CONNECT.
 
 use http::uri::PathAndQuery;
 use http::{Method, Request, Response, StatusCode, Uri, header};
@@ -21,6 +26,7 @@ use crate::guard::UrlSafetyError;
 use crate::target::guard_target;
 
 use super::server::{Policy, ProxyBody, connect_pinned, refusal_for, refuse};
+use super::upstream;
 
 /// Hop-by-hop and proxy-only headers that must not reach the origin.
 const STRIPPED_HEADERS: &[&str] = &[
@@ -67,11 +73,15 @@ pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<Pro
     };
 
     let direct = policy.config.no_proxy.matches(&target.host);
-    if !direct && policy.config.upstream_for(port).is_some() {
-        return refuse(
-            StatusCode::BAD_GATEWAY,
-            "plain HTTP through an upstream proxy is not supported",
-        );
+    if !direct && let Some(upstream) = policy.config.upstream_for(port) {
+        tracing::debug!(host = %target.host, port, upstream = %upstream.authority, "egress plain-HTTP chain");
+        return match upstream::forward(upstream, request).await {
+            Ok(response) => response.map(BodyExt::boxed),
+            Err(err) => refuse(
+                StatusCode::BAD_GATEWAY,
+                &format!("upstream proxy failed: {err}"),
+            ),
+        };
     }
 
     let stream = match connect_pinned(&target.addresses, port).await {
@@ -126,18 +136,24 @@ fn origin_form(
         .parse::<Uri>()
         .map_err(|_| UrlSafetyError::InvalidUrl)?;
 
-    for name in STRIPPED_HEADERS {
-        parts.headers.remove(*name);
-    }
+    prepare_headers(&mut parts.headers);
     if !parts.headers.contains_key(header::HOST) {
         let host =
             header::HeaderValue::from_str(authority).map_err(|_| UrlSafetyError::InvalidUrl)?;
         parts.headers.insert(header::HOST, host);
     }
-    parts.headers.insert(
+
+    Ok(Request::from_parts(parts, body))
+}
+
+/// Strip hop-by-hop and proxy-only headers and ask for a closed connection.
+/// Shared by the direct forward and the upstream chain.
+pub(super) fn prepare_headers(headers: &mut header::HeaderMap) {
+    for name in STRIPPED_HEADERS {
+        headers.remove(*name);
+    }
+    headers.insert(
         header::CONNECTION,
         header::HeaderValue::from_static("close"),
     );
-
-    Ok(Request::from_parts(parts, body))
 }

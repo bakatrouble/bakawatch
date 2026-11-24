@@ -1,4 +1,4 @@
-//! Upstream chaining: forward the CONNECT to a configured HTTP proxy.
+//! Upstream chaining: forward CONNECT tunnels and plain-HTTP requests to a configured HTTP proxy.
 //!
 //! The upstream proxy resolves the target name, so the guard's address pin
 //! does not apply on this path. The guard still resolves the target and
@@ -12,16 +12,18 @@
 
 use std::time::Duration;
 
-use http::header::HOST;
-use http::{Method, Request, StatusCode};
+use http::header::{HOST, HeaderValue, PROXY_AUTHORIZATION};
+use http::{Method, Request, Response, StatusCode};
 use http_body_util::Empty;
-use hyper::body::Bytes;
+use hyper::body::{Bytes, Incoming};
 use hyper::upgrade::Upgraded;
 use hyper_util::rt::TokioIo;
 use thiserror::Error;
 use tokio::net::TcpStream;
 
 use crate::config::UpstreamProxy;
+
+use super::forward::prepare_headers;
 
 /// Budget for the TCP connect and for the CONNECT handshake with the
 /// upstream proxy.
@@ -100,6 +102,49 @@ pub async fn tunnel(
         .await
         .map_err(|err| UpstreamError::Upgrade(err.to_string()))?;
     Ok(TokioIo::new(upgraded))
+}
+
+/// Forward one absolute-form plain-HTTP request through `upstream`.
+///
+/// The request keeps its absolute URI, which is what an HTTP proxy expects.
+/// The upstream resolves the name, so no address pin applies on this path,
+/// the same residual gap as CONNECT chaining. The response streams back.
+///
+/// # Errors
+///
+/// See [`UpstreamError`]; the caller reports them as 502.
+pub async fn forward(
+    upstream: &UpstreamProxy,
+    request: Request<Incoming>,
+) -> Result<Response<Incoming>, UpstreamError> {
+    let stream = tokio::time::timeout(UPSTREAM_TIMEOUT, TcpStream::connect(&upstream.authority))
+        .await
+        .map_err(|_| UpstreamError::Timeout)?
+        .map_err(UpstreamError::Connect)?;
+    let (mut sender, connection) =
+        hyper::client::conn::http1::handshake::<_, Incoming>(TokioIo::new(stream))
+            .await
+            .map_err(|err| UpstreamError::Handshake(err.to_string()))?;
+    tokio::spawn(async move {
+        if let Err(err) = connection.await {
+            tracing::debug!(%err, "upstream proxy connection ended");
+        }
+    });
+
+    let (mut parts, body) = request.into_parts();
+    prepare_headers(&mut parts.headers);
+    if let Some(authorization) = &upstream.authorization {
+        let value = HeaderValue::from_str(authorization)
+            .map_err(|err| UpstreamError::Request(err.to_string()))?;
+        parts.headers.insert(PROXY_AUTHORIZATION, value);
+    }
+    tokio::time::timeout(
+        UPSTREAM_TIMEOUT,
+        sender.send_request(Request::from_parts(parts, body)),
+    )
+    .await
+    .map_err(|_| UpstreamError::Timeout)?
+    .map_err(|err| UpstreamError::Request(err.to_string()))
 }
 
 /// Authority-form target, bracketing an IPv6 host (`[::1]:443`).
