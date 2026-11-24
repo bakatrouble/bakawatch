@@ -64,8 +64,6 @@ channels:
         $ref: "#/components/messages/PlaylistItemDuration"
       PlaylistItemTitle:
         $ref: "#/components/messages/PlaylistItemTitle"
-      ImportResult:
-        $ref: "#/components/messages/ImportResult"
       PreviewResult:
         $ref: "#/components/messages/PreviewResult"
       PlaylistSelect:
@@ -345,16 +343,6 @@ operations:
     description: Display names from the player override the probed fallback.
     tags:
     - name: playlist
-  import_result_event:
-    action: receive
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/ImportResult"
-    summary: Receive a playlist import result.
-    description: The items an earlier playlist:import expanded to, with per-entry issues.
-    tags:
-    - name: playlist
   preview_result_event:
     action: receive
     channel:
@@ -445,10 +433,6 @@ components:
       name: room:admission:changed
       payload:
         $ref: "#/components/schemas/AdmissionChangedMessage"
-    ImportResult:
-      name: playlist:import:result
-      payload:
-        $ref: "#/components/schemas/ImportResultMessage"
     LocalMediaChunk:
       name: local-media:chunk
       payload:
@@ -677,19 +661,6 @@ components:
         `room:snapshot` view of one log entry (the `actionLog` field).
 
         Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
-    AddedItemView:
-      type: object
-      properties:
-        entryId:
-          type: string
-          description: Preview entry id (`entry-{index}`).
-        itemId:
-          type: string
-          description: New playlist item id.
-      required:
-      - entryId
-      - itemId
-      description: "One imported entry: the preview id plus the new playlist item id."
     AdmissionChangedMessage:
       type: object
       properties:
@@ -736,19 +707,6 @@ components:
       - skip
       - ended
       description: "Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode."
-    EntryIssueView:
-      type: object
-      properties:
-        entryId:
-          type: string
-          description: Preview entry id (or the unknown id the client sent).
-        reason:
-          type: string
-          description: "`unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason."
-      required:
-      - entryId
-      - reason
-      description: "One entry that was not added: preview id plus the reason."
     Envelope:
       type: object
       properties:
@@ -773,46 +731,6 @@ components:
         Shared inbound envelope for every client message.
 
         The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient: a wrongly typed value reads as absent and the socket's joined room applies.
-    ImportOutcome:
-      type: object
-      properties:
-        added:
-          type: array
-          items:
-            $ref: "#/components/schemas/AddedItemView"
-          description: Entries that became playlist items, in request order.
-        skipped:
-          type: array
-          items:
-            $ref: "#/components/schemas/EntryIssueView"
-          description: Entries not added without an error.
-        failed:
-          type: array
-          items:
-            $ref: "#/components/schemas/EntryIssueView"
-          description: Entries not added because of an error.
-      required:
-      - added
-      - skipped
-      - failed
-      description: "Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition."
-    ImportResultMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:import:result`.
-          const: playlist:import:result
-        outcome:
-          $ref: "#/components/schemas/ImportOutcome"
-          description: Shared per-entry outcome.
-      required:
-      - type
-      - outcome
-      description: |-
-        Per-entry import outcome (T24).
-
-        Answers the sender's socket only; `outcome` carries `added` (`{entryId, itemId}`) plus skipped/failed (`{entryId, reason}`).
     LocalMediaChunkMessage:
       type: object
       properties:

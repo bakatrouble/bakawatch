@@ -22,9 +22,9 @@ use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::playlist::import::{
-    AddedItem, DUPLICATE_REASON, EntryIssue, IMPORT_RESULT_TYPE, PREVIEW_NOT_FOUND_CODE,
-    UNKNOWN_ENTRY_REASON, authorize_import, import_entries, import_result_event,
-    invalid_payload_event, parse_import_payload_value, preview_not_found_event,
+    AddedItem, DUPLICATE_REASON, EntryIssue, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
+    authorize_import, import_entries, invalid_payload_event, outcome_view,
+    parse_import_payload_value, preview_not_found_event,
 };
 use bakawatch_realtime::playlist::preview::{
     PreviewEntry, PreviewRecord, load_preview, save_preview,
@@ -144,18 +144,14 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
         assert_eq!(detail["importedFromPlaylistId"], "preview-1");
     }
 
-    let event = import_result_event(&outcome);
-    assert_eq!(event["type"], IMPORT_RESULT_TYPE);
-    assert_eq!(event["outcome"].as_object().unwrap().len(), 3);
-    assert_eq!(event["outcome"]["added"].as_array().unwrap().len(), 3);
-    assert_eq!(event["outcome"]["added"][0]["entryId"], "entry-0");
-    assert!(event["outcome"]["added"][0]["itemId"].is_string());
-    assert!(
-        event["outcome"]["added"][0].get("url").is_none(),
-        "no stored URL leaks"
-    );
-    assert!(event["outcome"]["skipped"].as_array().unwrap().is_empty());
-    assert!(event["outcome"]["failed"].as_array().unwrap().is_empty());
+    let view = serde_json::to_value(outcome_view(&outcome)).unwrap();
+    assert_eq!(view.as_object().unwrap().len(), 3);
+    assert_eq!(view["added"].as_array().unwrap().len(), 3);
+    assert_eq!(view["added"][0]["entryId"], "entry-0");
+    assert!(view["added"][0]["itemId"].is_string());
+    assert!(view["added"][0].get("url").is_none(), "no stored URL leaks");
+    assert!(view["skipped"].as_array().unwrap().is_empty());
+    assert!(view["failed"].as_array().unwrap().is_empty());
 
     let snapshot = build_snapshot_value(&s, false);
     assert_eq!(

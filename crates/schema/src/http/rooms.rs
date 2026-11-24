@@ -207,9 +207,8 @@ pub struct PlaylistStateResponse {
     pub state: RoomStateView,
 }
 
-/// Success body for `POST .../playlist/import`: the shared per-entry
-/// outcome, the same [`ImportOutcome`] the `playlist:import:result` socket
-/// event nests.
+/// Success body for `POST .../playlist/import`: the per-entry
+/// [`ImportOutcome`].
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

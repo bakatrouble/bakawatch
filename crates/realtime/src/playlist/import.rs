@@ -19,9 +19,9 @@
 //!
 //! Each added item bumps `structural_revision` and records one `playlist.add`
 //! action-log entry whose detail carries `importedFromPlaylistId`; the item
-//! itself stores the same id in its extra fields. The caller answers with
-//! `playlist:import:result {added[], skipped[], failed[]}` on its own socket,
-//! and the room gets `room:snapshot` through the existing fan-out.
+//! itself stores the same id in its extra fields. The REST import route
+//! answers with the per-entry outcome, and the room gets `room:snapshot`
+//! through the existing fan-out.
 
 use std::collections::{HashMap, HashSet};
 
@@ -33,10 +33,8 @@ use crate::playlist::preview::{PreviewRecord, canonical_video_url};
 use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportResultMessage};
+use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportOutcome as OutcomeView};
 
-/// S2C result type.
-pub const IMPORT_RESULT_TYPE: &str = "playlist:import:result";
 /// `room:error` code when the preview id is unknown or expired.
 pub const PREVIEW_NOT_FOUND_CODE: &str = "preview_not_found";
 /// `skipped` reason for an entry id the preview does not contain.
@@ -140,18 +138,19 @@ pub fn invalid_payload_event() -> Value {
     error_event(INVALID_PAYLOAD_CODE, None)
 }
 
-// `playlist:import:result` event for one import run.
-//
-/// @channel /api/ws
-/// Receive a playlist import result.
-/// The items an earlier playlist:import expanded to, with per-entry issues.
-/// @tag playlist
-/// @receive ImportResult: $ImportResultMessage
-/// @openapi message ImportResult
-/// name: playlist:import:result
+/// Wire view of one import run, as the REST import route answers it: entry
+/// and item ids plus the skipped/failed issues, never a stored URL.
 #[must_use]
-pub fn import_result_event(outcome: &ImportOutcome) -> Value {
-    serde_json::to_value(ImportResultMessage::new(
+pub fn outcome_view(outcome: &ImportOutcome) -> OutcomeView {
+    let issues = |list: &[EntryIssue]| {
+        list.iter()
+            .map(|issue| EntryIssueView {
+                entry_id: issue.entry_id.clone(),
+                reason: issue.reason.clone(),
+            })
+            .collect()
+    };
+    OutcomeView::new(
         outcome
             .added
             .iter()
@@ -160,24 +159,9 @@ pub fn import_result_event(outcome: &ImportOutcome) -> Value {
                 item_id: item.item_id.clone(),
             })
             .collect(),
-        outcome
-            .skipped
-            .iter()
-            .map(|issue| EntryIssueView {
-                entry_id: issue.entry_id.clone(),
-                reason: issue.reason.clone(),
-            })
-            .collect(),
-        outcome
-            .failed
-            .iter()
-            .map(|issue| EntryIssueView {
-                entry_id: issue.entry_id.clone(),
-                reason: issue.reason.clone(),
-            })
-            .collect(),
-    ))
-    .unwrap_or(Value::Null)
+        issues(&outcome.skipped),
+        issues(&outcome.failed),
+    )
 }
 
 /// Run the import against `state`: each requested entry is added (with

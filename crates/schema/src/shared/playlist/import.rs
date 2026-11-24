@@ -93,8 +93,7 @@ pub struct EntryIssueView {
 }
 
 /// Shared per-entry import outcome: entries that became items plus the
-/// skipped/failed issues. Nested by the WS `playlist:import:result` event
-/// and the REST import response so both carry one definition.
+/// skipped/failed issues, as answered by the REST import route.
 /// @openapi
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -119,42 +118,6 @@ impl ImportOutcome {
             added,
             skipped,
             failed,
-        }
-    }
-}
-
-/// Per-entry import outcome (T24).
-///
-/// Answers the sender's socket only; `outcome` carries `added`
-/// (`{entryId, itemId}`) plus skipped/failed (`{entryId, reason}`).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playlist:import:result"
-pub struct ImportResultMessage {
-    /// Message name, fixed to `playlist:import:result`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Shared per-entry outcome.
-    pub outcome: ImportOutcome,
-}
-
-impl ImportResultMessage {
-    /// Wire name of this message.
-    pub const TYPE: &'static str = "playlist:import:result";
-
-    /// Build the per-entry import outcome.
-    #[must_use]
-    pub fn new(
-        added: Vec<AddedItemView>,
-        skipped: Vec<EntryIssueView>,
-        failed: Vec<EntryIssueView>,
-    ) -> Self {
-        Self {
-            msg_type: Self::TYPE.to_owned(),
-            outcome: ImportOutcome::new(added, skipped, failed),
         }
     }
 }

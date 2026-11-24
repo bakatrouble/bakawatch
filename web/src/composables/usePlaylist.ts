@@ -129,8 +129,7 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
     }
 
     // POST /api/rooms/{id}/playlist/import {previewId, entryIds[]} —
-    // the per-entry outcome lands in the REST answer (the socket no longer
-    // emits playlist:import:result).
+    // the per-entry outcome lands in the REST answer.
     async function confirmImport(previewId: string, entryIds: string[]): Promise<boolean> {
         if (previewId === '' || entryIds.length === 0) {
             return false;
@@ -139,13 +138,7 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         importPending.value = true;
         try {
             const response = await importPlaylist(getRoomId(), previewId, entryIds);
-            const outcome =
-                response.outcome ??
-                (response as unknown as {
-                    added: { entryId: string; itemId: string }[];
-                    skipped: { entryId: string; reason: string }[];
-                    failed: { entryId: string; reason: string }[];
-                });
+            const { outcome } = response;
             importResult.value = {
                 added: outcome.added.map((item) => item.itemId),
                 skipped: outcome.skipped,

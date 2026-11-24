@@ -2327,7 +2327,7 @@ components:
       - added
       - skipped
       - failed
-      description: "Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition."
+      description: "Shared per-entry import outcome: entries that became items plus the skipped/failed issues, as answered by the REST import route."
     ImportRequest:
       type: object
       properties:
@@ -2354,7 +2354,7 @@ components:
           description: Shared per-entry outcome.
       required:
       - outcome
-      description: "Success body for `POST .../playlist/import`: the shared per-entry outcome, the same [`ImportOutcome`] the `playlist:import:result` socket event nests."
+      description: "Success body for `POST .../playlist/import`: the per-entry [`ImportOutcome`]."
     LimitRejections:
       type: object
       properties:

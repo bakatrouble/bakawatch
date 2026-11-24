@@ -54,7 +54,6 @@ const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'presence:batch',
     'room:error',
     'playlist:preview:result',
-    'playlist:import:result',
     'local-media:read',
     'local-media:ready',
     'local-media:webrtc:signal',

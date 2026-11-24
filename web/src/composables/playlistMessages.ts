@@ -129,61 +129,6 @@ export function parsePlaylistPreview(message: WireMessage): PlaylistPreviewState
     };
 }
 
-function parseIssue(raw: unknown): PlaylistImportIssue | null {
-    const record = asRecord(raw);
-    if (!record) {
-        return null;
-    }
-    const entryId = asString(record.entryId);
-    const reason = asString(record.reason);
-    return entryId && reason ? { entryId, reason } : null;
-}
-
-// playlist:import:result {outcome: {added[], skipped[], failed[]}}.
-// The server nests the per-entry outcome under `outcome`; accept the old
-// flat shape too so mixed deploys still parse.
-export function parsePlaylistImportResult(message: WireMessage): PlaylistImportResult | null {
-    const frame = unwrapPayload(message);
-    if (frame.type !== 'playlist:import:result') {
-        return null;
-    }
-    const outcome = asRecord(frame.outcome) ?? frame;
-    if (
-        !Array.isArray(outcome.added) ||
-        !Array.isArray(outcome.skipped) ||
-        !Array.isArray(outcome.failed)
-    ) {
-        return null;
-    }
-    const added: string[] = [];
-    for (const raw of outcome.added) {
-        if (typeof raw === 'string') {
-            added.push(raw);
-            continue;
-        }
-        const record = asRecord(raw);
-        const entryId = record ? asString(record.entryId) : null;
-        if (entryId) {
-            added.push(entryId);
-        }
-    }
-    const skipped: PlaylistImportIssue[] = [];
-    for (const raw of outcome.skipped as unknown[]) {
-        const issue = parseIssue(raw);
-        if (issue) {
-            skipped.push(issue);
-        }
-    }
-    const failed: PlaylistImportIssue[] = [];
-    for (const raw of outcome.failed as unknown[]) {
-        const issue = parseIssue(raw);
-        if (issue) {
-            failed.push(issue);
-        }
-    }
-    return { added, skipped, failed };
-}
-
 // One snapshot playlist row, tolerant of missing extras. The name may be
 // empty while metadata is fetching; the row label falls back to
 // the URL, so the id alone is required here.

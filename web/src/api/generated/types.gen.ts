@@ -339,7 +339,7 @@ export type HealthYtDlp = {
 };
 
 /**
- * Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition.
+ * Shared per-entry import outcome: entries that became items plus the skipped/failed issues, as answered by the REST import route.
  */
 export type ImportOutcome = {
     /**
@@ -375,7 +375,7 @@ export type ImportRequest = {
 };
 
 /**
- * Success body for `POST .../playlist/import`: the shared per-entry outcome, the same [`ImportOutcome`] the `playlist:import:result` socket event nests.
+ * Success body for `POST .../playlist/import`: the per-entry [`ImportOutcome`].
  */
 export type ImportResponse = {
     /**

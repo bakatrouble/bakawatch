@@ -18,9 +18,6 @@ use serde_json::Value;
 use crate::room::{Role, RoomState};
 use crate::shared::room::snapshot::snapshot_payload;
 use crate::shared::{
-    AddedItemView, EntryIssueView, ImportResultMessage, PreviewEntryView, PreviewResultMessage,
-};
-use crate::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
     SessionCapabilitiesMessage, SessionClockMessage,
 };
@@ -28,6 +25,7 @@ use crate::shared::{
     PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
     RoomSnapshotPayload,
 };
+use crate::shared::{PreviewEntryView, PreviewResultMessage};
 use crate::ws::SignalBody;
 use crate::ws::{
     LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
@@ -71,9 +69,6 @@ pub enum ServerMessage {
     /// Stored URL-probe result for one `playlist:preview`.
     #[serde(rename = "playlist:preview:result")]
     PreviewResult(PreviewResultMessage),
-    /// Per-entry outcome of one `playlist:import`.
-    #[serde(rename = "playlist:import:result")]
-    ImportResult(ImportResultMessage),
     /// Ask the provider for `[start, end]` of a local file.
     #[serde(rename = "local-media:read")]
     LocalMediaRead(LocalMediaReadMessage),
@@ -183,16 +178,6 @@ impl ServerMessage {
         Self::PreviewResult(PreviewResultMessage::new(preview_id, truncated, entries))
     }
 
-    /// Per-entry import outcome.
-    #[must_use]
-    pub fn import_result(
-        added: Vec<AddedItemView>,
-        skipped: Vec<EntryIssueView>,
-        failed: Vec<EntryIssueView>,
-    ) -> Self {
-        Self::ImportResult(ImportResultMessage::new(added, skipped, failed))
-    }
-
     /// Byte-range read addressed to `target_user_id`'s sockets.
     #[must_use]
     pub fn local_media_read(
@@ -257,7 +242,6 @@ impl ServerMessage {
             Self::PresenceBatch(_) => PresenceBatchMessage::TYPE,
             Self::RoomError(_) => RoomErrorMessage::TYPE,
             Self::PreviewResult(_) => PreviewResultMessage::TYPE,
-            Self::ImportResult(_) => ImportResultMessage::TYPE,
             Self::LocalMediaRead(_) => LocalMediaReadMessage::TYPE,
             Self::LocalMediaReadyReply(_) => LocalMediaReadyReplyMessage::TYPE,
             Self::LocalMediaSignalReceive(_) => LocalMediaSignalReceiveMessage::TYPE,
@@ -281,8 +265,7 @@ impl ServerMessage {
             Self::RoomJoinRejected(_)
             | Self::SessionClock(_)
             | Self::RoomError(_)
-            | Self::PreviewResult(_)
-            | Self::ImportResult(_) => None,
+            | Self::PreviewResult(_) => None,
         }
     }
 
@@ -320,7 +303,6 @@ mod tests {
             ServerMessage::room_error("invalid_payload", None),
             ServerMessage::room_error_with_reason("resolve_failed", "boom"),
             ServerMessage::preview_result("p1".to_owned(), false, Vec::new()),
-            ServerMessage::import_result(Vec::new(), Vec::new(), Vec::new()),
             ServerMessage::local_media_read("room-1", "q1", "owner-1", "m1", 0, 99),
             ServerMessage::local_media_ready_reply("room-1", "m1"),
             ServerMessage::local_media_signal_receive(
@@ -349,7 +331,6 @@ mod tests {
             "room:error",
             "room:error",
             "playlist:preview:result",
-            "playlist:import:result",
             "local-media:read",
             "local-media:ready",
             "local-media:webrtc:signal",

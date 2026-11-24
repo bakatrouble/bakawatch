@@ -15,6 +15,7 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
+use bakawatch_realtime::playlist::import::outcome_view;
 use bakawatch_realtime::playlist::rest::{
     PlaylistRestError, RestIdentity, RestMutation, import_preview,
 };
@@ -84,34 +85,8 @@ pub async fn import_handler(
         Ok(done) => done,
         Err(error) => return error_response(error),
     };
-    let outcome = done.value;
     let body = ImportResponse {
-        outcome: bakawatch_schema::shared::ImportOutcome::new(
-            outcome
-                .added
-                .iter()
-                .map(|item| bakawatch_schema::shared::AddedItemView {
-                    entry_id: item.entry_id.clone(),
-                    item_id: item.item_id.clone(),
-                })
-                .collect(),
-            outcome
-                .skipped
-                .iter()
-                .map(|issue| bakawatch_schema::shared::EntryIssueView {
-                    entry_id: issue.entry_id.clone(),
-                    reason: issue.reason.clone(),
-                })
-                .collect(),
-            outcome
-                .failed
-                .iter()
-                .map(|issue| bakawatch_schema::shared::EntryIssueView {
-                    entry_id: issue.entry_id.clone(),
-                    reason: issue.reason.clone(),
-                })
-                .collect(),
-        ),
+        outcome: outcome_view(&done.value),
     };
     (StatusCode::OK, Json(body)).into_response()
 }

@@ -218,78 +218,6 @@ export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
   };
 });
 
-export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:play`. */
-  type?: "playback:play";
-  /** Advisory client playhead in ms, `0..=86400000`. */
-  currentTimeMs?: (number | null);
-});
-
-export type PlaybackPauseMessage = { readonly type: "playback:pause" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:pause`. */
-  type?: "playback:pause";
-  /** Advisory client playhead in ms, `0..=86400000`. */
-  currentTimeMs?: (number | null);
-});
-
-export type PlaybackSeekMessage = { readonly type: "playback:seek" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:seek`. */
-  type?: "playback:seek";
-  /** Seek target in ms, `0..=86400000`; clamped to the item duration. */
-  targetMs: number;
-  /** `true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent. */
-  inProgress?: (boolean | null);
-});
-
-export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:rate`. */
-  type?: "playback:rate";
-  /** New rate, `0.25..=3.0`. */
-  playbackRate: number;
-});
-
-export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:loop:video`. */
-  type?: "playback:loop:video";
-  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-  mode: ("off" | "once" | "always");
-});
-
 export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -372,6 +300,78 @@ export type PlaylistSelectMessage = { readonly type: "playlist:select" } & ({
   index?: number;
 });
 
+export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:play`. */
+  type?: "playback:play";
+  /** Advisory client playhead in ms, `0..=86400000`. */
+  currentTimeMs?: (number | null);
+});
+
+export type PlaybackPauseMessage = { readonly type: "playback:pause" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:pause`. */
+  type?: "playback:pause";
+  /** Advisory client playhead in ms, `0..=86400000`. */
+  currentTimeMs?: (number | null);
+});
+
+export type PlaybackSeekMessage = { readonly type: "playback:seek" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:seek`. */
+  type?: "playback:seek";
+  /** Seek target in ms, `0..=86400000`; clamped to the item duration. */
+  targetMs: number;
+  /** `true` for a scrub report made while the seek is still in progress. The room position moves, but no action-log entry is written; the final seek (without this flag) is logged once. Only `true` counts; any other shape reads as absent. */
+  inProgress?: (boolean | null);
+});
+
+export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:rate`. */
+  type?: "playback:rate";
+  /** New rate, `0.25..=3.0`. */
+  playbackRate: number;
+});
+
+export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `playback:loop:video`. */
+  type?: "playback:loop:video";
+  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
+  mode: ("off" | "once" | "always");
+});
+
 export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
   /** Message name, fixed to `local-media:read`. */
   type: "local-media:read";
@@ -387,18 +387,6 @@ export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
   start: number;
   /** Last byte wanted (inclusive). */
   end: number;
-};
-
-export type SessionClockMessage = { readonly type: "session:clock" } & {
-  /** Message name, fixed to `session:clock`. */
-  type: "session:clock";
-  /** `session:clock` payload (heartbeat): the server wall clock plus the round-trip time of the pong. */
-  payload: {
-    /** Server wall clock (ms). */
-    serverNowMs: number;
-    /** Round-trip time (ms) of the pong. */
-    rttMs: number;
-  };
 };
 
 export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & {
@@ -422,6 +410,18 @@ export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:
     sdpMid?: (string | null);
     /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
     sdpMLineIndex?: (number | null);
+  };
+};
+
+export type SessionClockMessage = { readonly type: "session:clock" } & {
+  /** Message name, fixed to `session:clock`. */
+  type: "session:clock";
+  /** `session:clock` payload (heartbeat): the server wall clock plus the round-trip time of the pong. */
+  payload: {
+    /** Server wall clock (ms). */
+    serverNowMs: number;
+    /** Round-trip time (ms) of the pong. */
+    rttMs: number;
   };
 };
 
@@ -717,35 +717,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   };
 };
 
-export type PlaylistImportResultMessage = { readonly type: "playlist:import:result" } & {
-  /** Message name, fixed to `playlist:import:result`. */
-  type: "playlist:import:result";
-  /** Shared per-entry import outcome: entries that became items plus the skipped/failed issues. Nested by the WS `playlist:import:result` event and the REST import response so both carry one definition. */
-  outcome: {
-    /** Entries that became playlist items, in request order. */
-    added: ({
-      /** Preview entry id (`entry-{index}`). */
-      entryId: string;
-      /** New playlist item id. */
-      itemId: string;
-    })[];
-    /** Entries not added without an error. */
-    skipped: ({
-      /** Preview entry id (or the unknown id the client sent). */
-      entryId: string;
-      /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
-      reason: string;
-    })[];
-    /** Entries not added because of an error. */
-    failed: ({
-      /** Preview entry id (or the unknown id the client sent). */
-      entryId: string;
-      /** `unknown_entry` / `duplicate` / `playlist_limit`, or the failure reason. */
-      reason: string;
-    })[];
-  };
-};
-
 export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:result" } & {
   /** Message name, fixed to `playlist:preview:result`. */
   type: "playlist:preview:result";
@@ -784,9 +755,9 @@ export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage;
+export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = LocalMediaReadMessage | SessionClockMessage | ServerLocalMediaWebrtcSignalMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomSnapshotMessage | PlaylistImportResultMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
+export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 
