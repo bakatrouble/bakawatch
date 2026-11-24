@@ -204,10 +204,23 @@ refuses blocked names, but the upstream's own resolution is the one that
 connects. That residual gap is the cost of an upstream proxy and is accepted
 here.
 
-ffmpeg and ffprobe are **not** routed through the egress: they fetch remote
-URLs themselves (thumbnail and duration probes). They read only
-SSRF-checked direct URLs, but their own HTTP client resolves the name again.
-This is a known gap, tracked as a follow-up task.
+ffmpeg and ffprobe fetch remote URLs themselves, so they are routed through
+the egress with `-http_proxy` when the egress runs in this process. Their
+plain-HTTP and HTTPS reads then go through the same guard, pin, and upstream
+rules as media fetches. The URL is SSRF-checked before either runs, and the
+egress checks again on every request, including redirects.
+
+Two limits apply:
+
+- ffmpeg sends loopback destinations (`127.0.0.0/8`, `localhost`) directly,
+  bypassing `-http_proxy`. Only non-loopback targets go through the egress.
+- With an upstream configured, the upstream resolves the name, so the address
+  pin does not apply on that path (the same residual gap as above).
+
+The duration probe also passes `-probesize 5M`, `-analyzeduration 5000000`
+(µs), `-timeout`, and `-protocol_whitelist http,https,tls,tcp`, plus
+`httpproxy` when the egress is used, because ffmpeg opens HTTPS through a
+proxy with that internal protocol.
 
 ## `.env` files
 

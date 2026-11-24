@@ -282,9 +282,15 @@ pub async fn generate_thumbnail(
 
 /// Run ffmpeg with `args`, expecting a single JPEG at `tmp`. Validates the
 /// SOI marker and removes `tmp` on failure; any failure (spawn, timeout,
-/// exit status, non-JPEG) is a [`GenerateError`].
+/// exit status, non-JPEG) is a [`GenerateError`]. When this process started
+/// the egress, `-http_proxy` goes first so ffmpeg's HTTP reads of the input
+/// are routed through it (ffmpeg applies input options to the next `-i`).
 async fn ffmpeg_to_jpeg(args: &[&str], tmp: &Path) -> Result<(), GenerateError> {
-    let mut child = tokio::process::Command::new("ffmpeg")
+    let mut command = tokio::process::Command::new("ffmpeg");
+    if let Some(proxy) = bakawatch_egress::endpoint::proxy_url() {
+        command.args(["-http_proxy", proxy.as_str()]);
+    }
+    let mut child = command
         .args(args)
         .spawn()
         .map_err(|e| GenerateError::Ffmpeg(format!("ffmpeg unavailable: {e}")))?;

@@ -31,16 +31,17 @@
 //!
 //! # Options and timeout
 //!
-//! easy-ffprobe's `Config` exposes only `ffprobe_bin` and `count_frames`,
-//! so there is no way to pass `-http_proxy`, `-timeout`, `-probesize`,
-//! `-analyzeduration`, or `-protocol_whitelist`. ffprobe therefore stays
-//! unrouted through the egress proxy (SYNC-236 decision 6, follow-up
-//! SYNC-238), and the only bound on a read is the [`PROBE_TIMEOUT`] await.
-//! We call `ffprobe_async`, which resolves the default `ffprobe` binary; the
-//! code never sets `ffprobe_bin`. A timed-out read kills ffprobe: the fork's
-//! async command sets `kill_on_drop(true)`, so dropping the cancelled future
-//! terminates the child instead of leaving it running
-//! (`tests/ffprobe_timeout.rs` pins it).
+//! Each read passes `-timeout` (the input's network I/O bound, equal to
+//! [`PROBE_TIMEOUT`]), `-probesize`, `-analyzeduration`, and `-protocol_whitelist`
+//! (the same bounds the old hand-built duration probe used). When this process
+//! started the egress, it also passes `-http_proxy` pointing at it, so
+//! ffprobe's HTTP(S) reads go through the same guard and policy as media
+//! fetches. ffmpeg bypasses `-http_proxy` for loopback
+//! destinations, so local test servers are read directly. The binary is the
+//! default `ffprobe` (`ffprobe_bin` is never set). A timed-out read kills
+//! ffprobe: the fork's async command sets `kill_on_drop(true)`, so dropping
+//! the cancelled future terminates the child (`tests/ffprobe_timeout.rs` pins
+//! it).
 
 use std::time::Duration;
 
@@ -50,6 +51,13 @@ use url::Url;
 /// Process budget for one ffprobe read (spawn + container read + JSON parse).
 /// Shared by the duration and attached-picture probes (both used 15 s).
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Container bytes ffprobe may buffer before giving up (`-probesize`, the
+/// value the old duration probe passed as `5M`).
+const PROBE_SIZE_BYTES: u64 = 5 * 1024 * 1024;
+
+/// Container analysis budget (`-analyzeduration`, the old `5000000` µs).
+const ANALYZE_DURATION: Duration = Duration::from_secs(5);
 
 /// Why a duration probe failed. `Blocked` fires before ffprobe spawns, in
 /// the duration policy's SSRF gate; `Probe` covers every ffprobe failure
@@ -100,10 +108,37 @@ pub async fn probe_attached_pic(url: &Url) -> Option<u32> {
 /// document. Every error is flattened to a message: callers treat a failed
 /// probe as "unknown", never as a response error.
 async fn run(target: &str) -> Result<FfProbe, String> {
-    tokio::time::timeout(PROBE_TIMEOUT, easy_ffprobe::ffprobe_async(target))
-        .await
-        .map_err(|_| "ffprobe timed out".to_owned())?
-        .map_err(|e| format!("ffprobe failed: {e}"))
+    let config = probe_config(bakawatch_egress::endpoint::proxy_url());
+    tokio::time::timeout(
+        PROBE_TIMEOUT,
+        easy_ffprobe::ffprobe_async_config(config, target),
+    )
+    .await
+    .map_err(|_| "ffprobe timed out".to_owned())?
+    .map_err(|e| format!("ffprobe failed: {e}"))
+}
+
+/// The probe's ffprobe options: the input's network timeout matches the
+/// process budget, and `-http_proxy` routes plain-HTTP reads through the
+/// egress when this process started one (`proxy` is `None` in tests, which
+/// keeps them direct).
+fn probe_config(proxy: Option<String>) -> easy_ffprobe::Config {
+    // `httpproxy` is needed only when a proxy is set: ffmpeg opens HTTPS
+    // through one with that internal protocol, and the whitelist refuses it
+    // otherwise.
+    let whitelist = match proxy {
+        Some(_) => "http,https,tls,tcp,httpproxy",
+        None => "http,https,tls,tcp",
+    };
+    let config = easy_ffprobe::Config::new()
+        .timeout(PROBE_TIMEOUT)
+        .probesize(PROBE_SIZE_BYTES)
+        .analyzeduration(ANALYZE_DURATION)
+        .protocol_whitelist(whitelist);
+    match proxy {
+        Some(proxy) => config.http_proxy(proxy),
+        None => config,
+    }
 }
 
 /// First stream flagged `attached_pic`, as a `u32` stream index (the
