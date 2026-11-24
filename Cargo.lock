@@ -2911,7 +2911,7 @@ dependencies = [
 [[package]]
 name = "media-seek"
 version = "0.4.0"
-source = "git+https://github.com/bakatrouble/yt-dlp?branch=bakasync%2Fproxy-fixes#dccb61f062955756515655e706e5bf32fba3369e"
+source = "git+https://github.com/bakatrouble/yt-dlp?branch=bakasync%2Fproxy-fixes#c1f527a86b29176c58f56e87a129f2578859390e"
 dependencies = [
  "futures-util",
  "thiserror 2.0.21",
@@ -5288,7 +5288,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -6416,7 +6416,7 @@ dependencies = [
 [[package]]
 name = "yt-dlp"
 version = "2.10.0"
-source = "git+https://github.com/bakatrouble/yt-dlp?branch=bakasync%2Fproxy-fixes#dccb61f062955756515655e706e5bf32fba3369e"
+source = "git+https://github.com/bakatrouble/yt-dlp?branch=bakasync%2Fproxy-fixes#c1f527a86b29176c58f56e87a129f2578859390e"
 dependencies = [
  "async-trait",
  "cfg-if",
