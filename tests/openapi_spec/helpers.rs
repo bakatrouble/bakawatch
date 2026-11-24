@@ -233,10 +233,12 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "LoopMode",
     "Participant",
     "Playback",
+    "PlaybackWait",
     "PresenceFields",
     "Role",
     "RoomSecurityPublic",
     "SeekPreview",
+    "StallNotice",
     "ViewerMediaPreference",
 ];
 

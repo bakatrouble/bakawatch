@@ -592,6 +592,20 @@ export type Playback = {
      * Live seek-bar probe; `None` while nobody previews.
      */
     seekPreview?: SeekPreview | null;
+    /**
+     * Active buffering wait; `None` when the room is not waiting.
+     */
+    wait?: PlaybackWait | null;
+    /**
+     * Viewers whose current stall "Play anyway" released, keyed by user id with the `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`) waits again.
+     */
+    waived?: {
+        [key: string]: number;
+    };
+    /**
+     * Set when the last wait ended with viewers stalled past the cap.
+     */
+    stallNotice?: StallNotice | null;
 };
 
 /**
@@ -607,6 +621,24 @@ export type PlaybackPosition = {
      * Playback anchor block of the room state.
      */
     playback: Playback;
+};
+
+/**
+ * Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause.
+ */
+export type PlaybackWait = {
+    /**
+     * Server clock (ms) when the room started waiting.
+     */
+    sinceMs: number;
+    /**
+     * User ids the room is waiting for right now, sorted.
+     */
+    viewers: Array<string>;
+    /**
+     * User ids whose stall hit the cap during this wait, sorted.
+     */
+    capped?: Array<string>;
 };
 
 /**
@@ -653,6 +685,10 @@ export type PlaylistStateResponse = {
 export type PresenceFields = {
     paused?: boolean;
     loading?: boolean;
+    /**
+     * Server clock (ms) when `loading` last turned on; `0` while not loading. The buffering wait measures a stall from here.
+     */
+    loadingSinceMs?: number;
     error?: string | null;
     currentTimeMs?: number;
     updatedAt?: number;
@@ -895,6 +931,20 @@ export type SeekPreview = {
     targetMs: number;
     active: boolean;
     updatedAt: number;
+};
+
+/**
+ * Notice that a wait ended with viewers still stalled past the cap.
+ */
+export type StallNotice = {
+    /**
+     * User ids the room stopped waiting for.
+     */
+    userIds: Array<string>;
+    /**
+     * Server clock (ms) when the wait ended.
+     */
+    atMs: number;
 };
 
 /**

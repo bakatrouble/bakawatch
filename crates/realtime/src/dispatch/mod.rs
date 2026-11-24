@@ -105,6 +105,7 @@ mod tests {
             presence: PresenceFields {
                 paused: false,
                 loading: false,
+                loading_since_ms: 0,
                 error: None,
                 current_time_ms: 0.0,
                 updated_at: 10,

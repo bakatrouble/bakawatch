@@ -126,6 +126,32 @@ pub enum LoopMode {
     Always,
 }
 
+/// Buffering wait: the room is held paused while a moderator or owner stalls.
+/// Set only while `paused` is true; cleared on resume, play, or pause.
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackWait {
+    /// Server clock (ms) when the room started waiting.
+    pub since_ms: i64,
+    /// User ids the room is waiting for right now, sorted.
+    pub viewers: Vec<String>,
+    /// User ids whose stall hit the cap during this wait, sorted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capped: Vec<String>,
+}
+
+/// Notice that a wait ended with viewers still stalled past the cap.
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StallNotice {
+    /// User ids the room stopped waiting for.
+    pub user_ids: Vec<String>,
+    /// Server clock (ms) when the wait ended.
+    pub at_ms: i64,
+}
+
 /// Playback anchor block of the room state.
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -139,6 +165,17 @@ pub struct Playback {
     /// Live seek-bar probe; `None` while nobody previews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seek_preview: Option<SeekPreview>,
+    /// Active buffering wait; `None` when the room is not waiting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait: Option<PlaybackWait>,
+    /// Viewers whose current stall "Play anyway" released, keyed by user id
+    /// with the `loadingSinceMs` of the released episode. A new stall (a new
+    /// `loadingSinceMs`) waits again.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub waived: HashMap<String, i64>,
+    /// Set when the last wait ended with viewers stalled past the cap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stall_notice: Option<StallNotice>,
 }
 
 impl Default for Playback {
@@ -150,6 +187,9 @@ impl Default for Playback {
             server_now_ms: 0,
             video_loop: LoopMode::Off,
             seek_preview: None,
+            wait: None,
+            waived: HashMap::new(),
+            stall_notice: None,
         }
     }
 }

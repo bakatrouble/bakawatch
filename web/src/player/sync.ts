@@ -18,12 +18,27 @@ export type { RemoteSeekPreview };
 // room:control never sends the same mutation straight back.
 export const REMOTE_SEEK_LOCKOUT_MS = 750;
 
+// Buffering wait from room:control: the moderators and owners the room is
+// holding for, and the ones dropped at the stall cap during this wait.
+export interface RoomWait {
+    viewers: string[];
+    capped: string[];
+}
+
+// Set when a wait ended with viewers still stalled past the cap.
+export interface StallNotice {
+    userIds: string[];
+    atMs: number;
+}
+
 export interface RoomPlayback {
     paused: boolean;
     positionSec: number;
     playbackRate: number;
     serverNowMs: number;
     itemId: string | null;
+    wait: RoomWait | null;
+    stallNotice: StallNotice | null;
 }
 
 export interface LocalPlayback {
@@ -36,6 +51,9 @@ export interface LocalPlayback {
     // Local clip length in seconds when known (media element duration or
     // the player API); null for live/unknown so behaviour is unchanged.
     durationSec: number | null;
+    // True while the local player is stalled. A drift seek then only
+    // restarts the stall (seek, wait, drift, seek), so none is sent.
+    buffering?: boolean;
 }
 
 // Local presence heartbeat snapshot: what the player reports via
@@ -86,7 +104,35 @@ export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
         playbackRate: rate > 0 ? rate : 1,
         serverNowMs,
         itemId: asString(message.itemId),
+        wait: toRoomWait(message.wait),
+        stallNotice: toStallNotice(message.stallNotice),
     };
+}
+
+function stringList(value: unknown): string[] {
+    return Array.isArray(value)
+        ? value.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+        : [];
+}
+
+// The wire `wait` block; absent or without viewers means no wait.
+export function toRoomWait(raw: unknown): RoomWait | null {
+    if (typeof raw !== 'object' || raw === null) {
+        return null;
+    }
+    const record = raw as Record<string, unknown>;
+    const viewers = stringList(record.viewers);
+    return viewers.length > 0 ? { viewers, capped: stringList(record.capped) } : null;
+}
+
+export function toStallNotice(raw: unknown): StallNotice | null {
+    if (typeof raw !== 'object' || raw === null) {
+        return null;
+    }
+    const record = raw as Record<string, unknown>;
+    const userIds = stringList(record.userIds);
+    const atMs = asNumber(record.atMs);
+    return userIds.length > 0 && atMs !== null ? { userIds, atMs } : null;
 }
 
 // session:capabilities decides who may mutate: owner and
@@ -164,7 +210,15 @@ export function decideSyncAction(
             ? local.currentTimeSec - expectedSec
             : null;
     const threshold = driftThresholdSec(rttMs);
-    if (driftSec !== null && isBeyondThreshold(local.currentTimeSec, expectedSec, threshold)) {
+    // While the local player is stalled no drift correction is sent: a seek
+    // would restart the stall the room is waiting on, so the viewer catches up
+    // after the stall ends.
+    const buffering = local.buffering === true;
+    if (
+        !buffering &&
+        driftSec !== null &&
+        isBeyondThreshold(local.currentTimeSec, expectedSec, threshold)
+    ) {
         const targetSec =
             durationSec !== null
                 ? Math.min(Math.max(0, expectedSec), durationSec)
@@ -172,7 +226,7 @@ export function decideSyncAction(
         if (!(localEnded && endSec !== null && targetSec >= endSec)) {
             actions.push({ kind: 'seek', targetSec });
         }
-    } else if (driftSec !== null && !room.paused) {
+    } else if (!buffering && driftSec !== null && !room.paused) {
         const catchUp = catchUpRate(room.playbackRate, driftSec);
         if (catchUp !== null && Math.abs(local.playbackRate - catchUp) > 0.01) {
             actions.push({ kind: 'set-rate', rate: catchUp });

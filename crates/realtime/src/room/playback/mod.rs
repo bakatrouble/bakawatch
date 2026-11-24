@@ -77,10 +77,20 @@ fn log(
     );
 }
 
+/// Freeze the projected playhead into the anchor and restart the server clock
+/// at `now_ms`. Returns the frozen position in ms.
+#[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
+fn reanchor(state: &mut RoomState, now_ms: i64) -> i64 {
+    let at_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
+    state.playback.timeline_anchor_ms = at_ms;
+    state.playback.server_now_ms = next_server_now_ms(state.playback.server_now_ms, now_ms);
+    at_ms
+}
+
 /// Shared play/pause body: reanchor from the projection, flip the flag,
 /// advance the clock, log. Client time is advisory only — trusting it caused
-/// cross-peer seek storms.
-#[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
+/// cross-peer seek storms. A user play or pause first ends any buffering wait
+/// (see [`wait`]).
 fn set_paused(
     state: &mut RoomState,
     paused: bool,
@@ -89,10 +99,9 @@ fn set_paused(
     now_ms: i64,
     limit: u32,
 ) {
-    let at_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
-    state.playback.timeline_anchor_ms = at_ms;
+    wait::end_for_user(state, !paused, actor, now_ms, limit);
+    let at_ms = reanchor(state, now_ms);
     state.playback.paused = paused;
-    state.playback.server_now_ms = next_server_now_ms(state.playback.server_now_ms, now_ms);
     bump(state, now_ms);
     let mut detail = json!({ "atMs": at_ms });
     if let Some(client) = client_ms {
@@ -296,5 +305,9 @@ pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
         .unwrap_or(Value::Null)
 }
 
+pub mod wait;
+
 #[cfg(test)]
 mod timeline_tests;
+#[cfg(test)]
+mod wait_tests;

@@ -160,6 +160,7 @@
         youtubeIframe,
         presenceUsers,
         seekPreviewText,
+        waitText,
         onSnapshot,
         onCapabilities: onCapabilitiesFeed,
         onControl,
@@ -353,6 +354,9 @@
                             :youtube-iframe="youtubeIframe"
                             :source-url="currentItem?.sourceUrl ?? ''"
                             :remote-seeker="seekPreviewText"
+                            :wait-text="waitText"
+                            :can-release-wait="role === 'owner'"
+                            :item-id="currentItem?.id ?? null"
                             :advance-on-ended="advanceOnEndedId"
                             :streams="streams"
                             :captions="captions"
@@ -368,6 +372,7 @@
                                 sendPlayback('playback:seek', Math.round($event * 1000), true)
                             "
                             @local-ended="sendAdvanceEnded"
+                            @release-wait="sendPlayback('playback:play')"
                             @presence-change="reporter.reportNow()"
                             @seek-preview="sendSeekPreview"
                         />

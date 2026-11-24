@@ -8,7 +8,11 @@ Playback corrections arrive imperatively // through applyActions.
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
     import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
     import { extractYouTubeVideoId } from '../../player/youtube';
-    import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events';
+    import {
+        logBufferEvent,
+        logPlayerTransition,
+        type PlayerTransition,
+    } from '../../telemetry/events';
     import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
     import VideoJsPlayer from './video/VideoJsPlayer.vue';
     import YoutubeIframePlayer from './YoutubeIframePlayer.vue';
@@ -42,6 +46,12 @@ Playback corrections arrive imperatively // through applyActions.
             advanceOnEnded?: string | null;
             // Room slug attached to player.transition telemetry.
             roomId?: string | null;
+            // Current item id, attached to buffer telemetry.
+            itemId?: string | null;
+            // Buffering-wait notice ("Waiting for …"); null when the room is not waiting.
+            waitText?: string | null;
+            // Owner only: whether the notice offers "Play anyway".
+            canReleaseWait?: boolean;
         }>(),
         {
             streams: () => [],
@@ -50,6 +60,9 @@ Playback corrections arrive imperatively // through applyActions.
             captionId: null,
             mimeType: null,
             advanceOnEnded: null,
+            itemId: null,
+            waitText: null,
+            canReleaseWait: false,
         },
     );
 
@@ -67,6 +80,8 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
         (e: 'stream-change' | 'caption-change', id: string | null): void;
+        // Owner pressed "Play anyway" on the buffering-wait notice.
+        (e: 'release-wait'): void;
     }>();
 
     const player = ref<VideoJsPlayerApi | null>(null);
@@ -222,20 +237,22 @@ Playback corrections arrive imperatively // through applyActions.
         }, SEEK_END_DEBOUNCE_MS);
     }
 
-    function onWaiting(): void {
+    // A stall in playback (waiting or stalled): one buffer event per stall.
+    function noteStall(): void {
         if (!buffering) {
             logTransition('loading-start', readTimeSec());
+            logBufferEvent(props.itemId, props.roomId ?? undefined);
         }
         buffering = true;
         emit('presence-change');
     }
 
+    function onWaiting(): void {
+        noteStall();
+    }
+
     function onStalled(): void {
-        if (!buffering) {
-            logTransition('loading-start', readTimeSec());
-        }
-        buffering = true;
-        emit('presence-change');
+        noteStall();
     }
 
     function onPlaying(): void {
@@ -364,6 +381,7 @@ Playback corrections arrive imperatively // through applyActions.
                 typeof duration === 'number' && Number.isFinite(duration) && duration > 0
                     ? duration
                     : null,
+            buffering,
         };
     }
 
@@ -478,6 +496,21 @@ Playback corrections arrive imperatively // through applyActions.
         <p v-if="props.remoteSeeker" class="room-player-remote">
             {{ props.remoteSeeker }}
         </p>
+        <div
+            v-if="props.waitText"
+            class="absolute inset-x-2 bottom-2 flex flex-wrap items-center justify-center gap-3 rounded bg-black/75 px-3 py-2 text-sm text-white"
+            role="status"
+        >
+            <span>{{ props.waitText }}</span>
+            <button
+                v-if="props.canReleaseWait"
+                type="button"
+                class="cursor-pointer rounded bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+                @click="$emit('release-wait')"
+            >
+                Play anyway
+            </button>
+        </div>
     </div>
 </template>
 

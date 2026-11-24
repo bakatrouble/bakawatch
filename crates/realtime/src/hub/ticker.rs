@@ -7,13 +7,36 @@
 //! [`should_emit_presence_batch`] cadence; `room:control` fires when the
 //! cached `structural_revision` moves past the baseline taken at start.
 
+use std::convert::Infallible;
 use std::time::Duration;
 
 use super::RoomHub;
 use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
 use crate::dispatch::{control_event, s2c::presence_entries};
+use crate::room::playback::wait::{evaluate_wait, wait_pending};
 use crate::room::state::now_ms;
+use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::FanoutEvent;
+
+/// Advance the buffering wait on the cached state. The change is computed on a
+/// copy first, so a tick with nothing to do never writes; a real change is
+/// persisted through the compare-and-set update.
+async fn tick_buffering_wait(state: &RoomHub, room: &str, cached: &RoomState) {
+    let limit = state.serve_config().room_action_log_limit;
+    let mut probe = cached.clone();
+    if !evaluate_wait(&mut probe, now_ms(), limit) {
+        return;
+    }
+    let saved = state
+        .backend()
+        .update_room(room, |live| {
+            Ok::<bool, Infallible>(evaluate_wait(live, now_ms(), limit))
+        })
+        .await;
+    if saved.is_err() {
+        tracing::debug!("buffering wait tick not saved");
+    }
+}
 
 /// Start the ticker for `room` unless one is already running.
 pub fn ensure_started(room_id: &str, state: RoomHub) {
@@ -44,6 +67,9 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                 // first cached state, like the earlier priming GET.
                 last_revision = Some(cached.structural_revision);
                 baselined = true;
+            }
+            if wait_pending(&cached) {
+                tick_buffering_wait(&state, &room, &cached).await;
             }
             let now = now_ms();
             if should_emit_presence_batch(now, last_emit) {

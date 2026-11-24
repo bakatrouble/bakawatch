@@ -1028,6 +1028,25 @@ components:
           - $ref: "#/components/schemas/SeekPreview"
           - type: "null"
           description: Live seek-bar probe; `None` while nobody previews.
+        wait:
+          anyOf:
+          - $ref: "#/components/schemas/PlaybackWait"
+          - type: "null"
+          description: Active buffering wait; `None` when the room is not waiting.
+        waived:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+          description: >-
+            Viewers whose current stall "Play anyway" released, keyed by user id with the
+            `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`)
+            waits again.
+        stallNotice:
+          anyOf:
+          - $ref: "#/components/schemas/StallNotice"
+          - type: "null"
+          description: Set when the last wait ended with viewers stalled past the cap.
       required:
       - paused
       - playbackRate
@@ -1128,6 +1147,27 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: Seek the playhead (T11). Bucketed at 30 cells per 15 s.
+    PlaybackWait:
+      type: object
+      properties:
+        sinceMs:
+          type: integer
+          format: int64
+          description: Server clock (ms) when the room started waiting.
+        viewers:
+          type: array
+          items:
+            type: string
+          description: User ids the room is waiting for right now, sorted.
+        capped:
+          type: array
+          items:
+            type: string
+          description: User ids whose stall hit the cap during this wait, sorted.
+      required:
+      - sinceMs
+      - viewers
+      description: "Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
     PlaylistAdvanceMessage:
       type: object
       properties:
@@ -1345,6 +1385,12 @@ components:
           type: boolean
         loading:
           type: boolean
+        loadingSinceMs:
+          type: integer
+          format: int64
+          description: >-
+            Server clock (ms) when `loading` last turned on; `0` while not loading. The
+            buffering wait measures a stall from here.
         error:
           type:
           - string
@@ -1994,6 +2040,22 @@ components:
       - ice
       - hangup
       description: "The four signal kinds (`schemas.ts`: offer | answer | ice | hangup)."
+    StallNotice:
+      type: object
+      properties:
+        userIds:
+          type: array
+          items:
+            type: string
+          description: User ids the room stopped waiting for.
+        atMs:
+          type: integer
+          format: int64
+          description: Server clock (ms) when the wait ended.
+      required:
+      - userIds
+      - atMs
+      description: Notice that a wait ended with viewers still stalled past the cap.
     ViewerMediaPreference:
       type: object
       properties:
