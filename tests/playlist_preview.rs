@@ -44,6 +44,7 @@ fn entry(url: &str, title: &str) -> RawEntry {
         title: title.to_owned(),
         duration_secs: Some(120.0),
         unavailable: None,
+        thumbnail_source: None,
     }
 }
 
@@ -88,6 +89,7 @@ async fn unavailable_entries_carry_their_reason() {
             title: "gone".to_owned(),
             duration_secs: None,
             unavailable: Some("Private video".to_owned()),
+            thumbnail_source: None,
         },
         entry("https://videos.test/ok", "Ok"),
     ];
@@ -113,6 +115,7 @@ async fn preview_round_trips_and_binds_caller_and_room() {
         caller_id: "user-1".to_owned(),
         entries,
         truncated,
+        total_count: 1,
     };
     save_preview(live, &record).await.unwrap();
 

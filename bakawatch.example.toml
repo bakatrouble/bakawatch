@@ -43,6 +43,11 @@ egress_listen = "127.0.0.1:0"
 # Private hosts, IPs or CIDRs exempt from the private-address block.
 # Cloud metadata addresses and hostnames can never be listed.
 proxy_allow_private_hosts = []
+# Jellyfin servers (a list of tables). Keep api_key out of committed files;
+# MEDIA__JELLYFIN_API_KEY in the environment is the usual place for it.
+# [[media.jellyfin]]
+# base_url = "https://jellyfin.example"
+# api_key = ""
 
 [realtime]
 # Temporary-room sweep interval in seconds, 60..=86400.

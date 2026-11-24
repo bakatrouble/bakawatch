@@ -1,5 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { describePlaylistRow, parseSnapshotItem } from './playlistMessages';
+import { describePlaylistRow, parsePlaylistPreview, parseSnapshotItem } from './playlistMessages';
+
+describe('parsePlaylistPreview', () => {
+    it('reads the thumbnail, the total count and the truncation of a Jellyfin preview', () => {
+        const parsed = parsePlaylistPreview({
+            type: 'playlist:preview:result',
+            previewId: 'p1',
+            truncated: true,
+            totalCount: 40,
+            entries: [
+                {
+                    entryId: 'entry-0',
+                    index: 0,
+                    title: 'S01E01 – Pilot',
+                    isLive: false,
+                    duplicate: false,
+                    thumbnailUrl: '/api/media/proxy/tok1',
+                },
+                {
+                    entryId: 'entry-1',
+                    index: 1,
+                    title: 'S01E02 – Second',
+                    isLive: false,
+                    duplicate: false,
+                },
+            ],
+        });
+        expect(parsed?.totalCount).toBe(40);
+        expect(parsed?.truncated).toBe(true);
+        expect(parsed?.entries[0]?.thumbnailUrl).toBe('/api/media/proxy/tok1');
+        expect(parsed?.entries[1]?.thumbnailUrl).toBeNull();
+    });
+});
 
 describe('describePlaylistRow', () => {
     it('uses the URL as the label when there is no title', () => {

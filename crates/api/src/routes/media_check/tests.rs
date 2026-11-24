@@ -59,6 +59,7 @@ fn deps() -> MediaCheckDeps<FakeExtractor, FakeProbe, FakeDns> {
         cors: Arc::new(CorsProbe::new(FakeProbe)),
         dns: FakeDns,
         allow: AllowList::empty(),
+        jellyfin: Vec::new(),
     }
 }
 

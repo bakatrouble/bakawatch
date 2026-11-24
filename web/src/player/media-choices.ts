@@ -25,8 +25,10 @@ export interface CaptionChoice {
 }
 
 // One audio rendition for an item (server `audioTracks` entries, default
-// first; the paired HLS master carries the playable alternates and the
-// player switches them per-viewer without touching room state).
+// first). yt-dlp renditions play through the paired HLS master and the
+// player switches them in place; a Jellyfin rendition carries its own
+// playable `src` (a minted per-track master) and the viewer's choice swaps
+// the source.
 export interface AudioChoice {
     id: string;
     label: string;
@@ -34,6 +36,8 @@ export interface AudioChoice {
     isDefault: boolean;
     // True for an auto-dubbed rendition (server `autoDubbed`).
     autoDubbed: boolean;
+    // Own playable source (server `src`), null for paired renditions.
+    src: string | null;
 }
 
 export interface ItemMediaChoices {
@@ -47,6 +51,7 @@ export interface ItemMediaChoices {
 export interface StoredMediaPreference {
     streamId: string | null;
     textTrackId: string | null;
+    audioTrackId: string | null;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -138,12 +143,14 @@ function parseAudioChoices(raw: unknown): AudioChoice[] {
         if (!item || !id) {
             continue;
         }
+        const src = asString(item.src);
         audios.push({
             id,
             label: asString(item.label) ?? id,
             language: asString(item.language),
             isDefault: item.isDefault === true,
             autoDubbed: item.autoDubbed === true,
+            src: src !== null && src.trim() !== '' ? src : null,
         });
     }
     return audios;
@@ -158,10 +165,11 @@ function parseStoredPreference(raw: unknown): StoredMediaPreference | null {
     }
     const streamId = typeof record.streamId === 'string' ? asId(record.streamId) : null;
     const textTrackId = typeof record.textTrackId === 'string' ? asId(record.textTrackId) : null;
-    if (streamId === null && textTrackId === null) {
+    const audioTrackId = typeof record.audioTrackId === 'string' ? asId(record.audioTrackId) : null;
+    if (streamId === null && textTrackId === null && audioTrackId === null) {
         return null;
     }
-    return { streamId, textTrackId };
+    return { streamId, textTrackId, audioTrackId };
 }
 
 // The snapshot carries every participant's stored preferences flattened on

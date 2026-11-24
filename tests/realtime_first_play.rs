@@ -111,6 +111,8 @@ fn ready_media() -> ResolvedMedia {
         audio_tracks: Vec::new(),
         is_live: false,
         paired_hls: None,
+        thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
     }
 }
 

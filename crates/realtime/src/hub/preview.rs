@@ -1,16 +1,20 @@
 //! `playlist:preview` on the hub: validate the URL, enumerate the playlist
-//! with yt-dlp, and store the preview record on the live store.
+//! (yt-dlp, or the Jellyfin API for a configured series or season link),
+//! and store the preview record on the live store.
 
 use serde_json::Value;
 
 use bakawatch_egress::dns::SystemDns;
+use bakawatch_media::resolve::jellyfin;
 use bakawatch_media::ytdlp::YtDlp;
 
 use super::RoomHub;
 use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
-use crate::playlist::preview::{self, PreviewRecord};
+use crate::playlist::preview::{self, PreviewRecord, RawEntry};
+use crate::playlist::preview_jellyfin;
 use crate::resolve::live;
+use crate::room::state::now_ms;
 
 /// Run one preview for `room` and return the events for the sender's socket.
 ///
@@ -23,38 +27,72 @@ pub async fn run_preview(
     url: &str,
 ) -> Vec<Value> {
     let allow = live::allowlist(serve);
-    let url = match preview::validate_preview_url(url, &SystemDns, &allow) {
+    // A Jellyfin link is checked, enumerated and stored as its key-free item
+    // page link; a keyed link in another shape never gets this far.
+    let url = match preview::normalize_preview_input(url, &serve.jellyfin) {
+        Ok(url) => url,
+        Err(err) => return vec![err.event()],
+    };
+    let url = match preview::validate_preview_url(&url, &SystemDns, &allow) {
         Ok(valid) => valid.to_string(),
         Err(err) => return vec![err.event()],
     };
     let existing: Vec<String> = match hub.backend().load_room(room).await {
-        Ok(Some(room_state)) => room_state
-            .playlist
-            .iter()
-            .map(|item| item.source_url.clone())
-            .collect(),
+        Ok(Some(room_state)) => preview::canonical_existing(
+            room_state
+                .playlist
+                .iter()
+                .map(|item| item.source_url.clone())
+                .collect(),
+            &serve.jellyfin,
+        ),
         Ok(None) => return vec![error_event("room_not_found", None)],
         Err(_) => return vec![error_event("internal", None)],
     };
-    let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
-        return vec![error_event("internal", None)];
-    };
-    let raw = match preview::fetch_flat_entries(&ytdlp, &url).await {
+    let raw = match fetch_raw(serve, &url).await {
         Ok(raw) => raw,
-        Err(err) => return vec![preview::fetch_error_event(&err)],
+        Err(event) => return vec![event],
     };
     let cap = usize::try_from(serve.playlist_import_max_items).unwrap_or(usize::MAX);
-    let (entries, truncated) = preview::build_preview_entries(&raw, &existing, cap);
+    let (mut entries, truncated) = preview::build_preview_entries(&raw, &existing, cap);
+    let store = hub.store();
+    preview_jellyfin::mint_thumbnails(
+        store,
+        &SystemDns,
+        &allow,
+        room,
+        &raw,
+        &mut entries,
+        u64::try_from(now_ms()).unwrap_or(0),
+    )
+    .await;
     let record = PreviewRecord {
         preview_id: preview::new_preview_id(),
         room_id: room.to_owned(),
         caller_id: caller_id.to_owned(),
         entries,
         truncated,
+        total_count: raw.len(),
     };
-    let store = hub.store();
     match preview::save_preview(store, &record).await {
         Ok(()) => vec![preview::preview_result_event(&record)],
         Err(_) => vec![error_event("internal", None)],
     }
+}
+
+/// Enumerate `url`: a configured Jellyfin link through the API, anything
+/// else through yt-dlp. The error is the `room:error` event to send.
+async fn fetch_raw(serve: &WsConfig, url: &str) -> Result<Vec<RawEntry>, Value> {
+    if let Some(link) = jellyfin::classify(url, &serve.jellyfin) {
+        return match preview_jellyfin::collection_raw_entries(&link).await {
+            Ok(raw) => Ok(raw),
+            Err(err) => Err(err.event()),
+        };
+    }
+    let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
+        return Err(error_event("internal", None));
+    };
+    preview::fetch_flat_entries(&ytdlp, url)
+        .await
+        .map_err(|err| preview::fetch_error_event(&err))
 }

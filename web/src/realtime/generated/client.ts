@@ -187,6 +187,8 @@ export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:prefe
   streamId?: (string | null);
   /** Caption-track choice (`null` disables captions explicitly). Absent means no change; explicit `null` clears. */
   textTrackId?: (string | null);
+  /** Audio-track choice (`audioTracks[].id`, `null` clears it to the item default). Absent means no change; explicit `null` clears. */
+  audioTrackId?: (string | null);
 });
 
 export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & ({
@@ -535,6 +537,7 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
           [key: string]: {
             streamId?: (string | null);
             textTrackId?: (string | null);
+            audioTrackId?: (string | null);
             updatedAt?: number;
           };
         };
@@ -675,6 +678,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           [key: string]: {
             streamId?: (string | null);
             textTrackId?: (string | null);
+            audioTrackId?: (string | null);
             updatedAt?: number;
           };
         };
@@ -724,7 +728,9 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
   previewId: string;
   /** True when enumeration was cut at the import cap. */
   truncated: boolean;
-  /** `{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?}` entries. */
+  /** Entries the source listed before the import cap was applied. */
+  totalCount: number;
+  /** `{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?, thumbnailUrl?}` entries. */
   entries: ({
     /** Stable within the preview: `entry-{index}`. */
     entryId: string;
@@ -740,6 +746,8 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
     duplicate: boolean;
     /** Unavailability reason; absent when the entry can be imported. */
     unavailable?: (string | null);
+    /** Minted proxy URL of the entry's thumbnail, when it has one. */
+    thumbnailUrl?: (string | null);
   })[];
 };
 

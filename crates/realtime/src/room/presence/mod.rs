@@ -140,7 +140,12 @@ pub fn apply_viewer_preferences(
         .as_ref()
         .map(|opt| opt.as_deref().map(bounded_id).transpose())
         .transpose()?;
-    if stream.is_none() && track.is_none() {
+    let audio = msg
+        .audio_track_id
+        .as_ref()
+        .map(|opt| opt.as_deref().map(bounded_id).transpose())
+        .transpose()?;
+    if stream.is_none() && track.is_none() && audio.is_none() {
         return Err(PresenceError::InvalidPayload);
     }
     let participant = state
@@ -163,6 +168,9 @@ pub fn apply_viewer_preferences(
     }
     if let Some(track) = track {
         entry.text_track_id = track;
+    }
+    if let Some(audio) = audio {
+        entry.audio_track_id = audio;
     }
     entry.updated_at = stamp;
     let preferences = &mut participant.presence.preferences;

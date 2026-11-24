@@ -1,7 +1,8 @@
 //! Remote media resolve pipeline (T19).
 //!
-//! Order: SSRF gate → `.ts` reject → Jellyfin/Emby HLS shape → native
-//! fast path → yt-dlp extract (T16) → ladder → paired HLS master → probe.
+//! Order: SSRF gate → configured Jellyfin link (SYNC-245, server API, relay)
+//! → `.ts` reject → Jellyfin/Emby HLS shape → native fast path → yt-dlp
+//! extract (T16) → ladder → paired HLS master → probe.
 //!
 //! Relay token minting is T20; native fast-path enrichment is N03
 //! ([`enrich`], `YOUTUBE_CAPTION_ENRICH`).
@@ -13,6 +14,7 @@ pub mod check;
 mod classify;
 pub mod cors_probe;
 pub mod enrich;
+pub mod jellyfin;
 pub mod ladder;
 pub mod paired_hls;
 pub mod stream_plan;
@@ -22,6 +24,7 @@ use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
 use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
 use self::paired_hls::pick_paired_hls;
 use self::stream_plan::plan;
+use crate::config::JellyfinServer;
 use crate::ytdlp::{VideoInfo, YtDlp};
 use bakawatch_egress::guard::DnsLookup;
 use bakawatch_egress::guard::{AllowList, assert_public_http_url_resolved_with_allowlist};
@@ -37,6 +40,25 @@ pub(crate) use self::classify::{
     can_play_natively, has_direct_extension, is_native_provider, is_unsupported_mpeg_ts,
     shape_jellyfin_emby,
 };
+
+/// The Jellyfin branch (SYNC-245): `None` when `url` is not a configured
+/// Jellyfin link. A configured-server URL that carries a key in an
+/// unsupported shape is refused, so its key cannot reach `source_url` or the
+/// yt-dlp path.
+async fn resolve_jellyfin(
+    url: &str,
+    servers: &[JellyfinServer],
+) -> Option<Result<ResolvedMedia, ResolveFailure>> {
+    if let Some(link) = jellyfin::classify(url, servers) {
+        tracing::debug!(branch = "jellyfin", kind = ?link.kind, "media resolve");
+        return Some(jellyfin::resolve_link(&link).await);
+    }
+    jellyfin::carries_server_key(url, servers).then(|| {
+        Err(ResolveFailure::MetadataFailed(
+            jellyfin::UnsupportedLink.to_string(),
+        ))
+    })
+}
 
 /// Metadata fetch for one URL. `YtDlp` implements this; tests use a fake so
 /// they never touch the network. The per-extract `format_args` come from
@@ -98,6 +120,38 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     pub extractor: &'a E,
     /// CORS prober over `upstream_buffered_client()` or a test fake.
     pub cors: &'a CorsProbe<T>,
+    /// Configured Jellyfin servers (`[media] jellyfin`); empty disables the
+    /// Jellyfin branch.
+    pub jellyfin: &'a [JellyfinServer],
+}
+
+/// The native fast-path plan: the shaped URL plays directly, no extract.
+fn native_media(input_url: &str, shaped: &str, title: String) -> ResolvedMedia {
+    let stream = MediaStream {
+        id: "default".to_owned(),
+        src: shaped.to_owned(),
+        height: None,
+        label: "Default".to_owned(),
+        codecs: None,
+        adaptive: has_direct_extension(shaped) && shaped.contains(".m3u8"),
+    };
+    ResolvedMedia {
+        source_url: input_url.to_owned(),
+        playable_url: shaped.to_owned(),
+        title,
+        author: None,
+        duration_secs: None,
+        playback_mode: PlaybackMode::Direct,
+        source_kind: SourceKind::Native,
+        streams: vec![stream],
+        default_stream_id: Some("default".to_owned()),
+        text_tracks: Vec::new(),
+        audio_tracks: Vec::new(),
+        is_live: false,
+        paired_hls: None,
+        thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
+    }
 }
 
 /// Run the pipeline (network only via injected dependencies).
@@ -107,6 +161,14 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     let checked = assert_public_http_url_resolved_with_allowlist(input.url, input.dns, input.allow)
         .map_err(|e| ResolveFailure::SsrfBlocked(e.to_string()))?;
     let checked_url = checked.to_string();
+
+    // Configured Jellyfin links resolve through the server API, never the
+    // raw-URL branches below. A configured-server URL that carries a key in
+    // an unsupported shape is refused: its key must not reach `source_url`
+    // or the yt-dlp path.
+    if let Some(outcome) = resolve_jellyfin(&checked_url, input.jellyfin).await {
+        return outcome;
+    }
 
     if is_unsupported_mpeg_ts(&checked_url) {
         return Err(ResolveFailure::UnsupportedFormat);
@@ -120,29 +182,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     let use_native_fast_path = native && !is_native_provider(&shaped);
     if use_native_fast_path {
         tracing::debug!(branch = "native", media_host = %bakawatch_telemetry::redact::redact("url", input.url), "media resolve");
-        let stream = MediaStream {
-            id: "default".to_owned(),
-            src: shaped.clone(),
-            height: None,
-            label: "Default".to_owned(),
-            codecs: None,
-            adaptive: has_direct_extension(&shaped) && shaped.contains(".m3u8"),
-        };
-        return Ok(ResolvedMedia {
-            source_url: input.url.to_owned(),
-            playable_url: shaped.clone(),
-            title: title_fallback,
-            author: None,
-            duration_secs: None,
-            playback_mode: PlaybackMode::Direct,
-            source_kind: SourceKind::Native,
-            streams: vec![stream],
-            default_stream_id: Some("default".to_owned()),
-            text_tracks: Vec::new(),
-            audio_tracks: Vec::new(),
-            is_live: false,
-            paired_hls: None,
-        });
+        return Ok(native_media(input.url, &shaped, title_fallback));
     }
 
     // The 1080 cap is enforced at extraction time: these selection args go
@@ -210,6 +250,8 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         audio_tracks: audio_tracks::build_audio_tracks(&info.formats, info.language.as_deref()),
         is_live: info.is_live,
         paired_hls: paired,
+        thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
     })
 }
 

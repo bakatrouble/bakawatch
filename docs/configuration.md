@@ -111,6 +111,12 @@ no_proxy = ".internal.example,printer.lan"
 # A list is a TOML array; the environment form is comma-separated.
 proxy_allow_private_hosts = ["jellyfin.lan", "192.168.1.20", "10.0.0.0/24"]
 
+# Jellyfin servers (a list of tables). Keep api_key out of committed files;
+# MEDIA__JELLYFIN_API_KEY is the usual place for it.
+[[media.jellyfin]]
+base_url = "https://jellyfin.home.example"
+api_key = "from-a-local-file-only"
+
 [auth]
 allow_anonymous = true
 oidc_issuer = "https://id.example/"
@@ -222,6 +228,61 @@ The duration probe also passes `-probesize 5M`, `-analyzeduration 5000000`
 `httpproxy` when the egress is used, because ffmpeg opens HTTPS through a
 proxy with that internal protocol.
 
+## Jellyfin links (SYNC-245)
+
+A pasted Jellyfin link on a configured server plays as one transcoded item
+through the relay. Configure each server with `[[media.jellyfin]]` in TOML
+(`base_url`, `api_key`), or with the single-server env pair
+`MEDIA__JELLYFIN_BASE_URL` + `MEDIA__JELLYFIN_API_KEY` (both or neither).
+There is no flag form: a key on the command line shows in process listings.
+
+Startup validation checks each entry: `base_url` must be an absolute http or
+https URL with no credentials, query, or fragment; `api_key` must not be
+empty; base URLs must be unique. A bad entry stops startup, and the message
+names the entry index, never the key. The keys are sent as the `ApiKey` query
+parameter (Jellyfin 12.4 rejects `api_key`).
+
+Accepted links, per configured host:
+
+- item page: `<base>/web/#/details?id=<itemId>`;
+- Download: `<base>/Items/<itemId>/Download`;
+- stream: `<base>/Videos/<itemId>/…`.
+
+Any `ApiKey` in a pasted URL is dropped. The item stores the key-free item
+page link as its `sourceUrl`. A key-carrying link on a configured server in
+another shape is refused. Movie, episode, video and audio items resolve to one
+playable item; the playable URL is the minted `/api/media/proxy/{token}`. The
+master playlist URL, with the key, lives only in the proxy token record.
+
+Series and season links (SYNC-247) are collections, not single items. Pasted
+into the Media URL field, they open the playlist preview instead of adding
+an item (the REST add answers `playlist_preview_required`). The preview lists
+the episodes through `GET /Shows/{seriesId}/Episodes` (with `SeasonId` for a
+season), in season then episode order. A series lists its specials (season 0)
+last; a season link lists its season as is. Each entry is titled
+`SxxEyy – Name`, carries its runtime, and links to the episode's key-free item
+page, so an import adds plain items that resolve when they play. Episodes the
+server lists as virtual (missing from disk) stay in the preview, unavailable.
+The preview cap (`playlist_import_max_items`) applies, and the result carries
+`truncated` and `totalCount`. A Movie or Episode link given to the preview
+answers `not_a_playlist`.
+
+A configured Jellyfin host joins the private-host allowlist automatically, so
+a Jellyfin server on a private address needs no `proxy_allow_private_hosts`
+entry. The configured hosts are the only addresses this rule adds.
+
+Tracks (SYNC-246), read from the chosen media source's streams:
+
+- audio: every audio stream is an `audioTracks` entry. Each names its own
+  transcoded master with `AudioStreamIndex`, and a viewer's pick swaps to that
+  source (stored per viewer as `audioTrackId`, never room state). The default
+  is the flagged stream, else the first.
+- subtitles: text streams (srt, subrip, ass, ssa, vtt, webvtt) are
+  `textTracks` served as WebVTT by Jellyfin. ASS styling is lost in that
+  conversion. Image streams (PGS, VobSub, DVB) are not burned in; their labels
+  are listed in `unavailableTextTracks` on the item.
+- every track URL carries the key and is minted before it is stored.
+
 ## `.env` files
 
 `--env-file <path>` or `BAKAWATCH_ENV_FILE` reads one `.env` file, above the
@@ -236,4 +297,6 @@ without being named, and the loader never writes to the process environment.
 three proxy URLs never appear in the startup summary or in the per-key source
 report (logged at `debug`): the summary prints the Valkey URL with credentials
 replaced by `***` and the proxies as set/unset, and the report hides
-secret-looking keys plus the URL-valued ones.
+secret-looking keys plus the URL-valued ones. `MEDIA__JELLYFIN_API_KEY` and the
+`media.jellyfin` list (which holds keys) are hidden the same way; the summary
+shows only the server count.

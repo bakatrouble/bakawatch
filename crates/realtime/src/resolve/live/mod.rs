@@ -153,6 +153,7 @@ pub async fn run_resolver(
                 dns: &dns,
                 extractor: &extractor,
                 cors: &cors,
+                jellyfin: &serve.jellyfin,
             })
             .await
         }

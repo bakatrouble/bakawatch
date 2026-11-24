@@ -28,6 +28,8 @@ pub fn ws_config(
         playlist_import_max_items: realtime.playlist_import_max_items,
         ytdlp_timeout_ms: media.ytdlp_timeout_ms,
         proxy_allow_private_hosts: media.proxy_allow_private_hosts_normalized(),
+        // Startup validation rejects a malformed list before this runs.
+        jellyfin: media.jellyfin_servers().unwrap_or_default(),
         ytdlp: media.ytdlp_config(store.valkey_url.clone()),
     }
 }

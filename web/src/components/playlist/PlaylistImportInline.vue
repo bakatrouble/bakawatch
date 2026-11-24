@@ -95,6 +95,12 @@ W03 // client subscription.
                         :aria-label="entry.title"
                         @change="onToggle(entry.entryId, $event)"
                     >
+                    <img
+                        v-if="entry.thumbnailUrl !== null"
+                        :src="entry.thumbnailUrl"
+                        alt=""
+                        class="h-8 w-14 shrink-0 rounded object-cover"
+                    >
                     <span class="min-w-0 flex-1 truncate" :title="entry.title">{{
                         entry.title
                     }}</span>

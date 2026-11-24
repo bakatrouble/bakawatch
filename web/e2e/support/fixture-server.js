@@ -118,6 +118,88 @@ function json(res, status, value) {
     res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
 }
 
+// Fake Jellyfin under /jellyfin/ (SYNC-247): one series with two seasons and
+// a specials season, a virtual (missing) episode, and a Primary image. Every
+// route wants the key in `ApiKey`, the way Jellyfin 12.4 reads it. The key
+// matches `JELLYFIN.key` in e2e/support/config.ts (the debug server gets it
+// through MEDIA__JELLYFIN_API_KEY in playwright.config.ts).
+const JELLYFIN_KEY = 'e2e-jellyfin-key';
+const JF_SERIES = '00000000000000000000000000000100';
+const JF_SEASONS = {
+    '00000000000000000000000000000200': { kind: 'Season', number: 1 },
+    '00000000000000000000000000000300': { kind: 'Season', number: 2 },
+    '00000000000000000000000000000400': { kind: 'Season', number: 0 },
+};
+const JF_EPISODES = [
+    jfEpisode('00000000000000000000000000002000', 2, 1, 'Return', 9e9),
+    jfEpisode('00000000000000000000000000004000', 0, 1, 'Special', 6e9),
+    jfEpisode('00000000000000000000000000001002', 1, 3, 'Missing', null, true),
+    jfEpisode('00000000000000000000000000001001', 1, 2, 'Second', 12e9),
+    jfEpisode('00000000000000000000000000001000', 1, 1, 'Pilot', 18e9),
+];
+// A 1x1 PNG for the Primary image route.
+const JF_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+);
+
+function jfEpisode(id, season, index, name, ticks, virtual = false) {
+    return {
+        Id: id,
+        Type: 'Episode',
+        Name: name,
+        SeriesId: JF_SERIES,
+        SeriesName: 'Show',
+        ParentIndexNumber: season,
+        IndexNumber: index,
+        RunTimeTicks: ticks ?? undefined,
+        LocationType: virtual ? 'Virtual' : 'FileSystem',
+        ImageTags: virtual ? {} : { Primary: 'tag' },
+    };
+}
+
+function serveJellyfin(req, res, pathname) {
+    const url = new URL(req.url ?? '/', `http://${HOST}:${PORT}`);
+    if (url.searchParams.get('ApiKey') !== JELLYFIN_KEY) {
+        json(res, 401, { error: 'unauthorized' });
+        return;
+    }
+    const path = pathname.slice('/jellyfin'.length);
+    const image = /^\/Items\/([0-9a-f]{32})\/Images\/Primary$/.exec(path);
+    if (image !== null) {
+        res.writeHead(200, { 'content-type': 'image/png' }).end(JF_PNG);
+        return;
+    }
+    const episodes = /^\/Shows\/([0-9a-f]{32})\/Episodes$/.exec(path);
+    if (episodes !== null) {
+        const season = url.searchParams.get('SeasonId');
+        const items = JF_EPISODES.filter(
+            (item) => season === null || JF_SEASONS[season]?.number === item.ParentIndexNumber,
+        );
+        json(res, 200, { Items: items, TotalRecordCount: items.length });
+        return;
+    }
+    const item = /^\/Items\/([0-9a-f]{32})$/.exec(path);
+    if (item !== null) {
+        const id = item[1];
+        if (id === JF_SERIES) {
+            json(res, 200, { Id: id, Type: 'Series', Name: 'Show' });
+            return;
+        }
+        const season = JF_SEASONS[id];
+        if (season !== undefined) {
+            json(res, 200, {
+                Id: id,
+                Type: 'Season',
+                Name: `Season ${season.number}`,
+                SeriesId: JF_SERIES,
+            });
+            return;
+        }
+    }
+    json(res, 404, { error: 'not found' });
+}
+
 generate();
 
 const server = createServer(async (req, res) => {
@@ -163,6 +245,10 @@ const server = createServer(async (req, res) => {
     }
     if (pathname.startsWith('/no-cors/') && clipNameFor(pathname) !== null) {
         serveClip(req, res, pathname, false);
+        return;
+    }
+    if (pathname.startsWith('/jellyfin/')) {
+        serveJellyfin(req, res, pathname);
         return;
     }
     res.writeHead(404, { 'content-type': 'text/plain' }).end('no such fixture');

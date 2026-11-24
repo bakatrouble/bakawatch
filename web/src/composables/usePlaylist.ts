@@ -185,7 +185,9 @@ export function usePlaylist(
     }
 
     // POST /api/rooms/{id}/playlist/items {url} — single-URL add,
-    // owner/moderator only. The snapshot fan-out renders the new row.
+    // owner/moderator only. The snapshot fan-out renders the new row. A
+    // series or season link answers playlist-preview-required: it opens the
+    // import preview instead (the input keeps the pasted link).
     async function addUrl(url: string): Promise<boolean> {
         if (url.trim() === '') {
             return false;
@@ -195,6 +197,10 @@ export function usePlaylist(
             await addPlaylistUrl(getRoomId(), url.trim());
             return true;
         } catch (error) {
+            if (error instanceof ApiError && error.code === 'playlist-preview-required') {
+                requestPreview(url.trim());
+                return false;
+            }
             addError.value = failureText(error);
             return false;
         }

@@ -89,6 +89,12 @@ pub struct AudioTrack {
     pub is_default: bool,
     /// True when the note marks an auto-dubbed rendition.
     pub auto_dubbed: bool,
+    /// Playable source of this track on its own (Jellyfin: the transcoded
+    /// master with `AudioStreamIndex`). Unminted until the mint step
+    /// replaces it; absent for yt-dlp renditions, which play through the
+    /// paired master.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub src: Option<String>,
 }
 
 /// One H.264 video-only HLS rung.
@@ -169,6 +175,24 @@ pub struct ResolvedMedia {
     pub is_live: bool,
     /// Split-AV pairing for T20 (YouTube-style separate video/audio HLS).
     pub paired_hls: Option<PairedHls>,
+    /// Upstream thumbnail image (Jellyfin `Images/Primary`), unminted. The
+    /// mint step replaces it with a same-origin proxy URL before it is
+    /// stored as the item's `thumbnailUrl`.
+    pub thumbnail_url: Option<String>,
+    /// Labels of subtitle tracks the resolver cannot serve as text (image
+    /// subtitles such as PGS, VobSub or DVB). Listed, never burned in.
+    pub unavailable_text_tracks: Vec<String>,
+}
+
+/// True when `src` names an API key in its query (`ApiKey` or `api_key`,
+/// any case). Such a URL is minted before it reaches a browser or a room.
+#[must_use]
+pub fn carries_api_key(src: &str) -> bool {
+    url::Url::parse(src).is_ok_and(|url| {
+        url.query_pairs().any(|(key, _)| {
+            key.eq_ignore_ascii_case("apikey") || key.eq_ignore_ascii_case("api_key")
+        })
+    })
 }
 
 /// Why resolution failed (maps to `resolveUserMessage` call sites later).

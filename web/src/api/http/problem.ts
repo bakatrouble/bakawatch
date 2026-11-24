@@ -22,6 +22,7 @@ export const PROBLEM_TYPE = {
     passwordTooShort: 'bakawatch:problem:password_too_short',
     roomNotFound: 'bakawatch:problem:room_not_found',
     playlistLimit: 'bakawatch:problem:playlist_limit',
+    playlistPreviewRequired: 'bakawatch:problem:playlist_preview_required',
     selfActionForbidden: 'bakawatch:problem:self_action_forbidden',
     slugInvalid: 'bakawatch:problem:slug_invalid',
     ssrfBlocked: 'bakawatch:problem:ssrf_blocked',

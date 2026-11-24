@@ -34,6 +34,7 @@ export interface PlaylistPreviewEntry {
     isLive: boolean;
     duplicate: boolean;
     unavailable?: string;
+    thumbnailUrl?: string;
 }
 
 // playlist:preview:result

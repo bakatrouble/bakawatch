@@ -173,9 +173,15 @@ impl ServerMessage {
     pub fn preview_result(
         preview_id: String,
         truncated: bool,
+        total_count: usize,
         entries: Vec<PreviewEntryView>,
     ) -> Self {
-        Self::PreviewResult(PreviewResultMessage::new(preview_id, truncated, entries))
+        Self::PreviewResult(PreviewResultMessage::new(
+            preview_id,
+            truncated,
+            total_count,
+            entries,
+        ))
     }
 
     /// Byte-range read addressed to `target_user_id`'s sockets.
@@ -302,7 +308,7 @@ mod tests {
             ServerMessage::presence_batch("room-1", Vec::new()),
             ServerMessage::room_error("invalid_payload", None),
             ServerMessage::room_error_with_reason("resolve_failed", "boom"),
-            ServerMessage::preview_result("p1".to_owned(), false, Vec::new()),
+            ServerMessage::preview_result("p1".to_owned(), false, 0, Vec::new()),
             ServerMessage::local_media_read("room-1", "q1", "owner-1", "m1", 0, 99),
             ServerMessage::local_media_ready_reply("room-1", "m1"),
             ServerMessage::local_media_signal_receive(

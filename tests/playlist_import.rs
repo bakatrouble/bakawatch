@@ -54,6 +54,7 @@ fn entry(entry_id: &str, index: usize, url: &str) -> PreviewEntry {
         is_live: false,
         duplicate: false,
         unavailable: None,
+        thumbnail_url: None,
     }
 }
 
@@ -71,6 +72,7 @@ fn record(entries: Vec<PreviewEntry>) -> PreviewRecord {
         caller_id: "user-1".to_owned(),
         entries,
         truncated: false,
+        total_count: 0,
     }
 }
 

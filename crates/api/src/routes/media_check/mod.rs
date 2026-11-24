@@ -171,6 +171,9 @@ pub fn production_router_with_metrics(
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&media.proxy_allow_private_hosts_normalized())
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
+    let jellyfin = media
+        .jellyfin_servers()
+        .map_err(|e| format!("invalid media.jellyfin: {e}"))?;
     Ok(router_with_metrics(
         ProductionDeps {
             extractor: ytdlp,
@@ -180,6 +183,7 @@ pub fn production_router_with_metrics(
             )),
             dns: SystemDns,
             allow,
+            jellyfin,
         },
         metrics,
     ))

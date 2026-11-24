@@ -140,6 +140,7 @@ fn input<'a, E: Extractor, T: ProbeTransport>(
         dns,
         extractor,
         cors,
+        jellyfin: &[],
     }
 }
 

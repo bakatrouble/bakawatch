@@ -355,6 +355,7 @@ async fn room_keys_are_gone_after_owner_delete() {
             caller_id: uid.clone(),
             entries: vec![],
             truncated: false,
+            total_count: 0,
         },
     )
     .await

@@ -6,7 +6,10 @@ pub mod cmd;
 pub mod import;
 pub mod local;
 pub mod preview;
+pub mod preview_jellyfin;
 pub mod rest;
 
 #[cfg(test)]
 mod advance_gate_tests;
+#[cfg(test)]
+mod preview_jellyfin_tests;

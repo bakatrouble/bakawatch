@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
+use crate::resolve::thumbnail::THUMBNAIL_URL_EXTRA;
 use crate::room::actionlog::append_with_limit;
 use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{
@@ -173,11 +174,27 @@ pub fn apply_resolved(
     item.extra
         .insert("audioTracks".to_owned(), json!(resolved.audio_tracks));
     item.extra.insert(
+        "unavailableTextTracks".to_owned(),
+        json!(resolved.unavailable_text_tracks),
+    );
+    item.extra.insert(
         "defaultStreamId".to_owned(),
         json!(resolved.default_stream_id),
     );
     item.extra
         .insert("isLive".to_owned(), json!(resolved.is_live));
+    // A resolved thumbnail (Jellyfin `Images/Primary`, already minted) is
+    // served as `thumbnailUrl`; without one, a stale value is dropped so the
+    // generated-thumbnail job can run again.
+    match &resolved.thumbnail_url {
+        Some(url) => {
+            item.extra
+                .insert(THUMBNAIL_URL_EXTRA.to_owned(), json!(url));
+        }
+        None => {
+            item.extra.remove(THUMBNAIL_URL_EXTRA);
+        }
+    }
     if let Some(d) = resolved.duration_secs {
         item.extra.insert("durationSeconds".to_owned(), json!(d));
     }

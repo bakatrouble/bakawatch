@@ -12,6 +12,7 @@ use rune_config::ConfigErrors;
 use crate::cli::{AdminCommand, Cli, Commands};
 use crate::config::{ConfigError, FileLayers, ServeArgs, load_with};
 
+mod jellyfin;
 mod layers;
 
 const VALKEY_URL: &str = "redis://valkey:6379";

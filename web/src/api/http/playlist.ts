@@ -93,6 +93,12 @@ function throwPlaylistError(
     if (status === 400 && problem.type === PROBLEM_TYPE.ssrfBlocked) {
         throw new ApiError('ssrf-blocked', ssrfText(problem.detail, url));
     }
+    if (status === 409 && problem.type === PROBLEM_TYPE.playlistPreviewRequired) {
+        throw new ApiError(
+            'playlist-preview-required',
+            'This link names a series or season. Its episodes import as a playlist preview.',
+        );
+    }
     throw new ApiError('playlist-failed', problemText(problem, `${action} (HTTP ${status}).`));
 }
 

@@ -170,6 +170,7 @@ fn audio_track(
         language: Some(lang.to_owned()),
         is_default,
         auto_dubbed,
+        src: None,
     }
 }
 

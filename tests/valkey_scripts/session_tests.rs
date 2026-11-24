@@ -163,6 +163,7 @@ async fn valkey_take_room_previews_and_media() {
                 caller_id: "owner-1".to_owned(),
                 entries: vec![],
                 truncated: false,
+                total_count: 0,
             },
         )
         .await

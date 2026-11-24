@@ -1375,6 +1375,11 @@ components:
           - string
           - "null"
           description: Unavailability reason; absent when the entry can be imported.
+        thumbnailUrl:
+          type:
+          - string
+          - "null"
+          description: Minted proxy URL of the entry's thumbnail, when it has one.
       required:
       - entryId
       - index
@@ -1395,20 +1400,26 @@ components:
         truncated:
           type: boolean
           description: True when enumeration was cut at the import cap.
+        totalCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Entries the source listed before the import cap was applied.
         entries:
           type: array
           items:
             $ref: "#/components/schemas/PreviewEntryView"
-          description: "`{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?}` entries."
+          description: "`{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?, thumbnailUrl?}` entries."
       required:
       - type
       - previewId
       - truncated
+      - totalCount
       - entries
       description: |-
         Stored preview enumeration for one `playlist:preview` (T23).
 
-        Answers the sender's socket only. Entries render without the stored URL; `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`.
+        Answers the sender's socket only. Entries render without the stored URL; `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`, and `totalCount` is the number of entries the source listed before the cut.
     Role:
       type: string
       enum:
@@ -1959,10 +1970,14 @@ components:
           type:
           - string
           - "null"
+        audioTrackId:
+          type:
+          - string
+          - "null"
         updatedAt:
           type: integer
           format: int64
-      description: "One viewer's choice for one playlist item: rendition (`streamId`) and/or caption track (`textTrackId`, `null` disables captions explicitly)."
+      description: "One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`)."
     ViewerMediaPreferencesMessage:
       type: object
       properties:
@@ -1989,6 +2004,13 @@ components:
           description: >-
             Caption-track choice (`null` disables captions explicitly). Absent means no
             change; explicit `null` clears.
+        audioTrackId:
+          type:
+          - string
+          - "null"
+          description: >-
+            Audio-track choice (`audioTracks[].id`, `null` clears it to the item default).
+            Absent means no change; explicit `null` clears.
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-

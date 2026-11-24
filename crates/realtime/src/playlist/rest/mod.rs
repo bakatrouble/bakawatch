@@ -34,6 +34,9 @@ pub enum PlaylistRestError {
     PreviewNotFound,
     /// The room playlist is full.
     PlaylistLimit,
+    /// The pasted link names a Jellyfin series or season: it imports through
+    /// the playlist preview, not as one item.
+    PreviewRequired,
     /// The URL was refused by the SSRF gate (the reason is public).
     Ssrf(String),
     /// The caller may not do this; the detail says why.

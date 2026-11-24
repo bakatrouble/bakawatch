@@ -126,6 +126,8 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
         audio_tracks: vec![],
         is_live: false,
         paired_hls: None,
+        thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
     };
     apply_resolved(state, &id, &media, ctx).expect("resolve");
     id
@@ -282,6 +284,7 @@ async fn retry_resets_and_resolver_marks_ready() {
         dns: &dns,
         extractor: &extractor,
         cors: &cors,
+        jellyfin: &[],
     })
     .await
     .expect("fake resolver succeeds");

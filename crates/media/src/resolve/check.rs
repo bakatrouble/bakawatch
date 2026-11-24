@@ -4,13 +4,15 @@
 use std::sync::Arc;
 
 use super::cors_probe::{CorsProbe, ProbeTransport};
+use super::jellyfin;
 use super::{Extractor, ResolveFailure, ResolveInput, resolve_media_source};
+use crate::config::JellyfinServer;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::DnsLookup;
 use bakawatch_schema::shared::PlaybackMode;
 
-/// What a check depends on: the extractor, the CORS probe, DNS, and the
-/// private-host allow list.
+/// What a check depends on: the extractor, the CORS probe, DNS, the
+/// private-host allow list, and the configured Jellyfin servers.
 pub struct CheckDeps<E: Extractor, T: ProbeTransport, D: DnsLookup> {
     /// Resolves the page to its streams.
     pub extractor: E,
@@ -20,6 +22,8 @@ pub struct CheckDeps<E: Extractor, T: ProbeTransport, D: DnsLookup> {
     pub dns: D,
     /// Private hosts the operator allowed.
     pub allow: AllowList,
+    /// Configured Jellyfin servers (`[media] jellyfin`).
+    pub jellyfin: Vec<JellyfinServer>,
 }
 
 impl<E, T, D> Clone for CheckDeps<E, T, D>
@@ -34,6 +38,7 @@ where
             cors: Arc::clone(&self.cors),
             dns: self.dns.clone(),
             allow: self.allow.clone(),
+            jellyfin: self.jellyfin.clone(),
         }
     }
 }
@@ -106,7 +111,10 @@ where
         Ok(parsed) if parsed.scheme() == "http" || parsed.scheme() == "https" => parsed,
         _ => return Err(InvalidUrl),
     };
-    let url = parsed.to_string();
+    // A configured Jellyfin link is reported as its key-free item page link;
+    // a keyed link in an unsupported shape is not a usable URL here.
+    let url =
+        jellyfin::normalize_pasted(parsed.as_str(), &deps.jellyfin).map_err(|_| InvalidUrl)?;
     let resolved = resolve_media_source(ResolveInput {
         url: &url,
         name: None,
@@ -114,6 +122,7 @@ where
         dns: &deps.dns,
         extractor: &deps.extractor,
         cors: &deps.cors,
+        jellyfin: &deps.jellyfin,
     })
     .await;
     Ok(match resolved {

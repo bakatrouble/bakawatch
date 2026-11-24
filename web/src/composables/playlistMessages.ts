@@ -13,6 +13,8 @@ export interface PlaylistPreviewEntry {
     isLive: boolean;
     duplicate: boolean;
     unavailable: string | null;
+    // Minted proxy URL of the entry's thumbnail; null when it has none.
+    thumbnailUrl: string | null;
 }
 
 export interface PlaylistPreviewState {
@@ -99,11 +101,13 @@ function parsePreviewEntry(raw: unknown, fallbackIndex: number): PlaylistPreview
         isLive: record.isLive === true,
         duplicate: record.duplicate === true,
         unavailable: asString(record.unavailable),
+        thumbnailUrl: asString(record.thumbnailUrl),
     };
 }
 
-// playlist:preview:result {previewId, entries[], truncated}.
-// The server sends no totalCount; the mock shape may carry one.
+// playlist:preview:result {previewId, entries[], truncated, totalCount}.
+// totalCount is the listed size before the import cap; null for an older
+// server that omits it.
 export function parsePlaylistPreview(message: WireMessage): PlaylistPreviewState | null {
     const frame = unwrapPayload(message);
     if (frame.type !== 'playlist:preview:result') {

@@ -16,8 +16,9 @@ pub struct SeekPreview {
     pub updated_at: i64,
 }
 
-/// One viewer's choice for one playlist item: rendition (`streamId`) and/or
-/// caption track (`textTrackId`, `null` disables captions explicitly).
+/// One viewer's choice for one playlist item: rendition (`streamId`), caption
+/// track (`textTrackId`, `null` disables captions explicitly) and audio track
+/// (`audioTrackId`).
 /// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +27,8 @@ pub struct ViewerMediaPreference {
     pub stream_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_track_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_track_id: Option<String>,
     #[serde(default)]
     pub updated_at: i64,
 }

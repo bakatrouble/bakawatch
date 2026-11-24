@@ -17,8 +17,10 @@ use tower_sessions::Session;
 use super::{PlaylistState, decode_body, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_egress::dns::SystemDns;
+use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_realtime::playlist::cmd::add_resolving;
 use bakawatch_realtime::playlist::local::{AddLocalParams, add_local, parse_add_local};
+use bakawatch_realtime::playlist::preview_jellyfin::names_collection;
 use bakawatch_realtime::playlist::rest::{
     FollowUp, PlaylistRestError, RestIdentity, RestMutation, mutate,
 };
@@ -41,7 +43,7 @@ use bakawatch_schema::http::{AddLocalRequest, AddUrlRequest};
 /// @return 400: $ProblemBody application/problem+json "invalid_payload or ssrf_blocked"
 /// @return 403: $ProblemBody application/problem+json "unauthorized"
 /// @return 404: $ProblemBody application/problem+json "Unknown room or item"
-/// @return 409: $ProblemBody application/problem+json "playlist_limit"
+/// @return 409: $ProblemBody application/problem+json "playlist_limit, or playlist_preview_required for a Jellyfin series or season link (preview it instead)"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
 pub async fn add_url_handler(
     State(state): State<PlaylistState>,
@@ -59,7 +61,15 @@ pub async fn add_url_handler(
         serve: &engine,
         session_actor: session_actor(&state.store, &session),
     };
-    let url = req.url.clone();
+    // A Jellyfin link is stored, logged and resolved as its key-free item
+    // page link. A keyed link in an unsupported shape is refused here.
+    let Ok(url) = normalize_pasted(req.url.trim(), &engine.jellyfin) else {
+        return error_response(PlaylistRestError::InvalidPayload);
+    };
+    // A series or season link imports through the preview (SYNC-247).
+    if names_collection(&url, &engine.jellyfin).await {
+        return error_response(PlaylistRestError::PreviewRequired);
+    }
     let name = req.name.clone();
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),

@@ -29,12 +29,16 @@ pub struct PreviewEntryView {
     /// Unavailability reason; absent when the entry can be imported.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unavailable: Option<String>,
+    /// Minted proxy URL of the entry's thumbnail, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail_url: Option<String>,
 }
 
 /// Stored preview enumeration for one `playlist:preview` (T23).
 ///
 /// Answers the sender's socket only. Entries render without the stored URL;
-/// `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`.
+/// `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`, and `totalCount`
+/// is the number of entries the source listed before the cut.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -49,8 +53,10 @@ pub struct PreviewResultMessage {
     pub preview_id: String,
     /// True when enumeration was cut at the import cap.
     pub truncated: bool,
+    /// Entries the source listed before the import cap was applied.
+    pub total_count: usize,
     /// `{entryId, index, title, durationSeconds?, isLive, duplicate,
-    /// unavailable?}` entries.
+    /// unavailable?, thumbnailUrl?}` entries.
     pub entries: Vec<PreviewEntryView>,
 }
 
@@ -60,11 +66,17 @@ impl PreviewResultMessage {
 
     /// Build the preview result for `preview_id`.
     #[must_use]
-    pub fn new(preview_id: String, truncated: bool, entries: Vec<PreviewEntryView>) -> Self {
+    pub fn new(
+        preview_id: String,
+        truncated: bool,
+        total_count: usize,
+        entries: Vec<PreviewEntryView>,
+    ) -> Self {
         Self {
             msg_type: Self::TYPE.to_owned(),
             preview_id,
             truncated,
+            total_count,
             entries,
         }
     }

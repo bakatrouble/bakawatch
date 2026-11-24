@@ -138,6 +138,7 @@ pub fn build_audio_tracks(formats: &[FormatInfo], video_language: Option<&str>) 
                 .filter(|l| !l.is_empty()),
             is_default: index == 0,
             auto_dubbed: is_dubbed_auto(format),
+            src: None,
         })
         .collect()
 }

@@ -10,6 +10,7 @@
 //! `REALTIME__` prefix (`REALTIME__ROOM_PLAYLIST_LIMIT`, ...); in a TOML file
 //! they are `[realtime] room_playlist_limit`, and so on.
 
+use bakawatch_media::config::JellyfinServer;
 use bakawatch_media::ytdlp::YtDlpConfig;
 use serde::Deserialize;
 
@@ -85,6 +86,9 @@ pub struct WsConfig {
     pub ytdlp_timeout_ms: u64,
     /// `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS`: SSRF exemptions for the media gate.
     pub proxy_allow_private_hosts: Vec<String>,
+    /// `[media] jellyfin`: the configured Jellyfin servers the resolver may
+    /// fetch from (SYNC-245). Validated at startup.
+    pub jellyfin: Vec<JellyfinServer>,
     /// Media-pipeline config (yt-dlp binary, proxy, timeouts, Valkey URL),
     /// filled from the same media settings the API `ws_config` helper reads.
     pub ytdlp: YtDlpConfig,
@@ -104,6 +108,7 @@ impl WsConfig {
             playlist_import_max_items: 50,
             ytdlp_timeout_ms: 30_000,
             proxy_allow_private_hosts: Vec::new(),
+            jellyfin: Vec::new(),
             ytdlp: YtDlpConfig {
                 ytdlp_bin: std::path::PathBuf::from("yt-dlp"),
                 ffmpeg_bin: std::path::PathBuf::from("ffmpeg"),

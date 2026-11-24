@@ -122,4 +122,12 @@ pub struct ViewerMediaPreferencesMessage {
         skip_serializing_if = "Option::is_none"
     )]
     pub text_track_id: Option<Option<String>>,
+    /// Audio-track choice (`audioTracks[].id`, `null` clears it to the
+    /// item default). Absent means no change; explicit `null` clears.
+    #[serde(
+        default,
+        deserialize_with = "opt_opt_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub audio_track_id: Option<Option<String>>,
 }
