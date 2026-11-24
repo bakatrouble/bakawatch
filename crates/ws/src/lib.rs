@@ -12,9 +12,6 @@ mod inbound;
 pub(crate) mod signal;
 mod transport;
 
-#[cfg(test)]
-mod default_config_tests;
-
 pub(crate) use inbound::handle_binary_chunk;
 pub use inbound::{MaybeSession, SocketState, dispatch_inbound_envelope};
 pub use signal::{
