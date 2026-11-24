@@ -108,14 +108,25 @@ function entryLoading(entry: PresenceEntry): boolean {
     return presenceRecord(entry).loading === true;
 }
 
+// Zero means the participant has not sent a heartbeat yet: no clock to age.
 function entryUpdatedAt(entry: PresenceEntry): number | null {
     const updatedAt = presenceRecord(entry).updatedAt;
-    return typeof updatedAt === 'number' ? updatedAt : null;
+    return typeof updatedAt === 'number' && updatedAt > 0 ? updatedAt : null;
 }
+
+// The batch entry carries the display name and role, so a viewer who joined
+// after this client's snapshot still reads by name. The snapshot info is the
+// fallback for entries without a name; the raw user id is the last resort.
+function entryName(entry: PresenceEntry, detail: { name: string } | undefined): string {
+    if (typeof entry.username === 'string' && entry.username !== '') {
+        return entry.username;
+    }
+    return detail?.name ?? entry.userId;
+}
+
 // Cards for the Users strip: presence entries joined with the snapshot
-// participant info (name/role), falling back to the raw user id. The error
-// rides along for the badge; a missing position stays NaN and renders as
-// "--:--" via formatMs.
+// participant info (name/role). The error rides along for the badge; a
+// missing position stays NaN and renders as "--:--" via formatMs.
 export function buildPresenceUsers(
     entries: BatchEntry[],
     info: ParticipantInfo,
@@ -125,12 +136,12 @@ export function buildPresenceUsers(
         const detail = info.get(entry.userId);
         return {
             userId: entry.userId,
-            name: detail?.name ?? entry.userId,
+            name: entryName(entry, detail),
             positionMs: entryPositionMs(entry),
             paused: entryPaused(entry),
             loading: entryLoading(entry) ?? false,
             error: entryError(entry),
-            role: detail?.role ?? null,
+            role: entry.role ?? detail?.role ?? null,
             isSelf: selfUid !== null && entry.userId === selfUid,
             updatedAt: entryUpdatedAt(entry),
         };

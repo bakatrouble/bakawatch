@@ -347,7 +347,8 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
         }
     };
 
-    state.registry().leave_all(sock.id).await;
+    let departed = state.registry().leave_all(sock.id).await;
+    state.note_participants_left(&departed).await; // Drop rows, announce the room.
     state.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
     tracing::info!(
         socket_id = sock.id,

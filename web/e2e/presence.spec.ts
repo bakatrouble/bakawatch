@@ -10,20 +10,12 @@ import {
 } from './support/helpers';
 
 const JOIN_PASSWORD = 'join-me-please';
-// Presence entries are only removed from the strip after the client-side
-// staleness window (RoomPresence HIDE_MS = 60 s): the server keeps a
-// participant row after its socket disconnects.
-const PRESENCE_HIDE_MS = 60_000;
 
 test('a second context joins the viewer strip and leaving retires the entry', async ({
     page,
     browser,
 }) => {
-    test.setTimeout(PRESENCE_HIDE_MS * 2);
     const roomId = await createRandomRoom(page);
-    // The presence reporter reads the player, so a queued item is needed.
-    await addMedia(page, MEDIA.long);
-    await expectReady(page, 0);
 
     const viewer = await browser.newContext();
     const viewerPage = await viewer.newPage();
@@ -41,15 +33,45 @@ test('a second context joins the viewer strip and leaving retires the entry', as
         1,
     );
 
+    // The server drops the closed socket's participant and fans out the
+    // batch, so the strip updates without waiting for a staleness window.
     await viewer.close();
-    // The closed tab stops sending heartbeats; once the entry is older than
-    // the staleness window the strip drops it.
-    await expect
-        .poll(() => ownerStrip.locator('.room-presence-total').getAttribute('aria-label'), {
-            timeout: PRESENCE_HIDE_MS + 30_000,
-            intervals: [2000],
-        })
-        .toBe('1 viewers');
+    await expect(ownerStrip.locator('.room-presence-total')).toHaveAttribute(
+        'aria-label',
+        '1 viewers',
+        { timeout: TIMEOUTS.ui },
+    );
+});
+
+test('a viewer joining a room without media is counted and listed by name', async ({
+    page,
+    browser,
+}) => {
+    const roomId = await createRandomRoom(page);
+
+    const viewer = await browser.newContext();
+    const viewerPage = await viewer.newPage();
+    await joinRoom(viewerPage, roomId);
+
+    const viewerStrip = viewerPage.getByRole('region', { name: 'Viewers' });
+    const ownerStrip = page.getByRole('region', { name: 'Viewers' });
+    await expect(ownerStrip.locator('.room-presence-total')).toHaveAttribute(
+        'aria-label',
+        '2 viewers',
+        { timeout: TIMEOUTS.ui },
+    );
+    // The name this viewer sees on its own row must be the name the owner's
+    // strip shows for that viewer: no raw user id in either strip.
+    const selfName = (
+        await viewerStrip
+            .locator('.room-presence-user:has([aria-label="You"]) .room-presence-name')
+            .textContent()
+    )?.trim();
+    expect(selfName).toBeTruthy();
+    await expect(
+        ownerStrip.locator('.room-presence-name', { hasText: selfName ?? '' }),
+    ).toHaveCount(1, { timeout: TIMEOUTS.ui });
+    await viewer.close();
 });
 
 test('a guest gets no playlist form, settings or delete until the default role changes', async ({

@@ -90,7 +90,7 @@ mod tests {
             .await
             .expect("seed");
         let sock = state.registry().alloc_socket();
-        state.registry().join(room, sock).await;
+        state.registry().join(room, sock, None).await;
         (state, sock)
     }
 
