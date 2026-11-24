@@ -7,7 +7,7 @@ use std::net::IpAddr;
 
 use axum::Json;
 use axum::Router;
-use axum::extract::{Path, Query};
+use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -38,11 +38,12 @@ fn jf(base: &str, key: &str) -> JellyfinServer {
     }
 }
 
-/// The fake Jellyfin: `GET /Items/{id}` with the `ApiKey` query check.
-async fn item(Path(id): Path<String>, Query(query): Query<HashMap<String, String>>) -> Response {
+/// The fake Jellyfin: `GET /Items?ids=` with the `ApiKey` query check.
+async fn item(Query(query): Query<HashMap<String, String>>) -> Response {
     if query.get("ApiKey").map(String::as_str) != Some(KEY) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    let id = query.get("ids").cloned().unwrap_or_default();
     let body = match id.as_str() {
         EP => json!({
             "Id": EP, "Type": "Episode", "Name": "Pilot", "SeriesName": "Show",
@@ -66,9 +67,9 @@ async fn item(Path(id): Path<String>, Query(query): Query<HashMap<String, String
         }),
         SERIES => json!({"Id": SERIES, "Type": "Series", "Name": "Show"}),
         BOOK => json!({"Id": BOOK, "Type": "Book", "Name": "Novel"}),
-        _ => return StatusCode::NOT_FOUND.into_response(),
+        _ => return Json(json!({"Items": []})).into_response(),
     };
-    Json(body).into_response()
+    Json(json!({"Items": [body]})).into_response()
 }
 
 /// Start the fake server on a free loopback port; returns its base URL.
@@ -77,7 +78,9 @@ async fn serve() -> String {
         .await
         .expect("bind");
     let addr = listener.local_addr().expect("addr");
-    let app = Router::new().route("/Items/{id}", get(item));
+    let app = Router::new()
+        .route("/Items", get(item))
+        .route("/Items/{id}", get(|| async { StatusCode::BAD_REQUEST }));
     tokio::spawn(async move {
         axum::serve(listener, app).await.ok();
     });

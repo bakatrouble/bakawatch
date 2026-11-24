@@ -26,7 +26,21 @@ pub const MAX_STREAMING_BITRATE: u64 = 120_000_000;
 /// Jellyfin reports `RunTimeTicks` in 100 ns units.
 pub(super) const TICKS_PER_SECOND: i64 = 10_000_000;
 
-/// The subset of `GET /Items/{id}` the resolver reads.
+/// Failure text for an item Jellyfin does not know (404 or an empty list).
+const ITEM_NOT_FOUND: &str = "Jellyfin item not found (it may have been removed)";
+
+/// `Fields` for the item query: sources and their streams for tracks.
+const ITEM_FIELDS: &str = "MediaSources,MediaStreams";
+
+/// `GET /Items?ids=…` answer: the matching items.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct ItemsPage {
+    #[serde(default)]
+    items: Vec<ItemDto>,
+}
+
+/// The subset of one item from `GET /Items?ids=…` the resolver reads.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub(super) struct ItemDto {
@@ -134,12 +148,24 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
     })
 }
 
-/// `GET /Items/{id}` with the server key.
+/// `GET /Items?ids={id}` with the server key. Jellyfin 12.4 answers
+/// `GET /Items/{id}` with 400 unless a user id is given, and an API key has no
+/// user; the list query needs none. List items carry `MediaSources` (with
+/// their streams) only when asked for in `Fields`.
 pub(super) async fn fetch_item(
     server: &JellyfinServer,
     item_id: &str,
 ) -> Result<ItemDto, ResolveFailure> {
-    get_json(server, &format!("Items/{item_id}"), &[]).await
+    let page: ItemsPage = get_json(
+        server,
+        "Items",
+        &[("ids", item_id), ("Fields", ITEM_FIELDS)],
+    )
+    .await?;
+    page.items
+        .into_iter()
+        .next()
+        .ok_or_else(|| ResolveFailure::MetadataFailed(ITEM_NOT_FOUND.to_owned()))
 }
 
 /// `GET <base>/<path>?<pairs…>&ApiKey=<key>`, decoded as JSON. Status and
@@ -160,9 +186,7 @@ pub(super) async fn get_json<T: DeserializeOwned>(
         .map_err(|e| ResolveFailure::SourceUnreachable(unreachable_text(&e)))?;
     let status = response.status();
     if status == StatusCode::NOT_FOUND {
-        return Err(ResolveFailure::MetadataFailed(
-            "Jellyfin item not found (it may have been removed)".to_owned(),
-        ));
+        return Err(ResolveFailure::MetadataFailed(ITEM_NOT_FOUND.to_owned()));
     }
     if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
         return Err(ResolveFailure::MetadataFailed(

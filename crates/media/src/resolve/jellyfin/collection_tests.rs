@@ -65,23 +65,21 @@ fn episodes() -> Vec<Value> {
     ]
 }
 
-/// `GET /Items/{id}`: the series, its seasons, and one movie.
-async fn item(
-    Path(item_id): Path<String>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Response {
+/// `GET /Items?ids=`: the series, its seasons, and one movie.
+async fn item(Query(query): Query<HashMap<String, String>>) -> Response {
     if query.get("ApiKey").map(String::as_str) != Some(KEY) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    let item_id = query.get("ids").cloned().unwrap_or_default();
     let body = match item_id.as_str() {
         SERIES => json!({"Id": SERIES, "Type": "Series", "Name": "Show"}),
         SEASON_1 | SEASON_2 | SEASON_0 => {
             json!({"Id": item_id.clone(), "Type": "Season", "Name": "Season", "SeriesId": SERIES})
         }
         MOVIE => json!({"Id": MOVIE, "Type": "Movie", "Name": "Film", "RunTimeTicks": 0}),
-        _ => return StatusCode::NOT_FOUND.into_response(),
+        _ => return Json(json!({"Items": []})).into_response(),
     };
-    Json(body).into_response()
+    Json(json!({"Items": [body]})).into_response()
 }
 
 /// `GET /Shows/{seriesId}/Episodes`, scoped by `SeasonId` when given.
@@ -116,7 +114,8 @@ async fn serve() -> String {
         .expect("bind");
     let addr = listener.local_addr().expect("addr");
     let app = Router::new()
-        .route("/Items/{id}", get(item))
+        .route("/Items", get(item))
+        .route("/Items/{id}", get(|| async { StatusCode::BAD_REQUEST }))
         .route("/Shows/{id}/Episodes", get(listing));
     tokio::spawn(async move {
         axum::serve(listener, app).await.ok();

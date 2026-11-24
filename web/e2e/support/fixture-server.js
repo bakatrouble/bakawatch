@@ -192,23 +192,29 @@ function serveJellyfin(req, res, pathname) {
         json(res, 200, { Items: items, TotalRecordCount: items.length });
         return;
     }
-    const item = /^\/Items\/([0-9a-f]{32})$/.exec(path);
-    if (item !== null) {
-        const id = item[1];
-        if (id === JF_SERIES) {
-            json(res, 200, { Id: id, Type: 'Series', Name: 'Show' });
-            return;
-        }
+    // Jellyfin 12.4 refuses the single-item path without a user id, which an
+    // API key never has; the server must use the list query below.
+    if (/^\/Items\/([0-9a-f]{32})$/.test(path)) {
+        json(res, 400, { error: 'Error processing request.' });
+        return;
+    }
+    if (path === '/Items') {
+        const id = url.searchParams.get('ids') ?? '';
         const season = JF_SEASONS[id];
-        if (season !== undefined) {
-            json(res, 200, {
+        let found = null;
+        if (id === JF_SERIES) {
+            found = { Id: id, Type: 'Series', Name: 'Show' };
+        } else if (season !== undefined) {
+            found = {
                 Id: id,
                 Type: 'Season',
                 Name: `Season ${season.number}`,
                 SeriesId: JF_SERIES,
-            });
-            return;
+            };
         }
+        const items = found === null ? [] : [found];
+        json(res, 200, { Items: items, TotalRecordCount: items.length });
+        return;
     }
     json(res, 404, { error: 'not found' });
 }
