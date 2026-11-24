@@ -17,6 +17,7 @@ async fn jellyfin_item_stores_no_key_in_playable_streams_or_thumbnail() {
     let thumb = format!("https://cdn.example/Items/abc/Images/Primary?ApiKey={KEY}");
     let mut state = seeded_state("https://cdn.example/web/#/details?id=abc", "", "resolving");
     let media = ResolvedMedia {
+        sponsor_segments: Vec::new(),
         chapters: Vec::new(),
         source_url: "https://cdn.example/web/#/details?id=abc".to_owned(),
         playable_url: master.clone(),

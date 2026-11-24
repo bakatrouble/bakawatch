@@ -155,6 +155,7 @@ fn native_media(input_url: &str, shaped: &str, title: String) -> ResolvedMedia {
         thumbnail_url: None,
         unavailable_text_tracks: Vec::new(),
         chapters: Vec::new(),
+        sponsor_segments: Vec::new(),
     }
 }
 
@@ -265,6 +266,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         thumbnail_url: None,
         unavailable_text_tracks: Vec::new(),
         chapters: chapters::build_chapters(&info.chapters, duration_secs),
+        sponsor_segments: Vec::new(),
     })
 }
 

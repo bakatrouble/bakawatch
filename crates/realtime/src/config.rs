@@ -89,6 +89,9 @@ pub struct WsConfig {
     /// `[media] jellyfin`: the configured Jellyfin servers the resolver may
     /// fetch from (SYNC-245). Validated at startup.
     pub jellyfin: Vec<JellyfinServer>,
+    /// `MEDIA__SPONSORBLOCK_BASE_URL`: SponsorBlock API base for YouTube
+    /// items; `None` leaves items without segments (SYNC-259).
+    pub sponsorblock_base_url: Option<String>,
     /// Media-pipeline config (yt-dlp binary, proxy, timeouts, Valkey URL),
     /// filled from the same media settings the API `ws_config` helper reads.
     pub ytdlp: YtDlpConfig,
@@ -109,6 +112,7 @@ impl WsConfig {
             ytdlp_timeout_ms: 30_000,
             proxy_allow_private_hosts: Vec::new(),
             jellyfin: Vec::new(),
+            sponsorblock_base_url: None,
             ytdlp: YtDlpConfig {
                 ytdlp_bin: std::path::PathBuf::from("yt-dlp"),
                 ffmpeg_bin: std::path::PathBuf::from("ffmpeg"),

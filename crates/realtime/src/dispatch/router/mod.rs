@@ -71,6 +71,8 @@ impl HandlerId {
             "playback:seek" => Some(Self::Playback(PlaybackOp::Seek)),
             "playback:rate" => Some(Self::Playback(PlaybackOp::Rate)),
             "playback:loop:video" => Some(Self::Playback(PlaybackOp::LoopVideo)),
+            "sponsorblock:cancel" => Some(Self::Playback(PlaybackOp::SponsorCancel)),
+            "sponsorblock:undo" => Some(Self::Playback(PlaybackOp::SponsorUndo)),
             "playlist:select"
             | "playlist:advance"
             | "playlist:item:error"

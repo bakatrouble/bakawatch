@@ -41,7 +41,7 @@ use crate::ws::{
 pub enum ServerMessage {
     /// Full room projection (join and every mutation).
     #[serde(rename = "room:snapshot")]
-    RoomSnapshot(RoomSnapshotMessage),
+    RoomSnapshot(Box<RoomSnapshotMessage>),
     /// Structure-change notice (join/ticker and playback shapes).
     #[serde(rename = "room:control")]
     RoomControl(RoomControlMessage),
@@ -87,16 +87,16 @@ impl ServerMessage {
     /// Full room projection for `state`.
     #[must_use]
     pub fn room_snapshot(state: &RoomState, youtube_iframe_default: bool, permanent: bool) -> Self {
-        Self::RoomSnapshot(RoomSnapshotMessage::new(
+        Self::RoomSnapshot(Box::new(RoomSnapshotMessage::new(
             state.room_id.clone(),
             snapshot_payload(state, youtube_iframe_default, permanent),
-        ))
+        )))
     }
 
     /// `room:snapshot` from an already-built projection.
     #[must_use]
     pub fn room_snapshot_with(room_id: String, payload: RoomSnapshotPayload) -> Self {
-        Self::RoomSnapshot(RoomSnapshotMessage::new(room_id, payload))
+        Self::RoomSnapshot(Box::new(RoomSnapshotMessage::new(room_id, payload)))
     }
 
     /// Join/ticker `room:control` for `state`.

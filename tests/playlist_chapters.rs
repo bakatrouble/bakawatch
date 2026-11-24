@@ -41,6 +41,7 @@ fn state() -> RoomState {
 
 fn media_with_chapters(url: &str, chapters: Vec<PlaylistChapter>) -> ResolvedMedia {
     ResolvedMedia {
+        sponsor_segments: Vec::new(),
         chapters,
         source_url: url.to_owned(),
         playable_url: "https://cdn.example/720.mp4".to_owned(),

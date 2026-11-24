@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 
 use crate::room::PresenceFields;
+use crate::room::sponsor::SponsorBlockSettings;
 use crate::room::{
     ActionLogEntry, Creator, Participant, Playback, PlaylistItem, Role, RoomSecurity, RoomState,
 };
@@ -27,6 +28,9 @@ pub struct DurableRoom {
     pub creator: Creator,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_iframe: Option<bool>,
+    /// SponsorBlock settings; absent means the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponsor_block: Option<SponsorBlockSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
     #[serde(default)]
@@ -115,6 +119,7 @@ pub fn split(state: &RoomState) -> (DurableRoom, EphemeralRoom) {
             owner_updated_at: state.owner_updated_at,
             creator: state.creator.clone(),
             youtube_iframe: state.youtube_iframe,
+            sponsor_block: state.sponsor_block.clone(),
             display_name: state.display_name.clone(),
             permanent: state.permanent,
             playlist: state.playlist.clone(),
@@ -172,6 +177,7 @@ pub fn merge(durable: DurableRoom, ephemeral: EphemeralRoom) -> RoomState {
         owner_updated_at: durable.owner_updated_at,
         creator: durable.creator,
         youtube_iframe: durable.youtube_iframe,
+        sponsor_block: durable.sponsor_block,
         display_name: durable.display_name,
         permanent: durable.permanent,
         empty_since_ms: ephemeral.empty_since_ms,

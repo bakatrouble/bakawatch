@@ -17,7 +17,7 @@ pub const MIN_PLAYBACK_RATE: f64 = 0.25;
 /// `playback:rate` upper bound.
 pub const MAX_PLAYBACK_RATE: f64 = 3.0;
 
-/// The six C2S playback commands.
+/// The C2S playback commands (six T11 commands, two SponsorBlock commands).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlaybackOp {
     Play,
@@ -25,16 +25,20 @@ pub enum PlaybackOp {
     Seek,
     Rate,
     LoopVideo,
+    SponsorCancel,
+    SponsorUndo,
 }
 
 impl PlaybackOp {
     /// Every command, for router registration.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::Play,
         Self::Pause,
         Self::Seek,
         Self::Rate,
         Self::LoopVideo,
+        Self::SponsorCancel,
+        Self::SponsorUndo,
     ];
 
     /// Wire message type.
@@ -46,6 +50,8 @@ impl PlaybackOp {
             Self::Seek => "playback:seek",
             Self::Rate => "playback:rate",
             Self::LoopVideo => "playback:loop:video",
+            Self::SponsorCancel => "sponsorblock:cancel",
+            Self::SponsorUndo => "sponsorblock:undo",
         }
     }
 
@@ -167,6 +173,40 @@ pub struct PlaybackLoopVideoMessage {
     pub mode: LoopMode,
 }
 
+/// Cancel the room's pending SponsorBlock skip (owner or moderator).
+/// The room plays through that segment.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "sponsorblock:cancel"
+pub struct SponsorCancelMessage {
+    /// Message name, fixed to `sponsorblock:cancel`.
+    #[serde(rename = "type", default)]
+    pub msg_type: String,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
+}
+
+/// Undo the room's last automatic SponsorBlock skip (owner or moderator):
+/// seeks back to the segment start, which then plays through.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "sponsorblock:undo"
+pub struct SponsorUndoMessage {
+    /// Message name, fixed to `sponsorblock:undo`.
+    #[serde(rename = "type", default)]
+    pub msg_type: String,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
+}
+
 /// One decoded C2S playback command: the message struct for the wire
 /// message, validated for shape by serde and for ranges below.
 #[derive(Clone, Debug)]
@@ -176,6 +216,8 @@ pub enum PlaybackCommand {
     Seek(PlaybackSeekMessage),
     Rate(PlaybackRateMessage),
     LoopVideo(PlaybackLoopVideoMessage),
+    SponsorCancel(SponsorCancelMessage),
+    SponsorUndo(SponsorUndoMessage),
 }
 
 impl PlaybackCommand {
@@ -188,6 +230,8 @@ impl PlaybackCommand {
             Self::Seek(_) => PlaybackOp::Seek,
             Self::Rate(_) => PlaybackOp::Rate,
             Self::LoopVideo(_) => PlaybackOp::LoopVideo,
+            Self::SponsorCancel(_) => PlaybackOp::SponsorCancel,
+            Self::SponsorUndo(_) => PlaybackOp::SponsorUndo,
         }
     }
 }
@@ -232,7 +276,9 @@ pub fn check_command(cmd: &PlaybackCommand) -> Result<(), PlaybackError> {
         PlaybackCommand::Rate(msg) => {
             check_rate(msg.playback_rate)?;
         }
-        PlaybackCommand::LoopVideo(_) => {}
+        PlaybackCommand::LoopVideo(_)
+        | PlaybackCommand::SponsorCancel(_)
+        | PlaybackCommand::SponsorUndo(_) => {}
     }
     Ok(())
 }
@@ -261,6 +307,12 @@ pub fn decode_command(
         }
         PlaybackOp::LoopVideo => {
             PlaybackCommand::LoopVideo(serde_json::from_value(envelope.clone()).map_err(invalid)?)
+        }
+        PlaybackOp::SponsorCancel => PlaybackCommand::SponsorCancel(
+            serde_json::from_value(envelope.clone()).map_err(invalid)?,
+        ),
+        PlaybackOp::SponsorUndo => {
+            PlaybackCommand::SponsorUndo(serde_json::from_value(envelope.clone()).map_err(invalid)?)
         }
     };
     check_command(&cmd)?;

@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::presence::{PresenceFields, SeekPreview};
+use super::sponsor::{SponsorBlockSettings, SponsorPlayback, SponsorSegment};
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +77,9 @@ pub struct PlaylistItem {
     /// Chapters from the resolver (two or more, or none). Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chapters: Vec<PlaylistChapter>,
+    /// SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sponsor_segments: Vec<SponsorSegment>,
     #[serde(default, flatten)]
     pub extra: HashMap<String, serde_json::Value>,
 }
@@ -194,6 +198,9 @@ pub struct Playback {
     /// Set when the last wait ended with viewers stalled past the cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stall_notice: Option<StallNotice>,
+    /// SponsorBlock skip state of the current item; `None` until a segment is entered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponsor: Option<Box<SponsorPlayback>>,
 }
 
 impl Default for Playback {
@@ -208,6 +215,7 @@ impl Default for Playback {
             wait: None,
             waived: HashMap::new(),
             stall_notice: None,
+            sponsor: None,
         }
     }
 }
@@ -313,6 +321,10 @@ pub struct RoomState {
     /// backfills `None`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_iframe: Option<bool>,
+    /// The room's SponsorBlock settings; `None` means the defaults (on, with
+    /// [`SponsorMode::default_for`] per category).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponsor_block: Option<SponsorBlockSettings>,
     /// Optional room display name: shown in the header and My
     /// rooms instead of the slug. The slug stays the room id, the URL, and
     /// the telemetry key. `None` (or absent in stored records without the
@@ -371,6 +383,7 @@ pub fn create_room_state(
             kind: owner_kind,
         },
         youtube_iframe: None,
+        sponsor_block: None,
         display_name: None,
         permanent: false,
         // Created with no participants: empty from the start.

@@ -158,6 +158,7 @@ mod tests {
         let store = live_rooms().await;
         let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
         state.playlist.push(PlaylistItem {
+            sponsor_segments: Vec::new(),
             chapters: Vec::new(),
             id: "i1".to_owned(),
             name: "seed".to_owned(),
@@ -175,6 +176,7 @@ mod tests {
 
     fn ready_media() -> ResolvedMedia {
         ResolvedMedia {
+            sponsor_segments: Vec::new(),
             chapters: Vec::new(),
             source_url: "https://cdn.example/x.mp4".to_owned(),
             playable_url: "https://cdn.example/x.mp4".to_owned(),

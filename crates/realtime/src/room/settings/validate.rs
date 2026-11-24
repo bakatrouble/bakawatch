@@ -3,9 +3,10 @@
 
 use crate::room::display_name::set_display_name;
 use crate::room::security::{clear_join_password, set_default_role, set_youtube_iframe};
+use crate::room::settings::sponsor::set_sponsor_block;
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::room::{OwnerKind, Role, RoomState};
+use bakawatch_schema::room::{OwnerKind, Role, RoomState, SponsorBlockPatch};
 
 use super::{SettingsPatch, SettingsRefusal};
 
@@ -17,6 +18,7 @@ pub struct ValidatedPatch {
     pub youtube_iframe: Option<Option<bool>>,
     pub display_name: Option<Option<String>>,
     pub slug: Option<String>,
+    pub sponsor_block: Option<SponsorBlockPatch>,
 }
 
 /// Check one resolved caller against every requested field, then validate
@@ -48,6 +50,9 @@ pub fn authorize_and_validate(
         return Err(SettingsRefusal::Unauthorized);
     }
     if patch.display_name.is_some() && !matches!(role, Role::Owner | Role::Moderator) {
+        return Err(SettingsRefusal::Unauthorized);
+    }
+    if patch.sponsor_block.is_some() && role != Role::Owner {
         return Err(SettingsRefusal::Unauthorized);
     }
     if patch.slug.is_some() {
@@ -97,6 +102,7 @@ pub fn authorize_and_validate(
         youtube_iframe: patch.youtube_iframe,
         display_name: patch.display_name,
         slug,
+        sponsor_block: patch.sponsor_block,
     })
 }
 
@@ -127,6 +133,9 @@ pub async fn apply_patch(
     if let Some(name) = patch.display_name.as_ref() {
         set_display_name(state, name.as_deref(), now)
             .map_err(|_| SettingsRefusal::InvalidPayload)?;
+    }
+    if let Some(sponsor) = patch.sponsor_block.as_ref() {
+        set_sponsor_block(state, sponsor, now)?;
     }
     Ok(())
 }

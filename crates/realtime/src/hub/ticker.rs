@@ -13,6 +13,7 @@ use std::time::Duration;
 use super::RoomHub;
 use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
 use crate::dispatch::{control_event, s2c::presence_entries};
+use crate::room::playback::sponsor::{evaluate_skip, sponsor_pending};
 use crate::room::playback::wait::{evaluate_wait, wait_pending};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::RoomState;
@@ -35,6 +36,26 @@ async fn tick_buffering_wait(state: &RoomHub, room: &str, cached: &RoomState) {
         .await;
     if saved.is_err() {
         tracing::debug!("buffering wait tick not saved");
+    }
+}
+
+/// Advance the SponsorBlock skip on the cached state: the server seeks the room
+/// past a skip segment once its grace has run. Same copy-then-write shape as
+/// the buffering wait.
+async fn tick_sponsor(state: &RoomHub, room: &str, cached: &RoomState) {
+    let limit = state.serve_config().room_action_log_limit;
+    let mut probe = cached.clone();
+    if !evaluate_skip(&mut probe, now_ms(), limit) {
+        return;
+    }
+    let saved = state
+        .backend()
+        .update_room(room, |live| {
+            Ok::<bool, Infallible>(evaluate_skip(live, now_ms(), limit))
+        })
+        .await;
+    if saved.is_err() {
+        tracing::debug!("sponsor skip tick not saved");
     }
 }
 
@@ -70,6 +91,9 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
             }
             if wait_pending(&cached) {
                 tick_buffering_wait(&state, &room, &cached).await;
+            }
+            if sponsor_pending(&cached) {
+                tick_sponsor(&state, &room, &cached).await;
             }
             let now = now_ms();
             if should_emit_presence_batch(now, last_emit) {

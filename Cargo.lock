@@ -734,6 +734,7 @@ dependencies = [
  "bakawatch-telemetry",
  "base64 0.23.1",
  "futures-util",
+ "num-traits",
  "rand 0.10.4",
  "serde",
  "serde_json",

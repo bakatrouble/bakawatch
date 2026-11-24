@@ -6,7 +6,7 @@
 //! the extractor, the CORS prober, and the yt-dlp model types. Wire names
 //! and serialization are unchanged.
 
-use bakawatch_schema::room::PlaylistChapter;
+use bakawatch_schema::room::{PlaylistChapter, SponsorSegment};
 use bakawatch_schema::shared::PlaybackMode;
 use serde::Serialize;
 use std::fmt::Write as _;
@@ -186,6 +186,9 @@ pub struct ResolvedMedia {
     /// Chapters the extractor reported, sorted and clamped to the duration
     /// (see `resolve::chapters`); empty when there are fewer than two.
     pub chapters: Vec<PlaylistChapter>,
+    /// SponsorBlock segments (YouTube items; empty unless the base URL is
+    /// configured and the fetch succeeded). See `sponsorblock`.
+    pub sponsor_segments: Vec<SponsorSegment>,
 }
 
 /// True when `src` names an API key in its query (`ApiKey` or `api_key`,

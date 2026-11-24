@@ -116,6 +116,7 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
     let allow = AllowList::empty();
     let id = add_resolving(state, url, None, ctx, &dns, &allow).expect("add");
     let media = ResolvedMedia {
+        sponsor_segments: Vec::new(),
         chapters: Vec::new(),
         source_url: url.to_owned(),
         playable_url: "https://cdn.example/720.mp4".to_owned(),

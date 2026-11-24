@@ -65,6 +65,8 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "playback:seek"
         | "playback:rate"
         | "playback:loop:video"
+        | "sponsorblock:cancel"
+        | "sponsorblock:undo"
         | "playlist:select"
         | "playlist:item:error"
         | "playlist:item:duration"
@@ -232,6 +234,26 @@ mod tests {
     }
 
     #[test]
+    fn sponsor_cancel_and_undo_are_owner_or_moderator_only() {
+        for msg_type in ["sponsorblock:cancel", "sponsorblock:undo"] {
+            for session in [SessionKind::Room, SessionKind::Player] {
+                assert!(
+                    authorize(session, Role::Owner, msg_type),
+                    "{msg_type} owner"
+                );
+                assert!(
+                    authorize(session, Role::Moderator, msg_type),
+                    "{msg_type} moderator"
+                );
+                assert!(
+                    !authorize(session, Role::Guest, msg_type),
+                    "{msg_type} guest"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn player_owner_may_mutate_and_control_needs_no_token() {
         // No token exists anywhere in this module: the pure (session, role)
         // pair is the whole input, so control/player authorize on role alone.
@@ -300,6 +322,8 @@ mod tests {
             "playback:seek",
             "playback:rate",
             "playback:loop:video",
+            "sponsorblock:cancel",
+            "sponsorblock:undo",
             "playlist:select",
             "playlist:item:error",
             "playlist:item:duration",

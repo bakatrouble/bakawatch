@@ -12,6 +12,7 @@ pub(crate) fn into_settings_patch(patch: &RoomSettingsPatch) -> SettingsPatch {
         youtube_iframe: patch.youtube_iframe,
         display_name: patch.display_name.clone(),
         slug: patch.slug.clone(),
+        sponsor_block: patch.sponsor_block.clone(),
     }
 }
 

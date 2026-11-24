@@ -99,6 +99,7 @@ impl Fake {
 
 fn item(id: &str) -> PlaylistItem {
     PlaylistItem {
+        sponsor_segments: Vec::new(),
         chapters: Vec::new(),
         id: id.to_owned(),
         name: id.to_owned(),

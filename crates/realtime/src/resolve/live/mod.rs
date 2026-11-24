@@ -25,6 +25,7 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
+use bakawatch_media::sponsorblock::enrich_resolved;
 use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;
@@ -146,7 +147,7 @@ pub async fn run_resolver(
     );
     match Box::pin(YtDlp::build(&serve.ytdlp)).await {
         Ok(extractor) => {
-            resolve_media_source(ResolveInput {
+            let mut resolved = resolve_media_source(ResolveInput {
                 url,
                 name,
                 allow,
@@ -155,7 +156,9 @@ pub async fn run_resolver(
                 cors: &cors,
                 jellyfin: &serve.jellyfin,
             })
-            .await
+            .await?;
+            enrich_resolved(&mut resolved, url, serve.sponsorblock_base_url.as_deref()).await;
+            Ok(resolved)
         }
         Err(e) => Err(ResolveFailure::MetadataFailed(format!(
             "resolver unavailable: {e}"

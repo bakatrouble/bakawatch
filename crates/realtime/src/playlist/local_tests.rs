@@ -89,6 +89,7 @@ fn ready_flips_resolving_item_to_ready() {
 fn ready_leaves_non_local_items_alone() {
     let mut s = state();
     s.playlist.push(bakawatch_schema::room::PlaylistItem {
+        sponsor_segments: Vec::new(),
         chapters: Vec::new(),
         id: "item-0".to_owned(),
         name: "remote".to_owned(),

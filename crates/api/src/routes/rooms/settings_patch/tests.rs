@@ -108,6 +108,7 @@ fn auth_matrix_matches_the_ws_rules() {
         "youtubeIframe",
         "displayName",
         "slug",
+        "sponsorBlock",
     ];
     let cases: &[(&Caller, bool, bool, &RoomState, &[&str])] = &[
         (&owner, true, false, &saved, &all),
@@ -124,6 +125,7 @@ fn auth_matrix_matches_the_ws_rules() {
                 "defaultRole",
                 "youtubeIframe",
                 "displayName",
+                "sponsorBlock",
             ],
         ),
     ];
@@ -139,6 +141,10 @@ fn auth_matrix_matches_the_ws_rules() {
             serde_json::json!({ "displayName": "Lounge" }),
         ),
         ("slug", serde_json::json!({ "slug": "new-slug" })),
+        (
+            "sponsorBlock",
+            serde_json::json!({ "sponsorBlock": { "enabled": false } }),
+        ),
     ];
     for (actor, owner, admin, state, allowed) in cases {
         for (field, body) in &bodies {

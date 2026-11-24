@@ -55,6 +55,7 @@ impl StaleResolve for FakeResolve {
     ) -> Result<ResolvedMedia, ResolveFailure> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(ResolvedMedia {
+            sponsor_segments: Vec::new(),
             chapters: Vec::new(),
             source_url: url,
             playable_url: self.fresh_playable.clone(),
@@ -100,6 +101,7 @@ fn stale_payload(room: Option<&str>, item: Option<&str>) -> ProxyPayload {
 async fn seeded_rooms(store: &Store) {
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
+        sponsor_segments: Vec::new(),
         chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),

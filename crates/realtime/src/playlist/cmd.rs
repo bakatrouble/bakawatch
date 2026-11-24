@@ -129,6 +129,7 @@ pub fn add_resolving(
     let id = format!("item-{}", state.structural_revision);
     state.playlist.push(PlaylistItem {
         chapters: Vec::new(),
+        sponsor_segments: Vec::new(),
         id: id.clone(),
         name: name
             .filter(|n| !n.trim().is_empty())
@@ -185,6 +186,7 @@ pub fn apply_resolved(
     item.extra
         .insert("isLive".to_owned(), json!(resolved.is_live));
     item.chapters.clone_from(&resolved.chapters);
+    item.sponsor_segments.clone_from(&resolved.sponsor_segments);
     // A resolved thumbnail (Jellyfin `Images/Primary`, already minted) is
     // served as `thumbnailUrl`; without one, a stale value is dropped so the
     // generated-thumbnail job can run again.
