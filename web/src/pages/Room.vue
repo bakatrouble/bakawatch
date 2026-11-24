@@ -202,13 +202,20 @@
         const createdId = onSnapshot(message);
         if (creationPending.value && createdId !== null) {
             creationPending.value = false;
-            void router.replace({ name: 'room', params: { id: createdId } });
+            adoptRoomId(createdId);
         } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
-            // The room moved (slug upgrade). Adopt the new slug so
-            // later sends address the room, and move the URL with it.
-            room.value = { ...room.value, id: createdId, slug: createdId };
-            void router.replace({ name: 'room', params: { id: createdId } });
+            // The room moved (slug upgrade): adopt the new slug.
+            adoptRoomId(createdId);
         }
+    }
+
+    // Sets the room's id and slug from the server and moves the URL with
+    // them, so later sends and the delete dialog address the room.
+    function adoptRoomId(id: string): void {
+        if (room.value !== null) {
+            room.value = { ...room.value, id, slug: id };
+        }
+        void router.replace({ name: 'room', params: { id } });
     }
 
     function onCapabilities(message: WireMessage): void {

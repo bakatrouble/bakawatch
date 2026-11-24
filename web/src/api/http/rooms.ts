@@ -1,8 +1,14 @@
 // DELETE /api/rooms/{id} (src/routes/rooms.rs) through the
 // generated SDK.
 
+import { readAnonymousIdentity } from '../../realtime/ws';
 import { logApiFailure } from '../../telemetry/events';
-import type { ParticipantRoleRequest, RoomSettingsPatch, RoomSnapshotPayload } from '../generated';
+import type {
+    DeleteRequest,
+    ParticipantRoleRequest,
+    RoomSettingsPatch,
+    RoomSnapshotPayload,
+} from '../generated';
 import {
     deleteRoomHandler as deleteRoomHandlerSdk,
     patchRoomSettings as patchRoomSettingsSdk,
@@ -120,12 +126,16 @@ function isMyRoomCurrentItem(item: unknown): item is MyRoomCurrentItem {
 }
 
 // DELETE /api/rooms/{id}: body `{confirm: "<slug>"}` matches the room slug
-// exactly. Logged-in callers authenticate with the session cookie; the
-// anonymous `userId + userSecret` pair is not sent yet because the web app
-// has no anonymous-identity storage (add it to the body when that lands).
+// exactly. Logged-in callers authenticate with the session cookie; anonymous
+// owners send the browser-kept userId + userSecret pair as `identity`, which
+// the server ignores when a session is present.
 export async function deleteRoom(id: string, confirm: string): Promise<void> {
     const startedAt = Date.now();
-    const result = await deleteRoomHandlerSdk({ path: { id }, body: { confirm } });
+    const pair = readAnonymousIdentity();
+    const body: DeleteRequest = pair
+        ? { confirm, identity: { userId: pair.uid, userSecret: pair.secret } }
+        : { confirm };
+    const result = await deleteRoomHandlerSdk({ path: { id }, body });
     if (result.error === undefined && result.data !== undefined) {
         return;
     }
