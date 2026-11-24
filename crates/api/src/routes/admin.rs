@@ -30,7 +30,6 @@ use bakawatch_auth::admin::{
 use bakawatch_schema::http::admin::ADMIN_LIST_MAX_LIMIT;
 use bakawatch_schema::http::{AdminUserRow, ListQuery, PatchUser};
 use bakawatch_store::Store;
-use bakawatch_store::repos::AdminRepo;
 
 /// Handler state: the connected store. Session records are revoked through
 /// the store's session index, so no session handle is needed here.
@@ -77,10 +76,10 @@ pub(crate) fn access_response(error: AccessError) -> Response {
 /// (or a missing row) resolves to anonymous, hence `401` like an absent
 /// session; a live non-admin account gets `403`.
 pub(crate) async fn require_admin(
-    backend: &AdminRepo,
+    store: &Store,
     session: &Session,
 ) -> Result<String, Box<Response>> {
-    admin_actor(backend, session)
+    admin_actor(store, session)
         .await
         .map_err(|error| Box::new(access_response(error)))
 }
@@ -130,11 +129,11 @@ pub async fn list_users(
     session: Session,
     Query(query): Query<ListQuery>,
 ) -> Response {
-    if let Err(response) = require_admin(&state.store.admin, &session).await {
+    if let Err(response) = require_admin(&state.store, &session).await {
         return *response;
     }
     let limit = query.limit.min(ADMIN_LIST_MAX_LIMIT);
-    match bakawatch_auth::admin::list_users(&state.store.admin, limit, query.offset).await {
+    match bakawatch_auth::admin::list_users(&state.store, limit, query.offset).await {
         Ok(views) => (
             StatusCode::OK,
             Json(views.into_iter().map(user_row).collect::<Vec<_>>()),
@@ -166,7 +165,7 @@ pub async fn patch_user(
     Path(uid): Path<String>,
     Json(body): Json<PatchUser>,
 ) -> Response {
-    let actor = match require_admin(&state.store.admin, &session).await {
+    let actor = match require_admin(&state.store, &session).await {
         Ok(uid) => uid,
         Err(response) => return *response,
     };
@@ -174,7 +173,7 @@ pub async fn patch_user(
         site_role: body.site_role,
         disabled: body.disabled,
     };
-    match update_user(&state.store.admin, &actor, &uid, &change).await {
+    match update_user(&state.store, &actor, &uid, &change).await {
         Ok(view) => (StatusCode::OK, Json(user_row(view))).into_response(),
         Err(error) => update_error_response(error),
     }

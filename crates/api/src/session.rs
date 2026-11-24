@@ -12,7 +12,7 @@ use tower_sessions::{Expiry, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch_auth::session::SESSION_TTL_DAYS;
 use bakawatch_auth::session::store::ValkeySessionStore;
-use bakawatch_store::repos::SessionsRepo;
+use bakawatch_store::Store;
 
 /// Name of the session cookie.
 pub const SESSION_COOKIE_NAME: &str = "bakawatch_session";
@@ -37,10 +37,10 @@ pub fn cookie_secure(public_domain: Option<&str>) -> bool {
 /// `Secure` per [`cookie_secure`], sliding expiry of [`SESSION_TTL_DAYS`].
 #[must_use]
 pub fn session_layer(
-    sessions: &SessionsRepo,
+    store: &Store,
     public_domain: Option<&str>,
 ) -> SessionManagerLayer<ValkeySessionStore> {
-    SessionManagerLayer::new(ValkeySessionStore::new(sessions.clone()))
+    SessionManagerLayer::new(ValkeySessionStore::new(store.clone()))
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
@@ -170,7 +170,7 @@ mod tests {
             .expect("clock")
             .as_nanos();
         let uid = format!("revoke-{stamp}");
-        let vstore = ValkeySessionStore::new(store.sessions.clone());
+        let vstore = ValkeySessionStore::new(store.clone());
         let mut ids = Vec::new();
         for _ in 0..2 {
             let mut data = std::collections::HashMap::new();

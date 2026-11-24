@@ -134,9 +134,7 @@ async fn import_adds_entries_and_enforces_binding() {
         ],
         truncated: false,
     };
-    save_preview(&store.live, &record)
-        .await
-        .expect("preview saves");
+    save_preview(&store, &record).await.expect("preview saves");
     let hub = plain_hub(&store);
     let mut rx = hub.subscribe();
 

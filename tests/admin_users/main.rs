@@ -55,7 +55,7 @@ async fn audit_entries(backend: &Store) -> Vec<String> {
 }
 
 fn test_app(backend: Store) -> axum::Router {
-    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let sessions = ValkeySessionStore::new(backend.clone());
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -99,7 +99,7 @@ async fn request(
 
 /// A saved, tracked session cookie for an existing uid.
 async fn cookie_for(backend: &Store, uid: &str) -> (String, String) {
-    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let sessions = ValkeySessionStore::new(backend.clone());
     let session = test_session(sessions);
     login_session(&session, uid).await.unwrap();
     session.save().await.unwrap();

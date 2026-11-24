@@ -43,7 +43,7 @@ fn config() -> AuthConfig {
 }
 
 fn test_app(backend: Store, config: AuthConfig) -> axum::Router {
-    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let sessions = ValkeySessionStore::new(backend.clone());
     let layer = SessionManagerLayer::new(sessions.clone())
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
@@ -109,7 +109,7 @@ async fn logged_in_cookie(
 
 /// A saved, tracked session cookie for an existing uid.
 async fn logged_in_cookie_for_uid(backend: &Store, uid: &str) -> (String, String) {
-    let session = test_session(ValkeySessionStore::new(backend.sessions.clone()));
+    let session = test_session(ValkeySessionStore::new(backend.clone()));
     login_session(&session, uid).await.unwrap();
     session.save().await.unwrap();
     let sid = session.id().expect("cycle_id assigns an id").to_string();
@@ -157,9 +157,9 @@ async fn oidc_only_user_adds_password_without_current() {
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
     assert_eq!(body, serde_json::Value::Null);
-    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
-    assert!(local::verify_password(NEW_PASSWORD, &row.password_hash));
-    assert!(!local::verify_password(OLD_PASSWORD, &row.password_hash));
+    let hash = backend.accounts.password_hash(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(NEW_PASSWORD, &hash));
+    assert!(!local::verify_password(OLD_PASSWORD, &hash));
 }
 
 #[tokio::test]
@@ -178,8 +178,8 @@ async fn local_user_without_current_gets_400() {
         body["error"],
         serde_json::json!("current_password_required")
     );
-    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
-    assert_eq!(row.password_hash, old_hash, "hash unchanged");
+    let hash = backend.accounts.password_hash(&uid).await.unwrap().unwrap();
+    assert_eq!(hash, old_hash, "hash unchanged");
 }
 
 #[tokio::test]
@@ -195,9 +195,9 @@ async fn wrong_current_gets_403() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["error"], serde_json::json!("invalid_current_password"));
-    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
-    assert!(local::verify_password(OLD_PASSWORD, &row.password_hash));
-    assert!(!local::verify_password(NEW_PASSWORD, &row.password_hash));
+    let hash = backend.accounts.password_hash(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(OLD_PASSWORD, &hash));
+    assert!(!local::verify_password(NEW_PASSWORD, &hash));
 }
 
 #[tokio::test]
@@ -240,7 +240,7 @@ async fn success_revokes_other_sessions_and_keeps_current() {
     use tower_sessions::session::Id;
 
     let backend = live_store().await;
-    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let sessions = ValkeySessionStore::new(backend.clone());
     let old_hash = local::hash_password(OLD_PASSWORD).unwrap();
     let uid = match backend
         .accounts
@@ -288,9 +288,9 @@ async fn success_revokes_other_sessions_and_keeps_current() {
     );
 
     // The new hash verifies and the old one does not.
-    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
-    assert!(local::verify_password(NEW_PASSWORD, &row.password_hash));
-    assert!(!local::verify_password(OLD_PASSWORD, &row.password_hash));
+    let hash = backend.accounts.password_hash(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password(NEW_PASSWORD, &hash));
+    assert!(!local::verify_password(OLD_PASSWORD, &hash));
 
     // The surviving session still authenticates (index + record agree).
     let (status, _) = post(
@@ -300,11 +300,8 @@ async fn success_revokes_other_sessions_and_keeps_current() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let row = backend.accounts.find_by_uid(&uid).await.unwrap().unwrap();
-    assert!(local::verify_password(
-        "another-new-pw-2",
-        &row.password_hash
-    ));
+    let hash = backend.accounts.password_hash(&uid).await.unwrap().unwrap();
+    assert!(local::verify_password("another-new-pw-2", &hash));
 }
 
 /// Revocation against the live store, including the session-index writes
@@ -314,13 +311,13 @@ async fn live_valkey_revoke_keeps_current_session() {
     use bakawatch_api::session::session_layer;
 
     let store = live_store().await;
-    let sessions = ValkeySessionStore::new(store.sessions.clone());
+    let sessions = ValkeySessionStore::new(store.clone());
     let app = axum::Router::new()
         .nest(
             "/api",
             router(PasswordState::new(store.clone(), sessions, config())),
         )
-        .layer(session_layer(&store.sessions, Some("sync.example.com")));
+        .layer(session_layer(&store, Some("sync.example.com")));
 
     // OIDC-only row: empty hash, no local login possible.
     let uid = match store
@@ -339,7 +336,7 @@ async fn live_valkey_revoke_keeps_current_session() {
         .expect("clear hash");
 
     // Two sessions through the real store: save() also writes the index.
-    let sessions_handle = ValkeySessionStore::new(store.sessions.clone());
+    let sessions_handle = ValkeySessionStore::new(store.clone());
     let mut sids = Vec::new();
     for _ in 0..2 {
         let session = test_session(sessions_handle.clone());

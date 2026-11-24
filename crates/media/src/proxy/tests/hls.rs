@@ -8,11 +8,11 @@ use super::token_repo;
 use crate::proxy::hls::ProxyHls;
 use crate::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
 use crate::url_safety::guard::AllowList;
-use bakawatch_store::repos::TokensRepo;
+use bakawatch_store::Store;
 use bakawatch_store::tokens::{ProxyPayload, url_sha256_hex};
 use bakawatch_store::valkey::keys;
 
-fn rewriter(store: TokensRepo) -> ProxyHls<FakeDns> {
+fn rewriter(store: Store) -> ProxyHls<FakeDns> {
     ProxyHls::new(store, FakeDns, AllowList::empty())
 }
 
@@ -87,6 +87,7 @@ async fn master_variants_media_and_session_uris_are_rewritten() {
     let mut urls = Vec::new();
     for token in &tokens {
         let payload = store
+            .tokens
             .token_get(token)
             .await
             .expect("store reads")
@@ -135,12 +136,14 @@ async fn media_segments_key_and_map_uris_are_rewritten() {
     assert_eq!(tokens.len(), 4, "key + map + two segments");
     let key_token = &tokens[0];
     let key_payload = store
+        .tokens
         .token_get(key_token)
         .await
         .expect("store reads")
         .expect("key token minted");
     assert_eq!(key_payload.url, "https://cdn.example/hls/key.bin");
     let map_payload = store
+        .tokens
         .token_get(&tokens[1])
         .await
         .expect("store reads")
@@ -301,6 +304,7 @@ async fn non_hls_body_passes_through() {
     }
     assert!(
         store
+            .tokens
             .by_url_get(&url_sha256_hex("https://cdn.example/v.mp4"))
             .await
             .expect("index get")

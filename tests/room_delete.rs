@@ -348,7 +348,7 @@ async fn room_keys_are_gone_after_owner_delete() {
     )
     .await;
     save_preview(
-        &store.live,
+        &store,
         &PreviewRecord {
             preview_id: "p1".to_owned(),
             room_id: "my-room".to_owned(),

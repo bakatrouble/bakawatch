@@ -66,13 +66,9 @@ impl MeState {
 /// @return 200: $MeResponse "Current user or anonymous rights"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn me(State(state): State<MeState>, session: Session) -> Response {
-    let Ok(view) = bakawatch_auth::account::me_view(
-        &state.store.accounts,
-        &state.store.identities,
-        &session,
-        state.config.allow_anonymous,
-    )
-    .await
+    let Ok(view) =
+        bakawatch_auth::account::me_view(&state.store, &session, state.config.allow_anonymous)
+            .await
     else {
         return backend_unavailable();
     };

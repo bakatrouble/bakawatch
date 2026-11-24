@@ -17,7 +17,7 @@ use crate::hub::RoomHub;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::live;
 use crate::room::gate::can_mutate;
-use bakawatch_store::repos::LiveRoomsRepo;
+use bakawatch_store::Store;
 
 /// Why a playlist REST request was refused or failed.
 #[derive(Debug)]
@@ -102,7 +102,7 @@ fn denied(detail: &'static str) -> AuthDeny {
 /// default join role) get `403 unauthorized`; store failures get `500
 /// internal_error`.
 pub async fn authorize_playlist_mutation<F>(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     session_actor: F,
     state: &RoomState,
     user_id: Option<&str>,
@@ -137,7 +137,8 @@ where
         user_secret,
     } = &actor
         && !{
-            let hash = rooms
+            let hash = store
+                .live
                 .identity_hash(&state.room_id, user_id)
                 .await
                 .map_err(|_| AuthDeny::Internal)?;
@@ -174,7 +175,7 @@ where
 /// Load the room (404/500) and authorize the mutation (403/500). Returns the
 /// working state plus the resolved caller.
 pub async fn load_and_authorize<F>(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     session_actor: F,
     room_id: &str,
     user_id: Option<&str>,
@@ -183,25 +184,27 @@ pub async fn load_and_authorize<F>(
 where
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let state = rooms
+    let state = store
+        .live
         .get_state(room_id)
         .await
         .map_err(|_| PlaylistRestError::Internal)?
         .ok_or(PlaylistRestError::RoomNotFound)?;
     let access =
-        authorize_playlist_mutation(rooms, session_actor, &state, user_id, user_secret).await?;
+        authorize_playlist_mutation(store, session_actor, &state, user_id, user_secret).await?;
     Ok((state, access))
 }
 
 /// Persist `state` (500 on failure) and fan out its `room:snapshot` to the
 /// room's sockets — the same fan-out the WS path emits.
 pub async fn save_and_fanout(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     hub: Option<&RoomHub>,
     youtube_iframe_default: bool,
     state: &RoomState,
 ) -> Result<(), PlaylistRestError> {
-    rooms
+    store
+        .live
         .put_state(state)
         .await
         .map_err(|_| PlaylistRestError::Internal)?;
@@ -221,7 +224,7 @@ pub async fn save_and_fanout(
 /// `resolving` until the provider publishes `local-media:ready`.
 #[allow(clippy::too_many_arguments)]
 pub async fn finish_resolve(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     hub: Option<&RoomHub>,
     serve: &WsConfig,
     state: &mut RoomState,
@@ -254,7 +257,7 @@ pub async fn finish_resolve(
                 .map_err(|_| PlaylistRestError::Internal)?;
         }
     }
-    save_and_fanout(rooms, hub, serve.youtube_iframe_default, state).await
+    save_and_fanout(store, hub, serve.youtube_iframe_default, state).await
 }
 
 #[cfg(test)]
@@ -268,12 +271,13 @@ mod tests;
 /// [`PlaylistRestError::Unauthorized`] when it belongs to another room or
 /// caller, and [`PlaylistRestError::Internal`] on a store failure.
 pub async fn load_import_preview(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     preview_id: &str,
     room_id: &str,
     caller_id: &str,
 ) -> Result<crate::playlist::preview::PreviewRecord, PlaylistRestError> {
-    let raw = rooms
+    let raw = store
+        .live
         .preview_json(preview_id)
         .await
         .map_err(|_| PlaylistRestError::Internal)?;
@@ -339,7 +343,7 @@ pub struct Mutated<T> {
 /// # Errors
 /// [`PlaylistRestError`] for the authorization, reducer, or store refusal.
 pub async fn mutate<F, T>(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     mutation: RestMutation<'_, F>,
     room_id: &str,
     identity: RestIdentity<'_>,
@@ -354,7 +358,7 @@ where
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
     let (mut state, access) = load_and_authorize(
-        rooms,
+        store,
         mutation.session_actor,
         room_id,
         identity.user_id,
@@ -370,7 +374,7 @@ where
     };
     let (value, follow) = op(&mut state, &ctx, &actor).map_err(|e| PlaylistRestError::from(&e))?;
     save_and_fanout(
-        rooms,
+        store,
         mutation.hub,
         mutation.serve.youtube_iframe_default,
         &state,
@@ -378,7 +382,7 @@ where
     .await?;
     if let Some(follow) = follow {
         finish_resolve(
-            rooms,
+            store,
             mutation.hub,
             mutation.serve,
             &mut state,
@@ -402,7 +406,7 @@ where
 /// # Errors
 /// [`PlaylistRestError`] for the authorization, preview, or store refusal.
 pub async fn import_preview<F>(
-    rooms: &LiveRoomsRepo,
+    store: &Store,
     mutation: RestMutation<'_, F>,
     room_id: &str,
     identity: RestIdentity<'_>,
@@ -414,7 +418,7 @@ where
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
     let (mut state, access) = load_and_authorize(
-        rooms,
+        store,
         mutation.session_actor,
         room_id,
         identity.user_id,
@@ -422,7 +426,7 @@ where
     )
     .await?;
     let actor = access.caller.user_id().to_owned();
-    let record = load_import_preview(rooms, preview_id, room_id, &actor).await?;
+    let record = load_import_preview(store, preview_id, room_id, &actor).await?;
     let ctx = PlaylistCtx {
         actor_id: Some(&actor),
         now_ms: now,
@@ -439,7 +443,7 @@ where
         &allow,
     );
     save_and_fanout(
-        rooms,
+        store,
         mutation.hub,
         mutation.serve.youtube_iframe_default,
         &state,

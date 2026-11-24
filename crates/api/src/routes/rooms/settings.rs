@@ -99,7 +99,7 @@ pub async fn patch_room_settings(
         }
     };
     let session_actor = async {
-        caller::session_account(&state.store.accounts, &session)
+        caller::session_account(&state.store, &session)
             .await
             .map(|account| account.as_ref().map(caller::account_caller))
             .map_err(|_| ())
@@ -115,7 +115,7 @@ pub async fn patch_room_settings(
         anonymous,
     };
     let hub = state.hub.as_ref();
-    match patch_settings(&state.store.live, &state.store.rooms, hub, attempt).await {
+    match patch_settings(&state.store, hub, attempt).await {
         Ok(next) => {
             let youtube_default = state
                 .hub

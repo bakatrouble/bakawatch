@@ -157,7 +157,7 @@ pub async fn run_thumbnail_job(
     let expected_source = job.source_url.clone();
     let key = job.key.clone();
     let item_id = job.item_id.clone();
-    match room_state_update(&store.live, &job.room_id, |state: &mut RoomState| {
+    match room_state_update(store, &job.room_id, |state: &mut RoomState| {
         let fresh = state
             .playlist
             .iter()

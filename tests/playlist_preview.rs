@@ -104,7 +104,7 @@ async fn unavailable_entries_carry_their_reason() {
 #[tokio::test]
 async fn preview_round_trips_and_binds_caller_and_room() {
     let store = live_store().await;
-    let live = &store.live;
+    let live = &store;
     let (entries, truncated) =
         build_preview_entries(&[entry("https://videos.test/v1", "One")], &[], 50);
     let record = PreviewRecord {
@@ -119,7 +119,8 @@ async fn preview_round_trips_and_binds_caller_and_room() {
     // The preview record is stored under its key (900 s TTL at the script
     // layer; the repo surfaces the record, not the TTL).
     assert!(
-        live.preview_json(&record.preview_id)
+        live.live
+            .preview_json(&record.preview_id)
             .await
             .expect("preview read")
             .is_some(),

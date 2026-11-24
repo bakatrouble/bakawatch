@@ -6,6 +6,8 @@
 //! find-or-create flow and its username rules live here too: they only
 //! orchestrate the claim methods above.
 
+use bakawatch_schema::account::AccountView;
+
 use super::accounts::{StoredAccount, account_keys, new_uid, utc_now_secs};
 use crate::sql::{SqlStore, SqlStoreError};
 
@@ -116,13 +118,13 @@ pub fn suffixed(base: &str, n: u32) -> String {
 pub enum FindOrCreateOutcome {
     /// The `(provider, sub)` link already pointed at a live row.
     Found {
-        /// The linked account row.
-        account: StoredAccount,
+        /// The linked account.
+        account: AccountView,
     },
     /// A new OIDC-only account (empty password hash) was created and linked.
     Created {
-        /// The new account row.
-        account: StoredAccount,
+        /// The new account.
+        account: AccountView,
     },
 }
 
@@ -160,7 +162,9 @@ pub async fn find_or_create_account(
         None => None,
     };
     if let Some(account) = linked {
-        return Ok(FindOrCreateOutcome::Found { account });
+        return Ok(FindOrCreateOutcome::Found {
+            account: account.into_view(),
+        });
     }
     let created_at = utc_now_secs();
     let base = derive_username(preferred_username, sub);
@@ -192,7 +196,9 @@ pub async fn find_or_create_account(
                     .await
                     .map_err(FindOrCreateError::Store)?
                     .ok_or(FindOrCreateError::RowMissing)?;
-                return Ok(FindOrCreateOutcome::Created { account });
+                return Ok(FindOrCreateOutcome::Created {
+                    account: account.into_view(),
+                });
             }
             ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => {}
             ClaimOidcOutcome::IdentityTaken => {
@@ -206,7 +212,9 @@ pub async fn find_or_create_account(
                     .await
                     .map_err(FindOrCreateError::Store)?
                     .ok_or(FindOrCreateError::RowMissing)?;
-                return Ok(FindOrCreateOutcome::Found { account });
+                return Ok(FindOrCreateOutcome::Found {
+                    account: account.into_view(),
+                });
             }
         }
     }
@@ -259,13 +267,17 @@ impl IdentitiesRepo {
         self.sql.load_identities(uid).await
     }
 
-    /// Read the account row by uid (the OIDC find-or-create flow).
+    /// Read the account by uid (the OIDC find-or-create flow).
     ///
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn load_account(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
-        self.sql.load_account(uid).await
+    pub async fn load_account(&self, uid: &str) -> Result<Option<AccountView>, SqlStoreError> {
+        Ok(self
+            .sql
+            .load_account(uid)
+            .await?
+            .map(StoredAccount::into_view))
     }
 
     /// Claim a name, uid, and identity for a new OIDC account atomically.

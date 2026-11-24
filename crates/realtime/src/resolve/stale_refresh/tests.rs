@@ -18,7 +18,6 @@ use bakawatch_schema::shared::PlaybackMode;
 use crate::hub::fanout::Fanout;
 
 use bakawatch_store::Store;
-use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
 
 #[derive(Clone, Debug, Default)]
 struct FakeDns;
@@ -77,8 +76,7 @@ type TestHook = StaleRefresh<FakeDns, FakeResolve, FakeClock>;
 
 struct Fixture {
     hook: TestHook,
-    rooms: LiveRoomsRepo,
-    tokens: TokensRepo,
+    store: Store,
     fanout: Fanout,
     clock: Arc<AtomicU64>,
     calls: Arc<AtomicU64>,
@@ -96,7 +94,7 @@ fn stale_payload(room: Option<&str>, item: Option<&str>) -> ProxyPayload {
     }
 }
 
-async fn seeded_rooms(live: &LiveRoomsRepo) {
+async fn seeded_rooms(store: &Store) {
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
         id: "i1".to_owned(),
@@ -108,19 +106,16 @@ async fn seeded_rooms(live: &LiveRoomsRepo) {
         ingest_status: "ready".to_owned(),
         extra: HashMap::new(),
     });
-    live.put_state(&state).await.expect("seed room");
+    store.live.put_state(&state).await.expect("seed room");
 }
 
 async fn fixture(store: Store) -> Fixture {
-    let rooms = store.live.clone();
-    let tokens = store.tokens.clone();
-    seeded_rooms(&rooms).await;
+    seeded_rooms(&store).await;
     let fanout = Fanout::new(16);
     let clock = Arc::new(AtomicU64::new(1_700_000_000_000));
     let calls = Arc::new(AtomicU64::new(0));
     let hook = StaleRefresh::new(StaleRefreshTarget {
-        rooms: rooms.clone(),
-        tokens: tokens.clone(),
+        store: store.clone(),
         dns: FakeDns,
         fanout: fanout.clone(),
         allow: AllowList::empty(),
@@ -135,16 +130,16 @@ async fn fixture(store: Store) -> Fixture {
     });
     Fixture {
         hook,
-        rooms,
-        tokens,
+        store,
         fanout,
         clock,
         calls,
     }
 }
 
-async fn saved_playable(rooms: &LiveRoomsRepo) -> String {
-    rooms
+async fn saved_playable(store: &Store) -> String {
+    store
+        .live
         .get_state("r1")
         .await
         .expect("read")
@@ -171,7 +166,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
         .expect("fanout live")
         .value;
     assert_eq!(f.calls.load(Ordering::SeqCst), 1, "exactly one re-resolve");
-    let playable = saved_playable(&f.rooms).await;
+    let playable = saved_playable(&f.store).await;
     assert_ne!(playable, "/api/media/proxy/old-token");
     assert!(
         playable.starts_with(bakawatch_store::tokens::PROXY_PATH_PREFIX),
@@ -242,7 +237,7 @@ async fn payload_without_room_or_item_ids_does_not_refresh() {
         "no snapshot without ids"
     );
     assert_eq!(f.calls.load(Ordering::SeqCst), 0, "resolver never ran");
-    assert_eq!(saved_playable(&f.rooms).await, "/api/media/proxy/old-token");
+    assert_eq!(saved_playable(&f.store).await, "/api/media/proxy/old-token");
 }
 
 #[tokio::test]
@@ -257,12 +252,13 @@ async fn refreshed_token_is_served() {
         .await
         .expect("snapshot fanned out")
         .expect("fanout live");
-    let playable = saved_playable(&f.rooms).await;
+    let playable = saved_playable(&f.store).await;
     let token = playable
         .strip_prefix(bakawatch_store::tokens::PROXY_PATH_PREFIX)
         .expect("same-origin proxy playable");
     // The proxy handler loads this key: present means the token is served.
     let payload = f
+        .store
         .tokens
         .token_get(token)
         .await

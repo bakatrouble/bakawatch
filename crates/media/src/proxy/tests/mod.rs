@@ -7,19 +7,18 @@ use std::net::IpAddr;
 
 use crate::url_safety::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::Store;
-use bakawatch_store::repos::TokensRepo;
 use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey};
 
 pub mod hls;
 pub mod mint;
 
 /// A fresh live Valkey keyspace (raw commands for TTL fixtures) and the
-/// token repo on it.
-async fn token_repo() -> (LiveValkey, TokensRepo) {
+/// store on it.
+async fn token_repo() -> (LiveValkey, Store) {
     let valkey = live_valkey().await;
     let sql = live_sql(&valkey.store).await;
-    let tokens = Store::from_parts(valkey.store.clone(), sql).tokens;
-    (valkey, tokens)
+    let store = Store::from_parts(valkey.store.clone(), sql);
+    (valkey, store)
 }
 
 #[derive(Clone, Default)]

@@ -17,9 +17,10 @@ fn state_with_roles() -> RoomState {
 }
 
 /// Live store with the room and the identity hashes the cases below use.
-async fn fake() -> bakawatch_store::repos::LiveRoomsRepo {
-    let live = bakawatch_store::test_helpers::live_store().await.live;
-    live.put_state(&state_with_roles())
+async fn fake() -> bakawatch_store::Store {
+    let live = bakawatch_store::test_helpers::live_store().await;
+    live.live
+        .put_state(&state_with_roles())
         .await
         .expect("seed room");
     for (user, secret) in [
@@ -28,7 +29,8 @@ async fn fake() -> bakawatch_store::repos::LiveRoomsRepo {
         ("guest-1", "s-guest"),
         ("stranger", "s-stranger"),
     ] {
-        live.set_identity_hash("room-1", user, &hash_secret(secret).unwrap())
+        live.live
+            .set_identity_hash("room-1", user, &hash_secret(secret).unwrap())
             .await
             .expect("seed identity");
     }
@@ -36,12 +38,12 @@ async fn fake() -> bakawatch_store::repos::LiveRoomsRepo {
 }
 
 async fn decide(
-    rooms: &bakawatch_store::repos::LiveRoomsRepo,
+    store: &bakawatch_store::Store,
     state: &RoomState,
     user_id: Option<&str>,
     user_secret: Option<&str>,
 ) -> Result<Role, AuthDeny> {
-    authorize_playlist_mutation(rooms, async { Ok(None) }, state, user_id, user_secret)
+    authorize_playlist_mutation(store, async { Ok(None) }, state, user_id, user_secret)
         .await
         .map(|access| access.role)
 }
@@ -53,7 +55,7 @@ fn denied(result: &Result<Role, AuthDeny>) -> bool {
 #[tokio::test]
 async fn anonymous_owner_and_moderator_are_allowed() {
     let rooms = fake().await;
-    let state = rooms.get_state("room-1").await.unwrap().unwrap();
+    let state = rooms.live.get_state("room-1").await.unwrap().unwrap();
     assert_eq!(
         decide(&rooms, &state, Some("owner-1"), Some("s-owner")).await,
         Ok(Role::Owner)
@@ -67,7 +69,7 @@ async fn anonymous_owner_and_moderator_are_allowed() {
 #[tokio::test]
 async fn anonymous_guest_and_stranger_are_denied() {
     let rooms = fake().await;
-    let state = rooms.get_state("room-1").await.unwrap().unwrap();
+    let state = rooms.live.get_state("room-1").await.unwrap().unwrap();
     // Stored guest participant: role denies.
     assert!(denied(
         &decide(&rooms, &state, Some("guest-1"), Some("s-guest")).await
@@ -82,7 +84,7 @@ async fn anonymous_guest_and_stranger_are_denied() {
 #[tokio::test]
 async fn wrong_secret_and_missing_pair_are_denied() {
     let rooms = fake().await;
-    let state = rooms.get_state("room-1").await.unwrap().unwrap();
+    let state = rooms.live.get_state("room-1").await.unwrap().unwrap();
     assert!(denied(
         &decide(&rooms, &state, Some("mod-1"), Some("wrong")).await
     ));
@@ -103,7 +105,7 @@ async fn denials_carry_the_shared_gate_rule() {
     // The helper decides through the shared gate function, not a copy:
     // whatever `can_mutate` says for the derived role is the answer.
     let rooms = fake().await;
-    let state = rooms.get_state("room-1").await.unwrap().unwrap();
+    let state = rooms.live.get_state("room-1").await.unwrap().unwrap();
     for (user, secret, role) in [
         ("owner-1", "s-owner", Role::Owner),
         ("mod-1", "s-mod", Role::Moderator),

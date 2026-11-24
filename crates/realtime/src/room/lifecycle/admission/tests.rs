@@ -200,10 +200,8 @@ async fn live_valkey_create_room_custom_slug_race() {
     assert_eq!(random.state.owner_id, "anon-1");
     assert_eq!(random.state.owner_kind, OwnerKind::Anonymous);
 
-    slugs::release_slug(&store.live, &slug)
-        .await
-        .expect("cleanup");
-    slugs::release_slug(&store.live, &random.slug)
+    slugs::release_slug(&store, &slug).await.expect("cleanup");
+    slugs::release_slug(&store, &random.slug)
         .await
         .expect("cleanup random");
 }

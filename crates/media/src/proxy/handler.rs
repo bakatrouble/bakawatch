@@ -22,7 +22,7 @@ use super::hooks::{HlsRewrite, HlsRewriteOutcome, StaleRefreshHook};
 use super::transport::{UpstreamRequest, UpstreamTransport};
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
+use bakawatch_store::Store;
 use bakawatch_store::tokens::url_sha256_hex;
 use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
 
@@ -52,17 +52,16 @@ const PLAYLIST_CONTENT_TYPE: &str = "application/vnd.apple.mpegurl; charset=utf-
 
 /// Shared proxy state. Generic over the DNS, upstream, stale-hook, and HLS
 /// seams so tests inject fakes (fake DNS, scripted upstream) with zero
-/// network. Tokens and room existence are the concrete store repos.
+/// network. Tokens and room existence come from the store handle.
 #[derive(Clone, Debug)]
 pub struct ProxyState<D, T, K, H> {
-    /// Token mint/load repo (7 d sliding TTL).
-    pub tokens: TokensRepo,
+    /// The store: proxy tokens (7 d sliding TTL) and room existence
+    /// (deleted rooms reject their tokens).
+    pub store: Store,
     /// DNS for the SSRF re-resolve check.
     pub dns: D,
     /// Manual-redirect upstream transport.
     pub upstream: T,
-    /// Room-existence repo (deleted rooms reject their tokens).
-    pub rooms: LiveRoomsRepo,
     /// Stale-upstream signal (T21/T25 run the real refresh).
     pub stale_hook: K,
     /// HLS rewrite (T21 [`ProxyHls`](super::hls::ProxyHls)).
@@ -87,7 +86,7 @@ where
     K: StaleRefreshHook,
     H: HlsRewrite,
 {
-    let payload = match state.tokens.token_get(token).await {
+    let payload = match state.store.tokens.token_get(token).await {
         Ok(Some(payload)) => payload,
         Ok(None) => return error(StatusCode::NOT_FOUND, "Proxy token expired", head_only),
         Err(_) => {
@@ -100,7 +99,7 @@ where
     };
 
     if let Some(room_id) = payload.room_id.as_deref() {
-        match state.rooms.room_exists(room_id).await {
+        match state.store.live.room_exists(room_id).await {
             Ok(true) => {}
             Ok(false) => return error(StatusCode::NOT_FOUND, "Proxy token expired", head_only),
             Err(_) => {
@@ -125,11 +124,13 @@ where
     // Sliding expiry: both keys live 7 d from every hit.
     let url_hash = url_sha256_hex(&payload.url);
     if state
+        .store
         .tokens
         .token_refresh(token, MEDIA_PROXY_TTL_SECS)
         .await
         .is_err()
         || state
+            .store
             .tokens
             .by_url_refresh(&url_hash, MEDIA_PROXY_TTL_SECS)
             .await

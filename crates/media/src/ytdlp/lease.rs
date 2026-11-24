@@ -8,7 +8,7 @@
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use bakawatch_store::repos::LeasesRepo;
+use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
@@ -20,7 +20,7 @@ use bakawatch_store::leases::{fresh_lock_token, heartbeat_interval, lock_heartbe
 /// drops; [`finish`](Self::finish) additionally removes the lease key and
 /// the reclaim-SET member.
 pub struct ResolveLease {
-    backend: LeasesRepo,
+    store: Store,
     room_id: String,
     item_id: String,
     token: String,
@@ -32,7 +32,7 @@ impl ResolveLease {
     /// `YTDLP_TIMEOUT_MS` via [`begin`](Self::begin); this variant takes
     /// them directly so tests can use short intervals.
     pub async fn begin_with(
-        backend: LeasesRepo,
+        store: Store,
         room_id: &str,
         item_id: &str,
         ttl_secs: u64,
@@ -42,22 +42,21 @@ impl ResolveLease {
         let lease_key = keys::ytdlp_resolve_lease(room_id, item_id);
         // The reclaim index lives twice as long as one lease; the lease key
         // itself is the liveness signal.
-        backend
+        store
+            .leases
             .track_pending(
                 &encode_pending_member(room_id, item_id),
                 ttl_secs.saturating_mul(2),
             )
             .await?;
-        backend.write_lease(&lease_key, &token, ttl_secs).await?;
-        let heartbeat = HeartbeatGuard::start(
-            backend.clone(),
-            lease_key,
-            token.clone(),
-            ttl_secs,
-            interval,
-        );
+        store
+            .leases
+            .write_lease(&lease_key, &token, ttl_secs)
+            .await?;
+        let heartbeat =
+            HeartbeatGuard::start(store.clone(), lease_key, token.clone(), ttl_secs, interval);
         Ok(Self {
-            backend,
+            store,
             room_id: room_id.to_owned(),
             item_id: item_id.to_owned(),
             token,
@@ -68,30 +67,32 @@ impl ResolveLease {
     /// Take the lease with the heartbeat rule derived from `timeout_ms`
     /// (`YTDLP_TIMEOUT_MS`).
     pub async fn begin(
-        backend: LeasesRepo,
+        store: Store,
         room_id: &str,
         item_id: &str,
         timeout_ms: u64,
     ) -> Result<Self, StoreError> {
         let ttl = lock_heartbeat_ttl_secs(timeout_ms);
-        Self::begin_with(backend, room_id, item_id, ttl, heartbeat_interval(ttl)).await
+        Self::begin_with(store, room_id, item_id, ttl, heartbeat_interval(ttl)).await
     }
 
     /// Stop the heartbeat and remove the lease key plus the reclaim-SET
     /// member. Consumes the guard so a resolve is finished exactly once.
     pub async fn finish(self) -> Result<(), StoreError> {
         let Self {
-            backend,
+            store,
             room_id,
             item_id,
             token,
             heartbeat,
         } = self;
         drop(heartbeat);
-        backend
+        store
+            .leases
             .release_lease(&keys::ytdlp_resolve_lease(&room_id, &item_id), &token)
             .await?;
-        backend
+        store
+            .leases
             .untrack_pending(&encode_pending_member(&room_id, &item_id))
             .await
     }

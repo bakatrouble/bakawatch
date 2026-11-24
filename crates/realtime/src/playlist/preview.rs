@@ -31,7 +31,7 @@ use bakawatch_media::url_safety::guard::{
 };
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
 use bakawatch_schema::shared::{PreviewEntryView, PreviewResultMessage};
-use bakawatch_store::repos::LiveRoomsRepo;
+use bakawatch_store::Store;
 use bakawatch_store::valkey::keys;
 
 /// C2S message type handled here.
@@ -295,9 +295,10 @@ pub fn preview_result_event(record: &PreviewRecord) -> Value {
 /// # Errors
 ///
 /// A serialization failure or a Valkey failure, as its message.
-pub async fn save_preview(store: &LiveRoomsRepo, record: &PreviewRecord) -> Result<(), String> {
+pub async fn save_preview(store: &Store, record: &PreviewRecord) -> Result<(), String> {
     let value = serde_json::to_string(record).map_err(|err| err.to_string())?;
     store
+        .live
         .preview_put_indexed(
             &record.preview_id,
             &record.room_id,
@@ -314,10 +315,11 @@ pub async fn save_preview(store: &LiveRoomsRepo, record: &PreviewRecord) -> Resu
 ///
 /// A Valkey failure, or a stored record that does not parse, as its message.
 pub async fn load_preview(
-    store: &LiveRoomsRepo,
+    store: &Store,
     preview_id: &str,
 ) -> Result<Option<PreviewRecord>, String> {
     let raw = store
+        .live
         .preview_get(&keys::playlist_preview(preview_id))
         .await
         .map_err(|err| err.to_string())?;

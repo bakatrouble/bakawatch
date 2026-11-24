@@ -43,10 +43,7 @@ impl SessionAccounts {
 impl AccountResolver for SessionAccounts {
     fn resolve<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Option<AccountSession>> {
         Box::pin(async move {
-            let account = session_account(&self.store.accounts, session)
-                .await
-                .ok()
-                .flatten()?;
+            let account = session_account(&self.store, session).await.ok().flatten()?;
             Some(AccountSession {
                 caller: account_caller(&account),
                 presence_name: presence_name(account.display_name.as_deref(), &account.username)

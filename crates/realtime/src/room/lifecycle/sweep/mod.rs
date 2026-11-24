@@ -25,7 +25,7 @@ use std::time::Duration;
 use crate::room::lifecycle::delete::{DeleteError, remove_room_data};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::RoomState;
-use bakawatch_store::repos::{LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::Store;
 use bakawatch_store::slugs::is_permanent;
 use bakawatch_store::sql::SqlStoreError;
 
@@ -79,13 +79,13 @@ pub fn sweepable(state: &RoomState, now_ms: i64) -> bool {
 /// the live recheck keeps are skipped. Idempotent: re-running over the same
 /// registry deletes nothing new.
 pub async fn sweep_once(
-    registry: &RoomsRepo,
-    store: &LiveRoomsRepo,
+    store: &Store,
     now_ms: i64,
     is_live: &(dyn Fn(&str) -> bool + Send + Sync),
 ) -> Result<SweepOutcome, SweepError> {
     let cutoff = now_ms.saturating_sub(TEMP_ROOM_EMPTY_TTL_MS);
-    let candidates = registry
+    let candidates = store
+        .rooms
         .sweep_candidates(cutoff)
         .await
         .map_err(SweepError::Registry)?;
@@ -104,13 +104,15 @@ pub async fn sweep_once(
             continue;
         }
         let live = store
+            .live
             .get_state(room_id)
             .await
             .map_err(|err| SweepError::Store(DeleteError::Store(format!("{err:?}"))))?;
         let Some(live) = live else {
             // Valkey state is gone (deleted without registry cleanup):
             // drop the stale row so later passes stop seeing it.
-            registry
+            store
+                .rooms
                 .remove_room(room_id)
                 .await
                 .map_err(SweepError::Registry)?;
@@ -122,7 +124,8 @@ pub async fn sweep_once(
         remove_room_data(store, room_id, &live)
             .await
             .map_err(SweepError::Store)?;
-        registry
+        store
+            .rooms
             .remove_room(room_id)
             .await
             .map_err(SweepError::Registry)?;
@@ -153,8 +156,7 @@ pub async fn sweep_once(
 /// (the registry lives in the WS state; the sweep module stays store-only).
 /// Store failures warn and retry on the next tick.
 pub fn spawn_sweep_task_with_shutdown<L, Fut>(
-    registry: RoomsRepo,
-    store: LiveRoomsRepo,
+    store: Store,
     interval: Duration,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
     live_rooms: L,
@@ -170,7 +172,7 @@ where
                 break;
             }
             let live = live_rooms().await;
-            match sweep_once(&registry, &store, now_ms(), &|room| live.contains(room)).await {
+            match sweep_once(&store, now_ms(), &|room| live.contains(room)).await {
                 Ok(_) => {}
                 Err(err) => tracing::warn!("temporary room sweep pass failed: {err:?}"),
             }

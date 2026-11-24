@@ -1,7 +1,7 @@
 //! The rooms an account owns, shaped as the account page's cards read them.
 
 use bakawatch_schema::room::{OwnerKind, RoomState};
-use bakawatch_store::repos::RoomsRepo;
+use bakawatch_store::Store;
 use bakawatch_store::slugs::is_permanent;
 
 use crate::resolve::thumbnail::item_thumbnail_url;
@@ -39,12 +39,8 @@ pub struct RoomCard {
 /// The rooms `uid` owns, newest first, at most `limit`. Card fields read the
 /// live record, falling back to the registry record when the live state is
 /// gone. `None` when the registry read fails.
-pub async fn owned_room_cards(
-    backend: &RoomsRepo,
-    uid: &str,
-    limit: usize,
-) -> Option<Vec<RoomCard>> {
-    let states = backend.list_owned_rooms(uid).await.ok()?;
+pub async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<Vec<RoomCard>> {
+    let states = store.rooms.list_owned_rooms(uid).await.ok()?;
     let mut cards = Vec::with_capacity(states.len());
     // `list_owned_rooms` returns only this account's user-owned rooms; the
     // filter re-asserts that contract.
@@ -52,7 +48,7 @@ pub async fn owned_room_cards(
         .into_iter()
         .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
     {
-        let live = match backend.live_room_state(&saved.room_id).await {
+        let live = match store.rooms.live_room_state(&saved.room_id).await {
             Ok(Some(live)) => live,
             _ => saved.clone(),
         };

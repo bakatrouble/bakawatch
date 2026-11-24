@@ -13,6 +13,7 @@
 
 use thiserror::Error;
 
+use bakawatch_store::Store;
 use bakawatch_store::room_state::RoomStoreError;
 use bakawatch_store::slugs::{generate_random_slug, is_valid_slug};
 use bakawatch_store::valkey::StoreError;
@@ -62,23 +63,19 @@ pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
 }
 
 /// Run the store slug claim: `true` when this caller won the slug.
-async fn claim(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
-    slug: &str,
-    state_json: &str,
-) -> Result<bool, SlugError> {
-    Ok(live.claim_slug(slug, state_json).await?)
+async fn claim(store: &Store, slug: &str, state_json: &str) -> Result<bool, SlugError> {
+    Ok(store.live.claim_slug(slug, state_json).await?)
 }
 
 /// Normalize `raw` and atomically claim it, storing `state_json`.
 /// The first claim wins; losers get [`SlugError::Taken`].
 pub async fn claim_custom_slug(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
+    store: &Store,
     raw: &str,
     state_json: &str,
 ) -> Result<String, SlugError> {
     let slug = normalize_custom_slug(raw)?;
-    if claim(live, &slug, state_json).await? {
+    if claim(store, &slug, state_json).await? {
         Ok(slug)
     } else {
         Err(SlugError::Taken)
@@ -92,7 +89,7 @@ pub async fn claim_custom_slug(
 /// (defensive; petname output always matches), then
 /// [`SlugError::RetriesExhausted`].
 pub async fn claim_random_slug(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
+    store: &Store,
     make_state: impl Fn(&str) -> Result<String, RoomStoreError>,
 ) -> Result<String, SlugError> {
     for _ in 0..CLAIM_MAX_ATTEMPTS {
@@ -100,7 +97,7 @@ pub async fn claim_random_slug(
         if !is_valid_slug(&slug) {
             continue;
         }
-        if claim(live, &slug, &make_state(&slug)?).await? {
+        if claim(store, &slug, &make_state(&slug)?).await? {
             return Ok(slug);
         }
     }
@@ -109,11 +106,8 @@ pub async fn claim_random_slug(
 
 /// Free a slug: remove the id from `room:index` and delete `room:{id}:state`
 /// in one atomic step. Called by room deletion (T25).
-pub async fn release_slug(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
-    slug: &str,
-) -> Result<(), SlugError> {
-    live.release_slug(slug).await?;
+pub async fn release_slug(store: &Store, slug: &str) -> Result<(), SlugError> {
+    store.live.release_slug(slug).await?;
     Ok(())
 }
 #[cfg(test)]

@@ -44,6 +44,7 @@ async fn mint_stores_payload_with_ttl() {
     .await
     .expect("mint");
     let payload = store
+        .tokens
         .token_get(&token)
         .await
         .expect("get")
@@ -101,6 +102,7 @@ async fn mint_dedupes_by_url_and_upgrades_meta() {
     .expect("second mint");
     assert_eq!(first, second, "same URL reuses the token");
     let payload = store
+        .tokens
         .token_get(&first)
         .await
         .expect("get")
@@ -125,6 +127,7 @@ async fn mint_recovers_from_dangling_by_url_index() {
     let url = "https://cdn.example/v.mp4";
     let stale = "stale-token".to_owned();
     store
+        .tokens
         .by_url_put(&url_sha256_hex(url), &stale, MEDIA_PROXY_TTL_SECS)
         .await
         .expect("index");
@@ -132,7 +135,7 @@ async fn mint_recovers_from_dangling_by_url_index() {
         .await
         .expect("mint");
     assert_ne!(token, stale);
-    assert!(store.token_get(&token).await.expect("get").is_some());
+    assert!(store.tokens.token_get(&token).await.expect("get").is_some());
 }
 
 #[tokio::test]
@@ -166,6 +169,7 @@ async fn synthetic_mint_serves_body_without_by_url_index() {
     .await
     .expect("synthetic mint");
     let payload = store
+        .tokens
         .token_get(&token)
         .await
         .expect("get")
@@ -173,6 +177,7 @@ async fn synthetic_mint_serves_body_without_by_url_index() {
     assert_eq!(payload.playlist_body.as_deref(), Some("#EXTM3U\n"));
     assert!(
         store
+            .tokens
             .by_url_get(&url_sha256_hex("https://anchor.example/master.m3u8"))
             .await
             .expect("index get")

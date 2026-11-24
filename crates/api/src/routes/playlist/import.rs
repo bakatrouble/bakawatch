@@ -64,14 +64,14 @@ pub async fn import_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let done = match import_preview(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,

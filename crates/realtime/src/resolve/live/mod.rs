@@ -226,9 +226,7 @@ pub async fn finish_playlist_resolve(
         item_id,
     };
     let outcome = crate::resolve::first_play::resolve_item_once(
-        &store.live,
-        &store.leases,
-        &store.tokens,
+        store,
         &SystemDns,
         &target,
         |url: String, name: Option<String>| async move {

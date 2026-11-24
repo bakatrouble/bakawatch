@@ -122,9 +122,7 @@ async fn hls_routes_answer_410_when_provider_offline() {
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::GONE);
     // The 410 invalidated the room's viewers, so mint a fresh capability.
-    let vt = issue_viewer_capability(&store.media, ROOM, VIEWER)
-        .await
-        .unwrap();
+    let vt = issue_viewer_capability(&store, ROOM, VIEWER).await.unwrap();
     let app = axum::Router::new().nest("/api", local_hls::router(state));
     let (status, _, _) = get(app, &uri("/api/media/local/parent-1/hls/v720", &vt), ip(7)).await;
     assert_eq!(status, StatusCode::GONE);

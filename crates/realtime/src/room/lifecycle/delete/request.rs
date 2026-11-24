@@ -6,7 +6,7 @@ use std::future::Future;
 
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::repos::{AuditRepo, LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::Store;
 
 use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
 use crate::dispatch::s2c::room_deleted_event;
@@ -44,16 +44,14 @@ pub struct DeleteAttempt<'a, F> {
 /// # Errors
 /// [`RequestError`] for the refusal or failure the api maps to a status.
 pub async fn request_delete<F>(
-    live: &LiveRoomsRepo,
-    rooms: &RoomsRepo,
-    audit: &AuditRepo,
+    store: &Store,
     hub: Option<&RoomHub>,
     attempt: DeleteAttempt<'_, F>,
 ) -> Result<(), RequestError>
 where
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let saved = match live.get_state(attempt.room_id).await {
+    let saved = match store.live.get_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(RequestError::NotFound),
         Err(_) => return Err(RequestError::Internal),
@@ -74,7 +72,7 @@ where
             _ => return Err(RequestError::Forbidden),
         },
     };
-    let owner = check_owner(live, &saved, &actor)
+    let owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| RequestError::Internal)?;
     if !owner && !is_site_admin(&actor) {
@@ -83,7 +81,7 @@ where
     if !confirm_matches(&saved, attempt.confirm) {
         return Err(RequestError::ConfirmMismatch);
     }
-    match delete_room(live, rooms, audit, attempt.room_id, &actor).await {
+    match delete_room(store, attempt.room_id, &actor).await {
         Ok(_) => {
             if let Some(hub) = hub {
                 hub.fanout().publish(FanoutEvent::room(

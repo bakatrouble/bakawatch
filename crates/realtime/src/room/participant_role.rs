@@ -12,7 +12,7 @@ use bakawatch_schema::room::{Role, RoomState};
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::check_owner;
-use bakawatch_store::repos::LiveRoomsRepo;
+use bakawatch_store::Store;
 
 /// Why a role change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +52,7 @@ pub struct RoleAttempt<'a, F> {
 /// # Errors
 /// [`RoleRefusal`] for the refusal or failure the api maps to a status.
 pub async fn set_role<F>(
-    live: &LiveRoomsRepo,
+    store: &Store,
     hub: Option<&RoomHub>,
     attempt: RoleAttempt<'_, F>,
 ) -> Result<RoomState, RoleRefusal>
@@ -61,7 +61,7 @@ where
 {
     // The live record is canonical; the SQL registry holds the rename row
     // and the creation-time snapshot.
-    let saved = match live.get_state(attempt.room_id).await {
+    let saved = match store.live.get_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(RoleRefusal::RoomNotFound),
         Err(_) => return Err(RoleRefusal::Internal),
@@ -90,7 +90,8 @@ where
         user_secret,
     } = &actor
     {
-        let hash = live
+        let hash = store
+            .live
             .identity_hash(&saved.room_id, user_id)
             .await
             .map_err(|_| RoleRefusal::Internal)?;
@@ -99,7 +100,7 @@ where
             return Err(RoleRefusal::Unauthorized);
         }
     }
-    let owner = check_owner(live, &saved, &actor)
+    let owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| RoleRefusal::Internal)?;
     if !owner {
@@ -121,7 +122,9 @@ where
             ParticipantRoleError::CannotChangeOwner => RoleRefusal::CannotChangeOwner,
         },
     )?;
-    live.put_state(&next)
+    store
+        .live
+        .put_state(&next)
         .await
         .map_err(|_| RoleRefusal::Internal)?;
     if let Some(hub) = hub {

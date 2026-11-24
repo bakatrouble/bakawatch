@@ -11,7 +11,7 @@ async fn valkey_slug_claim_race() {
     use bakawatch_store::slugs::is_valid_slug;
 
     let store = bakawatch_store::test_helpers::live_store().await;
-    let live = store.live.clone();
+    let live = store;
     let slug = format!("race-{}-{}", std::process::id(), stamp());
     release_slug(&live, &slug).await.expect("pre-clean");
 

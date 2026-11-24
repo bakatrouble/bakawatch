@@ -8,9 +8,11 @@
 //! * [`room`]: the room record and its value types (roles, playlist, playback,
 //!   participants, presence, the action log, the join-password record).
 //! * [`http`]: the HTTP request and response DTOs.
+//! * [`account`]: the account view the store hands to the crates above it.
 //!
 //! Pure serde types with no transport.
 
+pub mod account;
 pub mod http;
 pub mod room;
 pub mod shared;

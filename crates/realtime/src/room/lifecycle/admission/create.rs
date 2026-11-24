@@ -108,7 +108,7 @@ pub async fn create_room(
                     created: false,
                 });
             }
-            match slugs::claim_custom_slug(&store.live, &slug, &state_json(&slug, true)?).await {
+            match slugs::claim_custom_slug(store, &slug, &state_json(&slug, true)?).await {
                 Ok(slug) => {
                     // Won the claim but the row is unreadable (failover
                     // between the claim and the read): same code as the lost
@@ -139,8 +139,7 @@ pub async fn create_room(
         }
         SlugMode::Random => {
             let slug =
-                slugs::claim_random_slug(&store.live, |candidate| state_json(candidate, false))
-                    .await?;
+                slugs::claim_random_slug(store, |candidate| state_json(candidate, false)).await?;
             // Same unreadable-winner rule as the custom arm above.
             let Some(state) = store.live.get_state(&slug).await? else {
                 return Err(AdmissionError::Rejected(super::RejectReason::SlugTaken));

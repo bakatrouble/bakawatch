@@ -14,9 +14,9 @@
 use tower_sessions::Session;
 
 use crate::session::session_user;
+use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
-use bakawatch_store::accounts::StoredAccount;
-use bakawatch_store::repos::AccountsRepo;
+use bakawatch_store::Store;
 use bakawatch_store::sql::SqlStoreError;
 
 /// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
@@ -34,19 +34,19 @@ pub fn site_role_from_str(role: &str) -> SiteRole {
 /// The admin role is carried through; room rights still come from room
 /// roles only.
 #[must_use]
-pub fn account_caller(account: &StoredAccount) -> Caller {
+pub fn account_caller(account: &AccountView) -> Caller {
     Caller::Account {
         user_id: account.uid.clone(),
         site_role: site_role_from_str(&account.site_role),
     }
 }
 
-/// Login methods on the account: `local` when a password hash is set, plus
+/// Login methods on the account: `local` when a password is set, plus
 /// `oidc` when the identities set holds an OIDC link.
 #[must_use]
-pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<String> {
+pub fn login_methods(account: &AccountView, identities: &[String]) -> Vec<String> {
     let mut methods = Vec::new();
-    if !account.password_hash.is_empty() {
+    if account.has_password {
         methods.push("local".to_owned());
     }
     if identities
@@ -62,23 +62,23 @@ pub fn login_methods(account: &StoredAccount, identities: &[String]) -> Vec<Stri
 /// unknown uid, disabled account). Store errors propagate so callers can
 /// fail closed instead of silently downgrading.
 pub async fn session_account(
-    accounts: &AccountsRepo,
+    store: &Store,
     session: &Session,
-) -> Result<Option<StoredAccount>, SqlStoreError> {
+) -> Result<Option<AccountView>, SqlStoreError> {
     let Some(uid) = session_user(session).await else {
         return Ok(None);
     };
-    let account = accounts.find_by_uid(&uid).await?;
+    let account = store.accounts.find_by_uid(&uid).await?;
     Ok(account.filter(|row| !row.disabled))
 }
 
 /// The session's account [`Caller`], or `None` for anonymous sessions
 /// (see [`session_account`]).
 pub async fn session_caller(
-    accounts: &AccountsRepo,
+    store: &Store,
     session: &Session,
 ) -> Result<Option<Caller>, SqlStoreError> {
-    Ok(session_account(accounts, session)
+    Ok(session_account(store, session)
         .await?
         .as_ref()
         .map(account_caller))

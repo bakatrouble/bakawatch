@@ -78,7 +78,7 @@ async fn admin_backend() -> (Store, tower_sessions::Session) {
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
     store.admin.set_site_role(&uid, "admin").await.unwrap();
-    let session = test_session(ValkeySessionStore::new(store.sessions.clone()));
+    let session = test_session(ValkeySessionStore::new(store.clone()));
     login_session(&session, &uid).await.unwrap();
     (store, session)
 }
@@ -93,7 +93,7 @@ async fn user_session(store: &Store) -> tower_sessions::Session {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    let session = test_session(ValkeySessionStore::new(store.sessions.clone()));
+    let session = test_session(ValkeySessionStore::new(store.clone()));
     login_session(&session, &uid).await.unwrap();
     session
 }
@@ -121,7 +121,7 @@ async fn no_session_is_401() {
         &create_room_state("a-room", "u1", OwnerKind::User, 1000),
     )
     .await;
-    let session = test_session(ValkeySessionStore::new(store.sessions.clone()));
+    let session = test_session(ValkeySessionStore::new(store.clone()));
     let (status, body) = call(store, session, 50, 0).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "unauthenticated");

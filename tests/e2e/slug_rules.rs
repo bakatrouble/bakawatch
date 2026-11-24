@@ -72,7 +72,7 @@ async fn slug_rules_random_custom_and_second_claim() {
     ))
     .expect("loser state serializes");
     let err = bakawatch_realtime::room::lifecycle::slugs::claim_custom_slug(
-        &e2e.store.live,
+        &e2e.store,
         &slug,
         &loser_json,
     )

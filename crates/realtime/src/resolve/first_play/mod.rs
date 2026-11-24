@@ -28,8 +28,8 @@ use crate::room::state::now_ms;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
+use bakawatch_store::Store;
 use bakawatch_store::leases::{encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs};
-use bakawatch_store::repos::{LeasesRepo, LiveRoomsRepo, TokensRepo};
 use bakawatch_store::valkey::keys;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was
@@ -66,9 +66,7 @@ pub struct FirstPlayTarget<'a> {
 /// state, take the N02 lease (`SET NX`), run `resolve`, mint (S05), save,
 /// and release the lease. `resolve` maps `(url, name)` to the T19 outcome.
 pub async fn resolve_item_once<D, F, Fut>(
-    rooms: &LiveRoomsRepo,
-    leases: &LeasesRepo,
-    tokens: &TokensRepo,
+    store: &Store,
     dns: &D,
     target: &FirstPlayTarget<'_>,
     resolve: F,
@@ -85,7 +83,7 @@ where
         room_id,
         item_id,
     } = *target;
-    let mut state = match rooms.get_state(room_id).await {
+    let mut state = match store.live.get_state(room_id).await {
         Ok(Some(state)) => state,
         Ok(None) => return ResolveOnce::Skipped,
         Err(_) => return ResolveOnce::Failed,
@@ -102,17 +100,18 @@ where
     let token = fresh_lock_token();
     let lease_key = keys::ytdlp_resolve_lease(room_id, item_id);
     let member = encode_pending_member(room_id, item_id);
-    match leases.try_acquire(&lease_key, &token, ttl).await {
+    match store.leases.try_acquire(&lease_key, &token, ttl).await {
         Err(_) => return ResolveOnce::Failed,
         Ok(false) => return ResolveOnce::Skipped,
         Ok(true) => {}
     }
-    if leases
+    if store
+        .leases
         .track_pending(&member, ttl.saturating_mul(2))
         .await
         .is_err()
     {
-        let _ = leases.release_lease(&lease_key, &token).await;
+        let _ = store.leases.release_lease(&lease_key, &token).await;
         return ResolveOnce::Failed;
     }
     let outcome = resolve(url, name).await;
@@ -129,12 +128,12 @@ where
         allow,
         now_ms: u64::try_from(now).unwrap_or(0),
     };
-    let saved = finalize_resolve(&mut state, tokens, dns, outcome, &ctx, &target)
+    let saved = finalize_resolve(&mut state, store, dns, outcome, &ctx, &target)
         .await
         .is_ok()
-        && rooms.put_state(&state).await.is_ok();
-    let _ = leases.release_lease(&lease_key, &token).await;
-    let _ = leases.untrack_pending(&member).await;
+        && store.live.put_state(&state).await.is_ok();
+    let _ = store.leases.release_lease(&lease_key, &token).await;
+    let _ = store.leases.untrack_pending(&member).await;
     if saved {
         ResolveOnce::Applied(Box::new(state))
     } else {

@@ -32,8 +32,8 @@ use bakawatch_media::proxy::mint::{
 use bakawatch_media::url_safety::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaybackMode;
+use bakawatch_store::Store;
 use bakawatch_store::leases::ReclaimDecision;
-use bakawatch_store::repos::{LiveRoomsRepo, TokensRepo};
 use bakawatch_store::tokens::{MintMeta, proxy_url};
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the
@@ -53,7 +53,7 @@ pub struct MintTarget<'a> {
 /// URL; relay plans mint through T20 with room + item context. `Err` carries
 /// the mint failure message, for `ingestError`.
 pub async fn mint_playable_url<D>(
-    store: &TokensRepo,
+    store: &Store,
     dns: &D,
     media: &ResolvedMedia,
     target: &MintTarget<'_>,
@@ -125,7 +125,7 @@ where
 /// logged) — captions are best-effort, and a raw cross-origin URL must
 /// never take its place. Non-YouTube tracks keep their raw `src` untouched.
 pub async fn mint_caption_tracks<D>(
-    store: &TokensRepo,
+    store: &Store,
     dns: &D,
     tracks: Vec<TextTrack>,
     target: &MintTarget<'_>,
@@ -165,7 +165,7 @@ where
 /// the caller.
 pub async fn finalize_resolve<D>(
     state: &mut RoomState,
-    store: &TokensRepo,
+    store: &Store,
     dns: &D,
     outcome: Result<ResolvedMedia, ResolveFailure>,
     ctx: &PlaylistCtx<'_>,
@@ -199,8 +199,7 @@ where
 /// maps to [`ResolveFailure::MetadataFailed`], which the reclaim pass marks
 /// `error` fail-closed — the raw URL never lands on the item.
 pub async fn handle_abandoned_resolve_with_mint<D, F, Fut>(
-    rooms: &LiveRoomsRepo,
-    tokens: &TokensRepo,
+    store: &Store,
     dns: &D,
     serve: &WsConfig,
     target: MintTarget<'_>,
@@ -219,7 +218,7 @@ where
     } = target;
     let room = room_id.clone();
     let item = item_id.clone();
-    handle_abandoned_resolve(rooms, serve, room_id, item_id, |url, name| async move {
+    handle_abandoned_resolve(store, serve, room_id, item_id, |url, name| async move {
         let media = resolve(url, name).await?;
         let target = MintTarget {
             room_id: room.clone(),
@@ -227,12 +226,12 @@ where
             allow,
             now_ms,
         };
-        match mint_playable_url(tokens, dns, &media, &target).await {
+        match mint_playable_url(store, dns, &media, &target).await {
             Ok(playable) => {
                 let mut minted = media;
                 minted.playable_url = playable;
                 minted.text_tracks =
-                    mint_caption_tracks(tokens, dns, minted.text_tracks, &target).await;
+                    mint_caption_tracks(store, dns, minted.text_tracks, &target).await;
                 Ok(minted)
             }
             Err(message) => Err(ResolveFailure::MetadataFailed(format!(

@@ -22,7 +22,7 @@ use tower_sessions::{
 };
 
 use crate::session::SESSION_TTL_DAYS;
-use bakawatch_store::repos::SessionsRepo;
+use bakawatch_store::Store;
 use bakawatch_store::valkey::USER_SESSIONS_TTL_SECS;
 use bakawatch_store::valkey::keys::{session_record, user_sessions as user_sessions_key};
 
@@ -89,19 +89,19 @@ pub fn record_ttl_secs(record: &Record) -> u64 {
 /// `tower-sessions` session store backed by the shared [`Store`].
 #[derive(Debug, Clone)]
 pub struct ValkeySessionStore {
-    store: SessionsRepo,
+    store: Store,
 }
 
 impl ValkeySessionStore {
     /// Wrap the shared Valkey connection for session use.
     #[must_use]
-    pub fn new(store: SessionsRepo) -> Self {
+    pub fn new(store: Store) -> Self {
         Self { store }
     }
 
-    /// The underlying repo (for tests and the live-Valkey probe).
+    /// The underlying store (for tests and the live-Valkey probe).
     #[must_use]
-    pub fn store(&self) -> &SessionsRepo {
+    pub fn store(&self) -> &Store {
         &self.store
     }
 }
@@ -144,6 +144,7 @@ impl SessionStore for ValkeySessionStore {
             };
             let claimed = self
                 .store
+                .sessions
                 .create_record(&key, &index, &json, ttl, &sid, index_ttl)
                 .await
                 .map_err(backend_error)?;
@@ -165,6 +166,7 @@ impl SessionStore for ValkeySessionStore {
             None => (key.clone(), String::new()),
         };
         self.store
+            .sessions
             .save_record(
                 &key,
                 &index,
@@ -180,13 +182,18 @@ impl SessionStore for ValkeySessionStore {
 
     async fn load(&self, session_id: &Id) -> session_store::Result<Option<Record>> {
         let key = session_key(session_id);
-        let json: Option<String> = self.store.get_raw(&key).await.map_err(backend_error)?;
+        let json: Option<String> = self
+            .store
+            .sessions
+            .get_raw(&key)
+            .await
+            .map_err(backend_error)?;
         let Some(json) = json else {
             return Ok(None);
         };
         let record: Record = serde_json::from_str(&json).map_err(backend_error)?;
         if record.expiry_date <= OffsetDateTime::now_utc() {
-            let _ = self.store.delete_key(&key).await;
+            let _ = self.store.sessions.delete_key(&key).await;
             tracing::debug!("session expired");
             return Ok(None);
         }
@@ -200,6 +207,7 @@ impl SessionStore for ValkeySessionStore {
         let sid = session_id.to_string();
         let _: String = self
             .store
+            .sessions
             .delete_record(&key, &sid)
             .await
             .map_err(backend_error)?;

@@ -68,13 +68,12 @@ pub fn router_with_metrics(
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
     Ok(bakawatch_media::proxy::router_with(
         ProxyState {
-            tokens: store.tokens.clone(),
+            store: store.clone(),
             dns: SystemDns,
             upstream: ReqwestUpstream::new()
                 .map_err(|e| format!("media egress client failed: {e}"))?,
-            rooms: store.live.clone(),
             stale_hook: StaleRefresh::live(store, fanout, ws_config),
-            hls: ProxyHls::new(store.tokens.clone(), SystemDns, allow.clone()),
+            hls: ProxyHls::new(store.clone(), SystemDns, allow.clone()),
             allow,
         },
         |router| {

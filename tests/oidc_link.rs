@@ -118,7 +118,7 @@ async fn link_attaches_identity_without_changing_the_account() {
         .expect("row exists");
     assert_eq!(row.username, "Alice");
     assert_eq!(row.site_role, "admin");
-    assert!(!row.password_hash.is_empty(), "password untouched");
+    assert!(row.has_password, "password untouched");
     assert_eq!(
         store
             .identities
@@ -285,7 +285,7 @@ async fn unlink_allowed_when_a_local_password_exists() {
         .unwrap()
         .expect("row kept");
     assert_eq!(row.username, "Carol");
-    assert!(!row.password_hash.is_empty(), "password login remains");
+    assert!(row.has_password, "password login remains");
 
     // Unlinking again reports the missing link.
     let (status, _, _, body) = http_json(

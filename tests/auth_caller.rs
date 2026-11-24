@@ -14,12 +14,13 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
 use bakawatch_auth::session::{login_session, test_session};
+use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, StoredAccount};
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
-async fn stored(store: &Store, username: &str, hash: &str) -> StoredAccount {
+async fn stored(store: &Store, username: &str, hash: &str) -> AccountView {
     let outcome = store.accounts.create_account(username, hash).await.unwrap();
     let uid = match outcome {
         RegisterOutcome::Created { uid } => uid,
@@ -32,14 +33,8 @@ async fn stored(store: &Store, username: &str, hash: &str) -> StoredAccount {
 async fn no_session_uid_means_anonymous() {
     let store = live_store().await;
     let session = test_session(MemoryStore::default());
-    assert_eq!(
-        session_account(&store.accounts, &session).await.unwrap(),
-        None
-    );
-    assert_eq!(
-        session_caller(&store.accounts, &session).await.unwrap(),
-        None
-    );
+    assert_eq!(session_account(&store, &session).await.unwrap(), None);
+    assert_eq!(session_caller(&store, &session).await.unwrap(), None);
 }
 
 #[tokio::test]
@@ -49,10 +44,7 @@ async fn account_maps_to_caller_with_user_role() {
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 
-    let caller = session_caller(&store.accounts, &session)
-        .await
-        .unwrap()
-        .unwrap();
+    let caller = session_caller(&store, &session).await.unwrap().unwrap();
     assert_eq!(
         caller,
         Caller::Account {
@@ -71,10 +63,7 @@ async fn admin_role_carried_through() {
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 
-    let caller = session_caller(&store.accounts, &session)
-        .await
-        .unwrap()
-        .unwrap();
+    let caller = session_caller(&store, &session).await.unwrap().unwrap();
     assert_eq!(
         caller,
         Caller::Account {
@@ -94,14 +83,8 @@ async fn disabled_account_resolves_to_anonymous() {
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 
-    assert_eq!(
-        session_account(&store.accounts, &session).await.unwrap(),
-        None
-    );
-    assert_eq!(
-        session_caller(&store.accounts, &session).await.unwrap(),
-        None
-    );
+    assert_eq!(session_account(&store, &session).await.unwrap(), None);
+    assert_eq!(session_caller(&store, &session).await.unwrap(), None);
 }
 
 #[tokio::test]
@@ -109,26 +92,23 @@ async fn unknown_uid_resolves_to_anonymous() {
     let store = live_store().await;
     let session = test_session(MemoryStore::default());
     login_session(&session, "no-such-uid").await.unwrap();
-    assert_eq!(
-        session_caller(&store.accounts, &session).await.unwrap(),
-        None
-    );
+    assert_eq!(session_caller(&store, &session).await.unwrap(), None);
 }
 
 #[tokio::test]
 async fn login_methods_cover_local_and_oidc() {
-    let mut local_only = StoredAccount {
+    let mut local_only = AccountView {
         uid: "u1".to_owned(),
         username: "Alice".to_owned(),
         display_name: None,
-        password_hash: "argon2id-hash".to_owned(),
         site_role: "user".to_owned(),
         disabled: false,
+        has_password: true,
         created_at: "0".to_owned(),
     };
     assert_eq!(login_methods(&local_only, &[]), ["local"]);
-    let oidc_only = StoredAccount {
-        password_hash: String::new(),
+    let oidc_only = AccountView {
+        has_password: false,
         ..local_only.clone()
     };
     assert_eq!(
@@ -136,7 +116,7 @@ async fn login_methods_cover_local_and_oidc() {
         [] as [std::string::String; 0]
     );
     assert_eq!(login_methods(&oidc_only, &["oidc".to_owned()]), ["oidc"]);
-    local_only.password_hash = "argon2id-hash".to_owned();
+    local_only.has_password = true;
     assert_eq!(
         login_methods(&local_only, &["oidc".to_owned(), "local".to_owned()]),
         ["local", "oidc"]

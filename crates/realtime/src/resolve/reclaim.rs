@@ -22,8 +22,8 @@ use crate::resolve::live::{allowlist, run_resolver};
 use crate::room::state::now_ms;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::url_safety::dns::SystemDns;
+use bakawatch_store::Store;
 use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-use bakawatch_store::repos::LiveRoomsRepo;
 
 /// Spawn the reclaim interval only when the Valkey store is live. The fake
 /// and disabled backends hold no leases, so there is nothing to reclaim.
@@ -42,7 +42,7 @@ pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
 /// outcome, minted before apply. A still-`resolving` item resolves-or-errors and
 /// persists; anything else is dropped without a re-run or a write.
 pub async fn handle_abandoned_resolve<F, Fut>(
-    store: &LiveRoomsRepo,
+    store: &Store,
     serve: &WsConfig,
     room_id: String,
     item_id: String,
@@ -52,7 +52,7 @@ where
     F: FnOnce(String, Option<String>) -> Fut,
     Fut: Future<Output = Result<ResolvedMedia, ResolveFailure>> + Send,
 {
-    let mut state = match store.get_state(&room_id).await {
+    let mut state = match store.live.get_state(&room_id).await {
         Ok(Some(state)) => state,
         Ok(None) => return ReclaimDecision::Dropped,
         Err(err) => {
@@ -84,7 +84,7 @@ where
         let _ = apply_resolve_error(&mut state, &item_id, RESOLVE_ABANDONED, &ctx);
         ReclaimDecision::MarkedError
     };
-    if let Err(err) = store.put_state(&state).await {
+    if let Err(err) = store.live.put_state(&state).await {
         tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room save failed");
         return ReclaimDecision::MarkedError;
     }
@@ -107,8 +107,7 @@ pub async fn handle_abandoned_resolve_live(
         now_ms: u64::try_from(now_ms()).unwrap_or(0),
     };
     Box::pin(crate::resolve::mint::handle_abandoned_resolve_with_mint(
-        &store.live,
-        &store.tokens,
+        store,
         &SystemDns,
         serve,
         target,
@@ -151,11 +150,11 @@ mod tests {
         config
     }
 
-    async fn live_rooms() -> bakawatch_store::repos::LiveRoomsRepo {
-        bakawatch_store::test_helpers::live_store().await.live
+    async fn live_rooms() -> bakawatch_store::Store {
+        bakawatch_store::test_helpers::live_store().await
     }
 
-    async fn seeded_room(status: &str) -> (bakawatch_store::repos::LiveRoomsRepo, u64) {
+    async fn seeded_room(status: &str) -> (bakawatch_store::Store, u64) {
         let store = live_rooms().await;
         let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
         state.playlist.push(PlaylistItem {
@@ -169,7 +168,7 @@ mod tests {
             extra: HashMap::new(),
         });
         let revision = state.structural_revision;
-        store.put_state(&state).await.expect("seed");
+        store.live.put_state(&state).await.expect("seed");
         (store, revision)
     }
 
@@ -191,8 +190,9 @@ mod tests {
         }
     }
 
-    async fn saved_item(store: &bakawatch_store::repos::LiveRoomsRepo) -> PlaylistItem {
+    async fn saved_item(store: &bakawatch_store::Store) -> PlaylistItem {
         store
+            .live
             .get_state("r1")
             .await
             .expect("read")
@@ -230,6 +230,7 @@ mod tests {
         assert_eq!(item.playable_url, "https://cdn.example/x.mp4");
         assert!(
             store
+                .live
                 .get_state("r1")
                 .await
                 .expect("read")
@@ -261,6 +262,7 @@ mod tests {
         assert!(!called.load(Ordering::SeqCst), "no re-run for a ready item");
         assert_eq!(
             store
+                .live
                 .get_state("r1")
                 .await
                 .expect("read")
@@ -296,6 +298,7 @@ mod tests {
         );
         assert!(
             store
+                .live
                 .get_state("r1")
                 .await
                 .expect("read")
@@ -329,6 +332,7 @@ mod tests {
         }
         assert_eq!(
             store
+                .live
                 .get_state("r1")
                 .await
                 .expect("read")

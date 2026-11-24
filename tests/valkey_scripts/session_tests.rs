@@ -10,7 +10,7 @@ async fn valkey_viewer_bind_and_room_sweep() {
     };
 
     let store = bakawatch_store::test_helpers::live_store().await;
-    let media = &store.media;
+    let media = &store;
     let tag = format!("t-viewer-valkey-{}", stamp());
     let (room_a, room_b) = (format!("{tag}-a"), format!("{tag}-b"));
     let vt_a = issue_viewer_capability(media, &room_a, "u1")
@@ -49,6 +49,7 @@ async fn valkey_viewer_bind_and_room_sweep() {
     );
     assert!(
         media
+            .media
             .viewer_get(&room_a, "u1")
             .await
             .expect("read a")
@@ -57,6 +58,7 @@ async fn valkey_viewer_bind_and_room_sweep() {
     );
     assert!(
         media
+            .media
             .viewer_get(&room_b, "u1")
             .await
             .expect("read b")
@@ -72,7 +74,7 @@ async fn valkey_login_throttle() {
     use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_USER;
 
     let store = bakawatch_store::test_helpers::live_store().await;
-    let throttles = &store.throttles;
+    let throttles = &store;
     let tag = format!("t15-valkey-{}", stamp());
 
     assert!(
@@ -107,7 +109,7 @@ async fn valkey_session_delete_and_revoke() {
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let uid = format!("revoke-valkey-{}", stamp());
-    let vstore = ValkeySessionStore::new(store.sessions.clone());
+    let vstore = ValkeySessionStore::new(store.clone());
     let mut ids = Vec::new();
     for _ in 0..2 {
         let mut data = HashMap::new();
@@ -154,7 +156,7 @@ async fn valkey_take_room_previews_and_media() {
 
     for (room, pid) in [(&room_a, "pv-a"), (&room_b, "pv-b")] {
         save_preview(
-            &store.live,
+            &store,
             &PreviewRecord {
                 preview_id: format!("{pid}-{tag}"),
                 room_id: room.clone(),
@@ -169,7 +171,7 @@ async fn valkey_take_room_previews_and_media() {
     let swept = store.live.take_room_previews(&room_a).await.expect("sweep");
     assert_eq!(swept, vec![format!("pv-a-{tag}")]);
     assert!(
-        load_preview(&store.live, &format!("pv-b-{tag}"))
+        load_preview(&store, &format!("pv-b-{tag}"))
             .await
             .expect("read b")
             .is_some(),

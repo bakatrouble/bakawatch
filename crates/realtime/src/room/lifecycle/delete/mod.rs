@@ -27,7 +27,7 @@ use serde_json::json;
 use crate::identity::stored_identity_matches;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState};
-use bakawatch_store::repos::{AuditRepo, LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::Store;
 use bakawatch_store::valkey::keys;
 
 /// Outcome of [`delete_room`].
@@ -96,7 +96,7 @@ pub fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> String {
 /// Whether `actor` owns `state`: id match, plus the secret check for
 /// anonymous owners (T06). Store failures map to [`DeleteError::Store`].
 pub async fn check_owner(
-    store: &LiveRoomsRepo,
+    store: &Store,
     state: &RoomState,
     actor: &Caller,
 ) -> Result<bool, DeleteError> {
@@ -110,6 +110,7 @@ pub async fn check_owner(
             user_secret,
         } => {
             let hash = store
+                .live
                 .identity_hash(&state.room_id, user_id)
                 .await
                 .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
@@ -124,13 +125,12 @@ pub async fn check_owner(
 /// admin deleting someone else's room through [`AuditRepo`] (SQL in
 /// production, so the admin audit readers see it).
 pub async fn delete_room(
-    store: &LiveRoomsRepo,
-    rooms: &RoomsRepo,
-    audit: &AuditRepo,
+    store: &Store,
     room_id: &str,
     actor: &Caller,
 ) -> Result<DeleteOutcome, DeleteError> {
     let state = store
+        .live
         .get_state(room_id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?
@@ -142,13 +142,15 @@ pub async fn delete_room(
     }
     remove_room_data(store, room_id, &state).await?;
     // The SQL registry mirrors the Valkey index; absent rows are ignored.
-    rooms
+    store
+        .rooms
         .remove_room(room_id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     if admin && actor.user_id() != state.owner_id {
         let entry = delete_audit_entry(actor.user_id(), room_id, now_secs());
-        audit
+        store
+            .audit
             .append_audit(&entry)
             .await
             .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
@@ -171,7 +173,7 @@ pub async fn delete_room(
 /// first (the owner kind decides the owner-set removal) and audits when its
 /// own path requires it.
 pub async fn remove_room_data(
-    store: &LiveRoomsRepo,
+    store: &Store,
     room_id: &str,
     state: &RoomState,
 ) -> Result<(), DeleteError> {
@@ -182,6 +184,7 @@ pub async fn remove_room_data(
         keys::room_presence(room_id),
     ];
     for id in store
+        .live
         .take_room_media(room_id)
         .await
         .map_err(|err| store_err(&err))?
@@ -190,6 +193,7 @@ pub async fn remove_room_data(
         garbage.push(keys::local_media_blocks(&id));
     }
     for id in store
+        .live
         .take_room_previews(room_id)
         .await
         .map_err(|err| store_err(&err))?
@@ -197,6 +201,7 @@ pub async fn remove_room_data(
         garbage.push(keys::playlist_preview(&id));
     }
     store
+        .live
         .delete_keys(&garbage)
         .await
         .map_err(|err| store_err(&err))?;
@@ -209,10 +214,12 @@ pub async fn remove_room_data(
         None
     };
     store
+        .live
         .remove_from_index(room_id, owner_uid)
         .await
         .map_err(|err| store_err(&err))?;
     store
+        .live
         .remove_from_pending(room_id)
         .await
         .map_err(|err| store_err(&err))?;

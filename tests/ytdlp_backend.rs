@@ -51,7 +51,7 @@ async fn heartbeat_renews_and_stops_on_drop() {
     // Shorten the TTL so a renewal is visible as the TTL growing back.
     valkey.kv.expire("k", 2).await;
     let guard = HeartbeatGuard::start(
-        backend.clone(),
+        store.clone(),
         "k".to_owned(),
         "t".to_owned(),
         30,
@@ -75,10 +75,9 @@ async fn begin_registers_lease_and_member_then_finish_clears() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let backend = store.leases.clone();
     let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
-    let guard =
-        ResolveLease::begin_with(backend.clone(), "r1", "i9", 30, Duration::from_millis(20))
-            .await
-            .expect("begin");
+    let guard = ResolveLease::begin_with(store.clone(), "r1", "i9", 30, Duration::from_millis(20))
+        .await
+        .expect("begin");
     assert!(
         backend
             .lease_owner(&lease_key)
@@ -113,12 +112,10 @@ async fn begin_registers_lease_and_member_then_finish_clears() {
 #[tokio::test]
 async fn lease_heartbeat_renews_and_stops_on_drop() {
     let (store, valkey) = live_repos().await;
-    let backend = store.leases.clone();
     let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
-    let guard =
-        ResolveLease::begin_with(backend.clone(), "r1", "i9", 30, Duration::from_millis(20))
-            .await
-            .expect("begin");
+    let guard = ResolveLease::begin_with(store.clone(), "r1", "i9", 30, Duration::from_millis(20))
+        .await
+        .expect("begin");
     valkey.kv.expire(&lease_key, 2).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     let renewed = valkey.kv.ttl(&lease_key).await.expect("lease has a TTL");
@@ -147,10 +144,10 @@ async fn contention_waits_then_reads_cache() {
     let cache: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let work_ran = Arc::new(AtomicU64::new(0));
     let waiter = {
-        let (backend, cache, work_ran) = (backend.clone(), cache.clone(), work_ran.clone());
+        let (lock_store, cache, work_ran) = (store.clone(), cache.clone(), work_ran.clone());
         tokio::spawn(async move {
             with_extract_lock_impl(
-                &backend,
+                &lock_store,
                 "abc",
                 30,
                 Duration::from_secs(5),
@@ -192,7 +189,7 @@ async fn waiter_times_out_when_lock_never_clears() {
         .expect("holder acquires");
     let work_ran = Arc::new(AtomicU64::new(0));
     let err = with_extract_lock_impl(
-        &backend,
+        &store,
         "stuck",
         30,
         Duration::from_millis(120),
@@ -218,7 +215,7 @@ async fn hit_avoids_the_extract() {
         .await
         .expect("seed");
     let calls = Arc::new(AtomicU64::new(0));
-    let err = fetch_with_neg_cache(&media, "abc", || {
+    let err = fetch_with_neg_cache(&store, "abc", || {
         calls.fetch_add(1, Ordering::SeqCst);
         async { Ok::<_, bakawatch_store::valkey::StoreError>("unreachable".to_owned()) }
     })
@@ -233,7 +230,7 @@ async fn miss_runs_extract_and_caches_failure() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let media = store.media.clone();
     let calls = Arc::new(AtomicU64::new(0));
-    let err = fetch_with_neg_cache(&media, "abc", || {
+    let err = fetch_with_neg_cache(&store, "abc", || {
         calls.fetch_add(1, Ordering::SeqCst);
         async { Err::<String, String>("boom".to_owned()) }
     })
@@ -245,7 +242,7 @@ async fn miss_runs_extract_and_caches_failure() {
         Some("\"boom\"")
     );
     // Second call hits the negative entry without running the extract.
-    let err = fetch_with_neg_cache(&media, "abc", || async {
+    let err = fetch_with_neg_cache(&store, "abc", || async {
         calls.fetch_add(1, Ordering::SeqCst);
         Ok::<_, bakawatch_store::valkey::StoreError>(String::new())
     })
@@ -259,7 +256,7 @@ async fn miss_runs_extract_and_caches_failure() {
 async fn success_is_never_cached() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let media = store.media.clone();
-    let got = fetch_with_neg_cache(&media, "abc", || async {
+    let got = fetch_with_neg_cache(&store, "abc", || async {
         Ok::<_, bakawatch_store::valkey::StoreError>("video".to_owned())
     })
     .await
@@ -279,7 +276,7 @@ async fn expired_entry_runs_the_extract() {
         .delete_keys(&[keys::ytdlp_neg("abc")])
         .await
         .expect("expire");
-    let got = fetch_with_neg_cache(&media, "abc", || async {
+    let got = fetch_with_neg_cache(&store, "abc", || async {
         Ok::<_, bakawatch_store::valkey::StoreError>("fresh".to_owned())
     })
     .await
@@ -303,7 +300,7 @@ async fn reclaim_marks_abandoned_and_drops_malformed() {
     }
     let seen: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
     let seen_in = seen.clone();
-    let outcome = reclaim_abandoned_resolves(&backend, move |room, item| {
+    let outcome = reclaim_abandoned_resolves(&store, move |room, item| {
         let seen = seen_in.clone();
         async move {
             seen.lock().expect("seen").push((room, item));
@@ -341,7 +338,7 @@ async fn reclaim_task_ticks_on_its_interval() {
     backend.track_pending("r9\ti9", 60).await.expect("track");
     let ticks = Arc::new(AtomicU64::new(0));
     let ticks_in = ticks.clone();
-    let handle = spawn_reclaim_task(backend, Duration::from_millis(10), move |_, _| {
+    let handle = spawn_reclaim_task(store.clone(), Duration::from_millis(10), move |_, _| {
         let ticks = ticks_in.clone();
         async move {
             ticks.fetch_add(1, Ordering::SeqCst);
@@ -365,7 +362,7 @@ async fn reclaim_task_with_shutdown_stops_on_signal() {
     let ticks = Arc::new(AtomicU64::new(0));
     let ticks_in = ticks.clone();
     let handle = spawn_reclaim_task_with_shutdown(
-        backend,
+        store.clone(),
         Duration::from_millis(10),
         shutdown_rx,
         move |_, _| {

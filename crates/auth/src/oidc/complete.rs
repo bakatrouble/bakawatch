@@ -213,7 +213,7 @@ async fn link_identity(
 /// [`CallbackError::Store`] when the account lookup or the session write fails;
 /// [`CallbackError::UnknownAccount`] when no account is signed in.
 pub async fn begin_link(store: &Store, session: &Session) -> Result<(), CallbackError> {
-    let account = match caller::session_account(&store.accounts, session).await {
+    let account = match caller::session_account(store, session).await {
         Err(_) => return Err(CallbackError::Store),
         Ok(None) => return Err(CallbackError::UnknownAccount),
         Ok(Some(row)) => row,
@@ -243,7 +243,7 @@ pub async fn unlink(store: &Store, session: &Session, provider: &str) -> Result<
     if provider != OIDC_PROVIDER {
         return Err(UnlinkError::UnknownProvider);
     }
-    let account = match caller::session_account(&store.accounts, session).await {
+    let account = match caller::session_account(store, session).await {
         Err(_) => return Err(UnlinkError::Store),
         Ok(None) => return Err(UnlinkError::Unauthenticated),
         Ok(Some(row)) => row,
@@ -260,7 +260,7 @@ pub async fn unlink(store: &Store, session: &Session, provider: &str) -> Result<
         return Err(UnlinkError::NotLinked);
     }
     let other_method_remains =
-        !account.password_hash.is_empty() || identities.iter().any(|m| m != OIDC_IDENTITY_MEMBER);
+        account.has_password || identities.iter().any(|m| m != OIDC_IDENTITY_MEMBER);
     if !other_method_remains {
         return Err(UnlinkError::LastLoginMethod);
     }

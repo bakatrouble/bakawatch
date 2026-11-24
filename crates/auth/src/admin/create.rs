@@ -1,13 +1,12 @@
 //! `admin create` decision logic: promote an existing account to site
 //! admin, or create one and set its password. The binary's `create`
 //! subcommand (`bakawatch admin create`) calls [`ensure_admin`]; the
-//! concrete [`AdminRepo`](bakawatch_store::repos::AdminRepo) does the
-//! storage.
+//! store's admin repo does the storage.
 
 use crate::local::{effective_password_min, hash_password, validate_username};
-use bakawatch_store::accounts::StoredAccount;
+use bakawatch_schema::account::AccountView;
+use bakawatch_store::Store;
 use bakawatch_store::cli_admin::{CreateResult, SITE_ROLE_ADMIN};
-use bakawatch_store::repos::AdminRepo;
 
 /// Actor recorded in `audit:admin` entries: the local shell user,
 /// recorded as `"cli"`.
@@ -91,7 +90,7 @@ pub fn now_secs() -> u64 {
 /// (`PASSWORD_MIN_LENGTH`, floor 8) and is hashed with argon2id. Both paths
 /// append one `audit:admin` entry with actor `"cli"`.
 pub async fn ensure_admin<P: PasswordReader>(
-    store: &AdminRepo,
+    store: &Store,
     reader: &P,
     username: &str,
     password_min_length: u32,
@@ -101,6 +100,7 @@ pub async fn ensure_admin<P: PasswordReader>(
     }
     if let Some(found) = lookup(store, username).await? {
         store
+            .admin
             .set_site_role(&found.uid, SITE_ROLE_ADMIN)
             .await
             .map_err(|err| AdminError::Store(format!("role update failed: {err:?}")))?;
@@ -117,6 +117,7 @@ pub async fn ensure_admin<P: PasswordReader>(
     let hash = hash_password(&password)
         .map_err(|err| AdminError::Store(format!("password hashing failed: {err}")))?;
     match store
+        .admin
         .create_admin(username, &hash)
         .await
         .map_err(|err| AdminError::Store(format!("account create failed: {err:?}")))?
@@ -131,6 +132,7 @@ pub async fn ensure_admin<P: PasswordReader>(
                 .await?
                 .ok_or_else(|| AdminError::Store("account vanished after claim".to_owned()))?;
             store
+                .admin
                 .set_site_role(&found.uid, SITE_ROLE_ADMIN)
                 .await
                 .map_err(|err| AdminError::Store(format!("role update failed: {err:?}")))?;
@@ -169,16 +171,18 @@ pub fn read_password_stdin() -> Result<String, AdminError> {
     Ok(line.to_owned())
 }
 
-async fn lookup(store: &AdminRepo, username: &str) -> Result<Option<StoredAccount>, AdminError> {
+async fn lookup(store: &Store, username: &str) -> Result<Option<AccountView>, AdminError> {
     store
+        .admin
         .find_by_name(username)
         .await
         .map_err(|err| AdminError::Store(format!("account lookup failed: {err:?}")))
 }
 
-async fn append_audit(store: &AdminRepo, action: &str, username: &str) -> Result<(), AdminError> {
+async fn append_audit(store: &Store, action: &str, username: &str) -> Result<(), AdminError> {
     let entry = audit_entry(action, username, now_secs());
     store
+        .admin
         .append_audit(&entry)
         .await
         .map_err(|err| AdminError::Store(format!("audit write failed: {err:?}")))

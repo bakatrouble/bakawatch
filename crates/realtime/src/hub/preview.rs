@@ -53,7 +53,7 @@ pub async fn run_preview(
         truncated,
     };
     let store = hub.store();
-    match preview::save_preview(&store.live, &record).await {
+    match preview::save_preview(store, &record).await {
         Ok(()) => vec![preview::preview_result_event(&record)],
         Err(_) => vec![error_event("internal", None)],
     }

@@ -208,14 +208,14 @@ async fn delete_removes_only_target_room_previews_and_media() {
             &create_room_state(room, "owner-1", OwnerKind::User, 1),
         )
         .await;
-        save_preview(&store.live, &preview(room, &format!("p-{room}")))
+        save_preview(&store, &preview(room, &format!("p-{room}")))
             .await
             .expect("save preview");
         put_local_media(&store, room, "owner-1", &format!("m-{room}"), &[0, 262_144]).await;
     }
 
     assert_eq!(
-        delete_room(&store.live, &store.rooms, &store.audit, "r1", &owner()).await,
+        delete_room(&store, "r1", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
 
@@ -268,9 +268,7 @@ async fn preview_saved_then_deleted_leaves_no_index_member() {
     )
     .await;
     let record = preview("r9", "p-9");
-    save_preview(&store.live, &record)
-        .await
-        .expect("save preview");
+    save_preview(&store, &record).await.expect("save preview");
     assert_eq!(
         kv.set_members(&keys::playlist_room_previews("r9")).await,
         vec!["p-9".to_owned()]
@@ -285,7 +283,7 @@ async fn preview_saved_then_deleted_leaves_no_index_member() {
     );
 
     assert_eq!(
-        delete_room(&store.live, &store.rooms, &store.audit, "r9", &owner()).await,
+        delete_room(&store, "r9", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
     assert!(!has_preview(&store, &keys::playlist_preview("p-9")).await);
@@ -315,7 +313,7 @@ async fn delete_user_room_clears_only_its_owner_member() {
     .await;
 
     assert_eq!(
-        delete_room(&store.live, &store.rooms, &store.audit, "r1", &owner()).await,
+        delete_room(&store, "r1", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
 
@@ -346,7 +344,7 @@ async fn delete_anonymous_room_touches_no_owner_index() {
     };
 
     assert_eq!(
-        delete_room(&store.live, &store.rooms, &store.audit, "a1", &admin).await,
+        delete_room(&store, "a1", &admin).await,
         Ok(DeleteOutcome::Deleted)
     );
 

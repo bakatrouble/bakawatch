@@ -1,13 +1,13 @@
 //! SSRF-gated, deduped proxy-token mint (T20).
 //!
 //! The payload and the helpers live in [`bakawatch_store::tokens`], the
-//! token repo is [`bakawatch_store::repos::TokensRepo`], and the SSRF gate
-//! lives in [`crate::url_safety::guard`]. Tests exercise these functions
-//! against the live Valkey repo.
+//! token repo is reached through the store handle, and the SSRF gate lives
+//! in [`crate::url_safety::guard`]. Tests exercise these functions against
+//! the live Valkey backend.
 
 use std::collections::{HashMap, HashSet};
 
-use bakawatch_store::repos::TokensRepo;
+use bakawatch_store::Store;
 use bakawatch_store::tokens::{
     MEDIA_PROXY_TTL_SECS, MintMeta, ProxyPayload, TokenStoreError, generate_token, url_sha256_hex,
 };
@@ -35,7 +35,7 @@ pub const PAIRED_BLOCKED_COMMENT: &str = "#EXT-X-PROXY-BLOCKED: child URI droppe
 /// SSRF-gated, deduped mint: SSRF-checks the URL, reuses the live token from
 /// the by-url index (upgrading stale referer/room meta), or mints fresh.
 pub async fn mint_or_reuse<D>(
-    store: &TokensRepo,
+    store: &Store,
     dns: &D,
     allow: &AllowList,
     url: &str,
@@ -47,23 +47,28 @@ where
 {
     assert_public_http_url_resolved_with_allowlist(url, dns, allow)?;
     let hash = url_sha256_hex(url);
-    if let Some(existing_token) = store.by_url_get(&hash).await?
-        && let Some(existing) = store.token_get(&existing_token).await?
+    if let Some(existing_token) = store.tokens.by_url_get(&hash).await?
+        && let Some(existing) = store.tokens.token_get(&existing_token).await?
     {
         let upgraded = apply_meta(existing.clone(), &meta);
         match upgraded {
             Some(next) => {
                 store
+                    .tokens
                     .token_put(&existing_token, &next, MEDIA_PROXY_TTL_SECS)
                     .await?;
             }
             None => {
                 store
+                    .tokens
                     .token_refresh(&existing_token, MEDIA_PROXY_TTL_SECS)
                     .await?;
             }
         }
-        store.by_url_refresh(&hash, MEDIA_PROXY_TTL_SECS).await?;
+        store
+            .tokens
+            .by_url_refresh(&hash, MEDIA_PROXY_TTL_SECS)
+            .await?;
         return Ok(existing_token);
         // Dangling index (token key gone): fall through to a fresh mint.
     }
@@ -78,9 +83,11 @@ where
         created_at_ms: now_ms,
     };
     store
+        .tokens
         .token_put(&token, &payload, MEDIA_PROXY_TTL_SECS)
         .await?;
     store
+        .tokens
         .by_url_put(&hash, &token, MEDIA_PROXY_TTL_SECS)
         .await?;
     Ok(token)
@@ -90,7 +97,7 @@ where
 /// `anchor_url` is SSRF-gated and stored for the proxy's check; the body is
 /// never fetched. Always a fresh token with no by-url index.
 pub async fn mint_synthetic_playlist<D>(
-    store: &TokensRepo,
+    store: &Store,
     dns: &D,
     allow: &AllowList,
     playlist_body: String,
@@ -113,6 +120,7 @@ where
         created_at_ms: now_ms,
     };
     store
+        .tokens
         .token_put(&token, &payload, MEDIA_PROXY_TTL_SECS)
         .await?;
     Ok(token)
@@ -124,7 +132,7 @@ where
 /// child is dropped with [`PAIRED_BLOCKED_COMMENT`]; a store failure is
 /// returned so the caller fails closed instead of serving raw URLs.
 pub async fn rewrite_paired_master_body<D>(
-    store: &TokensRepo,
+    store: &Store,
     dns: &D,
     allow: &AllowList,
     body: &str,

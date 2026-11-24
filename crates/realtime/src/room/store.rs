@@ -141,13 +141,13 @@ where
 /// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
 /// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
 pub async fn room_state_update<T, E>(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
+    store: &Store,
     room_id: &str,
     mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
 ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
     room_state_update_with(
-        || live.get_state(room_id),
-        |expected, next: RoomState| live.cas_state(room_id, expected, next),
+        || store.live.get_state(room_id),
+        |expected, next: RoomState| store.live.cas_state(room_id, expected, next),
         mutate,
     )
     .await

@@ -77,12 +77,13 @@ fn ctx() -> PlaylistCtx<'static> {
     }
 }
 
-async fn live_rooms() -> bakawatch_store::repos::LiveRoomsRepo {
-    bakawatch_store::test_helpers::live_store().await.live
+async fn live_rooms() -> Store {
+    bakawatch_store::test_helpers::live_store().await
 }
 
-async fn saved_item(rooms: &bakawatch_store::repos::LiveRoomsRepo) -> PlaylistItem {
-    rooms
+async fn saved_item(store: &Store) -> PlaylistItem {
+    store
+        .live
         .get_state("r1")
         .await
         .expect("read")
@@ -114,7 +115,7 @@ async fn relay_item_resolves_to_proxy_playable() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(relay_media("https://cdn.example/v.mp4")),
         &ctx(),
@@ -147,7 +148,7 @@ async fn direct_item_keeps_direct_url() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(direct_media("https://cdn.example/v.mp4")),
         &ctx(),
@@ -174,7 +175,7 @@ async fn private_relay_target_fails_closed() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(relay_media("http://192.168.1.20/v.mp4")),
         &ctx(),
@@ -201,7 +202,7 @@ async fn retry_path_mints_relay_too() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(relay_media("https://cdn.example/new.mp4")),
         &ctx(),
@@ -217,8 +218,9 @@ async fn retry_path_mints_relay_too() {
 
 #[tokio::test]
 async fn reclaim_path_mints_relay_too() {
-    let rooms = live_rooms().await;
-    rooms
+    let store = live_rooms().await;
+    store
+        .live
         .put_state(&seeded_state(
             "https://example.com/watch?v=1",
             "",
@@ -226,12 +228,10 @@ async fn reclaim_path_mints_relay_too() {
         ))
         .await
         .expect("seed");
-    let store = bakawatch_store::test_helpers::live_store().await;
     let serve = serve_config();
     let allow = AllowList::empty();
     let decision = handle_abandoned_resolve_with_mint(
-        &rooms,
-        &store.tokens,
+        &store,
         &FakeDns,
         &serve,
         target(&allow),
@@ -241,7 +241,7 @@ async fn reclaim_path_mints_relay_too() {
     )
     .await;
     assert_eq!(decision, ReclaimDecision::Requeued);
-    let item = saved_item(&rooms).await;
+    let item = saved_item(&store).await;
     assert_eq!(item.ingest_status, "ready");
     assert!(item.playable_url.starts_with(PROXY_PATH_PREFIX));
 }

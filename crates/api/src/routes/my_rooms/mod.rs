@@ -48,7 +48,7 @@ impl MyRoomsState {
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn list_my_rooms(State(state): State<MyRoomsState>, session: Session) -> Response {
-    let account = match caller::session_account(&state.store.accounts, &session).await {
+    let account = match caller::session_account(&state.store, &session).await {
         Ok(Some(row)) => row,
         Ok(None) => {
             return err(
@@ -59,7 +59,7 @@ pub async fn list_my_rooms(State(state): State<MyRoomsState>, session: Session) 
         }
         Err(_) => return internal_error(),
     };
-    let Some(cards) = owned_room_cards(&state.store.rooms, &account.uid, MY_ROOMS_MAX).await else {
+    let Some(cards) = owned_room_cards(&state.store, &account.uid, MY_ROOMS_MAX).await else {
         return internal_error();
     };
     let rows: Vec<MyRoomRow> = cards.into_iter().map(row_of).collect();

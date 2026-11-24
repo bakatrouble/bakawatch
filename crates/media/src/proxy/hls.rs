@@ -37,7 +37,7 @@ use super::mint::MintError;
 use super::mint::mint_or_reuse;
 use crate::url_safety::guard::AllowList;
 use crate::url_safety::guard::DnsLookup;
-use bakawatch_store::repos::TokensRepo;
+use bakawatch_store::Store;
 use bakawatch_store::tokens::{MintMeta, ProxyPayload, url_sha256_hex};
 
 /// Content type of every rewritten playlist.
@@ -51,7 +51,7 @@ const BLOCKED_COMMENT: &str = "#EXT-X-PROXY-BLOCKED: child URI dropped (SSRF)";
 /// Generic over DNS so tests inject a fake resolver (no network).
 #[derive(Clone, Debug)]
 pub struct ProxyHls<D> {
-    store: TokensRepo,
+    store: Store,
     dns: D,
     allow: AllowList,
     cache: Arc<Mutex<HlsCache>>,
@@ -60,7 +60,7 @@ pub struct ProxyHls<D> {
 
 impl<D> ProxyHls<D> {
     /// Rewrite with the default 15 s cache TTL.
-    pub fn new(store: TokensRepo, dns: D, allow: AllowList) -> Self {
+    pub fn new(store: Store, dns: D, allow: AllowList) -> Self {
         Self {
             store,
             dns,

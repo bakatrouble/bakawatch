@@ -47,14 +47,14 @@ pub async fn rename_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,
@@ -96,14 +96,14 @@ pub async fn remove_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,
@@ -144,14 +144,14 @@ pub async fn retry_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,
@@ -206,14 +206,14 @@ pub async fn move_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,

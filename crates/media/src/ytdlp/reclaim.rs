@@ -11,7 +11,7 @@
 use std::future::Future;
 use std::time::Duration;
 
-use bakawatch_store::repos::LeasesRepo;
+use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
@@ -23,7 +23,7 @@ pub use bakawatch_store::leases::{
 /// resolve each abandoned `(room, item)` through `on_abandoned`.
 /// Every handled member leaves the SET.
 pub async fn reclaim_abandoned_resolves<H, Fut>(
-    backend: &LeasesRepo,
+    store: &Store,
     mut on_abandoned: H,
 ) -> Result<ReclaimOutcome, StoreError>
 where
@@ -31,14 +31,15 @@ where
     Fut: Future<Output = ReclaimDecision> + Send,
 {
     let mut outcome = ReclaimOutcome::default();
-    for member in backend.pending_members().await? {
+    for member in store.leases.pending_members().await? {
         outcome.scanned += 1;
         let Some((room_id, item_id)) = super::lease::parse_pending_member(&member) else {
-            backend.untrack_pending(&member).await?;
+            store.leases.untrack_pending(&member).await?;
             outcome.dropped_malformed += 1;
             continue;
         };
-        if backend
+        if store
+            .leases
             .lease_owner(&keys::ytdlp_resolve_lease(&room_id, &item_id))
             .await?
             .is_some()
@@ -51,7 +52,7 @@ where
             ReclaimDecision::MarkedError => outcome.marked_error += 1,
             ReclaimDecision::Dropped => outcome.dropped += 1,
         }
-        backend.untrack_pending(&member).await?;
+        store.leases.untrack_pending(&member).await?;
     }
     Ok(outcome)
 }
@@ -60,7 +61,7 @@ where
 /// Returns the task handle; dropping it does not stop the loop, so keep
 /// the handle (or abort it) for the process lifetime.
 pub fn spawn_reclaim_task<H, Fut>(
-    backend: LeasesRepo,
+    store: Store,
     interval: Duration,
     mut on_abandoned: H,
 ) -> tokio::task::JoinHandle<()>
@@ -70,7 +71,7 @@ where
 {
     tokio::spawn(async move {
         loop {
-            match reclaim_abandoned_resolves(&backend, &mut on_abandoned).await {
+            match reclaim_abandoned_resolves(&store, &mut on_abandoned).await {
                 Ok(outcome) if outcome.abandoned > 0 => {
                     tracing::info!(
                         scanned = outcome.scanned,
@@ -92,7 +93,7 @@ where
 /// loop breaks as soon as `shutdown` fires (or is already fired), between
 /// passes as well as mid-sleep. The binary passes its WS shutdown watcher.
 pub fn spawn_reclaim_task_with_shutdown<H, Fut>(
-    backend: LeasesRepo,
+    store: Store,
     interval: Duration,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
     mut on_abandoned: H,
@@ -106,7 +107,7 @@ where
             if *shutdown.borrow() {
                 break;
             }
-            match reclaim_abandoned_resolves(&backend, &mut on_abandoned).await {
+            match reclaim_abandoned_resolves(&store, &mut on_abandoned).await {
                 Ok(outcome) if outcome.abandoned > 0 => {
                     tracing::info!(
                         scanned = outcome.scanned,

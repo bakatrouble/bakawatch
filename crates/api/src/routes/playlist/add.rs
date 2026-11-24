@@ -57,7 +57,7 @@ pub async fn add_url_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let url = req.url.clone();
     let name = req.name.clone();
@@ -67,7 +67,7 @@ pub async fn add_url_handler(
     };
     let allow = allowlist(&engine);
     let result = mutate(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,
@@ -138,14 +138,14 @@ pub async fn add_local_handler(
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
-        session_actor: session_actor(&state.store.accounts, &session),
+        session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
     let result = mutate(
-        &state.store.live,
+        &state.store,
         mutation,
         &room_id,
         identity,

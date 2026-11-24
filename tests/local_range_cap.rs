@@ -64,7 +64,7 @@ async fn ready_state() -> (RangeService, Store, String, Vec<u8>) {
     let mut state = local_range::live_range_service(&hub).expect("live range service");
     state.provider_timeout = Duration::from_secs(5);
     state.providers.mark_ready("room-1", "m1", "owner-1", 7);
-    let vt = issue_viewer_capability(&store.media, "room-1", "u1")
+    let vt = issue_viewer_capability(&store, "room-1", "u1")
         .await
         .unwrap();
     (state, store, vt, data)

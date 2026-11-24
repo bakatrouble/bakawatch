@@ -15,8 +15,8 @@ use base64::Engine as _;
 use rand::RngExt as _;
 use sha2::{Digest, Sha256};
 
+use bakawatch_store::Store;
 use bakawatch_store::media::{ViewerCapability, ViewerError};
-use bakawatch_store::repos::MediaCacheRepo;
 
 /// Random bytes per viewer token (same size as the proxy tokens).
 pub const VIEWER_TOKEN_BYTES: usize = 32;
@@ -48,7 +48,7 @@ pub fn hash_viewer_token(vt: &str) -> String {
 
 /// Mint and store a capability with an unbound IP; returns the `vt` token.
 pub async fn issue_viewer_capability(
-    store: &MediaCacheRepo,
+    store: &Store,
     room_id: &str,
     user_id: &str,
 ) -> Result<String, ViewerError> {
@@ -60,6 +60,7 @@ pub async fn issue_viewer_capability(
         bound_ip: String::new(),
     };
     store
+        .media
         .viewer_put(room_id, user_id, &cap, VIEWER_CAPABILITY_TTL_SECS)
         .await?;
     Ok(vt)
@@ -80,13 +81,14 @@ pub enum ValidateOutcome {
 /// Every success refreshes the TTL (sliding expiry on activity). One
 /// backend round trip via [`MediaCacheRepo::viewer_bind`].
 pub async fn validate_viewer_capability(
-    store: &MediaCacheRepo,
+    store: &Store,
     room_id: &str,
     user_id: &str,
     vt: &str,
     client_ip: &str,
 ) -> Result<ValidateOutcome, ViewerError> {
     let bound = store
+        .media
         .viewer_bind(
             room_id,
             user_id,
@@ -104,27 +106,24 @@ pub async fn validate_viewer_capability(
 
 /// Delete one viewer's capability.
 pub async fn invalidate_viewer(
-    store: &MediaCacheRepo,
+    store: &Store,
     room_id: &str,
     user_id: &str,
 ) -> Result<(), ViewerError> {
-    store.viewer_delete(room_id, user_id).await
+    store.media.viewer_delete(room_id, user_id).await
 }
 
 /// Delete every capability in a room: the zero-presence invalidation.
-pub async fn invalidate_room_viewers(
-    store: &MediaCacheRepo,
-    room_id: &str,
-) -> Result<(), ViewerError> {
-    store.viewer_delete_room(room_id).await
+pub async fn invalidate_room_viewers(store: &Store, room_id: &str) -> Result<(), ViewerError> {
+    store.media.viewer_delete_room(room_id).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    async fn store() -> MediaCacheRepo {
-        bakawatch_store::test_helpers::live_store().await.media
+    async fn store() -> Store {
+        bakawatch_store::test_helpers::live_store().await
     }
 
     #[test]

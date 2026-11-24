@@ -41,7 +41,7 @@ async fn revoke_all_sessions_drops_records_and_index() {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    let sessions = ValkeySessionStore::new(store.sessions.clone());
+    let sessions = ValkeySessionStore::new(store.clone());
     let mut ids = Vec::new();
     for _ in 0..3 {
         let record = owned_record(&uid);
@@ -55,9 +55,7 @@ async fn revoke_all_sessions_drops_records_and_index() {
     }
     // Index litter (no record behind it) is dropped too.
     store.accounts.track_session(&uid, "litter").await.unwrap();
-    revoke_all_sessions(&store.admin, &uid)
-        .await
-        .expect("revoke");
+    revoke_all_sessions(&store, &uid).await.expect("revoke");
     for id in &ids {
         assert!(sessions.load(id).await.unwrap().is_none(), "record gone");
     }

@@ -45,7 +45,7 @@ async fn timedtext_track_is_proxied_same_origin() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let allow = AllowList::empty();
     let tracks = vec![caption_track("en-1", TIMEDTEXT_EN, "en")];
-    let out = mint_caption_tracks(&store.tokens, &FakeDns, tracks, &target(&allow)).await;
+    let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
     assert_eq!(out.len(), 1);
     let token = out[0]
         .src
@@ -68,7 +68,7 @@ async fn non_youtube_track_stays_raw() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let allow = AllowList::empty();
     let tracks = vec![caption_track("en-1", "https://cdn.example/en.vtt", "en")];
-    let out = mint_caption_tracks(&store.tokens, &FakeDns, tracks, &target(&allow)).await;
+    let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].src, "https://cdn.example/en.vtt");
     assert!(out[0].needs_mint, "untouched tracks keep needs_mint");
@@ -94,7 +94,7 @@ async fn unmintable_timedtext_is_dropped_not_leaked() {
         "https://m.youtube.com/api/timedtext?v=abc&lang=en&fmt=vtt",
         "en",
     )];
-    let out = mint_caption_tracks(&store.tokens, &FakeDns, tracks, &target(&allow)).await;
+    let out = mint_caption_tracks(&store, &FakeDns, tracks, &target(&allow)).await;
     assert!(out.is_empty(), "failed mint drops the track");
 }
 
@@ -110,7 +110,7 @@ async fn finalized_item_carries_proxied_captions_on_the_wire() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(media),
         &ctx(),
@@ -142,7 +142,7 @@ async fn direct_item_still_proxies_timedtext() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(media),
         &ctx(),
@@ -185,7 +185,7 @@ async fn finalized_item_carries_audio_tracks_on_the_wire() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(media),
         &ctx(),

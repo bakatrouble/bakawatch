@@ -48,7 +48,7 @@ const FIXTURE_MASTER: &str = "#EXTM3U\n\
 #[tokio::test]
 async fn fixture_master_rewrite_keeps_variants_and_stays_same_origin() {
     let store = live_store().await;
-    let hls = ProxyHls::new(store.tokens.clone(), FixtureDns, AllowList::empty());
+    let hls = ProxyHls::new(store.clone(), FixtureDns, AllowList::empty());
     let target = "https://cdn.example/hls/master.m3u8";
     let outcome = hls
         .rewrite_playlist(

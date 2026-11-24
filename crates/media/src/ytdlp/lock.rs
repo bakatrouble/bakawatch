@@ -12,7 +12,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use super::heartbeat::HeartbeatGuard;
-use bakawatch_store::repos::LeasesRepo;
+use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
@@ -29,7 +29,7 @@ pub use bakawatch_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 /// `YTDLP_TIMEOUT_MS`.
 #[allow(clippy::too_many_arguments)]
 pub async fn with_extract_lock_impl<T, R, W, RFut, WFut, WE>(
-    backend: &LeasesRepo,
+    store: &Store,
     url_hash: &str,
     ttl_secs: u64,
     wait_budget: Duration,
@@ -54,13 +54,14 @@ where
             return Ok(hit);
         }
         let token = fresh_lock_token();
-        let acquired = backend
+        let acquired = store
+            .leases
             .try_acquire(&lock_key, &token, ttl_secs)
             .await
             .map_err(LockError::Backend)?;
         if acquired {
             let guard = HeartbeatGuard::start(
-                backend.clone(),
+                store.clone(),
                 lock_key.clone(),
                 token.clone(),
                 ttl_secs,
@@ -69,7 +70,7 @@ where
             // A success may have landed while winning the lock.
             if let Some(hit) = read_ready().await.map_err(LockError::Backend)? {
                 guard.stop();
-                if let Err(err) = backend.release(&lock_key, &token).await {
+                if let Err(err) = store.leases.release(&lock_key, &token).await {
                     tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
                 }
                 return Ok(hit);
@@ -77,7 +78,7 @@ where
             let outcome = work().await;
             guard.stop();
             // Best-effort: the TTL expiry reclaims a lock we fail to release.
-            if let Err(err) = backend.release(&lock_key, &token).await {
+            if let Err(err) = store.leases.release(&lock_key, &token).await {
                 tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
             }
             return outcome.map_err(LockError::Work);
@@ -93,7 +94,7 @@ where
 /// Run `work` under the extract lock for `url_hash`, deriving the lock TTL
 /// and failover budget from `YTDLP_TIMEOUT_MS`.
 pub async fn with_extract_lock<T, R, W, RFut, WFut, WE>(
-    backend: &LeasesRepo,
+    store: &Store,
     url_hash: &str,
     timeout_ms: u64,
     read_ready: R,
@@ -107,7 +108,7 @@ where
     WE: Debug + Send,
 {
     with_extract_lock_impl(
-        backend,
+        store,
         url_hash,
         lock_heartbeat_ttl_secs(timeout_ms),
         Duration::from_millis(extract_failover_wait_ms(timeout_ms)),

@@ -86,8 +86,7 @@ pub async fn delete_account(
         |b| b.0,
     );
     let result = bakawatch_auth::account::delete_account(
-        &state.store.accounts,
-        &state.store.rooms,
+        &state.store,
         &state.sessions,
         &session,
         body.current_password.as_deref(),

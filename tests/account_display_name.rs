@@ -37,7 +37,7 @@ fn config() -> AuthConfig {
 }
 
 fn session_layer_for(store: &Store) -> SessionManagerLayer<ValkeySessionStore> {
-    SessionManagerLayer::new(ValkeySessionStore::new(store.sessions.clone()))
+    SessionManagerLayer::new(ValkeySessionStore::new(store.clone()))
         .with_name(SESSION_COOKIE_NAME)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
@@ -45,7 +45,7 @@ fn session_layer_for(store: &Store) -> SessionManagerLayer<ValkeySessionStore> {
 }
 
 fn test_app(backend: Store) -> axum::Router {
-    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let sessions = ValkeySessionStore::new(backend.clone());
     let layer = session_layer_for(&backend);
     axum::Router::new()
         .nest(
@@ -120,7 +120,7 @@ async fn logged_in(backend: &Store, username: &str) -> (String, String) {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    let session = test_session(ValkeySessionStore::new(backend.sessions.clone()));
+    let session = test_session(ValkeySessionStore::new(backend.clone()));
     login_session(&session, &uid).await.unwrap();
     session.save().await.unwrap();
     (

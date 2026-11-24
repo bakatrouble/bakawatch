@@ -74,8 +74,8 @@ fn unique_tag() -> String {
     format!("{}-{}", std::process::id(), nanos % 1_000_000_000)
 }
 
-async fn is_indexed(store: &bakawatch_store::repos::LiveRoomsRepo, slug: &str) -> bool {
-    store.slug_indexed(slug).await.expect("sismember")
+async fn is_indexed(store: &bakawatch_store::Store, slug: &str) -> bool {
+    store.live.slug_indexed(slug).await.expect("sismember")
 }
 
 /// Live-Valkey race: N concurrent claims for one slug yield exactly one
@@ -83,7 +83,7 @@ async fn is_indexed(store: &bakawatch_store::repos::LiveRoomsRepo, slug: &str) -
 /// Valkey, e.g.: `VALKEY_TEST_URL=redis://127.0.0.1:PORT cargo test -- --ignored`
 #[tokio::test]
 async fn live_valkey_slug_claim_race() {
-    let store = bakawatch_store::test_helpers::live_store().await.live;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let tag = unique_tag();
     let slug = format!("race-{tag}");
     release_slug(&store, &slug).await.expect("pre-clean");
@@ -132,11 +132,11 @@ async fn live_valkey_slug_claim_race() {
     .expect("random claim");
     assert!(is_valid_slug(&random));
     release_slug(&store, &random).await.expect("release random");
-    assert!(store.get_state(&random).await.expect("get").is_none());
+    assert!(store.live.get_state(&random).await.expect("get").is_none());
     assert!(!is_indexed(&store, &random).await);
 
     release_slug(&store, &slug).await.expect("cleanup");
-    assert!(store.get_state(&slug).await.expect("get").is_none());
+    assert!(store.live.get_state(&slug).await.expect("get").is_none());
     assert!(!is_indexed(&store, &slug).await);
 }
 
@@ -147,7 +147,7 @@ async fn live_valkey_slug_reclaim_after_release() {
     use bakawatch_schema::room::OwnerKind;
     use bakawatch_schema::room::create_room_state;
 
-    let store = bakawatch_store::test_helpers::live_store().await.live;
+    let store = bakawatch_store::test_helpers::live_store().await;
     let slug = format!("reclaim-{}", unique_tag());
     release_slug(&store, &slug).await.expect("pre-clean");
     let mut winner = create_room_state(&slug, "u1", OwnerKind::User, 1_000);
@@ -163,6 +163,7 @@ async fn live_valkey_slug_reclaim_after_release() {
     assert!(claim_custom_slug(&store, &slug, &loser_json).await.is_err());
     assert_eq!(
         store
+            .live
             .get_state(&slug)
             .await
             .expect("get")

@@ -46,7 +46,7 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
     {
         FindOrCreateOutcome::Created { account } => {
             assert_eq!(account.username, "Olivia");
-            assert_eq!(account.password_hash, "");
+            assert!(!account.has_password);
             account.uid
         }
         FindOrCreateOutcome::Found { .. } => panic!("first login must create"),

@@ -55,7 +55,7 @@ pub(crate) async fn handle_room_delete(
     let Some(actor) = sock.caller.clone() else {
         return send_values(out_tx, &[error_event("internal", None)]).await;
     };
-    let outcome = delete_room(&store.live, &store.rooms, &store.audit, &room, &actor).await;
+    let outcome = delete_room(&store, &room, &actor).await;
     match outcome {
         Ok(_) => {
             state

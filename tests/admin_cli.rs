@@ -95,15 +95,16 @@ async fn existing_account_is_promoted_and_keeps_password() {
     // The reader must not be touched on the promote path.
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
-    let outcome = ensure_admin(&store.admin, &never, "ALICE", MIN_LEN)
+    let outcome = ensure_admin(&store, &never, "ALICE", MIN_LEN)
         .await
         .expect("promote succeeds");
     assert_eq!(outcome, AdminOutcome::Promoted);
 
     let row = store.admin.find_by_name("alice").await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
-    assert!(verify_password("old-password-xyz", &row.password_hash));
-    assert_eq!(row.password_hash, old_hash, "hash untouched");
+    let hash = store.admin.password_hash(&row.uid).await.unwrap().unwrap();
+    assert!(verify_password("old-password-xyz", &hash));
+    assert_eq!(hash, old_hash, "hash untouched");
 
     let audit = audit_entries(&store).await;
     assert_eq!(audit.len(), 1);
@@ -120,7 +121,7 @@ async fn missing_account_is_created_as_admin() {
     let store = live_store().await;
     let reader = FakePasswordReader::password("a-brand-new-password-1");
 
-    let outcome = ensure_admin(&store.admin, &reader, "Bob", MIN_LEN)
+    let outcome = ensure_admin(&store, &reader, "Bob", MIN_LEN)
         .await
         .expect("create succeeds");
     assert_eq!(outcome, AdminOutcome::Created);
@@ -128,10 +129,8 @@ async fn missing_account_is_created_as_admin() {
     let row = store.admin.find_by_name("bOB").await.unwrap().unwrap();
     assert_eq!(row.username, "Bob", "case preserved for display");
     assert_eq!(row.site_role, "admin");
-    assert!(verify_password(
-        "a-brand-new-password-1",
-        &row.password_hash
-    ));
+    let hash = store.admin.password_hash(&row.uid).await.unwrap().unwrap();
+    assert!(verify_password("a-brand-new-password-1", &hash));
 
     let audit = audit_entries(&store).await;
     assert_eq!(audit.len(), 1);
@@ -147,7 +146,7 @@ async fn short_password_is_rejected_and_stores_nothing() {
     let store = live_store().await;
     let reader = FakePasswordReader::password("short");
 
-    let err = ensure_admin(&store.admin, &reader, "Carol", MIN_LEN)
+    let err = ensure_admin(&store, &reader, "Carol", MIN_LEN)
         .await
         .expect_err("short password must fail");
     assert_eq!(err.exit_code(), 2);
@@ -160,27 +159,17 @@ async fn short_password_is_rejected_and_stores_nothing() {
 async fn configured_minimum_is_raised_to_the_floor_of_8() {
     let store = live_store().await;
 
-    let err = ensure_admin(
-        &store.admin,
-        &FakePasswordReader::password("1234567"),
-        "Eve",
-        0,
-    )
-    .await
-    .expect_err("7 chars below the floor");
+    let err = ensure_admin(&store, &FakePasswordReader::password("1234567"), "Eve", 0)
+        .await
+        .expect_err("7 chars below the floor");
     assert_eq!(
         err,
         AdminError::Usage("password must be at least 8 characters".to_owned())
     );
 
-    let outcome = ensure_admin(
-        &store.admin,
-        &FakePasswordReader::password("12345678"),
-        "Eve",
-        0,
-    )
-    .await
-    .expect("8 chars meets the floor");
+    let outcome = ensure_admin(&store, &FakePasswordReader::password("12345678"), "Eve", 0)
+        .await
+        .expect("8 chars meets the floor");
     assert_eq!(outcome, AdminOutcome::Created);
 }
 
@@ -190,7 +179,7 @@ async fn invalid_username_is_usage_error_before_any_prompt() {
     let never = FakePasswordReader::failure(AdminError::Store("must not be called".to_owned()));
 
     for bad in ["", "ab", "bad name!", "a".repeat(33).as_str()] {
-        let err = ensure_admin(&store.admin, &never, bad, MIN_LEN)
+        let err = ensure_admin(&store, &never, bad, MIN_LEN)
             .await
             .expect_err("bad username must fail");
         assert_eq!(err.exit_code(), 2, "input: {bad:?}");
@@ -205,7 +194,7 @@ async fn prompt_failure_maps_to_its_exit_code() {
     // Mismatched double prompt is a usage error; nothing is stored.
     let mismatch =
         FakePasswordReader::failure(AdminError::Usage("passwords do not match".to_owned()));
-    let err = ensure_admin(&store.admin, &mismatch, "Dave", MIN_LEN)
+    let err = ensure_admin(&store, &mismatch, "Dave", MIN_LEN)
         .await
         .expect_err("mismatch must fail");
     assert_eq!(err.exit_code(), 2);
@@ -213,7 +202,7 @@ async fn prompt_failure_maps_to_its_exit_code() {
 
     // Unreadable input is a store error.
     let unreadable = FakePasswordReader::failure(AdminError::Store("stdin gone".to_owned()));
-    let err = ensure_admin(&store.admin, &unreadable, "Dave", MIN_LEN)
+    let err = ensure_admin(&store, &unreadable, "Dave", MIN_LEN)
         .await
         .expect_err("unreadable input must fail");
     assert_eq!(err.exit_code(), 1);
@@ -331,7 +320,8 @@ async fn live_valkey_admin_create_binary() {
     .expect("connect to SQL metadata");
     let row = meta.admin.find_by_name(&username).await.unwrap().unwrap();
     assert_eq!(row.site_role, "admin");
-    assert!(verify_password(password, &row.password_hash));
+    let hash = meta.admin.password_hash(&row.uid).await.unwrap().unwrap();
+    assert!(verify_password(password, &hash));
     let entries = meta.admin.list_audit(0, 10).await.expect("list audit");
     assert_eq!(entries.len(), 1);
     let (actor, action, target, _) = audit_fields(&entries[0]);
@@ -351,7 +341,8 @@ async fn live_valkey_admin_create_binary() {
         text(&out)
     );
     let row = meta.admin.find_by_name(&username).await.unwrap().unwrap();
-    assert!(verify_password(password, &row.password_hash));
+    let hash = meta.admin.password_hash(&row.uid).await.unwrap().unwrap();
+    assert!(verify_password(password, &hash));
     let entries = meta.admin.list_audit(0, 10).await.expect("list audit");
     assert_eq!(entries.len(), 2);
     let (_, action, _, _) = audit_fields(&entries[1]);

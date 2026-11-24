@@ -127,14 +127,9 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
     let room = temp.room_id.clone();
 
     // Before the cutoff the SQL index returns no candidate.
-    let kept = sweep_once(
-        &store.rooms,
-        &store.live,
-        T0 + TEMP_ROOM_EMPTY_TTL_MS - 1,
-        &nobody_live,
-    )
-    .await
-    .expect("sweep");
+    let kept = sweep_once(&store, T0 + TEMP_ROOM_EMPTY_TTL_MS - 1, &nobody_live)
+        .await
+        .expect("sweep");
     assert_eq!(
         kept,
         SweepOutcome {
@@ -144,14 +139,9 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
     );
     assert!(has_state(&store, &room).await, "kept before 24 h");
 
-    let swept = sweep_once(
-        &store.rooms,
-        &store.live,
-        T0 + TEMP_ROOM_EMPTY_TTL_MS,
-        &nobody_live,
-    )
-    .await
-    .expect("sweep");
+    let swept = sweep_once(&store, T0 + TEMP_ROOM_EMPTY_TTL_MS, &nobody_live)
+        .await
+        .expect("sweep");
     assert_eq!(
         swept,
         SweepOutcome {
@@ -180,7 +170,7 @@ async fn temporary_room_with_users_is_kept() {
 
     // The room has participants, so its empty age is cleared: it is not a
     // sweep candidate at all and stays.
-    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -207,7 +197,7 @@ async fn permanent_room_never_swept_even_empty_25h() {
     put_room(&store, &migrated).await;
     register(&store, &migrated).await;
 
-    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -236,7 +226,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
 
     // `a` still has a connected socket: kept despite its empty age.
     let is_live = |room: &str| room == a.room_id;
-    let first = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &is_live)
+    let first = sweep_once(&store, T0 + 25 * HOUR_MS, &is_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -251,7 +241,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
 
     // Second run with no live rooms sweeps `a` too; a third run over the
     // empty index deletes nothing (idempotent).
-    let second = sweep_once(&store.rooms, &store.live, T0 + 26 * HOUR_MS, &nobody_live)
+    let second = sweep_once(&store, T0 + 26 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -261,7 +251,7 @@ async fn live_rooms_are_kept_and_passes_are_idempotent() {
             deleted: 1
         }
     );
-    let third = sweep_once(&store.rooms, &store.live, T0 + 27 * HOUR_MS, &nobody_live)
+    let third = sweep_once(&store, T0 + 27 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -294,7 +284,7 @@ async fn stale_registry_row_with_live_user_is_kept() {
     put_room(&store, &current).await;
     register(&store, &current).await;
 
-    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     // The participant cleared the empty age, so the room is no candidate.
@@ -326,7 +316,7 @@ async fn room_without_live_record_is_swept_as_empty() {
     snap.empty_since_ms = Some(T0);
     register(&store, &snap).await;
 
-    let outcome = sweep_once(&store.rooms, &store.live, T0 + 25 * HOUR_MS, &nobody_live)
+    let outcome = sweep_once(&store, T0 + 25 * HOUR_MS, &nobody_live)
         .await
         .expect("sweep");
     assert_eq!(
@@ -381,14 +371,9 @@ async fn upgraded_room_is_not_swept_but_control_is() {
 
     // Past the TTL only the control is deleted: the upgraded room is
     // permanent, and the previous slug is no candidate.
-    let outcome = sweep_once(
-        &store.rooms,
-        &store.live,
-        T0 + TEMP_ROOM_EMPTY_TTL_MS + 1,
-        &nobody_live,
-    )
-    .await
-    .expect("sweep");
+    let outcome = sweep_once(&store, T0 + TEMP_ROOM_EMPTY_TTL_MS + 1, &nobody_live)
+        .await
+        .expect("sweep");
     assert_eq!(
         outcome,
         SweepOutcome {

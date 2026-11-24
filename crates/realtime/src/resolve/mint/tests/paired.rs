@@ -41,7 +41,7 @@ async fn finalized_paired_body(
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(media),
         &ctx(),
@@ -78,7 +78,7 @@ async fn paired_hls_mints_only_the_master() {
     let allow = AllowList::empty();
     finalize_resolve(
         &mut state,
-        &store.tokens,
+        &store,
         &FakeDns,
         Ok(media),
         &ctx(),

@@ -21,7 +21,7 @@ async fn live_valkey_register_login_logout() {
         % 1_000_000_000_000;
     let username = format!("a01u{stamp:012}");
     let state = AuthState::new(store.clone(), enabled_config());
-    let layer = session_layer(&store.sessions, Some("sync.example.com"));
+    let layer = session_layer(&store, Some("sync.example.com"));
     let app = axum::Router::new().nest("/api", router(state)).layer(layer);
 
     let (status, reg_headers, body) = post(

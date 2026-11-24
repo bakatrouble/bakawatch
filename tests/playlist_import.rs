@@ -325,12 +325,7 @@ async fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
 #[tokio::test]
 async fn expired_preview_is_not_found() {
     let store = live_store().await;
-    assert!(
-        load_preview(&store.live, "missing")
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(load_preview(&store, "missing").await.unwrap().is_none());
     let event = preview_not_found_event();
     assert_eq!(event["type"], "room:error");
     assert_eq!(event["payload"]["code"], PREVIEW_NOT_FOUND_CODE);
@@ -340,11 +335,8 @@ async fn expired_preview_is_not_found() {
 async fn saved_preview_loads_for_import() {
     let store = live_store().await;
     let rec = record(vec![entry("entry-0", 0, "https://videos.test/v0")]);
-    save_preview(&store.live, &rec).await.unwrap();
-    let loaded = load_preview(&store.live, "preview-1")
-        .await
-        .unwrap()
-        .unwrap();
+    save_preview(&store, &rec).await.unwrap();
+    let loaded = load_preview(&store, "preview-1").await.unwrap().unwrap();
     assert_eq!(loaded, rec);
     assert!(authorize_import(&loaded, "room-1", "user-1").is_ok());
 }

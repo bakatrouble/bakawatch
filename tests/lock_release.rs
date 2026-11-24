@@ -29,7 +29,7 @@ async fn release_failure_still_returns_work() {
     let lock_key = "media:ytdlp:lock:abc";
     let kv = valkey.kv.clone();
     let got = with_extract_lock_impl(
-        &store.leases,
+        &store,
         "abc",
         30,
         Duration::from_secs(5),

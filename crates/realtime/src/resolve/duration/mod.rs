@@ -139,7 +139,7 @@ pub async fn run_duration_job(
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    match room_state_update(&store.live, &job.room_id, |state: &mut RoomState| {
+    match room_state_update(store, &job.room_id, |state: &mut RoomState| {
         let fresh = state
             .playlist
             .iter()

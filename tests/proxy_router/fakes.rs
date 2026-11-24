@@ -109,10 +109,9 @@ pub(crate) async fn fixture() -> Fixture {
     let transport = FakeTransport::default();
     let recorder = RecordingStaleHook::default();
     let state = ProxyState {
-        tokens: store.tokens.clone(),
+        store: store.clone(),
         dns: FakeDns,
         upstream: transport.clone(),
-        rooms: store.live.clone(),
         stale_hook: recorder.clone(),
         hls: FakeHls::Passthrough,
         allow: AllowList::empty(),
@@ -143,7 +142,7 @@ pub(crate) fn ok(body: &[u8]) -> UpstreamResponse {
 
 pub(crate) async fn mint(state: &TestState, meta: MintMeta) -> String {
     mint_or_reuse(
-        &state.tokens,
+        &state.store,
         &state.dns,
         &state.allow,
         "https://cdn.example/v.mp4",

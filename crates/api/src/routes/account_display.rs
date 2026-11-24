@@ -37,7 +37,7 @@ pub async fn set_display_name(
     Json(body): Json<DisplayNameBody>,
 ) -> Response {
     let result = bakawatch_auth::account::set_display_name(
-        &state.store.accounts,
+        &state.store,
         &session,
         body.display_name.as_deref(),
     )

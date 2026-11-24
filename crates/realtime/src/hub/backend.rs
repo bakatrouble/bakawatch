@@ -62,7 +62,7 @@ impl RoomBackend {
     /// write, best-effort (a deleted room simply misses). Joins clear the
     /// stamp through [`add_participant`](crate::room::state::add_participant).
     pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
-        let _ = room_state_update(&self.store.live, room_id, |state| {
+        let _ = room_state_update(&self.store, room_id, |state| {
             state.empty_since_ms = Some(now_ms);
             Ok::<(), std::convert::Infallible>(())
         })
@@ -89,6 +89,6 @@ impl RoomBackend {
         room_id: &str,
         mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
     ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
-        room_state_update(&self.store.live, room_id, mutate).await
+        room_state_update(&self.store, room_id, mutate).await
     }
 }

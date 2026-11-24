@@ -124,7 +124,7 @@ pub async fn change_password(
         );
     }
     let result = bakawatch_auth::account::change_password(
-        &state.store.accounts,
+        &state.store,
         &state.sessions,
         &session,
         body.current_password.as_deref(),

@@ -135,10 +135,9 @@ async fn fixture(hls: FakeHls) -> Fixture {
         .unwrap();
     let transport = FakeTransport::default();
     let state = ProxyState {
-        tokens: store.tokens.clone(),
+        store: store.clone(),
         dns: FakeDns,
         upstream: transport.clone(),
-        rooms: store.live.clone(),
         stale_hook: NoopHook,
         hls,
         allow: AllowList::empty(),
@@ -148,7 +147,7 @@ async fn fixture(hls: FakeHls) -> Fixture {
 
 async fn mint(state: &TestState, meta: MintMeta) -> String {
     mint_or_reuse(
-        &state.tokens,
+        &state.store,
         &state.dns,
         &state.allow,
         "https://cdn.example/v.mp4",
@@ -241,7 +240,7 @@ async fn hls_rewrite_hook_result_is_served_when_t21_lands() {
 async fn synthetic_playlist_body_is_served_without_upstream_fetch() {
     let f = fixture(FakeHls::Passthrough).await;
     let token = mint_synthetic_playlist(
-        &f.state.tokens,
+        &f.state.store,
         &f.state.dns,
         &f.state.allow,
         "#EXTM3U\n#PAIRED\n".to_owned(),
@@ -275,7 +274,7 @@ async fn synthetic_playlist_body_is_served_without_upstream_fetch() {
 async fn synthetic_body_with_raw_uri_is_refused_fail_closed() {
     let f = fixture(FakeHls::Passthrough).await;
     let token = mint_synthetic_playlist(
-        &f.state.tokens,
+        &f.state.store,
         &f.state.dns,
         &f.state.allow,
         "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",URI=\"https://cdn.example/a.m3u8\"\n"
@@ -318,16 +317,15 @@ async fn route_serves_rewritten_playlist_as_mpegurl() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let transport = FakeTransport::default();
     let state: ProxyState<FakeDns, FakeTransport, NoopHook, ProxyHls<FakeDns>> = ProxyState {
-        tokens: store.tokens.clone(),
+        store: store.clone(),
         dns: FakeDns,
         upstream: transport.clone(),
-        rooms: store.live.clone(),
         stale_hook: NoopHook,
-        hls: ProxyHls::new(store.tokens.clone(), FakeDns, AllowList::empty()),
+        hls: ProxyHls::new(store.clone(), FakeDns, AllowList::empty()),
         allow: AllowList::empty(),
     };
     let token = mint_or_reuse(
-        &store.tokens,
+        &store,
         &FakeDns,
         &AllowList::empty(),
         "https://cdn.example/hls/master.m3u8",

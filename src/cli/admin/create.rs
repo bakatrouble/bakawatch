@@ -62,7 +62,7 @@ pub async fn run_create(username: String, serve: ServeArgs) {
     // line, no second prompt. A terminal gets the no-echo double prompt.
     let outcome = if std::io::stdin().is_terminal() {
         ensure_admin(
-            &store.admin,
+            &store,
             &TerminalTwicePrompt,
             &username,
             serve.auth.password_min_length,
@@ -70,7 +70,7 @@ pub async fn run_create(username: String, serve: ServeArgs) {
         .await
     } else {
         ensure_admin(
-            &store.admin,
+            &store,
             &StdinLine,
             &username,
             serve.auth.password_min_length,

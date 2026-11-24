@@ -1,8 +1,7 @@
 //! Store-backed login throttle.
 //!
 //! The throttle policy (evaluation, key builders, and the check/record
-//! helpers) stays here, over the [`ThrottlesRepo`] from
-//! [`bakawatch_store::store`].
+//! helpers) stays here, over the store's throttle repo.
 //!
 //! A request body (username) is awkward to key a `tower-governor` layer on,
 //! so login throttling is a plain function the auth handler calls:
@@ -12,7 +11,7 @@
 //! creation, so failures never extend the window). On any store error the
 //! caller must deny: an unreadable store cannot enforce quotas (fail-closed).
 
-use bakawatch_store::repos::ThrottlesRepo;
+use bakawatch_store::Store;
 use bakawatch_store::throttle::{
     LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, login_throttle_keys,
 };
@@ -60,12 +59,12 @@ pub fn evaluate_login_throttle(
 /// Returns the longest remaining counter TTL as `retry_after_secs`.
 /// One backend round trip (both counters plus both TTLs in one script).
 pub async fn check_login_throttle(
-    store: &ThrottlesRepo,
+    store: &Store,
     client_ip: &str,
     username: &str,
 ) -> Result<ThrottleDecision, StoreError> {
     let (ip_key, user_key) = login_throttle_keys(client_ip, username);
-    let snapshot = store.check_both(&ip_key, &user_key).await?;
+    let snapshot = store.throttles.check_both(&ip_key, &user_key).await?;
     Ok(evaluate_login_throttle(
         snapshot.ip_fails,
         snapshot.user_fails,
@@ -77,12 +76,13 @@ pub async fn check_login_throttle(
 /// Record one failed login against both the IP and username counters.
 /// One backend round trip (both INCRs in one script).
 pub async fn record_login_failure(
-    store: &ThrottlesRepo,
+    store: &Store,
     client_ip: &str,
     username: &str,
 ) -> Result<(u64, u64), StoreError> {
     let (ip_key, user_key) = login_throttle_keys(client_ip, username);
     store
+        .throttles
         .record_both(&ip_key, &user_key, LOGIN_FAIL_WINDOW_SECS)
         .await
 }
@@ -105,7 +105,6 @@ mod tests {
     async fn login_throttle_live_valkey() {
         // Fresh keyspace per test: no pre-clean needed.
         let store = live_store().await;
-        let throttles = &store.throttles;
         let tag = format!(
             "t15-{}-{}",
             std::process::id(),
@@ -117,13 +116,13 @@ mod tests {
         let ip = format!("203.0.113.{}.{}", tag.len() % 250 + 1, 1);
         let user = format!("t15-user-{tag}");
 
-        let before = check_login_throttle(throttles, &ip, &user).await.unwrap();
+        let before = check_login_throttle(&store, &ip, &user).await.unwrap();
         assert!(before.allowed);
 
         for _ in 0..LOGIN_MAX_FAILS_PER_USER {
-            record_login_failure(throttles, &ip, &user).await.unwrap();
+            record_login_failure(&store, &ip, &user).await.unwrap();
         }
-        let denied = check_login_throttle(throttles, &ip, &user).await.unwrap();
+        let denied = check_login_throttle(&store, &ip, &user).await.unwrap();
         assert!(!denied.allowed, "per-user cap must deny");
         assert!(denied.retry_after_secs > 0);
     }

@@ -13,8 +13,8 @@ use super::range::{ParsedRange, RangeError, parse_range_header};
 use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, invalidate_room_viewers, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
+use bakawatch_store::Store;
 use bakawatch_store::media::LocalMediaMeta;
-use bakawatch_store::repos::MediaCacheRepo;
 
 /// What a range read needs: the store, the fan-out to ask the owner's
 /// provider for blocks, the pending reads, the provider presence, and how
@@ -22,7 +22,7 @@ use bakawatch_store::repos::MediaCacheRepo;
 #[derive(Clone, Debug)]
 pub struct RangeService {
     /// Metadata, capabilities, and the block cache.
-    pub store: MediaCacheRepo,
+    pub store: Store,
     /// Publishes the block read request to the room (the realtime fan-out's
     /// sender).
     pub events: broadcast::Sender<FanoutEvent>,
@@ -150,7 +150,7 @@ async fn fetch_bytes(
 ) -> Result<Vec<u8>, FetchError> {
     let mut assembled = Vec::with_capacity((end - start + 1) as usize);
     for block_start in super::blocks_for_range(start, end) {
-        let block = match service.store.block_get(&meta.id, block_start).await {
+        let block = match service.store.media.block_get(&meta.id, block_start).await {
             Ok(Some(bytes)) => bytes,
             Ok(None) => read_block_from_provider(service, meta, block_start).await?,
             Err(e) => return Err(FetchError::Store(e.to_string())),
@@ -198,6 +198,7 @@ async fn read_block_from_provider(
             }
             service
                 .store
+                .media
                 .block_put(&meta.id, block_start, &bytes)
                 .await
                 .map_err(|e| FetchError::Store(e.to_string()))?;
@@ -225,7 +226,7 @@ pub async fn gate(
     let Some(ip) = client_ip else {
         return Err(RangeRefusal::ConnectInfoMissing);
     };
-    let meta = match service.store.meta_get(media_id).await {
+    let meta = match service.store.media.meta_get(media_id).await {
         Ok(Some(meta)) => meta,
         Ok(None) => return Err(RangeRefusal::NotFound),
         Err(_) => return Err(RangeRefusal::StoreUnavailable),

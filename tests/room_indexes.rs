@@ -192,9 +192,7 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         site_role: SiteRole::User,
     };
     assert_eq!(
-        delete_room(&store.live, &store.rooms, &store.audit, "r1", &actor)
-            .await
-            .unwrap(),
+        delete_room(&store, "r1", &actor).await.unwrap(),
         DeleteOutcome::Deleted
     );
     assert!(!store.live.slug_indexed("r1").await.expect("index read"));

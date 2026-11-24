@@ -206,10 +206,7 @@ async fn full_login_creates_account_links_identity_and_starts_session() {
         .await
         .unwrap()
         .expect("row exists");
-    assert!(
-        row.password_hash.is_empty(),
-        "OIDC-only account has no password"
-    );
+    assert!(!row.has_password, "OIDC-only account has no password");
     assert_eq!(
         store.identities.load_identities(&uid).await.unwrap(),
         ["oidc"]

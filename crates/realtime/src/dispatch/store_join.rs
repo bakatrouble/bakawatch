@@ -145,7 +145,7 @@ async fn join_room(
                 Err(_) => return vec![internal_error()],
             },
             Ok(None) => {
-                if store_identity(&store.live, room_id, user_id, user_secret)
+                if store_identity(store, room_id, user_id, user_secret)
                     .await
                     .is_err()
                 {
@@ -155,7 +155,7 @@ async fn join_room(
             Err(_) => return vec![internal_error()],
         }
     }
-    let updated = room_state_update(&store.live, room_id, |state| {
+    let updated = room_state_update(store, room_id, |state| {
         // Sync gate, re-validated on every CAS retry.
         join_core::apply_join(state, caller, payload, now_ms)
     })

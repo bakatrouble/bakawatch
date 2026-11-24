@@ -8,7 +8,7 @@
 use std::fmt::{Debug, Display};
 use std::future::Future;
 
-use bakawatch_store::repos::MediaCacheRepo;
+use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 
 /// Failures from [`fetch_with_neg_cache`].
@@ -37,7 +37,7 @@ impl<EE: Display> Display for GuardedExtractError<EE> {
 /// `extract`. A fresh failure is cached for 60 s (best-effort: a cache write
 /// failure never masks the extract error). Successes are not stored.
 pub async fn fetch_with_neg_cache<F, Fut, T, E>(
-    backend: &MediaCacheRepo,
+    store: &Store,
     url_hash: &str,
     extract: F,
 ) -> Result<T, GuardedExtractError<E>>
@@ -46,7 +46,8 @@ where
     Fut: Future<Output = Result<T, E>> + Send,
     E: Debug + Send,
 {
-    if let Some(reason) = backend
+    if let Some(reason) = store
+        .media
         .read_failure(url_hash)
         .await
         .map_err(GuardedExtractError::Backend)?
@@ -56,7 +57,10 @@ where
     match extract().await {
         Ok(value) => Ok(value),
         Err(err) => {
-            let _ = backend.write_failure(url_hash, &format!("{err:?}")).await;
+            let _ = store
+                .media
+                .write_failure(url_hash, &format!("{err:?}"))
+                .await;
             Err(GuardedExtractError::Extract(err))
         }
     }

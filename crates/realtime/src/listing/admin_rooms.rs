@@ -2,7 +2,7 @@
 //! time with the total.
 
 use bakawatch_schema::room::OwnerKind;
-use bakawatch_store::repos::AdminRepo;
+use bakawatch_store::Store;
 
 /// One room in the admin listing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,8 +30,8 @@ pub struct RoomPage {
 
 /// One page of rooms sorted by slug, `limit` long from `offset`. `None` when
 /// the store read fails.
-pub async fn list_rooms(backend: &AdminRepo, limit: u64, offset: u64) -> Option<RoomPage> {
-    let mut states = backend.list_room_states().await.ok()?;
+pub async fn list_rooms(store: &Store, limit: u64, offset: u64) -> Option<RoomPage> {
+    let mut states = store.admin.list_room_states().await.ok()?;
     states.sort_by(|a, b| a.room_id.cmp(&b.room_id));
     let total = states.len();
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);

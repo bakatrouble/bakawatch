@@ -83,13 +83,16 @@ pub fn verify_secret(secret: &str, hash: &str) -> bool {
 /// secret never touches Valkey. Hashing runs on the blocking pool via
 /// [`crate::identity::argon::hash_secret_async`].
 pub async fn store_identity(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
+    store: &bakawatch_store::Store,
     room_id: &str,
     user_id: &str,
     secret: &str,
 ) -> Result<(), IdentityError> {
     let hash = crate::identity::argon::hash_secret_async(secret).await?;
-    live.set_identity_hash(room_id, user_id, &hash).await?;
+    store
+        .live
+        .set_identity_hash(room_id, user_id, &hash)
+        .await?;
     Ok(())
 }
 
@@ -100,12 +103,12 @@ pub async fn store_identity(
 /// [`crate::identity::argon::verify_secret_async`]; a blocking failure is `Err`
 /// (fail closed), never `Ok(false)`.
 pub async fn verify_identity(
-    live: &bakawatch_store::repos::LiveRoomsRepo,
+    store: &bakawatch_store::Store,
     room_id: &str,
     user_id: &str,
     secret: &str,
 ) -> Result<bool, IdentityError> {
-    let stored: Option<String> = live.identity_hash(room_id, user_id).await?;
+    let stored: Option<String> = store.live.identity_hash(room_id, user_id).await?;
     match stored {
         Some(hash) => crate::identity::argon::verify_secret_async(secret, &hash).await,
         None => Ok(false),
@@ -158,7 +161,7 @@ mod tests {
     /// `VALKEY_TEST_URL=redis://127.0.0.1:6399 cargo test -- --ignored`
     #[tokio::test]
     async fn live_valkey_identity_roundtrip() {
-        let live = bakawatch_store::test_helpers::live_store().await.live;
+        let store = bakawatch_store::test_helpers::live_store().await;
 
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -168,17 +171,18 @@ mod tests {
         let secret = generate_secret();
 
         assert!(
-            !verify_identity(&live, &room_id, "u1", &secret)
+            !verify_identity(&store, &room_id, "u1", &secret)
                 .await
                 .expect("verify unknown user"),
             "unknown user verifies false"
         );
 
-        store_identity(&live, &room_id, "u1", &secret)
+        store_identity(&store, &room_id, "u1", &secret)
             .await
             .expect("store identity");
 
-        let stored: Option<String> = live
+        let stored: Option<String> = store
+            .live
             .identity_hash(&room_id, "u1")
             .await
             .expect("read back hash");
@@ -187,18 +191,18 @@ mod tests {
         assert!(stored.starts_with("$argon2id$"));
 
         assert!(
-            verify_identity(&live, &room_id, "u1", &secret)
+            verify_identity(&store, &room_id, "u1", &secret)
                 .await
                 .expect("verify correct secret")
         );
         assert!(
-            !verify_identity(&live, &room_id, "u1", "wrong-secret")
+            !verify_identity(&store, &room_id, "u1", "wrong-secret")
                 .await
                 .expect("verify wrong secret"),
             "wrong secret verifies false"
         );
         assert!(
-            !verify_identity(&live, &room_id, "nobody", &secret)
+            !verify_identity(&store, &room_id, "nobody", &secret)
                 .await
                 .expect("verify unknown user again"),
             "unknown user still verifies false"

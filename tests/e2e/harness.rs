@@ -101,10 +101,8 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     .expect("test router builds");
     let ws_state =
         WsState::new(hub).with_account_resolver(Arc::new(SessionAccounts::new(store.clone())));
-    let ws = bakawatch_ws::router(ws_state).layer(session_layer(
-        &store.sessions,
-        serve.api.public_domain.as_deref(),
-    ));
+    let ws = bakawatch_ws::router(ws_state)
+        .layer(session_layer(&store, serve.api.public_domain.as_deref()));
     let app = surface(&serve.api, api.merge(ws));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

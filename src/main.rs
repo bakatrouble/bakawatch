@@ -103,7 +103,7 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
         let reclaim_store = store.clone();
         let serve_cfg = ws_config.clone();
         bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown(
-            store.leases.clone(),
+            store.clone(),
             interval,
             hub.shutdown_watcher(),
             move |room_id: String, item_id: String| {
@@ -125,8 +125,7 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
         // room, and the socket registry for rooms that still have members.
         let live_registry = hub.registry().clone();
         bakawatch_realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown(
-            store.rooms.clone(),
-            store.live.clone(),
+            store.clone(),
             std::time::Duration::from_secs(config.realtime.temp_room_sweep_interval_secs),
             hub.shutdown_watcher(),
             move || {
@@ -157,10 +156,8 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
     };
     // The WS route: the session cookie lets a logged-in socket join as its
     // account. It shares the API's origin guard and problem normalizer.
-    let ws = bakawatch_ws::router(ws_state).layer(session_layer(
-        &store.sessions,
-        config.api.public_domain.as_deref(),
-    ));
+    let ws = bakawatch_ws::router(ws_state)
+        .layer(session_layer(&store, config.api.public_domain.as_deref()));
     let mut app = surface(&config.api, api.merge(ws));
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.

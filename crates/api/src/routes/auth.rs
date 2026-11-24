@@ -132,7 +132,7 @@ pub async fn register(
     Json(body): Json<Credentials>,
 ) -> AuthResponse {
     let result = flow::register(
-        &state.store.accounts,
+        &state.store,
         &session,
         state.config.local_auth_enabled,
         state.config.password_min_length,
@@ -176,8 +176,7 @@ pub async fn login(
 ) -> AuthResponse {
     let ip = client_ip(&client);
     let result = flow::login(
-        &state.store.accounts,
-        &state.store.throttles,
+        &state.store,
         &session,
         state.config.local_auth_enabled,
         &ip,

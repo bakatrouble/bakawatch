@@ -131,15 +131,7 @@ where
         room_id: "r1",
         item_id: "i1",
     };
-    resolve_item_once(
-        &store.live,
-        &store.leases,
-        &store.tokens,
-        &FakeDns,
-        &target,
-        resolve,
-    )
-    .await
+    resolve_item_once(store, &FakeDns, &target, resolve).await
 }
 
 fn drive<'a>(
@@ -272,22 +264,8 @@ async fn concurrent_resolves_run_only_once() {
         item_id: "i1",
     };
     let (first, second) = tokio::join!(
-        resolve_item_once(
-            &store.live,
-            &store.leases,
-            &store.tokens,
-            &FakeDns,
-            &target,
-            slow(calls.clone()),
-        ),
-        resolve_item_once(
-            &store.live,
-            &store.leases,
-            &store.tokens,
-            &FakeDns,
-            &target,
-            slow(calls.clone()),
-        ),
+        resolve_item_once(&store, &FakeDns, &target, slow(calls.clone()),),
+        resolve_item_once(&store, &FakeDns, &target, slow(calls.clone()),),
     );
     let applied = [first, second]
         .iter()

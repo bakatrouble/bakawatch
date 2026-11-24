@@ -4,7 +4,7 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakawatch_store::repos::{AccountsRepo, IdentitiesRepo, RoomsRepo};
+use bakawatch_store::Store;
 use bakawatch_telemetry::redact::redact;
 
 use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
@@ -52,7 +52,7 @@ pub enum DeleteError {
 /// # Errors
 /// [`ChangeError`] for the refusal or failure the api maps to a status.
 pub async fn change_password<T>(
-    backend: &AccountsRepo,
+    store: &Store,
     sessions: &T,
     session: &Session,
     current_password: Option<&str>,
@@ -62,16 +62,22 @@ pub async fn change_password<T>(
 where
     T: SessionStore,
 {
-    let account = match session_account(backend, session).await {
+    let account = match session_account(store, session).await {
         Err(_) => return Err(ChangeError::Internal),
         Ok(None) => return Err(ChangeError::Unauthenticated),
         Ok(Some(row)) => row,
     };
-    if !account.password_hash.is_empty() {
+    if account.has_password {
         let Some(current) = current_password else {
             return Err(ChangeError::CurrentPasswordRequired);
         };
-        match verify_account_password_async(current, &account.password_hash).await {
+        let hash = store
+            .accounts
+            .password_hash(&account.uid)
+            .await
+            .map_err(|_| ChangeError::Internal)?
+            .ok_or(ChangeError::Internal)?;
+        match verify_account_password_async(current, &hash).await {
             Ok(true) => {}
             Ok(false) => {
                 tracing::debug!(outcome = "invalid_current_password", user = %redact("username", &account.username), "password change");
@@ -87,7 +93,8 @@ where
     let hash = hash_account_password_async(new_password)
         .await
         .map_err(|_| ChangeError::Internal)?;
-    backend
+    store
+        .accounts
         .set_password_hash(&account.uid, &hash)
         .await
         .map_err(|_| ChangeError::Internal)?;
@@ -97,7 +104,8 @@ where
         return Err(ChangeError::Internal);
     };
     let keep = current_id.to_string();
-    let live = backend
+    let live = store
+        .accounts
         .live_session_ids(&account.uid)
         .await
         .map_err(|_| ChangeError::Internal)?;
@@ -112,13 +120,15 @@ where
         {
             return Err(ChangeError::Internal);
         }
-        backend
+        store
+            .accounts
             .forget_session(&account.uid, &sid)
             .await
             .map_err(|_| ChangeError::Internal)?;
     }
     // Backfill: the current session may predate the index.
-    backend
+    store
+        .accounts
         .track_session(&account.uid, &keep)
         .await
         .map_err(|_| ChangeError::Internal)?;
@@ -132,8 +142,7 @@ where
 /// # Errors
 /// [`DeleteError`] for the refusal or failure the api maps to a status.
 pub async fn delete_account<T>(
-    backend: &AccountsRepo,
-    rooms: &RoomsRepo,
+    store: &Store,
     sessions: &T,
     session: &Session,
     current_password: Option<&str>,
@@ -142,12 +151,13 @@ pub async fn delete_account<T>(
 where
     T: SessionStore,
 {
-    let account = match session_account(backend, session).await {
+    let account = match session_account(store, session).await {
         Err(_) => return Err(DeleteError::Internal),
         Ok(None) => return Err(DeleteError::Unauthenticated),
         Ok(Some(row)) => row,
     };
-    let owned = rooms
+    let owned = store
+        .rooms
         .list_owned_rooms(&account.uid)
         .await
         .map_err(|_| DeleteError::Internal)?;
@@ -156,11 +166,17 @@ where
         rooms.sort();
         return Err(DeleteError::OwnedRooms(rooms));
     }
-    if !account.password_hash.is_empty() {
+    if account.has_password {
         let Some(current) = current_password else {
             return Err(DeleteError::CurrentPasswordRequired);
         };
-        match verify_account_password_async(current, &account.password_hash).await {
+        let hash = store
+            .accounts
+            .password_hash(&account.uid)
+            .await
+            .map_err(|_| DeleteError::Internal)?
+            .ok_or(DeleteError::Internal)?;
+        match verify_account_password_async(current, &hash).await {
             Ok(true) => {}
             Ok(false) => return Err(DeleteError::InvalidCurrentPassword),
             Err(_) => return Err(DeleteError::Internal),
@@ -169,7 +185,8 @@ where
     {
         return Err(DeleteError::ConfirmationMismatch);
     }
-    let live = backend
+    let live = store
+        .accounts
         .live_session_ids(&account.uid)
         .await
         .map_err(|_| DeleteError::Internal)?;
@@ -179,12 +196,13 @@ where
         {
             return Err(DeleteError::Internal);
         }
-        backend
+        store
+            .accounts
             .forget_session(&account.uid, sid)
             .await
             .map_err(|_| DeleteError::Internal)?;
     }
-    match backend.delete_account(&account.uid).await {
+    match store.accounts.delete_account(&account.uid).await {
         Err(_) | Ok(false) => return Err(DeleteError::Internal),
         Ok(true) => {}
     }
@@ -211,11 +229,11 @@ pub enum DisplayNameError {
 /// # Errors
 /// [`DisplayNameError`] for the refusal or failure the api maps to a status.
 pub async fn set_display_name(
-    backend: &AccountsRepo,
+    store: &Store,
     session: &Session,
     display_name: Option<&str>,
 ) -> Result<Option<String>, DisplayNameError> {
-    let account = match session_account(backend, session).await {
+    let account = match session_account(store, session).await {
         Err(_) => return Err(DisplayNameError::Internal),
         Ok(None) => return Err(DisplayNameError::Unauthenticated),
         Ok(Some(row)) => row,
@@ -224,7 +242,8 @@ pub async fn set_display_name(
         AccountDisplayNameError::TooLong => DisplayNameError::TooLong,
         AccountDisplayNameError::InvalidCharacters => DisplayNameError::InvalidCharacters,
     })?;
-    backend
+    store
+        .accounts
         .set_display_name(&account.uid, stored.as_deref())
         .await
         .map_err(|_| DisplayNameError::Internal)?;
@@ -276,17 +295,17 @@ impl std::error::Error for AccountBackendError {}
 /// # Errors
 /// [`AccountBackendError`] when the account backend fails.
 pub async fn me_view(
-    backend: &AccountsRepo,
-    identities: &IdentitiesRepo,
+    store: &Store,
     session: &Session,
     allow_anonymous: bool,
 ) -> Result<MeView, AccountBackendError> {
-    let account = session_account(backend, session)
+    let account = session_account(store, session)
         .await
         .map_err(|_| AccountBackendError)?;
     Ok(match account {
         Some(row) => {
-            let identities = identities
+            let identities = store
+                .identities
                 .load_identities(&row.uid)
                 .await
                 .map_err(|_| AccountBackendError)?;

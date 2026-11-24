@@ -38,7 +38,7 @@ pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
 #[must_use]
 pub fn live_range_service(hub: &RoomHub) -> Option<RangeService> {
     Some(RangeService {
-        store: hub.store().media.clone(),
+        store: hub.store().clone(),
         events: hub.fanout().sender(),
         pending: hub.pending_chunks().clone(),
         providers: hub.providers().clone(),

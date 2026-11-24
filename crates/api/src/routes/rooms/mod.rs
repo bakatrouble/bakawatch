@@ -86,7 +86,7 @@ pub async fn delete_room_handler(
     Json(body): Json<DeleteRequest>,
 ) -> Response {
     let session_actor = async {
-        caller::session_account(&state.store.accounts, &session)
+        caller::session_account(&state.store, &session)
             .await
             .map(|account| account.as_ref().map(caller::account_caller))
             .map_err(|_| ())
@@ -102,15 +102,7 @@ pub async fn delete_room_handler(
         anonymous,
     };
     let hub = state.hub.as_ref();
-    match request_delete(
-        &state.store.live,
-        &state.store.rooms,
-        &state.store.audit,
-        hub,
-        attempt,
-    )
-    .await
-    {
+    match request_delete(&state.store, hub, attempt).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(RequestError::NotFound) => err(StatusCode::NOT_FOUND, "room_not_found"),
         Err(RequestError::Forbidden) => err(StatusCode::FORBIDDEN, "forbidden"),

@@ -50,7 +50,7 @@ async fn lookup_miss_then_claim_then_hit() {
     // The OIDC-only row has no password and advertises the OIDC method.
     let row = store.accounts.find_by_uid("u1").await.unwrap().unwrap();
     assert_eq!(row.username, "Alice");
-    assert_eq!(row.password_hash, "");
+    assert!(!row.has_password);
     assert_eq!(
         store.identities.load_identities("u1").await.unwrap(),
         ["oidc"]

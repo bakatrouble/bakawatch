@@ -63,7 +63,7 @@ async fn find_creates_then_finds_without_email() {
     let uid = match created {
         FindOrCreateOutcome::Created { account } => {
             assert_eq!(account.username, "Alice");
-            assert_eq!(account.password_hash, "");
+            assert!(!account.has_password);
             account.uid
         }
         FindOrCreateOutcome::Found { .. } => panic!("first login must create"),

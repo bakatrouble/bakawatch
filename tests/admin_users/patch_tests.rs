@@ -37,7 +37,7 @@ async fn self_demote_and_self_disable_are_400() {
 #[tokio::test]
 async fn disable_revokes_sessions_and_login_is_refused() {
     let backend = fresh().await;
-    let sessions = ValkeySessionStore::new(backend.sessions.clone());
+    let sessions = ValkeySessionStore::new(backend.clone());
     let (cookie, sid, uid) = logged_in(&backend, "Dave").await;
     let (cookie2, sid2) = cookie_for(&backend, &uid).await;
     let (admin_cookie, _) = admin(&backend, "Root").await;

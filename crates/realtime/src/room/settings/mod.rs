@@ -8,7 +8,7 @@ use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_store::RenameOutcome;
-use bakawatch_store::repos::{LiveRoomsRepo, RoomsRepo};
+use bakawatch_store::Store;
 
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
@@ -72,8 +72,7 @@ pub struct SettingsAttempt<'a, F> {
 /// # Errors
 /// [`SettingsRefusal`] for the refusal or failure the api maps to a status.
 pub async fn patch_settings<F>(
-    live: &LiveRoomsRepo,
-    rooms: &RoomsRepo,
+    store: &Store,
     hub: Option<&RoomHub>,
     attempt: SettingsAttempt<'_, F>,
 ) -> Result<RoomState, SettingsRefusal>
@@ -82,7 +81,7 @@ where
 {
     // The live record is canonical; the SQL registry holds the rename row
     // and the creation-time snapshot.
-    let saved = match live.get_state(attempt.room_id).await {
+    let saved = match store.live.get_state(attempt.room_id).await {
         Ok(Some(saved)) => saved,
         Ok(None) => return Err(SettingsRefusal::RoomNotFound),
         Err(_) => return Err(SettingsRefusal::Internal),
@@ -110,7 +109,8 @@ where
         user_secret,
     } = &actor
     {
-        let hash = live
+        let hash = store
+            .live
             .identity_hash(&saved.room_id, user_id)
             .await
             .map_err(|_| SettingsRefusal::Internal)?;
@@ -119,7 +119,7 @@ where
             return Err(SettingsRefusal::Unauthorized);
         }
     }
-    let owner = check_owner(live, &saved, &actor)
+    let owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| SettingsRefusal::Internal)?;
     let admin = is_site_admin(&actor);
@@ -128,10 +128,12 @@ where
     apply_patch(&mut next, &patch).await?;
     match patch.slug {
         Some(ref new) if *new != attempt.room_id => {
-            rename(live, rooms, hub, &saved, next, attempt.room_id, new).await
+            rename(store, hub, &saved, next, attempt.room_id, new).await
         }
         _ => {
-            live.put_state(&next)
+            store
+                .live
+                .put_state(&next)
                 .await
                 .map_err(|_| SettingsRefusal::Internal)?;
             if let Some(hub) = hub {
@@ -146,19 +148,20 @@ where
 /// row and the live key families together, rolling the record back when the
 /// move refuses.
 async fn rename(
-    live: &LiveRoomsRepo,
-    rooms: &RoomsRepo,
+    store: &Store,
     hub: Option<&RoomHub>,
     saved: &RoomState,
     next: RoomState,
     room_id: &str,
     new: &str,
 ) -> Result<RoomState, SettingsRefusal> {
-    live.put_state(&next)
+    store
+        .live
+        .put_state(&next)
         .await
         .map_err(|_| SettingsRefusal::Internal)?;
     let now = now_ms();
-    match rooms.rename_room(room_id, new, now).await {
+    match store.rooms.rename_room(room_id, new, now).await {
         Ok(RenameOutcome::Renamed(moved)) => {
             if let Some(hub) = hub {
                 publish_room_changed(hub, &moved.room_id, &moved);
@@ -167,22 +170,22 @@ async fn rename(
             Ok(*moved)
         }
         Ok(RenameOutcome::Taken) => {
-            restore_original(live, saved).await;
+            restore_original(store, saved).await;
             Err(SettingsRefusal::SlugTaken)
         }
         Ok(RenameOutcome::NotFound) => {
-            restore_original(live, saved).await;
+            restore_original(store, saved).await;
             Err(SettingsRefusal::RoomNotFound)
         }
         Err(_) => {
-            restore_original(live, saved).await;
+            restore_original(store, saved).await;
             Err(SettingsRefusal::Internal)
         }
     }
 }
 
-async fn restore_original(live: &LiveRoomsRepo, saved: &RoomState) {
-    if let Err(error) = live.put_state(saved).await {
+async fn restore_original(store: &Store, saved: &RoomState) {
+    if let Err(error) = store.live.put_state(saved).await {
         tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
     }
 }

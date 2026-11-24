@@ -2,6 +2,7 @@
 //! (Valkey), and the room listings. The `admin create` flow and the audit
 //! writer live here too, so the CLI and the routes share one repo.
 
+use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::RoomState;
 
 use super::room_record;
@@ -24,7 +25,7 @@ impl AdminRepo {
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn list_accounts(&self) -> Result<Vec<StoredAccount>, SqlStoreError> {
+    pub async fn list_accounts(&self) -> Result<Vec<AccountView>, SqlStoreError> {
         let mut rows = self.sql.list_accounts().await?;
         rows.sort_by(|a, b| {
             a.username
@@ -32,7 +33,7 @@ impl AdminRepo {
                 .cmp(&b.username.to_lowercase())
                 .then(a.uid.cmp(&b.uid))
         });
-        Ok(rows)
+        Ok(rows.into_iter().map(StoredAccount::into_view).collect())
     }
 
     /// Find an account by username (case-insensitive).
@@ -40,11 +41,12 @@ impl AdminRepo {
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn find_by_name(
-        &self,
-        username: &str,
-    ) -> Result<Option<StoredAccount>, SqlStoreError> {
-        self.sql.find_by_username(username).await
+    pub async fn find_by_name(&self, username: &str) -> Result<Option<AccountView>, SqlStoreError> {
+        Ok(self
+            .sql
+            .find_by_username(username)
+            .await?
+            .map(StoredAccount::into_view))
     }
 
     /// Read the account row by uid.
@@ -52,8 +54,12 @@ impl AdminRepo {
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
-        self.sql.find_by_uid(uid).await
+    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<AccountView>, SqlStoreError> {
+        Ok(self
+            .sql
+            .find_by_uid(uid)
+            .await?
+            .map(StoredAccount::into_view))
     }
 
     /// Create an account with the `user` role.

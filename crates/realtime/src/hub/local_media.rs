@@ -152,7 +152,7 @@ pub async fn mark_ready(
 /// presence, invalidate the room's viewer capabilities.
 pub async fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: SocketId) {
     if hub.providers().mark_unready(room, media_id, sock)
-        && let Err(err) = invalidate_room_viewers(&hub.store().media, room).await
+        && let Err(err) = invalidate_room_viewers(hub.store(), room).await
     {
         tracing::warn!(room = %bakawatch_telemetry::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
     }
@@ -169,7 +169,7 @@ pub async fn viewer_remint(
     let (Some(room), Some(user)) = (room, user) else {
         return vec![error_event("invalid_payload", None)];
     };
-    match issue_viewer_capability(&hub.store().media, room, user).await {
+    match issue_viewer_capability(hub.store(), room, user).await {
         Ok(vt) => vec![capabilities_event_full(room, user, role, Some(&vt))],
         Err(_) => vec![error_event("internal", None)],
     }
@@ -178,7 +178,7 @@ pub async fn viewer_remint(
 /// Attach a fresh viewer capability to the `session:capabilities` events of
 /// a join reply. Does nothing without a store or when minting fails.
 pub async fn attach_viewer_token(hub: &RoomHub, room: &str, user: &str, direct: &mut [Value]) {
-    let Ok(viewer_token) = issue_viewer_capability(&hub.store().media, room, user).await else {
+    let Ok(viewer_token) = issue_viewer_capability(hub.store(), room, user).await else {
         return;
     };
     for event in direct {

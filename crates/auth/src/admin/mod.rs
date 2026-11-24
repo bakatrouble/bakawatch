@@ -6,8 +6,8 @@ pub mod create;
 
 use tower_sessions::Session;
 
-use bakawatch_store::accounts::StoredAccount;
-use bakawatch_store::repos::AdminRepo;
+use bakawatch_schema::account::AccountView;
+use bakawatch_store::Store;
 use bakawatch_store::sql::SqlStoreError;
 
 use crate::caller::login_methods;
@@ -70,13 +70,13 @@ pub enum UpdateError {
 /// The session's account row, read through the admin repo. Same rule as
 /// [`crate::caller::session_account`]: `None` for anonymous or disabled.
 async fn admin_session_account(
-    backend: &AdminRepo,
+    store: &Store,
     session: &Session,
-) -> Result<Option<StoredAccount>, SqlStoreError> {
+) -> Result<Option<AccountView>, SqlStoreError> {
     let Some(uid) = session_user(session).await else {
         return Ok(None);
     };
-    let account = backend.find_by_uid(&uid).await?;
+    let account = store.admin.find_by_uid(&uid).await?;
     Ok(account.filter(|row| !row.disabled))
 }
 
@@ -84,8 +84,8 @@ async fn admin_session_account(
 ///
 /// # Errors
 /// [`AccessError`] for a missing session, a non-admin, or a backend failure.
-pub async fn admin_actor(backend: &AdminRepo, session: &Session) -> Result<String, AccessError> {
-    let account = admin_session_account(backend, session)
+pub async fn admin_actor(store: &Store, session: &Session) -> Result<String, AccessError> {
+    let account = admin_session_account(store, session)
         .await
         .map_err(|_| AccessError::Internal)?;
     match account {
@@ -100,11 +100,12 @@ pub async fn admin_actor(backend: &AdminRepo, session: &Session) -> Result<Strin
 /// # Errors
 /// [`UpdateError::Internal`] on a backend failure.
 pub async fn list_users(
-    backend: &AdminRepo,
+    store: &Store,
     limit: u64,
     offset: u64,
 ) -> Result<Vec<UserView>, UpdateError> {
-    let rows = backend
+    let rows = store
+        .admin
         .list_accounts()
         .await
         .map_err(|_| UpdateError::Internal)?;
@@ -113,7 +114,7 @@ pub async fn list_users(
     let end = offset.saturating_add(limit).min(rows.len());
     let mut out = Vec::with_capacity(end.saturating_sub(offset));
     for account in &rows[offset..end] {
-        out.push(user_view(backend, account).await?);
+        out.push(user_view(store, account).await?);
     }
     Ok(out)
 }
@@ -124,7 +125,7 @@ pub async fn list_users(
 /// # Errors
 /// [`UpdateError`] for the refusal or failure the api maps to a status.
 pub async fn update_user(
-    backend: &AdminRepo,
+    store: &Store,
     actor: &str,
     uid: &str,
     change: &UserChange,
@@ -135,7 +136,7 @@ pub async fn update_user(
     {
         return Err(UpdateError::InvalidSiteRole);
     }
-    let target = match backend.find_by_uid(uid).await {
+    let target = match store.admin.find_by_uid(uid).await {
         Err(_) => return Err(UpdateError::Internal),
         Ok(Some(row)) => row,
         Ok(None) => return Err(UpdateError::NotFound),
@@ -148,17 +149,19 @@ pub async fn update_user(
     if let Some(role) = change.site_role.as_deref()
         && role != target.site_role
     {
-        backend
+        store
+            .admin
             .set_site_role(&target.uid, role)
             .await
             .map_err(|_| UpdateError::Internal)?;
-        append(backend, actor, "admin.set_role", &target.uid).await?;
+        append(store, actor, "admin.set_role", &target.uid).await?;
         tracing::info!(action = "admin.set_role", actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
     }
     if let Some(disabled) = change.disabled
         && disabled != target.disabled
     {
-        backend
+        store
+            .admin
             .set_disabled(&target.uid, disabled)
             .await
             .map_err(|_| UpdateError::Internal)?;
@@ -167,22 +170,23 @@ pub async fn update_user(
         } else {
             "admin.enable"
         };
-        append(backend, actor, action, &target.uid).await?;
+        append(store, actor, action, &target.uid).await?;
         if disabled {
-            revoke_all_sessions(backend, &target.uid).await?;
+            revoke_all_sessions(store, &target.uid).await?;
         }
         tracing::info!(action = action, actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
     }
-    let updated = match backend.find_by_uid(&target.uid).await {
+    let updated = match store.admin.find_by_uid(&target.uid).await {
         Err(_) => return Err(UpdateError::Internal),
         Ok(Some(row)) => row,
         Ok(None) => target,
     };
-    user_view(backend, &updated).await
+    user_view(store, &updated).await
 }
 
-async fn user_view(backend: &AdminRepo, account: &StoredAccount) -> Result<UserView, UpdateError> {
-    let identities = backend
+async fn user_view(store: &Store, account: &AccountView) -> Result<UserView, UpdateError> {
+    let identities = store
+        .admin
         .load_identities(&account.uid)
         .await
         .map_err(|_| UpdateError::Internal)?;
@@ -196,13 +200,9 @@ async fn user_view(backend: &AdminRepo, account: &StoredAccount) -> Result<UserV
     })
 }
 
-async fn append(
-    backend: &AdminRepo,
-    actor: &str,
-    action: &str,
-    target: &str,
-) -> Result<(), UpdateError> {
-    backend
+async fn append(store: &Store, actor: &str, action: &str, target: &str) -> Result<(), UpdateError> {
+    store
+        .admin
         .append_audit(&audit_entry(actor, action, target))
         .await
         .map_err(|_| UpdateError::Internal)
@@ -225,8 +225,9 @@ pub fn audit_entry(actor: &str, action: &str, target: &str) -> String {
 ///
 /// # Errors
 /// [`UpdateError::Internal`] when the store step fails.
-pub async fn revoke_all_sessions(backend: &AdminRepo, uid: &str) -> Result<(), UpdateError> {
-    let revoked = backend
+pub async fn revoke_all_sessions(store: &Store, uid: &str) -> Result<(), UpdateError> {
+    let revoked = store
+        .admin
         .revoke_sessions_fast(uid)
         .await
         .map_err(|_| UpdateError::Internal)?;

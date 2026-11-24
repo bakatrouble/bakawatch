@@ -11,6 +11,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
+use bakawatch_schema::account::AccountView;
+
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey;
 use crate::valkey::keys;
@@ -36,6 +38,23 @@ pub struct StoredAccount {
     pub disabled: bool,
     /// Unix seconds at creation, stored as a string.
     pub created_at: String,
+}
+
+impl StoredAccount {
+    /// Project the row into the cross-crate view: no password hash, just
+    /// whether one is set.
+    #[must_use]
+    pub fn into_view(self) -> AccountView {
+        AccountView {
+            uid: self.uid,
+            username: self.username,
+            display_name: self.display_name,
+            site_role: self.site_role,
+            disabled: self.disabled,
+            has_password: !self.password_hash.is_empty(),
+            created_at: self.created_at,
+        }
+    }
 }
 
 /// Inputs for one atomic account claim ([`SqlStore::claim_account`](crate::sql::SqlStore)).
@@ -191,8 +210,12 @@ impl AccountsRepo {
     pub async fn find_by_username(
         &self,
         username: &str,
-    ) -> Result<Option<StoredAccount>, SqlStoreError> {
-        self.sql.find_by_username(username).await
+    ) -> Result<Option<AccountView>, SqlStoreError> {
+        Ok(self
+            .sql
+            .find_by_username(username)
+            .await?
+            .map(StoredAccount::into_view))
     }
 
     /// Read the account row by uid.
@@ -200,8 +223,12 @@ impl AccountsRepo {
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<StoredAccount>, SqlStoreError> {
-        self.sql.find_by_uid(uid).await
+    pub async fn find_by_uid(&self, uid: &str) -> Result<Option<AccountView>, SqlStoreError> {
+        Ok(self
+            .sql
+            .find_by_uid(uid)
+            .await?
+            .map(StoredAccount::into_view))
     }
 
     /// Overwrite the `disabled` flag.
