@@ -1,0 +1,90 @@
+# bakawatch example configuration.
+#
+# Pass this file with `--config bakawatch.example.toml` (or set
+# BAKAWATCH_CONFIG). Copy it and edit the copy; do not commit real secrets.
+#
+# Precedence, highest first: command-line flags, environment variables,
+# the .env file (only with --env-file), this file, built-in defaults.
+# Environment names are the key path in upper case with `__` between the
+# section and the key, for example MEDIA__YTDLP_BIN. Flags are the key in
+# kebab-case, for example --ytdlp-bin.
+#
+# Every key below is shown with its default unless the comment says it is
+# required or unset. Unknown keys are ignored.
+
+# HTTP listen port (env PORT, flag --port).
+port = 3000
+
+[store]
+# Required. redis:// or rediss://. (env STORE__VALKEY_URL, flag --valkey-url)
+valkey_url = "redis://valkey:6379"
+# Per-operation Valkey bound in ms, 1..=60000.
+valkey_op_timeout_ms = 2000
+# sqlite: or postgres://. The SQLite file is created on first start.
+database_url = "sqlite://data/bakawatch.db"
+
+[media]
+# yt-dlp binary: a path or a name on PATH.
+ytdlp_bin = "yt-dlp"
+# Concurrent yt-dlp extractions, at least 1.
+ytdlp_max_concurrent = 2
+# yt-dlp timeout in ms, 1000..=120000.
+ytdlp_timeout_ms = 30000
+# Loopback address for the in-process egress proxy. Port 0 picks a free port.
+# A non-loopback address is refused at startup.
+egress_listen = "127.0.0.1:0"
+# Upstream proxy the egress forwards to (http:// only). Unset by default.
+# Not the proxy the app itself reads.
+# http_proxy = "http://proxy.lan:3128"
+# https_proxy = "http://proxy.lan:3128"
+# Hosts dialed directly, bypassing the upstream. `*` matches all; a bare
+# name matches the host and its subdomains; `.name` matches subdomains only.
+# no_proxy = ".internal.example,printer.lan"
+# Private hosts, IPs or CIDRs exempt from the private-address block.
+# Cloud metadata addresses and hostnames can never be listed.
+proxy_allow_private_hosts = []
+
+[realtime]
+# Temporary-room sweep interval in seconds, 60..=86400.
+temp_room_sweep_interval_secs = 600
+# Fetch YouTube captions through yt-dlp.
+youtube_caption_enrich = false
+# Play YouTube items through the official IFrame Player API by default.
+youtube_iframe_default = false
+# Participants per room, 1..=100.
+room_participants_limit = 100
+# Playlist items per room, 1..=200.
+room_playlist_limit = 50
+# Room action log entries, 1..=1000.
+room_action_log_limit = 500
+# Entries enumerated per playlist-import preview.
+playlist_import_max_items = 50
+
+[auth]
+# Local password minimum length, at least 8.
+password_min_length = 12
+# Username and password accounts.
+local_auth_enabled = true
+# Anonymous users may create rooms.
+allow_anonymous = true
+# OIDC sign-in is enabled only when all four oidc_* values are set and not
+# empty. A partial set leaves OIDC off without an error.
+# oidc_issuer = "https://id.example/"
+# oidc_client_id = "bakawatch"
+# oidc_client_secret = "set-via-environment-or-secret-store"
+# oidc_redirect_url = "https://watch.example/api/auth/oidc/callback"
+
+[telemetry]
+# A tracing filter, for example "info,bakawatch=debug".
+log_filter = "info"
+# OTLP/HTTP collector base URL. Traces are off when unset.
+# otel_exporter_otlp_endpoint = "http://otel-collector:4318"
+# The service.name resource attribute.
+otel_service_name = "bakawatch"
+
+[api]
+# Public origin for CORS, CSP frame-ancestors and Secure cookies. Unset
+# means local development.
+# public_domain = "https://watch.example"
+# Extra origins allowed to embed rooms, space-separated.
+# embed_frame_ancestors = "https://portal.example"

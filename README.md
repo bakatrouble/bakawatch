@@ -169,59 +169,26 @@ These are read directly from the environment, outside the layered config:
 
 ### Example TOML
 
-Every key above, with a sample value where the default is not what you want.
-Save it as a file and pass it with `--config`. Environment variables and flags
-still take precedence over it.
+[`bakawatch.example.toml`](bakawatch.example.toml) covers every setting, with
+comments and defaults. Copy it, edit the copy, and pass it with `--config`:
+
+```sh
+cp bakawatch.example.toml bakawatch.toml
+cargo run -- serve --config bakawatch.toml
+```
+
+A short excerpt:
 
 ```toml
-# bakawatch.toml
-port = 3000
-
 [store]
-valkey_url = "redis://valkey:6379"        # required
-valkey_op_timeout_ms = 2000
-database_url = "postgres://bakawatch:change-me@db:5432/bakawatch"
+valkey_url = "redis://valkey:6379"          # required
+database_url = "sqlite://data/bakawatch.db"
 
 [media]
-ytdlp_bin = "/usr/local/bin/yt-dlp"
-ytdlp_max_concurrent = 2
-ytdlp_timeout_ms = 30000
-egress_listen = "127.0.0.1:0"
-# Upstream proxy the egress forwards to (http:// only; optional).
-http_proxy = "http://proxy.lan:3128"
-https_proxy = "http://proxy.lan:3128"
-# Hosts dialed directly, bypassing the upstream.
-no_proxy = ".internal.example,printer.lan"
-# A list is a TOML array here; the environment form is comma-separated.
-proxy_allow_private_hosts = ["jellyfin.lan", "192.168.1.20", "10.0.0.0/24"]
-
-[realtime]
-temp_room_sweep_interval_secs = 600
-youtube_caption_enrich = false
-youtube_iframe_default = false
-room_participants_limit = 100
-room_playlist_limit = 50
-room_action_log_limit = 500
-playlist_import_max_items = 50
+proxy_allow_private_hosts = ["jellyfin.lan", "10.0.0.0/24"]
 
 [auth]
-password_min_length = 12
-local_auth_enabled = true
-allow_anonymous = true
-# OIDC is enabled when issuer, client id, secret and redirect URL are set.
-oidc_issuer = "https://id.example/"
-oidc_client_id = "bakawatch"
-oidc_client_secret = "from-a-secret-store"
-oidc_redirect_url = "https://watch.example/api/auth/oidc/callback"  # the callback route
-
-[telemetry]
-log_filter = "info,bakawatch=debug"
-otel_exporter_otlp_endpoint = "http://otel-collector:4318"
-otel_service_name = "bakawatch"
-
-[api]
-public_domain = "https://watch.example"
-embed_frame_ancestors = "https://portal.example"
+oidc_issuer = "https://id.example/"         # all four oidc_* values enable OIDC
 ```
 
 Keep secrets out of files you commit. `oidc_client_secret` and
