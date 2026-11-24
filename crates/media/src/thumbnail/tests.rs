@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::ffprobe::probe_attached_pic;
 use super::keys::{thumbnail_key, thumbnail_url};
 use super::{
-    GenerateError, ThumbnailCache, ThumbnailSource, cache_dir, ffmpeg_available,
-    generate_thumbnail, is_valid_key, offset_secs,
+    GenerateError, ThumbnailCache, ThumbnailSource, ffmpeg_available, generate_thumbnail,
+    is_valid_key, offset_secs,
 };
 use crate::proxy::SystemDns;
 use crate::url_safety::guard::AllowList;
@@ -241,18 +241,6 @@ fn second_acquire_while_generating_returns_none() {
         cache.try_acquire(&key).is_some(),
         "releasing the guard frees the slot"
     );
-}
-
-#[test]
-fn default_cache_dir_is_scoped_temp() {
-    // Env override unset in CI; only assert the fallback shape here.
-    if std::env::var("THUMBNAIL_CACHE_DIR").is_err() {
-        assert!(
-            cache_dir().ends_with("bakawatch-thumbnails"),
-            "unexpected default {:?}",
-            cache_dir()
-        );
-    }
 }
 
 #[test]

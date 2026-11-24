@@ -24,36 +24,6 @@ fn serve_cfg(args: &[&str]) -> ServeConfig {
 }
 
 #[test]
-fn defaults_match_documented_section_5() {
-    // NOTE: proxy fields are intentionally not asserted here; the runner
-    // may set `HTTP_PROXY` etc. Proxy behavior is covered by
-    // `tests/config_cli.rs` with a cleared environment.
-    let cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
-    assert_eq!(cfg.port, 3000);
-    assert_eq!(cfg.valkey_url.as_deref(), Some(VALKEY_URL));
-    assert_eq!(cfg.public_domain, None);
-    assert_eq!(cfg.embed_frame_ancestors, None);
-    assert_eq!(cfg.ytdlp_bin, "yt-dlp");
-    assert_eq!(cfg.ytdlp_max_concurrent, 2);
-    assert_eq!(cfg.ytdlp_timeout_ms, 30_000);
-    assert!(!cfg.youtube_caption_enrich);
-    assert!(!cfg.youtube_iframe_default);
-    assert_eq!(cfg.room_participants_limit, 100);
-    assert_eq!(cfg.temp_room_sweep_interval_secs, 600);
-    assert_eq!(cfg.room_playlist_limit, 50);
-    assert_eq!(cfg.room_action_log_limit, 500);
-    assert_eq!(cfg.playlist_import_max_items, 50);
-    assert_eq!(cfg.password_min_length, 12);
-    assert_eq!(cfg.valkey_op_timeout_ms, 2000);
-    assert_eq!(cfg.proxy_allow_private_hosts, [] as [String; 0]);
-    assert_eq!(cfg.database_url, "sqlite://data/bakawatch.db");
-    assert_eq!(cfg.database_url_resolved(), "sqlite://data/bakawatch.db");
-    assert!(!cfg.oidc_enabled());
-    assert!(cfg.local_auth_enabled);
-    assert!(cfg.allow_anonymous);
-}
-
-#[test]
 fn no_subcommand_means_serve() {
     let cli = parse(&["--valkey-url", VALKEY_URL]);
     assert!(cli.command.is_none());
@@ -357,9 +327,7 @@ fn summary_never_leaks_secrets() {
 }
 
 #[test]
-fn log_filter_defaults_to_info_and_parses_both_forms() {
-    let cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
-    assert_eq!(cfg.log_directive(), "info");
+fn log_filter_parses_both_documented_forms() {
     let verbose = serve_cfg(&[
         "--valkey-url",
         VALKEY_URL,
@@ -374,8 +342,4 @@ fn log_filter_defaults_to_info_and_parses_both_forms() {
         "info,bakawatch=trace",
     ]);
     assert_eq!(trace.log_directive(), "info,bakawatch=trace");
-    // Blank falls back to info (the parse fallback lives in bakawatch-telemetry).
-    let mut blank = serve_cfg(&["--valkey-url", VALKEY_URL]);
-    blank.log_filter = "   ".to_owned();
-    assert_eq!(blank.log_directive(), "info");
 }

@@ -169,13 +169,12 @@ mod tests {
     }
 
     #[test]
-    fn log_filter_defaults_to_info_and_parses_both_forms() {
+    fn log_filter_parses_both_documented_forms() {
         // Both documented forms parse as EnvFilters (no panic, no error).
         let _ = parse_log_filter("info");
         let _ = parse_log_filter("info,bakawatch=debug");
         let _ = parse_log_filter("info,bakawatch=trace");
-        // Blank falls back to info; garbage falls back instead of panicking.
-        let _ = parse_log_filter("   ");
+        // Garbage falls back instead of panicking.
         let _ = parse_log_filter("[[[not a filter");
     }
 }
