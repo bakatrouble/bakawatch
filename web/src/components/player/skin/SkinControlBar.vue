@@ -99,7 +99,7 @@ pill and a top secondary pill.
                     ]"
                 >
                     <skin-time-display part="current" />
-                    <skin-time-slider :class="lt200 ? 'hidden' : 'min-w-0'" />
+                    <skin-time-slider v-show="!lt200" class="min-w-0" />
                     <skin-time-display part="remaining" />
                 </div>
                 <skin-captions-button v-if="!narrow" />

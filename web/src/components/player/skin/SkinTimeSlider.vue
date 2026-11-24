@@ -200,7 +200,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     @reference "../../../style.css";
 
     .skin-time-slider-root {
-        @apply flex h-8 min-w-18 flex-1 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none;
+        @apply flex h-8 flex-1 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none;
     }
 
     .skin-time-slider-rail {
