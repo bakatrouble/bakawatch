@@ -5,13 +5,15 @@
 //! `-show_format`, `-show_streams`, `-v quiet`) instead of hand-written serde
 //! structs. The workspace pins our fork's `working-copy` branch: it makes
 //! `VideoStream.level` optional (ffprobe omits it for PNG/MJPEG attached
-//! pictures, which the crates.io 0.5.7 release could not parse) and fixes the
-//! async entry point's type inference. Callers keep the old outcomes: a
-//! failed run or parse is a failed probe — an unknown duration
-//! ([`probe_duration`] returns [`DurationError::Probe`]) and no attached
-//! picture ([`probe_attached_pic`] returns `None`, so the thumbnail falls
-//! back to the frame grab). No failure panics in this module or becomes a
-//! response error.
+//! pictures, which the crates.io 0.5.7 release could not parse), fixes the
+//! async entry point's type inference, runs the configured `ffprobe_bin` (we
+//! keep the default binary), and sets `kill_on_drop` on the async child.
+//! Callers keep the old outcomes: a failed run or parse is a failed probe —
+//! an unknown duration ([`probe_duration`] returns
+//! [`DurationError::Probe`]) and no attached picture
+//! ([`probe_attached_pic`] returns `None`, so the thumbnail falls back to the
+//! frame grab). No failure panics in this module or becomes a response
+//! error.
 //!
 //! # Leniency
 //!
@@ -29,17 +31,16 @@
 //!
 //! # Options and timeout
 //!
-//! easy-ffprobe's `Config` exposes only `ffprobe_bin` and `count_frames`
-//! (and its async entry point ignores `ffprobe_bin`, hardcoding `ffprobe`),
+//! easy-ffprobe's `Config` exposes only `ffprobe_bin` and `count_frames`,
 //! so there is no way to pass `-http_proxy`, `-timeout`, `-probesize`,
 //! `-analyzeduration`, or `-protocol_whitelist`. ffprobe therefore stays
 //! unrouted through the egress proxy (SYNC-236 decision 6, follow-up
 //! SYNC-238), and the only bound on a read is the [`PROBE_TIMEOUT`] await.
-//! Cancelling that budget does **not** kill ffprobe: the library
-//! awaits `tokio::process::Command::output` without `kill_on_drop`, so a
-//! timed-out read leaves the child running until it exits on its own (with
-//! no `-timeout`, a stalled HTTP read can outlive the budget). That is the
-//! library's behaviour; no workaround is applied here.
+//! We call `ffprobe_async`, which resolves the default `ffprobe` binary; the
+//! code never sets `ffprobe_bin`. A timed-out read kills ffprobe: the fork's
+//! async command sets `kill_on_drop(true)`, so dropping the cancelled future
+//! terminates the child instead of leaving it running
+//! (`tests/ffprobe_timeout.rs` pins it).
 
 use std::time::Duration;
 

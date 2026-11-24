@@ -2,3 +2,10 @@
 # `bakawatch_store::test_helpers::live_valkey`), so the suite runs in parallel.
 [profile.default]
 slow-timeout = { period = "5s", terminate-after = 3 }
+
+# The ffprobe timeout test has to wait out the real 15 s PROBE_TIMEOUT before
+# it can check that the cancelled probe killed its child. Give only that
+# binary a budget above the default 15 s.
+[[profile.default.overrides]]
+filter = 'binary(ffprobe_timeout)'
+slow-timeout = { period = "30s", terminate-after = 2 }
