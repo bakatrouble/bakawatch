@@ -73,7 +73,7 @@ oas-forge = "=0.2.1"
 serde-saphyr = { version = "=2.0.0", default-features = false, features = ["deserialize"] }
 tempfile = "3"
 tower = { version = "0.5.3", features = ["util"] }
-tokio-tungstenite = "=0.30.0"
+tokio-tungstenite = "=0.29.0"
 hmac = "=0.13.0"
 
 [dependencies]
