@@ -1,8 +1,10 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
+    import { useToast } from '@nuxt/ui/composables';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { RoomDetail } from '../api';
+    import type { AnonymousRoomPair } from '../api/http/rooms';
     import RoomActionLog from '../components/logs/RoomActionLog.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import RoomPlayer from '../components/player/RoomPlayer.vue';
@@ -19,6 +21,7 @@
     import { useJoinPassword } from '../composables/useJoinPassword';
     import { useLocalShare } from '../composables/useLocalShare';
     import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
+    import { useParticipantModeration } from '../composables/useParticipantModeration';
     import {
         type PlaylistSnapshotItem,
         parseRoomErrorText,
@@ -45,20 +48,21 @@
     const socket = new RoomSocket();
     const playlist = usePlaylist(socket, () => roomId.value);
     const localShare = useLocalShare(socket, () => roomId.value);
+    // Anonymous callers prove identity with the browser-kept pair, the same
+    // identity the socket join uses; logged-in users send nothing.
+    const getAnonymousPair = (): AnonymousRoomPair | null => {
+        if (session.value.status !== 'anonymous' || selfUid.value === null) {
+            return null;
+        }
+        const identity = ensureAnonymousIdentity();
+        if (identity.uid !== selfUid.value) {
+            return null;
+        }
+        return { userId: identity.uid, userSecret: identity.secret };
+    };
     const security = useRoomSecurity(socket, {
         getRoomId: () => roomId.value,
-        // Anonymous owners prove ownership with the browser-kept pair, the
-        // same identity the socket join uses; logged-in users send nothing.
-        getAnonymousPair: () => {
-            if (session.value.status !== 'anonymous' || selfUid.value === null) {
-                return null;
-            }
-            const identity = ensureAnonymousIdentity();
-            if (identity.uid !== selfUid.value) {
-                return null;
-            }
-            return { userId: identity.uid, userSecret: identity.secret };
-        },
+        getAnonymousPair,
         // The rename answer carries the new room id; move the URL
         // with it the way the snapshot fan-out did for the WS path.
         onRoomRenamed: (nextId) => {
@@ -69,6 +73,8 @@
     });
     // Bottom-centre toast for every room:error (inline lines stay as-is).
     useRoomErrorToast(socket);
+    const moderation = useParticipantModeration(() => roomId.value, getAnonymousPair);
+    const toast = useToast();
 
     const room = ref<RoomDetail | null>(null);
     const error = ref('');
@@ -249,6 +255,13 @@
         await router.push('/');
     }
 
+    // A moderator or the owner removed this viewer: say so on the landing
+    // page and leave the room. The socket closes with the page.
+    async function handleRoomKicked(): Promise<void> {
+        toast.add({ title: 'You were removed from this room', color: 'warning' });
+        await router.push('/');
+    }
+
     onMounted(() => {
         socket.onStatusChange = (status) => {
             connected.value = status === 'open';
@@ -259,6 +272,7 @@
         socket.on('session:capabilities', onCapabilities);
         socket.on('session:clock', onClockFeed);
         socket.on('room:deleted', () => void handleRoomDeleted());
+        socket.on('room:kicked', () => void handleRoomKicked());
         socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
         void (async () => {
@@ -392,7 +406,12 @@
                             />
                             <room-action-log v-else class="min-h-0 flex-1" :default-open="true" />
                         </div>
-                        <room-presence :users="presenceUsers" />
+                        <room-presence
+                            :users="presenceUsers"
+                            :viewer-role="role"
+                            @set-role="moderation.setRole"
+                            @kick="moderation.kick"
+                        />
                     </div>
                 </aside>
             </div>

@@ -528,6 +528,16 @@ export type Participant = PresenceFields & {
 };
 
 /**
+ * `POST /api/rooms/{id}/participants/{userId}/kick` JSON body. Moderators and owners pass their browser-kept identity when there is no session; the body may be empty `{}` for a logged-in caller.
+ */
+export type ParticipantKickRequest = {
+    /**
+     * Anonymous caller identity (ignored when a session is present).
+     */
+    identity?: AnonymousIdentity;
+};
+
+/**
  * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role.
  */
 export type ParticipantRoleRequest = {
@@ -2228,6 +2238,55 @@ export type ImportHandlerResponses = {
 };
 
 export type ImportHandlerResponse = ImportHandlerResponses[keyof ImportHandlerResponses];
+
+export type KickParticipantData = {
+    /**
+     * Anonymous caller pair when there is no session; may be empty
+     */
+    body: ParticipantKickRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Participant to remove
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/participants/{userId}/kick';
+};
+
+export type KickParticipantErrors = {
+    /**
+     * Bad JSON shape, or the caller's own entry
+     */
+    400: ProblemBody;
+    /**
+     * Missing identity, or a caller that may not kick this participant
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or unknown participant
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type KickParticipantError = KickParticipantErrors[keyof KickParticipantErrors];
+
+export type KickParticipantResponses = {
+    /**
+     * Updated room state without the removed participant
+     */
+    200: RoomSnapshotPayload;
+};
+
+export type KickParticipantResponse = KickParticipantResponses[keyof KickParticipantResponses];
 
 export type DeleteRoomHandlerData = {
     /**

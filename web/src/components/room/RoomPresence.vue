@@ -1,15 +1,24 @@
-// Viewers at the bottom of the room sidebar: the total count, then one row per viewer with the //
-name, an accent dot for "You", a status pill (icon plus position) and a coloured line on the right
-// edge for the role. Read-only; data comes from the room feed's presenceUsers.
+// Viewers at the bottom of the room sidebar: the total count, then one row per viewer. // A viewer
+the clicker may moderate opens a menu (owner: role and kick; moderator: kick // guests); everyone
+else's row is read-only. Data comes from the room feed's presenceUsers.
 <script setup lang="ts">
-    import { CircleAlertIcon, LoaderCircleIcon, PauseIcon, PlayIcon, UsersIcon } from '@lucide/vue';
-    import UTooltip from '@nuxt/ui/components/Tooltip.vue';
+    import { UsersIcon } from '@lucide/vue';
+    import type { DropdownMenuItem } from '@nuxt/ui';
+    import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
     import { useIntervalFn } from '@vueuse/core';
     import { computed, ref } from 'vue';
+    import type { ParticipantRole } from '../../api/http/rooms';
     import type { PresenceUser } from '../../composables/useRoomFeed';
     import { serverNowEstimateMs } from '../../player/server-clock';
+    import type { RoomRole } from '../../realtime/wire-types';
+    import { presenceActions } from './presence-view';
+    import RoomPresenceRow from './RoomPresenceRow.vue';
 
-    const props = defineProps<{ users: PresenceUser[] }>();
+    const props = defineProps<{ users: PresenceUser[]; viewerRole: RoomRole | null }>();
+    const emit = defineEmits<{
+        setRole: [userId: string, role: ParticipantRole];
+        kick: [userId: string];
+    }>();
 
     // A viewer whose last update is older than STALE_MS is dimmed; older than HIDE_MS it is
     // dropped from the list (a frozen background tab stops sending its heartbeat).
@@ -40,62 +49,30 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
         return age !== null && age > STALE_MS;
     }
 
-    // A missing position renders as "--:--", never "NaN:NaN".
-    function formatMs(ms: number): string {
-        if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) {
-            return '--:--';
+    // The menu for one entry; empty when the clicker may take no action on it.
+    function menuItems(user: PresenceUser): DropdownMenuItem[][] {
+        const actions = presenceActions(user, props.viewerRole);
+        const items: DropdownMenuItem[] = [];
+        if (actions.changeRole) {
+            items.push({
+                label: 'Moderator',
+                type: 'checkbox',
+                checked: user.role === 'moderator',
+                onUpdateChecked: (checked: boolean) => {
+                    emit('setRole', user.userId, checked ? 'moderator' : 'guest');
+                },
+            });
         }
-        const total = Math.floor(ms / 1000);
-        const minutes = Math.floor(total / 60);
-        const seconds = total % 60;
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-    }
-
-    function stateLabel(user: PresenceUser): string {
-        if (user.error) {
-            return 'Error';
+        if (actions.kick) {
+            items.push({
+                label: 'Kick',
+                color: 'error',
+                onSelect: () => {
+                    emit('kick', user.userId);
+                },
+            });
         }
-        if (user.loading) {
-            return 'Buffering';
-        }
-        return user.paused ? 'Paused' : 'Playing';
-    }
-
-    // Full name, role and state; an error adds its text.
-    function tooltipText(user: PresenceUser): string {
-        const parts = [user.name, roleLabel(user.role), stateLabel(user)];
-        if (user.error) {
-            parts.push(user.error);
-        }
-        return parts.join(' · ');
-    }
-
-    function statusIcon(user: PresenceUser) {
-        if (user.error) {
-            return CircleAlertIcon;
-        }
-        if (user.loading) {
-            return LoaderCircleIcon;
-        }
-        return user.paused ? PauseIcon : PlayIcon;
-    }
-
-    function roleLabel(role: string | null): string {
-        if (!role) {
-            return 'Viewer';
-        }
-        return role.charAt(0).toUpperCase() + role.slice(1);
-    }
-
-    // Owner red, moderator orange (the app's primary), everyone else neutral.
-    function roleClass(role: string | null): string {
-        if (role === 'owner') {
-            return 'bg-destructive';
-        }
-        if (role === 'moderator') {
-            return 'bg-primary';
-        }
-        return 'bg-muted-foreground';
+        return items.length > 0 ? [items] : [];
     }
 </script>
 
@@ -106,46 +83,24 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
             {{ shown.length }}
         </p>
         <ul v-if="shown.length > 0" class="room-presence-list">
-            <u-tooltip
-                v-for="user in shown"
-                :key="user.userId"
-                :text="tooltipText(user)"
-                :delay-duration="0"
-                :content="{ side: 'top' }"
-                :ui="{
-                    content: 'light tooltip-passthrough bg-white text-black',
-                    arrow: 'fill-white',
-                }"
-            >
-                <li class="room-presence-user" :class="isStale(user) ? 'opacity-50' : ''">
-                    <span
-                        class="room-presence-role"
-                        :class="roleClass(user.role)"
-                        role="img"
-                        :aria-label="roleLabel(user.role)"
-                    />
-                    <span class="room-presence-name">{{ user.name }}</span>
-                    <span
-                        v-if="user.isSelf"
-                        class="room-presence-self"
-                        role="img"
-                        aria-label="You"
-                    />
-                    <span
-                        class="room-presence-status"
-                        :class="user.error ? 'text-destructive' : ''"
-                        :aria-label="stateLabel(user)"
+            <li v-for="user in shown" :key="user.userId" :class="isStale(user) ? 'opacity-50' : ''">
+                <u-dropdown-menu
+                    v-if="menuItems(user).length > 0"
+                    :items="menuItems(user)"
+                    :content="{ align: 'start', side: 'top' }"
+                >
+                    <button
+                        type="button"
+                        class="room-presence-user cursor-pointer hover:bg-muted"
+                        :aria-label="`Actions for ${user.name}`"
                     >
-                        <component
-                            :is="statusIcon(user)"
-                            class="size-3"
-                            :class="user.loading ? 'animate-spin' : ''"
-                            aria-hidden="true"
-                        />
-                        {{ formatMs(user.positionMs) }}
-                    </span>
-                </li>
-            </u-tooltip>
+                        <room-presence-row :user="user" />
+                    </button>
+                </u-dropdown-menu>
+                <div v-else class="room-presence-user">
+                    <room-presence-row :user="user" />
+                </div>
+            </li>
         </ul>
         <p v-else class="text-sm text-muted-foreground">No viewers yet.</p>
     </section>
@@ -167,22 +122,6 @@ name, an accent dot for "You", a status pill (icon plus position) and a coloured
     }
 
     .room-presence-user {
-        @apply flex cursor-pointer items-center gap-2 rounded-lg bg-muted/60 py-2 px-3 text-sm;
-    }
-
-    .room-presence-name {
-        @apply min-w-0 flex-1 truncate font-medium text-card-foreground;
-    }
-
-    .room-presence-self {
-        @apply size-1.5 shrink-0 rounded-full bg-primary;
-    }
-
-    .room-presence-status {
-        @apply flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums;
-    }
-
-    .room-presence-role {
-        @apply my-0.5 w-1 shrink-0 self-stretch rounded-full;
+        @apply flex w-full items-center gap-2 rounded-lg bg-muted/60 py-2 px-3 text-left text-sm;
     }
 </style>
