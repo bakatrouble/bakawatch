@@ -9,6 +9,7 @@ W03 // client subscription.
     import { computed, ref, watch } from 'vue';
     import { selectableEntryIds, toggleSelected } from '../../composables/playlistImport';
     import type { PlaylistController } from '../../composables/usePlaylist';
+    import LoadingRows from '../common/LoadingRows.vue';
 
     const props = defineProps<{ controller: PlaylistController }>();
 
@@ -57,9 +58,7 @@ W03 // client subscription.
 
 <template>
     <section class="field-stack" aria-label="playlist import">
-        <p v-if="previewPending" class="text-xs text-muted-foreground" role="status">
-            Loading preview…
-        </p>
+        <loading-rows v-if="previewPending" label="Loading preview" :rows="2" row-class="h-6" />
         <p v-if="previewError !== ''" class="text-xs text-destructive" role="alert">
             {{ previewError }}
         </p>

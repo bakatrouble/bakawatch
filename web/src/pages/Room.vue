@@ -17,6 +17,8 @@
     import RoomPresence from '../components/room/RoomPresence.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
     import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
+    import RoomSkeleton from '../components/room/RoomSkeleton.vue';
+    import RoomStageEmpty from '../components/room/RoomStageEmpty.vue';
     import '../components/room/RoomLayout.css';
     import { useBottomSheet } from '../composables/useBottomSheet';
     import { useJoinPassword } from '../composables/useJoinPassword';
@@ -439,9 +441,7 @@
                                 @presence-change="reporter.reportNow()"
                                 @seek-preview="sendSeekPreview"
                             />
-                            <div v-else class="room-stage-empty">
-                                {{ currentName }}
-                            </div>
+                            <room-stage-empty v-else :name="currentName" :item="currentItem" />
                         </section>
                     </div>
                     <aside
@@ -533,7 +533,7 @@
             />
             <room-footer />
         </template>
-        <p v-else class="text-sm text-muted-foreground">Loading room…</p>
+        <room-skeleton v-else />
     </div>
 </template>
 
