@@ -115,6 +115,7 @@ mod tests {
                 formats: Vec::new(),
                 subtitles: self.subtitles.clone(),
                 language: Some("en".to_owned()),
+                extractor: "youtube".to_owned(),
             })
         }
     }

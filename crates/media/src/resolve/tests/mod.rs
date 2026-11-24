@@ -35,6 +35,7 @@ struct FakeExtractor {
     subtitles: Vec<Subtitle>,
     language: Option<String>,
     author: Option<String>,
+    extractor: String,
 }
 
 impl FakeExtractor {
@@ -55,6 +56,7 @@ impl FakeExtractor {
                 subtitles: Vec::new(),
                 language: None,
                 author: None,
+                extractor: "fake".to_owned(),
             },
             called,
             seen_args,
@@ -87,6 +89,7 @@ impl Extractor for FakeExtractor {
             formats: self.formats.clone(),
             subtitles: self.subtitles.clone(),
             language: self.language.clone(),
+            extractor: self.extractor.clone(),
         })
     }
 }
@@ -106,6 +109,7 @@ impl ProbeTransport for FakeProbe {
         Some(ProbeResponse {
             status,
             allow_origin: acao,
+            content_type: Some("video/webm".to_owned()),
         })
     }
 }
@@ -146,6 +150,7 @@ fn input<'a, E: Extractor, T: ProbeTransport>(
 
 mod args_tests;
 mod audio_lang_tests;
+mod direct_link_tests;
 mod ladder_tests;
 mod paired_tests;
 mod pipeline_tests;

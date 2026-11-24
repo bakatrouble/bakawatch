@@ -2,7 +2,8 @@
 //!
 //! Order: SSRF gate → configured Jellyfin link (SYNC-245, server API, relay)
 //! → `.ts` reject → Jellyfin/Emby HLS shape → native fast path → yt-dlp
-//! extract (T16) → ladder → paired HLS master → probe.
+//! extract (T16) → generic direct-link content check ([`direct_link`]) →
+//! ladder → paired HLS master → probe.
 //!
 //! Relay token minting is T20; native fast-path enrichment is N03
 //! ([`enrich`], `YOUTUBE_CAPTION_ENRICH`).
@@ -13,6 +14,7 @@ pub mod captions;
 pub mod check;
 mod classify;
 pub mod cors_probe;
+mod direct_link;
 pub mod enrich;
 pub mod jellyfin;
 pub mod ladder;
@@ -193,6 +195,13 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         .extract(&shaped, &format_args)
         .await
         .map_err(|e| ResolveFailure::MetadataFailed(e.0))?;
+
+    // The generic extractor resolves anything it cannot parse as a "direct
+    // video link". Verify that claim against what the server serves before the
+    // URL becomes a playable stream: a text page is not media.
+    if direct_link::is_generic_direct_link(&info, &shaped) {
+        direct_link::verify_serves_media(input.cors, &shaped).await?;
+    }
 
     let selected = build_selectable(&info.formats, &shaped, PLAYBACK_MAX_HEIGHT);
     let paired = pick_paired_hls(&info.formats, PLAYBACK_MAX_HEIGHT, info.language.as_deref());

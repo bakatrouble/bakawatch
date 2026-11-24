@@ -78,6 +78,7 @@ impl Extractor for FakeExtractor {
             }],
             subtitles: Vec::new(),
             language: None,
+            extractor: "fake".to_owned(),
         })
     }
 }
@@ -90,6 +91,7 @@ impl ProbeTransport for FakeProbe {
         Some(ProbeResponse {
             status: 200,
             allow_origin: Some("*".to_owned()),
+            content_type: Some("video/webm".to_owned()),
         })
     }
 }

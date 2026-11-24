@@ -119,6 +119,9 @@ pub struct VideoInfo {
     pub subtitles: Vec<Subtitle>,
     /// Original video language (`Video::language`), drives `isDefault`.
     pub language: Option<String>,
+    /// yt-dlp extractor id (`generic`, `youtube`, …). The resolve pipeline
+    /// uses it to recognize the generic extractor's direct-link fallback.
+    pub extractor: String,
 }
 
 impl From<yt_dlp::model::Video> for VideoInfo {
@@ -150,6 +153,7 @@ impl From<yt_dlp::model::Video> for VideoInfo {
             formats: v.formats.iter().map(FormatInfo::from).collect(),
             subtitles,
             language: v.language.clone(),
+            extractor: v.extractor_info.extractor,
         }
     }
 }

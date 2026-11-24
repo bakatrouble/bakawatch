@@ -51,6 +51,9 @@ pub struct ProbeResponse {
     pub status: u16,
     /// Raw `access-control-allow-origin` header value, when present.
     pub allow_origin: Option<String>,
+    /// Raw `content-type` header value, when present. Used by the generic
+    /// direct-link check; the CORS verdict ignores it.
+    pub content_type: Option<String>,
 }
 
 /// Fetch one probe request. The real implementation uses
@@ -102,6 +105,11 @@ impl ProbeTransport for ReqwestTransport {
             .get("access-control-allow-origin")
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
         // Drain a tiny GET body so the connection can be reused.
         if method == ProbeMethod::Get {
             let _ = response.bytes().await;
@@ -109,6 +117,7 @@ impl ProbeTransport for ReqwestTransport {
         Some(ProbeResponse {
             status,
             allow_origin,
+            content_type,
         })
     }
 }
@@ -182,6 +191,24 @@ impl<T: ProbeTransport> CorsProbe<T> {
             .await
             .insert(url.to_owned(), (Instant::now(), verdict));
         verdict
+    }
+
+    /// The `Content-Type` `url` is served with, from the same probed transport
+    /// as [`CorsProbe::probe`] (HEAD, then GET when HEAD is inconclusive).
+    /// `None` when no attempt got a success status or the header was absent;
+    /// callers treat that as inconclusive, not as a media type.
+    pub async fn content_type(&self, url: &str) -> Option<String> {
+        for method in [ProbeMethod::Head, ProbeMethod::Get] {
+            let Some(response) = self.transport.fetch(method, url).await else {
+                continue;
+            };
+            if is_success_status(response.status)
+                && let Some(content_type) = response.content_type
+            {
+                return Some(content_type);
+            }
+        }
+        None
     }
 
     async fn cached(&self, url: &str) -> Option<Verdict> {
@@ -263,6 +290,7 @@ mod tests {
         ProbeResponse {
             status,
             allow_origin: acao.map(str::to_owned),
+            content_type: None,
         }
     }
 
