@@ -168,10 +168,18 @@ The guard is the same SSRF policy as before, applied in the egress:
 - Metadata addresses (`169.254.169.254`) and metadata hostnames are always
   refused, even when an entry names them.
 
-The proxy accepts CONNECT only and refuses plain-HTTP absolute-form requests
-(`405`), so an `http://` media URL cannot travel through it. It dials one of
-the checked addresses and pins the connection: the name is never resolved a
-second time.
+The proxy accepts two request forms. HTTPS arrives as `CONNECT`. Plain HTTP
+arrives as an absolute-form `GET` or `HEAD` (`http://host/path`), which ffmpeg
+sends for `http://` inputs; the egress forwards it after the same guard, in
+origin form with `Connection: close`, and streams the response back. Any other
+method is refused (`405`). An absolute `https://` GET is refused (`400`); it
+must use CONNECT. Each request, including every redirect, is guarded on its
+own. The egress dials one of the checked addresses and pins the connection:
+the name is never resolved a second time.
+
+Plain-HTTP forwarding is direct only. When an upstream proxy is configured for
+the port, a plain-HTTP request is refused (`502`) rather than sent to the
+upstream, because the upstream would resolve the name unchecked.
 
 `MEDIA__HTTP_PROXY` and `MEDIA__HTTPS_PROXY` are the **upstream** the egress
 forwards CONNECT tunnels to (not the proxy the HTTP clients read). A 443

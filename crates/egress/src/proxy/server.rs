@@ -1,9 +1,10 @@
-//! Accept loop and per-connection HTTP/1 CONNECT handling.
+//! Accept loop and per-connection HTTP/1 handling.
 //!
 //! hyper parses the request head (`serve_connection(...).with_upgrades()`);
-//! this module owns only policy: refuse everything but CONNECT, guard the
-//! target, pick the upstream or the pinned direct address, then hand the
-//! upgraded client socket to a byte relay.
+//! this module owns the dispatch and the CONNECT policy: guard the target,
+//! pick the upstream or the pinned direct address, then hand the upgraded
+//! client socket to a byte relay. Plain-HTTP absolute-form requests go to
+//! [`super::forward`].
 
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
@@ -12,7 +13,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use http::{Method, StatusCode};
-use http_body_util::Full;
+use http_body_util::{BodyExt, Full, combinators::BoxBody};
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper::{Request, Response};
@@ -26,6 +27,15 @@ use crate::target::guard_target;
 
 use super::CONNECT_TIMEOUT;
 use super::upstream;
+
+/// Response body type of the proxy: a refusal is one buffer, a forwarded
+/// response streams from the origin.
+pub type ProxyBody = BoxBody<Bytes, hyper::Error>;
+
+/// A body that is one in-memory buffer.
+pub fn full(bytes: Bytes) -> ProxyBody {
+    Full::new(bytes).map_err(|never| match never {}).boxed()
+}
 
 /// Shared policy for one listener: validated settings plus the DNS seam.
 pub struct Policy {
@@ -66,16 +76,13 @@ async fn serve(stream: TcpStream, policy: Arc<Policy>) -> Result<(), hyper::Erro
         .await
 }
 
-/// One request on the client connection: CONNECT or a refusal.
+/// One request on the client connection: CONNECT, or a plain-HTTP forward.
 async fn handle(
     request: Request<Incoming>,
     policy: Arc<Policy>,
-) -> Result<Response<Full<Bytes>>, Infallible> {
+) -> Result<Response<ProxyBody>, Infallible> {
     if request.method() != Method::CONNECT {
-        return Ok(refuse(
-            StatusCode::METHOD_NOT_ALLOWED,
-            "egress accepts CONNECT only",
-        ));
+        return Ok(super::forward::handle(request, policy.as_ref()).await);
     }
     let Some(authority) = request.uri().authority() else {
         return Ok(refuse(
@@ -125,7 +132,7 @@ async fn handle(
 }
 
 /// Dial the checked addresses in resolver order, never re-resolving.
-async fn connect_pinned(addresses: &[IpAddr], port: u16) -> std::io::Result<TcpStream> {
+pub async fn connect_pinned(addresses: &[IpAddr], port: u16) -> std::io::Result<TcpStream> {
     let mut last = None;
     for address in addresses {
         let target = SocketAddr::new(*address, port);
@@ -180,16 +187,17 @@ where
 }
 
 /// The tunnel is open: empty 200, no body.
-fn established() -> Response<Full<Bytes>> {
+fn established() -> Response<ProxyBody> {
     Response::builder()
         .status(StatusCode::OK)
-        .body(Full::new(Bytes::new()))
-        .unwrap_or_else(|_| Response::new(Full::new(Bytes::new())))
+        .body(full(Bytes::new()))
+        .unwrap_or_else(|_| Response::new(full(Bytes::new())))
 }
 
 /// A refusal for a guard error: blocked names/addresses are 403, a failed
 /// lookup or literal parse is 400/502.
-fn refusal_for(err: &UrlSafetyError) -> Response<Full<Bytes>> {
+#[must_use]
+pub fn refusal_for(err: &UrlSafetyError) -> Response<ProxyBody> {
     match err {
         UrlSafetyError::BlockedHostname(_) | UrlSafetyError::BlockedIp(_) => {
             refuse(StatusCode::FORBIDDEN, &err.to_string())
@@ -202,10 +210,10 @@ fn refusal_for(err: &UrlSafetyError) -> Response<Full<Bytes>> {
 }
 
 /// Plain-text refusal, connection closed afterwards.
-fn refuse(status: StatusCode, message: &str) -> Response<Full<Bytes>> {
+pub fn refuse(status: StatusCode, message: &str) -> Response<ProxyBody> {
     Response::builder()
         .status(status)
         .header(http::header::CONNECTION, "close")
-        .body(Full::new(Bytes::from(format!("{message}\n"))))
-        .unwrap_or_else(|_| Response::new(Full::new(Bytes::new())))
+        .body(full(Bytes::from(format!("{message}\n"))))
+        .unwrap_or_else(|_| Response::new(full(Bytes::new())))
 }

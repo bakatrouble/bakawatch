@@ -1,17 +1,17 @@
-//! The in-process HTTP CONNECT egress proxy.
+//! The in-process HTTP egress proxy.
 //!
-//! CONNECT only, bound to a configured loopback address. For each connection
-//! hyper parses the request head ([`server`]), the guard checks the target
-//! and returns the checked addresses ([`crate::target`]), and the proxy
-//! either dials one of them (pinned: the name is never resolved again) or
-//! forwards the CONNECT to the configured upstream ([`upstream`]) before
-//! relaying bytes. Plain-HTTP absolute-form requests are refused: media
-//! fetches are https, and a proxy that also forwards absolute-form would
-//! need its own request-head rewrite.
+//! Bound to a configured loopback address. For each connection hyper parses
+//! the request head ([`server`]). HTTPS arrives as CONNECT: the guard checks
+//! the target and returns the checked addresses ([`crate::target`]), and the
+//! proxy either dials one of them (pinned: the name is never resolved again)
+//! or forwards the CONNECT to the configured upstream ([`upstream`]) before
+//! relaying bytes. Plain HTTP arrives as absolute-form `GET`/`HEAD` and is
+//! forwarded by [`forward`] after the same guard, direct only.
 //!
 //! [`no_proxy`] holds the `MEDIA__NO_PROXY` matching used to bypass the
 //! upstream.
 
+pub mod forward;
 pub mod no_proxy;
 pub mod server;
 pub mod upstream;

@@ -163,17 +163,115 @@ async fn blocked_target_is_refused() {
     assert!(head.contains("blocked"), "{head}");
 }
 
+/// Origin server: answers every request with the head it received as the
+/// body, so a test can see exactly what the proxy forwarded.
+async fn spawn_origin() -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind origin");
+    let addr = listener.local_addr().expect("origin addr");
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let head = read_head(&mut stream).await;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{head}",
+                    head.len()
+                );
+                let _ = stream.write_all(response.as_bytes()).await;
+            });
+        }
+    });
+    addr
+}
+
+/// Send one raw request and read the whole response until the proxy closes.
+async fn request_full(proxy: SocketAddr, request: &str) -> String {
+    let mut stream = TcpStream::connect(proxy).await.expect("connect proxy");
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .expect("write request");
+    let mut collected = Vec::new();
+    tokio::time::timeout(IO_TIMEOUT, stream.read_to_end(&mut collected))
+        .await
+        .expect("response timed out")
+        .expect("read response");
+    String::from_utf8_lossy(&collected).into_owned()
+}
+
 #[tokio::test]
-async fn plain_http_absolute_form_is_refused() {
-    let proxy = Proxy::start(config(&["example.com"], None, None))
+async fn absolute_http_get_is_forwarded_in_origin_form() {
+    let origin = spawn_origin().await;
+    let proxy = Proxy::start(config(&["127.0.0.1"], None, None))
+        .await
+        .expect("start proxy");
+    let response = request_full(
+        proxy.local_addr(),
+        &format!(
+            "GET http://127.0.0.1:{port}/file.mp4?x=1 HTTP/1.1\r\n\
+             Host: 127.0.0.1:{port}\r\nProxy-Connection: keep-alive\r\n\
+             Connection: close\r\n\r\n",
+            port = origin.port()
+        ),
+    )
+    .await;
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    // The origin saw origin-form, and the proxy-only header was stripped.
+    assert!(
+        response.contains("GET /file.mp4?x=1 HTTP/1.1"),
+        "{response}"
+    );
+    assert!(
+        !response.to_ascii_lowercase().contains("proxy-connection"),
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn absolute_http_to_a_blocked_address_is_refused() {
+    let origin = spawn_origin().await;
+    let proxy = Proxy::start(config(&[], None, None))
         .await
         .expect("start proxy");
     let head = request_via(
         proxy.local_addr(),
-        "GET http://example.com/file.mp4 HTTP/1.1\r\nHost: example.com\r\n\r\n",
+        &format!(
+            "GET http://127.0.0.1:{}/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+            origin.port()
+        ),
     )
     .await;
-    assert!(head.starts_with("HTTP/1.1 405"), "{head}");
+    assert!(head.starts_with("HTTP/1.1 403"), "{head}");
+}
+
+#[tokio::test]
+async fn absolute_https_and_origin_form_are_refused() {
+    let proxy = Proxy::start(config(&["127.0.0.1"], None, None))
+        .await
+        .expect("start proxy");
+    let https = request_via(
+        proxy.local_addr(),
+        "GET https://127.0.0.1/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n",
+    )
+    .await;
+    assert!(https.starts_with("HTTP/1.1 400"), "{https}");
+    assert!(https.contains("CONNECT"), "{https}");
+
+    let origin_form = request_via(proxy.local_addr(), "GET /x HTTP/1.1\r\nHost: a\r\n\r\n").await;
+    assert!(origin_form.starts_with("HTTP/1.1 400"), "{origin_form}");
+}
+
+#[tokio::test]
+async fn absolute_http_with_an_upstream_proxy_is_refused() {
+    let proxy = Proxy::start(config(&["127.0.0.1"], Some("http://127.0.0.1:9"), None))
+        .await
+        .expect("start proxy");
+    let response = request_full(
+        proxy.local_addr(),
+        "GET http://127.0.0.1:80/ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+    )
+    .await;
+    assert!(response.starts_with("HTTP/1.1 502"), "{response}");
+    assert!(response.contains("upstream proxy"), "{response}");
 }
 
 #[tokio::test]
