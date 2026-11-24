@@ -5,6 +5,7 @@ import {
     createRandomRoom,
     expectReady,
     joinRoom,
+    openDeleteRoomDialog,
     registerViaApi,
     uniqueTag,
 } from './support/helpers';
@@ -35,10 +36,8 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     await joinRoom(viewerPage, roomId);
     await expectReady(viewerPage, 0);
 
-    await page.getByRole('button', { name: 'Delete room' }).click();
-    const dialog = page.getByRole('dialog', { name: /Delete room/ });
+    const dialog = await openDeleteRoomDialog(page);
     const confirm = dialog.getByRole('button', { name: 'Delete room' });
-    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     await expect(confirm).toBeDisabled();
 
     const slugInput = dialog.getByRole('textbox', { name: 'confirm slug' });
@@ -67,8 +66,7 @@ test('a randomly created room can be deleted with its slug confirmation', async 
     await expect(page.getByRole('heading', { level: 1 })).toContainText(roomId, {
         timeout: TIMEOUTS.ui,
     });
-    await page.getByRole('button', { name: 'Delete room' }).click();
-    const dialog = page.getByRole('dialog', { name: /Delete room/ });
+    const dialog = await openDeleteRoomDialog(page);
     const confirm = dialog.getByRole('button', { name: 'Delete room' });
 
     await expect(confirm).toBeDisabled();

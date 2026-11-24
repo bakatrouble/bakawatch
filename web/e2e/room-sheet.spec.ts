@@ -82,6 +82,23 @@ async function dragDown(page: Page, from: { x: number; y: number }, distance: nu
     await page.mouse.up();
 }
 
+/**
+ * A point of the sheet's title row that is no control: the gap between the
+ * Playlist / Logs tabs and the icons on the right. Pointer drags starting on a
+ * button do not move the sheet, so the drag must start here.
+ */
+async function emptyTitleSpot(page: Page): Promise<{ x: number; y: number }> {
+    const tabs = await page.locator('.room-sidebar-tabs').boundingBox();
+    const actions = await page.locator('.room-sidebar-head > div').last().boundingBox();
+    if (tabs === null || actions === null) {
+        throw new Error('no title row controls');
+    }
+    return {
+        x: (tabs.x + tabs.width + actions.x) / 2,
+        y: tabs.y + tabs.height / 2,
+    };
+}
+
 /** Dispatch a vertical touch swipe on an element (synthetic touch events). */
 function touchSwipeDown(locator: Locator, distance: number): Promise<void> {
     return locator.evaluate((el, dy) => {
@@ -229,14 +246,31 @@ test.describe('bottom sheet', () => {
         await page.getByRole('button', { name: 'Show panel' }).click();
         await expectSheetOpen(page);
 
-        // The title row is the tabs' row; grab it between the tabs and the X.
-        const row = page.locator('.room-sidebar-head');
-        const box = await row.boundingBox();
-        if (box === null) {
-            throw new Error('no title row');
-        }
-        const from = { x: box.x + box.width - 60, y: box.y + box.height / 2 };
-        await dragDown(page, from, 360);
+        await dragDown(page, await emptyTitleSpot(page), 360);
+        await expectSheetClosed(page);
+    });
+
+    test('the sidebar icons in the title row are clickable; the row still drags the sheet', async ({
+        page,
+    }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+
+        const embeds = page.getByRole('button', { name: 'Embeds', exact: true });
+        await embeds.click();
+        await expect(page.getByText('Open in new window')).toBeVisible({ timeout: TIMEOUTS.ui });
+        await page.keyboard.press('Escape');
+        await expect(page.getByText('Open in new window')).toBeHidden({ timeout: TIMEOUTS.ui });
+
+        await page.getByRole('button', { name: 'Room settings', exact: true }).click();
+        const settings = page.getByRole('dialog', { name: 'Room settings' });
+        await expect(settings).toBeVisible({ timeout: TIMEOUTS.ui });
+        await settings.getByRole('button', { name: 'Done' }).click();
+        await expect(settings).toBeHidden({ timeout: TIMEOUTS.ui });
+        await expectSheetOpen(page);
+
+        await dragDown(page, await emptyTitleSpot(page), 360);
         await expectSheetClosed(page);
     });
 

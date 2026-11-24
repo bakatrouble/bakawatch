@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    // Embeds popover in the room header: open links for the room, and for
+    // Embeds popover on the sidebar tab row (icon trigger): open links for the room, and for
     // owners and moderators the control page as a QR code to scan on a phone.
     import { CheckIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
@@ -35,9 +35,16 @@
 
 <template>
     <u-popover :content="{ align: 'end', sideOffset: 8 }">
-        <u-button type="button" color="neutral" variant="outline" size="sm">
-            <code-xml-icon class="size-3.5" aria-hidden="true" />
-            Embeds
+        <u-button
+            type="button"
+            color="neutral"
+            variant="ghost"
+            square
+            size="sm"
+            aria-label="Embeds"
+            title="Embeds"
+        >
+            <code-xml-icon class="size-4" aria-hidden="true" />
         </u-button>
         <template #content>
             <div class="w-80 space-y-3 p-3 text-sm">

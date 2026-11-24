@@ -224,10 +224,22 @@ export async function openAccountDialog(page: Page) {
     return dialog;
 }
 
-/** The room settings dialog, opened from the sidebar's Settings button. */
+/** The room settings dialog, opened from the sidebar's Room settings icon. */
 export async function openRoomSettings(page: Page) {
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Room settings', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Room settings' });
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    return dialog;
+}
+
+/**
+ * Delete room, from the Danger zone of the room settings dialog. Returns the
+ * slug confirmation dialog that the delete opens.
+ */
+export async function openDeleteRoomDialog(page: Page) {
+    const settings = await openRoomSettings(page);
+    await settings.getByRole('button', { name: 'Delete room', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: /Delete room/ });
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     return dialog;
 }

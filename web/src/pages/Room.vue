@@ -1,7 +1,5 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
-    import { XIcon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
     import { useToast } from '@nuxt/ui/composables';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
@@ -18,8 +16,7 @@
     import RoomHeader from '../components/room/RoomHeader.vue';
     import RoomPresence from '../components/room/RoomPresence.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
-    import RoomSidebarActions from '../components/room/RoomSidebarActions.vue';
-    import RoomSidebarTabs from '../components/room/RoomSidebarTabs.vue';
+    import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
     import '../components/room/RoomLayout.css';
     import { useBottomSheet } from '../composables/useBottomSheet';
     import { useJoinPassword } from '../composables/useJoinPassword';
@@ -466,40 +463,20 @@
                         >
                             <span class="room-sheet-grip" />
                         </div>
-                        <div
-                            class="room-sidebar-head"
+                        <room-sidebar-head
+                            :panel-tab="panelTab"
+                            :room-id="roomId"
+                            :can-mutate="canMutate"
+                            :can-settings="canSettings"
+                            @update:tab="panelTab = $event"
+                            @settings-click="settingsOpen = true"
+                            @close="sheet.close()"
                             @pointerdown="sheet.grab.pointerdown"
                             @pointermove="sheet.grab.pointermove"
                             @pointerup="sheet.grab.pointerup"
                             @pointercancel="sheet.grab.pointercancel"
-                        >
-                            <room-sidebar-tabs
-                                :panel-tab="panelTab"
-                                @update:tab="panelTab = $event"
-                            />
-                            <u-button
-                                type="button"
-                                class="room-sheet-close"
-                                color="neutral"
-                                variant="ghost"
-                                square
-                                size="sm"
-                                aria-label="Close panel"
-                                title="Close panel"
-                                @click="sheet.close()"
-                            >
-                                <x-icon class="size-4" aria-hidden="true" />
-                            </u-button>
-                        </div>
+                        />
                         <div ref="sheetBodyRef" class="room-sidebar-inner">
-                            <room-sidebar-actions
-                                :room-id="roomId"
-                                :can-mutate="canMutate"
-                                :can-settings="canSettings"
-                                :can-delete="canDelete"
-                                @settings-click="settingsOpen = true"
-                                @delete-click="openDeleteDialog"
-                            />
                             <div class="flex min-h-0 flex-1 flex-col">
                                 <playlist-panel
                                     v-if="panelTab === 'playlist'"
@@ -538,8 +515,13 @@
                 :controller="security"
                 :is-owner="isOwner"
                 :signed-in="session.userId !== null"
+                :can-delete="canDelete"
                 :open="settingsOpen"
                 @close="settingsOpen = false"
+                @delete-click="
+                    settingsOpen = false;
+                    openDeleteDialog();
+                "
             />
             <delete-room-dialog
                 v-if="confirmDelete"
