@@ -16,6 +16,7 @@
     import RoomHeader from '../components/room/RoomHeader.vue';
     import RoomPresence from '../components/room/RoomPresence.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
+    import RoomSheetPill from '../components/room/RoomSheetPill.vue';
     import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
     import RoomSkeleton from '../components/room/RoomSkeleton.vue';
     import RoomStageEmpty from '../components/room/RoomStageEmpty.vue';
@@ -107,6 +108,7 @@
     });
     const sheet = useBottomSheet({
         sheetEl: panelRef,
+        layoutEl: layoutRef,
         bodyEl: sheetBodyRef,
         enabled: sheetMode,
         collapsed: sidebarCollapsed,
@@ -401,7 +403,15 @@
             </p>
         </div>
         <template v-if="room">
-            <div ref="layoutRef" class="room-layout" :class="{ 'room-layout-sheet': sheetMode }">
+            <div
+                ref="layoutRef"
+                class="room-layout"
+                :class="{
+                    'room-layout-sheet': sheetMode,
+                    'room-layout-dragging': sheet.dragging.value,
+                }"
+                :style="sheet.layoutStyle.value"
+            >
                 <div class="room-track" :class="{ 'room-track-open': panelOpen }">
                     <div class="room-main" :inert="mobilePanelOpen">
                         <section class="room-stage" aria-label="player">
@@ -448,7 +458,6 @@
                         ref="panelRef"
                         class="room-sidebar"
                         :class="{ 'room-sidebar-collapsed': sidebarCollapsed }"
-                        :style="sheet.sheetStyle.value"
                         tabindex="-1"
                         :inert="sidebarCollapsed"
                     >
@@ -531,7 +540,18 @@
                 @close="confirmDelete = false"
                 @confirm="onConfirmDelete"
             />
-            <room-footer />
+            <room-footer>
+                <room-sheet-pill
+                    :show="sheetMode && sidebarCollapsed"
+                    :tab="panelTab"
+                    :count="panelItems.length"
+                    @pointerdown="sheet.pill.pointerdown"
+                    @pointermove="sheet.pill.pointermove"
+                    @pointerup="sheet.pill.pointerup"
+                    @pointercancel="sheet.pill.pointercancel"
+                    @click="sheet.pillClick(onToggleClick)"
+                />
+            </room-footer>
         </template>
         <room-skeleton v-else />
     </div>

@@ -66,9 +66,28 @@
     width: calc(100% - var(--room-panel-width));
 }
 
-/* Bottom sheet (narrow screens): the video is pinned at the top at 16:9 and
-   the sidebar sits under it, filling the rest of the screen. Closed, the video
-   takes the whole area. The sheet's drag offset is set inline (useBottomSheet). */
+/* The sheet's pull-down distance (useBottomSheet writes it inline). It is a
+   registered property so the layout can transition it when a release animates. */
+@property --sheet-drag {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+/* Bottom sheet (narrow screens): the video sits at the top at 16:9 and the
+   sidebar sits under it, filling the rest of the screen, with a gap between.
+   Closed, the video takes the whole area. Open, the stage grows by the drag
+   distance and the sheet's top edge moves with it, so the video always ends
+   where the sheet begins. The open sheet covers the footer: the layout runs
+   down over the footer and the gap, and the page drops its bottom padding. */
+.room-layout-sheet {
+    transition: --sheet-drag 200ms ease-out;
+}
+
+.room-layout-sheet.room-layout-dragging {
+    transition: none;
+}
+
 .room-layout-sheet .room-track {
     flex-direction: column;
 }
@@ -79,6 +98,7 @@
 
 .room-layout-sheet .room-main {
     flex: 1 1 auto;
+    container-type: inline-size;
 }
 
 .room-layout-sheet .room-track-open .room-main {
@@ -87,16 +107,30 @@
 
 .room-layout-sheet .room-track-open .room-stage {
     flex: none;
-    aspect-ratio: 16 / 9;
+    height: calc(100cqw * 9 / 16 + var(--sheet-drag, 0px));
 }
 
 .room-layout-sheet .room-sidebar {
     flex: 1 1 0;
     margin-left: 0;
+    margin-top: 0.5rem;
     border-radius: 1rem 1rem 0 0;
     border-bottom-width: 0;
     box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
-    transition: transform 200ms ease-out;
+}
+
+/* Footer height in sheet mode, so the covering layout can match it. */
+.room-page:has(.room-layout-sheet) .room-footer {
+    height: 3.25rem;
+}
+
+.room-page:has(.room-layout-sheet .room-track-open) {
+    padding-bottom: 0;
+}
+
+/* Footer height (3.25rem) plus the page's gap (0.75rem): the open sheet runs to the screen's bottom edge. */
+.room-layout-sheet:has(.room-track-open) {
+    margin-bottom: -4rem;
 }
 
 .room-layout-sheet .room-sidebar.room-sidebar-collapsed {
@@ -177,7 +211,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .room-track,
-    .room-sidebar {
+    .room-sidebar,
+    .room-layout-sheet {
         transition: none;
     }
 }

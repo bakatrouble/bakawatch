@@ -167,8 +167,8 @@ test.describe('bottom sheet', () => {
         expect(Math.abs(shown.stageTop - shown.layoutTop)).toBeLessThan(1);
         expect(Math.abs(shown.stageLeft - shown.layoutLeft)).toBeLessThan(1);
         expect(Math.abs(shown.stageHeight / shown.stageWidth - 9 / 16)).toBeLessThan(0.02);
-        // The sheet starts right under the video and runs down to the layout's bottom.
-        expect(Math.abs(shown.sheetTop - shown.stageBottom)).toBeLessThan(1);
+        // The sheet starts 0.5rem under the video and runs down to the layout's bottom.
+        expect(Math.abs(shown.sheetTop - shown.stageBottom - 8)).toBeLessThan(1);
         expect(Math.abs(shown.sheetBottom - shown.layoutBottom)).toBeLessThan(1);
         expect(shown.sheetHeight).toBeGreaterThan(300);
         expect(shown.sheetTranslateY).toBeCloseTo(0, 0);
@@ -238,7 +238,7 @@ test.describe('bottom sheet', () => {
             .poll(async () => (await geometry(page)).sheetTranslateY, { timeout: TIMEOUTS.ui })
             .toBeCloseTo(0, 0);
         const rest = await geometry(page);
-        expect(Math.abs(rest.sheetTop - rest.stageBottom)).toBeLessThan(1);
+        expect(Math.abs(rest.sheetTop - rest.stageBottom - 8)).toBeLessThan(1);
     });
 
     test('dragging the title row closes the sheet too', async ({ page }) => {
@@ -292,5 +292,139 @@ test.describe('bottom sheet', () => {
         await enterRandomRoom(page);
         await expect(page.locator('.room-layout')).not.toHaveClass(/room-layout-sheet/);
         await expect(page.locator('.room-sidebar')).toHaveAttribute('inert', '');
+    });
+});
+
+test.describe('bottom sheet footer and edges', () => {
+    test.beforeEach(async ({ page }) => {
+        await preferMobileLayout(page.context(), 'sheet');
+    });
+
+    test('the footer pill opens the closed sheet; the open sheet covers the footer', async ({
+        page,
+    }) => {
+        await enterRandomRoom(page);
+        const pill = page.getByRole('button', { name: /^Playlist ·/ });
+        await expect(pill).toBeVisible({ timeout: TIMEOUTS.ui });
+        await pill.click();
+        await expectSheetOpen(page);
+        await expect(pill).toBeHidden({ timeout: TIMEOUTS.ui });
+
+        // The footer's legal line sits under the open sheet.
+        const underSheet = await page.evaluate(() => {
+            const legal = document.querySelector('.room-footer-legal p');
+            if (legal === null) {
+                throw new Error('missing footer');
+            }
+            const box = legal.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + 4, box.top + box.height / 2);
+            return hit?.closest('.room-sidebar') !== null && hit !== null;
+        });
+        expect(underSheet).toBe(true);
+
+        // The sheet runs to the bottom of the screen.
+        const geo = await geometry(page);
+        expect(Math.abs(geo.sheetBottom - geo.viewport)).toBeLessThan(1);
+
+        // Closing shows the pill again.
+        await page.getByRole('button', { name: 'Hide panel' }).click();
+        await expectSheetClosed(page);
+        await expect(page.getByRole('button', { name: /^Playlist ·/ })).toBeVisible({
+            timeout: TIMEOUTS.ui,
+        });
+    });
+
+    test('the video and the sheet keep a 0.5rem gap, and the video follows the sheet edge while dragged', async ({
+        page,
+    }) => {
+        await enterRandomRoom(page);
+        await page.getByRole('button', { name: 'Show panel' }).click();
+        await expectSheetOpen(page);
+        await expect
+            .poll(
+                async () =>
+                    Math.abs(
+                        (await geometry(page)).sheetTop - (await geometry(page)).stageBottom - 8,
+                    ),
+                {
+                    timeout: TIMEOUTS.ui,
+                },
+            )
+            .toBeLessThan(1);
+
+        // Hold the handle and move: read both edges at two drag positions.
+        const from = await centre(page.locator('.room-sheet-handle'));
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x, from.y + 60, { steps: 6 });
+        const first = await geometry(page);
+        await page.mouse.move(from.x, from.y + 120, { steps: 6 });
+        const second = await geometry(page);
+        await page.mouse.up();
+
+        expect(first.sheetTop).toBeGreaterThan(first.stageBottom);
+        expect(Math.abs(first.sheetTop - first.stageBottom - 8)).toBeLessThan(1);
+        expect(Math.abs(second.sheetTop - second.stageBottom - 8)).toBeLessThan(1);
+        // The video grew with the sheet's move.
+        expect(second.stageBottom - first.stageBottom).toBeGreaterThan(50);
+        expect(
+            Math.abs(second.stageBottom - first.stageBottom - (second.sheetTop - first.sheetTop)),
+        ).toBeLessThan(2);
+        // A short drag snaps back: the sheet is open again at rest.
+        await expect
+            .poll(
+                async () =>
+                    Math.abs(
+                        (await geometry(page)).sheetTop - (await geometry(page)).stageBottom - 8,
+                    ),
+                {
+                    timeout: TIMEOUTS.ui,
+                },
+            )
+            .toBeLessThan(1);
+    });
+
+    test('dragging the pill up opens the sheet and it follows the finger', async ({ page }) => {
+        await enterRandomRoom(page);
+        const pill = page.getByRole('button', { name: /^Playlist ·/ });
+        await expect(pill).toBeVisible({ timeout: TIMEOUTS.ui });
+        const from = await centre(pill);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x, from.y - 120, { steps: 8 });
+        const mid = await geometry(page);
+        await page.mouse.move(from.x, from.y - 320, { steps: 8 });
+        await page.mouse.up();
+        // The sheet rose with the finger and then settled open.
+        await expectSheetOpen(page);
+        const open = await geometry(page);
+        expect(mid.sheetTop).toBeGreaterThan(open.sheetTop);
+        expect(Math.abs(open.sheetBottom - open.viewport)).toBeLessThan(1);
+        await expect(pill).toBeHidden({ timeout: TIMEOUTS.ui });
+    });
+
+    test('the pill has a transition', async ({ page }) => {
+        await enterRandomRoom(page);
+        const pill = page.getByRole('button', { name: /^Playlist ·/ });
+        await expect(pill).toBeVisible({ timeout: TIMEOUTS.ui });
+        const duration = await pill.evaluate((el) => getComputedStyle(el).transitionDuration);
+        expect(duration).toContain('0.2s');
+        const property = await pill.evaluate((el) => getComputedStyle(el).transitionProperty);
+        expect(property).toContain('opacity');
+    });
+});
+
+test.describe('bottom sheet footer, reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test.beforeEach(async ({ page }) => {
+        await preferMobileLayout(page.context(), 'sheet');
+    });
+
+    test('the pill has no transition under reduced motion', async ({ page }) => {
+        await enterRandomRoom(page);
+        const pill = page.getByRole('button', { name: /^Playlist ·/ });
+        await expect(pill).toBeVisible({ timeout: TIMEOUTS.ui });
+        expect(await pill.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
     });
 });
