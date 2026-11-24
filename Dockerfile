@@ -3,8 +3,7 @@
 # bakawatch single-image deploy: Rust API + static web/dist + yt-dlp binary.
 # Base images pinned by digest (human-readable tag kept in comments).
 #   rust:alpine             -> sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409
-#   oven/bun:1.4.4-alpine   -> sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a (1.4.4 tag exists; pinned bun version)
-#   oven/bun:1.4.4-debian   -> sha256:93d5032fe06d163427822dc1598f420363759bb18155c9cc90eb1be05a64a19e (glibc; web-build ONLY, see below)
+#   node:24-bookworm-slim   -> sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 (glibc; web-build ONLY, see below)
 #   alpine:3.24.4           -> sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # Compose pins valkey/valkey:9.1-alpine -> sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
 # No UDP ports anywhere; only TCP 3000 is exposed.
@@ -12,45 +11,43 @@
 ARG YTDLP_VERSION=2026.10.26
 
 # ---- web build ----
-# NOTE: glibc-based bun here, NOT alpine. The `typescript` package is the
-# typescript-native-bridge fork whose platform addon
+# pnpm, pinned by web/package.json `packageManager` (pnpm 12.21.0) and
+# web/pnpm-lock.yaml. NOTE: glibc-based node here, NOT alpine. The `typescript`
+# package is the typescript-native-bridge fork whose platform addon
 # (@typescript-native-bridge/linux-x64/native/bridge.node) is linked against
-# glibc (DT_NEEDED libc.so.6); Bun-on-musl refuses to dlopen it
-# (ERR_DLOPEN_FAILED, "even with gcompat"), so `bun run build` (vue-tsc)
-# cannot run on oven/bun:alpine. The final runtime stage below is still Alpine.
-FROM oven/bun:1.4.4-debian@sha256:93d5032fe06d163427822dc1598f420363759bb18155c9cc90eb1be05a64a19e AS web-build
+# glibc (DT_NEEDED libc.so.6); it cannot be dlopen'ed on musl, so `vue-tsc`
+# cannot run on alpine. The final runtime stage below is still Alpine.
+# node:24-bookworm-slim (node v24.22.3).
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web-build
+RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
 WORKDIR /build/web
-COPY web/package.json web/bun.lock ./
-RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --frozen-lockfile
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 COPY web/ ./
-RUN bun run build
+RUN pnpm run build
 
 # ---- rust build ----
-# Layer order for cache hits:
-#   1. Cargo.toml + Cargo.lock -> dependency layer (stub root crate,
-#      `cargo build`). Rebuilt only when a dependency changes.
-#   2. Real src/ -> rebuild only the root crate, reusing the
-#      dependency artifacts that stay in /build/target inside the layer.
-#      web/dist comes from the web-build stage: the release binary embeds it
-#      (rust-embed reads the folder at compile time).
-# The crates registry is also a BuildKit cache mount (downloads survive layer
-# invalidation). The rust:alpine image keeps cargo in /usr/local/cargo.
+# The workspace has member crates under crates/, a root build.rs that reads
+# their sources, and integration fixtures under tests/, so the build context
+# is the real layout. Dependency reuse comes from BuildKit cache mounts rather
+# than a stub layer: the registry, the git dependency db (the easy-ffprobe
+# fork is a git dependency), and /build/target persist across builds.
+# web/dist comes from the web-build stage: the release binary embeds it
+# (rust-embed reads the folder at compile time).
 # No openssl anywhere: current deps need no TLS in Rust (reqwest uses rustls).
 FROM rust:alpine@sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409 AS rust-build
 RUN apk add --no-cache musl-dev
 WORKDIR /build
-COPY Cargo.toml Cargo.lock ./
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    mkdir -p src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs \
-    && cargo build --release --locked \
-    && rm -rf src target/release/bakawatch target/release/deps/bakawatch-* \
-              target/release/deps/libbakawatch-* target/release/.fingerprint/bakawatch-*
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY crates/ ./crates/
 COPY src/ ./src/
+COPY tests/ ./tests/
 COPY --from=web-build /build/web/dist ./web/dist
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    touch src/lib.rs src/main.rs \
-    && cargo build --release --locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/build/target,sharing=locked \
+    cargo build --release --locked \
     && cp target/release/bakawatch /tmp/bakawatch
 
 # ---- final ----
