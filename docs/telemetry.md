@@ -10,22 +10,6 @@ and errors to a self-hosted SigNoz stack (or any OTel collector).
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (OFF) | Collector base URL, OTLP over HTTP, e.g. `http://otel-collector:4318` |
 | `OTEL_SERVICE_NAME` | `bakawatch` | `service.name` resource attribute |
 | `BAKAWATCH_LOG` | `info` | Log filter (`EnvFilter` syntax), applies to stdout and OTel logs/spans |
-| `UPTRACE_DSN` | unset (OFF) | Uptrace DSN, `https://<token>@<host>[:port][?grpc=port]`. Replaces `OTEL_EXPORTER_OTLP_ENDPOINT` |
-
-## Uptrace
-
-Set `UPTRACE_DSN` (copy it from the Uptrace project settings) instead of
-the endpoint:
-
-```sh
-UPTRACE_DSN='https://<token>@api.uptrace.dev?grpc=4317'
-```
-
-The OTLP/HTTP base URL is derived from the DSN (`https://api.uptrace.dev`),
-and the full DSN is sent in the `uptrace-dsn` header on backend exports and
-on the browser proxy. Browser requests cannot set that header. A blank value
-counts as unset. A malformed value stops startup with an error that does not
-print the DSN. The token is never logged.
 
 Set the deployment environment with `OTEL_RESOURCE_ATTRIBUTES`, for example
 `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production`.

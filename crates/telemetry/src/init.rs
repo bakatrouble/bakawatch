@@ -2,7 +2,7 @@
 
 use opentelemetry::KeyValue;
 use opentelemetry::logs::LoggerProvider as _;
-use opentelemetry_otlp::{LogExporter, SpanExporter, WithExportConfig as _, WithHttpConfig as _};
+use opentelemetry_otlp::{LogExporter, SpanExporter, WithExportConfig as _};
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::logs::SdkLoggerProvider;
 use opentelemetry_sdk::trace::SdkTracerProvider;
@@ -35,8 +35,6 @@ pub fn parse_log_filter(directive: &str) -> tracing_subscriber::EnvFilter {
 pub struct TelemetryConfig {
     /// OTLP/HTTP collector base URL, trimmed. `None` (or blank) means OFF.
     pub endpoint: Option<String>,
-    /// Headers for every OTLP request (`uptrace-dsn` when Uptrace is set).
-    pub headers: Vec<(String, String)>,
     /// `service.name` resource attribute.
     pub service_name: String,
     /// Log filter (`EnvFilter` syntax, default `info`).
@@ -92,7 +90,6 @@ pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
     let Ok(span_exporter) = SpanExporter::builder()
         .with_http()
         .with_endpoint(otlp_signal_url(&endpoint, "/v1/traces"))
-        .with_headers(cfg.headers.clone().into_iter().collect())
         .build()
     else {
         install_base(&cfg.log_directive);
@@ -109,7 +106,6 @@ pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
     let Ok(log_exporter) = LogExporter::builder()
         .with_http()
         .with_endpoint(otlp_signal_url(&endpoint, "/v1/logs"))
-        .with_headers(cfg.headers.clone().into_iter().collect())
         .build()
     else {
         install_base(&cfg.log_directive);
@@ -147,7 +143,6 @@ mod tests {
     fn test_config(endpoint: Option<&str>) -> TelemetryConfig {
         TelemetryConfig {
             endpoint: endpoint.map(str::to_owned),
-            headers: vec![],
             service_name: "bakawatch".to_owned(),
             log_directive: "info".to_owned(),
         }
@@ -164,8 +159,8 @@ mod tests {
     #[test]
     fn otlp_signal_url_appends_each_path_once() {
         assert_eq!(
-            otlp_signal_url("https://api.uptrace.dev/", "/v1/traces"),
-            "https://api.uptrace.dev/v1/traces"
+            otlp_signal_url("https://collector.test/", "/v1/traces"),
+            "https://collector.test/v1/traces"
         );
         assert_eq!(
             otlp_signal_url("http://alloy:4318", "/v1/logs"),

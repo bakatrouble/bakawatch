@@ -18,7 +18,6 @@ use axum::{Router, middleware};
 
 use crate::routes::http_problem::problem_for_status;
 use bakawatch_config::ServeConfig;
-use bakawatch_config::uptrace::UPTRACE_DSN_HEADER;
 
 /// Same-origin browser proxy paths.
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
@@ -46,7 +45,6 @@ pub fn router(config: &ServeConfig) -> Option<Router> {
     // enables both ring and aws-lc providers, so no process default exists
     // until one is installed explicitly. Idempotent: already-installed is Err.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let headers = config.otlp_headers();
     let mut endpoint = config.otlp_endpoint()?;
     endpoint = endpoint.trim_end_matches('/').to_owned();
     let traces_target = format!("{endpoint}/v1/traces");
@@ -62,30 +60,8 @@ pub fn router(config: &ServeConfig) -> Option<Router> {
         traces
             .merge(logs)
             .layer(middleware::from_fn(cap_body))
-            .layer(middleware::from_fn(move |req, next| {
-                add_otlp_headers(headers.clone(), req, next)
-            }))
             .layer(crate::ratelimit_layers::otlp_ip_limit()),
     )
-}
-
-/// Drops any browser-sent `uptrace-dsn` header, then adds the configured OTLP
-/// headers, so a page can never choose the Uptrace project.
-async fn add_otlp_headers(
-    headers: Vec<(String, String)>,
-    mut req: axum::extract::Request,
-    next: middleware::Next,
-) -> axum::response::Response {
-    req.headers_mut().remove(UPTRACE_DSN_HEADER);
-    for (name, value) in headers {
-        if let (Ok(name), Ok(value)) = (
-            http::HeaderName::from_bytes(name.as_bytes()),
-            http::HeaderValue::from_str(&value),
-        ) {
-            req.headers_mut().insert(name, value);
-        }
-    }
-    next.run(req).await
 }
 
 #[cfg(test)]
@@ -131,49 +107,8 @@ mod tests {
             allow_anonymous: true,
             otel_exporter_otlp_endpoint: endpoint.map(str::to_owned),
             otel_service_name: "bakawatch".to_owned(),
-            uptrace_dsn: None,
             log_filter: "info".to_owned(),
         }
-    }
-
-    async fn header_collector() -> (SocketAddr, Arc<Mutex<Option<String>>>) {
-        let seen: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-        let state = seen.clone();
-        let app = Router::new().route(
-            "/v1/traces",
-            axum::routing::post(move |headers: http::HeaderMap| async move {
-                *state.lock().unwrap() = headers
-                    .get(UPTRACE_DSN_HEADER)
-                    .and_then(|v| v.to_str().ok())
-                    .map(str::to_owned);
-                StatusCode::ACCEPTED
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        (addr, seen)
-    }
-
-    #[tokio::test]
-    async fn uptrace_dsn_header_is_added_and_browser_copy_dropped() {
-        let (addr, seen) = header_collector().await;
-        let mut cfg = test_config(None);
-        let dsn = format!("http://secret-token@{addr}");
-        cfg.uptrace_dsn = Some(dsn.parse().unwrap());
-        let app = router(&cfg).unwrap();
-        let req = with_ip(
-            Request::builder()
-                .method("POST")
-                .uri(OTLP_TRACES_PATH)
-                .header("content-type", "application/x-protobuf")
-                .header(UPTRACE_DSN_HEADER, "http://forged@elsewhere")
-                .body(Body::from(vec![1u8]))
-                .unwrap(),
-        );
-        let res = app.oneshot(req).await.unwrap();
-        assert_eq!(res.status(), StatusCode::ACCEPTED);
-        assert_eq!(seen.lock().unwrap().as_deref(), Some(dsn.as_str()));
     }
 
     fn with_ip(mut req: Request<Body>) -> Request<Body> {

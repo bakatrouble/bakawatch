@@ -22,7 +22,6 @@ pub mod cli;
 pub mod serve;
 #[cfg(test)]
 mod tests;
-pub mod uptrace;
 pub mod validate;
 
 pub use cli::{AdminCommand, Cli, Commands};
