@@ -119,18 +119,19 @@
     box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
 }
 
-/* Footer height in sheet mode, so the covering layout can match it. */
+/* Footer height in sheet mode, so the covering layout can match it: the pill
+   (2.25rem) plus the gap and the legal line (1rem). */
 .room-page:has(.room-layout-sheet) .room-footer {
-    height: 3.25rem;
+    height: 3.5rem;
 }
 
 .room-page:has(.room-layout-sheet .room-track-open) {
     padding-bottom: 0;
 }
 
-/* Footer height (3.25rem) plus the page's gap (0.75rem): the open sheet runs to the screen's bottom edge. */
+/* Footer height (3.5rem) plus the page's gap (0.75rem): the open sheet runs to the screen's bottom edge. */
 .room-layout-sheet:has(.room-track-open) {
-    margin-bottom: -4rem;
+    margin-bottom: -4.25rem;
 }
 
 .room-layout-sheet .room-sidebar.room-sidebar-collapsed {
