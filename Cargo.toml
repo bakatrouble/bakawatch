@@ -34,7 +34,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 rune-config = { version = "=0.2.0" }
 http = "=1.5.0"
-url = "=2.5.8"
+url = "=2.5.9"
 ipnet = "=2.12.2"
 bytes = "=1.12.1"
 http-body-util = "=0.1.5"
@@ -54,7 +54,7 @@ rpassword = "=7.5.5"
 base64 = "=0.23.1"
 sha2 = "=0.11.1"
 subtle = "=2.6.1"
-yt-dlp = { git = "https://github.com/bakatrouble/yt-dlp", branch = "fix/extractor-proxy-arg", default-features = false, features = ["cache-redis", "hooks", "statistics", "rustls", "hickory-dns"] }
+yt-dlp = { git = "https://github.com/bakatrouble/yt-dlp", branch = "bakasync/proxy-fixes", default-features = false, features = ["cache-redis", "hooks", "statistics", "rustls", "hickory-dns"] }
 m3u8-rs = "=6.0.1"
 easy-ffprobe = { git = "https://github.com/bakatrouble/ffprobe-rs", branch = "working-copy", default-features = false, features = ["format", "streams", "async"] }
 rust-embed = "8.14.0"
