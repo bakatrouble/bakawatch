@@ -1,5 +1,7 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
+    import { XIcon } from '@lucide/vue';
+    import UButton from '@nuxt/ui/components/Button.vue';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { RoomDetail } from '../api';
@@ -16,9 +18,12 @@
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
     import RoomSidebarActions from '../components/room/RoomSidebarActions.vue';
     import RoomSidebarTabs from '../components/room/RoomSidebarTabs.vue';
+    import '../components/room/RoomLayout.css';
+    import { useBottomSheet } from '../composables/useBottomSheet';
     import { useJoinPassword } from '../composables/useJoinPassword';
     import { useLocalShare } from '../composables/useLocalShare';
     import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
+    import { useMobileRoomLayout } from '../composables/useMobileRoomLayout';
     import {
         type PlaylistSnapshotItem,
         parseRoomErrorText,
@@ -84,12 +89,32 @@
     const headerRef = ref<{ focusToggle: () => void } | null>(null);
     const layoutRef = ref<HTMLElement | null>(null);
     const panelRef = ref<HTMLElement | null>(null);
+    const sheetBodyRef = ref<HTMLElement | null>(null);
+    // Narrow screens: the sidebar is a bottom sheet or a side panel, per the
+    // device setting. Only the container differs between the two.
+    const { sheetMode } = useMobileRoomLayout();
     const { mobilePanelOpen } = useRoomSidePanel({
         layoutEl: layoutRef,
         panelEl: panelRef,
         collapsed: sidebarCollapsed,
         focusToggle: () => headerRef.value?.focusToggle(),
+        sheetMode,
     });
+    const sheet = useBottomSheet({
+        sheetEl: panelRef,
+        bodyEl: sheetBodyRef,
+        enabled: sheetMode,
+        collapsed: sidebarCollapsed,
+    });
+
+    // The header toggle closes the sheet with the same animation as its X.
+    function onToggleClick(): void {
+        if (sheetMode.value && panelOpen.value) {
+            sheet.close();
+        } else {
+            toggleSidebar();
+        }
+    }
     const panelTab = ref<'playlist' | 'logs'>('playlist');
     const settingsOpen = ref(false);
     const snapshotSeen = ref(false);
@@ -339,7 +364,7 @@
             :paused="playback?.paused ?? null"
             :media-name="currentItem?.name ?? 'None'"
             :media-author="currentItem?.author ?? null"
-            @toggle-panel="toggleSidebar"
+            @toggle-panel="onToggleClick"
         />
         <div class="shrink-0 space-y-1">
             <p v-if="error !== ''" class="text-sm text-destructive">{{ error }}</p>
@@ -355,7 +380,7 @@
             </p>
         </div>
         <template v-if="room">
-            <div ref="layoutRef" class="room-layout">
+            <div ref="layoutRef" class="room-layout" :class="{ 'room-layout-sheet': sheetMode }">
                 <div class="room-track" :class="{ 'room-track-open': panelOpen }">
                     <div class="room-main" :inert="mobilePanelOpen">
                         <section class="room-stage" aria-label="player">
@@ -400,14 +425,47 @@
                         ref="panelRef"
                         class="room-sidebar"
                         :class="{ 'room-sidebar-collapsed': sidebarCollapsed }"
+                        :style="sheet.sheetStyle.value"
                         tabindex="-1"
                         :inert="sidebarCollapsed"
                     >
-                        <div class="room-sidebar-inner">
+                        <!-- Bottom sheet only: the grab handle and the title row drag it. -->
+                        <div
+                            class="room-sheet-handle"
+                            aria-hidden="true"
+                            @pointerdown="sheet.grab.pointerdown"
+                            @pointermove="sheet.grab.pointermove"
+                            @pointerup="sheet.grab.pointerup"
+                            @pointercancel="sheet.grab.pointercancel"
+                        >
+                            <span class="room-sheet-grip" />
+                        </div>
+                        <div
+                            class="room-sidebar-head"
+                            @pointerdown="sheet.grab.pointerdown"
+                            @pointermove="sheet.grab.pointermove"
+                            @pointerup="sheet.grab.pointerup"
+                            @pointercancel="sheet.grab.pointercancel"
+                        >
                             <room-sidebar-tabs
                                 :panel-tab="panelTab"
                                 @update:tab="panelTab = $event"
                             />
+                            <u-button
+                                type="button"
+                                class="room-sheet-close"
+                                color="neutral"
+                                variant="ghost"
+                                square
+                                size="sm"
+                                aria-label="Close panel"
+                                title="Close panel"
+                                @click="sheet.close()"
+                            >
+                                <x-icon class="size-4" aria-hidden="true" />
+                            </u-button>
+                        </div>
+                        <div ref="sheetBodyRef" class="room-sidebar-inner">
                             <room-sidebar-actions
                                 :room-id="roomId"
                                 :can-mutate="canMutate"
@@ -473,98 +531,5 @@
         @apply flex h-dvh min-h-0 w-full flex-col gap-3 p-3 sm:p-4;
     }
 
-    /* Viewport of the stage and the sidebar. Clips the track on narrow screens.
-       --room-panel-width: the narrow-screen side panel, 85% of the screen. */
-    .room-layout {
-        @apply relative flex min-h-0 flex-1 overflow-hidden;
-        --room-panel-width: 85vw;
-    }
-
-    /* Stage and sidebar move together: the track is pushed left on narrow screens
-       and sits side by side on desktop. Width and push are scoped rules (no
-       utility classes), so nothing else overrides them. */
-    .room-track {
-        @apply flex min-h-0 w-full min-w-0 flex-1 transition-transform duration-200 ease-out;
-    }
-
-    .room-track.room-track-open {
-        /* Pushes the stage and the panel left by the panel width and its gutter. */
-        transform: translateX(calc(-1 * var(--room-panel-width) - 0.75rem));
-    }
-
-    .room-main {
-        @apply flex min-h-0 min-w-0 flex-col gap-2;
-        flex: 0 0 100%;
-    }
-
-    .room-stage {
-        @apply flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black;
-    }
-
-    .room-stage-empty {
-        @apply flex size-full items-center justify-center px-4 text-center text-sm text-muted-foreground;
-    }
-
-    /* Narrow screens: a side panel pushed in from the right. */
-    .room-sidebar {
-        @apply flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card;
-        flex: 0 0 var(--room-panel-width);
-        margin-left: 0.75rem;
-        outline: none;
-    }
-
-    .room-sidebar-inner {
-        @apply flex min-h-0 w-full flex-1 flex-col gap-2 overflow-y-auto p-3;
-    }
-
-    /* Narrow screens: the strip of video left of the panel closes it. */
-    .room-strip-close {
-        @apply absolute inset-y-0 left-0 z-10 cursor-pointer bg-transparent;
-        width: calc(100% - var(--room-panel-width));
-    }
-
-    @media (min-width: 1024px) {
-        .room-track,
-        .room-track.room-track-open {
-            transform: none;
-        }
-
-        .room-main {
-            flex: 1 1 auto;
-        }
-
-        /* Desktop: the column animates its width between 0 and 22rem; the
-           gutter goes with it so nothing is left behind when it is hidden. */
-        .room-sidebar {
-            flex: none;
-            width: 22rem;
-            margin-left: 0.75rem;
-            border-width: 1px;
-            transition:
-                width 200ms ease,
-                margin-left 200ms ease;
-        }
-
-        .room-sidebar.room-sidebar-collapsed {
-            width: 0;
-            margin-left: 0;
-            border-width: 0;
-        }
-
-        .room-sidebar-inner {
-            width: 22rem;
-            flex: none;
-        }
-
-        .room-strip-close {
-            display: none;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .room-track,
-        .room-sidebar {
-            transition: none;
-        }
-    }
+    /* The room layout rules live in components/room/RoomLayout.css. */
 </style>

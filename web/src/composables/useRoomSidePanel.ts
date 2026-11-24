@@ -19,12 +19,17 @@ export interface RoomSidePanelOptions {
     collapsed: Ref<boolean>;
     // Returns focus to the header toggle that opened or closed the panel.
     focusToggle: () => void;
+    // true in the bottom-sheet layout: the sidebar sits under the video, so
+    // nothing covers the stage and the swipe gestures belong to the sheet.
+    sheetMode: Ref<boolean>;
 }
 
 export function useRoomSidePanel(options: RoomSidePanelOptions) {
     const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);
     // The panel covers the stage on narrow screens while it is open.
-    const mobilePanelOpen = computed(() => !isWide.value && !options.collapsed.value);
+    const mobilePanelOpen = computed(
+        () => !isWide.value && !options.sheetMode.value && !options.collapsed.value,
+    );
 
     watch(
         () => options.collapsed.value,
@@ -52,7 +57,7 @@ export function useRoomSidePanel(options: RoomSidePanelOptions) {
         threshold: SWIPE_THRESHOLD_PX,
         passive: true,
         onSwipeEnd: (_event, direction) => {
-            if (isWide.value) {
+            if (isWide.value || options.sheetMode.value) {
                 return;
             }
             if (direction === 'left' && options.collapsed.value) {

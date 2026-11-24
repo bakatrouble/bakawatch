@@ -9,6 +9,7 @@ import {
     expectMedia,
     expectReady,
     mediaState,
+    preferMobileLayout,
     togglePlayback,
 } from './support/helpers';
 
@@ -134,8 +135,12 @@ test.describe('desktop with reduced motion', () => {
     });
 });
 
-test.describe('narrow screen', () => {
+test.describe('narrow screen, side panel layout', () => {
     test.use({ viewport: { width: 390, height: 844 } });
+
+    test.beforeEach(async ({ page }) => {
+        await preferMobileLayout(page.context(), 'panel');
+    });
 
     test('the panel pushes the stage left, the strip closes it, playback continues', async ({
         page,

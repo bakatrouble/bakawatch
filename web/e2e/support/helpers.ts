@@ -35,15 +35,57 @@ export async function registerViaApi(
     return { username, password };
 }
 
-/** Open a fresh room from the landing page's random-room button. */
-export async function createRandomRoom(page: Page): Promise<string> {
+/** localStorage key of the device's mobile room layout (src/stores/device-prefs.ts). */
+export const MOBILE_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
+
+/**
+ * Choose the mobile room layout for every page of this context. The init
+ * script writes the key only when it is absent, so a reload keeps the value
+ * the page stored (the toggle persists across reloads).
+ */
+export async function preferMobileLayout(
+    context: BrowserContext,
+    layout: 'sheet' | 'panel',
+): Promise<void> {
+    await context.addInitScript(
+        ([key, value]) => {
+            try {
+                if (window.localStorage.getItem(key) === null) {
+                    window.localStorage.setItem(key, value);
+                }
+            } catch {
+                // Pages without storage access keep the default.
+            }
+        },
+        [MOBILE_LAYOUT_KEY, layout] as const,
+    );
+}
+
+/**
+ * Open a fresh room from the landing page's random-room button and wait for
+ * the room page, without assuming the sidebar is open (the mobile bottom sheet
+ * starts closed).
+ */
+export async function enterRandomRoom(page: Page): Promise<string> {
     await page.goto('/');
     await page.getByLabel('random room').click();
-    await expect(page).toHaveURL(/\/room\/[^/]+$/, { timeout: TIMEOUTS.ui });
+    // The page opens as /room/new and moves to the real slug once the snapshot lands.
+    await expect
+        .poll(() => /\/room\/([^/?#]+)/.exec(page.url())?.[1] ?? 'new', {
+            timeout: TIMEOUTS.ui,
+        })
+        .not.toBe('new');
+    await expect(page.locator('.room-layout')).toBeVisible({ timeout: TIMEOUTS.ui });
+    return roomIdFromUrl(page);
+}
+
+/** Open a fresh room with the sidebar's add-media field in view. */
+export async function createRandomRoom(page: Page): Promise<string> {
+    const roomId = await enterRandomRoom(page);
     await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
-    return roomIdFromUrl(page);
+    return roomId;
 }
 
 /** The slug in `/room/<slug>`. */

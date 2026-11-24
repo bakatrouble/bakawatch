@@ -88,7 +88,7 @@ test('account deletion is refused while the account still owns rooms', async ({ 
 });
 
 test('the my-rooms dialog lists owned rooms with their viewer count', async ({ page, browser }) => {
-    await registerViaApi(page.context());
+    const user = await registerViaApi(page.context());
     const slug = uniqueTag('myroom');
     await page.goto('/');
     await page.getByRole('textbox', { name: 'custom slug' }).fill(slug);
@@ -104,7 +104,9 @@ test('the my-rooms dialog lists owned rooms with their viewer count', async ({ p
 
     // The dialog reads the room registry once on open, so let the join land.
     await expectViewerCount(viewerPage, 2);
-    await page.getByRole('button', { name: 'My rooms' }).click();
+    // My rooms lives in the account dropdown, which the username button opens.
+    await page.getByRole('button', { name: user.username, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'My rooms' }).click();
     const dialog = page.getByRole('dialog', { name: 'My rooms' });
     await expect(dialog.getByText(slug)).toBeVisible({ timeout: TIMEOUTS.ui });
     // The registry's viewer count catches up with the join.
