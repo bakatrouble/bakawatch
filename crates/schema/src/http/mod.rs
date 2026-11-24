@@ -28,7 +28,7 @@ pub use rooms::{
     PlaylistStateResponse, RenameRequest,
 };
 pub use rooms::{CurrentItem, MyRoomRow, MyRoomsResponse};
-pub use rooms::{DeleteRequest, ParticipantRoleRequest};
+pub use rooms::{DeleteRequest, ParticipantKickRequest, ParticipantRoleRequest};
 pub use system::ProblemBody;
 pub use system::{HealthResponse, HealthYtDlp, ReadyResponse, YtDlpMetricsBody};
 pub use system::{LimitRejections, RateLimitLimits, RateLimitSnapshot};

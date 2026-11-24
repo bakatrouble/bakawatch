@@ -16,7 +16,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{delete, patch, put},
+    routing::{delete, patch, post, put},
 };
 use tower_sessions::Session;
 
@@ -29,6 +29,7 @@ use bakawatch_realtime::room::lifecycle::delete::request::{
 use bakawatch_schema::http::DeleteRequest;
 use bakawatch_store::Store;
 
+pub mod kick;
 pub mod role;
 pub mod settings;
 pub(crate) mod settings_patch;
@@ -112,7 +113,8 @@ pub async fn delete_room_handler(
 }
 
 /// Route for `DELETE /api/rooms/{id}`, `PATCH /api/rooms/{id}/settings`,
-/// and `PUT /api/rooms/{id}/participants/{userId}/role`.
+/// `PUT /api/rooms/{id}/participants/{userId}/role`, and
+/// `POST /api/rooms/{id}/participants/{userId}/kick`.
 /// Mounted under the session layer.
 pub fn router(state: RoomsState) -> Router {
     Router::new()
@@ -121,6 +123,10 @@ pub fn router(state: RoomsState) -> Router {
         .route(
             "/rooms/{id}/participants/{userId}/role",
             put(role::update_participant_role),
+        )
+        .route(
+            "/rooms/{id}/participants/{userId}/kick",
+            post(kick::kick_participant),
         )
         .with_state(state)
 }

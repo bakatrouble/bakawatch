@@ -54,6 +54,8 @@ channels:
         $ref: "#/components/messages/SessionCapabilities"
       RoomDeleted:
         $ref: "#/components/messages/RoomDeleted"
+      RoomKicked:
+        $ref: "#/components/messages/RoomKicked"
       RoomSnapshot:
         $ref: "#/components/messages/RoomSnapshot"
       PlaylistAdvance:
@@ -291,6 +293,16 @@ operations:
     - $ref: "#/channels/api_ws/messages/RoomDeleted"
     summary: Receive the room-gone notice.
     description: The room was deleted; the client leaves the socket.
+    tags:
+    - name: room
+  room_kicked_event:
+    action: receive
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/RoomKicked"
+    summary: Receive the removal notice.
+    description: The socket left the room; the client shows the notice and leaves the page.
     tags:
     - name: room
   build_snapshot_value:
@@ -537,6 +549,10 @@ components:
       name: room:join:rejected
       payload:
         $ref: "#/components/schemas/RoomJoinRejectedMessage"
+    RoomKicked:
+      name: room:kicked
+      payload:
+        $ref: "#/components/schemas/RoomKickedMessage"
     RoomSnapshot:
       name: room:snapshot
       payload:
@@ -1606,6 +1622,36 @@ components:
       required:
       - reason
       description: "`room:join:rejected` payload: the reject reason plus the room id (null when no room was resolved)."
+    RoomKickedMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:kicked`.
+          const: room:kicked
+        roomId:
+          type: string
+          description: Room the socket was removed from.
+        payload:
+          $ref: "#/components/schemas/RoomKickedPayload"
+          description: "`{roomId}` echo."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        The socket was removed from the room by a moderator or the owner.
+
+        Sent only to the removed user's sockets in the room. The socket leaves the room (the transport drops its membership); the client shows the notice and leaves the room page. The user may rejoin at once.
+    RoomKickedPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the socket was removed from.
+      required:
+      - roomId
+      description: "`room:kicked` payload: the room the socket was removed from."
     RoomPlaybackPayload:
       type: object
       properties:

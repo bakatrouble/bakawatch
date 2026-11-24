@@ -1590,6 +1590,69 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/participants/{userId}/kick":
+    post:
+      summary: Remove one participant from the room.
+      description: |-
+        Owner may kick anyone but themself; a moderator may kick guests only.
+        The removed user's sockets get `room:kicked` and leave the room; they may
+        rejoin at once.
+      operationId: kick_participant
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        description: Participant to remove
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParticipantKickRequest"
+        required: true
+        description: Anonymous caller pair when there is no session; may be empty
+      responses:
+        "200":
+          description: Updated room state without the removed participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSnapshotPayload"
+        "400":
+          description: Bad JSON shape, or the caller's own entry
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing identity, or a caller that may not kick this participant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or unknown participant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   "/api/rooms/{id}":
     delete:
       summary: Delete a room.
@@ -2518,6 +2581,13 @@ components:
       allOf:
       - $ref: "#/components/schemas/PresenceFields"
       description: One entry in the room's `participants` map (keyed by user id).
+    ParticipantKickRequest:
+      type: object
+      properties:
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous caller identity (ignored when a session is present).
+      description: "`POST /api/rooms/{id}/participants/{userId}/kick` JSON body. Moderators and owners pass their browser-kept identity when there is no session; the body may be empty `{}` for a logged-in caller."
     ParticipantRoleRequest:
       type: object
       properties:

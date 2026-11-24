@@ -19,7 +19,7 @@ use crate::room::{Role, RoomState};
 use crate::shared::room::snapshot::snapshot_payload;
 use crate::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
-    SessionCapabilitiesMessage, SessionClockMessage,
+    RoomKickedMessage, SessionCapabilitiesMessage, SessionClockMessage,
 };
 use crate::shared::{
     PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
@@ -48,6 +48,9 @@ pub enum ServerMessage {
     /// The room is gone.
     #[serde(rename = "room:deleted")]
     RoomDeleted(RoomDeletedMessage),
+    /// The socket was removed from the room.
+    #[serde(rename = "room:kicked")]
+    RoomKicked(RoomKickedMessage),
     /// Join rejection with the wire reason.
     #[serde(rename = "room:join:rejected")]
     RoomJoinRejected(RoomJoinRejectedMessage),
@@ -112,6 +115,12 @@ impl ServerMessage {
     #[must_use]
     pub fn room_deleted(room_id: &str) -> Self {
         Self::RoomDeleted(RoomDeletedMessage::new(room_id))
+    }
+
+    /// Removal notice for `room_id` (sent to the removed user's sockets).
+    #[must_use]
+    pub fn room_kicked(room_id: &str) -> Self {
+        Self::RoomKicked(RoomKickedMessage::new(room_id))
     }
 
     /// Join rejection for `reason`; `room_id` is null when unresolved.
@@ -235,6 +244,7 @@ impl ServerMessage {
             Self::RoomSnapshot(_) => RoomSnapshotMessage::TYPE,
             Self::RoomControl(_) => RoomControlMessage::TYPE,
             Self::RoomDeleted(_) => RoomDeletedMessage::TYPE,
+            Self::RoomKicked(_) => RoomKickedMessage::TYPE,
             Self::RoomJoinRejected(_) => RoomJoinRejectedMessage::TYPE,
             Self::AdmissionChanged(_) => AdmissionChangedMessage::TYPE,
             Self::SessionCapabilities(_) => SessionCapabilitiesMessage::TYPE,
@@ -256,6 +266,7 @@ impl ServerMessage {
             Self::RoomSnapshot(msg) => Some(msg.room_id.as_str()),
             Self::RoomControl(msg) => Some(msg.room_id.as_str()),
             Self::RoomDeleted(msg) => Some(msg.room_id.as_str()),
+            Self::RoomKicked(msg) => Some(msg.room_id.as_str()),
             Self::AdmissionChanged(msg) => Some(msg.room_id.as_str()),
             Self::SessionCapabilities(msg) => Some(msg.room_id.as_str()),
             Self::PresenceBatch(msg) => Some(msg.room_id.as_str()),
@@ -295,6 +306,7 @@ mod tests {
             ServerMessage::room_control_structure(&state),
             ServerMessage::room_control_playback(&state, 101),
             ServerMessage::room_deleted("room-1"),
+            ServerMessage::room_kicked("room-1"),
             ServerMessage::join_rejected("slug_taken", Some("room-1")),
             ServerMessage::admission_changed(&state),
             ServerMessage::capabilities("room-1", "u1", Role::Guest, None),
@@ -323,6 +335,7 @@ mod tests {
             "room:control",
             "room:control",
             "room:deleted",
+            "room:kicked",
             "room:join:rejected",
             "room:admission:changed",
             "session:capabilities",

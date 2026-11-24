@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use crate::room::state::append_action_log;
-use bakawatch_schema::room::{ActionLogEntry, RoomState};
+use bakawatch_schema::room::{ActionLogEntry, Role, RoomState};
 
 /// Why ownership transferred. Serialized kebab-case (`join-missing`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,6 +67,23 @@ pub fn transfer_payload(old_owner_id: &str, new_owner_id: &str, reason: Transfer
         "newOwnerId": new_owner_id,
         "reason": reason.as_str(),
     })
+}
+
+/// Action-log entry for a moderation change (`participant.role` or
+/// `participant.kick`): the acting user, and the target id with the role
+/// it holds in the entry's `role` (the new role for a role change, the
+/// removed role for a kick).
+#[must_use]
+pub fn participant_action_entry(
+    action: &str,
+    actor_id: &str,
+    target_id: &str,
+    role: Role,
+    at: i64,
+) -> ActionLogEntry {
+    let mut entry = ActionLogEntry::new(action, Some(actor_id), at);
+    entry.detail = Some(json!({ "targetId": target_id, "role": role }));
+    entry
 }
 
 /// Build an ownership-transfer log entry carrying old/new ids and reason.

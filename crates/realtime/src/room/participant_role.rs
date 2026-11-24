@@ -1,14 +1,14 @@
-//! `PUT /api/rooms/{id}/participants/{userId}/role`: the owner sets a
-//! participant's role. Identity is the session account or the anonymous pair
-//! (proven against the stored secret); only the owner may change roles.
-
 use std::future::Future;
 
+use crate::room::actionlog::{append_with_limit, participant_action_entry};
+use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::security::{ParticipantRoleError, set_participant_role};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
+use bakawatch_schema::shared::FanoutEvent;
 
+use crate::dispatch::join::capabilities_event;
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::check_owner;
@@ -45,9 +45,15 @@ pub struct RoleAttempt<'a, F> {
     pub session_actor: F,
     /// The anonymous `(userId, userSecret)` pair from the body, if sent.
     pub anonymous: Option<(&'a str, &'a str)>,
+    /// Room action-log cap (the configured `ROOM_ACTION_LOG_LIMIT`).
+    pub action_log_limit: u32,
 }
 
 /// Run a role change and publish it to the room's sockets.
+///
+/// The target's own sockets get a targeted `session:capabilities` with the
+/// new role, so their client and the server-side gate both see it; the room
+/// gets the snapshot and the admission change.
 ///
 /// # Errors
 /// [`RoleRefusal`] for the refusal or failure the api maps to a status.
@@ -66,40 +72,13 @@ where
         Ok(None) => return Err(RoleRefusal::RoomNotFound),
         Err(_) => return Err(RoleRefusal::Internal),
     };
-    let session = attempt
-        .session_actor
+    let actor = resolve_actor(store, &saved, attempt.session_actor, attempt.anonymous)
         .await
-        .map_err(|()| RoleRefusal::Internal)?;
-    let actor = match session {
-        Some(caller) => caller,
-        None => match attempt.anonymous {
-            Some((id, secret)) if !id.trim().is_empty() && !secret.is_empty() => {
-                Caller::Anonymous {
-                    user_id: id.to_owned(),
-                    user_secret: secret.to_owned(),
-                }
-            }
-            _ => return Err(RoleRefusal::Forbidden),
-        },
-    };
-    // Anonymous callers prove the pair against the stored hash before any
-    // role decision is trusted: without this, anyone knowing a public
-    // participant id could send any secret and inherit its role.
-    if let Caller::Anonymous {
-        user_id,
-        user_secret,
-    } = &actor
-    {
-        let hash = store
-            .live
-            .identity_hash(&saved.room_id, user_id)
-            .await
-            .map_err(|_| RoleRefusal::Internal)?;
-        let verified = crate::identity::stored_identity_matches(hash.as_deref(), user_secret);
-        if !verified {
-            return Err(RoleRefusal::Unauthorized);
-        }
-    }
+        .map_err(|error| match error {
+            ActorError::Forbidden => RoleRefusal::Forbidden,
+            ActorError::Unauthorized => RoleRefusal::Unauthorized,
+            ActorError::Internal => RoleRefusal::Internal,
+        })?;
     let owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| RoleRefusal::Internal)?;
@@ -115,13 +94,23 @@ where
     if target.is_empty() {
         return Err(RoleRefusal::InvalidPayload);
     }
+    let now = now_ms();
     let mut next = saved.clone();
-    set_participant_role(&mut next, target, attempt.role, now_ms()).map_err(
-        |error| match error {
-            ParticipantRoleError::UnknownParticipant => RoleRefusal::TargetNotInRoom,
-            ParticipantRoleError::CannotChangeOwner => RoleRefusal::CannotChangeOwner,
-        },
-    )?;
+    set_participant_role(&mut next, target, attempt.role, now).map_err(|error| match error {
+        ParticipantRoleError::UnknownParticipant => RoleRefusal::TargetNotInRoom,
+        ParticipantRoleError::CannotChangeOwner => RoleRefusal::CannotChangeOwner,
+    })?;
+    append_with_limit(
+        &mut next,
+        participant_action_entry(
+            "participant.role",
+            actor.user_id(),
+            target,
+            attempt.role,
+            now,
+        ),
+        attempt.action_log_limit,
+    );
     store
         .live
         .put_state(&next)
@@ -129,6 +118,11 @@ where
         .map_err(|_| RoleRefusal::Internal)?;
     if let Some(hub) = hub {
         publish_room_changed(hub, attempt.room_id, &next);
+        hub.fanout().publish(FanoutEvent::room_target(
+            attempt.room_id,
+            target,
+            capabilities_event(attempt.room_id, target, attempt.role),
+        ));
     }
     Ok(next)
 }

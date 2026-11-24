@@ -14,7 +14,7 @@ use serde_json::Value;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::PresenceEntry;
 use bakawatch_schema::shared::{
-    AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
+    AdmissionChangedMessage, RoomDeletedMessage, RoomKickedMessage, SessionCapabilitiesMessage,
 };
 
 // `room:admission:changed`: emitted when the join password or the default
@@ -74,6 +74,22 @@ pub fn capabilities_event_full(
 #[must_use]
 pub fn room_deleted_event(room_id: &str) -> Value {
     serde_json::to_value(RoomDeletedMessage::new(room_id)).unwrap_or(Value::Null)
+}
+
+// `room:kicked`: this socket's user was removed from the room by a moderator
+// or the owner. Fanned out with a room-target so only the removed user's
+// sockets get it; the transport then drops the room from their membership.
+//
+/// @channel /api/ws
+/// Receive the removal notice.
+/// The socket left the room; the client shows the notice and leaves the page.
+/// @tag room
+/// @receive RoomKicked: $RoomKickedMessage
+/// @openapi message RoomKicked
+/// name: room:kicked
+#[must_use]
+pub fn room_kicked_event(room_id: &str) -> Value {
+    serde_json::to_value(RoomKickedMessage::new(room_id)).unwrap_or(Value::Null)
 }
 
 /// Presence entries for `presence:batch`: one per participant with the
