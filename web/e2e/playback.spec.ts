@@ -101,5 +101,20 @@ test('a finished clip advances both clients to the next item', async ({ page, br
         'cors/long.webm',
     );
 
+    // Both pages play the next item without a click: unpaused and advancing.
+    for (const target of [viewerPage, page]) {
+        await expect
+            .poll(async () => (await mediaState(target))?.paused ?? true, {
+                timeout: TIMEOUTS.playback,
+            })
+            .toBe(false);
+        const before = (await mediaState(target))?.currentTime ?? 0;
+        await expect
+            .poll(async () => (await mediaState(target))?.currentTime ?? 0, {
+                timeout: TIMEOUTS.playback,
+            })
+            .toBeGreaterThan(before + 0.3);
+    }
+
     await viewer.close();
 });

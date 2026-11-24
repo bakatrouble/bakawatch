@@ -107,6 +107,9 @@ Playback corrections arrive imperatively // through applyActions.
     // Buffering/error state for the presence heartbeat (polled, not rendered).
     let buffering = false;
     let mediaError: string | null = null;
+    // The browser refused autoplay even muted: the element stays paused until
+    // the viewer clicks the prompt (see resumeFromPrompt).
+    const autoplayBlocked = ref(false);
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
     let lastLocalSeekAt = 0;
@@ -149,6 +152,7 @@ Playback corrections arrive imperatively // through applyActions.
 
     function onPlay(): void {
         const echo = takeEcho('play');
+        autoplayBlocked.value = false;
         playerLog('local', 'play', { echo, ...mediaSnapshot(mediaElement()) });
         if (!echo) {
             emit('local-play');
@@ -289,10 +293,31 @@ Playback corrections arrive imperatively // through applyActions.
         emit('presence-change');
     }
 
-    // The browser blocked autoplay: the wrapper already muted and retried;
-    // nudge presence so the room can show a play prompt if still paused.
+    // The browser refused autoplay even muted: show the click-to-play prompt
+    // and nudge presence so the room shows the paused state.
     function onAutoplayBlocked(): void {
+        playerLog('local', 'autoplay-blocked', mediaSnapshot(mediaElement()));
+        autoplayBlocked.value = true;
         emit('presence-change');
+    }
+
+    // Runs from the prompt's click, so the browser grants a user gesture:
+    // unmute (the wrapper muted it) and play. The echo guard keeps the
+    // resulting play event from being sent to the room as a viewer action.
+    function resumeFromPrompt(): void {
+        const handle = player.value;
+        const media = mediaElement();
+        if (!handle || !media) {
+            return;
+        }
+        media.muted = false;
+        echoKind = 'play';
+        echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+        try {
+            handle.play();
+        } catch {
+            // Media mid-rebuild; the prompt stays until the next play succeeds.
+        }
     }
 
     function describeError(): string {
@@ -478,6 +503,14 @@ Playback corrections arrive imperatively // through applyActions.
         <p v-if="props.remoteSeeker" class="room-player-remote">
             {{ props.remoteSeeker }}
         </p>
+        <button
+            v-if="autoplayBlocked && youtubeVideoId === null"
+            type="button"
+            class="absolute inset-0 m-auto size-fit rounded bg-black/70 px-4 py-2 text-sm text-white"
+            @click="resumeFromPrompt"
+        >
+            Click to play
+        </button>
     </div>
 </template>
 

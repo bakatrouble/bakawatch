@@ -2,8 +2,9 @@
 // play/pause/seek/rate primitives plus the state readers RoomPlayer maps
 // upward. The media element (a native video element or hlsjs-video, which
 // forwards the same media API) is read through `getMedia`, so mount/dispose in the
-// component stay the single owner; autoplay-blocked retries report through
-// `notifyAutoplayBlocked`.
+// component stay the single owner. Autoplay refusals are retried muted; only
+// a refusal that survives the muted retry reports through
+// `notifyAutoplayBlocked`, so the room can show a click-to-play prompt.
 export interface PlayableMedia extends HTMLElement {
     play(): Promise<void>;
     pause(): void;
@@ -17,6 +18,10 @@ export function useVideoJsControls(
     getMedia: () => PlayableMedia | null,
     notifyAutoplayBlocked: () => void,
 ) {
+    function isNotAllowed(error: unknown): boolean {
+        return (error as { name?: string } | null)?.name === 'NotAllowedError';
+    }
+
     function play(): void {
         const media = getMedia();
         if (!media) {
@@ -26,17 +31,23 @@ export function useVideoJsControls(
             const result = media.play();
             if (result && typeof result.catch === 'function') {
                 result.catch((error: unknown) => {
-                    if ((error as { name?: string } | null)?.name === 'NotAllowedError' && media) {
-                        media.muted = true;
-                        notifyAutoplayBlocked();
-                        try {
-                            const retry = media.play();
-                            if (retry && typeof retry.catch === 'function') {
-                                retry.catch(() => {});
-                            }
-                        } catch {
-                            // The room shows a play prompt; the next tick retries.
+                    if (!isNotAllowed(error)) {
+                        return;
+                    }
+                    // Muted autoplay is allowed by browsers; a refusal that
+                    // survives the muted retry leaves the element paused.
+                    media.muted = true;
+                    try {
+                        const retry = media.play();
+                        if (retry && typeof retry.catch === 'function') {
+                            retry.catch((retryError: unknown) => {
+                                if (isNotAllowed(retryError)) {
+                                    notifyAutoplayBlocked();
+                                }
+                            });
                         }
+                    } catch {
+                        notifyAutoplayBlocked();
                     }
                 });
             }
