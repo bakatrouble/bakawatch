@@ -24,6 +24,7 @@ export const PROBLEM_TYPE = {
     playlistLimit: 'bakawatch:problem:playlist_limit',
     selfActionForbidden: 'bakawatch:problem:self_action_forbidden',
     slugInvalid: 'bakawatch:problem:slug_invalid',
+    ssrfBlocked: 'bakawatch:problem:ssrf_blocked',
     slugTaken: 'bakawatch:problem:slug_taken',
     targetNotInRoom: 'bakawatch:problem:target_not_in_room',
     cannotChangeOwner: 'bakawatch:problem:cannot_change_owner',

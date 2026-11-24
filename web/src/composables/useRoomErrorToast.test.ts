@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
-import { describeRoomErrorToast, useRoomErrorToast } from './useRoomErrorToast';
+import { describeRoomErrorToast, useRoomActionToast, useRoomErrorToast } from './useRoomErrorToast';
 
 const added: unknown[] = [];
 
@@ -62,6 +62,16 @@ describe('describeRoomErrorToast', () => {
         expect(
             describeRoomErrorToast({ type: 'room:snapshot' } as unknown as WireMessage),
         ).toBeNull();
+    });
+});
+
+describe('useRoomActionToast', () => {
+    it('toasts the description as a room error', () => {
+        added.length = 0;
+        useRoomActionToast()('The playlist is full.');
+        expect(added).toEqual([
+            { title: 'Room error', description: 'The playlist is full.', color: 'error' },
+        ]);
     });
 });
 

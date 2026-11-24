@@ -47,6 +47,7 @@ useLocalShare controller prop.
     const addUrl = ref('');
     const copiedId = ref<string | null>(null);
 
+    const addError = computed(() => props.controller.addError.value);
     const shareBusy = computed(() => props.share?.sharing.value ?? false);
     const shareError = computed(() => props.share?.shareError.value ?? '');
     const abrBusy = computed(() => props.share?.abrSharing.value ?? false);
@@ -154,6 +155,9 @@ useLocalShare controller prop.
                     Add Media
                 </u-button>
             </div>
+            <p v-if="addError !== ''" class="text-xs text-destructive" role="alert">
+                {{ addError }}
+            </p>
             <playlist-import-inline v-if="importActive" :controller="props.controller" />
             <div class="row-2">
                 <fieldset class="playlist-share-field">

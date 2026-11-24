@@ -40,6 +40,15 @@ export function describeRoomErrorToast(message: WireMessage): string | null {
     return `${readable.charAt(0).toUpperCase()}${readable.slice(1)}.`;
 }
 
+// Notifier for a failed REST action: the same toast as room:error, for the
+// caller to hand to a composable that must not import the UI library itself.
+export function useRoomActionToast(): (description: string) => void {
+    const toast = useToast();
+    return (description: string): void => {
+        toast.add({ title: 'Room error', description, color: 'error' });
+    };
+}
+
 export function useRoomErrorToast(socket: RoomSocket) {
     const toast = useToast();
 

@@ -2,16 +2,17 @@ import { expect, test } from '@playwright/test';
 import { BLOCKED_URL, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom } from './support/helpers';
 
-// Known bug: the add form swallows a refused add. `usePlaylist.addUrl` catches
-// the error and returns false; neither the panel nor the room page renders an
-// error, so pasting a blocked URL looks like nothing happened. The assertion
-// below is the behaviour users need (the requirement for this scenario).
-test.fixme('a private-network URL shows a visible error in the add form', async ({ page }) => {
+test('a private-network URL shows the refusal under the add form and keeps the URL', async ({
+    page,
+}) => {
     await createRandomRoom(page);
     await addMedia(page, BLOCKED_URL);
-    await expect(page.getByText(/blocked|refused|not allowed/i)).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
+    const alert = page.getByRole('alert').filter({ hasText: 'not allowed on this server' });
+    await expect(alert).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(alert).toContainText('10.0.0.1');
+    await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toHaveValue(
+        BLOCKED_URL,
+    );
 });
 
 test('a private-network URL is refused by the playlist REST surface', async ({ page }) => {

@@ -66,16 +66,35 @@ export {
 
 // (Message parsing lives in ./playlistMessages; re-exported above.)
 
-export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
+// `notifyFailure` shows a failed row action (the room-error toast in the room
+// page); the add form reports through `addError` instead.
+export function usePlaylist(
+    socket: RoomSocket,
+    getRoomId: () => string,
+    notifyFailure: (description: string) => void,
+) {
     const preview = ref<PlaylistPreviewState | null>(null);
     const previewPending = ref(false);
     const previewError = ref('');
     const importResult = ref<PlaylistImportResult | null>(null);
     const importPending = ref(false);
     const importError = ref('');
+    // Refusal of the single-URL add form, shown inline under the Media URL
+    // field. Other row actions report through the room-error toast instead.
+    const addError = ref('');
 
     function send(type: string, fields: Record<string, unknown>): boolean {
         return socket.send({ type, roomId: getRoomId(), ...fields });
+    }
+
+    // Text for a failed REST action: the server's reason when the answer
+    // carried one (ApiError), otherwise a generic line.
+    function failureText(error: unknown): string {
+        return error instanceof ApiError ? error.message : 'Something went wrong.';
+    }
+
+    function reportFailure(error: unknown): void {
+        notifyFailure(failureText(error));
     }
 
     function onPreviewResult(message: WireMessage): void {
@@ -171,10 +190,12 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         if (url.trim() === '') {
             return false;
         }
+        addError.value = '';
         try {
             await addPlaylistUrl(getRoomId(), url.trim());
             return true;
-        } catch {
+        } catch (error) {
+            addError.value = failureText(error);
             return false;
         }
     }
@@ -191,7 +212,8 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         try {
             await addPlaylistLocal(getRoomId(), local);
             return true;
-        } catch {
+        } catch (error) {
+            reportFailure(error);
             return false;
         }
     }
@@ -217,7 +239,8 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         try {
             await movePlaylistItem(getRoomId(), itemId, to);
             return true;
-        } catch {
+        } catch (error) {
+            reportFailure(error);
             return false;
         }
     }
@@ -230,7 +253,8 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         try {
             await renamePlaylistItem(getRoomId(), itemId, name);
             return true;
-        } catch {
+        } catch (error) {
+            reportFailure(error);
             return false;
         }
     }
@@ -243,7 +267,8 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         try {
             await removePlaylistItem(getRoomId(), itemId);
             return true;
-        } catch {
+        } catch (error) {
+            reportFailure(error);
             return false;
         }
     }
@@ -257,7 +282,8 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         try {
             await retryPlaylistItem(getRoomId(), itemId);
             return true;
-        } catch {
+        } catch (error) {
+            reportFailure(error);
             return false;
         }
     }
@@ -269,6 +295,7 @@ export function usePlaylist(socket: RoomSocket, getRoomId: () => string) {
         importResult,
         importPending,
         importError,
+        addError,
         requestPreview,
         confirmImport,
         clearPreview,

@@ -39,12 +39,36 @@ function identityFields(): { identity?: { userId?: string; userSecret?: string }
     return pair ? { identity: { userId: pair.uid, userSecret: pair.secret } } : {};
 }
 
+// Host of the submitted URL for display; the raw text when it does not parse.
+function hostOf(url: string): string {
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return url;
+    }
+}
+
+// User sentence for a refused SSRF add. The server's detail names the rule
+// ("blocked IP address: ..." or "blocked hostname: ..."); the host shown is
+// the one the user typed.
+function ssrfText(detail: string | undefined, url: string): string {
+    const host = hostOf(url);
+    if (detail?.startsWith('blocked IP address') === true) {
+        return `This address (${host}) is on a private network and is not allowed on this server.`;
+    }
+    if (detail?.startsWith('blocked hostname') === true) {
+        return `This host (${host}) is not allowed on this server.`;
+    }
+    return detail ?? 'This URL is not allowed on this server.';
+}
+
 function throwPlaylistError(
     method: string,
     path: string,
     startedAt: number,
     result: { response?: Response; error?: unknown },
     action: string,
+    url: string,
 ): never {
     if (result.response === undefined) {
         logApiFailure(method, path, 0, Date.now() - startedAt);
@@ -66,6 +90,9 @@ function throwPlaylistError(
     if (status === 409 && problem.type === PROBLEM_TYPE.playlistLimit) {
         throw new ApiError('playlist-full', 'The playlist is full.');
     }
+    if (status === 400 && problem.type === PROBLEM_TYPE.ssrfBlocked) {
+        throw new ApiError('ssrf-blocked', ssrfText(problem.detail, url));
+    }
     throw new ApiError('playlist-failed', problemText(problem, `${action} (HTTP ${status}).`));
 }
 
@@ -75,11 +102,12 @@ function unwrap<T>(
     startedAt: number,
     result: SdkResult<T>,
     action: string,
+    url = '',
 ): T {
     if (result.error === undefined && result.data !== undefined) {
         return result.data;
     }
-    throwPlaylistError(method, path, startedAt, result, action);
+    throwPlaylistError(method, path, startedAt, result, action, url);
 }
 
 export async function addPlaylistUrl(roomId: string, url: string): Promise<PlaylistItemDto> {
@@ -93,6 +121,7 @@ export async function addPlaylistUrl(roomId: string, url: string): Promise<Playl
             body: { url, ...identityFields() },
         }),
         'Queue failed',
+        url,
     );
 }
 

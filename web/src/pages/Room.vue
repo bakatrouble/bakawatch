@@ -27,7 +27,7 @@
     } from '../composables/usePlaylist';
     import { usePresenceReporter } from '../composables/usePresenceReporter';
     import { useRoomDelete } from '../composables/useRoomDelete';
-    import { useRoomErrorToast } from '../composables/useRoomErrorToast';
+    import { useRoomActionToast, useRoomErrorToast } from '../composables/useRoomErrorToast';
     import { useRoomFeed } from '../composables/useRoomFeed';
     import { useRoomPlayback } from '../composables/useRoomPlayback';
     import { useRoomSecurity } from '../composables/useRoomSecurity';
@@ -43,7 +43,7 @@
     const router = useRouter();
     const { session, fetchMe } = useSession();
     const socket = new RoomSocket();
-    const playlist = usePlaylist(socket, () => roomId.value);
+    const playlist = usePlaylist(socket, () => roomId.value, useRoomActionToast());
     const localShare = useLocalShare(socket, () => roomId.value);
     const security = useRoomSecurity(socket, {
         getRoomId: () => roomId.value,
