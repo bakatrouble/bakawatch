@@ -478,6 +478,26 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
             active: boolean;
             updatedAt: number;
           } | null);
+          /** Active buffering wait; `None` when the room is not waiting. */
+          wait?: ({
+            /** Server clock (ms) when the room started waiting. */
+            sinceMs: number;
+            /** User ids the room is waiting for right now, sorted. */
+            viewers: string[];
+            /** User ids whose stall hit the cap during this wait, sorted. */
+            capped?: string[];
+          } | null);
+          /** Viewers whose current stall "Play anyway" released, keyed by user id with the `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`) waits again. */
+          waived?: {
+            [key: string]: number;
+          };
+          /** Set when the last wait ended with viewers stalled past the cap. */
+          stallNotice?: ({
+            /** User ids the room stopped waiting for. */
+            userIds: string[];
+            /** Server clock (ms) when the wait ended. */
+            atMs: number;
+          } | null);
         };
       };
       /** Structure revision that moved. */
@@ -502,6 +522,26 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           targetMs: number;
           active: boolean;
           updatedAt: number;
+        } | null);
+        /** Active buffering wait; `None` when the room is not waiting. */
+        wait?: ({
+          /** Server clock (ms) when the room started waiting. */
+          sinceMs: number;
+          /** User ids the room is waiting for right now, sorted. */
+          viewers: string[];
+          /** User ids whose stall hit the cap during this wait, sorted. */
+          capped?: string[];
+        } | null);
+        /** Viewers whose current stall "Play anyway" released, keyed by user id with the `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`) waits again. */
+        waived?: {
+          [key: string]: number;
+        };
+        /** Set when the last wait ended with viewers stalled past the cap. */
+        stallNotice?: ({
+          /** User ids the room stopped waiting for. */
+          userIds: string[];
+          /** Server clock (ms) when the wait ended. */
+          atMs: number;
         } | null);
       };
     };
@@ -530,6 +570,8 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
       presence: {
         paused?: boolean;
         loading?: boolean;
+        /** Server clock (ms) when `loading` last turned on; `0` while not loading. The buffering wait measures a stall from here. */
+        loadingSinceMs?: number;
         error?: (string | null);
         currentTimeMs?: number;
         updatedAt?: number;
@@ -628,6 +670,18 @@ export type RoomRenamedMessage = { readonly type: "room:renamed" } & {
   };
 };
 
+export type RoomKickedMessage = { readonly type: "room:kicked" } & {
+  /** Message name, fixed to `room:kicked`. */
+  type: "room:kicked";
+  /** Room the socket was removed from. */
+  roomId: string;
+  /** `room:kicked` payload: the room the socket was removed from. */
+  payload: {
+    /** Room the socket was removed from. */
+    roomId: string;
+  };
+};
+
 export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   /** Message name, fixed to `room:snapshot`. */
   type: "room:snapshot";
@@ -675,6 +729,26 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
             active: boolean;
             updatedAt: number;
           } | null);
+          /** Active buffering wait; `None` when the room is not waiting. */
+          wait?: ({
+            /** Server clock (ms) when the room started waiting. */
+            sinceMs: number;
+            /** User ids the room is waiting for right now, sorted. */
+            viewers: string[];
+            /** User ids whose stall hit the cap during this wait, sorted. */
+            capped?: string[];
+          } | null);
+          /** Viewers whose current stall "Play anyway" released, keyed by user id with the `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`) waits again. */
+          waived?: {
+            [key: string]: number;
+          };
+          /** Set when the last wait ended with viewers stalled past the cap. */
+          stallNotice?: ({
+            /** User ids the room stopped waiting for. */
+            userIds: string[];
+            /** Server clock (ms) when the wait ended. */
+            atMs: number;
+          } | null);
         };
       };
       /** Structure revision that moved. */
@@ -685,6 +759,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       [key: string]: ({
         paused?: boolean;
         loading?: boolean;
+        /** Server clock (ms) when `loading` last turned on; `0` while not loading. The buffering wait measures a stall from here. */
+        loadingSinceMs?: number;
         error?: (string | null);
         currentTimeMs?: number;
         updatedAt?: number;
@@ -779,7 +855,7 @@ export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 /** Messages the client sends (AsyncAPI "send" operations). */
 export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
+export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

@@ -8,6 +8,7 @@
 pub mod abr;
 pub mod backend;
 pub mod changes;
+pub mod departure;
 pub mod fanout;
 pub mod local_media;
 pub mod playlist;

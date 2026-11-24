@@ -56,6 +56,8 @@ channels:
         $ref: "#/components/messages/RoomDeleted"
       RoomRenamed:
         $ref: "#/components/messages/RoomRenamed"
+      RoomKicked:
+        $ref: "#/components/messages/RoomKicked"
       RoomSnapshot:
         $ref: "#/components/messages/RoomSnapshot"
       PlaylistAdvance:
@@ -305,6 +307,16 @@ operations:
     description: The room moved to a new slug; the client re-joins the next room id.
     tags:
     - name: room
+  room_kicked_event:
+    action: receive
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/RoomKicked"
+    summary: Receive the removal notice.
+    description: The socket left the room; the client shows the notice and leaves the page.
+    tags:
+    - name: room
   build_snapshot_value:
     action: receive
     channel:
@@ -549,6 +561,10 @@ components:
       name: room:join:rejected
       payload:
         $ref: "#/components/schemas/RoomJoinRejectedMessage"
+    RoomKicked:
+      name: room:kicked
+      payload:
+        $ref: "#/components/schemas/RoomKickedMessage"
     RoomRenamed:
       name: room:renamed
       payload:
@@ -1028,6 +1044,25 @@ components:
           - $ref: "#/components/schemas/SeekPreview"
           - type: "null"
           description: Live seek-bar probe; `None` while nobody previews.
+        wait:
+          anyOf:
+          - $ref: "#/components/schemas/PlaybackWait"
+          - type: "null"
+          description: Active buffering wait; `None` when the room is not waiting.
+        waived:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+          description: >-
+            Viewers whose current stall "Play anyway" released, keyed by user id with the
+            `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`)
+            waits again.
+        stallNotice:
+          anyOf:
+          - $ref: "#/components/schemas/StallNotice"
+          - type: "null"
+          description: Set when the last wait ended with viewers stalled past the cap.
       required:
       - paused
       - playbackRate
@@ -1128,6 +1163,27 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: Seek the playhead (T11). Bucketed at 30 cells per 15 s.
+    PlaybackWait:
+      type: object
+      properties:
+        sinceMs:
+          type: integer
+          format: int64
+          description: Server clock (ms) when the room started waiting.
+        viewers:
+          type: array
+          items:
+            type: string
+          description: User ids the room is waiting for right now, sorted.
+        capped:
+          type: array
+          items:
+            type: string
+          description: User ids whose stall hit the cap during this wait, sorted.
+      required:
+      - sinceMs
+      - viewers
+      description: "Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
     PlaylistAdvanceMessage:
       type: object
       properties:
@@ -1345,6 +1401,12 @@ components:
           type: boolean
         loading:
           type: boolean
+        loadingSinceMs:
+          type: integer
+          format: int64
+          description: >-
+            Server clock (ms) when `loading` last turned on; `0` while not loading. The
+            buffering wait measures a stall from here.
         error:
           type:
           - string
@@ -1633,6 +1695,36 @@ components:
       required:
       - reason
       description: "`room:join:rejected` payload: the reject reason plus the room id (null when no room was resolved)."
+    RoomKickedMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:kicked`.
+          const: room:kicked
+        roomId:
+          type: string
+          description: Room the socket was removed from.
+        payload:
+          $ref: "#/components/schemas/RoomKickedPayload"
+          description: "`{roomId}` echo."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        The socket was removed from the room by a moderator or the owner.
+
+        Sent only to the removed user's sockets in the room. The socket leaves the room (the transport drops its membership); the client shows the notice and leaves the room page. The user may rejoin at once.
+    RoomKickedPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room the socket was removed from.
+      required:
+      - roomId
+      description: "`room:kicked` payload: the room the socket was removed from."
     RoomPlaybackPayload:
       type: object
       properties:
@@ -2009,6 +2101,22 @@ components:
       - ice
       - hangup
       description: "The four signal kinds (`schemas.ts`: offer | answer | ice | hangup)."
+    StallNotice:
+      type: object
+      properties:
+        userIds:
+          type: array
+          items:
+            type: string
+          description: User ids the room stopped waiting for.
+        atMs:
+          type: integer
+          format: int64
+          description: Server clock (ms) when the wait ended.
+      required:
+      - userIds
+      - atMs
+      description: Notice that a wait ended with viewers still stalled past the cap.
     ViewerMediaPreference:
       type: object
       properties:

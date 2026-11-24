@@ -7,6 +7,7 @@
 //! is dropped with close code 1013 instead of blocking the server.
 
 pub(crate) mod heartbeat;
+pub(crate) mod notices;
 pub(crate) mod queue;
 
 use axum::{
@@ -305,6 +306,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
                         if !event.delivers_to(&sock.rooms, sock.user_id.as_deref()) {
                             continue;
                         }
+                        notices::apply_targeted_notice(&event, &mut sock, state.registry()).await;
                         // The room is gone (T25 owns the deletion); the
                         // message above is the last frame this socket sends.
                         // The type is read through the typed S2C struct.
@@ -347,7 +349,8 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
         }
     };
 
-    state.registry().leave_all(sock.id).await;
+    let departed = state.registry().leave_all(sock.id).await;
+    state.note_participants_left(&departed).await; // Drop rows, announce the room.
     state.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
     tracing::info!(
         socket_id = sock.id,

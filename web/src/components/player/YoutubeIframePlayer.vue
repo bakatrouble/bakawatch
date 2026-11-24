@@ -239,6 +239,7 @@ bar moved into the skin.
             playbackRate: clock.rate,
             ended: state === YOUTUBE_PLAYER_STATE.ended,
             durationSec: readDuration(player),
+            buffering,
         };
     }
 

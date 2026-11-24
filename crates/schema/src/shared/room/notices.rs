@@ -103,6 +103,53 @@ impl RoomRenamedMessage {
     }
 }
 
+/// `room:kicked` payload: the room the socket was removed from.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+pub struct RoomKickedPayload {
+    /// Room the socket was removed from.
+    pub room_id: String,
+}
+
+/// The socket was removed from the room by a moderator or the owner.
+///
+/// Sent only to the removed user's sockets in the room. The socket leaves
+/// the room (the transport drops its membership); the client shows the
+/// notice and leaves the room page. The user may rejoin at once.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "room:kicked"
+pub struct RoomKickedMessage {
+    /// Message name, fixed to `room:kicked`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Room the socket was removed from.
+    pub room_id: String,
+    /// `{roomId}` echo.
+    pub payload: RoomKickedPayload,
+}
+
+impl RoomKickedMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "room:kicked";
+
+    /// Build the removal notice for `room_id`.
+    #[must_use]
+    pub fn new(room_id: &str) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            payload: RoomKickedPayload {
+                room_id: room_id.to_owned(),
+            },
+        }
+    }
+}
+
 /// `room:join:rejected` payload: the reject reason plus the room id (null
 /// when no room was resolved).
 #[derive(Clone, Debug, Serialize, Deserialize)]

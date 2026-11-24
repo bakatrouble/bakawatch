@@ -207,7 +207,10 @@ pub(crate) async fn handle_join(
         sock.caller = resolve_caller(&parsed, account.clone()).ok();
     }
     sock.rooms.insert(room.clone());
-    state.registry().join(&room, sock.id).await;
+    state
+        .registry()
+        .join(&room, sock.id, sock.user_id.as_deref())
+        .await;
     tracing::debug!(
         outcome = "joined",
         room = %bakawatch_telemetry::redact::redact("roomId", &room),

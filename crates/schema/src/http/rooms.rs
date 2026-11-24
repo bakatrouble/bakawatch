@@ -23,6 +23,19 @@ pub struct ParticipantRoleRequest {
     #[serde(default)]
     pub identity: AnonymousIdentity,
 }
+
+/// `POST /api/rooms/{id}/participants/{userId}/kick` JSON body. Moderators
+/// and owners pass their browser-kept identity when there is no session;
+/// the body may be empty `{}` for a logged-in caller.
+/// @openapi
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParticipantKickRequest {
+    /// Anonymous caller identity (ignored when a session is present).
+    #[serde(default)]
+    pub identity: AnonymousIdentity,
+}
+
 /// `DELETE /api/rooms/{id}` JSON body. Anonymous owners pass their
 /// browser-kept identity; logged-in callers only need `confirm`.
 /// @openapi

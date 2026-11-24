@@ -528,6 +528,16 @@ export type Participant = PresenceFields & {
 };
 
 /**
+ * `POST /api/rooms/{id}/participants/{userId}/kick` JSON body. Moderators and owners pass their browser-kept identity when there is no session; the body may be empty `{}` for a logged-in caller.
+ */
+export type ParticipantKickRequest = {
+    /**
+     * Anonymous caller identity (ignored when a session is present).
+     */
+    identity?: AnonymousIdentity;
+};
+
+/**
  * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role.
  */
 export type ParticipantRoleRequest = {
@@ -582,6 +592,20 @@ export type Playback = {
      * Live seek-bar probe; `None` while nobody previews.
      */
     seekPreview?: SeekPreview | null;
+    /**
+     * Active buffering wait; `None` when the room is not waiting.
+     */
+    wait?: PlaybackWait | null;
+    /**
+     * Viewers whose current stall "Play anyway" released, keyed by user id with the `loadingSinceMs` of the released episode. A new stall (a new `loadingSinceMs`) waits again.
+     */
+    waived?: {
+        [key: string]: number;
+    };
+    /**
+     * Set when the last wait ended with viewers stalled past the cap.
+     */
+    stallNotice?: StallNotice | null;
 };
 
 /**
@@ -597,6 +621,24 @@ export type PlaybackPosition = {
      * Playback anchor block of the room state.
      */
     playback: Playback;
+};
+
+/**
+ * Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause.
+ */
+export type PlaybackWait = {
+    /**
+     * Server clock (ms) when the room started waiting.
+     */
+    sinceMs: number;
+    /**
+     * User ids the room is waiting for right now, sorted.
+     */
+    viewers: Array<string>;
+    /**
+     * User ids whose stall hit the cap during this wait, sorted.
+     */
+    capped?: Array<string>;
 };
 
 /**
@@ -643,6 +685,10 @@ export type PlaylistStateResponse = {
 export type PresenceFields = {
     paused?: boolean;
     loading?: boolean;
+    /**
+     * Server clock (ms) when `loading` last turned on; `0` while not loading. The buffering wait measures a stall from here.
+     */
+    loadingSinceMs?: number;
     error?: string | null;
     currentTimeMs?: number;
     updatedAt?: number;
@@ -885,6 +931,20 @@ export type SeekPreview = {
     targetMs: number;
     active: boolean;
     updatedAt: number;
+};
+
+/**
+ * Notice that a wait ended with viewers still stalled past the cap.
+ */
+export type StallNotice = {
+    /**
+     * User ids the room stopped waiting for.
+     */
+    userIds: Array<string>;
+    /**
+     * Server clock (ms) when the wait ended.
+     */
+    atMs: number;
 };
 
 /**
@@ -2229,6 +2289,55 @@ export type ImportHandlerResponses = {
 };
 
 export type ImportHandlerResponse = ImportHandlerResponses[keyof ImportHandlerResponses];
+
+export type KickParticipantData = {
+    /**
+     * Anonymous caller pair when there is no session; may be empty
+     */
+    body: ParticipantKickRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Participant to remove
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/participants/{userId}/kick';
+};
+
+export type KickParticipantErrors = {
+    /**
+     * Bad JSON shape, or the caller's own entry
+     */
+    400: ProblemBody;
+    /**
+     * Missing identity, or a caller that may not kick this participant
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or unknown participant
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type KickParticipantError = KickParticipantErrors[keyof KickParticipantErrors];
+
+export type KickParticipantResponses = {
+    /**
+     * Updated room state without the removed participant
+     */
+    200: RoomSnapshotPayload;
+};
+
+export type KickParticipantResponse = KickParticipantResponses[keyof KickParticipantResponses];
 
 export type DeleteRoomHandlerData = {
     /**

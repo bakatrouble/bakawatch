@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { decideSyncAction, type LocalPlayback, type RoomPlayback } from './sync';
+import {
+    decideSyncAction,
+    type LocalPlayback,
+    type RoomPlayback,
+    toRoomPlayback,
+    toRoomWait,
+    toStallNotice,
+} from './sync';
 
 function room(overrides: Partial<RoomPlayback> = {}): RoomPlayback {
     return {
@@ -8,6 +15,8 @@ function room(overrides: Partial<RoomPlayback> = {}): RoomPlayback {
         playbackRate: 1,
         serverNowMs: 1000,
         itemId: 'item-1',
+        wait: null,
+        stallNotice: null,
         ...overrides,
     };
 }
@@ -139,5 +148,84 @@ describe('decideSyncAction', () => {
             0,
         );
         expect(decision.actions).toContainEqual({ kind: 'pause' });
+    });
+});
+
+describe('decideSyncAction while the local player buffers', () => {
+    it('sends no drift seek while the local player is stalled', () => {
+        // Far behind the room: a seek would restart the stall it is waiting out.
+        const decision = decideSyncAction(
+            local({ currentTimeSec: 1, buffering: true }),
+            room(),
+            1000,
+            0,
+        );
+        expect(decision.actions.some((action) => action.kind === 'seek')).toBe(false);
+        expect(decision.driftSec).toBe(-4);
+    });
+
+    it('sends no rate catch-up while stalled either', () => {
+        const decision = decideSyncAction(
+            local({ currentTimeSec: 3, buffering: true }),
+            room(),
+            1000,
+            4000,
+        );
+        expect(decision.actions.some((action) => action.kind === 'set-rate')).toBe(false);
+    });
+
+    it('still pauses and plays while stalled', () => {
+        const paused = decideSyncAction(
+            local({ buffering: true }),
+            room({ paused: true }),
+            1000,
+            0,
+        );
+        expect(paused.actions).toContainEqual({ kind: 'pause' });
+        const playing = decideSyncAction(local({ paused: true, buffering: true }), room(), 1000, 0);
+        expect(playing.actions).toContainEqual({ kind: 'play' });
+    });
+
+    it('seeks again once the stall ends', () => {
+        const decision = decideSyncAction(
+            local({ currentTimeSec: 1, buffering: false }),
+            room(),
+            1000,
+            0,
+        );
+        expect(decision.actions).toContainEqual({ kind: 'seek', targetSec: 5 });
+    });
+});
+
+describe('room wait wire parsing', () => {
+    it('reads the wait block and the stall notice from the flattened frame', () => {
+        const parsed = toRoomPlayback({
+            type: 'room:control',
+            paused: true,
+            positionMs: 4000,
+            serverNowMs: 1000,
+            wait: { viewers: ['mod-1', 'owner-1'], capped: [] },
+            stallNotice: { userIds: ['mod-2'], atMs: 900 },
+        });
+        expect(parsed?.wait).toEqual({ viewers: ['mod-1', 'owner-1'], capped: [] });
+        expect(parsed?.stallNotice).toEqual({ userIds: ['mod-2'], atMs: 900 });
+    });
+
+    it('reads no wait for a frame without one', () => {
+        const parsed = toRoomPlayback({
+            type: 'room:control',
+            paused: false,
+            positionMs: 0,
+            serverNowMs: 1,
+        });
+        expect(parsed?.wait).toBeNull();
+        expect(parsed?.stallNotice).toBeNull();
+    });
+
+    it('drops a wait without viewers and malformed notices', () => {
+        expect(toRoomWait({ viewers: [] })).toBeNull();
+        expect(toRoomWait('nope')).toBeNull();
+        expect(toStallNotice({ userIds: ['a'] })).toBeNull();
+        expect(toStallNotice({ userIds: [], atMs: 1 })).toBeNull();
     });
 });

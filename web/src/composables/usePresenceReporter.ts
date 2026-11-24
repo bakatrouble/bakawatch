@@ -3,7 +3,9 @@
 // applies the presence cadence: a heartbeat at least every 2000 ms, an
 // immediate send when paused/loading/error flips, and an immediate send when
 // currentTimeMs drifts by >= 750 ms from the last sent value. Nothing is sent
-// while not joined (no snapshot yet) or while sending is not allowed.
+// while not joined (no snapshot yet) or while sending is not allowed. With no
+// player (a room with no media queued) the viewer reports an idle state, so
+// it still counts in the viewers strip.
 import { useIntervalFn } from '@vueuse/core';
 import type { PresenceSnapshot } from '../player/sync';
 import type { RoomSocket } from '../realtime/ws';
@@ -15,6 +17,13 @@ export const PRESENCE_HEARTBEAT_MS = 2000;
 export const PRESENCE_DRIFT_MS = 750;
 // Poll granularity: flag flips surface within one tick.
 const PRESENCE_POLL_MS = 500;
+// Reported while no player state is available.
+export const IDLE_PRESENCE: PresenceSnapshot = {
+    paused: true,
+    loading: false,
+    error: null,
+    currentTimeMs: 0,
+};
 
 export interface PresenceReporterOptions {
     socket: RoomSocket;
@@ -37,11 +46,11 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
     let lastSentAt = 0;
     let lastRoomId: string | null = null;
 
-    function readState(): PresenceSnapshot | null {
+    function readState(): PresenceSnapshot {
         try {
-            return options.getPlayer()?.getPresenceState() ?? null;
+            return options.getPlayer()?.getPresenceState() ?? IDLE_PRESENCE;
         } catch {
-            return null;
+            return IDLE_PRESENCE;
         }
     }
 
@@ -88,9 +97,6 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
             return;
         }
         const state = readState();
-        if (!state) {
-            return;
-        }
         if (shouldSend(Date.now(), roomId, state)) {
             send(roomId, state);
         }

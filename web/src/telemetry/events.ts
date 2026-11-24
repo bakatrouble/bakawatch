@@ -128,6 +128,18 @@ export function logPlayerTransition(
     );
 }
 
+/** One buffer event (a playback stall starting) for the current playlist item. */
+export function logBufferEvent(itemId: string | null, roomId?: string): void {
+    emitTelemetryEvent(
+        'player.buffer',
+        {
+            ...(itemId !== null && itemId !== '' ? { 'playlist.item-id': itemId } : {}),
+            ...roomAttr(roomId),
+        },
+        'info',
+    );
+}
+
 /** Drift correction applied: action plus drift size in ms (bucketed label and 50 ms-rounded value). */
 export function logDriftCorrection(action: string, driftSec: number | null, roomId?: string): void {
     const driftMs = driftSec === null ? 0 : Math.round(driftSec * 1000);

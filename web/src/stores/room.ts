@@ -13,6 +13,7 @@ import {
     unwrapPayload,
 } from '../composables/usePlaylist';
 import { advanceTargetForEnded } from '../player/advance';
+import { waitNoticeText } from '../player/buffering-wait';
 import { isRemoteSeekActive } from '../player/playback-sync';
 import { playerLog } from '../player/playerLog';
 import { getLastRttMs, serverNowEstimateMs } from '../player/server-clock';
@@ -32,6 +33,7 @@ import {
     presenceLine,
     readParticipants,
 } from './room-presence';
+import { createStallNoticeClock } from './stall-notice';
 
 export type { PresenceUser } from './room-presence';
 
@@ -95,6 +97,8 @@ export const useRoomStore = defineStore('room', () => {
     let joinLoggedFor: string | null = null;
     let seekPreviewTimer: number | null = null;
     const seekerNames = ref(new Map<string, string>());
+    // The stopped-waiting note after a wait ended at the stall cap.
+    const stallNotice = createStallNoticeClock();
     // Synced from the room page: own user id (for isSelf) and the shell
     // playlist rows used until the first snapshot arrives.
     const selfUid = ref<string | null>(null);
@@ -160,6 +164,19 @@ export const useRoomStore = defineStore('room', () => {
         return `${preview.name} is seeking to ${formatMs(preview.targetMs)}`;
     });
 
+    // Name for a user id in the wait notice: the viewers strip first, then the
+    // snapshot participants, then the raw id.
+    function nameOf(userId: string): string {
+        const listed = presenceUsers.value.find((user) => user.userId === userId);
+        return listed?.name ?? participantInfo.value.get(userId)?.name ?? userId;
+    }
+
+    // Player overlay text: the room is waiting for a stalled moderator or owner,
+    // or a wait just ended with a viewer dropped at the stall cap.
+    const waitText = computed<string | null>(() =>
+        waitNoticeText(playback.value, stallNotice.shown.value, nameOf, serverNowEstimateMs()),
+    );
+
     const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
     const roomRate = computed(() => playback.value?.playbackRate ?? 1);
     // Effective IFrame flag (room override over the server
@@ -203,6 +220,7 @@ export const useRoomStore = defineStore('room', () => {
         presenceEntries.value = [];
         participantInfo.value = new Map();
         clearSeekPreview();
+        stallNotice.clear();
         seekerNames.value = new Map();
         selfUid.value = null;
         fallbackItems.value = [];
@@ -292,6 +310,7 @@ export const useRoomStore = defineStore('room', () => {
         }
         playerLog('control', 'received', { room: parsed });
         playback.value = parsed;
+        stallNotice.note(parsed.stallNotice?.atMs ?? null);
         const preview = toSeekPreview(message);
         if (preview) {
             // Only another viewer's fresh preview shows; our own echo and stale
@@ -346,6 +365,7 @@ export const useRoomStore = defineStore('room', () => {
         snapshotItems,
         actionLogEntries,
         playback,
+        waitText,
         presenceCount,
         presenceLines,
         presenceEntries,

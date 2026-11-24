@@ -31,6 +31,7 @@ use tower_sessions::Session;
 use super::RoomsState;
 use crate::routes::http_problem::problem_response;
 use bakawatch_auth::caller;
+use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::room::participant_role::{RoleAttempt, RoleRefusal, set_role};
 use bakawatch_schema::http::ParticipantRoleRequest;
 use bakawatch_schema::shared::room::snapshot::snapshot_payload;
@@ -95,6 +96,12 @@ pub async fn update_participant_role(
         role: request.role,
         session_actor,
         anonymous,
+        action_log_limit: state
+            .hub
+            .as_ref()
+            .map_or(RealtimeArgs::default().room_action_log_limit, |hub| {
+                hub.serve_config().room_action_log_limit
+            }),
     };
     let hub = state.hub.as_ref();
     match set_role(&state.store, hub, attempt).await {

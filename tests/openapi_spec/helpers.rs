@@ -141,6 +141,7 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
     "/api/rooms/{id}",
     "/api/rooms/{id}/settings",
     "/api/rooms/{id}/participants/{userId}/role",
+    "/api/rooms/{id}/participants/{userId}/kick",
     "/api/rooms/{id}/playlist/items",
     "/api/rooms/{id}/playlist/items/local",
     "/api/rooms/{id}/playlist/items/{itemId}",
@@ -199,6 +200,7 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "DeleteAccountResponse",
     "DeleteRequest",
     "ParticipantRoleRequest",
+    "ParticipantKickRequest",
     "PatchUser",
     "AdminUserRow",
     "AdminRoomsResponse",
@@ -231,10 +233,12 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "LoopMode",
     "Participant",
     "Playback",
+    "PlaybackWait",
     "PresenceFields",
     "Role",
     "RoomSecurityPublic",
     "SeekPreview",
+    "StallNotice",
     "ViewerMediaPreference",
 ];
 

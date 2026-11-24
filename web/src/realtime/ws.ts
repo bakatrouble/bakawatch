@@ -48,6 +48,7 @@ const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'room:control',
     'room:deleted',
     'room:renamed',
+    'room:kicked',
     'room:join:rejected',
     'room:admission:changed',
     'session:capabilities',

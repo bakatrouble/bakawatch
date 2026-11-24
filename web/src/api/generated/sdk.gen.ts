@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, PolicyData, PolicyResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, UpdateParticipantRoleData, UpdateParticipantRoleErrors, UpdateParticipantRoleResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
+import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, KickParticipantData, KickParticipantErrors, KickParticipantResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, PolicyData, PolicyResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, UpdateParticipantRoleData, UpdateParticipantRoleErrors, UpdateParticipantRoleResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -454,6 +454,27 @@ export const importHandler = <ThrowOnError extends boolean = false>(options: Opt
             type: 'apiKey'
         }],
     url: '/api/rooms/{id}/playlist/import',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove one participant from the room.
+ *
+ * Owner may kick anyone but themself; a moderator may kick guests only.
+ * The removed user's sockets get `room:kicked` and leave the room; they may
+ * rejoin at once.
+ */
+export const kickParticipant = <ThrowOnError extends boolean = false>(options: Options<KickParticipantData, ThrowOnError>): RequestResult<KickParticipantResponses, KickParticipantErrors, ThrowOnError> => (options.client ?? client).post<KickParticipantResponses, KickParticipantErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakawatch_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/participants/{userId}/kick',
     ...options,
     headers: {
         'Content-Type': 'application/json',

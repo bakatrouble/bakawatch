@@ -5,12 +5,14 @@ import { readAnonymousIdentity } from '../../realtime/ws';
 import { logApiFailure } from '../../telemetry/events';
 import type {
     DeleteRequest,
+    ParticipantKickRequest,
     ParticipantRoleRequest,
     RoomSettingsPatch,
     RoomSnapshotPayload,
 } from '../generated';
 import {
     deleteRoomHandler as deleteRoomHandlerSdk,
+    kickParticipant as kickParticipantSdk,
     patchRoomSettings as patchRoomSettingsSdk,
     updateParticipantRole as updateParticipantRoleSdk,
 } from '../generated';
@@ -18,7 +20,12 @@ import { ApiError } from '../types';
 import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { API_BASE, networkError } from './shared';
 
-export type { ParticipantRoleRequest, RoomSettingsPatch, RoomSnapshotPayload };
+export type {
+    ParticipantKickRequest,
+    ParticipantRoleRequest,
+    RoomSettingsPatch,
+    RoomSnapshotPayload,
+};
 
 // GET /api/me/rooms row: every room the logged-in account owns, newest
 // first, at most 200.
@@ -270,4 +277,47 @@ export async function patchRoomSettings(
         'settings-failed',
         problemText(problem, `Settings failed (HTTP ${status}).`),
     );
+}
+
+// POST /api/rooms/{id}/participants/{userId}/kick: the owner removes any
+// participant but themself; a moderator removes guests only. The removed
+// user's sockets get room:kicked. Resolves with the snapshot without them.
+export async function kickParticipant(
+    id: string,
+    targetUserId: string,
+    anonymous?: AnonymousRoomPair | null,
+): Promise<RoomSnapshotPayload> {
+    const startedAt = Date.now();
+    const path = '/api/rooms/{id}/participants/{userId}/kick';
+    const body: ParticipantKickRequest = {};
+    if (anonymous) {
+        body.identity = { userId: anonymous.userId, userSecret: anonymous.userSecret };
+    }
+    const result = await kickParticipantSdk({ path: { id, userId: targetUserId }, body });
+    if (result.error === undefined && result.data !== undefined) {
+        return result.data;
+    }
+    if (result.response === undefined) {
+        logApiFailure('POST', path, 0, Date.now() - startedAt);
+        throw networkError();
+    }
+    const status = result.response.status;
+    logApiFailure('POST', path, status, Date.now() - startedAt);
+    const problem = problemFrom(result.response, result.error);
+    if (problem.code === 'cannot_kick_self') {
+        throw new ApiError('cannot-kick-self', 'You cannot remove yourself.');
+    }
+    if (status === 404) {
+        throw new ApiError('not-found', 'Room or participant not found.');
+    }
+    if (status === 403) {
+        throw new ApiError('not-allowed', 'You are not allowed to remove this participant.');
+    }
+    if (status === 400) {
+        throw new ApiError(
+            'invalid-payload',
+            problemText(problem, 'Could not remove this participant.'),
+        );
+    }
+    throw new ApiError('kick-failed', problemText(problem, `Remove failed (HTTP ${status}).`));
 }

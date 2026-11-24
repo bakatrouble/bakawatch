@@ -54,6 +54,13 @@ pub fn apply_participant_update(
         participant.presence.paused = paused;
     }
     if let Some(loading) = msg.loading {
+        // A stall is timed from the heartbeat that first reports it; a repeated
+        // `loading: true` keeps the original start.
+        if !loading {
+            participant.presence.loading_since_ms = 0;
+        } else if !participant.presence.loading {
+            participant.presence.loading_since_ms = now_ms;
+        }
         participant.presence.loading = loading;
     }
     if let Some(current) = msg.current_time_ms {

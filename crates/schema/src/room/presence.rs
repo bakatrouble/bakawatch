@@ -45,6 +45,10 @@ pub struct PresenceFields {
     pub paused: bool,
     #[serde(default)]
     pub loading: bool,
+    /// Server clock (ms) when `loading` last turned on; `0` while not loading.
+    /// The buffering wait measures a stall from here.
+    #[serde(default)]
+    pub loading_since_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     #[serde(default)]
