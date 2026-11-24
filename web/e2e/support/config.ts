@@ -19,6 +19,14 @@ export const MEDIA = {
     long: `${FIXTURE_URL}/cors/long.webm`,
     /** Same clip without CORS headers (relay-plan fixture). */
     shortNoCors: `${FIXTURE_URL}/no-cors/short.webm`,
+    /**
+     * Extensionless alias of the no-CORS clip: the resolver cannot take the
+     * native fast path, so yt-dlp's generic extractor resolves it and the
+     * loopback host makes it a relay plan with a minted proxy URL.
+     */
+    shortGeneric: `${FIXTURE_URL}/no-cors/generic`,
+    /** Extensionless alias the retry test starts as a 404 (its own path). */
+    retryGeneric: `${FIXTURE_URL}/no-cors/generic-retry`,
     /** `.ts` is rejected by the resolver before any fetch. */
     unsupported: `${FIXTURE_URL}/cors/unsupported.ts`,
     /** Not media at all, for the "Will it play?" tester. */

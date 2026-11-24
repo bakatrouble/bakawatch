@@ -249,3 +249,20 @@ export async function expectMedia(page: Page) {
         .not.toBe('');
     return mediaState(page);
 }
+
+/**
+ * Wait until the room player really plays: the media element's clock advances
+ * (or a short fixture already reached its end). Start playback first.
+ */
+export async function expectPlaying(page: Page): Promise<void> {
+    const before = (await mediaState(page))?.currentTime ?? 0;
+    await expect
+        .poll(
+            async () => {
+                const state = await mediaState(page);
+                return state !== null && (state.ended || state.currentTime > before + 0.3);
+            },
+            { timeout: TIMEOUTS.playback },
+        )
+        .toBe(true);
+}

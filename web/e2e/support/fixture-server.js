@@ -5,9 +5,11 @@
 //   /cors/...     Access-Control-Allow-Origin: *
 //   /no-cors/...  no CORS headers
 // plus `/text/nope` (not media) and `/cors/unsupported.ts` (an extension the
-// resolver rejects before fetching). `POST /__control/status` flips one path
-// between 200 and 404 for the retry test; state is per path, so parallel tests
-// use their own paths.
+// resolver rejects before fetching). Extensionless aliases under `/no-cors/`
+// (`generic`, `generic-retry`) serve the short clip without a file extension,
+// so the resolver takes yt-dlp's generic-extractor path instead of the native
+// fast path. `POST /__control/status` flips one path between 200 and 404 for
+// the retry test; state is per path, so parallel tests use their own paths.
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -20,6 +22,14 @@ const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
 const CLIPS = {
     'short.webm': { seconds: 3, file: 'short.webm' },
     'long.webm': { seconds: 15, file: 'long.webm' },
+};
+
+// Extensionless alias -> CLIPS key. The yt-dlp generic-extractor fixtures
+// have no media extension; each e2e test keeps its own alias so the per-path
+// status overrides never collide in a parallel run.
+const CLIP_ALIASES = {
+    generic: 'short.webm',
+    'generic-retry': 'short.webm',
 };
 
 function generate() {
@@ -62,7 +72,10 @@ const statusOverride = new Map();
 
 function clipNameFor(pathname) {
     const base = pathname.split('/').pop() ?? '';
-    return base in CLIPS ? base : null;
+    if (base in CLIPS) {
+        return base;
+    }
+    return CLIP_ALIASES[base] ?? null;
 }
 
 function serveClip(req, res, pathname, cors) {

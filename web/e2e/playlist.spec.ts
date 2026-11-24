@@ -5,9 +5,12 @@ import {
     createRandomRoom,
     expectErrorRow,
     expectMedia,
+    expectPlaying,
     expectReady,
     joinRoom,
     playlistRows,
+    setFixtureStatus,
+    togglePlayback,
 } from './support/helpers';
 
 test('an added URL becomes a ready playlist item with a player source', async ({
@@ -49,6 +52,72 @@ test('the local fixture URL is stored as the playable URL (direct plan)', async 
 
     const state = await expectMedia(page);
     expect(state?.src).toContain('/no-cors/short.webm');
+});
+
+test('an extensionless URL takes the generic extractor and a minted relay URL', async ({
+    page,
+}) => {
+    await createRandomRoom(page);
+    // No media extension: the native fast path cannot resolve it, so yt-dlp's
+    // generic extractor does. The loopback fixture host is a relay plan, and
+    // the REST add mints the playable URL before storing it.
+    const responsePromise = page.waitForResponse(
+        (response) =>
+            response.url().includes('/playlist/items') && response.request().method() === 'POST',
+    );
+    await addMedia(page, MEDIA.shortGeneric);
+    const response = await responsePromise;
+    expect(response.status()).toBe(201);
+    const body = (await response.json()) as {
+        ingestStatus: string;
+        playbackMode: string;
+        sourceUrl: string;
+        playableUrl: string;
+    };
+    expect(body.ingestStatus).toBe('ready');
+    expect(body.playbackMode).toBe('relay');
+    expect(body.sourceUrl).toBe(MEDIA.shortGeneric);
+    // Minted same-origin proxy URL, never the raw upstream URL.
+    expect(body.playableUrl).toContain('/api/media/proxy/');
+    expect(body.playableUrl).not.toContain('/no-cors/generic');
+
+    const row = await expectReady(page, 0);
+    await expect(row).toContainText('/no-cors/generic');
+
+    const state = await expectMedia(page);
+    expect(state?.src).toContain('/api/media/proxy/');
+    expect(state?.src).not.toContain('/no-cors/generic');
+
+    // The minted URL really serves the clip: the clock advances.
+    await togglePlayback(page);
+    await expectPlaying(page);
+});
+
+test('retrying a generic URL that first answered 404 reaches ready and plays', async ({ page }) => {
+    const path = '/no-cors/generic-retry';
+    // This path is this test's own, so the override cannot race a parallel test.
+    await setFixtureStatus(path, 404);
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.retryGeneric);
+
+    const failed = await expectErrorRow(page, 0);
+    await expect(failed).toContainText('/no-cors/generic-retry');
+
+    await setFixtureStatus(path, 200);
+    const retry = page.waitForResponse(
+        (response) => response.url().includes('/retry') && response.request().method() === 'POST',
+    );
+    await failed.getByLabel('retry').click();
+    expect((await retry).ok()).toBe(true);
+
+    const row = await expectReady(page, 0);
+    await expect(row).toContainText('/no-cors/generic-retry');
+    const state = await expectMedia(page);
+    expect(state?.src).toContain('/api/media/proxy/');
+    expect(state?.src).not.toContain('/no-cors/generic-retry');
+
+    await togglePlayback(page);
+    await expectPlaying(page);
 });
 
 test('a URL the resolver rejects ends in error with a retry action', async ({ page }) => {
