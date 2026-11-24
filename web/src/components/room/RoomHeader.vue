@@ -4,7 +4,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 <script setup lang="ts">
     import { CheckIcon, CopyIcon, PanelRightCloseIcon, PanelRightOpenIcon } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
-    import { type ComponentPublicInstance, computed, nextTick, ref, watch } from 'vue';
+    import { type ComponentPublicInstance, computed, ref } from 'vue';
     import { useCopiedFlag } from '../../composables/useCopiedFlag';
     import { useRoomStore } from '../../stores/room';
     import { headerAuthor, roomTitle } from '../../utils/roomTitle';
@@ -27,7 +27,6 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     const authorName = computed(() => headerAuthor(props.mediaAuthor));
 
     const { copied, set: setCopied } = useCopiedFlag();
-    const copyButton = ref<ComponentPublicInstance | null>(null);
     const panelToggle = ref<ComponentPublicInstance | null>(null);
 
     // The page sends focus back here when the mobile panel closes.
@@ -41,36 +40,6 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             return 'Idle';
         }
         return props.paused ? 'Paused' : 'Playing';
-    });
-
-    // Animates the copy button width from its old size to the size the new
-    // label needs. Runs on every change of `copied`, including the timed revert.
-    watch(copied, async () => {
-        const el = copyButton.value?.$el as HTMLElement | undefined;
-        const from = el?.offsetWidth ?? 0;
-        await nextTick();
-        if (el === undefined || from === 0) {
-            return;
-        }
-        el.style.width = 'auto';
-        const to = el.offsetWidth;
-        if (to === from) {
-            el.style.width = '';
-            return;
-        }
-        el.style.transition = 'none';
-        el.style.width = `${from}px`;
-        void el.offsetWidth;
-        el.style.transition = 'width 200ms ease';
-        el.style.width = `${to}px`;
-        el.addEventListener(
-            'transitionend',
-            () => {
-                el.style.width = '';
-                el.style.transition = '';
-            },
-            { once: true },
-        );
     });
 
     async function copyRoomLink(): Promise<void> {
@@ -89,28 +58,31 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             bakawatch
         </router-link>
         <span class="room-header-divider" aria-hidden="true" />
-        <h1 class="room-header-title">
-            Room {{ title
-            }}<span v-if="authorName !== null" class="font-normal text-muted-foreground">
-                - {{ authorName }}</span
-            >
-        </h1>
+        <h1 class="room-header-title">Room {{ title }}</h1>
         <u-button
-            ref="copyButton"
             type="button"
             color="neutral"
             variant="outline"
+            square
             size="sm"
+            aria-label="Copy room link"
+            :title="copied ? 'Copied' : 'Copy room link'"
             @click="copyRoomLink"
         >
             <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
             <check-icon v-else class="size-3.5" aria-hidden="true" />
-            {{ copied ? 'Copied' : 'Copy room link' }}
         </u-button>
         <div class="room-header-status">
             <span class="room-header-playback-badge">
                 {{ playbackLabel }}
             </span>
+            <span v-if="authorName !== null" class="room-header-author">{{ authorName }}</span>
+            <span
+                v-if="authorName !== null && props.mediaName !== ''"
+                class="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+                >–</span
+            >
             <span class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
         </div>
         <div class="flex items-center gap-1.5">
@@ -147,6 +119,10 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 
     .room-header-status {
         @apply flex min-w-0 flex-1 items-center gap-2 text-sm;
+    }
+
+    .room-header-author {
+        @apply max-w-[40%] shrink-0 truncate font-semibold text-foreground;
     }
 
     .room-header-playback-badge {

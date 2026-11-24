@@ -95,6 +95,7 @@ export default [
                         'register-tagline',
                         'room-action-log-toggle',
                         'room-footer',
+                        'room-header-author',
                         'room-header-divider',
                         'room-header-playback-badge',
                         'room-header-status',
