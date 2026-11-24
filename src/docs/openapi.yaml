@@ -2720,6 +2720,26 @@ components:
           $ref: "#/components/schemas/AnonymousIdentity"
           description: Anonymous caller identity (ignored when a session is present).
       description: "Bodies that only carry the anonymous pair: `DELETE .../items/{itemId}` and `POST .../items/{itemId}/retry` have no other fields."
+    PlaylistChapter:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Chapter start on the item timeline (ms).
+        endMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Chapter end on the item timeline (ms), after the start.
+        title:
+          type: string
+          description: Chapter title from the extractor; empty when the extractor gave none.
+      required:
+      - startMs
+      - endMs
+      description: "One chapter of a playlist item: a labelled span of the timeline. Sorted by start, inside the item's duration, never overlapping the next."
     PlaylistItem:
       type: object
       properties:
@@ -2737,6 +2757,11 @@ components:
           type: string
         ingestStatus:
           type: string
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistChapter"
+          description: Chapters from the resolver (two or more, or none). Omitted when empty.
       required:
       - id
       additionalProperties: {}

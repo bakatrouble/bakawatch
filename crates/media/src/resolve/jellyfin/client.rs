@@ -145,6 +145,7 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
         paired_hls: None,
         thumbnail_url: thumbnail_url.map(|url| url.to_string()),
         unavailable_text_tracks: tracks.unavailable,
+        chapters: Vec::new(),
     })
 }
 

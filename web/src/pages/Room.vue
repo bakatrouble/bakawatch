@@ -179,6 +179,7 @@
                 thumbnailUrl: null,
                 author: null,
                 mimeType: null,
+                chapters: [],
             })),
         () => roomId.value,
     );
@@ -412,6 +413,7 @@
                                 :src="playerSrc"
                                 :use-hls="isHls"
                                 :mime-type="currentItem?.mimeType ?? null"
+                                :chapters="currentItem?.chapters ?? []"
                                 :playback-rate="roomRate"
                                 :room-id="roomId"
                                 :youtube-iframe="youtubeIframe"

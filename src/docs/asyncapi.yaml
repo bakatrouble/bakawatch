@@ -1206,6 +1206,26 @@ components:
         Advance the queue past its current item.
 
         Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/moderator only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
+    PlaylistChapter:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Chapter start on the item timeline (ms).
+        endMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Chapter end on the item timeline (ms), after the start.
+        title:
+          type: string
+          description: Chapter title from the extractor; empty when the extractor gave none.
+      required:
+      - startMs
+      - endMs
+      description: "One chapter of a playlist item: a labelled span of the timeline. Sorted by start, inside the item's duration, never overlapping the next."
     PlaylistItem:
       type: object
       properties:
@@ -1223,6 +1243,11 @@ components:
           type: string
         ingestStatus:
           type: string
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistChapter"
+          description: Chapters from the resolver (two or more, or none). Omitted when empty.
       required:
       - id
       additionalProperties: {}

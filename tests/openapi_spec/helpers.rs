@@ -217,6 +217,7 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "MoveRequest",
     "ImportRequest",
     "PlaylistAuthBody",
+    "PlaylistChapter",
     "PlaylistItem",
     "PlaylistStateResponse",
     "RoomStateView",

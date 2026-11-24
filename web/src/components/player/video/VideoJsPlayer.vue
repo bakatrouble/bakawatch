@@ -9,6 +9,7 @@ player store. */
     import '@videojs/html/video/player';
     import { selectQuality, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import type { ChapterMark } from '../../../player/chapters';
     import type { CaptionChoice, StreamChoice } from '../../../player/media-choices';
     import { heightForStreamId } from '../../../player/videojs-choices';
     import CustomVideoSkin from '../skin/VideoSkin.vue';
@@ -38,8 +39,11 @@ player store. */
             // MIME type for extensionless sources (local-file range route);
             // null leaves source selection exactly as before.
             mimeType?: string | null;
+            // Chapters of the item for the seekbar (SYNC-260); empty for none.
+            chapters?: ChapterMark[];
         }>(),
         {
+            chapters: () => [],
             streams: () => [],
             captions: () => [],
             streamId: null,
@@ -356,7 +360,7 @@ player store. */
 <template>
     <div class="size-full bg-black">
         <video-player ref="playerRef" class="block size-full">
-            <custom-video-skin class="block size-full">
+            <custom-video-skin class="block size-full" :chapters="props.chapters">
                 <component
                     :is="isHlsMedia ? 'hlsjs-video' : 'video'"
                     ref="mediaRef"

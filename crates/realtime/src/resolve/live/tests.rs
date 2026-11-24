@@ -43,6 +43,7 @@ fn add_url(state: &mut RoomState) -> (String, String) {
 
 fn resolved_media() -> ResolvedMedia {
     ResolvedMedia {
+        chapters: Vec::new(),
         source_url: "https://example.com/v.mp4".to_owned(),
         playable_url: "https://example.com/v.mp4".to_owned(),
         title: "Real Title".to_owned(),

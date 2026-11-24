@@ -2,6 +2,7 @@
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
     import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+    import type { ChapterMark } from '../../player/chapters';
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
     import { scrubbing } from '../../player/scrubbing';
@@ -40,6 +41,8 @@ Playback corrections arrive imperatively // through applyActions.
             captionId?: string | null;
             // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
             mimeType?: string | null;
+            // Chapters of the current item for the seekbar (SYNC-260).
+            chapters?: ChapterMark[];
             // Queue advance: the current item's id when a next
             // item exists, else null. End-of-media emits `local-ended` instead
             // of the seek+pause stop; Embed/Player omit it (no queue advance there).
@@ -59,6 +62,7 @@ Playback corrections arrive imperatively // through applyActions.
             streamId: null,
             captionId: null,
             mimeType: null,
+            chapters: () => [],
             advanceOnEnded: null,
             itemId: null,
             waitText: null,
@@ -501,6 +505,7 @@ Playback corrections arrive imperatively // through applyActions.
             :stream-id="props.streamId"
             :caption-id="props.captionId"
             :mime-type="props.mimeType"
+            :chapters="props.chapters"
             class="size-full"
             @ready="onReady"
             @play="onPlay"

@@ -176,6 +176,7 @@ pub fn add_local(
         extra.insert("durationSeconds".to_owned(), json!(secs));
     }
     state.playlist.push(bakawatch_schema::room::PlaylistItem {
+        chapters: Vec::new(),
         id: id.clone(),
         name: parsed.name.clone(),
         source_kind: "local_file".to_owned(),

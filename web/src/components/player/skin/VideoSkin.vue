@@ -11,6 +11,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     } from '@videojs/html';
     import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import type { ChapterMark } from '../../../player/chapters';
     import SkinCenterControls from './SkinCenterControls.vue';
     import SkinControlBar from './SkinControlBar.vue';
     import SkinFeedback from './SkinFeedback.vue';
@@ -18,6 +19,9 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     import SkinSubtitleStyleDialog from './SkinSubtitleStyleDialog.vue';
     import SkinSubtitles from './SkinSubtitles.vue';
     import type { PlayerHost } from './usePlayerSkin';
+
+    // Chapters of the current item (SYNC-260), drawn on the seekbar; empty for none.
+    withDefaults(defineProps<{ chapters?: ChapterMark[] }>(), { chapters: () => [] });
 
     // The library's container: it registers with the player, and its controls feature tracks
     // pointer activity and the idle timer, publishing controlsVisible in the store.
@@ -223,6 +227,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
                 :compact="lt360"
             />
             <skin-control-bar
+                :chapters="chapters"
                 :visible="visible"
                 :started="started"
                 :narrow="lt512"

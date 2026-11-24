@@ -3,6 +3,8 @@
 // text. Extracted from usePlaylist so the composable only owns the socket
 // subscription plus the preview/import round-trip state; every helper here
 // is re-exported through usePlaylist.
+import type { ChapterMark } from '../player/chapters';
+import { parseChapters } from '../player/chapters';
 import type { WireMessage } from '../realtime/ws';
 
 export interface PlaylistPreviewEntry {
@@ -55,6 +57,8 @@ export interface PlaylistSnapshotItem {
     // Local-file MIME from the server's flattened `localMimeType` extra
     // (extensionless range-route URLs need it for the player source type).
     mimeType: string | null;
+    // Resolver chapters of the item (SYNC-260); empty when there are fewer than two.
+    chapters: ChapterMark[];
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -157,6 +161,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
         thumbnailUrl: asString(record.thumbnailUrl),
         author: asString(record.author),
         mimeType: asString(record.localMimeType),
+        chapters: parseChapters(record.chapters),
     };
 }
 

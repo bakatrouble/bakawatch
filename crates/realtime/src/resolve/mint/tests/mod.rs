@@ -31,6 +31,7 @@ impl DnsLookup for FakeDns {
 
 fn relay_media(playable: &str) -> ResolvedMedia {
     ResolvedMedia {
+        chapters: Vec::new(),
         source_url: "https://example.com/watch?v=1".to_owned(),
         playable_url: playable.to_owned(),
         title: "Relay Title".to_owned(),
@@ -59,6 +60,7 @@ fn direct_media(playable: &str) -> ResolvedMedia {
 fn seeded_state(source_url: &str, playable: &str, status: &str) -> RoomState {
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
+        chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),
         source_kind: "remote_url".to_owned(),

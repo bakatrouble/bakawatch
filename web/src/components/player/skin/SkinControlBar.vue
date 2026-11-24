@@ -2,6 +2,7 @@
 primary/secondary groups. Wide containers render one bar; // narrow ones split into a bottom primary
 pill and a top secondary pill.
 <script setup lang="ts">
+    import type { ChapterMark } from '../../../player/chapters';
     import SkinCaptionsButton from './SkinCaptionsButton.vue';
     import SkinPlayButton from './SkinPlayButton.vue';
     import SkinSettingsMenu from './SkinSettingsMenu.vue';
@@ -23,8 +24,11 @@ pill and a top secondary pill.
             lt480?: boolean;
             fullscreenSupported?: boolean;
             isFullscreen?: boolean;
+            // Chapters of the current item (SYNC-260); fewer than two draws no chapter UI.
+            chapters?: ChapterMark[];
         }>(),
         {
+            chapters: () => [],
             visible: true,
             started: false,
             narrow: false,
@@ -96,10 +100,16 @@ pill and a top secondary pill.
                             : '',
                         lt240 && !lt200 ? 'pr-3.5' : '',
                         lt384 ? '[&_.video-controls-remaining-time-value]:hidden' : '',
+                        lt384 ? '[&_.skin-chapter-title]:hidden' : '',
                     ]"
                 >
                     <skin-time-display part="current" />
-                    <skin-time-slider v-show="!lt200" class="min-w-0" />
+                    <skin-time-display
+                        v-if="chapters.length > 1"
+                        part="chapter"
+                        :chapters="chapters"
+                    />
+                    <skin-time-slider v-show="!lt200" class="min-w-0" :chapters="chapters" />
                     <skin-time-display part="remaining" />
                 </div>
                 <skin-captions-button v-if="!narrow" />

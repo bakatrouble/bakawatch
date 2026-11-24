@@ -93,6 +93,7 @@ mod tests {
         use std::collections::HashMap;
         let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
         s.playlist.push(bakawatch_schema::room::PlaylistItem {
+            chapters: Vec::new(),
             id: "item-1".to_owned(),
             name: "Some Video".to_owned(),
             source_kind: "remote_url".to_owned(),

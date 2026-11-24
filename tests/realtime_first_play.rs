@@ -74,6 +74,7 @@ fn seeded_state(status: &str) -> RoomState {
     // first-play resolve.
     let mut state = create_room_state("r1", "u1", OwnerKind::User, 1_700_000_000_000);
     state.playlist.push(PlaylistItem {
+        chapters: Vec::new(),
         id: "i0".to_owned(),
         name: "head".to_owned(),
         source_kind: "remote_url".to_owned(),
@@ -84,6 +85,7 @@ fn seeded_state(status: &str) -> RoomState {
         extra: HashMap::new(),
     });
     state.playlist.push(PlaylistItem {
+        chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),
         source_kind: "remote_url".to_owned(),
@@ -98,6 +100,7 @@ fn seeded_state(status: &str) -> RoomState {
 
 fn ready_media() -> ResolvedMedia {
     ResolvedMedia {
+        chapters: Vec::new(),
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: "https://cdn.example/x.mp4".to_owned(),
         title: "Ready Title".to_owned(),

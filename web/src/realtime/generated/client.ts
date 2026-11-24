@@ -459,6 +459,15 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         sourceUrl?: string;
         playableUrl?: string;
         ingestStatus?: string;
+        /** Chapters from the resolver (two or more, or none). Omitted when empty. */
+        chapters?: ({
+          /** Chapter start on the item timeline (ms). */
+          startMs: number;
+          /** Chapter end on the item timeline (ms), after the start. */
+          endMs: number;
+          /** Chapter title from the extractor; empty when the extractor gave none. */
+          title?: string;
+        })[];
         [key: string]: unknown;
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
@@ -710,6 +719,15 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         sourceUrl?: string;
         playableUrl?: string;
         ingestStatus?: string;
+        /** Chapters from the resolver (two or more, or none). Omitted when empty. */
+        chapters?: ({
+          /** Chapter start on the item timeline (ms). */
+          startMs: number;
+          /** Chapter end on the item timeline (ms), after the start. */
+          endMs: number;
+          /** Chapter title from the extractor; empty when the extractor gave none. */
+          title?: string;
+        })[];
         [key: string]: unknown;
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */

@@ -6,6 +6,7 @@
 //! the extractor, the CORS prober, and the yt-dlp model types. Wire names
 //! and serialization are unchanged.
 
+use bakawatch_schema::room::PlaylistChapter;
 use bakawatch_schema::shared::PlaybackMode;
 use serde::Serialize;
 use std::fmt::Write as _;
@@ -182,6 +183,9 @@ pub struct ResolvedMedia {
     /// Labels of subtitle tracks the resolver cannot serve as text (image
     /// subtitles such as PGS, VobSub or DVB). Listed, never burned in.
     pub unavailable_text_tracks: Vec<String>,
+    /// Chapters the extractor reported, sorted and clamped to the duration
+    /// (see `resolve::chapters`); empty when there are fewer than two.
+    pub chapters: Vec<PlaylistChapter>,
 }
 
 /// True when `src` names an API key in its query (`ApiKey` or `api_key`,

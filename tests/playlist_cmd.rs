@@ -59,6 +59,7 @@ impl Extractor for FakeExtractor {
     ) -> Result<VideoInfo, ExtractFailure> {
         self.called.store(true, Ordering::SeqCst);
         Ok(VideoInfo {
+            chapters: Vec::new(),
             title: "Fake Video".to_owned(),
             duration_secs: Some(120),
             author: None,
@@ -115,6 +116,7 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
     let allow = AllowList::empty();
     let id = add_resolving(state, url, None, ctx, &dns, &allow).expect("add");
     let media = ResolvedMedia {
+        chapters: Vec::new(),
         source_url: url.to_owned(),
         playable_url: "https://cdn.example/720.mp4".to_owned(),
         title: format!("title for {url}"),

@@ -64,6 +64,7 @@ fn item(id: &str, duration_secs: Option<f64>) -> PlaylistItem {
         extra.insert("durationSeconds".to_owned(), json!(secs));
     }
     PlaylistItem {
+        chapters: Vec::new(),
         id: id.to_owned(),
         name: id.to_owned(),
         source_kind: "remote_url".to_owned(),

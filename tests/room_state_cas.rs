@@ -99,6 +99,7 @@ impl Fake {
 
 fn item(id: &str) -> PlaylistItem {
     PlaylistItem {
+        chapters: Vec::new(),
         id: id.to_owned(),
         name: id.to_owned(),
         source_kind: "remote_url".to_owned(),

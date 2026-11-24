@@ -40,6 +40,21 @@ pub struct Creator {
     pub kind: OwnerKind,
 }
 
+/// One chapter of a playlist item: a labelled span of the timeline.
+/// Sorted by start, inside the item's duration, never overlapping the next.
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistChapter {
+    /// Chapter start on the item timeline (ms).
+    pub start_ms: u64,
+    /// Chapter end on the item timeline (ms), after the start.
+    pub end_ms: u64,
+    /// Chapter title from the extractor; empty when the extractor gave none.
+    #[serde(default)]
+    pub title: String,
+}
+
 /// One playlist entry. Anything beyond the core fields rides along in `extra`.
 /// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -58,6 +73,9 @@ pub struct PlaylistItem {
     pub playable_url: String,
     #[serde(default)]
     pub ingest_status: String,
+    /// Chapters from the resolver (two or more, or none). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<PlaylistChapter>,
     #[serde(default, flatten)]
     pub extra: HashMap<String, serde_json::Value>,
 }

@@ -652,6 +652,24 @@ export type PlaylistAuthBody = {
 };
 
 /**
+ * One chapter of a playlist item: a labelled span of the timeline. Sorted by start, inside the item's duration, never overlapping the next.
+ */
+export type PlaylistChapter = {
+    /**
+     * Chapter start on the item timeline (ms).
+     */
+    startMs: number;
+    /**
+     * Chapter end on the item timeline (ms), after the start.
+     */
+    endMs: number;
+    /**
+     * Chapter title from the extractor; empty when the extractor gave none.
+     */
+    title?: string;
+};
+
+/**
  * One playlist entry. Anything beyond the core fields rides along in `extra`.
  */
 export type PlaylistItem = {
@@ -662,6 +680,10 @@ export type PlaylistItem = {
     sourceUrl?: string;
     playableUrl?: string;
     ingestStatus?: string;
+    /**
+     * Chapters from the resolver (two or more, or none). Omitted when empty.
+     */
+    chapters?: Array<PlaylistChapter>;
     [key: string]: unknown;
 };
 

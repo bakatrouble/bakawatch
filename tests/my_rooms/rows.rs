@@ -130,6 +130,7 @@ async fn rows_carry_current_item_and_viewer_count() {
     let mut state = create_room_state("queued-room", &uid, OwnerKind::User, 2000);
     state.playlist = vec![
         PlaylistItem {
+            chapters: Vec::new(),
             id: "second".to_owned(),
             name: String::new(),
             source_kind: "remote".to_owned(),
@@ -140,6 +141,7 @@ async fn rows_carry_current_item_and_viewer_count() {
             extra: std::collections::HashMap::default(),
         },
         PlaylistItem {
+            chapters: Vec::new(),
             id: "first".to_owned(),
             name: "First video".to_owned(),
             source_kind: "remote".to_owned(),
@@ -165,6 +167,7 @@ async fn rows_carry_current_item_and_viewer_count() {
     .await;
     let mut thumb = create_room_state("thumb-room", &uid, OwnerKind::User, 1500);
     thumb.playlist = vec![PlaylistItem {
+        chapters: Vec::new(),
         id: "only".to_owned(),
         name: "Titled".to_owned(),
         source_kind: "remote".to_owned(),

@@ -18,7 +18,7 @@ pub use presence::{PresenceFields, SeekPreview, ViewerMediaPreference};
 pub use split::{DurableRoom, EphemeralRoom};
 pub use state::{
     ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, Playback, PlaybackWait,
-    PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
+    PlaylistChapter, PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
     youtube_iframe_effective,
 };
 

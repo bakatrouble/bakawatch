@@ -11,6 +11,7 @@
 pub mod audio_lang;
 pub mod audio_tracks;
 pub mod captions;
+pub mod chapters;
 pub mod check;
 mod classify;
 pub mod cors_probe;
@@ -153,6 +154,7 @@ fn native_media(input_url: &str, shaped: &str, title: String) -> ResolvedMedia {
         paired_hls: None,
         thumbnail_url: None,
         unavailable_text_tracks: Vec::new(),
+        chapters: Vec::new(),
     }
 }
 
@@ -241,6 +243,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         None => plan(&playable_url, input.url, false, cors_allowed),
     };
 
+    let duration_secs = info.duration_secs.and_then(|d| u64::try_from(d).ok());
     Ok(ResolvedMedia {
         source_url: input.url.to_owned(),
         playable_url,
@@ -249,7 +252,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         } else {
             info.title.clone()
         },
-        duration_secs: info.duration_secs.and_then(|d| u64::try_from(d).ok()),
+        duration_secs,
         author: info.author.clone(),
         playback_mode,
         source_kind: SourceKind::Extracted,
@@ -261,6 +264,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         paired_hls: paired,
         thumbnail_url: None,
         unavailable_text_tracks: Vec::new(),
+        chapters: chapters::build_chapters(&info.chapters, duration_secs),
     })
 }
 

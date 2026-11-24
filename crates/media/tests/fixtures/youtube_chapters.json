@@ -1,0 +1,14 @@
+{
+  "id": "chap0000001",
+  "title": "Chaptered talk",
+  "duration": 120,
+  "webpage_url": "https://www.youtube.com/watch?v=chap0000001",
+  "extractor": "youtube",
+  "extractor_key": "Youtube",
+  "chapters": [
+    {"start_time": 0.0, "end_time": 40.0, "title": "Intro"},
+    {"start_time": 40.0, "end_time": 90.5, "title": "  Main part  "},
+    {"start_time": 90.5, "end_time": 130.0, "title": "Outro"}
+  ],
+  "formats": []
+}
