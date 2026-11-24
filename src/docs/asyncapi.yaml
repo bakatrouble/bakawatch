@@ -14,8 +14,6 @@ channels:
     messages:
       LocalMediaRead:
         $ref: "#/components/messages/LocalMediaRead"
-      SessionClock:
-        $ref: "#/components/messages/SessionClock"
       RoomDelete:
         $ref: "#/components/messages/RoomDelete"
       RoomJoin:
@@ -40,6 +38,8 @@ channels:
         $ref: "#/components/messages/LocalMediaSignalReceive"
       LocalMediaSignal:
         $ref: "#/components/messages/LocalMediaSignal"
+      SessionClock:
+        $ref: "#/components/messages/SessionClock"
       RoomJoinRejected:
         $ref: "#/components/messages/RoomJoinRejected"
       RoomControl:
@@ -93,16 +93,6 @@ operations:
     description: Answered with the requested chunk or an error.
     tags:
     - name: local-media
-  clock_message:
-    action: receive
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/SessionClock"
-    summary: Receive the session clock.
-    description: Server wall-clock anchor for presence staleness and heartbeat timing.
-    tags:
-    - name: session
   handle_room_delete:
     action: send
     channel:
@@ -225,6 +215,16 @@ operations:
     description: Offer, answer, or ICE candidate routed by target user.
     tags:
     - name: local-media
+  clock_message:
+    action: receive
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/SessionClock"
+    summary: Receive the session clock.
+    description: Server wall-clock anchor for presence staleness and heartbeat timing.
+    tags:
+    - name: session
   rejected_event:
     action: receive
     channel:

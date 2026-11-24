@@ -6,6 +6,9 @@
 //! Producers use `try_send` only, so a slow peer fills the 64-slot queue and
 //! is dropped with close code 1013 instead of blocking the server.
 
+pub(crate) mod heartbeat;
+pub(crate) mod queue;
+
 use axum::{
     body::Bytes,
     extract::{
@@ -26,12 +29,12 @@ use bakawatch_realtime::dispatch::router::error_event;
 
 use super::{
     MaybeSession, RequestIdDedupe, WsState, clock_message,
-    heartbeat::HeartbeatConfig,
     inbound::{SocketState, dispatch_inbound_envelope, room_for_message},
     now_ms,
-    queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP},
 };
 use bakawatch_schema::ws::ClientMessage;
+use heartbeat::HeartbeatConfig;
+use queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP};
 
 /// Close code when the per-socket outbound queue overflows (try again later).
 pub const CLOSE_QUEUE_FULL: u16 = 1013;
@@ -372,5 +375,4 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
 }
 
 #[cfg(test)]
-#[path = "transport_tests.rs"]
 mod tests;

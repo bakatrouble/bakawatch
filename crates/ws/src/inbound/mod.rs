@@ -17,6 +17,8 @@ mod local_media;
 mod playback;
 mod playlist;
 mod presence_media;
+#[cfg(test)]
+mod presence_media_tests;
 
 use std::collections::HashSet;
 

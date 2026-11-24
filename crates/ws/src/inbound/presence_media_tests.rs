@@ -10,11 +10,12 @@
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
-use super::inbound::SocketState;
+use super::SocketState;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_schema::ws::ClientMessage;
 
-use super::{WsState, dispatch_inbound_envelope};
+use super::dispatch_inbound_envelope;
+use crate::WsState;
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;

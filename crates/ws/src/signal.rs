@@ -216,5 +216,4 @@ pub async fn handle_webrtc_signal(
 }
 
 #[cfg(test)]
-#[path = "signal_tests.rs"]
 mod tests;

@@ -8,25 +8,23 @@
 //! * Session to account resolution lives in `bakawatch-auth` (`session_accounts`);
 //!   the binary injects it into [`WsState`].
 
-mod heartbeat;
 mod inbound;
-mod queue;
 pub(crate) mod signal;
 mod transport;
 
 #[cfg(test)]
 mod default_config_tests;
-#[cfg(test)]
-mod presence_media_tests;
 
-pub use heartbeat::{HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message, now_ms};
 pub(crate) use inbound::handle_binary_chunk;
 pub use inbound::{MaybeSession, SocketState, dispatch_inbound_envelope};
-pub use queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP, RequestIdDedupe};
 pub use signal::{
     SDP_MAX_LEN, SIGNAL_MESSAGE_TYPE, TARGET_NOT_IN_ROOM_CODE, handle_webrtc_signal, signal_event,
     target_in_room,
 };
+pub use transport::heartbeat::{
+    HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message, now_ms,
+};
+pub use transport::queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP, RequestIdDedupe};
 pub use transport::{
     CLOSE_DRAINING, CLOSE_HANDSHAKE_TIMEOUT, CLOSE_PONG_TIMEOUT, CLOSE_QUEUE_FULL, SocketConfig,
     handle_socket, ws_handler,
