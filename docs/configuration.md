@@ -283,6 +283,30 @@ Tracks (SYNC-246), read from the chosen media source's streams:
   are listed in `unavailableTextTracks` on the item.
 - every track URL carries the key and is minted before it is stored.
 
+## SponsorBlock segments (SYNC-259)
+
+YouTube items can carry SponsorBlock segments (sponsor, self-promo, intro,
+outro, …): they are drawn on the room seekbar and the room skips the
+categories it is set to skip, server-side, so every viewer skips together.
+The room's SponsorBlock switch and per-category modes (Skip / Show only / Off)
+live in Room settings, owner-only.
+
+Segments come from the SponsorBlock `skipSegments` API by YouTube video id,
+fetched once per item at resolve time through the media egress with a 5 s
+timeout. The base URL is configuration and has no default:
+
+- env: `MEDIA__SPONSORBLOCK_BASE_URL`;
+- TOML: `sponsorblock_base_url` under `[media]`.
+
+There is no flag form: the base URL is a deployment setting.
+
+The request is `<base>/api/skipSegments?videoID=…&categories=…&actionType=skip`,
+so a base with a path prefix keeps it. Unset base means no fetch at all and
+every item plays as before; a failed fetch, a non-YouTube source, or an
+unknown body shape also just leaves the item without segments. Only `skip`
+actions in the eight known categories are kept, clamped to the item duration,
+sorted, and capped at 100 per item.
+
 ## `.env` files
 
 `--env-file <path>` or `BAKAWATCH_ENV_FILE` reads one `.env` file, above the

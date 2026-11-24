@@ -117,6 +117,7 @@ Defaults are shown as they apply when the key is absent from every layer.
 | `no_proxy` | `MEDIA__NO_PROXY` | `--no-proxy` | unset | Hosts dialed directly, bypassing the upstream. `*` matches all; a bare name matches the host and its subdomains; `.name` matches subdomains only. |
 | `proxy_allow_private_hosts` | `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS` | `--proxy-allow-private-hosts` | empty | Hostnames, IPs, or CIDRs exempt from the private-address block. Cloud metadata addresses and hostnames can never be listed. |
 | `jellyfin` | `MEDIA__JELLYFIN_BASE_URL` + `MEDIA__JELLYFIN_API_KEY` (one server) | none (keys stay out of argv) | empty | Jellyfin servers as `[[media.jellyfin]]` tables with `base_url` and `api_key`. Pasted item, Download and stream links on them play through the relay; keys stay server-side. Configured hosts join the private-host allowlist. |
+| `sponsorblock_base_url` | `MEDIA__SPONSORBLOCK_BASE_URL` | none | unset | SponsorBlock API base for YouTube items; segments are drawn on the room seekbar and skipped server-side. Unset fetches nothing. |
 
 #### `[realtime]`: rooms and imports
 

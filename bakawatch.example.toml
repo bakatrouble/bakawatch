@@ -48,6 +48,9 @@ proxy_allow_private_hosts = []
 # [[media.jellyfin]]
 # base_url = "https://jellyfin.example"
 # api_key = ""
+# SponsorBlock API base for YouTube items (SYNC-259): segments on the room
+# seekbar and server-side skips. Unset fetches nothing.
+# sponsorblock_base_url = "https://sponsorblock.example"
 
 [realtime]
 # Temporary-room sweep interval in seconds, 60..=86400.
