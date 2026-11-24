@@ -7,6 +7,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { chooseSwitchableAudio, useSwitchableAudio } from '../../../player/audio-choices';
     import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../../player/auto-tracks';
+    import { useUnavailableCaptions } from '../../../player/caption-choices';
     import { filterTracks } from '../../../player/track-filter';
     import SkinIcon from './SkinIcon';
     import { findPlayerStore } from './usePlayerSkin';
@@ -17,7 +18,12 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
         language: string | null;
         badge: string | null;
         kind: string | null;
+        // Listed but not selectable (image subtitles the player cannot show).
+        disabled: boolean;
+        note: string | null;
     }
+
+    const UNAVAILABLE_NOTE = 'image subtitles not supported';
 
     const props = defineProps<{
         kind: 'audio' | 'captions';
@@ -30,6 +36,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
     const showAuto = ref(false);
     const autoLabels = useAutoDubbedAudioLabels();
     const switchable = useSwitchableAudio();
+    const unavailable = useUnavailableCaptions();
     const entries = ref<MenuEntry[]>([]);
     const selectedId = ref('');
     let unsubscribe: (() => void) | null = null;
@@ -60,6 +67,8 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                         language: choice.language,
                         badge: null,
                         kind: null,
+                        disabled: false,
+                        note: null,
                     })),
                     selected: switchable.selectedId.value ?? '',
                 };
@@ -72,6 +81,8 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                     language: track.language ?? null,
                     badge: null,
                     kind: null,
+                    disabled: false,
+                    note: null,
                 }));
                 const selected = (audio?.audioTrackList ?? []).find((track) => track.enabled);
                 return { list, selected: selected?.id ?? '' };
@@ -85,7 +96,15 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                 counts.set(track.label, (counts.get(track.label) ?? 0) + 1);
             }
             const list: MenuEntry[] = [
-                { id: OFF_ID, label: 'Off', language: null, badge: null, kind: null },
+                {
+                    id: OFF_ID,
+                    label: 'Off',
+                    language: null,
+                    badge: null,
+                    kind: null,
+                    disabled: false,
+                    note: null,
+                },
                 ...tracks.map((track) => ({
                     id: track.id,
                     label: track.label,
@@ -97,6 +116,17 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                                 : 'SUB'
                             : null,
                     kind: track.kind,
+                    disabled: false,
+                    note: null,
+                })),
+                ...unavailable.published.value.map((label, position) => ({
+                    id: `unavailable-${position}`,
+                    label,
+                    language: null,
+                    badge: null,
+                    kind: null,
+                    disabled: true,
+                    note: UNAVAILABLE_NOTE,
                 })),
             ];
             const showing = tracks.find((track) => track.mode === 'showing');
@@ -126,7 +156,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
     }
 
     function select(entry: MenuEntry): void {
-        if (!store) {
+        if (!store || entry.disabled) {
             return;
         }
         try {
@@ -191,7 +221,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
 
     // A new item or a stored audio choice changes the switchable list without
     // a store update, so the menu re-reads on those too.
-    watch([switchable.published, switchable.selectedId], () => refresh());
+    watch([switchable.published, switchable.selectedId, unavailable.published], () => refresh());
 
     onMounted(() => {
         store = findPlayerStore(rootRef.value);
@@ -234,6 +264,8 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                     data-menu-item
                     role="menuitemradio"
                     :aria-checked="selectedId === entry.id"
+                    :disabled="entry.disabled"
+                    :aria-disabled="entry.disabled"
                     class="skin-menu-item"
                     @click="select(entry)"
                 >
@@ -243,6 +275,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                             entry.badge
                         }}</sup>
                     </span>
+                    <span v-if="entry.note" class="text-xs text-white/65">{{ entry.note }}</span>
                     <skin-icon
                         name="check"
                         class="skin-menu-icon size-4.5"
@@ -310,5 +343,9 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
 
     .skin-track-menu-search {
         @apply mx-2 mb-1 rounded-md bg-white/10 px-2 py-1.5 text-sm outline-none placeholder:text-white/50 focus:bg-white/15;
+    }
+
+    .skin-menu-item:disabled {
+        @apply cursor-not-allowed opacity-50;
     }
 </style>
