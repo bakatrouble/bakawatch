@@ -2911,8 +2911,7 @@ dependencies = [
 [[package]]
 name = "media-seek"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbe0e43b318d814c09360b4c525ef4caa324f079be72936efc73b8cf216ec2e3"
+source = "git+https://github.com/bakatrouble/yt-dlp?branch=fix%2Fhttp-proxy-all-schemes#65eda5237137e88671c75df57201c336cd5816e7"
 dependencies = [
  "futures-util",
  "thiserror 2.0.21",
@@ -4655,7 +4654,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a253edfdea34032da21af84e16fcc94f4c7a6ba237f9f3bc2dbf43cea8535c44"
 dependencies = [
  "annotate-snippets",
- "base64 0.23.1",
+ "base64 0.22.1",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",
@@ -5289,7 +5288,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -6417,8 +6416,7 @@ dependencies = [
 [[package]]
 name = "yt-dlp"
 version = "2.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc62a3a9e416ccfbca0556de001de202a7bcb1c46f30c76a65a70204d91fe284"
+source = "git+https://github.com/bakatrouble/yt-dlp?branch=fix%2Fhttp-proxy-all-schemes#65eda5237137e88671c75df57201c336cd5816e7"
 dependencies = [
  "async-trait",
  "cfg-if",
