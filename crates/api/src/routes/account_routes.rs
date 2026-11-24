@@ -35,7 +35,7 @@ pub struct PasswordState {
     pub store: Store,
     /// Live session records (deleted on revoke).
     pub sessions: ValkeySessionStore,
-    /// Copied from [`ServeConfig`](bakawatch_config::ServeConfig) at startup.
+    /// Copied from [`AuthArgs`](bakawatch_auth::config::AuthArgs) at startup.
     pub config: AuthConfig,
 }
 

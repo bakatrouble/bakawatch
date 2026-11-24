@@ -25,7 +25,7 @@ use serde_json::Value;
 
 use crate::ratelimit_layers::media_check_limit;
 use crate::routes::http_problem::problem_response;
-use bakawatch_config::ServeConfig;
+use bakawatch_media::config::MediaArgs;
 use bakawatch_media::proxy::SystemDns;
 use bakawatch_media::resolve::Extractor;
 use bakawatch_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
@@ -158,18 +158,18 @@ where
 pub type ProductionDeps = CheckDeps<YtDlp, ReqwestTransport, SystemDns>;
 
 /// Production route: [`router`] over [`ProductionDeps`].
-pub fn production_router(config: &ServeConfig, ytdlp: YtDlp) -> Result<Router, String> {
-    production_router_with_metrics(config, ytdlp, RateLimitMetrics::new())
+pub fn production_router(media: &MediaArgs, ytdlp: YtDlp) -> Result<Router, String> {
+    production_router_with_metrics(media, ytdlp, RateLimitMetrics::new())
 }
 
 /// Production route counting 429s into `metrics` (the handle `/api/health`
 /// snapshots). Fails startup on a malformed allowlist (fail closed, loud).
 pub fn production_router_with_metrics(
-    config: &ServeConfig,
+    media: &MediaArgs,
     ytdlp: YtDlp,
     metrics: RateLimitMetrics,
 ) -> Result<Router, String> {
-    let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
+    let allow = AllowList::from_entries(&media.proxy_allow_private_hosts_normalized())
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
     Ok(router_with_metrics(
         ProductionDeps {

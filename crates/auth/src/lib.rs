@@ -11,6 +11,7 @@ pub mod account;
 pub mod accounts;
 pub mod admin;
 pub mod caller;
+pub mod config;
 pub mod local;
 pub mod local_async;
 pub mod local_flow;

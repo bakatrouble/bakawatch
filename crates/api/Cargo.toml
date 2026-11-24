@@ -10,7 +10,6 @@ bakawatch-realtime.workspace = true
 bakawatch-schema.workspace = true
 bakawatch-auth.workspace = true
 bakawatch-telemetry.workspace = true
-bakawatch-config.workspace = true
 bakawatch-ratelimit.workspace = true
 axum.workspace = true
 tokio.workspace = true

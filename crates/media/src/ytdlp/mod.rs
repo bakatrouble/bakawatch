@@ -4,7 +4,8 @@
 //! pipeline. What this module owns:
 //!
 //! * building the crate [`yt_dlp::Downloader`] from [`YtDlpConfig`], which
-//!   carries the already-parsed `ServeConfig` values (no second env lookup);
+//!   carries the already-parsed [`MediaArgs`](crate::config::MediaArgs) values
+//!   (no second env lookup);
 //! * bounding extraction concurrency ([`tokio::sync::Semaphore`]) and
 //!   wall-clock time ([`tokio::time::timeout`]) around every extract;
 //! * passing the proxy to the crate via [`yt_dlp::client::proxy::ProxyConfig`];

@@ -13,10 +13,11 @@ use axum::response::Response;
 
 use crate::ratelimit_layers::{proxy_ip_limit, proxy_token_limit};
 use crate::routes::http_problem::problem_response;
-use bakawatch_config::ServeConfig;
+use bakawatch_media::config::MediaArgs;
 use bakawatch_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream, SystemDns};
 use bakawatch_media::url_safety::guard::AllowList;
 use bakawatch_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
+use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::fanout::Fanout;
 use bakawatch_realtime::resolve::stale_refresh::StaleRefresh;
 use bakawatch_store::Store;
@@ -39,10 +40,16 @@ pub fn proxy_error_response(err: ProxyError) -> Response {
 /// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud). The
 /// stale-refresh hook re-resolves expired items through the T19 resolver and
 /// fans out `room:snapshot` on `fanout`.
-pub fn router(store: &Store, config: &ServeConfig, fanout: &Fanout) -> Result<Router, String> {
+pub fn router(
+    store: &Store,
+    media: &MediaArgs,
+    ws_config: &WsConfig,
+    fanout: &Fanout,
+) -> Result<Router, String> {
     router_with_metrics(
         store,
-        config,
+        media,
+        ws_config,
         fanout,
         bakawatch_ratelimit::metrics::RateLimitMetrics::new(),
     )
@@ -52,11 +59,12 @@ pub fn router(store: &Store, config: &ServeConfig, fanout: &Fanout) -> Result<Ro
 /// `/api/health` snapshots). Same failure behavior as [`router`].
 pub fn router_with_metrics(
     store: &Store,
-    config: &ServeConfig,
+    media: &MediaArgs,
+    ws_config: &WsConfig,
     fanout: &Fanout,
     metrics: bakawatch_ratelimit::metrics::RateLimitMetrics,
 ) -> Result<Router, String> {
-    let allow = AllowList::from_entries(&config.proxy_allow_private_hosts)
+    let allow = AllowList::from_entries(&media.proxy_allow_private_hosts_normalized())
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
     Ok(bakawatch_media::proxy::router_with(
         ProxyState {
@@ -65,11 +73,7 @@ pub fn router_with_metrics(
             upstream: ReqwestUpstream::new()
                 .map_err(|e| format!("media egress client failed: {e}"))?,
             rooms: store.live.clone(),
-            stale_hook: StaleRefresh::live(
-                store,
-                fanout,
-                &crate::ws_config::ws_config_from_serve(config),
-            ),
+            stale_hook: StaleRefresh::live(store, fanout, ws_config),
             hls: ProxyHls::new(store.tokens.clone(), SystemDns, allow.clone()),
             allow,
         },

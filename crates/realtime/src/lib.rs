@@ -9,8 +9,9 @@
 //!
 //! Layout:
 //!
-//! * [`config`]: the engine-owned [`config::WsConfig`] filled from the API
-//!   serve config (the crate never imports the config layer).
+//! * [`config`]: the [`config::RealtimeArgs`] clap group and the
+//!   engine-owned [`config::WsConfig`] filled from the owning args (the crate
+//!   never reads the environment).
 //! * [`room`]: room rules, the persisted record, and the state mutations
 //!   (playback, presence, roles, settings); [`room::lifecycle`] creates,
 //!   deletes, and sweeps rooms.

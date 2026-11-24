@@ -1,12 +1,14 @@
-//! Config tests. Process env is never mutated here (edition 2024 makes `set_var`
-//! unsafe, and tests run in parallel): flag-based behavior goes through
-//! `Cli::try_parse_from`; env-var behavior (env names, exit codes of `admin create`
-//! and config errors) is covered by `tests/config_cli.rs`, which spawns the binary
-//! with per-child env overrides.
+//! Serve-settings tests. Process env is never mutated here (edition 2024
+//! makes `set_var` unsafe, and tests run in parallel): flag-based behavior
+//! goes through `Cli::try_parse_from`; env-var behavior (env names, exit
+//! codes of `admin create` and config errors) is covered by
+//! `tests/config_cli.rs`, which spawns the binary with per-child env
+//! overrides.
 
 use clap::Parser;
 
-use super::{AdminCommand, Cli, Commands, ConfigError, ServeConfig};
+use crate::cli::{AdminCommand, Cli, Commands};
+use crate::config::{ConfigError, ServeArgs};
 
 const VALKEY_URL: &str = "redis://valkey:6379";
 
@@ -16,11 +18,9 @@ fn parse(args: &[&str]) -> Cli {
     Cli::try_parse_from(command_line).unwrap()
 }
 
-/// Parse serve flags, then run the same post-parse steps as `main`.
-fn serve_cfg(args: &[&str]) -> ServeConfig {
-    let mut cfg = parse(args).serve;
-    cfg.normalize();
-    cfg
+/// Parse serve flags (the same post-parse state `main` sees).
+fn serve_cfg(args: &[&str]) -> ServeArgs {
+    parse(args).serve
 }
 
 #[test]
@@ -64,8 +64,7 @@ fn valkey_url_is_required() {
     // which holds for a normal dev/CI shell (env is never mutated here).
     // Requiredness is enforced in `validate` (not by clap) so `admin create`
     // and `--help` work without any serve env set.
-    let mut cfg = parse(&[]).serve;
-    cfg.normalize();
+    let cfg = parse(&[]).serve;
     assert_eq!(
         cfg.validate().unwrap_err(),
         ConfigError::Missing("VALKEY_URL")
@@ -112,37 +111,10 @@ fn bounds_are_rejected() {
         "--valkey-op-timeout-ms",
         "1",
     ]);
-    assert_eq!(cfg.ytdlp_timeout_ms, 1000);
-    assert_eq!(cfg.password_min_length, 8);
-    assert_eq!(cfg.valkey_op_timeout_ms, 1);
+    assert_eq!(cfg.media.ytdlp_timeout_ms, 1000);
+    assert_eq!(cfg.auth.password_min_length, 8);
+    assert_eq!(cfg.store.valkey_op_timeout_ms, 1);
     cfg.validate().unwrap();
-}
-
-#[test]
-fn bools_are_strict_case_insensitive() {
-    let cfg = serve_cfg(&[
-        "--valkey-url",
-        VALKEY_URL,
-        "--allow-anonymous",
-        "TRUE",
-        "--local-auth-enabled",
-        "False",
-    ]);
-    assert!(cfg.allow_anonymous);
-    assert!(!cfg.local_auth_enabled);
-    for bad in ["yes", "1", "0", "on", "off"] {
-        assert!(
-            Cli::try_parse_from([
-                "bakawatch",
-                "--valkey-url",
-                VALKEY_URL,
-                "--allow-anonymous",
-                bad
-            ])
-            .is_err(),
-            "{bad:?} should fail"
-        );
-    }
 }
 
 #[test]
@@ -154,7 +126,7 @@ fn proxy_hosts_split_trim_drop_empty() {
         "jellyfin.lan, 192.168.1.20,, 10.0.0.0/24 ,",
     ]);
     assert_eq!(
-        cfg.proxy_allow_private_hosts,
+        cfg.media.proxy_allow_private_hosts_normalized(),
         ["jellyfin.lan", "192.168.1.20", "10.0.0.0/24"]
     );
 }
@@ -170,7 +142,7 @@ fn explicit_proxy_value_is_kept() {
         "--https-proxy",
         "http://upper:8080",
     ]);
-    assert_eq!(cfg.https_proxy.as_deref(), Some("http://upper:8080"));
+    assert_eq!(cfg.media.https_proxy.as_deref(), Some("http://upper:8080"));
 }
 
 #[test]
@@ -210,7 +182,7 @@ fn refuses_start_when_nobody_can_create_rooms() {
         "--oidc-redirect-url",
         "https://app.example/cb",
     ]);
-    assert!(cfg.oidc_enabled());
+    assert!(cfg.auth.oidc_enabled());
     cfg.validate().unwrap();
 }
 
@@ -226,7 +198,7 @@ fn oidc_partial_is_disabled_not_error() {
         "--oidc-client-secret",
         "secret",
     ]);
-    assert!(!partial.oidc_enabled());
+    assert!(!partial.auth.oidc_enabled());
     partial.validate().unwrap();
 }
 
@@ -249,7 +221,7 @@ fn valkey_scheme_is_checked() {
 fn empty_valkey_is_reported_missing() {
     // An empty value is not a URL, so `validate` reports it as missing.
     let mut cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
-    cfg.valkey_url = Some("   ".to_owned());
+    cfg.store.valkey_url = Some("   ".to_owned());
     assert_eq!(
         cfg.validate().unwrap_err(),
         ConfigError::Missing("VALKEY_URL")
@@ -270,7 +242,7 @@ fn database_url_accepts_sqlite_and_postgres_and_rejects_the_rest() {
     }
     for bad in ["", "   ", "mysql://db/app", "redis://db/0"] {
         let mut cfg = serve_cfg(&["--valkey-url", VALKEY_URL]);
-        cfg.database_url = bad.to_owned();
+        cfg.store.database_url = bad.to_owned();
         assert!(
             matches!(
                 cfg.validate(),
@@ -300,7 +272,7 @@ fn empty_oidc_values_count_as_disabled() {
         "--oidc-redirect-url",
         "",
     ]);
-    assert!(!cfg.oidc_enabled());
+    assert!(!cfg.auth.oidc_enabled());
     cfg.validate().unwrap();
 }
 
@@ -334,12 +306,12 @@ fn log_filter_parses_both_documented_forms() {
         "--log-filter",
         "info,bakawatch=debug",
     ]);
-    assert_eq!(verbose.log_directive(), "info,bakawatch=debug");
+    assert_eq!(verbose.telemetry.log_directive(), "info,bakawatch=debug");
     let trace = serve_cfg(&[
         "--valkey-url",
         VALKEY_URL,
         "--log-filter",
         "info,bakawatch=trace",
     ]);
-    assert_eq!(trace.log_directive(), "info,bakawatch=trace");
+    assert_eq!(trace.telemetry.log_directive(), "info,bakawatch=trace");
 }

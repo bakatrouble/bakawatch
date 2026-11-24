@@ -49,7 +49,7 @@ fn serving_child(cmd: &mut Command) -> Child {
 #[test]
 fn empty_numeric_and_bool_env_fails_to_parse() {
     // Default clap behavior: an empty value goes to the value parser,
-    // so numbers and strict bools fail parsing (exit code 2).
+    // so numbers and bools fail parsing (exit code 2).
     let mut cmd = bin();
     cmd.env("VALKEY_URL", "redis://127.0.0.1:9")
         .env("PORT", "")

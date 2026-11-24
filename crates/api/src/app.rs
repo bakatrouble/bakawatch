@@ -10,15 +10,17 @@
 use axum::Router;
 use axum::http::StatusCode;
 
+use crate::config::{ApiArgs, ApiConfig};
 use crate::routes::http_problem::{problem_for_status, with_problem_layer};
 use crate::routes::{
     account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
 use crate::session::session_layer;
+use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::session_store::ValkeySessionStore;
-use bakawatch_config::ServeConfig;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 
@@ -28,20 +30,26 @@ async fn api_not_found() -> axum::response::Response {
 
 /// The nine session-gated mounts, merged into one router. The session layer
 /// wraps only this group.
-fn auth_group(config: &ServeConfig, store: &Store, hub: &RoomHub) -> Router {
-    let auth_state = auth::AuthState::new(store.clone(), config.into());
-    let me_state = me::MeState::new(store.clone(), config.into());
+fn auth_group(
+    api: &ApiArgs,
+    auth_args: &AuthArgs,
+    ws_config: &WsConfig,
+    store: &Store,
+    hub: &RoomHub,
+) -> Router {
+    let auth_state = auth::AuthState::new(store.clone(), auth_args.into());
+    let me_state = me::MeState::new(store.clone(), auth_args.into());
     let my_rooms_state = my_rooms::MyRoomsState::new(store.clone());
     let password_state = account_routes::PasswordState::new(
         store.clone(),
         ValkeySessionStore::new(store.sessions.clone()),
-        config.into(),
+        auth_args.into(),
     );
     let oidc_state =
-        oidc_routes::OidcState::new(store.clone(), oidc_routes::oidc_config_from_serve(config));
+        oidc_routes::OidcState::new(store.clone(), oidc_routes::oidc_config(auth_args));
     let rooms_state = rooms::RoomsState::new(store.clone()).with_hub(hub.clone());
     let playlist_state =
-        playlist::PlaylistState::new(store.clone(), config.clone()).with_hub(hub.clone());
+        playlist::PlaylistState::new(store.clone(), ws_config.clone()).with_hub(hub.clone());
     let admin_state = admin::AdminState::new(store.clone());
     Router::new()
         .merge(auth::router(auth_state))
@@ -53,10 +61,7 @@ fn auth_group(config: &ServeConfig, store: &Store, hub: &RoomHub) -> Router {
         .merge(playlist::router(playlist_state))
         .merge(admin::router(admin_state.clone()))
         .merge(admin_rooms::router(admin_state))
-        .layer(session_layer(
-            &store.sessions,
-            config.public_domain.as_deref(),
-        ))
+        .layer(session_layer(&store.sessions, api.public_domain.as_deref()))
 }
 
 /// Build the `/api` router: every REST route under the nest, with its own
@@ -68,7 +73,8 @@ fn auth_group(config: &ServeConfig, store: &Store, hub: &RoomHub) -> Router {
 ///
 /// A media proxy or media check that cannot be built from the config.
 pub fn build_api_router(
-    config: &ServeConfig,
+    config: &ApiConfig,
+    ws_config: &WsConfig,
     store: &Store,
     ytdlp: Option<bakawatch_media::ytdlp::YtDlp>,
     hub: &RoomHub,
@@ -78,24 +84,33 @@ pub fn build_api_router(
     let health_state = health::HealthState::live(store, hub, ytdlp.as_ref())
         .with_rate_metrics(rate_metrics.clone());
     let fanout = hub.fanout().clone();
-    let proxy = proxy::router_with_metrics(store, config, &fanout, rate_metrics.clone())
-        .map_err(|err| format!("media proxy disabled: {err}"))?;
+    let proxy = proxy::router_with_metrics(
+        store,
+        &config.media,
+        ws_config,
+        &fanout,
+        rate_metrics.clone(),
+    )
+    .map_err(|err| format!("media proxy disabled: {err}"))?;
     let mut api = health::router(health_state)
         .merge(docs)
         .merge(proxy)
         .merge(thumbnails::router())
         .merge(local::router());
     if let Some(handle) = ytdlp {
-        let check =
-            media_check::production_router_with_metrics(config, handle, rate_metrics.clone())
-                .map_err(|err| format!("media check disabled: {err}"))?;
+        let check = media_check::production_router_with_metrics(
+            &config.media,
+            handle,
+            rate_metrics.clone(),
+        )
+        .map_err(|err| format!("media check disabled: {err}"))?;
         api = api.merge(check);
     }
     if let Some(local_range) = local_range::live_range_service(hub) {
         api = api.merge(local_range::router(local_range.clone()));
         api = api.merge(local_hls::router(local_range));
     }
-    api = api.merge(auth_group(config, store, hub));
+    api = api.merge(auth_group(&config.api, &config.auth, ws_config, store, hub));
     api = api.fallback(api_not_found);
     Ok(Router::new().nest("/api", api))
 }
@@ -104,9 +119,8 @@ pub fn build_api_router(
 /// the origin guard, then in the RFC 9457 normalizer. The normalizer is
 /// outermost here, so the origin guard's answers are covered too. The SPA
 /// and OTLP stay outside this layer: the binary merges them afterwards.
-pub fn surface(config: &ServeConfig, router: Router) -> Router {
-    let origin_guard =
-        origin_guard::OriginGuard::from_public_domain(config.public_domain.as_deref());
+pub fn surface(api: &ApiArgs, router: Router) -> Router {
+    let origin_guard = origin_guard::OriginGuard::from_public_domain(api.public_domain.as_deref());
     let guarded = router.layer(axum::middleware::from_fn_with_state(
         origin_guard,
         origin_guard::guard_middleware,

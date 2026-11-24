@@ -29,8 +29,9 @@ use super::error::YtDlpError;
 use super::gate::with_slot;
 use super::metrics::{MetricsHook, YtDlpMetrics};
 
-/// Settings for [`YtDlp`]: the small config struct the API crate fills from
-/// its already-parsed serve config (uppercase `HTTP_PROXY`/`HTTPS_PROXY`/
+/// Settings for [`YtDlp`]: the small config struct
+/// [`MediaArgs::ytdlp_config`](crate::config::MediaArgs::ytdlp_config) fills
+/// from its already-parsed media args (uppercase `HTTP_PROXY`/`HTTPS_PROXY`/
 /// `NO_PROXY` via clap; no second env lookup happens here).
 #[derive(Debug, Clone)]
 pub struct YtDlpConfig {

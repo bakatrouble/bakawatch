@@ -29,6 +29,7 @@
 
 pub mod admin;
 pub mod cli_admin;
+pub mod config;
 pub mod contract;
 mod contract_checks;
 mod contract_rename;

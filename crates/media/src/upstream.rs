@@ -27,7 +27,7 @@
 //!   is automatic and always on unless [`reqwest::ClientBuilder::no_proxy`]
 //!   is called. Nothing is added here.
 //! - Clap parses the uppercase `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` into
-//!   the API `ServeConfig` for logging and for yt-dlp
+//!   the media args for logging and for yt-dlp
 //!   (`Downloader::builder().with_proxy`), but this client does NOT re-read
 //!   those fields. A second manual lookup would miss the lowercase
 //!   spellings and `ALL_PROXY`, so no config is threaded through at all:
@@ -61,8 +61,8 @@ fn build_upstream_client(
 /// Honors the process proxy environment by default (see module docs):
 /// reqwest reads the variables itself, in both cases. Sets only a connect
 /// timeout; streaming callers manage their own read budgets. Takes no
-/// config argument: the API `ServeConfig` carries nothing this
-/// client needs beyond what reqwest already reads.
+/// config argument: the media args carry nothing this client needs beyond
+/// what reqwest already reads.
 pub fn upstream_client() -> Result<reqwest::Client, reqwest::Error> {
     build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)
 }

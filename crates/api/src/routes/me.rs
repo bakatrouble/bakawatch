@@ -21,19 +21,19 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::routes::http_problem::problem_response;
-use bakawatch_config::ServeConfig;
+use bakawatch_auth::config::AuthArgs;
 use bakawatch_schema::http::{MeResponse, MeUser};
 use bakawatch_store::Store;
 
-/// Config knobs this route reads (copied out of [`ServeConfig`]).
+/// Config knobs this route reads (copied out of [`AuthArgs`]).
 #[derive(Debug, Clone)]
 pub struct MeConfig {
     /// `ALLOW_ANONYMOUS`: anonymous `canCreateRooms`.
     pub allow_anonymous: bool,
 }
 
-impl From<&ServeConfig> for MeConfig {
-    fn from(cfg: &ServeConfig) -> Self {
+impl From<&AuthArgs> for MeConfig {
+    fn from(cfg: &AuthArgs) -> Self {
         Self {
             allow_anonymous: cfg.allow_anonymous,
         }
@@ -45,7 +45,7 @@ impl From<&ServeConfig> for MeConfig {
 pub struct MeState {
     /// The store (accounts).
     pub store: Store,
-    /// Copied from [`ServeConfig`] at startup.
+    /// Copied from [`AuthArgs`] at startup.
     pub config: MeConfig,
 }
 

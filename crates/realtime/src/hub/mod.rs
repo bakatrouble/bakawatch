@@ -80,7 +80,7 @@ impl RoomHub {
         self
     }
 
-    /// Override the serve config (production wires the real config here).
+    /// Override the engine config (production wires the real config here).
     #[must_use]
     pub fn with_serve_config(mut self, serve: WsConfig) -> Self {
         self.serve = serve;

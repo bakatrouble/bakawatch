@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/config", "crates/ratelimit"]
+members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/ratelimit"]
 
 # Every dependency is declared once here. Members reference an entry with
 # `name.workspace = true`. A member may add features next to `workspace = true`,
@@ -19,7 +19,6 @@ bakawatch-realtime = { version = "0.1.0", path = "crates/realtime" }
 bakawatch-api = { version = "0.1.0", path = "crates/api" }
 bakawatch-auth = { version = "0.1.0", path = "crates/auth" }
 bakawatch-telemetry = { version = "0.1.0", path = "crates/telemetry" }
-bakawatch-config = { version = "0.1.0", path = "crates/config" }
 bakawatch-ratelimit = { version = "0.1.0", path = "crates/ratelimit" }
 # Third-party crates.
 axum = { version = "=0.8.9", features = ["ws"] }
@@ -79,7 +78,6 @@ bakawatch-realtime.workspace = true
 bakawatch-api.workspace = true
 bakawatch-auth.workspace = true
 bakawatch-telemetry.workspace = true
-bakawatch-config.workspace = true
 bakawatch-ratelimit.workspace = true
 axum.workspace = true
 futures-util.workspace = true

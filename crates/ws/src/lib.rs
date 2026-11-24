@@ -97,7 +97,7 @@ impl WsState {
         }
     }
 
-    /// Override the serve config (production wires the real config here).
+    /// Override the engine config (production wires the real config here).
     #[must_use]
     pub fn with_serve_config(self, serve: WsConfig) -> Self {
         Self {

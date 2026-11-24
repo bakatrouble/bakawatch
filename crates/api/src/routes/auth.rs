@@ -21,8 +21,8 @@ use serde::Serialize;
 use tower_sessions::Session;
 
 use crate::routes::http_problem::{problem_response, problem_response_with_headers};
+use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::local_flow::{self, LoginRefusal, RegisterRefusal};
-use bakawatch_config::ServeConfig;
 use bakawatch_schema::http::{AuthUser, Credentials};
 use bakawatch_store::Store;
 
@@ -30,7 +30,7 @@ use bakawatch_store::Store;
 /// users and wrong passwords.
 pub const INVALID_CREDENTIALS: &str = "invalid_credentials";
 
-/// Config knobs this API reads (copied out of [`ServeConfig`] so handlers
+/// Config knobs this API reads (copied out of [`AuthArgs`] so handlers
 /// never re-read env themselves).
 #[derive(Debug, Clone)]
 pub struct AuthConfig {
@@ -40,8 +40,8 @@ pub struct AuthConfig {
     pub password_min_length: u32,
 }
 
-impl From<&ServeConfig> for AuthConfig {
-    fn from(cfg: &ServeConfig) -> Self {
+impl From<&AuthArgs> for AuthConfig {
+    fn from(cfg: &AuthArgs) -> Self {
         Self {
             local_auth_enabled: cfg.local_auth_enabled,
             password_min_length: cfg.password_min_length,
@@ -54,7 +54,7 @@ impl From<&ServeConfig> for AuthConfig {
 pub struct AuthState {
     /// The store: accounts and the login throttle counters.
     pub store: Store,
-    /// Copied from [`ServeConfig`] at startup.
+    /// Copied from [`AuthArgs`] at startup.
     pub config: AuthConfig,
 }
 

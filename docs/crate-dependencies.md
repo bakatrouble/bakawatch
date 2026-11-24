@@ -9,7 +9,6 @@ flowchart TD
     root["bakawatch"]
     api["bakawatch-api"]
     auth["bakawatch-auth"]
-    config["bakawatch-config"]
     media["bakawatch-media"]
     ratelimit["bakawatch-ratelimit"]
     realtime["bakawatch-realtime"]
@@ -19,7 +18,6 @@ flowchart TD
     ws["bakawatch-ws"]
     root --> api
     root --> auth
-    root --> config
     root --> media
     root --> ratelimit
     root --> realtime
@@ -27,7 +25,6 @@ flowchart TD
     root --> telemetry
     root --> ws
     api --> auth
-    api --> config
     api --> media
     api --> ratelimit
     api --> realtime
@@ -70,8 +67,8 @@ flowchart TD
 
 ## Layers
 
-- **Leaf:** `bakawatch-config`, `bakawatch-schema`, `bakawatch-telemetry`
-  (no bakawatch dependencies).
+- **Leaf:** `bakawatch-schema`, `bakawatch-telemetry` (no bakawatch
+  dependencies).
 - **Schema:** `bakawatch-schema` holds every shape the server and clients
   share, in four modules: `ws` (WebSocket protocol envelopes), `shared`
   (payloads both the WebSocket and HTTP layers use, and the `FanoutEvent`
@@ -110,14 +107,16 @@ flowchart TD
   telemetry). The WebSocket upgrade (`ws_handler`, the `/api/ws` router),
   the socket loop, and the per-socket state (`WsState`: the hub, the socket
   config, the account resolver).
-- **HTTP:** `bakawatch-api` (on auth, config, media, ratelimit, realtime,
-  schema, store, telemetry). Route handlers decode the request, call the
+- **HTTP:** `bakawatch-api` (on auth, media, ratelimit, realtime, schema,
+  store, telemetry). Route handlers decode the request, call the
   owning crate, and map the result to a response. `app::surface` wraps the
   `/api` routes in the origin guard and the problem normalizer.
-- **Binary:** the root package connects the store, builds the yt-dlp handle
-  and the engine hub, builds the `WsState` with the account resolver, mounts
-  the WS route beside the API, applies `api::app::surface`, and merges the
-  OTLP proxy and the SPA. It also starts the background tasks.
+- **Binary:** the root package parses the serve settings (`config`: one clap
+  group per owning crate, flattened into `ServeArgs`; the cross-field rules
+  live there) and connects the store, builds the yt-dlp handle and the engine
+  hub, builds the `WsState` with the account resolver, mounts the WS route
+  beside the API, applies `api::app::surface`, and merges the OTLP proxy and
+  the SPA. It also starts the background tasks.
 
 ## Notes
 

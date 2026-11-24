@@ -60,7 +60,7 @@ pub async fn import_handler(
     else {
         return error_response(PlaylistRestError::InvalidPayload);
     };
-    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,

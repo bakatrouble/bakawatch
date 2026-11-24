@@ -6,11 +6,12 @@ use clap::Parser;
 use bakawatch_api::app::{build_api_router, surface};
 use bakawatch_api::session::session_layer;
 use bakawatch_auth::session_accounts::SessionAccounts;
-use bakawatch_config::{AdminCommand, Cli, Commands, ServeConfig};
 
 mod shutdown;
 
 use bakawatch::cli::admin::create::run_create;
+use bakawatch::cli::{AdminCommand, Cli, Commands};
+use bakawatch::config::ServeArgs;
 use shutdown::wait_for_shutdown_signal;
 
 #[tokio::main]
@@ -23,9 +24,7 @@ async fn main() -> ExitCode {
     // Telemetry owns the subscriber (base fmt output always; OTel layers only
     // when OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once, before any
     // log line. The guard flushes the batch exporters on shutdown.
-    let _telemetry = bakawatch_telemetry::init::init(
-        &bakawatch_api::telemetry_config::telemetry_config_from_serve(&cli.serve),
-    );
+    let _telemetry = bakawatch_telemetry::init::init(&cli.serve.telemetry.telemetry_config());
     let Cli { command, serve } = cli;
     match command {
         Some(Commands::Admin { cmd }) => {
@@ -40,18 +39,23 @@ async fn main() -> ExitCode {
 }
 
 #[allow(clippy::too_many_lines)] // startup wiring runs in dependency order; splitting would scatter init sequencing.
-async fn run_serve(mut config: ServeConfig) -> ExitCode {
-    config.normalize();
+async fn run_serve(config: ServeArgs) -> ExitCode {
     if let Err(err) = config.validate() {
         tracing::error!("invalid configuration: {err}");
         return ExitCode::FAILURE;
     }
     tracing::info!("config: {}", config.summary());
 
-    let ws_config = bakawatch_api::ws_config::ws_config_from_serve(&config);
+    let ws_config = bakawatch_api::ws_config::ws_config(
+        &config.auth,
+        &config.realtime,
+        &config.media,
+        &config.store,
+    );
     // The store: Valkey and the SQL database, both required. A failure to
     // reach either refuses to start.
     let Some(valkey_url) = config
+        .store
         .valkey_url
         .clone()
         .filter(|url| !url.trim().is_empty())
@@ -61,8 +65,8 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     };
     let store = match bakawatch_store::Store::connect(
         &valkey_url,
-        std::time::Duration::from_millis(config.valkey_op_timeout_ms),
-        &config.database_url_resolved(),
+        std::time::Duration::from_millis(config.store.valkey_op_timeout_ms),
+        &config.store.database_url_resolved(),
     )
     .await
     {
@@ -74,7 +78,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     };
     // yt-dlp degrades: without it the media-check route stays unmounted.
     let ytdlp = match bakawatch_media::ytdlp::YtDlp::build(
-        &bakawatch_api::ws_config::ytdlp_config_from_serve(&config),
+        &config.media.ytdlp_config(config.store.valkey_url.clone()),
     )
     .await
     {
@@ -123,7 +127,7 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
         bakawatch_realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown(
             store.rooms.clone(),
             store.live.clone(),
-            std::time::Duration::from_secs(config.temp_room_sweep_interval_secs),
+            std::time::Duration::from_secs(config.realtime.temp_room_sweep_interval_secs),
             hub.shutdown_watcher(),
             move || {
                 let registry = live_registry.clone();
@@ -131,8 +135,14 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
             },
         );
     }
+    let api_config = bakawatch_api::config::ApiConfig {
+        api: config.api.clone(),
+        auth: config.auth.clone(),
+        media: config.media.clone(),
+    };
     let api = match build_api_router(
-        &config,
+        &api_config,
+        &ws_config,
         &store,
         ytdlp,
         &hub,
@@ -149,13 +159,13 @@ async fn run_serve(mut config: ServeConfig) -> ExitCode {
     // account. It shares the API's origin guard and problem normalizer.
     let ws = bakawatch_ws::router(ws_state).layer(session_layer(
         &store.sessions,
-        config.public_domain.as_deref(),
+        config.api.public_domain.as_deref(),
     ));
-    let mut app = surface(&config, api.merge(ws));
+    let mut app = surface(&config.api, api.merge(ws));
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.
-    if let Some(otlp) = bakawatch_api::routes::otlp::router(&config) {
+    if let Some(otlp) = bakawatch_api::routes::otlp::router(config.telemetry.otlp_endpoint()) {
         app = app.merge(otlp);
     } else {
         tracing::info!("otlp proxy disabled: OTEL_EXPORTER_OTLP_ENDPOINT unset");

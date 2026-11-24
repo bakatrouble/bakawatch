@@ -14,7 +14,8 @@
 //!   `http_problem::problem_response` mapping; tests pass the identity
 //!   closure and the same mapping.
 //! * [`ytdlp::YtDlpConfig`]: the small config struct the API crate fills from
-//!   `ServeConfig` (binary paths, proxy settings, timeouts, Valkey URL).
+//!   [`config::MediaArgs`] (binary paths, proxy settings, timeouts) plus the
+//!   Valkey URL from the store args.
 //!   The egress clients ([`upstream`]) take no config at all (reqwest reads
 //!   the proxy environment itself, in both cases).
 //! * `proxy::handler` reports failures as [`proxy::ProxyError`], which the
@@ -38,6 +39,7 @@
 //! `real_binary_extracts_metadata` (needs `YTDLP_BIN`), and the
 //! live-Valkey round-trips (need `VALKEY_URL` / `VALKEY_TEST_URL`).
 
+pub mod config;
 pub mod duration;
 pub mod local;
 pub mod model;

@@ -25,23 +25,22 @@ use tower_sessions::Session;
 
 use super::oidc_link;
 use crate::routes::http_problem::problem_response;
+use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::oidc_complete::{
     BeginError, CallbackError, CallbackInput, CallbackSuccess, begin_login, complete_callback,
 };
 use bakawatch_auth::oidc_flow::OidcConfig;
 use bakawatch_auth::oidc_provider::OidcFailure;
-use bakawatch_config::ServeConfig;
 use bakawatch_schema::http::AuthUser;
 use bakawatch_schema::http::CallbackQuery;
 use bakawatch_store::Store;
 
-/// Build the OIDC config from the already-parsed serve config.
+/// Build the OIDC config from the already-parsed auth args.
 ///
-/// Replaces the old `From<&ServeConfig>` impl: after the move both types are
-/// foreign to `bakawatch-api`, so the orphan rule forbids the impl. Same seam
-/// pattern as `ws_config_from_serve`.
+/// The `From` impl would be foreign to `bakawatch-api`, so the orphan rule
+/// forbids it. Same seam pattern as `ws_config`.
 #[must_use]
-pub fn oidc_config_from_serve(cfg: &ServeConfig) -> OidcConfig {
+pub fn oidc_config(cfg: &AuthArgs) -> OidcConfig {
     let enabled = cfg.oidc_enabled();
     OidcConfig {
         issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
@@ -71,7 +70,7 @@ fn failure_status(failure: &OidcFailure) -> StatusCode {
 pub struct OidcState {
     /// The store: accounts and identity links.
     pub store: Store,
-    /// Copied from [`ServeConfig`](bakawatch_config::ServeConfig) at startup.
+    /// Copied from [`AuthArgs`](bakawatch_auth::config::AuthArgs) at startup.
     pub config: OidcConfig,
 }
 

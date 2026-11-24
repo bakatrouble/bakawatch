@@ -601,7 +601,6 @@ dependencies = [
  "axum-vite-spa-bundle",
  "bakawatch-api",
  "bakawatch-auth",
- "bakawatch-config",
  "bakawatch-media",
  "bakawatch-ratelimit",
  "bakawatch-realtime",
@@ -642,7 +641,6 @@ dependencies = [
  "axum",
  "axum-reverse-proxy",
  "bakawatch-auth",
- "bakawatch-config",
  "bakawatch-media",
  "bakawatch-ratelimit",
  "bakawatch-realtime",
@@ -678,6 +676,7 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
+ "clap",
  "futures-util",
  "hmac 0.13.0",
  "http",
@@ -696,14 +695,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bakawatch-config"
-version = "0.1.0"
-dependencies = [
- "clap",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "bakawatch-media"
 version = "0.1.0"
 dependencies = [
@@ -712,6 +703,7 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
+ "clap",
  "ipnet",
  "m3u8-rs",
  "rand 0.10.4",
@@ -756,6 +748,7 @@ dependencies = [
  "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
+ "clap",
  "futures-util",
  "rand 0.10.4",
  "serde",
@@ -783,6 +776,7 @@ dependencies = [
  "bakawatch-schema",
  "bakawatch-telemetry",
  "base64 0.23.1",
+ "clap",
  "petname",
  "rand 0.10.4",
  "redis",
@@ -803,6 +797,7 @@ name = "bakawatch-telemetry"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "clap",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",

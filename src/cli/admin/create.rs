@@ -8,17 +8,17 @@
 //! 2 usage error. Prints one result line; the password never appears in
 //! output.
 
-use bakawatch_auth::local::validate_username;
-use bakawatch_config::ServeConfig;
-
 use bakawatch_auth::admin::create::{
     AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin,
 };
+use bakawatch_auth::local::validate_username;
+
+use crate::config::ServeArgs;
 
 /// `admin create`: promote an existing account to site admin, or create
 /// one. Exit 0 on success, 1 on config/store errors, 2 on usage errors.
 /// Prints one result line; the password never appears in output.
-pub async fn run_create(username: String, serve: ServeConfig) {
+pub async fn run_create(username: String, serve: ServeArgs) {
     use std::io::IsTerminal as _;
 
     struct StdinLine;
@@ -34,6 +34,7 @@ pub async fn run_create(username: String, serve: ServeConfig) {
         std::process::exit(2);
     }
     let url = serve
+        .store
         .valkey_url
         .as_deref()
         .map(str::trim)
@@ -48,8 +49,8 @@ pub async fn run_create(username: String, serve: ServeConfig) {
     // an unreachable backend is a config error.
     let store = bakawatch_store::Store::connect(
         url,
-        std::time::Duration::from_millis(serve.valkey_op_timeout_ms),
-        &serve.database_url_resolved(),
+        std::time::Duration::from_millis(serve.store.valkey_op_timeout_ms),
+        &serve.store.database_url_resolved(),
     )
     .await
     .unwrap_or_else(|err| {
@@ -64,7 +65,7 @@ pub async fn run_create(username: String, serve: ServeConfig) {
             &store.admin,
             &TerminalTwicePrompt,
             &username,
-            serve.password_min_length,
+            serve.auth.password_min_length,
         )
         .await
     } else {
@@ -72,7 +73,7 @@ pub async fn run_create(username: String, serve: ServeConfig) {
             &store.admin,
             &StdinLine,
             &username,
-            serve.password_min_length,
+            serve.auth.password_min_length,
         )
         .await
     };

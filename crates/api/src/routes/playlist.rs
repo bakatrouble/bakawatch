@@ -25,21 +25,21 @@ use axum::{
 use serde_json::Value;
 
 use crate::routes::http_problem::problem_response;
-use bakawatch_config::ServeConfig;
+use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_schema::http::PlaylistStateResponse;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 
-/// Handler state: the connected store, the serve config (limits and snapshot
+/// Handler state: the connected store, the engine config (limits and snapshot
 /// flags), and the live socket handles for fan-out.
 #[derive(Debug, Clone)]
 pub struct PlaylistState {
     /// The store: the live room record (playlist pipeline) and accounts.
     pub store: Store,
-    /// Copied from [`ServeConfig`] at startup.
-    pub serve: ServeConfig,
+    /// The engine config (limits and snapshot flags), built once at startup.
+    pub ws_config: WsConfig,
     /// Live socket handles (fan-out). `None` in unit tests: mutations still
     /// persist but no socket is notified. Production always sets this (see
     /// `main.rs`), so member sockets receive `room:snapshot` no matter which
@@ -48,12 +48,12 @@ pub struct PlaylistState {
 }
 
 impl PlaylistState {
-    /// Build handler state from the store and the serve config.
+    /// Build handler state from the store and the engine config.
     #[must_use]
-    pub fn new(store: Store, serve: ServeConfig) -> Self {
+    pub fn new(store: Store, ws_config: WsConfig) -> Self {
         Self {
             store,
-            serve,
+            ws_config,
             hub: None,
         }
     }

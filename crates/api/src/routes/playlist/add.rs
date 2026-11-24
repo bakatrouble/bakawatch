@@ -53,7 +53,7 @@ pub async fn add_url_handler(
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,
@@ -134,7 +134,7 @@ pub async fn add_local_handler(
         size_bytes: req.size_bytes,
         duration_seconds: req.duration_seconds,
     };
-    let engine = crate::ws_config::ws_config_from_serve(&state.serve);
+    let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
         serve: &engine,

@@ -10,6 +10,7 @@
 //! Room ids are petname slugs and ship raw; see
 //! [`redact`] for the policy.
 
+pub mod config;
 pub mod http_span;
 pub mod init;
 pub mod log_bridge;

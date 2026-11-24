@@ -17,7 +17,6 @@ use axum::http::StatusCode;
 use axum::{Router, middleware};
 
 use crate::routes::http_problem::problem_for_status;
-use bakawatch_config::ServeConfig;
 
 /// Same-origin browser proxy paths.
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";
@@ -40,12 +39,12 @@ async fn cap_body(req: axum::extract::Request, next: middleware::Next) -> axum::
 
 /// OTLP browser proxy, or `None` when telemetry is OFF (endpoint unset,
 /// blank, or not a valid HTTP base URL — never panics on config input).
-pub fn router(config: &ServeConfig) -> Option<Router> {
+pub fn router(endpoint: Option<String>) -> Option<Router> {
     // axum-reverse-proxy builds a rustls client eagerly; the crate graph
     // enables both ring and aws-lc providers, so no process default exists
     // until one is installed explicitly. Idempotent: already-installed is Err.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let mut endpoint = config.otlp_endpoint()?;
+    let mut endpoint = endpoint?;
     endpoint = endpoint.trim_end_matches('/').to_owned();
     let traces_target = format!("{endpoint}/v1/traces");
     let logs_target = format!("{endpoint}/v1/logs");
@@ -76,39 +75,8 @@ mod tests {
 
     use super::*;
 
-    fn test_config(endpoint: Option<&str>) -> ServeConfig {
-        ServeConfig {
-            port: 3000,
-            valkey_url: None,
-            database_url: "sqlite://data/bakawatch.db".to_owned(),
-            public_domain: None,
-            embed_frame_ancestors: None,
-            ytdlp_bin: "yt-dlp".to_owned(),
-            ytdlp_max_concurrent: 2,
-            ytdlp_timeout_ms: 30_000,
-            youtube_caption_enrich: false,
-            youtube_iframe_default: false,
-            room_participants_limit: 100,
-            room_playlist_limit: 50,
-            room_action_log_limit: 500,
-            playlist_import_max_items: 50,
-            password_min_length: 12,
-            valkey_op_timeout_ms: 2000,
-            temp_room_sweep_interval_secs: 600,
-            proxy_allow_private_hosts: vec![],
-            http_proxy: None,
-            https_proxy: None,
-            no_proxy: None,
-            oidc_issuer: None,
-            oidc_client_id: None,
-            oidc_client_secret: None,
-            oidc_redirect_url: None,
-            local_auth_enabled: true,
-            allow_anonymous: true,
-            otel_exporter_otlp_endpoint: endpoint.map(str::to_owned),
-            otel_service_name: "bakawatch".to_owned(),
-            log_filter: "info".to_owned(),
-        }
+    fn endpoint(raw: Option<&str>) -> Option<String> {
+        raw.map(str::to_owned)
     }
 
     fn with_ip(mut req: Request<Body>) -> Request<Body> {
@@ -121,15 +89,15 @@ mod tests {
 
     #[test]
     fn no_router_without_endpoint() {
-        assert!(router(&test_config(None)).is_none());
-        assert!(router(&test_config(Some("   "))).is_none());
-        assert!(router(&test_config(Some("not a url"))).is_none());
+        assert!(router(endpoint(None)).is_none());
+        assert!(router(endpoint(Some("   "))).is_none());
+        assert!(router(endpoint(Some("not a url"))).is_none());
     }
 
     #[test]
     fn invalid_endpoint_never_panics() {
         for bad in ["notaurl", "ftp://", "http://", "://missing-scheme"] {
-            let _ = router(&test_config(Some(bad)));
+            let _ = router(endpoint(Some(bad)));
         }
     }
 
@@ -175,7 +143,7 @@ mod tests {
     #[tokio::test]
     async fn forwards_body_and_content_type() {
         let (addr, seen) = fake_collector().await;
-        let app = router(&test_config(Some(&format!("http://{addr}")))).unwrap();
+        let app = router(endpoint(Some(&format!("http://{addr}")))).unwrap();
         let req = with_ip(
             Request::builder()
                 .method("POST")
@@ -194,7 +162,7 @@ mod tests {
     #[tokio::test]
     async fn body_over_256kib_is_413() {
         let (addr, _seen) = fake_collector().await;
-        let app = router(&test_config(Some(&format!("http://{addr}")))).unwrap();
+        let app = router(endpoint(Some(&format!("http://{addr}")))).unwrap();
         let big = vec![0u8; OTLP_BODY_LIMIT_BYTES + 1];
         let req = with_ip(
             Request::builder()
@@ -213,7 +181,7 @@ mod tests {
     #[ignore = "needs a live OTLP collector at http://127.0.0.1:4318 (see docs/telemetry.md)"]
     #[tokio::test]
     async fn live_collector_accepts_traces() {
-        let app = router(&test_config(Some("http://127.0.0.1:4318"))).unwrap();
+        let app = router(endpoint(Some("http://127.0.0.1:4318"))).unwrap();
         let req = with_ip(
             Request::builder()
                 .method("POST")

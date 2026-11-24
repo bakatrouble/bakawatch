@@ -298,11 +298,16 @@ async fn live_valkey_join_then_snapshot() {
 
     let store = live_store().await;
     let url = bakawatch_store::test_helpers::valkey_test_url();
-    let serve = bakawatch_config::Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str()])
+    let serve = bakawatch::cli::Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str()])
         .expect("test config args")
         .serve;
-    let state = WsState::new(RoomHub::new(store))
-        .with_serve_config(bakawatch_api::ws_config::ws_config_from_serve(&serve));
+    let state =
+        WsState::new(RoomHub::new(store)).with_serve_config(bakawatch_api::ws_config::ws_config(
+            &serve.auth,
+            &serve.realtime,
+            &serve.media,
+            &serve.store,
+        ));
     let addr = spawn(state).await;
 
     let mut ws = connect(addr).await;
