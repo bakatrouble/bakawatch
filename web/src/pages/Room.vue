@@ -385,6 +385,7 @@
             :paused="playback?.paused ?? null"
             :media-name="currentItem?.name ?? 'None'"
             :media-author="currentItem?.author ?? null"
+            :media-source-url="currentItem?.sourceUrl ?? ''"
             @toggle-panel="onToggleClick"
         />
         <div class="shrink-0 space-y-1">

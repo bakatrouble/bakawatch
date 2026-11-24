@@ -7,6 +7,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     import { type ComponentPublicInstance, computed, ref } from 'vue';
     import { useCopiedFlag } from '../../composables/useCopiedFlag';
     import { useRoomStore } from '../../stores/room';
+    import { originalMediaLink } from '../../utils/mediaLink';
     import { headerAuthor, roomTitle } from '../../utils/roomTitle';
     import AccountControls from '../account/AccountControls.vue';
 
@@ -16,6 +17,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         paused: boolean | null;
         mediaName: string;
         mediaAuthor: string | null;
+        mediaSourceUrl: string;
     }>();
 
     const emit = defineEmits<(e: 'toggle-panel') => void>();
@@ -25,6 +27,8 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     const title = computed(() => roomTitle(props.slug, roomStore.displayName));
     // Current media author for the header suffix; null hides the suffix.
     const authorName = computed(() => headerAuthor(props.mediaAuthor));
+    // The media name links to the original page; null keeps it plain text.
+    const mediaLink = computed(() => originalMediaLink(props.mediaSourceUrl));
 
     const { copied, set: setCopied } = useCopiedFlag();
     const panelToggle = ref<ComponentPublicInstance | null>(null);
@@ -83,7 +87,18 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
                 aria-hidden="true"
                 >–</span
             >
-            <span class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
+            <a
+                v-if="mediaLink !== null"
+                class="room-header-media-link"
+                :href="mediaLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="props.mediaSourceUrl"
+                >{{
+                    props.mediaName
+                }}</a
+            >
+            <span v-else class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
         </div>
         <div class="flex items-center gap-1.5">
             <u-button
@@ -119,6 +134,10 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 
     .room-header-status {
         @apply flex min-w-0 flex-1 items-center gap-2 text-sm;
+    }
+
+    .room-header-media-link {
+        @apply min-w-0 truncate text-muted-foreground hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
     }
 
     .room-header-author {
