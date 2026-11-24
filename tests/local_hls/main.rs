@@ -158,7 +158,7 @@ fn uri(path: &str, vt: &str) -> String {
     format!("{path}?vt={vt}&uid={VIEWER}")
 }
 
-#[path = "local_hls/route_tests.rs"]
+#[path = "route_tests.rs"]
 mod route_tests;
-#[path = "local_hls/validation_tests.rs"]
+#[path = "validation_tests.rs"]
 mod validation_tests;

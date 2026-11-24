@@ -12,9 +12,9 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-#[path = "my_rooms/auth.rs"]
+#[path = "auth.rs"]
 mod auth;
-#[path = "my_rooms/helpers.rs"]
+#[path = "helpers.rs"]
 mod helpers;
-#[path = "my_rooms/rows.rs"]
+#[path = "rows.rs"]
 mod rows;

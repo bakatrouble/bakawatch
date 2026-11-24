@@ -15,9 +15,9 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-#[path = "proxy_router/fakes.rs"]
+#[path = "fakes.rs"]
 mod fakes;
-#[path = "proxy_router/gating.rs"]
+#[path = "gating.rs"]
 mod gating;
-#[path = "proxy_router/responses.rs"]
+#[path = "responses.rs"]
 mod responses;

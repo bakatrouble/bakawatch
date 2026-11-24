@@ -331,5 +331,5 @@ async fn logout_invalidates_the_session() {
     );
 }
 
-#[path = "auth_local/live_tests.rs"]
+#[path = "live_tests.rs"]
 mod live_tests;

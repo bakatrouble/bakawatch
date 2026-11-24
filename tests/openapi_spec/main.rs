@@ -23,9 +23,9 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-#[path = "openapi_spec/committed.rs"]
+#[path = "committed.rs"]
 mod committed;
-#[path = "openapi_spec/helpers.rs"]
+#[path = "helpers.rs"]
 mod helpers;
-#[path = "openapi_spec/served.rs"]
+#[path = "served.rs"]
 mod served;

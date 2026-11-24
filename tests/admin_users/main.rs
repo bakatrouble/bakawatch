@@ -123,9 +123,9 @@ async fn admin(backend: &Store, username: &str) -> (String, String) {
     (cookie, uid)
 }
 
-#[path = "admin_users/authz_tests.rs"]
+#[path = "authz_tests.rs"]
 mod authz_tests;
-#[path = "admin_users/list_tests.rs"]
+#[path = "list_tests.rs"]
 mod list_tests;
-#[path = "admin_users/patch_tests.rs"]
+#[path = "patch_tests.rs"]
 mod patch_tests;

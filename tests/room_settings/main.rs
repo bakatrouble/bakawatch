@@ -15,11 +15,11 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-#[path = "room_settings/anonymous.rs"]
+#[path = "anonymous.rs"]
 mod anonymous;
-#[path = "room_settings/helpers.rs"]
+#[path = "helpers.rs"]
 mod helpers;
-#[path = "room_settings/owner.rs"]
+#[path = "owner.rs"]
 mod owner;
-#[path = "room_settings/roles.rs"]
+#[path = "roles.rs"]
 mod roles;

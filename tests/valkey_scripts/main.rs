@@ -18,7 +18,7 @@ fn stamp() -> u128 {
         .as_nanos()
 }
 
-#[path = "valkey_scripts/session_tests.rs"]
+#[path = "session_tests.rs"]
 mod session_tests;
-#[path = "valkey_scripts/state_tests.rs"]
+#[path = "state_tests.rs"]
 mod state_tests;
