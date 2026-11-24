@@ -8,8 +8,6 @@
 # Compose pins valkey/valkey:9.1-alpine -> sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
 # No UDP ports anywhere; only TCP 3000 is exposed.
 
-ARG YTDLP_VERSION=2026.10.26
-
 # ---- web build ----
 # pnpm, pinned by web/package.json `packageManager` (pnpm 12.21.0) and
 # web/pnpm-lock.yaml. NOTE: glibc-based node here, NOT alpine. The `typescript`
