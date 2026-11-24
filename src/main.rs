@@ -8,10 +8,9 @@ use bakawatch_api::session::session_layer;
 use bakawatch_auth::session_accounts::SessionAccounts;
 use bakawatch_config::{AdminCommand, Cli, Commands, ServeConfig};
 
-mod admin_create;
 mod shutdown;
 
-use admin_create::run_admin_create;
+use bakawatch::cli::admin::create::run_create;
 use shutdown::wait_for_shutdown_signal;
 
 #[tokio::main]
@@ -31,7 +30,7 @@ async fn main() -> ExitCode {
     match command {
         Some(Commands::Admin { cmd }) => {
             let AdminCommand::Create { username } = cmd;
-            run_admin_create(username, serve).await;
+            run_create(username, serve).await;
             ExitCode::SUCCESS
         }
         Some(Commands::Serve(cfg)) => run_serve(*cfg).await,

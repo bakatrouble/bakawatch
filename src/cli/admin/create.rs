@@ -1,23 +1,29 @@
 //! `admin create` bootstrap: promote an existing account
 //! to site admin, or create one and set its password.
 //!
-//! Split from `main.rs` to keep it under the 400-line cap. Exit codes: 0
-//! success, 1 config or store error, 2 usage error. Prints one result line;
-//! the password never appears in output.
+//! The `create` subcommand handler: config checks, store connection, and
+//! the terminal or piped password source. The decision logic is in
+//! [`ensure_admin`](bakawatch_auth::admin::create::ensure_admin).
+//! Exit codes: 0 success, 1 config or store error,
+//! 2 usage error. Prints one result line; the password never appears in
+//! output.
 
-use bakawatch::cli::admin::{AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin};
 use bakawatch_auth::local::validate_username;
 use bakawatch_config::ServeConfig;
+
+use bakawatch_auth::admin::create::{
+    AdminOutcome, TerminalTwicePrompt, ensure_admin, read_password_stdin,
+};
 
 /// `admin create`: promote an existing account to site admin, or create
 /// one. Exit 0 on success, 1 on config/store errors, 2 on usage errors.
 /// Prints one result line; the password never appears in output.
-pub async fn run_admin_create(username: String, serve: ServeConfig) {
+pub async fn run_create(username: String, serve: ServeConfig) {
     use std::io::IsTerminal as _;
 
     struct StdinLine;
-    impl bakawatch::cli::admin::PasswordReader for StdinLine {
-        fn read_password(&self) -> Result<String, bakawatch::cli::admin::AdminError> {
+    impl bakawatch_auth::admin::create::PasswordReader for StdinLine {
+        fn read_password(&self) -> Result<String, bakawatch_auth::admin::create::AdminError> {
             read_password_stdin()
         }
     }

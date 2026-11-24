@@ -1,6 +1,6 @@
 //! CLI admin constants and outcome types: the site-role and audit constants,
 //! and the `admin create` outcome. The `admin create` decision logic
-//! (`ensure_admin`) lives in the binary (`bakawatch::cli::admin`) and calls
+//! (`ensure_admin`) lives in the binary (`bakawatch_auth::admin::create`) and calls
 //! the admin repo.
 
 use crate::sql::{SqlStore, SqlStoreError};

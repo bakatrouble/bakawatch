@@ -5,16 +5,13 @@
 //! does the same. What remains here are the binary-owned modules with no
 //! crate home yet:
 //!
-//! * [`cli`]: `admin create` decision logic (`PasswordReader`, `AdminError`,
-//!   `ensure_admin`, ...). The storage side is the concrete
-//!   `bakawatch_store::repos::AdminRepo`; the decision logic stays binary-owned, and the
-//!   `admin_cli` integration tests exercise it through `bakawatch::cli::admin`.
+//! * [`cli`]: the `admin create` subcommand handler (`cli::admin::create`).
+//!   The decision logic is in `bakawatch_auth::admin::create`.
 //! * [`web`]: the SPA router the binary merges last (`main.rs`).
 //! * [`error`]: the crate-wide error type.
 //!
-//! Dropping the lib target entirely is not possible: integration tests can
-//! only link the library crate, never the binary (`main.rs`), so the
-//! `admin_cli` tests need `bakawatch::cli::admin` from here.
+//! The `admin_cli` integration tests use `bakawatch_auth::admin::create`
+//! directly, so the library target is kept for `web`, `openapi` and `error`.
 
 pub mod cli;
 pub mod error;

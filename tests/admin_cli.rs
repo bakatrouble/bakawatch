@@ -20,12 +20,14 @@
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
-use bakawatch::cli::admin::{AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin};
+use bakawatch_auth::admin::create::{
+    AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin,
+};
 use bakawatch_auth::local::{hash_password, verify_password};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 
-/// Canned [`PasswordReader`](bakawatch::cli::admin::PasswordReader) for tests.
+/// Canned [`PasswordReader`](bakawatch_auth::admin::create::PasswordReader) for tests.
 #[derive(Debug, Clone)]
 struct FakePasswordReader(Result<String, AdminError>);
 
@@ -41,7 +43,7 @@ impl FakePasswordReader {
     }
 }
 
-impl bakawatch::cli::admin::PasswordReader for FakePasswordReader {
+impl bakawatch_auth::admin::create::PasswordReader for FakePasswordReader {
     fn read_password(&self) -> Result<String, AdminError> {
         self.0.clone()
     }

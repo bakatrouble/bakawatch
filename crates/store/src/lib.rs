@@ -23,8 +23,8 @@
 //!   own tests.
 //!
 //! I/O lives here: Valkey commands and SQL queries. Pure policy (throttle
-//! evaluation in `bakawatch-api`, admin decision logic in the binary's
-//! `cli::admin`, session bookkeeping in `bakawatch-api`) stays with its
+//! evaluation in `bakawatch-api`, admin decision logic in
+//! `bakawatch-auth`, session bookkeeping in `bakawatch-api`) stays with its
 //! callers.
 
 pub mod admin;

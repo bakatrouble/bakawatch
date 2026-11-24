@@ -2,6 +2,8 @@
 //! changes, session revocation, and the audit trail. The api maps the
 //! outcomes to HTTP.
 
+pub mod create;
+
 use tower_sessions::Session;
 
 use bakawatch_store::accounts::StoredAccount;
