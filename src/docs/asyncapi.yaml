@@ -54,6 +54,8 @@ channels:
         $ref: "#/components/messages/SessionCapabilities"
       RoomDeleted:
         $ref: "#/components/messages/RoomDeleted"
+      RoomRenamed:
+        $ref: "#/components/messages/RoomRenamed"
       RoomSnapshot:
         $ref: "#/components/messages/RoomSnapshot"
       PlaylistAdvance:
@@ -291,6 +293,16 @@ operations:
     - $ref: "#/channels/api_ws/messages/RoomDeleted"
     summary: Receive the room-gone notice.
     description: The room was deleted; the client leaves the socket.
+    tags:
+    - name: room
+  room_renamed_event:
+    action: receive
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/RoomRenamed"
+    summary: Receive the room move notice.
+    description: The room moved to a new slug; the client re-joins the next room id.
     tags:
     - name: room
   build_snapshot_value:
@@ -537,6 +549,10 @@ components:
       name: room:join:rejected
       payload:
         $ref: "#/components/schemas/RoomJoinRejectedMessage"
+    RoomRenamed:
+      name: room:renamed
+      payload:
+        $ref: "#/components/schemas/RoomRenamedMessage"
     RoomSnapshot:
       name: room:snapshot
       payload:
@@ -1631,6 +1647,40 @@ components:
       - updatedAt
       - serverWallNowMs
       description: "`room:control` payload from the playback-mutation emitter."
+    RoomRenamedMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `room:renamed`.
+          const: room:renamed
+        roomId:
+          type: string
+          description: Room id before the rename (the channel the event travels on).
+        payload:
+          $ref: "#/components/schemas/RoomRenamedPayload"
+          description: "`{roomId, nextRoomId}`."
+      required:
+      - type
+      - roomId
+      - payload
+      description: |-
+        The room moved to a new slug (owner rename).
+
+        Fanned out on the old slug's channel, so every socket still joined to the old slug hears it. Clients re-join `nextRoomId` and update their URL; the old slug is dead from this point on.
+    RoomRenamedPayload:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Room id before the rename (the socket's old slug).
+        nextRoomId:
+          type: string
+          description: "Room id after the rename: the slug to re-join."
+      required:
+      - roomId
+      - nextRoomId
+      description: "`room:renamed` payload: the old room id and the slug the room moved to."
     RoomSecurityPublic:
       type: object
       properties:

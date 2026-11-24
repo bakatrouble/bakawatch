@@ -47,6 +47,7 @@ const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'room:snapshot',
     'room:control',
     'room:deleted',
+    'room:renamed',
     'room:join:rejected',
     'room:admission:changed',
     'session:capabilities',
@@ -308,6 +309,18 @@ export class RoomSocket {
         }
         this.open();
         return true;
+    }
+
+    // Re-join under a new room id (slug rename). Later reconnects use it too;
+    // the server answers the join with a fresh room:snapshot.
+    rejoin(roomId: string): void {
+        if (!this.joinInput) {
+            return;
+        }
+        this.joinInput = { ...this.joinInput, roomId };
+        if (this.client?.isOpen) {
+            this.sendJoin(this.joinInput);
+        }
     }
 
     private setStatus(status: SocketStatus): void {

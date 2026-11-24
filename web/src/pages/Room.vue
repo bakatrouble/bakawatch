@@ -218,6 +218,18 @@
         void router.replace({ name: 'room', params: { id } });
     }
 
+    // The room moved to a new slug (sent on the old slug's channel): join
+    // the new one and move the URL. The owner's own PATCH answer may have
+    // moved already; the re-join is harmless then.
+    function onSocketRenamed(message: WireMessage): void {
+        const next = unwrapPayload(message).nextRoomId;
+        if (typeof next !== 'string' || next === '') {
+            return;
+        }
+        socket.rejoin(next);
+        adoptRoomId(next);
+    }
+
     function onCapabilities(message: WireMessage): void {
         const frame = unwrapPayload(message);
         const parsed = toRoomRole(frame);
@@ -266,6 +278,7 @@
         socket.on('session:capabilities', onCapabilities);
         socket.on('session:clock', onClockFeed);
         socket.on('room:deleted', () => void handleRoomDeleted());
+        socket.on('room:renamed', onSocketRenamed);
         socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
         void (async () => {

@@ -14,7 +14,7 @@ use serde_json::Value;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::PresenceEntry;
 use bakawatch_schema::shared::{
-    AdmissionChangedMessage, RoomDeletedMessage, SessionCapabilitiesMessage,
+    AdmissionChangedMessage, RoomDeletedMessage, RoomRenamedMessage, SessionCapabilitiesMessage,
 };
 
 // `room:admission:changed`: emitted when the join password or the default
@@ -74,6 +74,22 @@ pub fn capabilities_event_full(
 #[must_use]
 pub fn room_deleted_event(room_id: &str) -> Value {
     serde_json::to_value(RoomDeletedMessage::new(room_id)).unwrap_or(Value::Null)
+}
+
+// `room:renamed`: the owner moved the room to a new slug. Fanned out on the
+// old slug's channel so sockets still joined to the old slug learn the new
+// one; the client re-joins `nextRoomId`.
+//
+/// @channel /api/ws
+/// Receive the room move notice.
+/// The room moved to a new slug; the client re-joins the next room id.
+/// @tag room
+/// @receive RoomRenamed: $RoomRenamedMessage
+/// @openapi message RoomRenamed
+/// name: room:renamed
+#[must_use]
+pub fn room_renamed_event(old_room_id: &str, next_room_id: &str) -> Value {
+    serde_json::to_value(RoomRenamedMessage::new(old_room_id, next_room_id)).unwrap_or(Value::Null)
 }
 
 /// Presence entries for `presence:batch`: one per participant with the

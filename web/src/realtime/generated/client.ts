@@ -611,6 +611,20 @@ export type RoomDeletedMessage = { readonly type: "room:deleted" } & {
   };
 };
 
+export type RoomRenamedMessage = { readonly type: "room:renamed" } & {
+  /** Message name, fixed to `room:renamed`. */
+  type: "room:renamed";
+  /** Room id before the rename (the channel the event travels on). */
+  roomId: string;
+  /** `room:renamed` payload: the old room id and the slug the room moved to. */
+  payload: {
+    /** Room id before the rename (the socket's old slug). */
+    roomId: string;
+    /** Room id after the rename: the slug to re-join. */
+    nextRoomId: string;
+  };
+};
+
 export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   /** Message name, fixed to `room:snapshot`. */
   type: "room:snapshot";
@@ -757,7 +771,7 @@ export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 /** Messages the client sends (AsyncAPI "send" operations). */
 export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
+export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

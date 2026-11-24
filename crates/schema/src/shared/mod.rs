@@ -25,8 +25,8 @@ pub use room::join::{RoomDeleteMessage, RoomJoinMessage, SessionKind};
 pub use room::notices::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
     RoomErrorMessage, RoomErrorPayload, RoomJoinRejectedMessage, RoomJoinRejectedPayload,
-    SessionCapabilitiesMessage, SessionCapabilitiesPayload, SessionClockMessage,
-    SessionClockPayload,
+    RoomRenamedMessage, RoomRenamedPayload, SessionCapabilitiesMessage, SessionCapabilitiesPayload,
+    SessionClockMessage, SessionClockPayload,
 };
 pub use room::presence::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
