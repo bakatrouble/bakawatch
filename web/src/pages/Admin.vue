@@ -4,6 +4,7 @@ anyone else sees // the not-allowed message instead of the tables.
     import { onMounted, ref } from 'vue';
     import AdminRooms from '../components/admin/AdminRooms.vue';
     import AdminUsers from '../components/admin/AdminUsers.vue';
+    import LoadingRows from '../components/common/LoadingRows.vue';
     import { useSession } from '../composables/useSession';
 
     const { session, fetchMe } = useSession();
@@ -31,7 +32,7 @@ anyone else sees // the not-allowed message instead of the tables.
         <p v-else-if="checked" class="text-sm text-red-400">
             Not allowed: this page is for site admins only.
         </p>
-        <p v-else class="text-sm text-muted-foreground">Loading…</p>
+        <loading-rows v-else label="Loading admin" :rows="4" row-class="h-10" />
     </main>
 </template>
 

@@ -2,6 +2,7 @@
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
     import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+    import { usePlayerVolume } from '../../composables/usePlayerVolume';
     import type { ChapterMark } from '../../player/chapters';
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
@@ -55,10 +56,6 @@ Playback corrections arrive imperatively // through applyActions.
             roomId?: string | null;
             // Current item id, attached to buffer telemetry.
             itemId?: string | null;
-            // Buffering-wait notice ("Waiting for …"); null when the room is not waiting.
-            waitText?: string | null;
-            // Owner only: whether the notice offers "Play anyway".
-            canReleaseWait?: boolean;
         }>(),
         {
             streams: () => [],
@@ -70,8 +67,6 @@ Playback corrections arrive imperatively // through applyActions.
             sponsorMarks: () => [],
             advanceOnEnded: null,
             itemId: null,
-            waitText: null,
-            canReleaseWait: false,
         },
     );
 
@@ -89,8 +84,6 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
         (e: 'stream-change' | 'caption-change', id: string | null): void;
-        // Owner pressed "Play anyway" on the buffering-wait notice.
-        (e: 'release-wait'): void;
     }>();
 
     const player = ref<VideoJsPlayerApi | null>(null);
@@ -134,6 +127,8 @@ Playback corrections arrive imperatively // through applyActions.
     // The browser refused autoplay even muted: the element stays paused until
     // the viewer clicks the prompt (see resumeFromPrompt).
     const autoplayBlocked = ref(false);
+    // The device's saved volume and mute: applied on every load, saved on change.
+    const volume = usePlayerVolume(() => mediaElement());
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
     let lastLocalSeekAt = 0;
@@ -181,6 +176,7 @@ Playback corrections arrive imperatively // through applyActions.
     }
 
     function onReady(): void {
+        volume.apply();
         emit('ready');
     }
 
@@ -308,6 +304,7 @@ Playback corrections arrive imperatively // through applyActions.
         logTransition('loading-start', readTimeSec());
         buffering = true;
         mediaError = null;
+        volume.apply();
     }
 
     // Playback is running again on an element without an error: drop the
@@ -368,7 +365,8 @@ Playback corrections arrive imperatively // through applyActions.
         if (!handle || !media) {
             return;
         }
-        media.muted = false;
+        // The saved volume and mute, not a forced unmute: a mute the viewer chose stays.
+        volume.apply();
         echoKind = 'play';
         echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
         try {
@@ -572,21 +570,6 @@ Playback corrections arrive imperatively // through applyActions.
         >
             Click to play
         </button>
-        <div
-            v-if="props.waitText"
-            class="absolute inset-x-2 bottom-2 flex flex-wrap items-center justify-center gap-3 rounded bg-black/75 px-3 py-2 text-sm text-white"
-            role="status"
-        >
-            <span>{{ props.waitText }}</span>
-            <button
-                v-if="props.canReleaseWait"
-                type="button"
-                class="cursor-pointer rounded bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                @click="$emit('release-wait')"
-            >
-                Play anyway
-            </button>
-        </div>
     </div>
 </template>
 

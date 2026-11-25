@@ -50,6 +50,10 @@
     @apply min-w-0 flex-1 truncate text-xs text-muted-foreground;
 }
 
+.playlist-row-url-link {
+    @apply rounded-sm hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none;
+}
+
 .playlist-copy-button {
     @apply shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground;
 }

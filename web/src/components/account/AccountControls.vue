@@ -5,7 +5,8 @@
     import { SettingsIcon, UserIcon } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
     import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
-    import { computed } from 'vue';
+    import USkeleton from '@nuxt/ui/components/Skeleton.vue';
+    import { computed, onMounted } from 'vue';
     import { useRouter } from 'vue-router';
     import { useLogoutMutation } from '../../api/mutations';
     import { useSession } from '../../composables/useSession';
@@ -15,7 +16,7 @@
     import { useSettingsDialogStore } from '../../stores/settings-dialog';
 
     const router = useRouter();
-    const { session, fetchMe } = useSession();
+    const { session, known, fetchMe, ensureKnown } = useSession();
     const authModal = useAuthModalStore();
     const accountDialog = useAccountDialogStore();
     const myRooms = useMyRoomsStore();
@@ -58,11 +59,17 @@
         await fetchMe();
         await router.push('/');
     }
+
+    // Pages that never ask for the session still need it: load it once here.
+    onMounted(() => {
+        void ensureKnown();
+    });
 </script>
 
 <template>
     <div class="flex items-center gap-1.5">
-        <template v-if="isLoggedIn">
+        <u-skeleton v-if="!known" class="h-7 w-24 motion-reduce:animate-none" aria-hidden="true" />
+        <template v-else-if="isLoggedIn">
             <u-dropdown-menu :items="accountItems" :content="{ align: 'end' }">
                 <u-button type="button" color="neutral" variant="outline" size="sm">
                     <user-icon class="size-3.5" aria-hidden="true" />

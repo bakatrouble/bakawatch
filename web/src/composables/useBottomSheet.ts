@@ -2,19 +2,26 @@
 // layout). The sheet follows the finger from the grab areas (handle and title
 // row, pointer events) and from the content when it is scrolled to the top
 // (touch events). On release it snaps open or closed by distance and speed.
-// The CSS owns the open/closed look; this owns the drag offset and the
-// collapse once the close animation has ended.
+// A closed sheet opens from its footer pill by a drag up, following the finger.
+//
+// The drag distance is one value, `offset` (px the sheet is pulled down from its
+// open position). It is written to the layout as --sheet-drag: the stage grows by
+// it and the sheet's top edge moves down by the same amount (RoomLayout.css), so
+// the video always ends where the sheet begins. The layout transitions the
+// variable when a release animates, and the close waits for that transition.
 
 import { useMediaQuery } from '@vueuse/core';
-import { computed, onBeforeUnmount, type Ref, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, type Ref, ref, watch } from 'vue';
 
 // Release past this share of the sheet's height closes it.
 export const SHEET_CLOSE_FRACTION = 0.4;
 // A downward release faster than this (px per ms) closes it whatever the distance.
 export const SHEET_FLICK_PX_PER_MS = 0.5;
+// A drag up from the closed sheet's pill starts after this many px.
+export const PILL_DRAG_PX = 8;
 
 export interface SheetRelease {
-    /** How far the sheet has been dragged down, in px. */
+    /** How far the sheet is pulled down from its open position, in px. */
     offset: number;
     /** The sheet's height, in px. */
     height: number;
@@ -30,9 +37,17 @@ export function shouldCloseSheet({ offset, height, velocity }: SheetRelease): bo
     return offset >= height * SHEET_CLOSE_FRACTION || velocity > SHEET_FLICK_PX_PER_MS;
 }
 
+/** Snap decision for a closed sheet dragged up from its pill: open when it is
+ * pulled up far enough, or flicked up. */
+export function shouldOpenSheet({ offset, height, velocity }: SheetRelease): boolean {
+    return offset <= height * (1 - SHEET_CLOSE_FRACTION) || velocity < -SHEET_FLICK_PX_PER_MS;
+}
+
 export interface BottomSheetOptions {
     /** The sidebar element that is the sheet. */
     sheetEl: Ref<HTMLElement | null>;
+    /** The layout element that carries --sheet-drag and transitions it. */
+    layoutEl: Ref<HTMLElement | null>;
     /** The sheet's scrolling body; its top is the swipe-to-close area. */
     bodyEl: Ref<HTMLElement | null>;
     /** true while the sheet layout is in use. */
@@ -48,27 +63,26 @@ export function useBottomSheet(options: BottomSheetOptions) {
     const offset = ref(0);
     const dragging = ref(false);
     let closing = false;
-    let tracking: 'pointer' | 'touch' | 'touch-armed' | null = null;
+    let tracking: 'pointer' | 'touch' | 'touch-armed' | 'pill' | null = null;
     let startY = 0;
     let lastY = 0;
     let lastT = 0;
     let velocity = 0;
+    let pillOpened = false;
+    let pillDragged = false;
+    let pillUp = 0;
 
-    const sheetStyle = computed(() =>
-        options.enabled.value
-            ? {
-                  transform: `translateY(${offset.value}px)`,
-                  transition: dragging.value ? 'none' : undefined,
-              }
-            : {},
-    );
+    // Read by RoomLayout.css: the stage and the sheet follow this one value.
+    const layoutStyle = computed(() => ({ '--sheet-drag': `${offset.value}px` }));
 
     function active(): boolean {
         return options.enabled.value && !options.collapsed.value && !closing;
     }
 
+    // The sheet's full height. Pulling it down shortens the sheet (the stage takes
+    // the space), so the rendered height plus the pull is the full height.
     function sheetHeight(): number {
-        return options.sheetEl.value?.offsetHeight ?? 0;
+        return (options.sheetEl.value?.offsetHeight ?? 0) + offset.value;
     }
 
     function startDrag(y: number, t: number): void {
@@ -80,13 +94,17 @@ export function useBottomSheet(options: BottomSheetOptions) {
         offset.value = 0;
     }
 
-    function track(y: number, t: number): void {
+    function measure(y: number, t: number): void {
         const dt = t - lastT;
         if (dt > 0) {
             velocity = (y - lastY) / dt;
         }
         lastY = y;
         lastT = t;
+    }
+
+    function track(y: number, t: number): void {
+        measure(y, t);
         offset.value = Math.min(Math.max(0, y - startY), sheetHeight());
     }
 
@@ -96,19 +114,20 @@ export function useBottomSheet(options: BottomSheetOptions) {
         options.collapsed.value = true;
     }
 
-    // Animates the sheet down to its full height, then collapses it. The
-    // transitionend wait is skipped when there is nothing to animate.
+    // Animates the sheet down to its full height, then collapses it. The wait
+    // is the layout's --sheet-drag transition; it is skipped when there is nothing
+    // to animate or under reduced motion (the layout does not transition then).
     function animateClose(): void {
         closing = true;
         dragging.value = false;
-        const el = options.sheetEl.value;
+        const el = options.layoutEl.value;
         const target = sheetHeight();
         if (el === null || reducedMotion.value || Math.abs(target - offset.value) < 1) {
             finishClose();
             return;
         }
         const onEnd = (event: TransitionEvent): void => {
-            if (event.target !== el || event.propertyName !== 'transform') {
+            if (event.target !== el || event.propertyName !== '--sheet-drag') {
                 return;
             }
             el.removeEventListener('transitionend', onEnd);
@@ -139,7 +158,7 @@ export function useBottomSheet(options: BottomSheetOptions) {
 
     // Handle and title row: pointer events, captured so the drag keeps
     // following the pointer outside the grab area. Buttons inside the row
-    // (the sidebar tabs, the X) keep their clicks.
+    // (the sidebar tabs, the icons, the X) keep their clicks.
     const grab = {
         pointerdown(event: PointerEvent): void {
             if (
@@ -169,6 +188,83 @@ export function useBottomSheet(options: BottomSheetOptions) {
         },
     };
 
+    // Pill on the closed sheet: a drag up opens the sheet and follows the finger.
+    // Below the threshold it is a tap, which the click handles.
+    async function openFromPill(): Promise<void> {
+        options.collapsed.value = false;
+        dragging.value = true;
+        await nextTick();
+        if (tracking === 'pill') {
+            offset.value = Math.max(0, sheetHeight() - pillUp);
+        }
+    }
+
+    const pill = {
+        pointerdown(event: PointerEvent): void {
+            if (!options.enabled.value || !options.collapsed.value || closing) {
+                return;
+            }
+            tracking = 'pill';
+            pillOpened = false;
+            pillDragged = false;
+            startY = event.clientY;
+            lastY = event.clientY;
+            lastT = event.timeStamp;
+            velocity = 0;
+            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        },
+        pointermove(event: PointerEvent): void {
+            if (tracking !== 'pill') {
+                return;
+            }
+            pillUp = startY - event.clientY;
+            if (!pillOpened) {
+                if (pillUp < PILL_DRAG_PX) {
+                    return;
+                }
+                pillOpened = true;
+                pillDragged = true;
+                void openFromPill();
+            }
+            measure(event.clientY, event.timeStamp);
+            if (sheetHeight() > 0) {
+                offset.value = Math.min(Math.max(0, sheetHeight() - pillUp), sheetHeight());
+            }
+        },
+        pointerup(): void {
+            if (tracking !== 'pill') {
+                return;
+            }
+            tracking = null;
+            if (!pillOpened) {
+                return;
+            }
+            dragging.value = false;
+            const open = shouldOpenSheet({
+                offset: offset.value,
+                height: sheetHeight(),
+                velocity,
+            });
+            if (open) {
+                offset.value = 0;
+            } else {
+                animateClose();
+            }
+        },
+        pointercancel(): void {
+            pill.pointerup();
+        },
+    };
+
+    /** The pill's click: a tap opens the sheet; the click after a drag does nothing. */
+    function pillClick(onOpen: () => void): void {
+        if (pillDragged) {
+            pillDragged = false;
+            return;
+        }
+        onOpen();
+    }
+
     // Content: a downward swipe closes the sheet only while the body is
     // scrolled to the top; otherwise the touch scrolls the body as usual.
     function onBodyTouchStart(event: TouchEvent): void {
@@ -187,7 +283,13 @@ export function useBottomSheet(options: BottomSheetOptions) {
     function onBodyTouchMove(event: TouchEvent): void {
         const body = options.bodyEl.value;
         const touch = event.touches[0];
-        if (tracking === null || tracking === 'pointer' || body === null || touch === undefined) {
+        if (
+            tracking === null ||
+            tracking === 'pointer' ||
+            tracking === 'pill' ||
+            body === null ||
+            touch === undefined
+        ) {
             return;
         }
         if (body.scrollTop > 0) {
@@ -245,5 +347,5 @@ export function useBottomSheet(options: BottomSheetOptions) {
 
     onBeforeUnmount(() => detach(options.bodyEl.value));
 
-    return { sheetStyle, grab, close, dragging };
+    return { layoutStyle, grab, pill, pillClick, close, dragging };
 }

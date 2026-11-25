@@ -31,19 +31,41 @@ function anonymousSession(): Session {
 
 export const useSessionStore = defineStore('session', () => {
     const session = ref<Session>(anonymousSession());
+    // False until the first GET /api/me answers (or fails). Until then the session
+    // is a placeholder, so the header shows a skeleton instead of the logged-out controls.
+    const known = ref(false);
+    let initial: Promise<void> | null = null;
 
     async function fetchMe(): Promise<Session> {
-        const me = await api.me.getMe();
-        useQueryCache().setQueryData([...queryKeys.me], me);
-        session.value = toSession(me);
-        return session.value;
+        try {
+            const me = await api.me.getMe();
+            useQueryCache().setQueryData([...queryKeys.me], me);
+            session.value = toSession(me);
+            return session.value;
+        } finally {
+            known.value = true;
+        }
     }
 
     function applyMe(me: MeResponse): Session {
         useQueryCache().setQueryData([...queryKeys.me], me);
         session.value = toSession(me);
+        known.value = true;
         return session.value;
     }
 
-    return { session, fetchMe, applyMe };
+    // The first session load, shared by every caller that mounts before it
+    // answers. Resolves once the session is known (a failed load counts too).
+    function ensureKnown(): Promise<void> {
+        if (known.value) {
+            return Promise.resolve();
+        }
+        initial ??= fetchMe().then(
+            () => undefined,
+            () => undefined,
+        );
+        return initial;
+    }
+
+    return { session, known, fetchMe, applyMe, ensureKnown };
 });

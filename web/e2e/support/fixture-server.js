@@ -20,8 +20,10 @@ const PORT = Number(process.env.E2E_FIXTURE_PORT ?? 4410);
 const HOST = '127.0.0.1';
 const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
 const CLIPS = {
-    'short.webm': { seconds: 3, file: 'short.webm' },
-    'long.webm': { seconds: 15, file: 'long.webm' },
+    'short.webm': { seconds: 3, file: 'short.webm', size: '320x180' },
+    'long.webm': { seconds: 15, file: 'long.webm', size: '320x180' },
+    // 21:9 in a 16:9 stage: the letterbox ambient glow test.
+    'wide.webm': { seconds: 15, file: 'wide.webm', size: '840x360' },
 };
 // The Jellyfin movie's HLS segments (SYNC-246): one TS per audio track, the
 // same picture with a different tone, so a switch changes what plays.
@@ -87,7 +89,7 @@ function generate() {
                 '-f',
                 'lavfi',
                 '-i',
-                `testsrc=size=320x180:rate=25:duration=${clip.seconds}`,
+                `testsrc=size=${clip.size}:rate=25:duration=${clip.seconds}`,
                 '-f',
                 'lavfi',
                 '-i',

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { MEDIA, TIMEOUTS } from './support/config';
+import { CLIP_FILES, MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
     createRandomRoom,
@@ -176,4 +176,40 @@ test('the logs tab records the playlist actions', async ({ page }) => {
     const log = page.getByLabel('action log', { exact: true });
     await expect(log).toContainText('Media added', { timeout: TIMEOUTS.ui });
     await expect(log).toContainText('Item removed');
+});
+
+test('a row and the room header link to the original URL; a local file has no link', async ({
+    page,
+}) => {
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.short);
+    const row = await expectReady(page, 0);
+
+    // The row's URL text is a new-tab link to the URL the user added.
+    const rowLink = row.getByRole('link', { name: /cors\/short\.webm/ });
+    await expect(rowLink).toHaveAttribute('href', MEDIA.short);
+    await expect(rowLink).toHaveAttribute('target', '_blank');
+    await expect(rowLink).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(rowLink).toHaveAttribute('title', MEDIA.short);
+    // The copy button stays next to it.
+    await expect(row.getByRole('button', { name: 'Copy media URL' })).toBeVisible();
+
+    // The header's media name links to the current item's original URL.
+    const headerLink = page.locator('.room-header-media-link');
+    await expect(headerLink).toHaveAttribute('href', MEDIA.short);
+    await expect(headerLink).toHaveAttribute('target', '_blank');
+    await expect(headerLink).toContainText('short.webm');
+
+    // A local file has no original, so its row has no link.
+    await page.addInitScript(() => {
+        Reflect.deleteProperty(window, 'showOpenFilePicker');
+    });
+    await page.reload();
+    await expect(page.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Share Local File' }).click();
+    await (await chooser).setFiles(CLIP_FILES.short);
+    const localRow = await expectReady(page, 1);
+    await expect(localRow.getByRole('link')).toHaveCount(0);
+    await expect(localRow.getByRole('button', { name: 'Copy media URL' })).toHaveCount(1);
 });

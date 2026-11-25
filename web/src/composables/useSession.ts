@@ -6,6 +6,12 @@ export type { Session };
 
 export function useSession() {
     const store = useSessionStore();
-    const { session } = storeToRefs(store);
-    return { session, fetchMe: store.fetchMe, applyMe: store.applyMe };
+    const { session, known } = storeToRefs(store);
+    return {
+        session,
+        known,
+        fetchMe: store.fetchMe,
+        applyMe: store.applyMe,
+        ensureKnown: store.ensureKnown,
+    };
 }

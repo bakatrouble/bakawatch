@@ -9,6 +9,7 @@ bar moved into the skin.
     import '@videojs/html/video/player';
     import { useIntervalFn } from '@vueuse/core';
     import { onMounted, onUnmounted, ref, watch } from 'vue';
+    import { usePlayerVolume } from '../../composables/usePlayerVolume';
     import { useSeekPreview } from '../../composables/useSeekPreview';
     import { scrubbing } from '../../player/scrubbing';
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
@@ -55,6 +56,8 @@ bar moved into the skin.
 
     const mountRef = ref<HTMLDivElement | null>(null);
     const mediaRef = ref<YoutubeMediaElement | null>(null);
+    // The device's saved volume and mute, applied when the player is ready.
+    const volume = usePlayerVolume(() => mediaRef.value);
     let player: YTPlayer | null = null;
     let suppressUntil = 0;
     // The play or pause this viewer just applied from the room: its echo state
@@ -318,6 +321,7 @@ bar moved into the skin.
                         onReady: () => {
                             applyRoomRate();
                             pollPlayer();
+                            volume.apply();
                             emit('ready');
                         },
                         onStateChange: (event) => onStateChange(event.data),
