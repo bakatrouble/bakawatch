@@ -5,9 +5,14 @@ import App from './App.vue';
 import { router } from './router';
 import './style.css';
 import ui from '@nuxt/ui/vue-plugin';
-import { initBrowserTelemetry } from './telemetry/browser';
+import { isTelemetryEnabled } from './telemetry/gate';
 
-initBrowserTelemetry();
+// The OpenTelemetry SDK is a separate chunk, fetched only when telemetry is
+// enabled and never before the first render. Events raised before it loads
+// are dropped, the same as before the SDK started.
+if (isTelemetryEnabled()) {
+    void import('./telemetry/browser').then(({ initBrowserTelemetry }) => initBrowserTelemetry());
+}
 
 const app = createApp(App);
 

@@ -7,7 +7,7 @@
 // names and attribute keys are kebab-case. Debug-gated events (sync details,
 // seek-preview transitions, presence/preference cadence) ship only when
 // VITE_OTEL_LEVEL=debug; everything else is info/warn/error.
-import { emitTelemetryEvent } from './browser';
+import { emitTelemetryEvent } from './gate';
 
 /** FNV-1a 32-bit hex: item ids never leave the browser raw. */
 export function hashId(value: string): string {

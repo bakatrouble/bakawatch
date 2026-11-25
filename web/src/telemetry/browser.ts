@@ -38,6 +38,7 @@ import {
     WebTracerProvider,
 } from '@opentelemetry/sdk-trace-web';
 import { useEventListener } from '@vueuse/core';
+import { isTelemetryEnabled, setTelemetryEmitter, type TelemetryLevel } from './gate';
 import { redactText, sanitizeAttributes, stripQuery } from './redact';
 
 const SERVICE_NAME = 'bakawatch-web';
@@ -169,18 +170,6 @@ function listenForErrors(): void {
     });
 }
 
-/** Enabled in production builds, or in any build when VITE_OTEL=1. */
-export function isTelemetryEnabled(): boolean {
-    return import.meta.env.PROD || import.meta.env.VITE_OTEL === '1';
-}
-
-export type TelemetryLevel = 'debug' | 'info' | 'warn' | 'error';
-
-/** Debug event logs ship only when VITE_OTEL_LEVEL=debug; default is info. */
-export function isDebugTelemetry(): boolean {
-    return import.meta.env.VITE_OTEL_LEVEL === 'debug';
-}
-
 function severityForLevel(level: TelemetryLevel): {
     severityNumber: SeverityNumber;
     severityText: string;
@@ -197,35 +186,18 @@ function severityForLevel(level: TelemetryLevel): {
     }
 }
 
-/**
- * Emit an event log through the OTLP log pipeline. Every attribute
- * and the body go through the redaction helpers; the event name stays a
- * static kebab-case constant from the caller. Debug events are dropped
- * unless VITE_OTEL_LEVEL=debug. Never throws; a no-op when telemetry is
- * disabled so call sites need no guards.
- */
-export function emitTelemetryEvent(
-    event: string,
-    attributes: Record<string, unknown>,
-    level: TelemetryLevel = 'info',
-): void {
-    if (!started || !appLogger) {
+/** Writes one event log through the OTLP log pipeline (the gate lives in ./gate.ts). */
+function emitLog(event: string, attributes: Record<string, unknown>, level: TelemetryLevel): void {
+    if (!appLogger) {
         return;
     }
-    if (level === 'debug' && !isDebugTelemetry()) {
-        return;
-    }
-    try {
-        const { severityNumber, severityText } = severityForLevel(level);
-        appLogger.emit({
-            severityNumber,
-            severityText,
-            body: redactText(event),
-            attributes: { 'event.name': event, ...sanitizeAttributes(attributes) },
-        });
-    } catch {
-        // Telemetry must never break the app.
-    }
+    const { severityNumber, severityText } = severityForLevel(level);
+    appLogger.emit({
+        severityNumber,
+        severityText,
+        body: redactText(event),
+        attributes: { 'event.name': event, ...sanitizeAttributes(attributes) },
+    });
 }
 
 export function initBrowserTelemetry(): void {
@@ -254,6 +226,7 @@ export function initBrowserTelemetry(): void {
         });
         logs.setGlobalLoggerProvider(loggerProvider);
         appLogger = loggerProvider.getLogger(SERVICE_NAME);
+        setTelemetryEmitter(emitLog);
 
         registerInstrumentations({
             instrumentations: [

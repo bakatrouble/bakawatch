@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { emitTelemetryEvent } from './browser';
 import {
     hashId,
     logPlayerTransition,
@@ -9,8 +8,9 @@ import {
     logSnapshotReceived,
     logSyncDecision,
 } from './events';
+import { emitTelemetryEvent } from './gate';
 
-vi.mock('./browser', () => ({ emitTelemetryEvent: vi.fn() }));
+vi.mock('./gate', () => ({ emitTelemetryEvent: vi.fn() }));
 
 const emit = vi.mocked(emitTelemetryEvent);
 
