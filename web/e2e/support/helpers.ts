@@ -38,6 +38,9 @@ export async function registerViaApi(
 /** localStorage key of the device's mobile room layout (src/stores/device-prefs.ts). */
 export const MOBILE_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
 
+/** localStorage key of the device's ambient light setting (the same store). */
+export const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
+
 /**
  * Choose the mobile room layout for every page of this context. The init
  * script writes the key only when it is absent, so a reload keeps the value

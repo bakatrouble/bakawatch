@@ -9,6 +9,7 @@ import { computed } from 'vue';
 export const MOBILE_ROOM_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
 export const PLAYER_VOLUME_KEY = 'bakawatch.playerVolume';
 export const PLAYER_MUTED_KEY = 'bakawatch.playerMuted';
+export const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
 
 // 'sheet': the sidebar opens as a bottom sheet under the video (default).
 // 'panel': the sidebar slides in from the right and pushes the video.
@@ -35,6 +36,13 @@ export function parsePlayerVolume(stored: string | null): number {
 /** Only the exact stored 'true' is muted; anything else (absent, corrupt) is not muted. */
 export function parsePlayerMuted(stored: string | null): boolean {
     return stored === 'true';
+}
+
+export const DEFAULT_AMBIENT_LIGHT = true;
+
+/** Only the stored 'off' turns the glow off; anything else (absent, corrupt) keeps it on. */
+export function parseAmbientLight(stored: string | null): boolean {
+    return stored !== 'off';
 }
 
 export const useDevicePrefsStore = defineStore('devicePrefs', () => {
@@ -90,6 +98,23 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         storedMuted.value = muted;
     }
 
+    // Ambient light (the glow around the stage): on by default, per device.
+    const storedAmbient = useLocalStorage<boolean>(AMBIENT_LIGHT_KEY, DEFAULT_AMBIENT_LIGHT, {
+        serializer: {
+            read: (raw) => parseAmbientLight(raw),
+            write: (value) => (value ? 'on' : 'off'),
+        },
+        writeDefaults: false,
+        listenToStorageChanges: false,
+        flush: 'sync',
+        onError: () => undefined,
+    });
+    const ambientLight = computed<boolean>(() => storedAmbient.value);
+
+    function setAmbientLight(enabled: boolean): void {
+        storedAmbient.value = enabled;
+    }
+
     return {
         mobileRoomLayout,
         setMobileRoomLayout,
@@ -97,5 +122,7 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         playerMuted,
         setPlayerVolume,
         setPlayerMuted,
+        ambientLight,
+        setAmbientLight,
     };
 });

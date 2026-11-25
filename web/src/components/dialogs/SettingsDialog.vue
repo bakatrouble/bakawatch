@@ -10,7 +10,7 @@
 
     const settingsDialog = useSettingsDialogStore();
     const prefs = useDevicePrefsStore();
-    const { mobileRoomLayout } = storeToRefs(prefs);
+    const { mobileRoomLayout, ambientLight } = storeToRefs(prefs);
 
     const open = computed({
         get: () => settingsDialog.open,
@@ -26,6 +26,11 @@
     const layoutOptions: { value: MobileRoomLayout; label: string }[] = [
         { value: 'sheet', label: 'Bottom sheet' },
         { value: 'panel', label: 'Side panel' },
+    ];
+
+    const ambientOptions: { value: boolean; label: string }[] = [
+        { value: true, label: 'On' },
+        { value: false, label: 'Off' },
     ];
 </script>
 
@@ -56,6 +61,27 @@
                     Bottom sheet: the sidebar opens under the video, which stays on top. Side panel:
                     the sidebar slides in from the right and pushes the video aside. Landscape
                     phones always use the side panel.
+                </p>
+                <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+                    <legend class="mb-1 text-sm font-medium text-foreground">Ambient light</legend>
+                    <div class="flex flex-wrap gap-1.5">
+                        <u-button
+                            v-for="option in ambientOptions"
+                            :key="option.label"
+                            type="button"
+                            color="neutral"
+                            :variant="ambientLight === option.value ? 'subtle' : 'outline'"
+                            size="sm"
+                            :aria-pressed="ambientLight === option.value"
+                            @click="prefs.setAmbientLight(option.value)"
+                        >
+                            {{ option.label }}
+                        </u-button>
+                    </div>
+                </fieldset>
+                <p class="text-xs text-muted-foreground">
+                    Ambient light glows the page around the video, and softly in its letterbox bars,
+                    with colors sampled from the picture. Off keeps the stage plain black.
                 </p>
             </div>
         </template>

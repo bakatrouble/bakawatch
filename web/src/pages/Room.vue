@@ -15,9 +15,11 @@
     import RoomHeader from '../components/room/RoomHeader.vue';
     import RoomPresence from '../components/room/RoomPresence.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
+    import RoomSheetHandle from '../components/room/RoomSheetHandle.vue';
     import RoomSheetPill from '../components/room/RoomSheetPill.vue';
     import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
     import RoomSkeleton from '../components/room/RoomSkeleton.vue';
+    import RoomStage from '../components/room/RoomStage.vue';
     import RoomStageEmpty from '../components/room/RoomStageEmpty.vue';
     import '../components/room/RoomLayout.css';
     import { useBottomSheet } from '../composables/useBottomSheet';
@@ -399,7 +401,10 @@
             >
                 <div class="room-track" :class="{ 'room-track-open': panelOpen }">
                     <div class="room-main" :inert="mobilePanelOpen">
-                        <section class="room-stage" aria-label="player">
+                        <room-stage
+                            :get-media-element="() => playerRef?.getMediaElement() ?? null"
+                            :item-id="currentItem?.id ?? null"
+                        >
                             <join-password-prompt
                                 v-if="needsPassword"
                                 :invalid="passwordInvalid"
@@ -445,7 +450,7 @@
                                 />
                                 <room-stage-empty v-else :name="currentName" :item="currentItem" />
                             </template>
-                        </section>
+                        </room-stage>
                     </div>
                     <aside
                         ref="panelRef"
@@ -455,16 +460,7 @@
                         :inert="sidebarCollapsed"
                     >
                         <!-- Bottom sheet only: the grab handle and the title row drag it. -->
-                        <div
-                            class="room-sheet-handle"
-                            aria-hidden="true"
-                            @pointerdown="sheet.grab.pointerdown"
-                            @pointermove="sheet.grab.pointermove"
-                            @pointerup="sheet.grab.pointerup"
-                            @pointercancel="sheet.grab.pointercancel"
-                        >
-                            <span class="room-sheet-grip" />
-                        </div>
+                        <room-sheet-handle :grab="sheet.grab" />
                         <room-sidebar-head
                             :panel-tab="panelTab"
                             :room-id="roomId"

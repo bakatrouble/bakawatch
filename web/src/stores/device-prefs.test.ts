@@ -1,9 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    AMBIENT_LIGHT_KEY,
+    DEFAULT_AMBIENT_LIGHT,
     DEFAULT_MOBILE_ROOM_LAYOUT,
     PLAYER_MUTED_KEY,
     PLAYER_VOLUME_KEY,
+    parseAmbientLight,
     parseMobileRoomLayout,
     parsePlayerMuted,
     parsePlayerVolume,
@@ -89,6 +92,24 @@ describe('parsePlayerMuted', () => {
     });
 });
 
+describe('parseAmbientLight', () => {
+    it('is on when nothing is stored', () => {
+        expect(parseAmbientLight(null)).toBe(true);
+        expect(DEFAULT_AMBIENT_LIGHT).toBe(true);
+    });
+
+    it('reads the stored on and off back', () => {
+        expect(parseAmbientLight('on')).toBe(true);
+        expect(parseAmbientLight('off')).toBe(false);
+    });
+
+    it('treats a corrupt value as on', () => {
+        expect(parseAmbientLight('')).toBe(true);
+        expect(parseAmbientLight('true')).toBe(true);
+        expect(parseAmbientLight('"off"')).toBe(true);
+    });
+});
+
 describe('device prefs store, player volume', () => {
     beforeEach(() => {
         storage.clear();
@@ -133,5 +154,31 @@ describe('device prefs store, player volume', () => {
         const prefs = useDevicePrefsStore();
         expect(prefs.playerVolume).toBe(0.3);
         expect(prefs.playerMuted).toBe(true);
+    });
+});
+
+describe('device prefs store, ambient light', () => {
+    beforeEach(() => {
+        storage.clear();
+        setActivePinia(createPinia());
+    });
+
+    it('is on by default and writes every change to storage', () => {
+        const prefs = useDevicePrefsStore();
+        expect(prefs.ambientLight).toBe(true);
+
+        prefs.setAmbientLight(false);
+        expect(prefs.ambientLight).toBe(false);
+        expect(storage.get(AMBIENT_LIGHT_KEY)).toBe('off');
+
+        prefs.setAmbientLight(true);
+        expect(storage.get(AMBIENT_LIGHT_KEY)).toBe('on');
+    });
+
+    it('reads a stored choice back in a new store instance', () => {
+        storage.set(AMBIENT_LIGHT_KEY, 'off');
+        setActivePinia(createPinia());
+        const prefs = useDevicePrefsStore();
+        expect(prefs.ambientLight).toBe(false);
     });
 });

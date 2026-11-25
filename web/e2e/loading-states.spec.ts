@@ -40,6 +40,13 @@ test('the header shows a skeleton, not the logged-out controls, until the sessio
 test('the room page holds its layout with skeletons until the first snapshot', async ({ page }) => {
     const roomId = await createRandomRoom(page);
     const { gate, release } = holdGate();
+    // The session fetch holds the skeleton open: the room sets its id when the
+    // session lands, so without this gate the skeleton is only on screen for a
+    // few frames and the check races the fetch.
+    await page.route('**/api/me', async (route) => {
+        await gate;
+        await route.continue();
+    });
     // Every server frame waits for the gate, so the snapshot cannot land yet.
     await page.routeWebSocket(/\/api\/ws/, (ws) => {
         const server = ws.connectToServer();

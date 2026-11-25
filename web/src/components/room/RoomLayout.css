@@ -29,8 +29,23 @@
     flex: 0 0 100%;
 }
 
+/* The stage's frame (the flex child of the column) is styled by RoomStage.vue;
+   it is the positioning box of the ambient glow. The stage paints above the
+   ambient ring (z-index), so the ring only shows outside it; the bars glow is a
+   child of the stage, behind the player. */
 .room-stage {
-    @apply flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black;
+    @apply relative z-1 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-black;
+}
+
+/* The player box paints above the bars glow; with the glow on, its own black
+   fill (and the skin's) goes away so the letterbox bars show the glow. */
+.room-stage .room-player-box {
+    z-index: 1;
+}
+
+.room-stage[data-ambient="on"] .room-player-box,
+.room-stage[data-ambient="on"] .video-skin-root {
+    background-color: transparent;
 }
 
 .room-stage-empty {
@@ -105,7 +120,7 @@
     flex: none;
 }
 
-.room-layout-sheet .room-track-open .room-stage {
+.room-layout-sheet .room-track-open .room-stage-frame {
     flex: none;
     height: calc(100cqw * 9 / 16 + var(--sheet-drag, 0px));
 }
