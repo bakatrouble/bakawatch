@@ -59,6 +59,8 @@ export const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
 export const CLIP_FILES = {
     short: join(MEDIA_DIR, 'short.webm'),
     long: join(MEDIA_DIR, 'long.webm'),
+    big: join(MEDIA_DIR, 'big.webm'),
+    tail: join(MEDIA_DIR, 'tail.mp4'),
 };
 
 export const TIMEOUTS = {

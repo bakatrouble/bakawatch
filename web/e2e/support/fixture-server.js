@@ -26,6 +26,10 @@ const CLIPS = {
     'long.webm': { seconds: 15, file: 'long.webm', size: '320x180' },
     // 21:9 in a 16:9 stage: the letterbox ambient glow test.
     'wide.webm': { seconds: 15, file: 'wide.webm', size: '840x360' },
+    // Large enough that a seek misses the 256 KiB block cache (SYNC-261).
+    'big.webm': { seconds: 60, file: 'big.webm', size: '640x360', bitrate: '2M' },
+    // MP4 written without faststart: moov at the end of the file (SYNC-261).
+    'tail.mp4': { seconds: 60, file: 'tail.mp4', size: '640x360', bitrate: '2M', mp4: true },
 };
 // Extensionless alias -> CLIPS key. The yt-dlp generic-extractor fixtures
 // have no media extension; each e2e test keeps its own alias so the per-path
@@ -58,11 +62,11 @@ function generate() {
                 '-i',
                 `sine=frequency=440:duration=${clip.seconds}`,
                 '-c:v',
-                'libvpx-vp9',
+                clip.mp4 ? 'libx264' : 'libvpx-vp9',
                 '-b:v',
-                '200k',
+                clip.bitrate ?? '200k',
                 '-c:a',
-                'libopus',
+                clip.mp4 ? 'aac' : 'libopus',
                 '-shortest',
                 target,
             ],
