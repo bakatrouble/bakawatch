@@ -1,10 +1,10 @@
 //! Stale upstream refresh for the media proxy.
 //!
 //! YouTube-style signed URLs die after a few hours, so a proxied item starts
-//! answering upstream 401/403. The proxy handler answers that first request
+//! answering upstream 401/403/404/410. The proxy handler answers that first request
 //! with 409 `upstream_expired` and fires
 //! [`StaleRefreshHook`](bakawatch_media::proxy::StaleRefreshHook); this module is
-//! the real hook. On a 401/403 for a payload carrying `room_id` and
+//! the real hook. On a 401/403/404/410 for a payload carrying `room_id` and
 //! `media_id`, it re-resolves the item's `source_url` through the same
 //! [`run_resolver`](crate::resolve::live::run_resolver) the playlist add path
 //! uses, mints the fresh playable through the same

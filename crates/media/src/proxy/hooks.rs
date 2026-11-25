@@ -1,6 +1,6 @@
 //! Stale-refresh signal and HLS rewrite seam for the media proxy (T20/T21).
 //!
-//! [`StaleRefreshHook`] fires on upstream 401/403; the real refresh is
+//! [`StaleRefreshHook`] fires on upstream 401/403/404/410; the real refresh is
 //! T21/T25, so the default [`NoopStaleRefresh`] only records the signal.
 //! [`HlsRewrite`] rewrites HLS playlists; the production impl is
 //! [`ProxyHls`](super::hls::ProxyHls).

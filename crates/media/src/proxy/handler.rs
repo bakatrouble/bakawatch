@@ -3,7 +3,7 @@
 //! Flow per request: load token → reject deleted rooms → SSRF re-check the
 //! upstream URL → slide both TTLs → serve a synthetic playlist directly, or
 //! fetch upstream with manual redirects (max 1 hop, each hop re-checked).
-//! Upstream 401/403 means the signed CDN URL died: answer 409 and fire the
+//! Upstream 401/403/404/410 means the stored CDN URL died: answer 409 and fire the
 //! [`StaleRefreshHook`] (no-op default; T21/T25 run the real refresh).
 //! HLS playlists go through the [`HlsRewrite`] hook ([`ProxyHls`](super::hls::ProxyHls)
 //! rewrites child URLs to proxy tokens); bodies the hook passes through are
@@ -39,9 +39,11 @@ pub struct ProxyError {
     /// `true` for `HEAD` (bare status, no body).
     pub head_only: bool,
 }
-/// Upstream statuses that usually mean signed CDN URLs died.
+/// Upstream statuses that usually mean signed CDN URLs died: 401/403 for
+/// rejected signatures, 404/410 for media that the CDN no longer serves
+/// under the stored URL (seen on a day-old YouTube item answering 404).
 fn is_stale_upstream_status(status: u16) -> bool {
-    status == 401 || status == 403
+    matches!(status, 401 | 403 | 404 | 410)
 }
 
 /// Maximum redirect hops per proxy request (1 hop).
@@ -357,5 +359,24 @@ where
     match serve_proxy(state, token, head_only, range).await {
         Ok(response) => response,
         Err(err) => map_error(err),
+    }
+}
+
+#[cfg(test)]
+mod stale_status_tests {
+    use super::is_stale_upstream_status;
+
+    #[test]
+    fn dead_signed_url_statuses_are_stale() {
+        for status in [401, 403, 404, 410] {
+            assert!(is_stale_upstream_status(status), "{status}");
+        }
+    }
+
+    #[test]
+    fn other_upstream_statuses_are_not_stale() {
+        for status in [200, 206, 416, 429, 500, 502] {
+            assert!(!is_stale_upstream_status(status), "{status}");
+        }
     }
 }
