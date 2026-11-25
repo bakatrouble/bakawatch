@@ -9,7 +9,7 @@ pub struct AuditRepo {
 }
 
 impl AuditRepo {
-    /// Append one JSON entry to `audit:admin`.
+    /// Append one JSON entry to the audit log (the SQL `audits` table).
     ///
     /// # Errors
     ///

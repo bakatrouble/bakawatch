@@ -94,7 +94,7 @@ impl HandlerId {
 #[derive(Clone, Debug, PartialEq)]
 pub enum RouteOutcome {
     /// Run the `room:join` flow (needs the store + config; see
-    /// [`super::join::handle_join_fake`] for the tested flow).
+    /// [`super::store_join`]).
     Join,
     /// Run a playback command against the room state (T11): the transport
     /// loads, applies, persists, and fans out `room:control`.

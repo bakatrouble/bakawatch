@@ -2,8 +2,9 @@
 //!
 //! [`Migrator::up`] applies every pending migration in order; SeaORM
 //! tracks them in the `seaql_migrations` table, so restarts are no-ops.
-//! One migration exists today (`m20261119_000001_init`); later schema
-//! changes add new ones, never edits. The migration uses only builder
+//! Two migrations exist today (`m20261119_000001_init` and
+//! `m20261120_000001_account_display_name`); later schema changes add new
+//! ones, never edits. They use only builder
 //! types that map cleanly to both SQLite and Postgres (string/text,
 //! boolean, big integers, an autoincrement big-integer audit key), so the
 //! same set applies unchanged on both backends — no dialect-specific

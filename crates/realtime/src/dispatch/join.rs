@@ -4,7 +4,7 @@
 //! `userId` + `userSecret` via [`crate::identity`], or an account
 //! [`Caller`] whose session source is wired later), and builds the
 //! `room:join:rejected`, `session:capabilities`, and `room:control` events.
-//! The store-backed flow itself lives in [`super::flow`].
+//! The store-backed flow itself lives in [`super::store_join`].
 //!
 //! `controlToken` is dropped: it is not a field here, so serde ignores it on
 //! the wire (forward-compatible unknown-field rule, same as the transport).

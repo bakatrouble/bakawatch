@@ -10,8 +10,9 @@
 //!   [`config::ApiConfig`] bundle the router builder reads.
 //! * [`session`]: the session cookie layer and the Valkey session store.
 //! * [`routes`]: the REST handlers plus the served OpenAPI document.
-//! * [`login_throttle`]: the store-backed login throttle: evaluate, check
-//!   and record helpers over the [`bakawatch_store::throttle`] seam.
+//! * [`bakawatch_auth::throttle`]: the store-backed login throttle (evaluate,
+//!   check and record helpers over the `bakawatch_store::throttle` seam,
+//!   applied by `bakawatch_auth::local::flow`).
 //! * [`ratelimit_layers`]: the HTTP governor layers (denial-to-problem
 //!   mapping plus the named per-route constructors) over
 //!   `bakawatch-ratelimit`; the rejection counters live in

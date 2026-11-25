@@ -131,7 +131,7 @@ async fn variant_handler(
 }
 
 /// Routes for the master and variant playlists with the rate-limit layers:
-/// per-IP 240/min (reused) + per-viewer 120/min (reused).
+/// per-IP 2400/min (reused) + per-viewer 1200/min (reused).
 pub fn router(state: RangeService) -> axum::Router {
     axum::Router::new()
         .route("/media/local/{id}/hls", get(master_handler))

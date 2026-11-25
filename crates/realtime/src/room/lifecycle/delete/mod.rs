@@ -82,7 +82,7 @@ pub fn is_site_admin(actor: &Caller) -> bool {
     )
 }
 
-/// One `audit:admin` JSON entry for an admin deleting someone else's room.
+/// One audit JSON entry for an admin deleting someone else's room.
 /// Same shape as the A06 entries (`actor`/`action`/`target`/`time`).
 #[must_use]
 pub fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> String {

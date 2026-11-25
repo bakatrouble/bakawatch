@@ -22,9 +22,9 @@ use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
 
-/// Per-IP proxy limit (`GET/HEAD /api/media/proxy/[token]`, 240/min).
+/// Per-IP proxy limit (`GET/HEAD /api/media/proxy/[token]`, 2400/min).
 pub const PROXY_IP: &str = "proxy_ip";
-/// Per-token proxy limit (120/min).
+/// Per-token proxy limit (1200/min).
 pub const PROXY_TOKEN: &str = "proxy_token";
 /// `POST /api/media/check` limit (10/min per IP).
 pub const MEDIA_CHECK: &str = "media_check";

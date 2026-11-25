@@ -1,5 +1,6 @@
-// DELETE /api/rooms/{id} (src/routes/rooms.rs) through the
-// generated SDK.
+// Room mutations (delete, kick, participant role, settings) plus the owned-room
+// list. The mutations go through the generated SDK; `listMyRooms` uses plain
+// fetch.
 
 import { readAnonymousIdentity } from '../../realtime/ws';
 import { logApiFailure } from '../../telemetry/events';
@@ -53,8 +54,9 @@ export interface MyRoomRow {
     viewerCount: number;
 }
 
-// GET /api/me/rooms through plain fetch: the generated client has no
-// operation for this route yet. Session cookie authenticates the call;
+// GET /api/me/rooms through plain fetch, which keeps the row validation here
+// and logs every failure through `logApiFailure`; the generated SDK also has
+// this operation. Session cookie authenticates the call;
 // 401 means nobody is logged in.
 export async function listMyRooms(): Promise<MyRoomRow[]> {
     const startedAt = Date.now();

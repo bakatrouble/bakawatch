@@ -188,7 +188,7 @@ impl AdminRepo {
         self.sql.load_identities(uid).await
     }
 
-    /// Append one JSON entry to `audit:admin`.
+    /// Append one JSON entry to the audit log (the SQL `audits` table).
     ///
     /// # Errors
     ///
@@ -239,7 +239,8 @@ impl AdminRepo {
     }
 
     /// Every room record, in no particular order, with the live half merged.
-    /// Unreadable rows are skipped with a warning, never failing the page.
+    /// Rows whose stored JSON cannot be parsed are skipped silently; a SQL or
+    /// Valkey failure fails the call.
     ///
     /// # Errors
     ///

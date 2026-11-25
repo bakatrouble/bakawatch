@@ -18,10 +18,11 @@ use crate::ws::Envelope;
 pub enum MessageKind {
     /// `seek:preview`: 480 per 24 s.
     SeekPreview,
-    /// `playback:seek`: 60 per 6 s (10 per second sustained).
+    /// `playback:seek`: 600 cells, one per 10 ms (sustained 100 per second).
     PlaybackSeek,
-    /// `playback:play` and `playback:pause` share one bucket: a double click
-    /// or key repeat alternates nothing, but both are one toggle gesture.
+    /// `playback:play` and `playback:pause` share one bucket: 20 cells, one
+    /// per 250 ms (sustained 4 per second), so a double click or key repeat
+    /// fits.
     PlaybackToggle,
     /// `participant:update`: 30 per 15 s.
     ParticipantUpdate,

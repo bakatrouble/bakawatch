@@ -1,6 +1,6 @@
 //! Valkey login-throttle counters on [`Store`].
 //!
-//! The trait, snapshot, and window constants stay in `crate::throttle`.
+//! The snapshot and window constants stay in `crate::throttle`.
 
 use crate::throttle::ThrottleSnapshot;
 use crate::valkey::Store;

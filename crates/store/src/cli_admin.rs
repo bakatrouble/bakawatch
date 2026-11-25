@@ -7,7 +7,7 @@ use crate::sql::{SqlStore, SqlStoreError};
 
 /// Site role written by the `admin create` command.
 pub const SITE_ROLE_ADMIN: &str = "admin";
-/// Maximum `audit:admin` entries: the SQL append trims the table to this
+/// Maximum audit-log entries: the SQL append trims the table to this
 /// length so the audit log cannot grow without bound.
 pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 

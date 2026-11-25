@@ -134,7 +134,8 @@ impl Check {
     }
 }
 
-/// The four per-`(room, user)` WS buckets. Clone shares the buckets.
+/// The seven per-`(room, user)` WS buckets. The dispatch `Router` owns one
+/// instance, so the type has no `Clone`.
 #[derive(Debug)]
 pub struct RoomLimits {
     seek_preview: RoomLimiter,

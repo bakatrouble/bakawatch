@@ -3,7 +3,7 @@
 //! Builds the concrete [`ProxyState`](crate::media::proxy::ProxyState) over
 //! the Valkey [`Store`](crate::storage::valkey::Store): token backend, room check,
 //! no-op stale hook, HLS rewrite, system DNS, and a
-//! manual-redirect transport. Rate layers (IP 240/min, token 120/min) are
+//! manual-redirect transport. Rate layers (IP 2400/min, token 1200/min) are
 //! installed by the injected closure passed to
 //! [`router_with`](bakawatch_media::proxy::router_with); failures render
 //! through [`proxy_error_response`].

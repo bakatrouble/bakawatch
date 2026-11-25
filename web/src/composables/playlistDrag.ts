@@ -1,6 +1,7 @@
 // Playlist rows: YouTube thumbnails, the pinned current item, and pointer-driven
 // reorder. The dragged row follows the pointer on a vertical rail; the other rows
-// slide (FLIP) to make space. On release one playlist:reorder is sent, computed
+// slide (FLIP) to make space. On release one REST move request
+// (`POST .../items/{itemId}/move`) is sent, computed
 // from the order at drag start and the final order.
 
 import { useEventListener } from '@vueuse/core';

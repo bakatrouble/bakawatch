@@ -66,7 +66,6 @@ pub enum ClientMessage {
     /// Undo the last automatic SponsorBlock skip.
     #[serde(rename = "sponsorblock:undo")]
     SponsorBlockUndo(SponsorUndoMessage),
-    /// Set the playlist loop mode.
     /// Select an item (rejected with `selection_locked`: rows never switch the
     /// playing item).
     #[serde(rename = "playlist:select")]

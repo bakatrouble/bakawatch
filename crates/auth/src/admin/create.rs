@@ -8,7 +8,7 @@ use bakawatch_schema::account::AccountView;
 use bakawatch_store::Store;
 use bakawatch_store::cli_admin::{CreateResult, SITE_ROLE_ADMIN};
 
-/// Actor recorded in `audit:admin` entries: the local shell user,
+/// Actor recorded in audit entries: the local shell user,
 /// recorded as `"cli"`.
 pub const AUDIT_ACTOR_CLI: &str = "cli";
 /// Audit action for a fresh account.
@@ -62,7 +62,7 @@ impl AdminError {
     }
 }
 
-/// One `audit:admin` JSON entry: actor, action, target, time.
+/// One audit JSON entry: actor, action, target, time.
 /// Built with `json!` + `Display`: `Value::to_string` is infallible, so
 /// auditing never panics on serialization. Field order matches the
 /// established entry layout.
@@ -88,7 +88,7 @@ pub fn now_secs() -> u64 {
 /// An existing account keeps its password; only its site role changes. A
 /// new username is created after the password passes the effective minimum
 /// (`PASSWORD_MIN_LENGTH`, floor 8) and is hashed with argon2id. Both paths
-/// append one `audit:admin` entry with actor `"cli"`.
+/// append one audit entry with actor `"cli"`.
 pub async fn ensure_admin<P: PasswordReader>(
     store: &Store,
     reader: &P,

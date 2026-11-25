@@ -1,12 +1,10 @@
-//! Pure room-join decisions, shared by the Valkey path and the in-memory
-//! path.
+//! Pure room-join decisions used by the store-backed join flow.
 //!
 //! Everything here is a function of values: the room state, the caller, the
 //! parsed join payload, and the clock. No store, no network, no argon2. The
-//! shells ([`store_join`](super::store_join) against Valkey and the
-//! in-memory join in [`flow`](super::flow)) do the identity check and the
-//! persistence, then call these functions for the decisions and the events.
-//! One decision path means the two shells cannot drift.
+//! shell ([`store_join`](super::store_join), against the store) does the
+//! identity check and the persistence, then calls these functions for the
+//! decisions and the events, so production and tests share one decision path.
 
 use serde_json::Value;
 

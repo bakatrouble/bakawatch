@@ -12,10 +12,10 @@
 //! no Valkey pub/sub). [`store_join`] runs the join flow against
 //! the store for the production transport.
 //!
-//! S2C events not yet emitted on a timer (later tickets): `room:snapshot`
-//! structure ticks (~100 ms), `local-media:*` relay/P2P signaling,
-//! `playlist:*` preview/import results (T10–T12), and `room:deleted` emission
-//! itself (T25; the message constructor and the socket close live here).
+//! S2C events are emitted by the per-room ticker (`presence:batch` and
+//! `room:control`), `hub::preview` (playlist preview results),
+//! `hub::local_media` (relay frames and viewer capabilities), and the
+//! deletion path (`room:deleted`; the message constructor lives here).
 
 pub mod join;
 pub mod join_core;

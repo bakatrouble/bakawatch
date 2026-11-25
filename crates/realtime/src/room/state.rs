@@ -2,7 +2,7 @@
 //!
 //! Mirrors the stored `room:{id}:state` JSON. All wire names are camelCase
 //! via `serde(rename_all)`. Ownership transfer itself lives in
-//! [`crate::ownership`]; the helpers here never change owner fields.
+//! [`crate::room::ownership`]; the helpers here never change owner fields.
 
 use bakawatch_schema::room::{ActionLogEntry, Participant, RoomState};
 
