@@ -236,7 +236,3 @@ pub fn apply_local_ready(
     crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     true
 }
-
-#[cfg(test)]
-#[path = "local_tests.rs"]
-mod tests;

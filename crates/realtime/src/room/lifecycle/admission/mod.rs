@@ -16,8 +16,6 @@
 //! atomic claim race, never from [`decide`].
 
 pub mod create;
-#[cfg(test)]
-mod tests;
 
 pub use create::{AdmissionError, RoomCreated, create_room};
 

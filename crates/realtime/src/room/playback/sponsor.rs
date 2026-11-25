@@ -266,7 +266,3 @@ pub fn undo(state: &mut RoomState, actor: &str, now_ms: i64, limit: u32) {
         limit,
     );
 }
-
-#[cfg(test)]
-#[path = "sponsor_tests.rs"]
-mod tests;

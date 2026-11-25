@@ -16,8 +16,6 @@
 //! unit tests live in `tests`.
 
 mod checks;
-#[cfg(test)]
-mod tests;
 
 use serde_json::Value;
 

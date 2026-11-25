@@ -57,7 +57,3 @@ pub fn append_action_log(state: &mut RoomState, entry: ActionLogEntry, limit: us
         state.action_log.drain(..excess);
     }
 }
-
-#[cfg(test)]
-#[path = "state_tests.rs"]
-mod tests;

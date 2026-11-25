@@ -19,9 +19,6 @@ use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::room_state::{CasOutcome, RoomStoreError};
 
-#[cfg(test)]
-use bakawatch_store::valkey::keys;
-
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —
 /// no new public error code is introduced for conflicts.
@@ -211,6 +208,3 @@ impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
         )
     }
 }
-#[cfg(test)]
-#[path = "store_tests.rs"]
-mod tests;

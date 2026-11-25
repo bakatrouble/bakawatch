@@ -271,9 +271,6 @@ pub async fn finish_resolve(
     save_and_fanout(store, hub, serve.youtube_iframe_default, state).await
 }
 
-#[cfg(test)]
-mod tests;
-
 /// Load the preview an import names, checked against the room and caller it
 /// was taken for.
 ///

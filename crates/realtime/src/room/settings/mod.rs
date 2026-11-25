@@ -19,9 +19,6 @@ use crate::room::lifecycle::delete::{check_owner, is_site_admin};
 pub mod sponsor;
 pub mod validate;
 
-#[cfg(test)]
-mod tests;
-
 use validate::{apply_patch, authorize_and_validate};
 
 /// Settings to change. Absent fields stay unchanged; the tri-state fields

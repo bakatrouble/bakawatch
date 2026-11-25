@@ -19,23 +19,26 @@ use crate::room::security::RoomSecurityError;
 use bakawatch_schema::room::RoomState;
 
 /// Shared `JoinError` message: carries no secret and no hash.
-fn blocking_failed(error: &tokio::task::JoinError) -> String {
+#[must_use]
+pub fn blocking_failed(error: &tokio::task::JoinError) -> String {
     format!("argon2 blocking task failed: {error}")
 }
 
 /// Map a failed blocking task to the anonymous-identity error.
-fn identity_join_error(error: &tokio::task::JoinError) -> IdentityError {
+#[must_use]
+pub fn identity_join_error(error: &tokio::task::JoinError) -> IdentityError {
     IdentityError::Internal(blocking_failed(error))
 }
 
 /// Map a failed blocking task to the room-security error.
-fn room_security_join_error(error: &tokio::task::JoinError) -> RoomSecurityError {
+#[must_use]
+pub fn room_security_join_error(error: &tokio::task::JoinError) -> RoomSecurityError {
     RoomSecurityError::Hash(blocking_failed(error))
 }
 
 /// Run `f` on the blocking pool. `Err` only when the task panics or is
 /// cancelled — the fail-closed arm every wrapper maps into its domain error.
-async fn blocking<F, T>(f: F) -> Result<T, tokio::task::JoinError>
+pub async fn blocking<F, T>(f: F) -> Result<T, tokio::task::JoinError>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -145,153 +148,4 @@ pub async fn verify_join_password_async(
     blocking(move || verify_phc(&owned, &stored))
         .await
         .map_err(|error| room_security_join_error(&error))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use bakawatch_schema::room::OwnerKind;
-    use bakawatch_schema::room::create_room_state;
-
-    /// A real `JoinError` from a panicking blocking task. (Parking or aborting a
-    /// blocking thread would never return: the runtime waits for blocking threads.)
-    async fn real_join_error() -> tokio::task::JoinError {
-        tokio::task::spawn_blocking(|| -> () { panic!("join error") })
-            .await
-            .expect_err("panicked task must fail")
-    }
-
-    #[tokio::test]
-    async fn blocking_passes_values_and_reports_panic() {
-        assert_eq!(blocking(|| 42).await.expect("value"), 42);
-        let panicked = blocking(|| -> bool {
-            panic!("boom");
-        })
-        .await;
-        let join = panicked.expect_err("panic must surface as JoinError");
-        assert!(join.is_panic(), "panic, not cancellation");
-        let failed = real_join_error().await;
-        assert!(failed.is_panic());
-    }
-
-    #[tokio::test]
-    async fn join_error_maps_to_domain_errors_never_true() {
-        let message = blocking_failed(&real_join_error().await);
-        assert!(
-            message.contains("blocking task failed"),
-            "no secret or hash in: {message}"
-        );
-        let identity: Result<bool, IdentityError> =
-            Err(identity_join_error(&real_join_error().await));
-        assert!(identity.is_err());
-        assert_ne!(identity.ok(), Some(true));
-        let room: Result<bool, RoomSecurityError> =
-            Err(room_security_join_error(&real_join_error().await));
-        assert!(room.is_err());
-        assert_ne!(room.ok(), Some(true));
-    }
-
-    #[tokio::test]
-    async fn secret_wrappers_match_sync_hash_and_verify() {
-        let secret = crate::identity::generate_secret();
-        let sync_hash = crate::identity::hash_secret(&secret).unwrap();
-        let async_hash = hash_secret_async(&secret).await.expect("hash");
-        assert!(async_hash.starts_with("$argon2id$"));
-        for hash in [&sync_hash, &async_hash] {
-            assert!(crate::identity::verify_secret(&secret, hash));
-            assert!(
-                verify_secret_async(&secret, hash).await.expect("verify"),
-                "same true as sync"
-            );
-            assert!(
-                !verify_secret_async("wrong-secret", hash)
-                    .await
-                    .expect("verify"),
-                "same false as sync"
-            );
-        }
-        assert!(
-            !verify_secret_async(&secret, "not-a-phc-string")
-                .await
-                .expect("verify"),
-            "malformed hash verifies false"
-        );
-        assert!(
-            !verify_secret_async(&secret, "").await.expect("verify"),
-            "empty hash verifies false"
-        );
-    }
-
-    #[tokio::test]
-    async fn join_password_wrappers_match_sync_set_and_verify() {
-        let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-        assert_eq!(
-            set_join_password_async(&mut state, "", 200).await,
-            Err(RoomSecurityError::EmptyPassword),
-            "empty password rejected before hashing"
-        );
-        set_join_password_async(&mut state, "s3cret-pw", 200)
-            .await
-            .expect("set");
-        assert!(state.room_security.join_password_enabled);
-        assert_eq!(
-            verify_join_password_async(&state, "s3cret-pw").await,
-            Ok(true),
-            "same true as sync"
-        );
-        assert_eq!(
-            verify_join_password_async(&state, "wrong").await,
-            Ok(false),
-            "same false as sync"
-        );
-        let mut unset = create_room_state("room-2", "owner-1", OwnerKind::User, 100);
-        crate::room::security::clear_join_password(&mut unset, 300);
-        assert_eq!(
-            verify_join_password_async(&unset, "s3cret-pw").await,
-            Ok(false),
-            "no password set verifies false"
-        );
-    }
-}
-
-#[cfg(test)]
-mod join_password_tests {
-    use super::*;
-    use bakawatch_schema::room::OwnerKind;
-    use bakawatch_schema::room::create_room_state;
-
-    fn room() -> RoomState {
-        create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
-    }
-
-    #[test]
-    fn set_then_verify_true() {
-        let mut s = room();
-        set_join_password(&mut s, "correct horse battery staple", 100).expect("set");
-        assert!(s.room_security.join_password_enabled);
-        assert!(verify_join_password(&s, "correct horse battery staple"));
-    }
-
-    #[test]
-    fn wrong_password_does_not_verify() {
-        let mut s = room();
-        set_join_password(&mut s, "correct horse battery staple", 100).expect("set");
-        assert!(!verify_join_password(&s, "wrong password"));
-        assert!(!verify_join_password(&s, ""));
-    }
-
-    #[test]
-    fn set_rejects_empty_password() {
-        let mut s = room();
-        assert_eq!(
-            set_join_password(&mut s, "", 100),
-            Err(RoomSecurityError::EmptyPassword)
-        );
-        assert!(!s.room_security.join_password_enabled);
-    }
-
-    #[test]
-    fn no_password_verifies_nothing() {
-        assert!(!verify_join_password(&room(), "anything"));
-    }
 }

@@ -213,11 +213,3 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry>
         presence: participant.presence.clone(),
     })
 }
-
-#[cfg(test)]
-mod tests;
-
-#[cfg(test)]
-mod cursor_tests;
-#[cfg(test)]
-mod seek_log_tests;

@@ -209,6 +209,3 @@ fn stamp_thumbnail(
         Err(ThumbnailSkip::Skipped)
     }
 }
-
-#[cfg(test)]
-mod tests;

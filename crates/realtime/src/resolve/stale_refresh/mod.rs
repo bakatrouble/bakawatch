@@ -421,6 +421,3 @@ fn apply_failed(room_id: &str, item_id: &str, err: &PlaylistCmdError) {
 fn save_failed(room_id: &str, item_id: &str, err: &RoomStoreError) {
     tracing::warn!(room = %room_id, item = %item_id, %err, "stale refresh: room save failed");
 }
-
-#[cfg(test)]
-mod tests;

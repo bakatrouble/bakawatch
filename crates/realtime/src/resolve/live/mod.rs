@@ -286,6 +286,3 @@ pub async fn finish_playlist_resolve(
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

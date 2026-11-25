@@ -25,7 +25,8 @@ use bakawatch_schema::shared::RoomControlMessage;
     clippy::cast_precision_loss,
     reason = "wall-clock ms fit exactly in f64 for millennia."
 )]
-pub(crate) fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
+#[must_use]
+pub fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     if state.playback.paused {
         return state.playback.timeline_anchor_ms as f64;
     }
@@ -347,10 +348,3 @@ pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
 
 pub mod sponsor;
 pub mod wait;
-
-#[cfg(test)]
-mod timeline_tests;
-#[cfg(test)]
-mod toggle_tests;
-#[cfg(test)]
-mod wait_tests;

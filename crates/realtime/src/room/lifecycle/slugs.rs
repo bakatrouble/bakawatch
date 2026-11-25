@@ -110,6 +110,3 @@ pub async fn release_slug(store: &Store, slug: &str) -> Result<(), SlugError> {
     store.live.release_slug(slug).await?;
     Ok(())
 }
-#[cfg(test)]
-#[path = "slugs_tests.rs"]
-mod tests;

@@ -181,6 +181,3 @@ fn stamp_duration(
     }
     item_duration(state, item_id, secs, ctx).map_err(|_| DurationSkip::Skipped)
 }
-
-#[cfg(test)]
-mod tests;
