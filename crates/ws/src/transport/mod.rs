@@ -313,7 +313,11 @@ impl FrameContext<'_> {
         // The room is gone (T25 owns the deletion); the message above is the
         // last frame this socket sends.
         if is_room_deleted(&event) {
-            send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))?;
+            if let Some(exit) =
+                send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))
+            {
+                return Some(exit);
+            }
             return Some(SocketExit::new(1000, "room deleted", true));
         }
         send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))
