@@ -1,60 +1,51 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
-    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { computed, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
-    import type { RoomDetail } from '../api';
     import type { AnonymousRoomPair } from '../api/http/rooms';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
-    import RoomPlayer from '../components/player/RoomPlayer.vue';
     import LocalFilePicker from '../components/playlist/LocalFilePicker.vue';
     import DeleteRoomDialog from '../components/room/DeleteRoomDialog.vue';
-    import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue';
     import RoomFooter from '../components/room/RoomFooter.vue';
     import RoomHeader from '../components/room/RoomHeader.vue';
+    import RoomPlayerArea from '../components/room/RoomPlayerArea.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
     import RoomSheetHandle from '../components/room/RoomSheetHandle.vue';
     import RoomSheetPill from '../components/room/RoomSheetPill.vue';
     import RoomSidebarBody from '../components/room/RoomSidebarBody.vue';
     import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
     import RoomSkeleton from '../components/room/RoomSkeleton.vue';
-    import RoomStage from '../components/room/RoomStage.vue';
-    import RoomStageEmpty from '../components/room/RoomStageEmpty.vue';
-    import type { SidebarTab } from '../components/room/sidebar-tab';
     import '../components/room/RoomLayout.css';
-    import { useBottomSheet } from '../composables/useBottomSheet';
     import { useBufferingWaitToast } from '../composables/useBufferingWaitToast';
-    import { useConnectionToast } from '../composables/useConnectionToast';
     import { useLocalShare } from '../composables/useLocalShare';
     import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
-    import { useMobileRoomLayout } from '../composables/useMobileRoomLayout';
     import { useParticipantModeration } from '../composables/useParticipantModeration';
-    import {
-        type PlaylistSnapshotItem,
-        unwrapPayload,
-        usePlaylist,
-    } from '../composables/usePlaylist';
+    import { type PlaylistSnapshotItem, usePlaylist } from '../composables/usePlaylist';
     import { usePresenceReporter } from '../composables/usePresenceReporter';
+    import { useRoomConnection } from '../composables/useRoomConnection';
     import { useRoomDelete } from '../composables/useRoomDelete';
     import { useRoomActionToast, useRoomErrorToast } from '../composables/useRoomErrorToast';
     import { useRoomFeed } from '../composables/useRoomFeed';
     import { useRoomJoin } from '../composables/useRoomJoin';
     import { useRoomPlayback } from '../composables/useRoomPlayback';
     import { useRoomSecurity } from '../composables/useRoomSecurity';
-    import { useRoomSidePanel } from '../composables/useRoomSidePanel';
-    import { useRoomToast } from '../composables/useRoomToast';
+    import { useRoomShell } from '../composables/useRoomShell';
     import { useSession } from '../composables/useSession';
-    import { useSidebarCollapsed } from '../composables/useSidebarCollapsed';
     import { useSponsorBlockToasts } from '../composables/useSponsorBlockToasts';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
     import { providePlaybackRights } from '../player/playback-rights';
-    import { toRoomRole } from '../player/sync';
-    import type { RoomRole } from '../realtime/wire-types';
-    import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
+    import { ensureAnonymousIdentity, RoomSocket } from '../realtime/ws';
 
     const route = useRoute();
     const router = useRouter();
     const { session, fetchMe } = useSession();
     const socket = new RoomSocket();
+    // Connection state, role, and the frames the feed does not own; the page
+    // binds the feature handlers below, before mount.
+    const connection = useRoomConnection({ socket, route, router, session, fetchMe });
+    const { room, roomId, connected, role, selfUid, snapshotSeen } = connection;
+    const { isOwner, canMutate, canSettings, canDelete } = connection;
+
     const playlist = usePlaylist(socket, () => roomId.value, useRoomActionToast());
     const localShare = useLocalShare(socket, () => roomId.value);
     // Anonymous callers prove identity with the browser-kept pair, the same
@@ -85,71 +76,30 @@
     // exists sends the viewer home after the toast.
     useRoomErrorToast(socket, { onRoomMissing: () => void router.push('/') });
     const moderation = useParticipantModeration(() => roomId.value, getAnonymousPair);
-    const toasts = useRoomToast();
-    const connectionToast = useConnectionToast();
 
-    const room = ref<RoomDetail | null>(null);
-    const connected = ref(false);
-    const creationPending = ref(false);
-    const role = ref<RoomRole | null>(null);
-    const selfUid = ref<string | null>(null);
-    const playerRef = ref<RoomPlayerApi | null>(null);
-    const { sidebarCollapsed, panelOpen, toggleSidebar } = useSidebarCollapsed();
+    // The player's sync handle: the feed, the media preferences, and the
+    // presence reporter all address the mounted player through it.
+    const playerPane = ref<{ getPlayer: () => RoomPlayerApi | null } | null>(null);
+    const getPlayer = () => playerPane.value?.getPlayer() ?? null;
+
+    // Template refs of the shell: the header toggle, the layout box, and the
+    // sidebar panel with the sheet body inside it.
     const headerRef = ref<{ focusToggle: () => void } | null>(null);
     const layoutRef = ref<HTMLElement | null>(null);
     const panelRef = ref<HTMLElement | null>(null);
     const sheetBodyRef = ref<HTMLElement | null>(null);
-    // Narrow screens: the sidebar is a bottom sheet or a side panel, per the
-    // device setting. Only the container differs between the two.
-    const { sheetMode } = useMobileRoomLayout();
-    const { mobilePanelOpen } = useRoomSidePanel({
-        layoutEl: layoutRef,
-        panelEl: panelRef,
-        collapsed: sidebarCollapsed,
-        focusToggle: () => headerRef.value?.focusToggle(),
+    const {
+        sidebarCollapsed,
+        panelOpen,
         sheetMode,
-    });
-    const sheet = useBottomSheet({
-        sheetEl: panelRef,
-        layoutEl: layoutRef,
-        bodyEl: sheetBodyRef,
-        enabled: sheetMode,
-        collapsed: sidebarCollapsed,
-    });
+        mobilePanelOpen,
+        sheet,
+        onToggleClick,
+        panelTab,
+        settingsOpen,
+    } = useRoomShell({ headerRef, layoutRef, panelRef, sheetBodyRef });
 
-    // The header toggle closes the sheet with the same animation as its X.
-    function onToggleClick(): void {
-        if (sheetMode.value && panelOpen.value) {
-            sheet.close();
-        } else {
-            toggleSidebar();
-        }
-    }
-    const panelTab = ref<SidebarTab>('playlist');
-    // The Watchers tab exists only in the bottom sheet: leaving it falls back to Playlist.
-    watch(sheetMode, (sheet) => {
-        if (!sheet && panelTab.value === 'watchers') {
-            panelTab.value = 'playlist';
-        }
-    });
-    const settingsOpen = ref(false);
-    const snapshotSeen = ref(false);
-
-    const roomId = computed(() =>
-        Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
-    );
-
-    const isOwner = computed(() => role.value === 'owner');
-    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
-    // Playback changes (play, pause, seek, speed) are server-gated to the same roles.
     providePlaybackRights(canMutate);
-    // Owners, moderators (display name), and admins (YouTube) may open settings.
-    const canSettings = computed(
-        () => room.value !== null && (canMutate.value || session.value.role === 'admin'),
-    );
-    const canDelete = computed(
-        () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
-    );
 
     const {
         needsPassword,
@@ -162,7 +112,7 @@
         useRoomDelete(() => room.value, router);
 
     const feed = useRoomFeed(
-        () => playerRef.value,
+        getPlayer,
         () => selfUid.value,
         (): PlaylistSnapshotItem[] =>
             (room.value?.items ?? []).map((item) => ({
@@ -207,7 +157,7 @@
     const reporter = usePresenceReporter({
         socket,
         getRoomId: () => roomId.value,
-        getPlayer: () => playerRef.value,
+        getPlayer,
         isJoined: () => connected.value && snapshotSeen.value,
         // Every joined viewer reports its own presence (server: participant:update is open).
         canSend: () => true,
@@ -226,7 +176,7 @@
         getRoomId: () => roomId.value,
         getItemId: () => currentItem.value?.id ?? null,
         getSelfUid: () => selfUid.value,
-        getPlayer: () => playerRef.value,
+        getPlayer,
         canSend: () => canMutate.value,
     });
     // A switchable audio source (Jellyfin per-track master) wins over the
@@ -242,58 +192,6 @@
         () => roomId.value,
         () => playerSrc.value,
     );
-
-    function handleSnapshot(message: WireMessage): void {
-        onJoinSnapshotSeen();
-        snapshotSeen.value = true;
-        const createdId = onSnapshot(message);
-        if (creationPending.value && createdId !== null) {
-            creationPending.value = false;
-            adoptRoomId(createdId);
-        } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
-            // The room moved (slug upgrade): adopt the new slug.
-            adoptRoomId(createdId);
-        }
-    }
-
-    // Sets the room's id and slug from the server and moves the URL with
-    // them, so later sends and the delete dialog address the room.
-    function adoptRoomId(id: string): void {
-        if (room.value !== null) {
-            room.value = { ...room.value, id, slug: id };
-        }
-        void router.replace({ name: 'room', params: { id } });
-    }
-
-    // The room moved to a new slug (sent on the old slug's channel): join
-    // the new one and move the URL. The owner's own PATCH answer may have
-    // moved already; the re-join is harmless then.
-    function onSocketRenamed(message: WireMessage): void {
-        const next = unwrapPayload(message).nextRoomId;
-        if (typeof next !== 'string' || next === '') {
-            return;
-        }
-        socket.rejoin(next);
-        adoptRoomId(next);
-    }
-
-    function onCapabilities(message: WireMessage): void {
-        const frame = unwrapPayload(message);
-        const parsed = toRoomRole(frame);
-        if (parsed) {
-            role.value = parsed;
-        } else if (frame.canMutate === true) {
-            role.value = 'moderator';
-        } else if (frame.canMutate === false) {
-            role.value = 'guest';
-        }
-        if (room.value) {
-            room.value.isOwner = role.value === 'owner';
-        }
-        // Keep the viewer capability (viewerToken + uid) for local-file
-        // playback; covers the join mint and viewer:remint rotations.
-        onCapabilitiesFeed(message);
-    }
 
     // Playback/seek-preview/advance senders live in useRoomPlayback.
     const { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand } =
@@ -321,75 +219,26 @@
         onRelease: () => sendPlayback('playback:play'),
     });
 
+    // The connection's S2C handlers: the feed's frames plus the join gate and
+    // the delete dialog's close on a remote delete.
+    connection.bind({
+        feed: {
+            onSnapshot,
+            onControl,
+            onPresence,
+            onClock: onClockFeed,
+            onCapabilities: onCapabilitiesFeed,
+        },
+        join: { onJoinRejected, onSnapshotSeen: onJoinSnapshotSeen },
+        confirmDelete,
+    });
+
     function onPlayerReady(): void {
         feedOnPlayerReady();
         applyPrefsToPlayer();
     }
 
-    async function handleRoomDeleted(): Promise<void> {
-        confirmDelete.value = false;
-        toasts.warning('Room deleted', 'This room was deleted.');
-        await router.push('/');
-    }
-
-    // A moderator or the owner removed this viewer: say so on the landing
-    // page and leave the room. The socket closes with the page.
-    async function handleRoomKicked(): Promise<void> {
-        toasts.warning('You were removed from this room');
-        await router.push('/');
-    }
-
-    onMounted(() => {
-        socket.onStatusChange = (status) => {
-            connected.value = status === 'open';
-            connectionToast.onStatus(status);
-        };
-        socket.on('room:snapshot', handleSnapshot);
-        socket.on('room:control', onControl);
-        socket.on('presence:batch', onPresence);
-        socket.on('session:capabilities', onCapabilities);
-        socket.on('session:clock', onClockFeed);
-        socket.on('room:deleted', () => void handleRoomDeleted());
-        socket.on('room:renamed', onSocketRenamed);
-        socket.on('room:kicked', () => void handleRoomKicked());
-        socket.on('room:join:rejected', onJoinRejected);
-        void (async () => {
-            const me = await fetchMe();
-            const id =
-                roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value;
-            room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
-            creationPending.value = roomId.value === 'new' && route.query.create === 'random';
-            const target = creationPending.value ? '' : roomId.value;
-            if (me.userId === null) {
-                const identity = ensureAnonymousIdentity();
-                selfUid.value = identity.uid;
-                socket.connect({
-                    roomId: target,
-                    userId: identity.uid,
-                    userSecret: identity.secret,
-                    sessionKind: 'room',
-                });
-            } else {
-                selfUid.value = me.userId;
-                socket.connect({
-                    roomId: target,
-                    username:
-                        (me.displayName ?? '').trim() !== ''
-                            ? me.displayName
-                            : (me.username ?? 'Member'),
-                    sessionKind: 'room',
-                });
-            }
-        })();
-    });
-
-    onBeforeUnmount(() => {
-        connectionToast.dispose();
-        toasts.dispose();
-        socket.close();
-    });
-
-    defineExpose({ handleRoomDeleted });
+    defineExpose({ handleRoomDeleted: connection.handleRoomDeleted });
 </script>
 
 <template>
@@ -418,61 +267,41 @@
                 :style="sheet.layoutStyle.value"
             >
                 <div class="room-track" :class="{ 'room-track-open': panelOpen }">
-                    <div class="room-main" :inert="mobilePanelOpen">
-                        <room-stage
-                            :get-media-element="() => playerRef?.getMediaElement() ?? null"
-                            :item-id="currentItem?.id ?? null"
-                        >
-                            <join-password-prompt
-                                v-if="needsPassword"
-                                :invalid="passwordInvalid"
-                                @submit="onPasswordSubmit"
-                            />
-                            <template v-else>
-                                <room-player
-                                    v-if="currentSrc !== ''"
-                                    ref="playerRef"
-                                    class="size-full min-h-0"
-                                    :src="playerSrc"
-                                    :use-hls="isHls"
-                                    :mime-type="currentItem?.mimeType ?? null"
-                                    :chapters="currentItem?.chapters ?? []"
-                                    :sponsor-marks="sponsorMarks"
-                                    :playback-rate="roomRate"
-                                    :room-id="roomId"
-                                    :youtube-iframe="youtubeIframe"
-                                    :source-url="currentItem?.sourceUrl ?? ''"
-                                    :remote-seeker="seekPreviewText"
-                                    :remote-pointers="remotePointers"
-                                    :item-id="currentItem?.id ?? null"
-                                    :advance-on-ended="advanceOnEndedId"
-                                    :streams="streams"
-                                    :captions="captions"
-                                    :stream-id="preferredStreamId"
-                                    :caption="preferredCaption"
-                                    @ready="onPlayerReady"
-                                    @stream-change="chooseStream"
-                                    @local-play="sendPlayback('playback:play')"
-                                    @local-pause="sendPlayback('playback:pause')"
-                                    @local-seek="
-                                        sendPlayback('playback:seek', Math.round($event * 1000))
-                                    "
-                                    @local-seek-progress="
-                                        sendPlayback(
-                                            'playback:seek',
-                                            Math.round($event * 1000),
-                                            true,
-                                        )
-                                    "
-                                    @local-ended="sendAdvanceEnded"
-                                    @presence-change="reporter.reportNow()"
-                                    @seek-preview="sendSeekPreview"
-                                    @cursor-point="sendCursorPoint"
-                                />
-                                <room-stage-empty v-else :name="currentName" :item="currentItem" />
-                            </template>
-                        </room-stage>
-                    </div>
+                    <room-player-area
+                        ref="playerPane"
+                        :inert="mobilePanelOpen"
+                        :current-src="currentSrc"
+                        :src="playerSrc"
+                        :use-hls="isHls"
+                        :item="currentItem"
+                        :name="currentName"
+                        :sponsor-marks="sponsorMarks"
+                        :playback-rate="roomRate"
+                        :room-id="roomId"
+                        :youtube-iframe="youtubeIframe"
+                        :remote-seeker="seekPreviewText"
+                        :remote-pointers="remotePointers"
+                        :advance-on-ended="advanceOnEndedId"
+                        :streams="streams"
+                        :captions="captions"
+                        :stream-id="preferredStreamId"
+                        :caption="preferredCaption"
+                        :needs-password="needsPassword"
+                        :password-invalid="passwordInvalid"
+                        @submit="onPasswordSubmit"
+                        @ready="onPlayerReady"
+                        @stream-change="chooseStream"
+                        @local-play="sendPlayback('playback:play')"
+                        @local-pause="sendPlayback('playback:pause')"
+                        @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
+                        @local-seek-progress="
+                            sendPlayback('playback:seek', Math.round($event * 1000), true)
+                        "
+                        @local-ended="sendAdvanceEnded"
+                        @presence-change="reporter.reportNow()"
+                        @seek-preview="sendSeekPreview"
+                        @cursor-point="sendCursorPoint"
+                    />
                     <aside
                         ref="panelRef"
                         class="room-sidebar"

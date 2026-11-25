@@ -1,0 +1,221 @@
+// Room page connection: the socket's lifecycle and status, the route-derived
+// room id, the viewer's role and identity refs, and the S2C frames the page's
+// features do not own (snapshot, rename, capabilities). The page binds the
+// feature handlers once during setup; connect and teardown follow its life.
+
+import { computed, onBeforeUnmount, onMounted, type Ref, ref } from 'vue';
+import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
+import type { RoomDetail } from '../api';
+import { toRoomRole } from '../player/sync';
+import type { RoomRole } from '../realtime/wire-types';
+import {
+    ensureAnonymousIdentity,
+    type MessageHandler,
+    type RoomSocket,
+    type WireMessage,
+} from '../realtime/ws';
+import { unwrapPayload } from './playlistMessages';
+import { useConnectionToast } from './useConnectionToast';
+import { useRoomToast } from './useRoomToast';
+import type { Session } from './useSession';
+
+// S2C frames the room feed owns, handed in by the page.
+export interface RoomFeedHandlers {
+    onSnapshot: (message: WireMessage) => string | null;
+    onControl: MessageHandler;
+    onPresence: MessageHandler;
+    onClock: MessageHandler;
+    onCapabilities: MessageHandler;
+}
+
+export interface RoomConnectionBindings {
+    feed: RoomFeedHandlers;
+    join: {
+        onJoinRejected: MessageHandler;
+        onSnapshotSeen: () => void;
+    };
+    // Cleared when the room is deleted while its dialog is open.
+    confirmDelete: Ref<boolean>;
+}
+
+export interface RoomConnectionOptions {
+    socket: RoomSocket;
+    route: RouteLocationNormalizedLoaded;
+    router: Router;
+    session: Ref<Session>;
+    fetchMe: () => Promise<Session>;
+}
+
+export function useRoomConnection(options: RoomConnectionOptions) {
+    const { socket, route, router, session, fetchMe } = options;
+    const connectionToast = useConnectionToast();
+    const toasts = useRoomToast();
+
+    const room = ref<RoomDetail | null>(null);
+    const connected = ref(false);
+    const creationPending = ref(false);
+    const role = ref<RoomRole | null>(null);
+    const selfUid = ref<string | null>(null);
+    const snapshotSeen = ref(false);
+
+    const roomId = computed(() =>
+        Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
+    );
+
+    const isOwner = computed(() => role.value === 'owner');
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+    // Owners, moderators (display name), and admins (YouTube) may open settings.
+    const canSettings = computed(
+        () => room.value !== null && (canMutate.value || session.value.role === 'admin'),
+    );
+    const canDelete = computed(
+        () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
+    );
+
+    // The page's feature handlers, bound once during setup (before mount).
+    let bindings: RoomConnectionBindings | null = null;
+
+    function handleSnapshot(message: WireMessage): void {
+        if (bindings === null) {
+            return;
+        }
+        bindings.join.onSnapshotSeen();
+        snapshotSeen.value = true;
+        const createdId = bindings.feed.onSnapshot(message);
+        if (creationPending.value && createdId !== null) {
+            creationPending.value = false;
+            adoptRoomId(createdId);
+        } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
+            // The room moved (slug upgrade): adopt the new slug.
+            adoptRoomId(createdId);
+        }
+    }
+
+    // Sets the room's id and slug from the server and moves the URL with
+    // them, so later sends and the delete dialog address the room.
+    function adoptRoomId(id: string): void {
+        if (room.value !== null) {
+            room.value = { ...room.value, id, slug: id };
+        }
+        void router.replace({ name: 'room', params: { id } });
+    }
+
+    // The room moved to a new slug (sent on the old slug's channel): join
+    // the new one and move the URL. The owner's own PATCH answer may have
+    // moved already; the re-join is harmless then.
+    function onSocketRenamed(message: WireMessage): void {
+        const next = unwrapPayload(message).nextRoomId;
+        if (typeof next !== 'string' || next === '') {
+            return;
+        }
+        socket.rejoin(next);
+        adoptRoomId(next);
+    }
+
+    function onCapabilities(message: WireMessage): void {
+        const frame = unwrapPayload(message);
+        const parsed = toRoomRole(frame);
+        if (parsed) {
+            role.value = parsed;
+        } else if (frame.canMutate === true) {
+            role.value = 'moderator';
+        } else if (frame.canMutate === false) {
+            role.value = 'guest';
+        }
+        if (room.value) {
+            room.value.isOwner = role.value === 'owner';
+        }
+        // Keep the viewer capability (viewerToken + uid) for local-file
+        // playback; covers the join mint and viewer:remint rotations.
+        bindings?.feed.onCapabilities(message);
+    }
+
+    async function handleRoomDeleted(): Promise<void> {
+        if (bindings === null) {
+            return;
+        }
+        bindings.confirmDelete.value = false;
+        toasts.warning('Room deleted', 'This room was deleted.');
+        await router.push('/');
+    }
+
+    // A moderator or the owner removed this viewer: say so on the landing
+    // page and leave the room. The socket closes with the page.
+    async function handleRoomKicked(): Promise<void> {
+        toasts.warning('You were removed from this room');
+        await router.push('/');
+    }
+
+    // Registers the socket handlers and the connect/teardown lifecycle. Call
+    // once per page setup, after the feature handlers exist.
+    function bind(next: RoomConnectionBindings): void {
+        bindings = next;
+        onMounted(() => {
+            if (bindings === null) {
+                return;
+            }
+            socket.onStatusChange = (status) => {
+                connected.value = status === 'open';
+                connectionToast.onStatus(status);
+            };
+            socket.on('room:snapshot', handleSnapshot);
+            socket.on('room:control', bindings.feed.onControl);
+            socket.on('presence:batch', bindings.feed.onPresence);
+            socket.on('session:capabilities', onCapabilities);
+            socket.on('session:clock', bindings.feed.onClock);
+            socket.on('room:deleted', () => void handleRoomDeleted());
+            socket.on('room:renamed', onSocketRenamed);
+            socket.on('room:kicked', () => void handleRoomKicked());
+            socket.on('room:join:rejected', bindings.join.onJoinRejected);
+            void (async () => {
+                const me = await fetchMe();
+                const id =
+                    roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value;
+                room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
+                creationPending.value = roomId.value === 'new' && route.query.create === 'random';
+                const target = creationPending.value ? '' : roomId.value;
+                if (me.userId === null) {
+                    const identity = ensureAnonymousIdentity();
+                    selfUid.value = identity.uid;
+                    socket.connect({
+                        roomId: target,
+                        userId: identity.uid,
+                        userSecret: identity.secret,
+                        sessionKind: 'room',
+                    });
+                } else {
+                    selfUid.value = me.userId;
+                    socket.connect({
+                        roomId: target,
+                        username:
+                            (me.displayName ?? '').trim() !== ''
+                                ? me.displayName
+                                : (me.username ?? 'Member'),
+                        sessionKind: 'room',
+                    });
+                }
+            })();
+        });
+
+        onBeforeUnmount(() => {
+            connectionToast.dispose();
+            toasts.dispose();
+            socket.close();
+        });
+    }
+
+    return {
+        room,
+        roomId,
+        connected,
+        role,
+        selfUid,
+        snapshotSeen,
+        isOwner,
+        canMutate,
+        canSettings,
+        canDelete,
+        bind,
+        handleRoomDeleted,
+    };
+}
