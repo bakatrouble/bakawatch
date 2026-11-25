@@ -82,15 +82,17 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         return choice && choice.src !== '' ? choice.src : null;
     });
 
-    // A chosen non-default audio rendition with its own source (Jellyfin:
-    // a per-track master) plays that source. It takes precedence over the
-    // stream choice, since each such source already carries its audio.
+    // A chosen audio rendition with its own source (Jellyfin: a per-track
+    // master) plays that source, the labeled default included: a deliberate
+    // pick never falls back to the item's base source, whose audio Jellyfin
+    // picks on its own. It takes precedence over the stream choice, since
+    // each such source already carries its audio.
     const preferredAudioSrc = computed<string | null>(() => {
         if (audioId.value === null) {
             return null;
         }
         const choice = audios.value.find((audio) => audio.id === audioId.value);
-        return choice && !choice.isDefault && choice.src !== null ? choice.src : null;
+        return choice && choice.src !== null ? choice.src : null;
     });
 
     function send(itemId: string, fields: Record<string, string | null>): void {
