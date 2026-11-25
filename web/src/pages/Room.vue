@@ -311,6 +311,7 @@
     useBufferingWaitToast({
         playback: () => playback.value,
         presence: () => presenceUsers.value,
+        selfUserId: () => selfUid.value,
         canRelease: () => role.value === 'owner',
         onRelease: () => sendPlayback('playback:play'),
     });

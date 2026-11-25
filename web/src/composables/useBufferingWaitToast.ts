@@ -14,6 +14,8 @@ export interface BufferingWaitToastOptions {
     playback: () => RoomPlayback | null;
     // Room viewers with their display names, in the order the strip lists them.
     presence: () => { userId: string; name: string }[];
+    // This viewer's own user id. A wait on this viewer's own stall shows no toast.
+    selfUserId: () => string | null;
     canRelease: () => boolean;
     onRelease: () => void;
 }
@@ -26,17 +28,26 @@ export function useBufferingWaitToast(options: BufferingWaitToastOptions): void 
         return options.presence().find((user) => user.userId === userId)?.name ?? userId;
     }
 
+    // The wait as this viewer shows it: the viewers the wait holds for, minus
+    // this viewer. Waiting on your own buffering is not worth a toast.
+    function otherViewers(): string[] {
+        const self = options.selfUserId();
+        return (options.playback()?.wait?.viewers ?? []).filter((id) => id !== self);
+    }
+
     // The wait's viewers (and whether this viewer may release it) are the
     // whole identity of the condition: a change updates the same toast.
     const waitKey = computed(() => {
-        const wait = options.playback()?.wait ?? null;
-        if (wait === null || wait.viewers.length === 0) {
+        const viewers = otherViewers();
+        if (viewers.length === 0) {
             return null;
         }
-        return `${options.canRelease() ? 'release' : 'hold'}:${wait.viewers.join(',')}`;
+        return `${options.canRelease() ? 'release' : 'hold'}:${viewers.join(',')}`;
     });
     watch(waitKey, (key) => {
-        const description = waitingText(options.playback()?.wait ?? null, nameOf);
+        const wait = options.playback()?.wait ?? null;
+        const description =
+            wait === null ? null : waitingText({ ...wait, viewers: otherViewers() }, nameOf);
         if (key === null || description === null) {
             toasts.clearProgress(WAIT_TOAST_ID);
             return;

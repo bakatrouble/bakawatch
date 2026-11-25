@@ -59,7 +59,7 @@ function playbackWith(overrides: Partial<RoomPlayback>): RoomPlayback {
     };
 }
 
-function setup(options: { canRelease?: boolean; onRelease?: () => void } = {}) {
+function setup(options: { canRelease?: boolean; onRelease?: () => void; self?: string } = {}) {
     const playback = ref<RoomPlayback | null>(null);
     const presence = ref([
         { userId: 'u1', name: 'Ada' },
@@ -68,6 +68,7 @@ function setup(options: { canRelease?: boolean; onRelease?: () => void } = {}) {
     useBufferingWaitToast({
         playback: () => playback.value,
         presence: () => presence.value,
+        selfUserId: () => options.self ?? 'me',
         canRelease: () => options.canRelease ?? false,
         onRelease: options.onRelease ?? ((): void => undefined),
     });
@@ -100,6 +101,21 @@ describe('useBufferingWaitToast', () => {
         await show(playback, playbackWith({ wait: { viewers: ['u1', 'u2'], capped: [] } }));
         expect(fake.toasts[0]?.description).toBe('Waiting for Ada, Lin…');
         expect(fake.toasts[0]?.actions).toEqual([{ label: 'Play anyway', onClick: onRelease }]);
+    });
+
+    it('shows no toast when the wait is only this viewer own buffering', async () => {
+        fake.toasts.length = 0;
+        const { playback } = setup({ self: 'u1' });
+        await show(playback, playbackWith({ wait: { viewers: ['u1'], capped: [] } }));
+        expect(fake.toasts).toHaveLength(0);
+    });
+
+    it('names only the other viewers when this viewer is one of several', async () => {
+        fake.toasts.length = 0;
+        const { playback } = setup({ self: 'u1' });
+        await show(playback, playbackWith({ wait: { viewers: ['u1', 'u2'], capped: [] } }));
+        expect(fake.toasts).toHaveLength(1);
+        expect(fake.toasts[0]?.description).toBe('Waiting for Lin…');
     });
 
     it('updates the same toast when the waiting viewers change', async () => {
