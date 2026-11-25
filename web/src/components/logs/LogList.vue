@@ -18,7 +18,9 @@ set. Read-only; the server caps the length.
                 <span class="shrink-0 font-mono text-xs text-muted-foreground">{{
                     formatLogTime(entry.at)
                 }}</span>
-                <span class="meta-muted">{{ actorLabel(entry) }}</span>
+                <span class="max-w-32 meta-muted truncate" :title="actorLabel(entry)">{{
+                    actorLabel(entry)
+                }}</span>
                 <span
                     class="min-w-0 flex-1 wrap-break-word text-card-foreground"
                     :title="entry.action"

@@ -35,7 +35,7 @@
             :controller="playlist"
             :share="share"
         />
-        <room-action-log v-else class="min-h-0 flex-1" :default-open="true" />
+        <room-action-log v-else class="min-h-0 flex-1" embedded />
     </div>
     <room-presence
         v-if="!sheetMode || panelTab === 'watchers'"

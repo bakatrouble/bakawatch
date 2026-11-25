@@ -1,19 +1,20 @@
-// Room action-log section: owns the useActionLog controller // for the room socket and renders the
-read-only LogPanel inside a // collapsible section, so Room.vue stays under the 400-line cap. When
-// embedded as the side-panel Logs tab the page passes default-open.
+// Room action-log section: owns the useActionLog controller for the room socket and renders the //
+read-only LogPanel inside a collapsible section. Embedded (the sidebar's Logs tab), it renders //
+the LogPanel alone: no section header, no toggle, no count line.
 <script setup lang="ts">
     import { ref } from 'vue';
     import { useActionLog } from '../../composables/useActionLog';
     import LogPanel from './LogPanel.vue';
 
-    const props = defineProps<{ defaultOpen?: boolean }>();
+    const props = defineProps<{ defaultOpen?: boolean; embedded?: boolean }>();
 
     const log = useActionLog();
     const open = ref(props.defaultOpen ?? false);
 </script>
 
 <template>
-    <section class="flex min-h-0 flex-col" aria-label="action log section">
+    <log-panel v-if="props.embedded" class="min-h-0 flex-1" :controller="log" embedded />
+    <section v-else class="flex min-h-0 flex-col" aria-label="action log section">
         <button
             class="room-action-log-toggle"
             type="button"
