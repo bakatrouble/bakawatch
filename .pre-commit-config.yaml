@@ -1,0 +1,23 @@
+# Run with prek (https://github.com/j178/prek): `prek install` once per clone.
+# A commit fails when any hook fails, so clippy warnings block the commit.
+repos:
+  - repo: local
+    hooks:
+      - id: fmt
+        name: cargo fmt --check
+        language: system
+        entry: cargo fmt --all -- --check
+        pass_filenames: false
+        files: \.rs$
+      - id: clippy
+        name: cargo clippy -D warnings
+        language: system
+        entry: cargo clippy --workspace --all-targets -- -D warnings
+        pass_filenames: false
+        files: \.rs$|Cargo\.(toml|lock)$
+      - id: layout
+        name: layout check
+        language: system
+        entry: python3 -I scripts/check-layout.py
+        pass_filenames: false
+        files: \.rs$|layout-baseline\.txt$
