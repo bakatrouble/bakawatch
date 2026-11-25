@@ -23,10 +23,16 @@ pub use playlist::import::{
     AddedItemView, EntryIssueView, ImportOutcome, PreviewEntryView, PreviewResultMessage,
 };
 pub use room::join::{RoomDeleteMessage, RoomJoinMessage, SessionKind};
-pub use room::notices::{
-    AdmissionChangedMessage, AdmissionChangedPayload, RoomDeletedMessage, RoomDeletedPayload,
-    RoomErrorMessage, RoomErrorPayload, RoomJoinRejectedMessage, RoomJoinRejectedPayload,
-    RoomKickedMessage, RoomKickedPayload, RoomRenamedMessage, RoomRenamedPayload,
+pub use room::notices::admission::{
+    AdmissionChangedMessage, AdmissionChangedPayload, RoomJoinRejectedMessage,
+    RoomJoinRejectedPayload,
+};
+pub use room::notices::error::{RoomErrorMessage, RoomErrorPayload};
+pub use room::notices::lifecycle::{
+    RoomDeletedMessage, RoomDeletedPayload, RoomKickedMessage, RoomKickedPayload,
+    RoomRenamedMessage, RoomRenamedPayload,
+};
+pub use room::notices::session::{
     SessionCapabilitiesMessage, SessionCapabilitiesPayload, SessionClockMessage,
     SessionClockPayload,
 };

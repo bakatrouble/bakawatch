@@ -1,7 +1,6 @@
 use bakawatch_realtime::identity::hash_secret;
-use bakawatch_realtime::playlist::rest::{
-    AuthDeny, FollowUp, authorize_playlist_mutation, head_follow_up,
-};
+use bakawatch_realtime::playlist::rest::auth::{AuthDeny, authorize_playlist_mutation};
+use bakawatch_realtime::playlist::rest::mutation::{FollowUp, head_follow_up};
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;

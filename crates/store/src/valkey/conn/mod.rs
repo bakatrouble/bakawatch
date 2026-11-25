@@ -3,6 +3,8 @@
 //! [`Store`] wraps `redis::aio::ConnectionManager`, which multiplexes
 //! concurrent commands over one connection and reconnects automatically —
 //! that is why no external pool crate is used.
+//!
+//! String and HASH command families live in [`strings`] and [`hash`].
 
 use std::time::Duration;
 
@@ -10,6 +12,9 @@ use redis::AsyncCommands;
 use thiserror::Error;
 
 use super::timeout::with_timeout;
+
+mod hash;
+mod strings;
 
 /// TTL for `viewer:{room}:{user}` capability keys.
 pub const VIEWER_CAPABILITY_TTL_SECS: u64 = 3600;
@@ -190,112 +195,6 @@ impl Store {
         self.ping().await.is_ok()
     }
 
-    /// Read a string value; `None` when the key is absent.
-    pub async fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
-        let key = self.pk(key);
-        self.run("get", Some(key.as_str()), self.conn().get(key.as_str()))
-            .await
-    }
-
-    /// `true` when a `user:{uid}` account row exists. Room ownership
-    /// resolution uses this: an identity with an account row is a `user`,
-    /// otherwise `anonymous`.
-    pub async fn account_exists(&self, uid: &str) -> Result<bool, StoreError> {
-        let key = self.pk(&crate::valkey::keys::user(uid));
-        let mut c = self.conn();
-        self.run("account_exists", Some(key.as_str()), c.exists(key.clone()))
-            .await
-    }
-
-    /// Write a string value with no expiry, for keys kept
-    /// without a TTL (rooms, accounts, audit log, index sets).
-    pub async fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {
-        let key = self.pk(key);
-        self.run(
-            "set",
-            Some(key.as_str()),
-            self.conn().set(key.as_str(), value),
-        )
-        .await
-    }
-
-    /// Write a string value with a TTL in seconds (`SET EX`), for keys
-    /// assigned a TTL (viewer capabilities, previews, proxy entries,
-    /// throttles, locks, block cache, rate buckets, heartbeats).
-    pub async fn set_with_ttl(
-        &self,
-        key: &str,
-        value: &str,
-        ttl_secs: u64,
-    ) -> Result<(), StoreError> {
-        let key = self.pk(key);
-        self.run(
-            "set_with_ttl",
-            Some(key.as_str()),
-            self.conn().set_ex(key.as_str(), value, ttl_secs),
-        )
-        .await
-    }
-
-    /// Atomically set a key only when it is absent, with a TTL in seconds
-    /// (`SET key value EX ttl NX`). Returns `true` when this caller won the
-    /// key. Used by the yt-dlp extract lock (`media:ytdlp:lock:{hash}`):
-    /// exactly one contender wins, the rest wait.
-    pub async fn set_nx_with_ttl(
-        &self,
-        key: &str,
-        value: &str,
-        ttl_secs: u64,
-    ) -> Result<bool, StoreError> {
-        let key = self.pk(key);
-        let mut cmd = redis::cmd("SET");
-        cmd.arg(key.as_str())
-            .arg(value)
-            .arg("EX")
-            .arg(ttl_secs)
-            .arg("NX");
-        let set: Option<String> = self
-            .run(
-                "set_nx_with_ttl",
-                Some(key.as_str()),
-                cmd.query_async(&mut self.conn()),
-            )
-            .await?;
-        Ok(set.is_some())
-    }
-
-    /// Refresh a sliding TTL (`EXPIRE`); returns `true` when the key exists.
-    /// Used by the 7 d sliding proxy entries and the yt-dlp lock heartbeat.
-    #[allow(
-        clippy::cast_possible_wrap,
-        reason = "callers pass day-scale TTL consts; `as` cannot wrap."
-    )]
-    pub async fn touch(&self, key: &str, ttl_secs: u64) -> Result<bool, StoreError> {
-        let key = self.pk(key);
-        self.run(
-            "touch",
-            Some(key.as_str()),
-            self.conn().expire(key.as_str(), ttl_secs as i64),
-        )
-        .await
-    }
-
-    /// Remaining TTL in seconds, or `None` when the key has no TTL or is absent.
-    pub async fn ttl(&self, key: &str) -> Result<Option<i64>, StoreError> {
-        let key = self.pk(key);
-        let secs: i64 = self
-            .run("ttl", Some(key.as_str()), self.conn().ttl(key.as_str()))
-            .await?;
-        if secs < 0 { Ok(None) } else { Ok(Some(secs)) }
-    }
-
-    /// Delete a key; no error when it is already absent.
-    pub async fn del(&self, key: &str) -> Result<(), StoreError> {
-        let key = self.pk(key);
-        self.run("del", Some(key.as_str()), self.conn().del(key.as_str()))
-            .await
-    }
-
     /// Atomically increment a counter, setting the TTL only on creation
     /// (fixed window, not sliding). Used by the login throttle
     /// (`auth:fail:*`) so the backoff window does not extend on
@@ -330,71 +229,6 @@ impl Store {
             eval_on(&mut self.conn(), &script, &key_refs, args),
         )
         .await
-    }
-
-    /// Write one field of a HASH key (no TTL). Used for identity hashes
-    /// (`room:{id}:identity`).
-    pub async fn hset(&self, key: &str, field: &str, value: &str) -> Result<(), StoreError> {
-        let key = self.pk(key);
-        self.run(
-            "hset",
-            Some(key.as_str()),
-            self.conn().hset(key.as_str(), field, value),
-        )
-        .await
-    }
-
-    /// Read one field of a HASH key; `None` when the key or field is absent.
-    pub async fn hget(&self, key: &str, field: &str) -> Result<Option<String>, StoreError> {
-        let key = self.pk(key);
-        self.run(
-            "hget",
-            Some(key.as_str()),
-            self.conn().hget(key.as_str(), field),
-        )
-        .await
-    }
-
-    /// Read all members of a SET key; empty when the key is absent. Used for
-    /// `user:{uid}:identities`.
-    pub async fn smembers(&self, key: &str) -> Result<Vec<String>, StoreError> {
-        let key = self.pk(key);
-        self.run(
-            "smembers",
-            Some(key.as_str()),
-            self.conn().smembers(key.as_str()),
-        )
-        .await
-    }
-
-    /// Batched string reads in one round trip: one Lua step that `GET`s
-    /// every key. Used for room-state listing (`room:{id}:state` values are
-    /// JSON strings), replacing one `GET` per room. Missing keys come back
-    /// as `None`, in input order.
-    pub async fn mget_many(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError> {
-        const SCRIPT: &str = r#"local out = {}
-        for i, k in ipairs(KEYS) do out[i] = redis.call("GET", k) end
-        return out"#;
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
-        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
-        self.eval(SCRIPT, &refs, &[]).await
-    }
-
-    /// Batched HASH reads in one round trip: one Lua step that `HGETALL`s
-    /// every key. Used for the admin account listing (`user:{uid}` rows),
-    /// replacing one `HGETALL` per account. Each entry is the flat
-    /// field/value list, in input order; missing rows come back empty.
-    pub async fn hgetall_many(&self, keys: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        const SCRIPT: &str = r#"local out = {}
-        for i, k in ipairs(KEYS) do out[i] = redis.call("HGETALL", k) end
-        return out"#;
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
-        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
-        self.eval(SCRIPT, &refs, &[]).await
     }
 }
 

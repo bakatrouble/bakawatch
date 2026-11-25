@@ -21,9 +21,8 @@ use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_realtime::playlist::cmd::add_resolving;
 use bakawatch_realtime::playlist::local::{AddLocalParams, add_local, parse_add_local};
 use bakawatch_realtime::playlist::preview_jellyfin::names_collection;
-use bakawatch_realtime::playlist::rest::{
-    FollowUp, PlaylistRestError, RestIdentity, RestMutation, mutate,
-};
+use bakawatch_realtime::playlist::rest::PlaylistRestError;
+use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
 use bakawatch_realtime::resolve::live::allowlist;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{AddLocalRequest, AddUrlRequest};

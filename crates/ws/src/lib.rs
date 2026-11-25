@@ -22,9 +22,10 @@ pub use transport::heartbeat::{
     HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message, now_ms,
 };
 pub use transport::queue::{OUTBOUND_QUEUE_CAP, RECENT_REQUEST_IDS_CAP, RequestIdDedupe};
+pub use transport::socket::handle_socket;
 pub use transport::{
     CLOSE_DRAINING, CLOSE_HANDSHAKE_TIMEOUT, CLOSE_PONG_TIMEOUT, CLOSE_QUEUE_FULL, SocketConfig,
-    handle_socket, ws_handler,
+    ws_handler,
 };
 
 use axum::{Router, routing::get};

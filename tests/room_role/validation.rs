@@ -1,0 +1,95 @@
+//! Payload, target and room validation: bad roles, unknown participants,
+//! and a missing room.
+
+use axum::http::StatusCode;
+use serde_json::json;
+use tower_sessions::MemoryStore;
+
+use bakawatch_schema::room::Role;
+use bakawatch_store::test_helpers::live_store;
+
+use super::common::*;
+
+#[tokio::test]
+async fn unknown_target_nacks_target_not_in_room() {
+    let sessions = MemoryStore::default();
+    let store = live_store().await;
+    let (cookie, owner_uid) = register(&sessions, &store, "Owner").await;
+    let (_, guest_uid) = register(&sessions, &store, "Guest").await;
+
+    put_room(&store, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
+
+    let (status, body) = put_role(
+        app(store.clone(), &sessions),
+        "room-1",
+        "nobody",
+        json!({ "role": "moderator" }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], "target_not_in_room");
+}
+
+#[tokio::test]
+async fn bad_roles_nack_invalid_payload() {
+    let sessions = MemoryStore::default();
+    let store = live_store().await;
+    let (cookie, owner_uid) = register(&sessions, &store, "Owner").await;
+    let (_, guest_uid) = register(&sessions, &store, "Guest").await;
+
+    put_room(&store, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
+
+    // `owner` parses but is never assignable by role edit.
+    let (status, body) = put_role(
+        app(store.clone(), &sessions),
+        "room-1",
+        &guest_uid,
+        json!({ "role": "owner" }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "invalid_payload");
+
+    // Unknown strings, missing roles, and non-object bodies fail the shape.
+    for body in [
+        json!({ "role": "superadmin" }),
+        json!({}),
+        json!({ "role": 42 }),
+        json!("moderator"),
+    ] {
+        let (status, response) = put_role(
+            app(store.clone(), &sessions),
+            "room-1",
+            &guest_uid,
+            body.clone(),
+            Some(&cookie),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "rejected {body}");
+        assert_eq!(response["error"], "invalid_payload");
+    }
+    assert_eq!(
+        read_room(&store, "room-1").await.participants[&guest_uid].role,
+        Role::Guest
+    );
+}
+
+#[tokio::test]
+async fn unknown_room_nacks_room_not_found() {
+    let sessions = MemoryStore::default();
+    let store = live_store().await;
+    let (cookie, _) = register(&sessions, &store, "Owner").await;
+
+    let (status, body) = put_role(
+        app(store.clone(), &sessions),
+        "missing-room",
+        "anyone",
+        json!({ "role": "moderator" }),
+        Some(&cookie),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], "room_not_found");
+}

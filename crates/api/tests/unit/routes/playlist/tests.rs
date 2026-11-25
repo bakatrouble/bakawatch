@@ -4,7 +4,8 @@ use serde_json::Value;
 
 use bakawatch_api::routes::playlist::*;
 use bakawatch_realtime::playlist::cmd::PlaylistCmdError;
-use bakawatch_realtime::playlist::rest::{AuthDeny, PlaylistRestError};
+use bakawatch_realtime::playlist::rest::PlaylistRestError;
+use bakawatch_realtime::playlist::rest::auth::AuthDeny;
 use bakawatch_schema::http::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
 
 #[test]

@@ -16,7 +16,7 @@ use tower_sessions::Session;
 use super::{PlaylistState, decode_body, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, rename, reorder, retry_reset};
-use bakawatch_realtime::playlist::rest::{FollowUp, RestIdentity, RestMutation, mutate};
+use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest};
 
