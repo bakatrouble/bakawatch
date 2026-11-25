@@ -1,5 +1,5 @@
-// Inline playlist-import helpers: playlist-link detection plus the pure
-// checkbox selection state used by the panel's inline preview section.
+// Playlist-import helpers: playlist-link detection plus the pure
+// checkbox selection state used by the import dialog (PlaylistImportDialog.vue).
 export interface ImportableEntry {
     entryId: string;
     duplicate: boolean;
