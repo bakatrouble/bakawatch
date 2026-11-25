@@ -105,6 +105,7 @@ test('turning a category to Show only or Off in Room settings changes the rail a
     await page.getByRole('complementary').getByRole('button', { name: 'Settings' }).click();
     const settings = page.getByRole('dialog', { name: 'Room settings' });
     await expect(settings).toBeVisible({ timeout: TIMEOUTS.ui });
+    await settings.getByRole('tab', { name: 'Playback', exact: true }).click();
     const toggle = settings.getByRole('switch', { name: 'SponsorBlock in this room' });
     await expect(toggle).toBeChecked();
     await chooseSelectOption(page, 'Sponsor', 'Show only');

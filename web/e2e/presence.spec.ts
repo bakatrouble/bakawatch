@@ -89,6 +89,7 @@ test('a guest gets no playlist form, settings or delete until the default role c
     await expect(guestPage.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
 
     const settings = await openRoomSettings(page);
+    await settings.getByRole('tab', { name: 'Security', exact: true }).click();
     await chooseSelectOption(page, 'Default join role', 'moderator');
     await expect(settings.getByRole('combobox', { name: 'Default join role' })).toContainText(
         'moderator',
@@ -116,6 +117,7 @@ test('a join password gates the room until it is cleared', async ({ page, browse
     await expectReady(page, 0);
 
     const settings = await openRoomSettings(page);
+    await settings.getByRole('tab', { name: 'Security', exact: true }).click();
     await settings.getByRole('textbox', { name: 'new join password' }).fill(JOIN_PASSWORD);
     await settings.getByRole('button', { name: 'Set password' }).click();
     await expect(settings.getByText('Password on')).toBeVisible({ timeout: TIMEOUTS.ui });
@@ -144,6 +146,7 @@ test('a join password gates the room until it is cleared', async ({ page, browse
     ).toHaveAttribute('aria-label', '2 viewers', { timeout: TIMEOUTS.ui });
 
     const reopened = await openRoomSettings(page);
+    await reopened.getByRole('tab', { name: 'Security', exact: true }).click();
     await reopened.getByRole('button', { name: 'Clear' }).click();
     await expect(reopened.getByText('No password')).toBeVisible({ timeout: TIMEOUTS.ui });
     await reopened.getByRole('button', { name: 'Done' }).click();
