@@ -6,7 +6,7 @@
 //! or a site admin. Wrong confirm is `400 confirm_mismatch`, neither owner
 //! nor admin is `403 forbidden`, unknown room is `404 room_not_found`, and
 //! success is `204` with no body. Admin deletions of someone else's room
-//! write to `audit:admin` (see [`bakawatch_realtime::room::lifecycle::delete`]).
+//! append an audit entry (see [`bakawatch_realtime::room::lifecycle::delete`]).
 //!
 //! Room settings live next door at `PATCH /api/rooms/{id}/settings` (see
 //! [`settings`]).

@@ -1,4 +1,4 @@
-//! Media-token repo: ephemeral Valkey state behind the domain traits.
+//! Media-token repo: ephemeral Valkey state behind the domain seams.
 //! Each delegates to the Valkey impl that owns the commands.
 
 use crate::tokens::{ProxyPayload, TokenStoreError};

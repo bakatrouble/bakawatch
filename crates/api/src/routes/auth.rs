@@ -3,7 +3,8 @@
 //! `GET /api/auth/policy` password rules.
 //!
 //! Login checks the throttle first
-//! ([`crate::throttle::check_login_throttle`]), then looks
+//! ([`bakawatch_auth::throttle::check_login_throttle`], called from
+//! [`bakawatch_auth::local::flow::login`]), then looks
 //! the user up; unknown users and wrong passwords get the same `401`
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).

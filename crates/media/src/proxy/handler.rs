@@ -10,7 +10,7 @@
 //! returned unchanged.
 //!
 //! Rate limits live on the route ([`super::routes::router_with`], wired by
-//! the API crate: IP 240/min, token 120/min).
+//! the API crate: IP 2400/min, token 1200/min).
 
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode};

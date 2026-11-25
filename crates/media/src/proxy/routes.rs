@@ -4,7 +4,7 @@
 //! cap. The rate-limit layers live in the API crate (`ratelimit_layers`
 //! module, over `bakawatch-ratelimit`), so
 //! the route takes them as an injected closure: the production call site
-//! passes the per-IP 240/min + per-token 120/min governors with their 429
+//! passes the per-IP 2400/min + per-token 1200/min governors with their 429
 //! counters (each counter middleware sits outer to its own governor, so the
 //! innermost rejection wins and an outer counter skips the marked response).
 //! Tests pass the identity closure. Error rendering is a second seam: the

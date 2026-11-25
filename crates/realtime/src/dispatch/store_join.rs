@@ -1,11 +1,11 @@
 //! Store-backed `room:join` flow.
 //!
-//! Same decision order as [`super::flow::handle_join_fake`], but against the
+//! Same decision order as [`join_core`](super::join_core), against the
 //! Valkey [`Store`](bakawatch_store::Store): admission
 //! ([`create_room`](super::admission::create_room) claims the slug
 //! atomically), the anonymous-identity check, the room-password gate,
-//! participant insert, and S2C emission. Fake-store behavior is covered by
-//! the `flow` tests; only the Valkey seams (identity branches, store-error
+//! participant insert, and S2C emission. The pure decisions are covered by
+//! the `join_core` tests; only the Valkey seams (identity branches, store-error
 //! mapping) are new here. All store failures fail closed with a `room:error`
 //! `internal` event — never a silent anonymous join.
 

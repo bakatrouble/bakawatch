@@ -25,7 +25,7 @@ use sea_orm_migration::MigratorTrait;
 
 use crate::valkey::Store;
 
-/// Backend error for [`SqlStore`]: one type serves every trait impl so a
+/// Backend error for [`SqlStore`]: one type serves every repo operation so a
 /// single store value fits all handler states.
 #[derive(Debug)]
 pub enum SqlStoreError {
@@ -120,7 +120,7 @@ impl SqlStore {
         })
     }
 
-    /// Connect without Valkey: the four storage traits work, the
+    /// Connect without Valkey: the four storage repos work, the
     /// Valkey-backed halves fail with [`SqlStoreError::Unavailable`].
     /// Unit tests (and only they) use this.
     pub async fn connect_sql_only(database_url: &str) -> Result<Self, SqlStoreError> {

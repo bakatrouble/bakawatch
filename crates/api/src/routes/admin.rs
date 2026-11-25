@@ -8,7 +8,7 @@
 //! disable or demote themselves (`400 self_action_forbidden`). Disabling
 //! revokes every session of the target through the `user:{uid}:sessions`
 //! index (shared with the A05 password change); enabling clears the flag.
-//! Each change appends one `audit:admin` entry through the A06 writer, never
+//! Each change appends one audit entry through the A06 writer, never
 //! a second one. Unknown uids are `404`. Disabled accounts keep their rooms;
 //! admins gain no room rights here.
 //!

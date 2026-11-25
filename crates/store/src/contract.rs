@@ -70,7 +70,7 @@ async fn check_password(repo: &SqlStore, uid: &str) -> Result<(), String> {
 /// (case-insensitive) / find / disable, password read+write, identity
 /// link/unlink with owner lists, room register/find/owner-lists/remove,
 /// sweep lookup, and audit append+page. Repository-agnostic: only the
-/// traits are used, never backend types.
+/// repo methods are used, never backend types.
 pub async fn run_storage_contract(repo: &SqlStore) -> Result<(), String> {
     let uid = check_accounts(repo).await?;
     check_disable(repo, &uid).await?;

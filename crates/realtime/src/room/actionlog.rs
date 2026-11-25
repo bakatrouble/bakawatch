@@ -9,8 +9,9 @@
 //!   `join-missing`).
 //! - [`transfer_entry_with_reason`] / [`record_ownership_transfer`]:
 //!   constructors that include old owner id, new owner id, and reason.
-//! - [`ActionLogSnapshotEntry`] + [`action_log_newest_first`]: the
-//!   `room:snapshot` `actionLog` view, newest entry first.
+//! - the `room:snapshot` `actionLog` view: [`crate::dispatch::snapshot`]
+//!   builds it with [`bakawatch_schema::room::action_log_newest_first`]
+//!   (newest entry first).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

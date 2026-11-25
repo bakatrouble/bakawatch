@@ -45,7 +45,7 @@ pub fn governor_problem(error: GovernorError) -> Response {
     }
 }
 
-/// Proxy per-IP limit: 2400/min (10x the 240/min baseline).
+/// Proxy per-IP limit: 2400/min per client IP.
 #[must_use]
 pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
@@ -58,7 +58,7 @@ pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
     )
 }
 
-/// Proxy per-token limit: 1200/min (10x).
+/// Proxy per-token limit: 1200/min per token.
 #[must_use]
 pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_TOKEN_PER_MINUTE);

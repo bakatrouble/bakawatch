@@ -1,4 +1,4 @@
-//! Lock and lease repo: ephemeral Valkey state behind the domain traits.
+//! Lock and lease repo: ephemeral Valkey state behind the domain seams.
 //! Each delegates to the Valkey impl that owns the commands.
 
 use crate::valkey::{self, StoreError};

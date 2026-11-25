@@ -1,10 +1,10 @@
-// Playlist-import dialog: a modal opened from the panel once its Add Media form routes a //
-playlist link to playlist:preview. It cannot be dismissed while the preview loads, so a // late
-reply never reopens a cancelled dialog. One checkbox per entry, checked by default when the // entry
-is available; duplicates and unavailable entries are disabled with their reason. // Import sends
-playlist:import with the preview id and the selected entry ids. Cancel, // the close control, or
-Escape/overlay dismiss clears the preview via // controller.clearPreview. Results arrive on the
-controller via the client subscription.
+// Playlist-import dialog: a modal opened from the panel once its Add Media form // routes a
+playlist link to playlist:preview. It cannot be dismissed while the // preview loads, so a late
+reply never reopens a cancelled dialog. One checkbox // per entry, checked by default when the entry
+is available; duplicates and // unavailable entries are disabled with their reason. Import calls the
+REST // import endpoint (POST /api/rooms/:id/playlist/import) with the preview id and // the
+selected entry ids. Cancel, the close control, or Escape/overlay dismiss // clears the preview via
+controller.clearPreview. Results arrive on the // controller via the client subscription.
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UModal from '@nuxt/ui/components/Modal.vue';

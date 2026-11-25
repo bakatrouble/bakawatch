@@ -66,7 +66,8 @@ export function useRoomFeed(
         store.onCapabilities(message);
     }
 
-    // Session clock ticks (~1/s) blend the client estimate of server time;
+    // Session clock ticks (one per server ping, about every 20 s) blend the
+    // client estimate of server time;
     // handled here with the other S2C frames so the page stays declarative.
     // Each tick also re-checks this viewer against the room's playback state, so a
     // play/pause or drift that was missed is corrected within about a second rather

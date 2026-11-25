@@ -1,6 +1,6 @@
 //! Proxy token methods on [`Store`].
 //!
-//! The trait, payload, and error types live in [`crate::tokens`]; the
+//! The payload and error types live in [`crate::tokens`]; the
 //! `From<StoreError>` conversion lives here with the impl.
 
 use crate::tokens::{ProxyPayload, TokenStoreError};

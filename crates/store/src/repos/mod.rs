@@ -1,10 +1,9 @@
-//! Repository traits: the durable seams handlers program against.
+//! Repository modules: the storage seams handlers program against.
 //!
-//! One file per repository ([`accounts`], [`audit`], [`identities`],
-//! [`rooms`]). Backend
-//! impls live with their backends ([`valkey`](crate::valkey),
-//! [`sql`](crate::sql)); the trait impls for [`Store`](crate::valkey::Store)
-//! must live in this crate, so they sit next to their traits.
+//! One module per repo, re-exported below as concrete structs with inherent
+//! methods (no traits). Backend impls live with their backends
+//! ([`valkey`](crate::valkey), [`sql`](crate::sql)); the repos that compose
+//! both halves sit here next to [`room_record`].
 
 pub mod accounts;
 pub mod admin;
