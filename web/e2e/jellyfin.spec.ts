@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { JELLYFIN, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -16,6 +16,11 @@ const SEASON_1 = '00000000000000000000000000000200';
 
 function itemPage(id: string): string {
     return `${JELLYFIN.base}/web/#/details?id=${id}`;
+}
+
+// The import preview lives in a modal; its footer buttons sit outside the section.
+function importDialog(page: Page) {
+    return page.getByRole('dialog', { name: 'Import playlist' });
 }
 
 test('a season link opens the import preview and imports its playable episodes', async ({
@@ -78,7 +83,7 @@ test('a series preview lists every season in order, specials last', async ({ pag
     ]);
 
     // Cancel drops the preview and adds nothing.
-    await preview.getByRole('button', { name: 'Cancel' }).click();
+    await importDialog(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByLabel('playlist import')).toHaveCount(0);
     await expect(playlistRows(page)).toHaveCount(0);
 });
@@ -103,8 +108,11 @@ test('an imported season resolves its first episode and plays it through the pro
     await addMedia(page, itemPage(SEASON_1));
     const preview = page.getByLabel('playlist import');
     await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
-    await preview.getByRole('button', { name: 'Import (2)' }).click();
+    await importDialog(page).getByRole('button', { name: 'Import (2)' }).click();
     await expect(playlistRows(page)).toHaveCount(2, { timeout: TIMEOUTS.ui });
+    // The modal stays open after the import; dismiss it to reach the room.
+    await importDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByLabel('playlist import')).toHaveCount(0);
 
     // The imported head plays next, so the import resolves it: the row leaves
     // `resolving` and the stage mounts without a skip.

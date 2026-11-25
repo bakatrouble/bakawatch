@@ -1,7 +1,7 @@
 // Playlist panel: the room playlist from room:snapshot with // ingestStatus badges, mutation
-actions for owner/moderator (read-only for // guests), a single-URL add form, and the inline
-playlist-import section. // All sends go through the usePlaylist controller prop; snapshot fan-out
-// refreshes the list, so the panel emits no change events. Local-file // shares go through the
+actions for owner/moderator (read-only for // guests), a single-URL add form, and the
+playlist-import dialog. // All sends go through the usePlaylist controller prop; snapshot // fan-out
+refreshes the list, so the panel emits no change events. Local-file // shares go through the
 useLocalShare controller prop.
 <script setup lang="ts">
     import {
@@ -25,7 +25,7 @@ useLocalShare controller prop.
     import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
     import { originalMediaLink } from '../../utils/mediaLink';
     import './PlaylistPanel.css';
-    import PlaylistImportInline from './PlaylistImportInline.vue';
+    import PlaylistImportDialog from './PlaylistImportDialog.vue';
     import PlaylistRowActions from './PlaylistRowActions.vue';
 
     const props = defineProps<{
@@ -55,13 +55,6 @@ useLocalShare controller prop.
     const restoreMessage = computed(() => props.share?.restoreNotice.value ?? '');
     const regrantBusy = computed(() => props.share?.regranting.value ?? false);
 
-    const importActive = computed(
-        () =>
-            props.controller.previewPending.value ||
-            props.controller.preview.value !== null ||
-            props.controller.previewError.value !== '',
-    );
-
     const shareMenuItems = computed(() => [
         {
             label: abrBusy.value ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)',
@@ -71,7 +64,7 @@ useLocalShare controller prop.
     ]);
 
     async function onAdd(): Promise<void> {
-        // Playlist links preview inline; single links keep the direct add path.
+        // Playlist links open the import dialog; single links keep the direct add path.
         if (isPlaylistLink(addUrl.value)) {
             props.controller.requestPreview(addUrl.value);
             return;
@@ -153,7 +146,6 @@ useLocalShare controller prop.
             <p v-if="addError !== ''" class="text-xs text-destructive" role="alert">
                 {{ addError }}
             </p>
-            <playlist-import-inline v-if="importActive" :controller="props.controller" />
             <div class="row-2">
                 <fieldset class="playlist-share-field">
                     <legend class="sr-only">Share local media</legend>
@@ -191,6 +183,7 @@ useLocalShare controller prop.
                 </fieldset>
             </div>
         </form>
+        <playlist-import-dialog :controller="props.controller" />
         <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">
             {{ shareError }}
         </p>

@@ -1,7 +1,7 @@
 // Playlist controller: the preview round-trip over the
 // W03 RoomSocket plus the playlist mutations over REST. The room page owns
-// one instance and passes it to PlaylistPanel (which renders the inline
-// import section); both components stay presentational. Every inbound type
+// one instance and passes it to PlaylistPanel (which opens the import
+// dialog); both components stay presentational. Every inbound type
 // is routed through the W03 client subscription here.
 //
 // The REST answers are ignored: the server fans out room:snapshot to the
@@ -173,7 +173,7 @@ export function usePlaylist(
         }
     }
 
-    // Dismiss the inline import section: drop any preview, result, and
+    // Dismiss the import dialog: drop any preview, result, and
     // in-flight error state so the next Add Media starts clean.
     function clearPreview(): void {
         preview.value = null;
