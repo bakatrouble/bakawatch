@@ -14,5 +14,6 @@ pub mod config;
 pub mod http_span;
 pub mod init;
 pub mod log_bridge;
+pub mod otlp_headers;
 pub mod redact;
 pub mod ws_span;
