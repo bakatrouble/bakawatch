@@ -339,7 +339,12 @@ fn loop_typed_decoding_rejects_bad_envelopes() {
 fn server_clock_never_moves_backwards() {
     let mut s = rig();
     run(&mut s, "playback:play", json!({}), "u", 5000).expect("play");
+    assert_eq!(s.playback.server_now_ms, 5000);
+    // A repeat of the state the room is already in changes nothing.
     run(&mut s, "playback:play", json!({}), "u", 5000).expect("play");
+    assert_eq!(s.playback.server_now_ms, 5000);
+    // A real transition at an earlier wall time still moves the clock forward.
+    run(&mut s, "playback:pause", json!({}), "u", 4000).expect("pause");
     assert_eq!(s.playback.server_now_ms, 5001);
 }
 

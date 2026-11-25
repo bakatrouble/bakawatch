@@ -398,7 +398,9 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackPlay"
     summary: Resume playback.
-    description: Reanchors from the projected playhead; bumps generation.
+    description: |-
+      Reanchors from the projected playhead; bumps generation. A play while
+      already playing changes nothing.
     tags:
     - name: playback
   apply_pause:
@@ -408,7 +410,9 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/PlaybackPause"
     summary: Pause playback.
-    description: Reanchors from the projected playhead; bumps generation.
+    description: |-
+      Reanchors from the projected playhead; bumps generation. A pause while
+      already paused changes nothing.
     tags:
     - name: playback
   apply_seek:

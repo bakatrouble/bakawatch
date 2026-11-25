@@ -6,7 +6,9 @@
 //! loading any more, and playback resumes if the wait paused it. A stall that
 //! reaches [`WAIT_CAP_MS`] stops being waited on and is named in
 //! `stallNotice`. Guests never start a wait. A user play releases the current
-//! stalls (waived until they stop loading); a user pause cancels the wait.
+//! stalls (waived until they stop loading); a user pause cancels a wait only
+//! when the room is playing (a pause on a room the wait already holds changes
+//! nothing, see [`super::set_paused`]).
 //!
 //! Pure over [`RoomState`]; the room ticker evaluates it on its cadence and
 //! persists the result with a compare-and-set write.
