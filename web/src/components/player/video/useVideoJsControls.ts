@@ -6,6 +6,7 @@
 // a refusal that survives the muted retry reports through
 // `notifyAutoplayBlocked`, so the room can show a click-to-play prompt.
 import { markAutomaticMute } from '../../../player/automatic-mute';
+import { readAutoplaySignal } from '../../../player/autoplay-signal';
 
 export interface PlayableMedia extends HTMLElement {
     play(): Promise<void>;
@@ -22,6 +23,27 @@ export function useVideoJsControls(
 ) {
     function isNotAllowed(error: unknown): boolean {
         return (error as { name?: string } | null)?.name === 'NotAllowedError';
+    }
+
+    // Both attempts were refused. When the browser reports autoplay allowed, the
+    // refusal is not a policy block: play once more and skip the prompt (the
+    // room's clock re-check keeps retrying a paused element). Otherwise, or when
+    // the browser reports nothing, the prompt shows.
+    function reportRefused(): void {
+        void readAutoplaySignal().then((signal) => {
+            if (signal !== 'allowed') {
+                notifyAutoplayBlocked();
+                return;
+            }
+            const media = getMedia();
+            try {
+                media?.play().catch(() => {
+                    // Still refused: no prompt; the clock re-check retries.
+                });
+            } catch {
+                // Media mid-rebuild; the next room:control tick retries.
+            }
+        });
     }
 
     function play(): void {
@@ -47,12 +69,12 @@ export function useVideoJsControls(
                         if (retry && typeof retry.catch === 'function') {
                             retry.catch((retryError: unknown) => {
                                 if (isNotAllowed(retryError)) {
-                                    notifyAutoplayBlocked();
+                                    reportRefused();
                                 }
                             });
                         }
                     } catch {
-                        notifyAutoplayBlocked();
+                        reportRefused();
                     }
                 });
             }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
 
 function refusal(): Error {
@@ -74,5 +74,54 @@ describe('useVideoJsControls.play', () => {
         await settle();
         expect(media.muted).toBe(false);
         expect(notify).not.toHaveBeenCalled();
+    });
+});
+
+describe('useVideoJsControls.play with the autoplay permission', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    function stubPermission(query: () => Promise<{ state: string }>): void {
+        vi.stubGlobal('navigator', { permissions: { query: vi.fn(query) } });
+    }
+
+    it('skips the prompt and plays again when the permission reports autoplay allowed', async () => {
+        stubPermission(() => Promise.resolve({ state: 'granted' }));
+        const media = fakeMedia(['refused', 'refused', 'ok']);
+        const notify = vi.fn();
+        useVideoJsControls(() => media, notify).play();
+        await settle();
+        expect(media.paused).toBe(false);
+        expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('keeps the prompt when the permission reports autoplay blocked', async () => {
+        stubPermission(() => Promise.resolve({ state: 'denied' }));
+        const media = fakeMedia(['refused', 'refused']);
+        const notify = vi.fn();
+        useVideoJsControls(() => media, notify).play();
+        await settle();
+        expect(media.paused).toBe(true);
+        expect(notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the existing prompt path when the browser rejects the permission name', async () => {
+        stubPermission(() => Promise.reject(new TypeError('not a valid PermissionName')));
+        const media = fakeMedia(['refused', 'refused']);
+        const notify = vi.fn();
+        useVideoJsControls(() => media, notify).play();
+        await settle();
+        expect(media.muted).toBe(true);
+        expect(notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the existing prompt path when there is no permissions API', async () => {
+        vi.stubGlobal('navigator', {});
+        const media = fakeMedia(['refused', 'refused']);
+        const notify = vi.fn();
+        useVideoJsControls(() => media, notify).play();
+        await settle();
+        expect(notify).toHaveBeenCalledTimes(1);
     });
 });

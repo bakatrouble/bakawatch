@@ -1,0 +1,54 @@
+// Reads the browser's own autoplay signal before the room shows its click-to-play
+// prompt. Only two sources exist and both are partial:
+// - Permissions API `autoplay` (non-standard; Chromium rejects the name, so it is
+//   unknown there): `granted` means allowed, `denied` means blocked.
+// - Permissions Policy `autoplay` (`document.featurePolicy.allowsFeature`): `false`
+//   means blocked; `true` says nothing about the user's own autoplay setting.
+// Anything else is `unknown`, and the caller keeps the play-then-muted-retry path.
+
+export type AutoplaySignal = 'allowed' | 'blocked' | 'unknown';
+
+export interface AutoplayEnv {
+    permissions?: { query(descriptor: { name: string }): Promise<{ state: string }> };
+    featurePolicy?: { allowsFeature(feature: string): boolean };
+}
+
+// `featurePolicy` is missing from the DOM typings in some TypeScript lib sets.
+function browserEnv(): AutoplayEnv {
+    return {
+        permissions: typeof navigator === 'undefined' ? undefined : navigator.permissions,
+        featurePolicy:
+            typeof document === 'undefined'
+                ? undefined
+                : (document as { featurePolicy?: AutoplayEnv['featurePolicy'] }).featurePolicy,
+    };
+}
+
+function policyAllows(env: AutoplayEnv): boolean | undefined {
+    try {
+        return env.featurePolicy?.allowsFeature('autoplay');
+    } catch {
+        return undefined;
+    }
+}
+
+export async function readAutoplaySignal(env: AutoplayEnv = browserEnv()): Promise<AutoplaySignal> {
+    if (policyAllows(env) === false) {
+        return 'blocked';
+    }
+    if (typeof env.permissions?.query !== 'function') {
+        return 'unknown';
+    }
+    try {
+        const status = await env.permissions.query({ name: 'autoplay' });
+        if (status.state === 'granted') {
+            return 'allowed';
+        }
+        if (status.state === 'denied') {
+            return 'blocked';
+        }
+    } catch {
+        // Not a permission name this browser knows: no signal.
+    }
+    return 'unknown';
+}
