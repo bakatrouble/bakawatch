@@ -324,6 +324,3 @@ async fn publish(tmp: &Path, out: &Path) -> Result<(), GenerateError> {
         .map_err(|e| GenerateError::Ffmpeg(format!("cache publish failed: {e}")))?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;

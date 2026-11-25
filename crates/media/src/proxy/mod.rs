@@ -23,9 +23,6 @@ pub mod mint;
 pub mod routes;
 pub mod transport;
 
-#[cfg(test)]
-mod tests;
-
 pub use handler::{ProxyError, ProxyState, serve_proxy};
 pub use headers::{DEFAULT_FETCH_UA, hls_target_hint, passthrough_headers, playlist_headers};
 pub use hls::{ProxyHls, REWRITTEN_CONTENT_TYPE};

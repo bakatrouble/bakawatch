@@ -353,7 +353,3 @@ pub fn parse_chunk_frame(frame: &[u8]) -> Result<IncomingChunk, ChunkParseError>
         bytes: frame.get(end..).ok_or(err)?.to_vec(),
     })
 }
-
-#[cfg(test)]
-#[path = "relay_tests.rs"]
-mod tests;

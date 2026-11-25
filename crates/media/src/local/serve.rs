@@ -362,7 +362,3 @@ pub async fn variant_playlist(
     }
     Ok(variant_playlist_text(&file_id, size, duration, vt, uid))
 }
-
-#[cfg(test)]
-#[path = "serve_tests.rs"]
-mod tests;

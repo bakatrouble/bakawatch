@@ -203,6 +203,3 @@ fn label(stream: &MediaStreamDto, fallback: &str) -> String {
     .take(MAX_LABEL_CHARS)
     .collect()
 }
-
-#[cfg(test)]
-mod tests;

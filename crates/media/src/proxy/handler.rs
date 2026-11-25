@@ -42,7 +42,8 @@ pub struct ProxyError {
 /// Upstream statuses that usually mean signed CDN URLs died: 401/403 for
 /// rejected signatures, 404/410 for media that the CDN no longer serves
 /// under the stored URL (seen on a day-old YouTube item answering 404).
-fn is_stale_upstream_status(status: u16) -> bool {
+#[must_use]
+pub fn is_stale_upstream_status(status: u16) -> bool {
     matches!(status, 401 | 403 | 404 | 410)
 }
 
@@ -370,24 +371,5 @@ where
     match serve_proxy(state, token, head_only, range).await {
         Ok(response) => response,
         Err(err) => map_error(err),
-    }
-}
-
-#[cfg(test)]
-mod stale_status_tests {
-    use super::is_stale_upstream_status;
-
-    #[test]
-    fn dead_signed_url_statuses_are_stale() {
-        for status in [401, 403, 404, 410] {
-            assert!(is_stale_upstream_status(status), "{status}");
-        }
-    }
-
-    #[test]
-    fn other_upstream_statuses_are_not_stale() {
-        for status in [200, 206, 416, 429, 500, 502] {
-            assert!(!is_stale_upstream_status(status), "{status}");
-        }
     }
 }

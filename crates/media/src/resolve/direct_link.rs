@@ -43,7 +43,7 @@ const GENERIC_BINARY_TYPES: &[&str] = &["application/octet-stream", "binary/octe
 /// top-level format arrives as an empty list; a format list with the input
 /// URL as its only entry and no known extension is the same signal.
 #[must_use]
-pub(crate) fn is_generic_direct_link(info: &VideoInfo, url: &str) -> bool {
+pub fn is_generic_direct_link(info: &VideoInfo, url: &str) -> bool {
     if info.extractor != GENERIC_EXTRACTOR {
         return false;
     }
@@ -58,7 +58,7 @@ pub(crate) fn is_generic_direct_link(info: &VideoInfo, url: &str) -> bool {
 /// Whether a served `Content-Type` is media the room can play. Parameters
 /// (`; charset=…`) and case are ignored.
 #[must_use]
-pub(crate) fn content_type_is_media(content_type: &str) -> bool {
+pub fn content_type_is_media(content_type: &str) -> bool {
     let essence = content_type
         .split(';')
         .next()
@@ -76,7 +76,7 @@ pub(crate) fn content_type_is_media(content_type: &str) -> bool {
 /// An unanswered probe (no successful HEAD/GET, or no header) is
 /// inconclusive: the CORS probe that follows decides whether the host is
 /// reachable at all, and a host that hides its type is not rejected here.
-pub(crate) async fn verify_serves_media<T: ProbeTransport>(
+pub async fn verify_serves_media<T: ProbeTransport>(
     cors: &CorsProbe<T>,
     url: &str,
 ) -> Result<(), ResolveFailure> {

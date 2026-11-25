@@ -15,7 +15,7 @@ pub mod chapters;
 pub mod check;
 mod classify;
 pub mod cors_probe;
-mod direct_link;
+pub mod direct_link;
 pub mod enrich;
 pub mod jellyfin;
 pub mod ladder;
@@ -38,10 +38,11 @@ pub use crate::model::{
     SourceKind, TextTrack, TrackKind,
 };
 
+/// The test binary is a separate crate, so the shape helper needs `pub`.
+pub use self::classify::shape_jellyfin_emby;
 /// Re-exported so [`enrich`](self::enrich) and tests keep their paths.
 pub(crate) use self::classify::{
     can_play_natively, has_direct_extension, is_native_provider, is_unsupported_mpeg_ts,
-    shape_jellyfin_emby,
 };
 
 /// The Jellyfin branch (SYNC-245): `None` when `url` is not a configured
@@ -359,6 +360,3 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         title_fallback,
     ))
 }
-
-#[cfg(test)]
-mod tests;

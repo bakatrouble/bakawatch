@@ -21,9 +21,6 @@ use url::Url;
 use crate::model::ResolvedMedia;
 use crate::upstream::upstream_buffered_client;
 
-#[cfg(test)]
-mod tests;
-
 /// Per-request budget for the SponsorBlock fetch (connect + body).
 pub const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 /// Most segments kept for one item; the rest are dropped after sorting.

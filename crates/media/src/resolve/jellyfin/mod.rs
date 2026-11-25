@@ -9,13 +9,11 @@
 //! once [`super::super::resolve`] output is minted.
 
 mod client;
-mod collection;
-#[cfg(test)]
-mod collection_tests;
-mod language;
-#[cfg(test)]
-mod tests;
-mod tracks;
+pub mod collection;
+
+pub mod language;
+
+pub mod tracks;
 
 pub use client::resolve_link;
 pub use collection::{CollectionEntry, collection_entries, is_collection};

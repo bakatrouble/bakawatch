@@ -141,12 +141,10 @@ fn probe_config(proxy: Option<String>) -> easy_ffprobe::Config {
 /// First stream flagged `attached_pic`, as a `u32` stream index (the
 /// `-map 0:{index}` argument). An index that does not fit `u32` is skipped
 /// like the old parser skipped it.
-fn attached_pic_index(info: &FfProbe) -> Option<u32> {
+#[must_use]
+pub fn attached_pic_index(info: &FfProbe) -> Option<u32> {
     info.streams
         .iter()
         .find(|stream| stream.disposition.attached_pic == 1)
         .and_then(|stream| u32::try_from(stream.index).ok())
 }
-
-#[cfg(test)]
-mod tests;

@@ -253,7 +253,8 @@ fn collect_raw_uris(playlist: &Playlist, text: &str) -> Vec<String> {
 }
 
 /// Resolve + dedupe, preserving first-seen order.
-fn collect_child_urls(playlist: &Playlist, text: &str, base: &Url) -> Vec<String> {
+#[must_use]
+pub fn collect_child_urls(playlist: &Playlist, text: &str, base: &Url) -> Vec<String> {
     let mut urls = Vec::new();
     let mut seen = HashSet::new();
     for raw in collect_raw_uris(playlist, text) {
@@ -291,11 +292,11 @@ fn collect_uri_attrs(line: &str, out: &mut Vec<String>) {
 
 /// Substitute `URI="..."` attributes with proxy paths. Returns the rewritten
 /// line and whether a blocked child forces the whole line to be dropped.
-fn rewrite_uri_attrs(
+fn rewrite_uri_attrs<S: std::hash::BuildHasher>(
     line: &str,
     base: &Url,
-    map: &HashMap<String, String>,
-    blocked: &HashSet<String>,
+    map: &HashMap<String, String, S>,
+    blocked: &HashSet<String, S>,
 ) -> (String, bool) {
     let mut out = String::with_capacity(line.len());
     let mut cursor = line;
@@ -327,11 +328,11 @@ fn rewrite_uri_attrs(
 
 /// Rewrite one line: tag-line URI attributes, or a bare URI line (variants,
 /// segments). Blocked children become [`BLOCKED_COMMENT`].
-fn rewrite_line(
+fn rewrite_line<S: std::hash::BuildHasher>(
     line: &str,
     base: &Url,
-    map: &HashMap<String, String>,
-    blocked: &HashSet<String>,
+    map: &HashMap<String, String, S>,
+    blocked: &HashSet<String, S>,
 ) -> String {
     if line.trim_start().starts_with('#') {
         let (rewritten, dropped) = rewrite_uri_attrs(line, base, map, blocked);
@@ -360,18 +361,15 @@ fn rewrite_line(
     }
 }
 
-fn rewrite_body(
+#[must_use]
+pub fn rewrite_body<S: std::hash::BuildHasher>(
     text: &str,
     base: &Url,
-    map: &HashMap<String, String>,
-    blocked: &HashSet<String>,
+    map: &HashMap<String, String, S>,
+    blocked: &HashSet<String, S>,
 ) -> String {
     text.lines()
         .map(|line| rewrite_line(line, base, map, blocked))
         .collect::<Vec<_>>()
         .join("\n")
 }
-
-#[cfg(test)]
-#[path = "hls_tests.rs"]
-mod hls_tests;

@@ -89,7 +89,8 @@ pub(crate) fn looks_like_jellyfin_emby(raw_url: &str) -> bool {
 }
 
 /// Force browser-safe remux/transcode params on Jellyfin/Emby HLS URLs.
-pub(crate) fn shape_jellyfin_emby(raw_url: &str) -> String {
+#[must_use]
+pub fn shape_jellyfin_emby(raw_url: &str) -> String {
     if !looks_like_jellyfin_emby(raw_url) {
         return raw_url.to_owned();
     }

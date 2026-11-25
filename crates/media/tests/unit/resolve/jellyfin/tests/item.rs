@@ -1,0 +1,133 @@
+//! Single-item resolve against the fake Jellyfin server.
+
+use super::*;
+
+use bakawatch_media::model::ResolvedMedia;
+use bakawatch_media::resolve::jellyfin::resolve_link;
+use bakawatch_schema::shared::PlaybackMode;
+use url::Url;
+
+#[tokio::test]
+async fn episode_resolves_to_a_relay_plan_with_no_key_in_source_url() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media: ResolvedMedia = resolve_link(&link(&server, EP)).await.expect("resolves");
+    assert_eq!(media.title, "Show S01E02 – Pilot");
+    assert_eq!(media.duration_secs, Some(1200));
+    assert_eq!(media.playback_mode, PlaybackMode::Relay);
+    assert_eq!(media.source_url, format!("{base}/web/#/details?id={EP}"));
+    assert!(!media.source_url.contains(KEY));
+
+    let master = Url::parse(&media.playable_url).expect("master url");
+    assert_eq!(master.path(), format!("/Videos/{EP}/master.m3u8"));
+    assert_eq!(param(&master, "MediaSourceId").as_deref(), Some(EP));
+    assert_eq!(param(&master, "VideoCodec").as_deref(), Some("h264"));
+    assert_eq!(param(&master, "AudioCodec").as_deref(), Some("aac"));
+    assert_eq!(param(&master, "SegmentContainer").as_deref(), Some("ts"));
+    assert_eq!(param(&master, "ApiKey").as_deref(), Some(KEY));
+    let session = param(&master, "PlaySessionId").expect("PlaySessionId");
+    assert_session_id_shape(&session);
+
+    assert_eq!(media.streams.len(), 1);
+    assert_eq!(media.streams[0].src, media.playable_url);
+    let thumb = media.thumbnail_url.expect("primary image");
+    assert!(thumb.starts_with(&format!("{base}/Items/{EP}/Images/Primary?")));
+    assert!(thumb.contains(&format!("ApiKey={KEY}")));
+}
+
+#[tokio::test]
+async fn item_tracks_come_from_the_first_media_source() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media = resolve_link(&link(&server, TRACKS))
+        .await
+        .expect("resolves");
+    let audio: Vec<(&str, bool)> = media
+        .audio_tracks
+        .iter()
+        .map(|t| (t.id.as_str(), t.is_default))
+        .collect();
+    assert_eq!(audio, [("2", true), ("1", false)]);
+    let first = media.audio_tracks[0].src.as_deref().expect("audio src");
+    let url = Url::parse(first).expect("audio master");
+    assert_eq!(param(&url, "AudioStreamIndex").as_deref(), Some("2"));
+    assert_eq!(param(&url, "MediaSourceId").as_deref(), Some("src1"));
+    assert_eq!(param(&url, "ApiKey").as_deref(), Some(KEY));
+
+    // SYNC-283: each audio choice gets its own session; the base master
+    // (default audio) gets another, and each one is stable across resolves.
+    let session_of = |src: &str| {
+        let url = Url::parse(src).expect("track url");
+        param(&url, "PlaySessionId").expect("PlaySessionId")
+    };
+    let picked = session_of(first);
+    let other = session_of(media.audio_tracks[1].src.as_deref().expect("second src"));
+    let base = session_of(&media.playable_url);
+    assert_session_id_shape(&picked);
+    assert_ne!(picked, other, "different audio index, different session");
+    assert_ne!(picked, base, "explicit pick differs from default audio");
+    let again = resolve_link(&link(&server, TRACKS))
+        .await
+        .expect("resolves again");
+    assert_eq!(
+        session_of(again.audio_tracks[0].src.as_deref().expect("src")),
+        picked,
+        "same choice, same session on every resolve"
+    );
+
+    assert_eq!(media.text_tracks.len(), 1);
+    let track = &media.text_tracks[0];
+    assert!(track.needs_mint);
+    assert!(track.is_default);
+    let vtt = Url::parse(&track.src).expect("subtitle url");
+    assert_eq!(
+        vtt.path(),
+        format!("/Videos/{TRACKS}/src1/Subtitles/3/Stream.vtt")
+    );
+    assert_eq!(param(&vtt, "ApiKey").as_deref(), Some(KEY));
+    assert_eq!(media.unavailable_text_tracks, ["eng"]);
+    assert!(!media.source_url.contains(KEY));
+    assert!(!media.playable_url.is_empty());
+}
+
+#[tokio::test]
+async fn multi_version_item_uses_its_first_media_source() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media = resolve_link(&link(&server, MULTI)).await.expect("resolves");
+    let master = Url::parse(&media.playable_url).expect("master url");
+    assert_eq!(param(&master, "MediaSourceId").as_deref(), Some("v1"));
+    assert_eq!(media.duration_secs, None, "zero ticks mean no duration");
+    assert!(media.thumbnail_url.is_none(), "no primary image");
+}
+
+/// A `PlaySessionId` is 32 lowercase hex characters.
+fn assert_session_id_shape(session: &str) {
+    assert_eq!(session.len(), 32, "{session}");
+    assert!(
+        session
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
+        "{session}"
+    );
+}
+
+#[tokio::test]
+async fn audio_item_master_carries_a_stable_play_session() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let first = resolve_link(&link(&server, SONG)).await.expect("resolves");
+    let url = Url::parse(&first.playable_url).expect("audio master");
+    assert_eq!(url.path(), format!("/Audio/{SONG}/master.m3u8"));
+    let session = param(&url, "PlaySessionId").expect("PlaySessionId");
+    assert_session_id_shape(&session);
+    let again = resolve_link(&link(&server, SONG)).await.expect("resolves");
+    assert_eq!(
+        param(
+            &Url::parse(&again.playable_url).expect("url"),
+            "PlaySessionId"
+        ),
+        Some(session),
+        "same item and source, same session"
+    );
+}
