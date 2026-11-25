@@ -15,6 +15,7 @@ Playback corrections arrive imperatively // through applyActions.
         logPlayerTransition,
         type PlayerTransition,
     } from '../../telemetry/events';
+    import { dismissPlayerError } from './skin/usePlayerSkin';
     import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
     import VideoJsPlayer from './video/VideoJsPlayer.vue';
     import YoutubeIframePlayer from './YoutubeIframePlayer.vue';
@@ -272,6 +273,7 @@ Playback corrections arrive imperatively // through applyActions.
             logTransition('loading-end', readTimeSec());
         }
         buffering = false;
+        clearRecoveredError();
         emit('presence-change');
     }
 
@@ -280,6 +282,7 @@ Playback corrections arrive imperatively // through applyActions.
             logTransition('loading-end', readTimeSec());
         }
         buffering = false;
+        clearRecoveredError();
         emit('presence-change');
     }
 
@@ -287,6 +290,18 @@ Playback corrections arrive imperatively // through applyActions.
         logTransition('loading-start', readTimeSec());
         buffering = true;
         mediaError = null;
+    }
+
+    // Playback is running again on an element without an error: drop the
+    // presence error and the engine's error dialog left by an earlier failed
+    // load (a transient start error that recovered must not stay on screen).
+    function clearRecoveredError(): void {
+        const media = mediaElement();
+        if (!media || media.error !== null) {
+            return;
+        }
+        mediaError = null;
+        dismissPlayerError(media);
     }
 
     function onMediaError(): void {

@@ -1635,7 +1635,7 @@ export type MasterHandlerErrors = {
      */
     404: ProblemBody;
     /**
-     * Provider offline; room viewers invalidated
+     * Provider offline (owner away; the capability stays valid)
      */
     410: ProblemBody;
     /**
@@ -1694,7 +1694,7 @@ export type VariantHandlerErrors = {
      */
     404: ProblemBody;
     /**
-     * Provider offline; room viewers invalidated
+     * Provider offline (owner away; the capability stays valid)
      */
     410: ProblemBody;
     /**
@@ -1753,7 +1753,7 @@ export type LocalRangeHandlerGetApiMediaLocalIdErrors = {
      */
     404: ProblemBody;
     /**
-     * Provider offline; room viewers invalidated
+     * Provider offline (owner away; the capability stays valid)
      */
     410: ProblemBody;
     /**
@@ -1828,7 +1828,7 @@ export type LocalRangeHandlerHeadApiMediaLocalIdErrors = {
      */
     404: ProblemBody;
     /**
-     * Provider offline; room viewers invalidated
+     * Provider offline (owner away; the capability stays valid)
      */
     410: ProblemBody;
     /**

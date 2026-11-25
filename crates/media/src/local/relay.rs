@@ -9,8 +9,9 @@
 //! answer back. A request with no answer inside the route's timeout 504s.
 //!
 //! Provider presence for one media id lives in [`ProviderTable`] (in-process,
-//! owned by the WS state in `bakawatch-ws`): `local-media:ready` marks the owner's socket, disconnects unmark it. Zero sockets invalidates the room's
-//! viewer capabilities (the range route then answers 410).
+//! owned by the WS state in `bakawatch-ws`): `local-media:ready` marks the
+//! owner's socket, a socket close unmarks it. Zero sockets leave the viewer
+//! capabilities valid; the range route answers 410 until the owner is back.
 //!
 //! Binary fast path (G03): [`encode_chunk_frame`] / [`parse_chunk_frame`]
 //! (`u32 BE id-len || requestId UTF-8 || raw bytes`). Error replies stay on

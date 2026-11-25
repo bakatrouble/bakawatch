@@ -2,6 +2,7 @@
 // the action wrappers the Vue controls call. Each control subscribes to the
 // video-player store itself.
 import {
+    selectError,
     selectPlayback,
     selectPlaybackRate,
     selectTextTrack,
@@ -22,6 +23,21 @@ export function findPlayerStore(root: ParentNode | null): VideoPlayerStore | nul
         return host?.store ?? null;
     } catch {
         return null;
+    }
+}
+
+// Drop the engine's error state for the player that owns `root`. The engine
+// keeps a media error until dismissed: a new load after a failed one does not
+// emit `emptied`, so the dialog would outlive the recovered playback.
+export function dismissPlayerError(root: ParentNode | null): void {
+    const store = findPlayerStore(root);
+    if (!store) {
+        return;
+    }
+    try {
+        selectError(store.state)?.dismissError();
+    } catch {
+        // Engine mid-rebuild.
     }
 }
 

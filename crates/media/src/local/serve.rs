@@ -11,7 +11,7 @@ use tokio::sync::broadcast;
 use super::hls::{master_playlist_text, variant_playlist_text};
 use super::range::{ParsedRange, RangeError, parse_range_header};
 use super::relay::{PendingChunks, ProviderTable};
-use super::viewer::{ValidateOutcome, invalidate_room_viewers, validate_viewer_capability};
+use super::viewer::{ValidateOutcome, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
 use bakawatch_store::Store;
 use bakawatch_store::media::LocalMediaMeta;
@@ -240,10 +240,10 @@ pub async fn gate(
         Ok(ValidateOutcome::Invalid) => return Err(RangeRefusal::InvalidCapability),
         Err(_) => return Err(RangeRefusal::StoreUnavailable),
     }
+    // The capability stays valid while the owner is away: the answer is the
+    // owner-offline 410, not a 403, and the viewer resumes without a remint
+    // once the owner's provider is back.
     if !service.providers.is_online(&meta.room_id, &meta.id) {
-        if let Err(err) = invalidate_room_viewers(&service.store, &meta.room_id).await {
-            tracing::warn!(room = %bakawatch_telemetry::redact::redact("room", &meta.room_id), %err, "local hls: viewer invalidation failed");
-        }
         return Err(RangeRefusal::OwnerOffline);
     }
     Ok(meta)
@@ -324,3 +324,7 @@ pub async fn variant_playlist(
     }
     Ok(variant_playlist_text(&file_id, size, duration, vt, uid))
 }
+
+#[cfg(test)]
+#[path = "serve_tests.rs"]
+mod tests;
