@@ -538,7 +538,8 @@ dependencies = [
 [[package]]
 name = "axum-vite-spa-bundle"
 version = "1.2.0"
-source = "git+https://github.com/bakatrouble/axum-vite-spa-bundle?rev=b6f310c7f5c0c9b0a4ffa913640ddf22157bc82d#b6f310c7f5c0c9b0a4ffa913640ddf22157bc82d"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "605e1e5ed6c503038c0498f113085a41a1d8002e9763b15474825d1e32dfd371"
 dependencies = [
  "axum",
  "axum-reverse-proxy",
