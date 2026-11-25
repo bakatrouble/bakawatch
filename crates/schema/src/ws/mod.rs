@@ -37,5 +37,5 @@ pub use server::message::ServerMessage;
 /// info: { title: bakawatch WebSocket API, version: "{{CARGO_PKG_VERSION}}", description: "The room WebSocket: one socket per room page, all messages in both directions." }
 /// servers:
 ///   homelab: { host: 127.0.0.1:3000, protocol: ws, description: "Single-node homelab deploy. Use wss behind TLS." }
-#[allow(dead_code)]
+#[allow(dead_code, reason = "anchors the AsyncAPI doc comments; never called")]
 fn asyncapi_root() {}

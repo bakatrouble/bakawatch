@@ -6,7 +6,11 @@
 //! per the spec), and a token endpoint that mints an HS256 ID token
 //! carrying the pending `nonce`.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test helper: panics on setup failure are the failure report"
+)]
 
 use std::sync::{Arc, Mutex};
 

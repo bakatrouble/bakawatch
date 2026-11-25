@@ -296,8 +296,9 @@ pub struct SegmentPlan {
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::cast_precision_loss
-)] // guarded finite positive duration; counts saturate, f64 exact for real media lengths.
+    clippy::cast_precision_loss,
+    reason = "guarded finite positive duration; counts saturate, f64 exact for real media lengths"
+)]
 pub fn plan_segments(size_bytes: u64, duration_sec: f64) -> Vec<SegmentPlan> {
     if size_bytes == 0 || !duration_sec.is_finite() || duration_sec <= 0.0 {
         return Vec::new();
@@ -327,8 +328,9 @@ pub fn plan_segments(size_bytes: u64, duration_sec: f64) -> Vec<SegmentPlan> {
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    clippy::cast_sign_loss
-)] // 6 s segments: f32/f64 exact for real media lengths.
+    clippy::cast_sign_loss,
+    reason = "6 s segments: f32/f64 exact for real media lengths"
+)]
 pub fn variant_playlist_text(
     media_id: &str,
     size_bytes: u64,

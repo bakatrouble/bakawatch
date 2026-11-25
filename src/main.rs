@@ -62,7 +62,10 @@ async fn main() -> ExitCode {
     }
 }
 
-#[allow(clippy::too_many_lines)] // startup wiring runs in dependency order; splitting would scatter init sequencing.
+#[allow(
+    clippy::too_many_lines,
+    reason = "startup wiring runs in dependency order; splitting would scatter init sequencing."
+)]
 async fn run_serve(config: ServeArgs) -> ExitCode {
     if let Err(err) = config.validate() {
         tracing::error!("invalid configuration: {err}");

@@ -200,7 +200,10 @@ async fn resolve_with(
 /// The caller fans out the resolving snapshot immediately and then awaits
 /// [`finish_playlist_resolve`]: that split is what makes a new `add:url` row
 /// appear before its metadata finishes.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "playlist live entry point takes each backend and config handle"
+)]
 pub async fn begin_playlist_live(
     backend: &crate::hub::backend::RoomBackend,
     serve: &WsConfig,

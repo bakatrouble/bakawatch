@@ -79,7 +79,10 @@ pub fn record_uid(record: &Record) -> Option<&str> {
 /// Remaining lifetime of a record in seconds, clamped to `[1,
 /// SESSION_TTL_DAYS + 1 day]` so clock skew or far-future dates cannot
 /// create an immortal key.
-#[allow(clippy::cast_sign_loss)] // clamped to [1, N] above; never negative.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "clamped to [1, N] above; never negative."
+)]
 #[must_use]
 pub fn record_ttl_secs(record: &Record) -> u64 {
     let left = (record.expiry_date - OffsetDateTime::now_utc()).whole_seconds();

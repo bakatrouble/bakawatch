@@ -61,7 +61,10 @@ use presence_media::{handle_participant_update, handle_seek_preview, handle_view
 /// and the socket joins anonymously only.
 pub struct MaybeSession(pub Option<tower_sessions::Session>);
 
-#[allow(clippy::unused_async_trait_impl)] // axum extractor trait requires async; this one only reads extensions.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "axum extractor trait requires async; this one only reads extensions."
+)]
 impl<S> FromRequestParts<S> for MaybeSession
 where
     S: Send + Sync,
@@ -157,7 +160,10 @@ fn reply_code(events: &[Value]) -> String {
 /// joining socket receives them through its own fan-out subscription.
 /// Returns `false` when the outbound queue overflowed and the socket must
 /// close with 1013.
-#[allow(clippy::too_many_lines)] // dispatch table shares the socket/session/outcome plumbing.
+#[allow(
+    clippy::too_many_lines,
+    reason = "dispatch table shares the socket/session/outcome plumbing."
+)]
 pub async fn dispatch_inbound_envelope(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,

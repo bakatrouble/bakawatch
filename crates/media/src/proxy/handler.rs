@@ -75,7 +75,10 @@ pub struct ProxyState<D, T, K, H> {
 /// Serve one proxy request. `head_only` selects `HEAD` semantics (status +
 /// headers, no body, and no JSON error bodies). Failures return
 /// [`ProxyError`] for the API crate to render.
-#[allow(clippy::too_many_lines)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one request pipeline; each step depends on the previous one"
+)]
 pub async fn serve_proxy<D, T, K, H>(
     state: &ProxyState<D, T, K, H>,
     token: &str,

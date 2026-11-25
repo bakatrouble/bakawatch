@@ -53,7 +53,10 @@ pub struct DurationJob {
 /// extras, reusing the playback duration source so the probe, the seek clamp,
 /// and the `ended` check agree on what "known" means.
 #[must_use]
-#[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "item durations are ms-scale; exact in f64."
+)]
 pub fn known_duration_secs(item: &bakawatch_schema::room::PlaylistItem) -> Option<f64> {
     item_duration_ms(item).map(|ms| ms as f64 / 1000.0)
 }

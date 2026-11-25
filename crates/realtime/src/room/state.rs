@@ -7,8 +7,11 @@
 use bakawatch_schema::room::{ActionLogEntry, Participant, RoomState};
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
-#[allow(clippy::cast_possible_truncation)]
-#[must_use] // clamped to i64 range before the cast; `as` saturates.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "clamped to i64 range before the cast; `as` saturates"
+)]
+#[must_use]
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

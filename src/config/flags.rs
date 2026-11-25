@@ -17,7 +17,10 @@ use crate::config::loader::settings_from_overrides;
 /// Serve settings as flags (`bakawatch [serve] --port 3000`).
 // The CLI has one boolean flag per boolean setting; grouping them into
 // sub-structs would only hide the command line from `--help`.
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent CLI switch"
+)]
 #[derive(Debug, Clone, Args)]
 pub struct ServeFlags {
     /// TOML config file, read as the lowest file layer. Also

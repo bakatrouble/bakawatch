@@ -7,7 +7,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
@@ -61,7 +62,10 @@ impl FakeTransport {
     }
 }
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
@@ -90,7 +94,10 @@ enum FakeHls {
     Rewrite { body: Vec<u8>, content_type: String },
 }
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl HlsRewrite for FakeHls {
     async fn rewrite_playlist(
         &self,

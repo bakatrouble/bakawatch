@@ -10,7 +10,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
@@ -40,7 +41,7 @@ const VIEWER: &str = "u1";
 const SIZE: usize = 600_000;
 
 /// Deterministic fixture bytes: `i % 251`.
-#[allow(clippy::cast_possible_truncation)] // i % 251 < 251 fits u8.
+#[allow(clippy::cast_possible_truncation, reason = "i % 251 < 251 fits u8.")]
 fn fixture() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
@@ -76,7 +77,10 @@ async fn seed_ready(store: &Store, providers: &ProviderTable, socket: u64) -> St
 /// Fake provider: answers every `local-media:read` from `data`, counting
 /// reads. Returns the counter and a subscribed-ready signal the caller must
 /// wait on before sending requests (fan-out drops without receivers).
-#[allow(clippy::cast_possible_truncation)] // read offsets in tests are block-scale; fit usize.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "read offsets in tests are block-scale; fit usize."
+)]
 fn spawn_provider(
     state: &RangeService,
     data: Vec<u8>,

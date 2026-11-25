@@ -7,7 +7,10 @@ use crate::valkey::keys::user_sessions;
 impl Store {
     /// Revoke every session of `uid` plus the index in one round trip,
     /// returning the revoked count.
-    #[allow(clippy::cast_sign_loss)] // DEL count clamped non-negative above; never negative.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "DEL count clamped non-negative above; never negative."
+    )]
     pub(crate) async fn revoke_sessions(
         &self,
         uid: &str,

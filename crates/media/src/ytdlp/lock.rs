@@ -27,7 +27,10 @@ pub use bakawatch_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 /// `wait_budget` elapses. The TTL and budget are already derived; this is
 /// the testable core — [`with_extract_lock`] derives them from
 /// `YTDLP_TIMEOUT_MS`.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "lock wrapper takes the store, key, and closure set; splitting it hides the locking order"
+)]
 pub async fn with_extract_lock_impl<T, R, W, RFut, WFut, WE>(
     store: &Store,
     url_hash: &str,

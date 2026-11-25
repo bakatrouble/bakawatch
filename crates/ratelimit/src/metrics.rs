@@ -188,7 +188,10 @@ mod tests {
     }
 
     // By-value is dictated by `GovernorLayer::error_handler`, not a choice.
-    #[allow(clippy::needless_pass_by_value)]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "test helper mirrors the by-value signature of the tower_governor callback"
+    )]
     fn test_denial(error: tower_governor::GovernorError) -> axum::response::Response {
         use axum::body::Body as AxumBody;
         let status = match error {

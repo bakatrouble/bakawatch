@@ -80,7 +80,10 @@ fn refusal_response(refusal: SettingsRefusal) -> Response {
 /// @return 404: $ProblemBody application/problem+json "Unknown room"
 /// @return 409: $ProblemBody application/problem+json "Slug already taken"
 /// @return 500: $ProblemBody application/problem+json "Store failure"
-#[allow(clippy::too_many_lines)] // settings validation pipeline; phases share the loaded state and actor.
+#[allow(
+    clippy::too_many_lines,
+    reason = "settings validation pipeline; phases share the loaded state and actor."
+)]
 pub async fn patch_room_settings(
     State(state): State<RoomsState>,
     session: Session,

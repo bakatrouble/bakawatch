@@ -22,7 +22,10 @@ use bakawatch_telemetry::redact::redact;
 /// Bound one Valkey round trip by `timeout`; see the module docs for the
 /// policy (exceptions, scripts, logging). Generic over the/backend error so
 /// tests can exercise the bound without naming client types.
-#[allow(clippy::cast_possible_truncation)] // timeouts are seconds-scale; millis fit u64.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "timeouts are seconds-scale; millis fit u64."
+)]
 pub async fn with_timeout<T, E>(
     op: &'static str,
     key: Option<&str>,

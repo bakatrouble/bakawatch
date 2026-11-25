@@ -29,7 +29,10 @@ pub struct ThrottleDecision {
 
 /// Pure throttle evaluation, shared by [`check_login_throttle`] and tests.
 #[must_use]
-#[allow(clippy::cast_sign_loss)] // TTLs filtered positive above; never negative.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "TTLs filtered positive above; never negative."
+)]
 pub fn evaluate_login_throttle(
     ip_fails: u64,
     user_fails: u64,

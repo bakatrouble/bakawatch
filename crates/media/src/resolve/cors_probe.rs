@@ -275,7 +275,10 @@ mod tests {
         }
     }
 
-    #[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "fake of an async trait for hermetic tests; nothing to await."
+    )]
     impl ProbeTransport for FakeTransport {
         async fn fetch(&self, method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
             self.calls.fetch_add(1, Ordering::SeqCst);

@@ -11,7 +11,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).

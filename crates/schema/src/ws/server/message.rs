@@ -266,7 +266,10 @@ impl ServerMessage {
 
     /// Room the message belongs to, when it carries one.
     #[must_use]
-    #[allow(clippy::match_same_arms)] // arms destructure different message types; bodies coincide because every message carries `room_id`.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "arms destructure different message types; bodies coincide because every message carries `room_id`."
+    )]
     pub fn room_id(&self) -> Option<&str> {
         match self {
             Self::RoomSnapshot(msg) => Some(msg.room_id.as_str()),

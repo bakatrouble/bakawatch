@@ -29,7 +29,10 @@ impl Store {
         self.incr_with_ttl(key, ttl_secs).await
     }
 
-    #[allow(clippy::cast_sign_loss)] // counters clamped non-negative; TTLs map negatives to None.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "counters clamped non-negative; TTLs map negatives to None."
+    )]
     pub(crate) async fn check_both(
         &self,
         ip_key: &str,
@@ -50,7 +53,10 @@ return {tonumber(a) or 0, tonumber(b) or 0, redis.call("TTL", KEYS[1]), redis.ca
         })
     }
 
-    #[allow(clippy::cast_sign_loss)] // INCR counts clamped non-negative; never negative.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "INCR counts clamped non-negative; never negative."
+    )]
     pub(crate) async fn record_both(
         &self,
         ip_key: &str,

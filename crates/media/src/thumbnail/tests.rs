@@ -70,7 +70,10 @@ async fn serve_files(files: Vec<(String, Vec<u8>)>) -> String {
 }
 
 /// Average R/G/B of an image via ffmpeg rawvideo decode.
-#[allow(clippy::cast_precision_loss)] // channel sums from a seconds-long fixture fit f64 exactly.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "channel sums from a seconds-long fixture fit f64 exactly."
+)]
 async fn average_rgb(image: &Path) -> (f64, f64, f64) {
     let out = tokio::process::Command::new("ffmpeg")
         .args([

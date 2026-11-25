@@ -18,7 +18,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only file: tests fail loudly instead of threading typed errors.
 

@@ -51,7 +51,10 @@ impl FakeTransport {
     }
 }
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl UpstreamTransport for FakeTransport {
     async fn fetch(
         &self,
@@ -83,7 +86,10 @@ pub(crate) enum FakeHls {
     Passthrough,
 }
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl HlsRewrite for FakeHls {
     async fn rewrite_playlist(
         &self,

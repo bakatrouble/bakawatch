@@ -180,7 +180,10 @@ mod tests {
 
     /// Fake accounts schema: only `early-mod` has a `user:{uid}` row.
     struct FakeResolver;
-    #[allow(clippy::unused_async_trait_impl)] // fake resolver for an async trait; nothing to await.
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "fake resolver for an async trait; nothing to await."
+    )]
     impl OwnerKindResolver for FakeResolver {
         type Error = std::convert::Infallible;
         async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {

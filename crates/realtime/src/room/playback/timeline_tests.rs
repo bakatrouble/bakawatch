@@ -31,7 +31,10 @@ const NOW: i64 = 1_700_000_000_000;
 
 /// Decode the flat envelope through the playlist `ws::schema` structs, then
 /// run the pure op — the same path the transport handler takes.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "test driver mirrors the playback command fields"
+)]
 fn run_cmd(
     state: &mut bakawatch_schema::room::RoomState,
     msg_type: &str,

@@ -47,7 +47,10 @@ pub mod store;
 // dev-dependencies). Never enabled by `[dependencies]`, so release builds
 // never contain this module.
 #[cfg(any(test, feature = "test-helpers"))]
-#[allow(clippy::expect_used)]
+#[allow(
+    clippy::expect_used,
+    reason = "test helper modules panic on setup failure by design"
+)]
 pub mod test_helpers;
 pub mod throttle;
 pub mod tokens;

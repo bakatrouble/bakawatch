@@ -159,6 +159,8 @@ doc_markdown = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 assert_is_empty = "allow"
+# Every lint suppression states why it is there.
+allow_attributes_without_reason = "warn"
 
 # Dev builds: line tables only (backtraces keep file and line), no full DWARF.
 [profile.dev]

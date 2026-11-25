@@ -9,7 +9,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
@@ -39,7 +40,11 @@ fn decode_chunk(payload: &serde_json::Value) -> Result<ChunkOutcome, String> {
 }
 
 #[test]
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // i % 251 < 251 and tiny ids fit u8/u32.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "i % 251 < 251 and tiny ids fit u8/u32."
+)]
 fn frame_round_trip() {
     for (id, bytes) in [
         ("q1", vec![9u8, 8, 7]),

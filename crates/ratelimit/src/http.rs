@@ -122,7 +122,10 @@ mod tests {
     use crate::nonzero;
 
     // By-value is dictated by `GovernorLayer::error_handler`, not a choice.
-    #[allow(clippy::needless_pass_by_value)]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "test helper mirrors the by-value signature of the tower_governor callback"
+    )]
     fn test_denial(error: GovernorError) -> Response {
         let status = match error {
             GovernorError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,

@@ -59,8 +59,14 @@ fn error(status: StatusCode, message: &str, head_only: bool) -> Response {
 }
 
 /// Serve one range request (`client_ip` `None` fails closed with 500).
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_lines)] // range parse/authorize/fetch/respond pipeline shares the resolved meta.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "handler receives each request part separately; a struct would only mirror the extractor list"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "range parse/authorize/fetch/respond pipeline shares the resolved meta."
+)]
 pub async fn serve_local_range(
     state: &RangeService,
     media_id: &str,

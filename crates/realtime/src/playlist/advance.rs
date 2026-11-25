@@ -54,7 +54,10 @@ pub enum AdvanceOutcome {
 /// @send PlaylistAdvance: $PlaylistAdvanceMessage
 /// @openapi message PlaylistAdvance
 /// name: playlist:advance
-#[allow(clippy::cast_precision_loss)] // item durations are ms-scale; exact in f64.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "item durations are ms-scale; exact in f64."
+)]
 pub fn advance(
     state: &mut RoomState,
     item_id: &str,

@@ -3,7 +3,10 @@ use super::*;
 // --- validation ---
 
 #[test]
-#[allow(clippy::cast_sign_loss)] // heights 100..109 are positive; `as` cannot wrap.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "heights 100..109 are positive; `as` cannot wrap."
+)]
 fn publish_rejects_bad_count() {
     let no_variants = publish_payload(PARENT, 120.0, &[]);
     assert_eq!(

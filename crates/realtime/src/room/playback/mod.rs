@@ -21,7 +21,10 @@ use bakawatch_schema::shared::RoomControlMessage;
 /// current item's known duration so an unpaused room never runs past the end
 /// of the clip. Unknown durations (no `durationSeconds`/`durationMs` extra)
 /// behave as before.
-#[allow(clippy::cast_precision_loss)] // wall-clock ms fit exactly in f64 for millennia.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "wall-clock ms fit exactly in f64 for millennia."
+)]
 pub(crate) fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     if state.playback.paused {
         return state.playback.timeline_anchor_ms as f64;
@@ -79,7 +82,10 @@ fn log(
 
 /// Freeze the projected playhead into the anchor and restart the server clock
 /// at `now_ms`. Returns the frozen position in ms.
-#[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "projection clamped non-negative; `as` saturates on absurd inputs."
+)]
 fn reanchor(state: &mut RoomState, now_ms: i64) -> i64 {
     let at_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
     state.playback.timeline_anchor_ms = at_ms;
@@ -187,7 +193,10 @@ pub fn apply_seek(state: &mut RoomState, target_ms: f64, actor: &str, now_ms: i6
 /// Seek with an explicit log decision. `log_entry == false` is an in-progress
 /// scrub report: the position still moves for everyone (so the room follows the
 /// scrub), but no action-log entry is written, so one scrub is one entry at its end.
-#[allow(clippy::cast_possible_truncation)] // seeks clamped non-negative and to duration; `as` saturates on absurd inputs.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "seeks clamped non-negative and to duration; `as` saturates on absurd inputs."
+)]
 pub fn apply_seek_logged(
     state: &mut RoomState,
     target_ms: f64,
@@ -228,7 +237,10 @@ pub fn apply_seek_logged(
 /// @send PlaybackRate: $PlaybackRateMessage
 /// @openapi message PlaybackRate
 /// name: playback:rate
-#[allow(clippy::cast_possible_truncation)] // projection clamped non-negative; `as` saturates on absurd inputs.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "projection clamped non-negative; `as` saturates on absurd inputs."
+)]
 pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, limit: u32) {
     state.playback.timeline_anchor_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
     state.playback.server_now_ms = next_server_now_ms(state.playback.server_now_ms, now_ms);

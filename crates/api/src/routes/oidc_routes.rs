@@ -236,7 +236,10 @@ fn callback_error_response(error: CallbackError) -> OidcResponse {
 /// @return 409: $ProblemBody application/problem+json "Identity already linked to another account"
 /// @return 500: $ProblemBody application/problem+json "Backend or session failure"
 /// @return 502: $ProblemBody application/problem+json "Code exchange failed"
-#[allow(clippy::too_many_lines)] // OAuth callback stages share the pending login and link state.
+#[allow(
+    clippy::too_many_lines,
+    reason = "OAuth callback stages share the pending login and link state."
+)]
 pub async fn callback(
     State(state): State<OidcState>,
     session: Session,

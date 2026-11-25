@@ -10,7 +10,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
@@ -71,12 +72,20 @@ impl Fake {
             .push(Box::new(external));
     }
 
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)] // fake mirrors the async store harness; the closure shape must stay a future.
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "fake mirrors the async store harness; the closure shape must stay a future."
+    )]
     async fn load(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
         Ok(self.inner.lock().expect("lock").rooms.get(room_id).cloned())
     }
 
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)] // fake mirrors the async store harness; the closure shape must stay a future.
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "fake mirrors the async store harness; the closure shape must stay a future."
+    )]
     async fn cas(&self, expected: u64, next: RoomState) -> Result<CasOutcome, RoomStoreError> {
         let mut inner = self.inner.lock().expect("lock");
         if let Some(external) = inner.inject.pop()
@@ -176,7 +185,10 @@ async fn exhausted_retries_return_conflict_error() {
 }
 
 #[tokio::test]
-#[allow(clippy::cast_possible_wrap)] // expected ranges over 1..=3; `as` cannot wrap.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "expected ranges over 1..=3; `as` cannot wrap."
+)]
 async fn revision_increments_on_every_successful_write() {
     let fake = Fake::default();
     fake.seed(create_room_state("r1", "u1", OwnerKind::User, 1000));

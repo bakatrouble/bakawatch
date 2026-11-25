@@ -227,7 +227,10 @@ pub async fn save_and_fanout(
 /// A backend without a resolver (tests) leaves the item `resolving`. A retry
 /// on an item with no source URL (local files) skips the run: the item stays
 /// `resolving` until the provider publishes `local-media:ready`.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "resolve finisher takes each side effect as its own input"
+)]
 pub async fn finish_resolve(
     store: &Store,
     hub: Option<&RoomHub>,

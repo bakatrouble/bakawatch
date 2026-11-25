@@ -17,7 +17,10 @@ use bakawatch_schema::ws::client::playlist_command_from_message;
 /// because the router cannot see the payload. `room:error` answers the
 /// sender only; snapshots fan out to the room. On the Fake backend the resolver never runs, so add/retry
 /// leave the item `resolving` (op-level tests cover the resolver run).
-#[allow(clippy::too_many_lines)] // command dispatch shares socket/outcome plumbing; splitting scatters the op table.
+#[allow(
+    clippy::too_many_lines,
+    reason = "command dispatch shares socket/outcome plumbing; splitting scatters the op table."
+)]
 pub(crate) async fn handle_playlist(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -86,7 +89,10 @@ pub(crate) async fn handle_playlist(
 /// @send PlaylistPreview: $PlaylistPreviewMessage
 /// @openapi message PlaylistPreview
 /// name: playlist:preview
-#[allow(clippy::too_many_lines)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "preview dispatch is one sequential match over the message variants"
+)]
 pub(crate) async fn handle_playlist_preview(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,

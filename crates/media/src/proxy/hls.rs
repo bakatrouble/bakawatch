@@ -82,7 +82,10 @@ impl<D> HlsRewrite for ProxyHls<D>
 where
     D: DnsLookup + Clone + Send + Sync,
 {
-    #[allow(clippy::cast_possible_truncation)] // epoch millis fit u64 for millennia; `as` cannot wrap.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "epoch millis fit u64 for millennia; `as` cannot wrap."
+    )]
     async fn rewrite_playlist(
         &self,
         body: Vec<u8>,

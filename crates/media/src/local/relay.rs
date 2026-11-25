@@ -69,7 +69,10 @@ impl PendingChunks {
 
     /// Deliver a provider answer. Returns `false` when the request already
     /// timed out or is unknown (late/duplicate chunks are dropped).
-    #[allow(clippy::must_use_candidate)] // late-chunk delivery is best-effort; callers intentionally ignore `false`.
+    #[allow(
+        clippy::must_use_candidate,
+        reason = "late-chunk delivery is best-effort; callers intentionally ignore `false`."
+    )]
     pub fn complete(&self, request_id: &str, result: ChunkResult) -> bool {
         let sender = self
             .inner

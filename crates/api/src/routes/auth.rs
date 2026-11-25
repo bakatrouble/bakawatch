@@ -100,7 +100,10 @@ fn client_ip(client: &ClientIp) -> String {
 /// extractor, hence this wrapper.
 pub struct ClientIp(pub Option<SocketAddr>);
 
-#[allow(clippy::unused_async_trait_impl)] // axum extractor trait requires async; this one only reads extensions.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "axum extractor trait requires async; this one only reads extensions."
+)]
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = std::convert::Infallible;
 

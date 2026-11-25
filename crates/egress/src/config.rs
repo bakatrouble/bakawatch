@@ -136,7 +136,10 @@ impl EgressConfig {
     /// A non-loopback bind address, a malformed or unsupported upstream
     /// proxy URL, or a malformed allowlist entry.
     // `http_proxy`/`https_proxy` mirror the two setting names exactly.
-    #[allow(clippy::similar_names)]
+    #[allow(
+        clippy::similar_names,
+        reason = "http and https proxy settings are named after their protocols"
+    )]
     pub fn new(
         listen: &str,
         http_proxy: Option<&str>,

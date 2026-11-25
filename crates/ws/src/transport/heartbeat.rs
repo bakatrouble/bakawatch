@@ -38,7 +38,10 @@ impl Default for HeartbeatConfig {
 
 /// Current wall-clock time in milliseconds since the Unix epoch.
 #[must_use]
-#[allow(clippy::cast_possible_truncation)] // epoch millis fit u64 for millennia; the min is belt-and-braces.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "epoch millis fit u64 for millennia; the min is belt-and-braces."
+)]
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -26,7 +26,10 @@ use validate::{apply_patch, authorize_and_validate};
 
 /// Settings to change. Absent fields stay unchanged; the tri-state fields
 /// use `Some(None)` for an explicit null (clear).
-#[allow(clippy::option_option)] // serde three-state fields (absent/null/value).
+#[allow(
+    clippy::option_option,
+    reason = "serde three-state fields (absent/null/value)."
+)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SettingsPatch {
     /// `Some(None)` clears the join password.

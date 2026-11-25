@@ -115,8 +115,12 @@ impl PlaylistItem {
     /// Known item length in ms, if any: `durationSeconds` (preferred) or `durationMs`.
     /// Non-positive/non-finite reads as unknown — the same source the playback seek
     /// clamp, the `ended` rule, and the duration probe agree on.
-    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-    #[must_use] // guarded: finite positive ms within i64 range; `as` saturates.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        reason = "guarded: finite positive ms within i64 range; `as` saturates"
+    )]
+    #[must_use]
     pub fn duration_ms(&self) -> Option<i64> {
         let seconds = self
             .extra

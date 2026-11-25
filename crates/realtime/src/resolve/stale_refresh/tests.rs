@@ -47,7 +47,10 @@ struct FakeResolve {
     fresh_track_id: String,
 }
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl StaleResolve for FakeResolve {
     async fn resolve(
         &self,

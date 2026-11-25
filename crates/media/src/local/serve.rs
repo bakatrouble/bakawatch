@@ -141,7 +141,10 @@ pub async fn serve(
     })
 }
 
-#[allow(clippy::cast_possible_truncation)] // caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize."
+)]
 async fn fetch_bytes(
     service: &RangeService,
     meta: &LocalMediaMeta,

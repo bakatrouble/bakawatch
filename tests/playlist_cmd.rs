@@ -9,7 +9,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
@@ -51,7 +52,10 @@ struct FakeExtractor {
     called: Arc<AtomicBool>,
 }
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl Extractor for FakeExtractor {
     async fn extract(
         &self,
@@ -87,7 +91,10 @@ impl Extractor for FakeExtractor {
 
 struct FakeProbe;
 
-#[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "fake of an async trait for hermetic tests; nothing to await."
+)]
 impl ProbeTransport for FakeProbe {
     async fn fetch(&self, _method: ProbeMethod, _url: &str) -> Option<ProbeResponse> {
         Some(ProbeResponse {

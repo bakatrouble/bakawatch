@@ -8,7 +8,8 @@
     clippy::expect_used,
     clippy::dbg_macro,
     clippy::todo,
-    clippy::unimplemented
+    clippy::unimplemented,
+    reason = "test code: panics and dbg output are the failure report"
 )]
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
@@ -30,12 +31,15 @@ use bakawatch_store::media::LocalMediaMeta;
 
 const SIZE: usize = 600_000;
 
-#[allow(clippy::cast_possible_truncation)] // i % 251 < 251 fits u8.
+#[allow(clippy::cast_possible_truncation, reason = "i % 251 < 251 fits u8.")]
 fn data() -> Vec<u8> {
     (0..SIZE).map(|i| (i % 251) as u8).collect()
 }
 
-#[allow(clippy::cast_possible_truncation)] // fixture consts (600_000, 256 KiB) fit u64/usize.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "fixture consts (600_000, 256 KiB) fit u64/usize."
+)]
 async fn ready_state() -> (RangeService, Store, String, Vec<u8>) {
     let store = bakawatch_store::test_helpers::live_store().await;
     let data = data();
@@ -97,7 +101,10 @@ async fn get(state: RangeService, vt: &str, range: &str) -> (StatusCode, http::H
 }
 
 #[tokio::test]
-#[allow(clippy::cast_possible_truncation)] // 256 KiB cap const fits usize.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "256 KiB cap const fits usize."
+)]
 async fn huge_range_is_capped_to_one_block() {
     let max = MAX_SINGLE_READ_BYTES as usize;
     let size = SIZE as u64;
@@ -111,7 +118,10 @@ async fn huge_range_is_capped_to_one_block() {
 }
 
 #[tokio::test]
-#[allow(clippy::cast_possible_truncation)] // 256 KiB cap const fits usize.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "256 KiB cap const fits usize."
+)]
 async fn open_ended_huge_range_is_capped_to_one_block() {
     let max = MAX_SINGLE_READ_BYTES as usize;
     let size = SIZE as u64;

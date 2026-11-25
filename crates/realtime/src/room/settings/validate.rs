@@ -10,7 +10,10 @@ use bakawatch_schema::room::{OwnerKind, Role, RoomState, SponsorBlockPatch};
 
 use super::{SettingsPatch, SettingsRefusal};
 
-#[allow(clippy::option_option)] // serde three-state fields (absent/null/value); the standard Option<Option<T>> pattern.
+#[allow(
+    clippy::option_option,
+    reason = "serde three-state fields (absent/null/value); the standard Option<Option<T>> pattern."
+)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct ValidatedPatch {
     pub join_password: Option<Option<String>>,

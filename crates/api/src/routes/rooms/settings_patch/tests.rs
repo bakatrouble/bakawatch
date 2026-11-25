@@ -36,7 +36,10 @@ fn sample_state() -> RoomState {
     state
 }
 
-#[allow(clippy::needless_pass_by_value)] // tests build the body inline and hand it over.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "tests build the body inline and hand it over."
+)]
 fn validate(
     saved: &RoomState,
     actor: &Caller,

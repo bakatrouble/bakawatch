@@ -42,7 +42,10 @@ impl LocalMediaReadMessage {
 
     /// Build the byte-range read for `target_user_id`'s sockets.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "wire constructor takes one argument per wire field"
+    )]
     pub fn new(
         room_id: &str,
         request_id: &str,

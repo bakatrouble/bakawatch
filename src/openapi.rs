@@ -45,7 +45,7 @@ use axum::{
 ///       name: bakawatch_session
 ///       description: Session cookie set by login and read by every protected operation.
 // Anchor for the generator only (never called from Rust code).
-#[allow(dead_code)]
+#[allow(dead_code, reason = "anchors the OpenAPI doc comments; never called")]
 fn http_api_root() {}
 
 /// Committed YAML exports, embedded at compile time and served for the

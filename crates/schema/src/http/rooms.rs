@@ -238,7 +238,10 @@ pub struct ImportResponse {
 /// `invalid_payload`, matching the other field reads. This is the
 /// standard serde `Option<Option<T>>` pattern behind
 /// `#[serde(default, deserialize_with = "opt_opt")]`.
-#[allow(clippy::option_option)] // serde three-state field (absent/null/value); the standard Option<Option<T>> pattern.
+#[allow(
+    clippy::option_option,
+    reason = "serde three-state field (absent/null/value); the standard Option<Option<T>> pattern."
+)]
 fn opt_opt<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     T: Deserialize<'de>,

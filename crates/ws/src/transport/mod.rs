@@ -136,8 +136,14 @@ fn nack_unparsable(
 /// The writer task owns the sink; this task ends by sending the final close
 /// reason through a oneshot and dropping the queue sender, after which the
 /// writer emits the close frame and closes the socket.
-#[allow(clippy::cast_possible_truncation)] // RTT millis are clamped to u64 range above.
-#[allow(clippy::too_many_lines)] // socket state machine; arms share the sink/stream/dedupe locals.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "RTT millis are clamped to u64 range above."
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "socket state machine; arms share the sink/stream/dedupe locals."
+)]
 pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Session>) {
     let config = state.socket_config().clone();
     let (mut sink, mut stream) = socket.split();

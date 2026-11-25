@@ -266,7 +266,10 @@ impl Store {
 
     /// Refresh a sliding TTL (`EXPIRE`); returns `true` when the key exists.
     /// Used by the 7 d sliding proxy entries and the yt-dlp lock heartbeat.
-    #[allow(clippy::cast_possible_wrap)] // callers pass day-scale TTL consts; `as` cannot wrap.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "callers pass day-scale TTL consts; `as` cannot wrap."
+    )]
     pub async fn touch(&self, key: &str, ttl_secs: u64) -> Result<bool, StoreError> {
         let key = self.pk(key);
         self.run(

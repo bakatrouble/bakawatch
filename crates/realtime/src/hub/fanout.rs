@@ -28,7 +28,10 @@ impl Fanout {
 
     /// Publish an event. Returns the number of live receivers.
     /// Messages are never blocked on: with no receivers the event is dropped.
-    #[allow(clippy::must_use_candidate)] // broadcast is fire-and-forget; the receiver count is informational.
+    #[allow(
+        clippy::must_use_candidate,
+        reason = "broadcast is fire-and-forget; the receiver count is informational."
+    )]
     pub fn publish(&self, event: FanoutEvent) -> usize {
         self.tx.send(event).unwrap_or(0)
     }
