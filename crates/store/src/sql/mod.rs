@@ -18,8 +18,6 @@ pub(crate) mod entities;
 mod identities;
 mod migration;
 mod rooms;
-#[cfg(test)]
-mod tests;
 
 pub use entities::{account, audit, identity, room};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};

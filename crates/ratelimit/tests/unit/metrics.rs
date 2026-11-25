@@ -7,11 +7,11 @@ use http::Request as HttpRequest;
 use serde_json::json;
 use tower::ServiceExt as _;
 
-use bakawatch_ratelimit::metrics::*;
 use bakawatch_ratelimit::http::{
     MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, keyed_limit, keyed_limit_nonzero,
 };
 use bakawatch_ratelimit::keys::ClientIpExtractor;
+use bakawatch_ratelimit::metrics::*;
 use bakawatch_ratelimit::nonzero;
 
 fn ip_request(ip: IpAddr) -> HttpRequest<Body> {

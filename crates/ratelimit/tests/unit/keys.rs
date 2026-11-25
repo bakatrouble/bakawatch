@@ -35,8 +35,7 @@ fn client_ip_trusts_forwarded_header_from_trusted_proxy() {
     let mut req = ip_request("/", proxy);
     req.headers_mut()
         .insert("x-forwarded-for", "203.0.113.9, 10.0.0.2".parse().unwrap());
-    let extractor =
-        ClientIpExtractor::with_trusted_proxies(vec!["10.0.0.0/8".parse().unwrap()]);
+    let extractor = ClientIpExtractor::with_trusted_proxies(vec!["10.0.0.0/8".parse().unwrap()]);
     let key = extractor.extract(&req).unwrap();
     assert_eq!(key, "203.0.113.9".parse::<IpAddr>().unwrap());
 }

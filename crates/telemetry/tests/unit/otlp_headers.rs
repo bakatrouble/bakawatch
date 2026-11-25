@@ -1,8 +1,6 @@
 use bakawatch_telemetry::otlp_headers::*;
 
-fn lookup_from(
-    pairs: &'static [(&'static str, &'static str)],
-) -> impl Fn(&str) -> Option<String> {
+fn lookup_from(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
     move |name| {
         pairs
             .iter()
@@ -32,9 +30,8 @@ fn percent_decoding_applies_to_values() {
 
 #[test]
 fn malformed_pairs_are_skipped() {
-    let headers = parse_header_string(
-        "novalue,,=empty-name,Bad Name=x,h\u{e9}ader=x,x-nl=%0A,x-ok=kept,",
-    );
+    let headers =
+        parse_header_string("novalue,,=empty-name,Bad Name=x,h\u{e9}ader=x,x-nl=%0A,x-ok=kept,");
     assert_eq!(headers.len(), 1);
     assert_eq!(headers.get("x-ok").unwrap(), "kept");
     assert!(parse_header_string("").is_empty());

@@ -170,10 +170,9 @@ async fn malformed_keys_are_denied_with_400() {
     assert_eq!(status_of(svc, req).await, StatusCode::BAD_REQUEST);
 
     // Missing session cookie: client fault -> 400, denied.
-    let svc =
-        playlist_preview_layer("sid").layer(tower::service_fn(|_req: Request<Body>| async {
-            Ok::<_, Infallible>(Response::new(Body::empty()))
-        }));
+    let svc = playlist_preview_layer("sid").layer(tower::service_fn(|_req: Request<Body>| async {
+        Ok::<_, Infallible>(Response::new(Body::empty()))
+    }));
     let req = Request::builder()
         .uri("/api/playlist/preview")
         .body(Body::empty())

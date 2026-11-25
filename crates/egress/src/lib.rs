@@ -16,6 +16,3 @@ pub mod endpoint;
 pub mod guard;
 pub mod proxy;
 pub mod target;
-
-#[cfg(test)]
-mod tests;

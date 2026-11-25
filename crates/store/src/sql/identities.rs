@@ -13,7 +13,7 @@ use crate::repos::accounts::utc_now_secs;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
 
 impl SqlStore {
-    pub(crate) async fn link_identity(
+    pub async fn link_identity(
         &self,
         provider: &str,
         sub: &str,
@@ -49,7 +49,7 @@ impl SqlStore {
         }
     }
 
-    pub(crate) async fn unlink_identity(
+    pub async fn unlink_identity(
         &self,
         provider: &str,
         uid: &str,

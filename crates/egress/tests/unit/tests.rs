@@ -1,4 +1,4 @@
-use crate::guard::*;
+use bakawatch_egress::guard::*;
 use std::net::IpAddr;
 use std::str::FromStr;
 

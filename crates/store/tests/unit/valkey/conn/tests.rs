@@ -1,4 +1,4 @@
-use super::*;
+use bakawatch_store::valkey::conn::*;
 use redis::aio::ConnectionLike;
 
 /// Fake connection: fails `EVALSHA` with `NOSCRIPT` once, then answers

@@ -16,9 +16,6 @@ pub mod no_proxy;
 pub mod server;
 pub mod upstream;
 
-#[cfg(test)]
-mod tests;
-
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;

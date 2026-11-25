@@ -38,15 +38,3 @@ pub fn address() -> Option<SocketAddr> {
 pub fn proxy_url() -> Option<String> {
     address().map(|addr| format!("http://{addr}"))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::proxy_url;
-
-    #[test]
-    fn no_endpoint_before_install() {
-        // This test binary never installs, so media-like callers build
-        // direct clients.
-        assert!(proxy_url().is_none());
-    }
-}

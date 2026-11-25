@@ -24,6 +24,10 @@ url.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# The `tests/unit` target is an external crate, so `test_helpers` (gated on
+# `any(test, feature = "test-helpers")`) must be enabled from here for its
+# SQL and Valkey contract tests.
+bakawatch-store = { path = ".", features = ["test-helpers"] }
 
 # SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`test_helpers` is gated on it).

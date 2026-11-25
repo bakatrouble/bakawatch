@@ -417,7 +417,7 @@ fn eval_cmd(name: &str, body: &str, keys: &[&str], args: &[&str]) -> redis::Cmd 
 
 /// Run a Lua script: `EVALSHA` first, plain `EVAL` on `NOSCRIPT` (which
 /// repopulates the cache). Generic over the connection for scripted fakes.
-pub(crate) async fn eval_on<C, RV>(
+pub async fn eval_on<C, RV>(
     conn: &mut C,
     script: &str,
     keys: &[&str],
@@ -439,6 +439,3 @@ where
         Err(err) => Err(err),
     }
 }
-
-#[cfg(test)]
-mod tests;

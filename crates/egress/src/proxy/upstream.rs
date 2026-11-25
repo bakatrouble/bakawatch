@@ -148,23 +148,11 @@ pub async fn forward(
 }
 
 /// Authority-form target, bracketing an IPv6 host (`[::1]:443`).
-fn authority_form(host: &str, port: u16) -> String {
+#[must_use]
+pub fn authority_form(host: &str, port: u16) -> String {
     if host.contains(':') && !host.starts_with('[') {
         format!("[{host}]:{port}")
     } else {
         format!("{host}:{port}")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::authority_form;
-
-    #[test]
-    fn authority_form_brackets_ipv6() {
-        assert_eq!(authority_form("example.com", 443), "example.com:443");
-        assert_eq!(authority_form("::1", 8443), "[::1]:8443");
-        assert_eq!(authority_form("[::1]", 8443), "[::1]:8443");
-        assert_eq!(authority_form("93.184.216.34", 80), "93.184.216.34:80");
     }
 }

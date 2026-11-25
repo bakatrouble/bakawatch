@@ -107,7 +107,7 @@ impl SqlStore {
 }
 
 impl SqlStore {
-    pub(crate) async fn lookup_identity(
+    pub async fn lookup_identity(
         &self,
         provider: &str,
         sub: &str,
@@ -188,7 +188,7 @@ impl SqlStore {
         }
     }
 
-    pub(crate) async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {
+    pub async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {
         let mut providers: Vec<String> = identity::Entity::find()
             .filter(identity::Column::Uid.eq(uid))
             .all(&self.db)
