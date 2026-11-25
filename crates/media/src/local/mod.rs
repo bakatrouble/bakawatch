@@ -43,6 +43,6 @@ pub use relay::{
     local_media_read_event_for, parse_chunk_frame, parse_chunk_payload,
 };
 pub use viewer::{
-    ValidateOutcome, hash_viewer_token, invalidate_room_viewers, invalidate_viewer,
-    issue_viewer_capability, mint_viewer_token, validate_viewer_capability,
+    ValidateOutcome, hash_viewer_token, invalidate_viewer, issue_viewer_capability,
+    mint_viewer_token, validate_viewer_capability,
 };

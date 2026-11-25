@@ -113,11 +113,6 @@ pub async fn invalidate_viewer(
     store.media.viewer_delete(room_id, user_id).await
 }
 
-/// Delete every capability in a room: the zero-presence invalidation.
-pub async fn invalidate_room_viewers(store: &Store, room_id: &str) -> Result<(), ViewerError> {
-    store.media.viewer_delete_room(room_id).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,7 +249,7 @@ mod tests {
         let a = issue_viewer_capability(&db, "r1", "u1").await.unwrap();
         let b = issue_viewer_capability(&db, "r1", "u2").await.unwrap();
         let other = issue_viewer_capability(&db, "r2", "u1").await.unwrap();
-        invalidate_room_viewers(&db, "r1").await.unwrap();
+        db.media.viewer_delete_room("r1").await.unwrap();
         for (room, user, vt) in [("r1", "u1", a.as_str()), ("r1", "u2", b.as_str())] {
             assert_eq!(
                 validate_viewer_capability(&db, room, user, vt, "10.0.0.7")
