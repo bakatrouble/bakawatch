@@ -126,6 +126,9 @@ test('a join password gates the room until it is cleared', async ({ page, browse
     await visitorPage.goto(`/room/${roomId}`);
     const prompt = visitorPage.getByRole('form', { name: 'room password' });
     await expect(prompt).toBeVisible({ timeout: TIMEOUTS.ui });
+    // The prompt is an input in the stage, where the player would be, not a
+    // message line above it.
+    await expect(visitorPage.locator('.room-stage form[aria-label="room password"]')).toBeVisible();
 
     await visitorPage.getByPlaceholder('Room password').fill('not-the-password');
     await visitorPage.getByRole('button', { name: 'Join room' }).click();

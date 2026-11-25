@@ -1,4 +1,4 @@
-// Text for the buffering-wait notice: who the room is waiting for, and the
+// Text for the buffering-wait toast: who the room is waiting for, and the
 // note left when a wait ended with a viewer dropped at the stall cap. Pure, so
 // the wording and the name join are covered without mounting the player.
 import type { RoomWait, StallNotice } from './sync';
@@ -22,21 +22,6 @@ export function waitingText(
         return null;
     }
     return `Waiting for ${joinNames(wait.viewers, nameOf)}…`;
-}
-
-// The notice for the player overlay: the wait while the room holds, else the
-// stopped-waiting note while its display window is open.
-export function waitNoticeText(
-    playback: { wait: RoomWait | null; stallNotice: StallNotice | null } | null,
-    noticeShown: boolean,
-    nameOf: (userId: string) => string,
-    nowMs: number,
-): string | null {
-    const waiting = waitingText(playback?.wait ?? null, nameOf);
-    if (waiting !== null || !noticeShown) {
-        return waiting;
-    }
-    return stallNoticeText(playback?.stallNotice ?? null, nowMs, nameOf);
 }
 
 // "Stopped waiting for <a> after 30 s" for a stall notice still within its display window.

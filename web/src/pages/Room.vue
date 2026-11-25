@@ -1,6 +1,5 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
-    import { useToast } from '@nuxt/ui/composables';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { RoomDetail } from '../api';
@@ -22,14 +21,14 @@
     import RoomStageEmpty from '../components/room/RoomStageEmpty.vue';
     import '../components/room/RoomLayout.css';
     import { useBottomSheet } from '../composables/useBottomSheet';
-    import { useJoinPassword } from '../composables/useJoinPassword';
+    import { useBufferingWaitToast } from '../composables/useBufferingWaitToast';
+    import { useConnectionToast } from '../composables/useConnectionToast';
     import { useLocalShare } from '../composables/useLocalShare';
     import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
     import { useMobileRoomLayout } from '../composables/useMobileRoomLayout';
     import { useParticipantModeration } from '../composables/useParticipantModeration';
     import {
         type PlaylistSnapshotItem,
-        parseRoomErrorText,
         unwrapPayload,
         usePlaylist,
     } from '../composables/usePlaylist';
@@ -37,9 +36,11 @@
     import { useRoomDelete } from '../composables/useRoomDelete';
     import { useRoomActionToast, useRoomErrorToast } from '../composables/useRoomErrorToast';
     import { useRoomFeed } from '../composables/useRoomFeed';
+    import { useRoomJoin } from '../composables/useRoomJoin';
     import { useRoomPlayback } from '../composables/useRoomPlayback';
     import { useRoomSecurity } from '../composables/useRoomSecurity';
     import { useRoomSidePanel } from '../composables/useRoomSidePanel';
+    import { useRoomToast } from '../composables/useRoomToast';
     import { useSession } from '../composables/useSession';
     import { useSidebarCollapsed } from '../composables/useSidebarCollapsed';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
@@ -77,15 +78,15 @@
             void router.replace({ name: 'room', params: { id: nextId } });
         },
     });
-    // Bottom-centre toast for every room:error (inline lines stay as-is).
-    useRoomErrorToast(socket);
+    // Room messages are toasts only; nothing sits above the player. The
+    // socket's own room:error is toasted once, here; a room that no longer
+    // exists sends the viewer home after the toast.
+    useRoomErrorToast(socket, { onRoomMissing: () => void router.push('/') });
     const moderation = useParticipantModeration(() => roomId.value, getAnonymousPair);
-    const toast = useToast();
+    const toasts = useRoomToast();
+    const connectionToast = useConnectionToast();
 
     const room = ref<RoomDetail | null>(null);
-    const error = ref('');
-    const wsError = ref('');
-    const notice = ref('');
     const connected = ref(false);
     const creationPending = ref(false);
     const role = ref<RoomRole | null>(null);
@@ -142,26 +143,13 @@
         () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
     );
 
-    function onRoomError(message: WireMessage): void {
-        const detail = message.message;
-        const detailText = typeof detail === 'string' && detail !== '' ? detail : null;
-        wsError.value = parseRoomErrorText(message) ?? detailText ?? 'Room error.';
-    }
-
     const {
         needsPassword,
         passwordInvalid,
         onJoinRejected,
         onPasswordSubmit,
         onSnapshotSeen: onJoinSnapshotSeen,
-    } = useJoinPassword(
-        socket,
-        (text) => {
-            wsError.value = text;
-        },
-        onRoomError,
-        () => roomId.value,
-    );
+    } = useRoomJoin(socket, () => roomId.value);
     const { confirmDelete, deleteBusy, deleteError, openDeleteDialog, onConfirmDelete } =
         useRoomDelete(() => room.value, router);
 
@@ -196,7 +184,6 @@
         youtubeIframe,
         presenceUsers,
         seekPreviewText,
-        waitText,
         onSnapshot,
         onCapabilities: onCapabilitiesFeed,
         onControl,
@@ -247,7 +234,6 @@
     function handleSnapshot(message: WireMessage): void {
         onJoinSnapshotSeen();
         snapshotSeen.value = true;
-        wsError.value = '';
         const createdId = onSnapshot(message);
         if (creationPending.value && createdId !== null) {
             creationPending.value = false;
@@ -306,6 +292,15 @@
         isSnapshotSeen: () => snapshotSeen.value,
     });
 
+    // The buffering wait is a toast, not a player overlay: one in-progress
+    // toast per wait, with the owner's release as its action.
+    useBufferingWaitToast({
+        playback: () => playback.value,
+        presence: () => presenceUsers.value,
+        canRelease: () => role.value === 'owner',
+        onRelease: () => sendPlayback('playback:play'),
+    });
+
     function onPlayerReady(): void {
         feedOnPlayerReady();
         applyPrefsToPlayer();
@@ -313,20 +308,21 @@
 
     async function handleRoomDeleted(): Promise<void> {
         confirmDelete.value = false;
-        notice.value = 'This room was deleted.';
+        toasts.warning('Room deleted', 'This room was deleted.');
         await router.push('/');
     }
 
     // A moderator or the owner removed this viewer: say so on the landing
     // page and leave the room. The socket closes with the page.
     async function handleRoomKicked(): Promise<void> {
-        toast.add({ title: 'You were removed from this room', color: 'warning' });
+        toasts.warning('You were removed from this room');
         await router.push('/');
     }
 
     onMounted(() => {
         socket.onStatusChange = (status) => {
             connected.value = status === 'open';
+            connectionToast.onStatus(status);
         };
         socket.on('room:snapshot', handleSnapshot);
         socket.on('room:control', onControl);
@@ -336,11 +332,9 @@
         socket.on('room:deleted', () => void handleRoomDeleted());
         socket.on('room:renamed', onSocketRenamed);
         socket.on('room:kicked', () => void handleRoomKicked());
-        socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
         void (async () => {
             const me = await fetchMe();
-            error.value = '';
             const id =
                 roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value;
             room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
@@ -369,7 +363,11 @@
         })();
     });
 
-    onBeforeUnmount(() => socket.close());
+    onBeforeUnmount(() => {
+        connectionToast.dispose();
+        toasts.dispose();
+        socket.close();
+    });
 
     defineExpose({ handleRoomDeleted });
 </script>
@@ -389,19 +387,6 @@
             :media-source-url="currentItem?.sourceUrl ?? ''"
             @toggle-panel="onToggleClick"
         />
-        <div class="shrink-0 space-y-1">
-            <p v-if="error !== ''" class="text-sm text-destructive">{{ error }}</p>
-            <join-password-prompt
-                v-if="needsPassword"
-                :invalid="passwordInvalid"
-                @submit="onPasswordSubmit"
-            />
-            <p v-else-if="wsError !== ''" class="text-sm text-destructive">{{ wsError }}</p>
-            <p v-if="notice !== ''" class="text-sm text-amber-300">{{ notice }}</p>
-            <p v-if="!connected && error === ''" class="text-sm text-muted-foreground">
-                Connecting to room…
-            </p>
-        </div>
         <template v-if="room">
             <div
                 ref="layoutRef"
@@ -415,43 +400,51 @@
                 <div class="room-track" :class="{ 'room-track-open': panelOpen }">
                     <div class="room-main" :inert="mobilePanelOpen">
                         <section class="room-stage" aria-label="player">
-                            <room-player
-                                v-if="currentSrc !== ''"
-                                ref="playerRef"
-                                class="size-full min-h-0"
-                                :src="playerSrc"
-                                :use-hls="isHls"
-                                :mime-type="currentItem?.mimeType ?? null"
-                                :playback-rate="roomRate"
-                                :room-id="roomId"
-                                :youtube-iframe="youtubeIframe"
-                                :source-url="currentItem?.sourceUrl ?? ''"
-                                :remote-seeker="seekPreviewText"
-                                :wait-text="waitText"
-                                :can-release-wait="role === 'owner'"
-                                :item-id="currentItem?.id ?? null"
-                                :advance-on-ended="advanceOnEndedId"
-                                :streams="streams"
-                                :captions="captions"
-                                :stream-id="preferredStreamId"
-                                :caption-id="preferredCaptionId"
-                                @ready="onPlayerReady"
-                                @stream-change="chooseStream"
-                                @caption-change="chooseCaption"
-                                @local-play="sendPlayback('playback:play')"
-                                @local-pause="sendPlayback('playback:pause')"
-                                @local-seek="
-                                    sendPlayback('playback:seek', Math.round($event * 1000))
-                                "
-                                @local-seek-progress="
-                                    sendPlayback('playback:seek', Math.round($event * 1000), true)
-                                "
-                                @local-ended="sendAdvanceEnded"
-                                @release-wait="sendPlayback('playback:play')"
-                                @presence-change="reporter.reportNow()"
-                                @seek-preview="sendSeekPreview"
+                            <join-password-prompt
+                                v-if="needsPassword"
+                                :invalid="passwordInvalid"
+                                @submit="onPasswordSubmit"
                             />
-                            <room-stage-empty v-else :name="currentName" :item="currentItem" />
+                            <template v-else>
+                                <room-player
+                                    v-if="currentSrc !== ''"
+                                    ref="playerRef"
+                                    class="size-full min-h-0"
+                                    :src="playerSrc"
+                                    :use-hls="isHls"
+                                    :mime-type="currentItem?.mimeType ?? null"
+                                    :playback-rate="roomRate"
+                                    :room-id="roomId"
+                                    :youtube-iframe="youtubeIframe"
+                                    :source-url="currentItem?.sourceUrl ?? ''"
+                                    :remote-seeker="seekPreviewText"
+                                    :item-id="currentItem?.id ?? null"
+                                    :advance-on-ended="advanceOnEndedId"
+                                    :streams="streams"
+                                    :captions="captions"
+                                    :stream-id="preferredStreamId"
+                                    :caption-id="preferredCaptionId"
+                                    @ready="onPlayerReady"
+                                    @stream-change="chooseStream"
+                                    @caption-change="chooseCaption"
+                                    @local-play="sendPlayback('playback:play')"
+                                    @local-pause="sendPlayback('playback:pause')"
+                                    @local-seek="
+                                        sendPlayback('playback:seek', Math.round($event * 1000))
+                                    "
+                                    @local-seek-progress="
+                                        sendPlayback(
+                                            'playback:seek',
+                                            Math.round($event * 1000),
+                                            true,
+                                        )
+                                    "
+                                    @local-ended="sendAdvanceEnded"
+                                    @presence-change="reporter.reportNow()"
+                                    @seek-preview="sendSeekPreview"
+                                />
+                                <room-stage-empty v-else :name="currentName" :item="currentItem" />
+                            </template>
                         </section>
                     </div>
                     <aside

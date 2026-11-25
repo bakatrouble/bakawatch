@@ -49,8 +49,12 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     await confirm.click();
 
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
-    // The other tab is told by room:deleted and leaves the room too.
+    // The other tab is told by room:deleted, shows the reason as a toast, and
+    // leaves the room too.
     await expect(viewerPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
+    await expect(viewerPage.getByText('This room was deleted.', { exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
 
     // The slug no longer resolves to the old room.
     await page.goto(`/room/${roomId}`);

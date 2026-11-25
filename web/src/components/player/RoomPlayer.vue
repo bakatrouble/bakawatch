@@ -49,10 +49,6 @@ Playback corrections arrive imperatively // through applyActions.
             roomId?: string | null;
             // Current item id, attached to buffer telemetry.
             itemId?: string | null;
-            // Buffering-wait notice ("Waiting for …"); null when the room is not waiting.
-            waitText?: string | null;
-            // Owner only: whether the notice offers "Play anyway".
-            canReleaseWait?: boolean;
         }>(),
         {
             streams: () => [],
@@ -62,8 +58,6 @@ Playback corrections arrive imperatively // through applyActions.
             mimeType: null,
             advanceOnEnded: null,
             itemId: null,
-            waitText: null,
-            canReleaseWait: false,
         },
     );
 
@@ -81,8 +75,6 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
         (e: 'stream-change' | 'caption-change', id: string | null): void;
-        // Owner pressed "Play anyway" on the buffering-wait notice.
-        (e: 'release-wait'): void;
     }>();
 
     const player = ref<VideoJsPlayerApi | null>(null);
@@ -535,21 +527,6 @@ Playback corrections arrive imperatively // through applyActions.
         >
             Click to play
         </button>
-        <div
-            v-if="props.waitText"
-            class="absolute inset-x-2 bottom-2 flex flex-wrap items-center justify-center gap-3 rounded bg-black/75 px-3 py-2 text-sm text-white"
-            role="status"
-        >
-            <span>{{ props.waitText }}</span>
-            <button
-                v-if="props.canReleaseWait"
-                type="button"
-                class="cursor-pointer rounded bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                @click="$emit('release-wait')"
-            >
-                Play anyway
-            </button>
-        </div>
     </div>
 </template>
 

@@ -98,4 +98,15 @@ describe('useRoomErrorToast', () => {
         expect(added).toHaveLength(0);
         controller.dispose();
     });
+
+    it('hands a missing room to the page so it can leave', () => {
+        added.length = 0;
+        const handlers = new Map<string, Handler>();
+        const onRoomMissing = vi.fn();
+        const controller = useRoomErrorToast(socketStub(handlers), { onRoomMissing });
+        emit(handlers, { type: 'room:error', payload: { code: 'room_not_found' } });
+        expect(added[0]).toMatchObject({ title: 'Room error', description: 'Room not found.' });
+        expect(onRoomMissing).toHaveBeenCalledTimes(1);
+        controller.dispose();
+    });
 });

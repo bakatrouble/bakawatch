@@ -1,11 +1,10 @@
 // Room-error toast: a small bottom-centre toast for every
-// room:error on the room socket, alongside the page's inline error line
-// (which stays untouched). Mounted by the room page; the toaster position
-// lives on `u-app` in web/src/App.vue.
-import { useToast } from '@nuxt/ui/composables';
+// room:error on the room socket. Mounted by the room page; the toaster
+// position lives on `u-app` in web/src/App.vue.
 import { onUnmounted } from 'vue';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import { unwrapPayload } from './playlistMessages';
+import { useRoomToast } from './useRoomToast';
 
 function asString(value: unknown): string | null {
     return typeof value === 'string' ? value : null;
@@ -43,21 +42,29 @@ export function describeRoomErrorToast(message: WireMessage): string | null {
 // Notifier for a failed REST action: the same toast as room:error, for the
 // caller to hand to a composable that must not import the UI library itself.
 export function useRoomActionToast(): (description: string) => void {
-    const toast = useToast();
+    const toasts = useRoomToast();
     return (description: string): void => {
-        toast.add({ title: 'Room error', description, color: 'error' });
+        toasts.error('Room error', description);
     };
 }
 
-export function useRoomErrorToast(socket: RoomSocket) {
-    const toast = useToast();
+export interface RoomErrorToastOptions {
+    // The room no longer exists (room_not_found): the caller leaves the page.
+    onRoomMissing?: () => void;
+}
+
+export function useRoomErrorToast(socket: RoomSocket, options: RoomErrorToastOptions = {}) {
+    const toasts = useRoomToast();
 
     function onRoomError(message: WireMessage): void {
         const description = describeRoomErrorToast(message);
         if (description === null) {
             return;
         }
-        toast.add({ title: 'Room error', description, color: 'error' });
+        toasts.error('Room error', description);
+        if (unwrapPayload(message).code === 'room_not_found') {
+            options.onRoomMissing?.();
+        }
     }
 
     const off = socket.on('room:error', onRoomError);

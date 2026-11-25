@@ -2,26 +2,26 @@
 // server's refusal or failure message is shown as an error toast; success
 // needs no local step, because the room's snapshot and presence fan-out
 // bring the change to every viewer.
-import { useToast } from '@nuxt/ui/composables';
 import {
     type AnonymousRoomPair,
     kickParticipant,
     type ParticipantRole,
     updateParticipantRole,
 } from '../api/http/rooms';
+import { useRoomToast } from './useRoomToast';
 
 export function useParticipantModeration(
     getRoomId: () => string,
     getAnonymousPair: () => AnonymousRoomPair | null,
 ) {
-    const toast = useToast();
+    const toasts = useRoomToast();
 
     async function run(title: string, action: () => Promise<unknown>): Promise<void> {
         try {
             await action();
         } catch (err) {
             const description = err instanceof Error ? err.message : `${title}.`;
-            toast.add({ title, description, color: 'error' });
+            toasts.error(title, description);
         }
     }
 
