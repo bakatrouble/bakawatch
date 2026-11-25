@@ -88,3 +88,17 @@ describe('parseOwnPreferences audio choice', () => {
         expect(stored.has('item-1')).toBe(false);
     });
 });
+
+describe('parseItemMediaChoices unavailable captions', () => {
+    it('keeps image subtitle labels, skipping malformed entries', () => {
+        const parsed = parseItemMediaChoices({
+            id: 'item-1',
+            unavailableTextTracks: ['Signs (PGS)', '', 7, ' ara '],
+        });
+        expect(parsed.unavailableCaptions).toEqual(['Signs (PGS)', 'ara']);
+    });
+
+    it('is empty when the item has no list', () => {
+        expect(parseItemMediaChoices({ id: 'item-1' }).unavailableCaptions).toEqual([]);
+    });
+});

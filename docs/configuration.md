@@ -261,7 +261,9 @@ the episodes through `GET /Shows/{seriesId}/Episodes` (with `SeasonId` for a
 season), in season then episode order. A series lists its specials (season 0)
 last; a season link lists its season as is. Each entry is titled
 `SxxEyy – Name`, carries its runtime, and links to the episode's key-free item
-page, so an import adds plain items that resolve when they play. Episodes the
+page, so an import adds plain items that resolve lazily. The new queue head
+resolves right after the import (it is the item that plays next); the entries
+behind it resolve when the queue advances onto them. Episodes the
 server lists as virtual (missing from disk) stay in the preview, unavailable.
 The preview cap (`playlist_import_max_items`) applies, and the result carries
 `truncated` and `totalCount`. A Movie or Episode link given to the preview

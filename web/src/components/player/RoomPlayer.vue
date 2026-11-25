@@ -166,6 +166,16 @@ Playback corrections arrive imperatively // through applyActions.
         return player.value?.getMediaElement() ?? null;
     }
 
+    // Whether the media element of this player has a source attached. A fresh
+    // element on its way to the item's stream has none yet (its `currentSrc`
+    // is empty); its events say nothing about the viewer until it does. A
+    // provider without a media element (the YouTube iframe) has nothing to
+    // attach and always counts as attached.
+    function sourceAttached(): boolean {
+        const media = mediaElement();
+        return media === null || media.currentSrc !== '';
+    }
+
     function readTimeSec(): number {
         return player.value?.currentTimeSec() ?? 0;
     }
@@ -189,8 +199,12 @@ Playback corrections arrive imperatively // through applyActions.
         const echo = takeEcho('pause');
         playerLog('local', 'pause', { echo, ...mediaSnapshot(mediaElement()) });
         // After `ended` the pause is already reported by onEnded (with the end
-        // position); a second bare pause would only double-send.
-        if (!echo && mediaElement()?.ended !== true) {
+        // position); a second bare pause would only double-send. A pause from
+        // an element with no source attached yet is not a viewer action either:
+        // the queue advanced onto a lazy item and its player mounts before the
+        // stream attaches, so reporting it would pause the room before the new
+        // item can start.
+        if (!echo && mediaElement()?.ended !== true && sourceAttached()) {
             emit('local-pause');
         }
         logTransition('pause', readTimeSec());
@@ -284,6 +298,10 @@ Playback corrections arrive imperatively // through applyActions.
         buffering = false;
         clearRecoveredError();
         emit('presence-change');
+        // The room's drift correction skips a stalled element, so a freshly
+        // loaded source (a switched audio rendition) gets its position and play
+        // state once it can play, not while it is still loading.
+        emit('ready');
     }
 
     function onLoadstart(): void {

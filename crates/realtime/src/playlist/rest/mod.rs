@@ -332,6 +332,20 @@ pub struct FollowUp {
     pub name: Option<String>,
 }
 
+/// The queue head to resolve right after an import: imported items are lazy,
+/// but the head plays next, so its first play is now. `None` for an empty
+/// queue and for a head that is not a lazy remote item (ready, failed, or a
+/// local file still waiting for its provider).
+#[must_use]
+pub fn head_follow_up(state: &RoomState) -> Option<FollowUp> {
+    let head = state.playlist.first()?;
+    head.is_lazy_remote().then(|| FollowUp {
+        item_id: head.id.clone(),
+        url: head.source_url.clone(),
+        name: (!head.name.trim().is_empty()).then(|| head.name.clone()),
+    })
+}
+
 /// A committed mutation: the stored room, the acting caller, and the op's value.
 #[derive(Debug)]
 pub struct Mutated<T> {
@@ -409,7 +423,10 @@ where
 }
 
 /// Import entries of a stored preview into the room: authorize, check the
-/// preview against the room and caller, import, persist, and fan out.
+/// preview against the room and caller, import, persist, and fan out. The
+/// queue head resolves right after the save — it is the item that plays
+/// next, so its first play is now; the other entries stay lazy until the
+/// queue reaches them.
 ///
 /// # Errors
 /// [`PlaylistRestError`] for the authorization, preview, or store refusal.
@@ -457,6 +474,19 @@ where
         &state,
     )
     .await?;
+    if let Some(follow) = head_follow_up(&state) {
+        finish_resolve(
+            store,
+            mutation.hub,
+            mutation.serve,
+            &mut state,
+            &actor,
+            &follow.item_id,
+            &follow.url,
+            follow.name.as_deref(),
+        )
+        .await?;
+    }
     Ok(Mutated {
         state,
         actor,

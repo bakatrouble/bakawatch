@@ -1,9 +1,9 @@
 use crate::identity::hash_secret;
-use crate::playlist::rest::{AuthDeny, authorize_playlist_mutation};
+use crate::playlist::rest::{AuthDeny, FollowUp, authorize_playlist_mutation, head_follow_up};
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::{OwnerKind, Participant};
+use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem};
 
 fn state_with_roles() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
@@ -126,4 +126,52 @@ async fn denials_carry_the_shared_gate_rule() {
         .await
         .expect_err("missing pair must be denied");
     assert!(matches!(deny, AuthDeny::Unauthorized(_)));
+}
+
+fn lazy_item(id: &str, name: &str, url: &str) -> PlaylistItem {
+    PlaylistItem {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        source_url: url.to_owned(),
+        ingest_status: "resolving".to_owned(),
+        ..PlaylistItem::default()
+    }
+}
+
+#[test]
+fn head_follow_up_resolves_a_lazy_queue_head() {
+    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
+    // Nothing queued: an import resolves nothing.
+    assert_eq!(head_follow_up(&state), None);
+
+    state.playlist.push(lazy_item(
+        "item-1",
+        "Episode 1",
+        "https://cdn.example/web/#/details?id=abc",
+    ));
+    state.playlist.push(lazy_item(
+        "item-2",
+        "",
+        "https://cdn.example/web/#/details?id=def",
+    ));
+    // Only the head: the entries behind it wait for the queue to reach them.
+    assert_eq!(
+        head_follow_up(&state),
+        Some(FollowUp {
+            item_id: "item-1".to_owned(),
+            url: "https://cdn.example/web/#/details?id=abc".to_owned(),
+            name: Some("Episode 1".to_owned()),
+        })
+    );
+
+    // A head already ready (or failed) has nothing to resolve.
+    state.playlist[0].ingest_status = "ready".to_owned();
+    assert_eq!(head_follow_up(&state), None);
+    state.playlist[0].ingest_status = "error".to_owned();
+    assert_eq!(head_follow_up(&state), None);
+
+    // A local file waits for its provider, not the resolver.
+    state.playlist[0].ingest_status = "resolving".to_owned();
+    state.playlist[0].source_url = String::new();
+    assert_eq!(head_follow_up(&state), None);
 }

@@ -91,7 +91,7 @@ where
     let Some(item) = state.playlist.iter().find(|item| item.id == item_id) else {
         return ResolveOnce::Skipped;
     };
-    if item.ingest_status != "resolving" || item.source_url.trim().is_empty() {
+    if !item.is_lazy_remote() {
         return ResolveOnce::Skipped;
     }
     let url = item.source_url.clone();

@@ -8,7 +8,7 @@
 //! read; YouTube/Vimeo items whose duration yt-dlp already gives carry
 //! `durationSeconds`, so the known-duration rule excludes them).
 //! [`run_duration_job`] performs one bounded ffprobe read and persists the
-//! result through [`cmd::item_duration`](crate::playlist::cmd::item_duration),
+//! result through [`item_duration`](crate::playlist::player_writeback::item_duration),
 //! the same write path as the client's `playlist:item:duration` write-back,
 //! so it persists and fans out a snapshot with no new wire message. Any
 //! failure is a no-op: the item is left unchanged.
@@ -19,7 +19,8 @@
 //! it rather than copied.
 
 use crate::config::WsConfig;
-use crate::playlist::cmd::{PlaylistCtx, item_duration};
+use crate::playlist::cmd::PlaylistCtx;
+use crate::playlist::player_writeback::item_duration;
 use crate::resolve::thumbnail::is_fetchable_playable;
 use crate::room::playback::item_duration_ms;
 use crate::room::state::now_ms;

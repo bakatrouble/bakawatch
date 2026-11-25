@@ -27,9 +27,10 @@ use bakawatch_media::resolve::{
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
 use bakawatch_realtime::playlist::cmd::{
-    PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
-    item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
+    PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved, remove,
+    rename, reorder, retry_reset,
 };
+use bakawatch_realtime::playlist::player_writeback::{item_duration, item_error, item_title};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PendingSkip, RoomState, SponsorPlayback};
 use bakawatch_schema::shared::AdvanceReason;
