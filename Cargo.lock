@@ -562,7 +562,6 @@ dependencies = [
 name = "bakawatch"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "axum",
  "axum-vite-spa-bundle",
  "bakawatch-api",
@@ -589,7 +588,6 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
- "sha2 0.11.1",
  "tempfile",
  "thiserror 2.0.21",
  "time",
@@ -727,7 +725,6 @@ name = "bakawatch-realtime"
 version = "0.1.0"
 dependencies = [
  "argon2",
- "async-trait",
  "bakawatch-egress",
  "bakawatch-media",
  "bakawatch-ratelimit",
