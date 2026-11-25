@@ -537,9 +537,8 @@ dependencies = [
 
 [[package]]
 name = "axum-vite-spa-bundle"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a34c28654d4b6c76e3625051a48f98ef534e50beb6d8e40478fa57ec04e051e1"
+version = "1.2.0"
+source = "git+https://github.com/bakatrouble/axum-vite-spa-bundle?rev=b6f310c7f5c0c9b0a4ffa913640ddf22157bc82d#b6f310c7f5c0c9b0a4ffa913640ddf22157bc82d"
 dependencies = [
  "axum",
  "axum-reverse-proxy",
@@ -577,6 +576,7 @@ dependencies = [
  "bakawatch-ws",
  "base64 0.23.1",
  "clap",
+ "flate2",
  "futures-util",
  "hmac 0.13.0",
  "http",

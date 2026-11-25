@@ -3,6 +3,10 @@
 //! `/api/*` paths stay 404 in both modes.
 
 /// Embedded production bundle (`web/dist`, built by the `web-build` stage).
+/// Each compressible asset also carries a `<path>.gz` sibling, written by
+/// the root `build.rs` before this macro reads the folder; `spa_router`
+/// serves it instead of the plain file to a client whose `Accept-Encoding`
+/// lists `gzip`.
 #[derive(Clone, Copy, rust_embed::Embed)]
 #[folder = "web/dist/"]
 pub struct WebDist;

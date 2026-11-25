@@ -59,7 +59,12 @@ yt-dlp = { git = "https://github.com/bakatrouble/yt-dlp", branch = "bakasync/pro
 m3u8-rs = "=6.0.1"
 easy-ffprobe = { git = "https://github.com/bakatrouble/ffprobe-rs", branch = "working-copy", default-features = false, features = ["format", "streams", "async"] }
 rust-embed = "8.14.0"
-axum-vite-spa-bundle = "1.1.0"
+# Pinned to a commit on bakatrouble's own master, not crates.io: it adds
+# precompressed (.gz) negotiation for the embedded bundle, not yet published.
+# Re-pin (bump `rev`) when a new release goes out; drop this pin for a plain
+# version requirement once 1.2.0 (or later) is on crates.io.
+axum-vite-spa-bundle = { git = "https://github.com/bakatrouble/axum-vite-spa-bundle", rev = "b6f310c7f5c0c9b0a4ffa913640ddf22157bc82d" }
+flate2 = "=1.1.11"
 tracing-opentelemetry = "0.34.0"
 opentelemetry = "0.33.1"
 opentelemetry_sdk = "0.33.1"
@@ -111,6 +116,7 @@ axum-vite-spa-bundle.workspace = true
 
 [build-dependencies]
 oas-forge.workspace = true
+flate2.workspace = true
 
 [dev-dependencies]
 bakawatch-schema.workspace = true

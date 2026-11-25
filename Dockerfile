@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# bakawatch single-image deploy: Rust API + static web/dist + yt-dlp binary.
+# bakawatch single-image deploy: Rust API (web/dist embedded in the binary,
+# gzipped at build time) + yt-dlp binary.
 # Base images pinned by digest (human-readable tag kept in comments).
 #   rust:alpine             -> sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409
 #   node:24-bookworm-slim   -> sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 (glibc; web-build ONLY, see below)
@@ -31,8 +32,10 @@ RUN pnpm run build
 # is the real layout. Dependency reuse comes from BuildKit cache mounts rather
 # than a stub layer: the registry, the git dependency db (the easy-ffprobe
 # fork is a git dependency), and /build/target persist across builds.
-# web/dist comes from the web-build stage: the release binary embeds it
-# (rust-embed reads the folder at compile time).
+# web/dist comes from the web-build stage: build.rs gzips its compressible
+# files in place, then the release binary embeds the folder, originals and
+# .gz siblings alike (rust-embed reads it at compile time). Nothing from
+# web/dist is copied into the final image; the binary is the only artifact.
 # No openssl anywhere: current deps need no TLS in Rust (reqwest uses rustls).
 FROM rust:alpine@sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409 AS rust-build
 # mold (Alpine package) links the release binary instead of GNU ld. Measured with one
@@ -80,7 +83,6 @@ RUN set -eu; \
     rm -f "/tmp/${asset}" /tmp/SHA2-256SUMS; \
     /usr/local/bin/yt-dlp --version
 COPY --from=rust-build /tmp/bakawatch /usr/local/bin/bakawatch
-COPY --from=web-build /build/web/dist /app/web/dist
 RUN adduser -D -u 10001 -g 10001 bakawatch
 WORKDIR /app
 USER 10001
