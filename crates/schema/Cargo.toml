@@ -8,5 +8,12 @@ edition = "2024"
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "room_split"
+harness = false
+
 [lints]
 workspace = true

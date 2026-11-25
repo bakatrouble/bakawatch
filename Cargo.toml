@@ -55,6 +55,7 @@ num-traits = "=0.2.19"
 rpassword = "=7.5.5"
 base64 = "=0.23.1"
 sha2 = "=0.11.1"
+criterion = "=0.8.2"
 subtle = "=2.6.1"
 yt-dlp = { git = "https://github.com/bakatrouble/yt-dlp", branch = "bakasync/proxy-fixes", default-features = false, features = ["cache-redis", "hooks", "statistics", "rustls", "hickory-dns"] }
 m3u8-rs = "=6.0.1"

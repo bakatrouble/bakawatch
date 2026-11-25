@@ -28,12 +28,16 @@ yt-dlp.workspace = true
 # The engine's unit tests use the store's test helpers (the store dependency
 # builds without `cfg(test)`), so dev-dependencies enable them.
 bakawatch-store = { workspace = true, features = ["test-helpers"] }
+criterion.workspace = true
 
 # Test helpers and doubles behind a `test-helpers` feature, so release builds
 # never contain them (`FakeStore`, the dispatch fakes).
 [features]
 test-helpers = []
 
-# Mirrors the root, domain, store, and media crates' lint policy.
+[[bench]]
+name = "playlist_reducers"
+harness = false
+
 [lints]
 workspace = true
