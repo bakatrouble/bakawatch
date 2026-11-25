@@ -140,3 +140,67 @@ test('two moderators pressing play/pause together settle with one entry per tran
 
     await other.close();
 });
+
+test('a CPU-throttled viewer converges with the room after a race', async ({ page, browser }) => {
+    // A slow tab toggles from a view that lags the room, so its command can
+    // land as the opposite one. Which command wins is last-write-wins; what
+    // must hold is that the room and both viewers end on the same state, and
+    // that the log adds at most one entry per command sent.
+    const ownerSent = trackSentPlayback(page);
+    const roomId = await createRandomRoom(page);
+    await addMedia(page, MEDIA.long);
+    await expectReady(page, 0);
+
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
+    const slowSent = trackSentPlayback(otherPage);
+    await joinRoom(otherPage, roomId);
+    const otherName = await ownName(otherPage);
+    await actionsFor(page, otherName).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }).click();
+    await expect(otherPage.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Logs' }).click();
+
+    await expectMedia(page);
+    await expectMedia(otherPage);
+    const cdp = await otherPage.context().newCDPSession(otherPage);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+    await togglePlayback(page);
+    await expect
+        .poll(async () => (await mediaState(otherPage))?.paused ?? true, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBe(false);
+
+    const entriesBefore = async () =>
+        (await logRows(page, 'Paused at')) + (await logRows(page, 'Playing from'));
+    const sentBefore = ownerSent.length + slowSent.length;
+    const logBefore = await entriesBefore();
+
+    // One race: both press at once, then the room must settle with both
+    // viewers agreeing and the log growing no faster than commands sent.
+    await Promise.all([togglePlayback(page), togglePlayback(otherPage)]);
+    await expect
+        .poll(
+            async () => {
+                const owner = (await mediaState(page))?.paused ?? null;
+                const slow = (await mediaState(otherPage))?.paused ?? null;
+                return owner !== null && owner === slow;
+            },
+            { timeout: TIMEOUTS.playback },
+        )
+        .toBe(true);
+    await page.waitForTimeout(1500);
+
+    const sent = ownerSent.length + slowSent.length - sentBefore;
+    const added = (await entriesBefore()) - logBefore;
+    expect(added).toBeLessThanOrEqual(sent);
+    expect(added).toBeGreaterThanOrEqual(1);
+
+    await cdp.detach();
+    await other.close();
+});

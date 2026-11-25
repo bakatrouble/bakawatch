@@ -98,6 +98,8 @@ pub enum RoomStateUpdateError<E> {
 /// succeeds, so a concurrent writer's bump fails this attempt's CAS and the
 /// next attempt replays `mutate` on the winner's record — no update is lost.
 /// Mutation refusals (`Err`) return immediately without consuming attempts.
+/// A mutation that leaves the record equal to what was loaded skips the CAS
+/// entirely: no revision bump and no publish.
 pub async fn room_state_update_with<T, E, L, C, M, LoadFut, CasFut>(
     mut load: L,
     mut cas: C,
@@ -116,8 +118,13 @@ where
     loop {
         let current = load().await?.ok_or(RoomStateUpdateError::NotFound)?;
         let expected = current.revision;
-        let mut next = current;
+        let mut next = current.clone();
         let out = mutate(&mut next).map_err(RoomStateUpdateError::Mutate)?;
+        if next == current {
+            // A true no-op: nothing to store, so no CAS, no revision bump, no
+            // publish. The stored record is the one just loaded.
+            return Ok((current, out));
+        }
         next.revision = expected.saturating_add(1);
         match cas(expected, next).await? {
             CasOutcome::Applied(saved) => return Ok((saved, out)),
