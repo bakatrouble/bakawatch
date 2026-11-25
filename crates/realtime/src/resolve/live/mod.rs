@@ -95,7 +95,7 @@ pub fn apply_sync_op(
                     // resolve once, like add/retry. Local files carry no
                     // source URL (the provider publishes
                     // `local-media:ready`), so they stay Done.
-                    if item.ingest_status == "resolving" && !item.source_url.trim().is_empty() {
+                    if item.is_lazy_remote() {
                         Ok(SyncOutcome::Resolve {
                             item_id: item.id.clone(),
                             url: item.source_url.clone(),

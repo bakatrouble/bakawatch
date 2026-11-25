@@ -71,6 +71,15 @@ impl PlaylistItem {
             .and_then(serde_json::Value::as_str)
     }
 
+    /// Whether the item is a lazy remote item: still `resolving` with a
+    /// source URL to resolve. Its first play must run the resolver; a local
+    /// file waits for its provider instead (empty source URL), and a ready
+    /// or failed item has nothing left to run.
+    #[must_use]
+    pub fn is_lazy_remote(&self) -> bool {
+        self.ingest_status == "resolving" && !self.source_url.trim().is_empty()
+    }
+
     /// Whether the resolver stamped this item as a live broadcast.
     #[must_use]
     pub fn is_live(&self) -> bool {

@@ -16,6 +16,8 @@
 //!   T12 add path ([`add_resolving`](crate::playlist::cmd::add_resolving)),
 //!   so the per-entry SSRF gate still applies (a rejection gives `failed`
 //!   with its reason). No resolver runs per entry here: resolution stays lazy.
+//!   The REST caller resolves the new queue head after the save (it plays
+//!   next); the rest resolve when the queue advances onto them.
 //!
 //! Each added item bumps `structural_revision` and records one `playlist.add`
 //! action-log entry whose detail carries `importedFromPlaylistId`; the item
