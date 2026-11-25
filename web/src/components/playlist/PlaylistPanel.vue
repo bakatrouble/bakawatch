@@ -56,10 +56,6 @@ useLocalShare controller prop.
     const restoreMessage = computed(() => props.share?.restoreNotice.value ?? '');
     const regrantBusy = computed(() => props.share?.regranting.value ?? false);
 
-    const resolvingCount = computed(
-        () => props.items.filter((item) => item.ingestStatus === 'resolving').length,
-    );
-
     const importActive = computed(
         () =>
             props.controller.previewPending.value ||
@@ -223,10 +219,6 @@ useLocalShare controller prop.
                 {{ restoreMessage }}
             </p>
         </div>
-        <p v-if="resolvingCount > 0" class="playlist-resolving">
-            <loader-circle-icon class="size-3.5 animate-spin" aria-hidden="true" />
-            Resolving {{ resolvingCount }} new URL…
-        </p>
         <ul v-if="props.items.length > 0" class="playlist-list">
             <li
                 v-for="{ item, index } in rows"

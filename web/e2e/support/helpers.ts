@@ -132,7 +132,10 @@ export function playlistRows(page: Page) {
 export async function expectReady(page: Page, index = 0) {
     const row = playlistRows(page).nth(index);
     await expect(row).toBeVisible({ timeout: TIMEOUTS.resolve });
-    await expect(page.locator('.playlist-resolving')).toHaveCount(0, { timeout: TIMEOUTS.resolve });
+    // Every unresolved row reports its own status line (the panel has no
+    // global notice any more); wait for the playlist to leave that state.
+    const rowStatus = page.getByLabel('playlist').locator('li.playlist-row .playlist-row-status');
+    await expect(rowStatus).toHaveCount(0, { timeout: TIMEOUTS.resolve });
     await expect(row.locator('.playlist-row-status')).toHaveCount(0);
     return row;
 }
