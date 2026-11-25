@@ -1,7 +1,8 @@
 // ClientRoomState: the room page's client state as a Pinia
 // store. Snapshot/control/presence handlers live here as actions; the
 // player-sync math stays in src/player/ and is only called from here.
-// Presence parsing helpers live in ./room-presence.
+// Presence parsing helpers live in ./room-presence, local-source and
+// seek-preview helpers in their own sibling modules.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
@@ -41,52 +42,19 @@ import {
     isStaleControl,
 } from './control-clock';
 import {
+    buildLocalSource,
+    parseViewerCapability,
+    type ViewerCapability,
+} from './room-local-source';
+import {
     buildPresenceUsers,
-    formatMs,
     type ParticipantInfo,
     presenceLine,
     readParticipants,
 } from './room-presence';
+import { useSeekPreview } from './room-seek-preview';
 
 export type { PresenceUser } from './room-presence';
-
-// Viewer capability for local-file playback: the range route
-// needs ?vt=<viewerToken>&uid=<userId>, both from session:capabilities
-// (minted on join, rotated by viewer:remint). Stored raw, never guessed.
-export interface ViewerCapability {
-    token: string;
-    uid: string;
-}
-
-export function parseViewerCapability(frame: WireMessage): ViewerCapability | null {
-    const token = typeof frame.viewerToken === 'string' ? frame.viewerToken : null;
-    const uid = typeof frame.userId === 'string' ? frame.userId : null;
-    return token && token !== '' && uid && uid !== '' ? { token, uid } : null;
-}
-
-// Local-file source: append the viewer capability to the stored
-// range-route path. Without a token the player gets '' (never a guess);
-// non-local URLs pass through untouched.
-export function buildLocalSource(path: string, capability: ViewerCapability | null): string | null {
-    if (!path.startsWith('/api/media/local/')) {
-        return path;
-    }
-    if (!capability) {
-        return '';
-    }
-    const sep = path.includes('?') ? '&' : '?';
-    return `${path}${sep}vt=${encodeURIComponent(capability.token)}&uid=${encodeURIComponent(capability.uid)}`;
-}
-
-// Another viewer's live scrub: shown as "<name> is seeking to
-// m:ss" until cleared or 5 s after the last update.
-export interface ActiveSeekPreview {
-    userId: string;
-    name: string;
-    targetMs: number;
-}
-
-const SEEK_PREVIEW_DISPLAY_MS = 5000;
 
 export const useRoomStore = defineStore('room', () => {
     // Room this state belongs to; ensureRoom() resets everything when the
@@ -105,13 +73,12 @@ export const useRoomStore = defineStore('room', () => {
     // Another viewer's in-progress scrub from room:control
     // (`playback.seekPreview`); shown on the player, cleared on release or
     // 5 s after the last update.
-    const seekPreview = ref<ActiveSeekPreview | null>(null);
+    const { seekPreview, seekPreviewText, clearSeekPreview, showSeekPreview } = useSeekPreview();
     // Room the last accepted-join log was emitted for; reset with the room.
     let joinLoggedFor: string | null = null;
     // Highest generation and structural revision applied for this room; a
     // room:control frame older than these is dropped (see control-clock).
     let controlClock: ControlClock = emptyControlClock();
-    let seekPreviewTimer: number | null = null;
     const seekerNames = ref(new Map<string, string>());
     // Synced from the room page: own user id (for isSelf) and the shell
     // playlist rows used until the first snapshot arrives.
@@ -168,15 +135,6 @@ export const useRoomStore = defineStore('room', () => {
     const presenceUsers = computed(() =>
         buildPresenceUsers(presenceEntries.value, participantInfo.value, selfUid.value),
     );
-
-    // Player overlay text for another viewer's live scrub, or null.
-    const seekPreviewText = computed<string | null>(() => {
-        const preview = seekPreview.value;
-        if (!preview) {
-            return null;
-        }
-        return `${preview.name} is seeking to ${formatMs(preview.targetMs)}`;
-    });
 
     const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
     const roomRate = computed(() => playback.value?.playbackRate ?? 1);
@@ -240,26 +198,6 @@ export const useRoomStore = defineStore('room', () => {
         viewerCapability.value = null;
     }
 
-    function clearSeekPreview(): void {
-        seekPreview.value = null;
-        if (seekPreviewTimer !== null) {
-            window.clearTimeout(seekPreviewTimer);
-            seekPreviewTimer = null;
-        }
-    }
-
-    // Show another viewer's scrub for 5 s from this update; each active
-    // preview re-arms the timer, an inactive one clears immediately.
-    function showSeekPreview(preview: ActiveSeekPreview): void {
-        if (seekPreviewTimer !== null) {
-            window.clearTimeout(seekPreviewTimer);
-        }
-        seekPreview.value = preview;
-        seekPreviewTimer = window.setTimeout(() => {
-            seekPreviewTimer = null;
-            seekPreview.value = null;
-        }, SEEK_PREVIEW_DISPLAY_MS);
-    }
     // Call when the page opens (or navigates to) a room: stale state from
     // the previous room is dropped so mounts never share it.
     function ensureRoom(roomId: string): void {

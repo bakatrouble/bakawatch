@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSnapshotItem } from '../composables/usePlaylist';
-import { buildLocalSource, parseViewerCapability } from './room';
+import { buildLocalSource, parseViewerCapability } from './room-local-source';
 
 describe('local-file source builder', () => {
     const capability = { token: 'vt-1', uid: 'user-9' };
