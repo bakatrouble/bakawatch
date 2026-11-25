@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { ref } from 'vue';
 import {
     SHEET_CLOSE_FRACTION,
     SHEET_FLICK_PX_PER_MS,
     shouldCloseSheet,
     shouldOpenSheet,
+    useBottomSheet,
 } from './useBottomSheet';
 
 describe('shouldCloseSheet', () => {
@@ -64,5 +66,66 @@ describe('shouldOpenSheet', () => {
 
     it('never opens on a downward flick', () => {
         expect(shouldOpenSheet({ offset: openEdge + 1, height, velocity: 3 })).toBe(false);
+    });
+});
+
+describe('pill tap opens the sheet with the slide-up', () => {
+    // Stub elements: the sheet is 400px tall; the layout records the pose it
+    // is read at (the start of the slide is committed before the layout is read).
+    function setup() {
+        const collapsed = ref(true);
+        const enabled = ref(true);
+        const poses: { offset: number; dragging: boolean }[] = [];
+        const sheetEl = ref({ offsetHeight: 400 } as unknown as HTMLElement);
+        const layoutEl = ref({
+            getBoundingClientRect: () => {
+                poses.push({
+                    offset: parseFloat(sheet.layoutStyle.value['--sheet-drag']),
+                    dragging: sheet.dragging.value,
+                });
+                return {} as DOMRect;
+            },
+        } as unknown as HTMLElement);
+        const bodyEl = ref<HTMLElement | null>(null);
+        const sheet = useBottomSheet({ sheetEl, layoutEl, bodyEl, enabled, collapsed });
+        return { collapsed, poses, sheet };
+    }
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i += 1) {
+            await Promise.resolve();
+        }
+    }
+
+    it('starts pulled down by the full sheet height, then animates to open', async () => {
+        const { collapsed, poses, sheet } = setup();
+        sheet.pillClick(() => {
+            collapsed.value = false;
+        });
+        expect(collapsed.value).toBe(false);
+        await settle();
+        expect(poses).toEqual([{ offset: 400, dragging: true }]);
+        expect(sheet.dragging.value).toBe(false);
+        expect(sheet.layoutStyle.value).toEqual({ '--sheet-drag': '0px' });
+    });
+
+    it('opens at once off the sheet layout', async () => {
+        const { collapsed, poses, sheet } = setup();
+        const enabled = ref(false);
+        const other = useBottomSheet({
+            sheetEl: ref(null),
+            layoutEl: ref(null),
+            bodyEl: ref(null),
+            enabled,
+            collapsed,
+        });
+        other.pillClick(() => {
+            collapsed.value = false;
+        });
+        await settle();
+        expect(collapsed.value).toBe(false);
+        expect(other.layoutStyle.value).toEqual({ '--sheet-drag': '0px' });
+        expect(poses).toEqual([]);
+        expect(sheet.dragging.value).toBe(false);
     });
 });
