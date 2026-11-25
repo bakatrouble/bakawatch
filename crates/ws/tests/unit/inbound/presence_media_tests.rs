@@ -8,27 +8,17 @@
 //! `viewer:media:preferences` answers nothing directly.
 
 use serde_json::{Value, json};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::mpsc;
 
-use super::SocketState;
-use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_schema::ws::ClientMessage;
+use bakawatch_ws::inbound::SocketState;
 
-use super::dispatch_inbound_envelope;
-use crate::WsState;
+use crate::common::{drain, envelope, nack_code, owner_sock, test_state};
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
-
-pub(super) fn owner_sock() -> SocketState {
-    let mut sock = SocketState::new(1);
-    sock.rooms.insert("room-1".to_owned());
-    sock.user_id = Some("owner-1".to_owned());
-    sock.session_kind = SessionKind::Room;
-    sock.role = Role::Owner;
-    sock
-}
+use bakawatch_ws::WsState;
+use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
 fn mod_sock() -> SocketState {
     let mut sock = SocketState::new(2);
@@ -77,30 +67,6 @@ async fn seed_room(state: &WsState) {
         .expect("seed room");
 }
 
-pub(super) fn envelope(msg_type: &str, fields: Value) -> ClientMessage {
-    let mut value = fields;
-    value
-        .as_object_mut()
-        .expect("object fields")
-        .insert("type".to_owned(), Value::String(msg_type.to_owned()));
-    serde_json::from_value(value).expect("valid test message")
-}
-
-pub(super) fn drain(rx: &mut broadcast::Receiver<FanoutEvent>) -> Vec<FanoutEvent> {
-    let mut out = Vec::new();
-    while let Ok(event) = rx.try_recv() {
-        out.push(event);
-    }
-    out
-}
-
-pub(super) fn nack_code(reply: &axum::extract::ws::Message) -> String {
-    let text = reply.to_text().expect("text frame");
-    let event: Value = serde_json::from_str(text).expect("error event");
-    assert_eq!(event["type"], "room:error");
-    event["payload"]["code"].as_str().expect("code").to_owned()
-}
-
 async fn persisted_presence(state: &WsState, user_id: &str) -> Value {
     let room = state
         .hub()
@@ -112,12 +78,6 @@ async fn persisted_presence(state: &WsState, user_id: &str) -> Value {
         .expect("room");
     let participant = room.participants.get(user_id).expect("participant");
     serde_json::to_value(&participant.presence).expect("presence json")
-}
-
-pub(super) async fn test_state() -> WsState {
-    WsState::new(bakawatch_realtime::hub::RoomHub::new(
-        bakawatch_store::test_helpers::live_store().await,
-    ))
 }
 
 #[tokio::test]

@@ -8,9 +8,9 @@
 //! * Session to account resolution lives in `bakawatch-auth` (`session::accounts`);
 //!   the binary injects it into [`WsState`].
 
-mod inbound;
-pub(crate) mod signal;
-mod transport;
+pub mod inbound;
+pub mod signal;
+pub mod transport;
 
 pub(crate) use inbound::handle_binary_chunk;
 pub use inbound::{MaybeSession, SocketState, dispatch_inbound_envelope};

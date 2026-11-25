@@ -214,6 +214,3 @@ pub async fn handle_webrtc_signal(
     ));
     true
 }
-
-#[cfg(test)]
-mod tests;

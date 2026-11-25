@@ -5,16 +5,16 @@
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc};
 
-use super::SocketState;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_schema::ws::ClientMessage;
+use bakawatch_ws::inbound::SocketState;
 
-use super::dispatch_inbound_envelope;
-use crate::WsState;
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
+use bakawatch_ws::WsState;
+use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
 fn owner_sock() -> SocketState {
     let mut sock = SocketState::new(1);

@@ -6,9 +6,9 @@
 //! Producers use `try_send` only, so a slow peer fills the 64-slot queue and
 //! is dropped with close code 1013 instead of blocking the server.
 
-pub(crate) mod heartbeat;
-pub(crate) mod notices;
-pub(crate) mod queue;
+pub mod heartbeat;
+pub mod notices;
+pub mod queue;
 
 use axum::{
     body::Bytes,
@@ -478,6 +478,3 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
 
     close_socket(&state, &sock, exit, close_tx, out_tx, writer, &mut stream).await;
 }
-
-#[cfg(test)]
-mod tests;

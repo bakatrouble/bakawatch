@@ -6,14 +6,14 @@
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::SocketState;
-use super::dispatch_inbound_envelope;
-use super::presence_media_tests::{drain, envelope, nack_code, owner_sock, test_state};
-use crate::WsState;
+use crate::common::{drain, envelope, nack_code, owner_sock, test_state};
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
+use bakawatch_ws::WsState;
+use bakawatch_ws::inbound::SocketState;
+use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
 fn guest_sock() -> SocketState {
     let mut sock = SocketState::new(4);
