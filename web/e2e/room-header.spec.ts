@@ -1,49 +1,15 @@
 // Room header: the room title is the room name only; the media's author sits
 // bold in the status group beside the media title, with a separator only when
 // both exist; the Copy room link button is icon-only.
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { MEDIA, TIMEOUTS } from './support/config';
-import { addMedia, createRandomRoom, expectReady, roomIdFromUrl } from './support/helpers';
-
-/** Gives every playlist item of each room snapshot an author (the fixtures have none). */
-function withAuthor(message: string | Buffer): string | Buffer {
-    if (typeof message !== 'string') {
-        return message;
-    }
-    let parsed: Record<string, unknown>;
-    try {
-        parsed = JSON.parse(message) as Record<string, unknown>;
-    } catch {
-        return message;
-    }
-    if (parsed.type !== 'room:snapshot') {
-        return message;
-    }
-    const payload =
-        typeof parsed.payload === 'object' && parsed.payload !== null
-            ? (parsed.payload as Record<string, unknown>)
-            : {};
-    // The playlist sits under payload.state (older shapes: payload or the frame).
-    const frames = [parsed, payload, payload.state, parsed.state].filter(
-        (frame): frame is Record<string, unknown> => typeof frame === 'object' && frame !== null,
-    );
-    for (const frame of frames) {
-        if (Array.isArray(frame.playlist)) {
-            for (const item of frame.playlist as Record<string, unknown>[]) {
-                item.author = 'Test Channel';
-            }
-        }
-    }
-    return JSON.stringify(parsed);
-}
-
-async function routeAuthor(page: Page): Promise<void> {
-    await page.routeWebSocket(/\/api\/ws/, (ws) => {
-        const server = ws.connectToServer();
-        ws.onMessage((message) => server.send(message));
-        server.onMessage((message) => ws.send(withAuthor(message)));
-    });
-}
+import {
+    addMedia,
+    createRandomRoom,
+    expectReady,
+    roomIdFromUrl,
+    routeAuthor,
+} from './support/helpers';
 
 test('room title is the room name and the copy link button is icon-only', async ({
     page,
