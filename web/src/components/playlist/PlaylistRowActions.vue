@@ -18,7 +18,8 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
         return [
             {
                 label: 'Re-add and advance',
-                disabled: props.item.sourceUrl === '',
+                // Same gate as skip: nothing to advance into past the last item.
+                disabled: props.item.sourceUrl === '' || props.index >= props.count - 1,
                 onSelect: () => void reAddAndAdvance(),
             },
         ];

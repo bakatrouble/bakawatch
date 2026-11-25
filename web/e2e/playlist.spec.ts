@@ -290,6 +290,17 @@ test('the advance dropdown re-adds the current item and advances past it', async
     await expect(rows.nth(1)).toContainText('cors/short.webm', { timeout: TIMEOUTS.ui });
 });
 
+test('the re-add entry is disabled for the current item when there is no next item', async ({
+    page,
+}) => {
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.short);
+    const row = await expectReady(page, 0);
+
+    await row.getByRole('button', { name: 'More advance options' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Re-add and advance' })).toBeDisabled();
+});
+
 test('the re-add entry is disabled for a local file, which has no source URL', async ({ page }) => {
     await page.addInitScript(() => {
         Reflect.deleteProperty(window, 'showOpenFilePicker');
