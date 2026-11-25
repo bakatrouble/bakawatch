@@ -118,6 +118,16 @@ describe('useBufferingWaitToast', () => {
         expect(fake.toasts[0]?.description).toBe('Waiting for Lin…');
     });
 
+    it('still shows the toast and Play anyway to an owner stalled alone, with no one else to drop', async () => {
+        fake.toasts.length = 0;
+        const onRelease = vi.fn();
+        const { playback } = setup({ self: 'u1', canRelease: true, onRelease });
+        await show(playback, playbackWith({ wait: { viewers: ['u1'], capped: [] } }));
+        expect(fake.toasts).toHaveLength(1);
+        expect(fake.toasts[0]?.description).toBe('Waiting for Ada…');
+        expect(fake.toasts[0]?.actions).toEqual([{ label: 'Play anyway', onClick: onRelease }]);
+    });
+
     it('updates the same toast when the waiting viewers change', async () => {
         fake.toasts.length = 0;
         const { playback } = setup();

@@ -28,17 +28,23 @@ export function useBufferingWaitToast(options: BufferingWaitToastOptions): void 
         return options.presence().find((user) => user.userId === userId)?.name ?? userId;
     }
 
-    // The wait as this viewer shows it: the viewers the wait holds for, minus
-    // this viewer. Waiting on your own buffering is not worth a toast.
-    function otherViewers(): string[] {
+    // The wait as this viewer shows it. An owner keeps every viewer, self
+    // included: the toast is their only way to release a wait their own
+    // stall caused. Everyone else drops themselves: watching a toast about
+    // your own buffering, with nothing to do about it, is not worth showing.
+    function shownViewers(): string[] {
+        const viewers = options.playback()?.wait?.viewers ?? [];
+        if (options.canRelease()) {
+            return viewers;
+        }
         const self = options.selfUserId();
-        return (options.playback()?.wait?.viewers ?? []).filter((id) => id !== self);
+        return viewers.filter((id) => id !== self);
     }
 
     // The wait's viewers (and whether this viewer may release it) are the
     // whole identity of the condition: a change updates the same toast.
     const waitKey = computed(() => {
-        const viewers = otherViewers();
+        const viewers = shownViewers();
         if (viewers.length === 0) {
             return null;
         }
@@ -47,7 +53,7 @@ export function useBufferingWaitToast(options: BufferingWaitToastOptions): void 
     watch(waitKey, (key) => {
         const wait = options.playback()?.wait ?? null;
         const description =
-            wait === null ? null : waitingText({ ...wait, viewers: otherViewers() }, nameOf);
+            wait === null ? null : waitingText({ ...wait, viewers: shownViewers() }, nameOf);
         if (key === null || description === null) {
             toasts.clearProgress(WAIT_TOAST_ID);
             return;
