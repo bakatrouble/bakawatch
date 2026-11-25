@@ -6,7 +6,9 @@
 //! (swept via the `media:local:room:{room}:ids` index), and the playlist
 //! preview entries bound to the room (swept via the
 //! `playlist:room:{room}:previews` index, one Lua script per sweep so no
-//! partial state remains and no keyspace SCAN is needed). It then removes the id
+//! partial state remains and no keyspace SCAN is needed), and the room's
+//! local-media viewer capabilities (swept via the `viewer:{room}:members`
+//! index). It then removes the id
 //! from `room:index` (which frees the slug), from the owner's
 //! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
 //! never indexed), from `room:pending-prunes`, and from the SQL registry
@@ -166,8 +168,9 @@ pub async fn delete_room(
 
 /// Remove every key family of `room_id` plus its index entries without any
 /// ownership check: the state JSON, the
-/// identity and presence hashes, the local-media meta/block/owner sets and
-/// playlist previews (swept via their per-room index sets, never SCAN), the
+/// identity and presence hashes, the local-media meta/block/owner sets,
+/// playlist previews and local-media viewer capabilities (swept via their
+/// per-room index sets, never SCAN), the
 /// `room:index` member, the owner's `user:{uid}:rooms` member for user-owned
 /// rooms, and the `room:pending-prunes` member. The caller loads the state
 /// first (the owner kind decides the owner-set removal) and audits when its
@@ -203,6 +206,11 @@ pub async fn remove_room_data(
     store
         .live
         .delete_keys(&garbage)
+        .await
+        .map_err(|err| store_err(&err))?;
+    store
+        .media
+        .viewer_delete_room(room_id)
         .await
         .map_err(|err| store_err(&err))?;
     // The state was loaded by the caller, so the owner uid is still known

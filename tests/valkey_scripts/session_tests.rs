@@ -5,8 +5,7 @@ use super::*;
 #[tokio::test]
 async fn valkey_viewer_bind_and_room_sweep() {
     use bakawatch_media::local::viewer::{
-        ValidateOutcome, invalidate_room_viewers, issue_viewer_capability,
-        validate_viewer_capability,
+        ValidateOutcome, issue_viewer_capability, validate_viewer_capability,
     };
 
     let store = bakawatch_store::test_helpers::live_store().await;
@@ -32,7 +31,9 @@ async fn valkey_viewer_bind_and_room_sweep() {
             .expect("rebind"),
         ValidateOutcome::Invalid
     );
-    invalidate_room_viewers(media, &room_a)
+    media
+        .media
+        .viewer_delete_room(&room_a)
         .await
         .expect("sweep");
     assert_eq!(
