@@ -247,6 +247,10 @@ where
     }
 
     if !(200..300).contains(&response.status) {
+        tracing::warn!(
+            upstream_status = response.status,
+            "media proxy upstream answered a non-success status"
+        );
         return error(
             StatusCode::BAD_GATEWAY,
             "Failed to fetch upstream media",

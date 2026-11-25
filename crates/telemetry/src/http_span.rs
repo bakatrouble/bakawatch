@@ -22,7 +22,8 @@ pub async fn http_span_middleware(req: Request, next: Next) -> Response {
         "http.server",
         http_method = %method,
         http_route = %route,
-        room = tracing::field::Empty
+        room = tracing::field::Empty,
+        http_status = tracing::field::Empty
     );
     if let Some(slug) = room.as_deref() {
         span.record("room", slug);
