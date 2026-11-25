@@ -40,6 +40,9 @@ FROM rust:alpine@sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d34
 # dominates the step; the link is a small share.
 RUN apk add --no-cache musl-dev mold
 ENV RUSTFLAGS="-C link-arg=-fuse-ld=mold"
+# Git revision for telemetry (crates/telemetry/build.rs); .git is not in the
+# build context, so the caller passes `--build-arg GIT_SHA=$(git rev-parse HEAD)`.
+ARG GIT_SHA=""
 WORKDIR /build
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY crates/ ./crates/

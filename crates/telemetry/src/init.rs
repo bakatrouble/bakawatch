@@ -85,7 +85,11 @@ pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
         service
     };
     let resource = Resource::builder()
-        .with_attributes(vec![KeyValue::new("service.name", service.to_owned())])
+        .with_attributes(vec![
+            KeyValue::new("service.name", service.to_owned()),
+            KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
+            KeyValue::new("vcs.ref.head.revision", env!("BAKAWATCH_GIT_SHA")),
+        ])
         .build();
 
     let Ok(span_exporter) = SpanExporter::builder()
