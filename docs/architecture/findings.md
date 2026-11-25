@@ -22,10 +22,12 @@ These are places where the code disagrees with its comments or with the publishe
 
 ## Unused code
 
+The full verified inventory is in [unused-code.md](unused-code.md): 45 items unused anywhere, 126 used only by tests or benches, and 150 reachable only from other unused code or used only inside their own module. It also lists Valkey keys, SQL columns and WS sender/handler gaps. The list below is the first pass.
+
 - Workers with no production caller: `spawn_caption_enrichment`, `spawn_reclaim_task` (the variant without shutdown), `ResolveLease`, `HeartbeatGuard`, `with_extract_lock`, `fetch_with_neg_cache`. See [workers/README.md](workers/README.md).
-- Store methods with no production caller: `LiveRoomsRepo::rename_record`, `Store::claim_room_slug` and `release_room_slug`, `hgetall_many`, `mget_many`, `account_exists`, `tokens::proxy_url`. See [rust/store/README.md](rust/store/README.md).
+- Store methods with no production caller: `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `release_room_slug` (used only through test helpers), `hgetall_many`, `mget_many`, `account_exists`, `tokens::proxy_url`. See [rust/store/README.md](rust/store/README.md).
 - Valkey keys that no code writes: `rate:{key}`, `app:alive`, `room:pending-prunes`, `room:{id}:presence`. The legacy `user:*` and `audit:admin` key builders have been unused since SQL took over.
-- WS messages the web client never sends: `room:delete`, `playback:loop:video`, `playlist:select` (the server always refuses it), `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `viewer:remint`, `local-media:webrtc:signal`. The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
+- WS messages the web client never sends: `room:delete`, `playback:loop:video`, `playlist:select` (the server always refuses it), `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `local-media:webrtc:signal`. (`viewer:remint` is sent by `useLocalSourceRetry.ts:57`; the first pass missed it.) The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
 - `initialMediaUrl` (`?media=`) is parsed but no join path reads it. `JoinReject::RateLimited` is defined but never constructed.
 - `usePlaylist.renameItem` and `addLocalFile` have no caller.
 - `AllowListError::Empty` is never constructed. `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
