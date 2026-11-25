@@ -130,58 +130,95 @@ pub async fn update_user(
     uid: &str,
     change: &UserChange,
 ) -> Result<UserView, UpdateError> {
-    if let Some(role) = change.site_role.as_deref()
-        && role != "user"
-        && role != "admin"
-    {
-        return Err(UpdateError::InvalidSiteRole);
-    }
-    let target = match store.admin.find_by_uid(uid).await {
-        Err(_) => return Err(UpdateError::Internal),
-        Ok(Some(row)) => row,
-        Ok(None) => return Err(UpdateError::NotFound),
-    };
-    if target.uid == actor
-        && (change.site_role.as_deref() == Some("user") || change.disabled == Some(true))
-    {
+    validate_role_change(change)?;
+    let target = load_account(store, uid).await?;
+    if is_self_action(actor, &target, change) {
         return Err(UpdateError::SelfAction);
     }
-    if let Some(role) = change.site_role.as_deref()
-        && role != target.site_role
-    {
-        store
-            .admin
-            .set_site_role(&target.uid, role)
-            .await
-            .map_err(|_| UpdateError::Internal)?;
-        append(store, actor, "admin.set_role", &target.uid).await?;
-        tracing::info!(action = "admin.set_role", actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
+    if let Some(role) = change.site_role.as_deref() {
+        apply_site_role(store, actor, &target, role).await?;
     }
-    if let Some(disabled) = change.disabled
-        && disabled != target.disabled
-    {
-        store
-            .admin
-            .set_disabled(&target.uid, disabled)
-            .await
-            .map_err(|_| UpdateError::Internal)?;
-        let action = if disabled {
-            "admin.disable"
-        } else {
-            "admin.enable"
-        };
-        append(store, actor, action, &target.uid).await?;
-        if disabled {
-            revoke_all_sessions(store, &target.uid).await?;
-        }
-        tracing::info!(action = action, actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
+    if let Some(disabled) = change.disabled {
+        apply_disabled(store, actor, &target, disabled).await?;
     }
-    let updated = match store.admin.find_by_uid(&target.uid).await {
-        Err(_) => return Err(UpdateError::Internal),
-        Ok(Some(row)) => row,
-        Ok(None) => target,
-    };
+    let updated = reload_account(store, &target).await?;
     user_view(store, &updated).await
+}
+
+/// Reject a site role the system does not know.
+fn validate_role_change(change: &UserChange) -> Result<(), UpdateError> {
+    match change.site_role.as_deref() {
+        None | Some("user" | "admin") => Ok(()),
+        Some(_) => Err(UpdateError::InvalidSiteRole),
+    }
+}
+
+/// Whether the change would disable or demote the acting admin themselves.
+fn is_self_action(actor: &str, target: &AccountView, change: &UserChange) -> bool {
+    target.uid == actor
+        && (change.site_role.as_deref() == Some("user") || change.disabled == Some(true))
+}
+
+async fn load_account(store: &Store, uid: &str) -> Result<AccountView, UpdateError> {
+    match store.admin.find_by_uid(uid).await {
+        Err(_) => Err(UpdateError::Internal),
+        Ok(Some(row)) => Ok(row),
+        Ok(None) => Err(UpdateError::NotFound),
+    }
+}
+
+async fn reload_account(store: &Store, target: &AccountView) -> Result<AccountView, UpdateError> {
+    match store.admin.find_by_uid(&target.uid).await {
+        Err(_) => Err(UpdateError::Internal),
+        Ok(Some(row)) => Ok(row),
+        Ok(None) => Ok(target.clone()),
+    }
+}
+
+async fn apply_site_role(
+    store: &Store,
+    actor: &str,
+    target: &AccountView,
+    role: &str,
+) -> Result<(), UpdateError> {
+    if role == target.site_role {
+        return Ok(());
+    }
+    store
+        .admin
+        .set_site_role(&target.uid, role)
+        .await
+        .map_err(|_| UpdateError::Internal)?;
+    append(store, actor, "admin.set_role", &target.uid).await?;
+    tracing::info!(action = "admin.set_role", actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
+    Ok(())
+}
+
+async fn apply_disabled(
+    store: &Store,
+    actor: &str,
+    target: &AccountView,
+    disabled: bool,
+) -> Result<(), UpdateError> {
+    if disabled == target.disabled {
+        return Ok(());
+    }
+    store
+        .admin
+        .set_disabled(&target.uid, disabled)
+        .await
+        .map_err(|_| UpdateError::Internal)?;
+    let action = if disabled {
+        "admin.disable"
+    } else {
+        "admin.enable"
+    };
+    append(store, actor, action, &target.uid).await?;
+    if disabled {
+        revoke_all_sessions(store, &target.uid).await?;
+    }
+    tracing::info!(action = action, actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
+    Ok(())
 }
 
 async fn user_view(store: &Store, account: &AccountView) -> Result<UserView, UpdateError> {

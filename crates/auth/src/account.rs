@@ -4,6 +4,7 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
+use bakawatch_schema::account::AccountView;
 use bakawatch_store::Store;
 use bakawatch_telemetry::redact::redact;
 
@@ -67,25 +68,7 @@ where
         Ok(None) => return Err(ChangeError::Unauthenticated),
         Ok(Some(row)) => row,
     };
-    if account.has_password {
-        let Some(current) = current_password else {
-            return Err(ChangeError::CurrentPasswordRequired);
-        };
-        let hash = store
-            .accounts
-            .password_hash(&account.uid)
-            .await
-            .map_err(|_| ChangeError::Internal)?
-            .ok_or(ChangeError::Internal)?;
-        match verify_account_password_async(current, &hash).await {
-            Ok(true) => {}
-            Ok(false) => {
-                tracing::debug!(outcome = "invalid_current_password", user = %redact("username", &account.username), "password change");
-                return Err(ChangeError::InvalidCurrentPassword);
-            }
-            Err(_) => return Err(ChangeError::Internal),
-        }
-    }
+    verify_current_password(store, &account, current_password).await?;
     let min = effective_password_min(password_min_length);
     if (min as usize) > new_password.chars().count() {
         return Err(ChangeError::PasswordTooShort { min });
@@ -104,9 +87,59 @@ where
         return Err(ChangeError::Internal);
     };
     let keep = current_id.to_string();
+    revoke_other_sessions(store, sessions, &account.uid, &keep).await?;
+    // Backfill: the current session may predate the index.
+    store
+        .accounts
+        .track_session(&account.uid, &keep)
+        .await
+        .map_err(|_| ChangeError::Internal)?;
+    tracing::info!(outcome = "changed", user = %redact("userId", &account.uid), "password change");
+    Ok(())
+}
+
+/// Check the current password when the account has one; a passwordless
+/// account needs none.
+async fn verify_current_password(
+    store: &Store,
+    account: &AccountView,
+    current_password: Option<&str>,
+) -> Result<(), ChangeError> {
+    if !account.has_password {
+        return Ok(());
+    }
+    let Some(current) = current_password else {
+        return Err(ChangeError::CurrentPasswordRequired);
+    };
+    let hash = store
+        .accounts
+        .password_hash(&account.uid)
+        .await
+        .map_err(|_| ChangeError::Internal)?
+        .ok_or(ChangeError::Internal)?;
+    match verify_account_password_async(current, &hash).await {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            tracing::debug!(outcome = "invalid_current_password", user = %redact("username", &account.username), "password change");
+            Err(ChangeError::InvalidCurrentPassword)
+        }
+        Err(_) => Err(ChangeError::Internal),
+    }
+}
+
+/// Delete every session of `uid` except `keep`, then drop it from the index.
+async fn revoke_other_sessions<T>(
+    store: &Store,
+    sessions: &T,
+    uid: &str,
+    keep: &str,
+) -> Result<(), ChangeError>
+where
+    T: SessionStore,
+{
     let live = store
         .accounts
-        .live_session_ids(&account.uid)
+        .live_session_ids(uid)
         .await
         .map_err(|_| ChangeError::Internal)?;
     for sid in live {
@@ -122,17 +155,10 @@ where
         }
         store
             .accounts
-            .forget_session(&account.uid, &sid)
+            .forget_session(uid, &sid)
             .await
             .map_err(|_| ChangeError::Internal)?;
     }
-    // Backfill: the current session may predate the index.
-    store
-        .accounts
-        .track_session(&account.uid, &keep)
-        .await
-        .map_err(|_| ChangeError::Internal)?;
-    tracing::info!(outcome = "changed", user = %redact("userId", &account.uid), "password change");
     Ok(())
 }
 
@@ -166,28 +192,56 @@ where
         rooms.sort();
         return Err(DeleteError::OwnedRooms(rooms));
     }
-    if account.has_password {
-        let Some(current) = current_password else {
-            return Err(DeleteError::CurrentPasswordRequired);
-        };
-        let hash = store
-            .accounts
-            .password_hash(&account.uid)
-            .await
-            .map_err(|_| DeleteError::Internal)?
-            .ok_or(DeleteError::Internal)?;
-        match verify_account_password_async(current, &hash).await {
-            Ok(true) => {}
-            Ok(false) => return Err(DeleteError::InvalidCurrentPassword),
-            Err(_) => return Err(DeleteError::Internal),
-        }
-    } else if typed_username.unwrap_or("").trim().to_lowercase() != account.username.to_lowercase()
-    {
-        return Err(DeleteError::ConfirmationMismatch);
+    authorize_delete(store, &account, current_password, typed_username).await?;
+    delete_sessions(store, sessions, &account.uid).await?;
+    match store.accounts.delete_account(&account.uid).await {
+        Err(_) | Ok(false) => return Err(DeleteError::Internal),
+        Ok(true) => {}
     }
+    let _ = session.delete().await;
+    tracing::info!(outcome = "deleted", user = %redact("userId", &account.uid), "account delete");
+    Ok(())
+}
+
+/// Accept the deletion only with the current password, or — for an account
+/// without one — the typed username.
+async fn authorize_delete(
+    store: &Store,
+    account: &AccountView,
+    current_password: Option<&str>,
+    typed_username: Option<&str>,
+) -> Result<(), DeleteError> {
+    if !account.has_password {
+        let typed = typed_username.unwrap_or("").trim().to_lowercase();
+        if typed != account.username.to_lowercase() {
+            return Err(DeleteError::ConfirmationMismatch);
+        }
+        return Ok(());
+    }
+    let Some(current) = current_password else {
+        return Err(DeleteError::CurrentPasswordRequired);
+    };
+    let hash = store
+        .accounts
+        .password_hash(&account.uid)
+        .await
+        .map_err(|_| DeleteError::Internal)?
+        .ok_or(DeleteError::Internal)?;
+    match verify_account_password_async(current, &hash).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(DeleteError::InvalidCurrentPassword),
+        Err(_) => Err(DeleteError::Internal),
+    }
+}
+
+/// Delete the account's session records and drop them from its index.
+async fn delete_sessions<T>(store: &Store, sessions: &T, uid: &str) -> Result<(), DeleteError>
+where
+    T: SessionStore,
+{
     let live = store
         .accounts
-        .live_session_ids(&account.uid)
+        .live_session_ids(uid)
         .await
         .map_err(|_| DeleteError::Internal)?;
     for sid in &live {
@@ -198,16 +252,10 @@ where
         }
         store
             .accounts
-            .forget_session(&account.uid, sid)
+            .forget_session(uid, sid)
             .await
             .map_err(|_| DeleteError::Internal)?;
     }
-    match store.accounts.delete_account(&account.uid).await {
-        Err(_) | Ok(false) => return Err(DeleteError::Internal),
-        Ok(true) => {}
-    }
-    let _ = session.delete().await;
-    tracing::info!(outcome = "deleted", user = %redact("userId", &account.uid), "account delete");
     Ok(())
 }
 
