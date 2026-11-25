@@ -768,6 +768,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "bakawatch-schema",
+ "bakawatch-store",
  "bakawatch-telemetry",
  "base64 0.23.1",
  "petname",
