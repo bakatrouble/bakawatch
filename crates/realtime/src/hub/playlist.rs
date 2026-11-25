@@ -1,24 +1,41 @@
 //! Playlist commands on the hub: the sync op under the room CAS, then, on
-//! the live store only, the resolve and its background probes.
+//! the live store only, a queued resolve and its background probes.
 
 use serde_json::Value;
 
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_store::Store;
 
 use super::RoomHub;
 use crate::config::WsConfig;
 use crate::dispatch::build_snapshot_value;
+use crate::hub::fanout::Fanout;
 use crate::resolve::duration::{self, DurationJob};
 use crate::resolve::live::{self, SyncOutcome};
 use crate::resolve::thumbnail::{self, ThumbnailJob};
 use bakawatch_schema::shared::PlaylistCommand;
 use bakawatch_schema::shared::RoomErrorMessage;
 
+/// One lazy item waiting for its resolve in the process-wide queue. It
+/// carries the store, fan-out and config it needs, so the worker holds no
+/// hub state that a builder could replace after the worker started.
+#[derive(Clone, Debug)]
+pub struct ResolveJob {
+    pub store: Store,
+    pub fanout: Fanout,
+    pub serve: WsConfig,
+    pub room: String,
+    pub actor: Option<String>,
+    pub item_id: String,
+}
+
 /// Run one playlist command for `room` and publish what it changes.
 ///
 /// Returns the events the sender must receive directly (the errors); every
-/// other event fans out through the hub. Fake rooms have no store, so they
-/// skip the resolve and the probes, as they always have.
+/// other event fans out through the hub. A resolve is queued, not run here:
+/// its snapshot and any `room:error` fan out later, from [`run_resolve_job`].
+/// Fake rooms have no store, so they skip the resolve and the probes, as they
+/// always have.
 pub async fn run_playlist_command(
     hub: &RoomHub,
     serve: &WsConfig,
@@ -39,33 +56,56 @@ pub async fn run_playlist_command(
         room,
         build_snapshot_value(&room_state, serve.youtube_iframe_default),
     ));
-    let (final_events, duration_job, thumbnail_job) = match outcome {
-        SyncOutcome::Resolve { item_id, .. } => {
-            Box::pin(live::finish_playlist_resolve(
-                hub.store(),
-                serve,
-                room,
-                actor,
-                &item_id,
-            ))
-            .await
-        }
-        SyncOutcome::Done => (vec![], None, None),
-    };
+    if let SyncOutcome::Resolve { item_id, .. } = outcome {
+        hub.resolve_queue().enqueue(ResolveJob {
+            store: hub.store().clone(),
+            fanout: hub.fanout().clone(),
+            serve: serve.clone(),
+            room: room.to_owned(),
+            actor: actor.map(str::to_owned),
+            item_id,
+        });
+    }
+    Vec::new()
+}
+
+/// Worker side of a queued resolve: run it, then fan out what it produced.
+/// The saved snapshot goes to the room, a `room:error` goes to the actor
+/// alone, and the duration and thumbnail probes run in the background.
+pub async fn run_resolve_job(job: ResolveJob) {
+    let ResolveJob {
+        store,
+        fanout,
+        serve,
+        room,
+        actor,
+        item_id,
+    } = job;
+    let (final_events, duration_job, thumbnail_job) = Box::pin(live::finish_playlist_resolve(
+        &store,
+        &serve,
+        &room,
+        actor.as_deref(),
+        &item_id,
+    ))
+    .await;
     if duration_job.is_some() || thumbnail_job.is_some() {
-        spawn_background_jobs(hub, serve, room, duration_job, thumbnail_job);
+        spawn_background_jobs(&store, &fanout, &serve, &room, duration_job, thumbnail_job);
     }
-    let mut direct = Vec::new();
     for event in final_events {
-        let is_error = serde_json::from_value::<RoomErrorMessage>(event.clone())
-            .is_ok_and(|msg| msg.msg_type == "room:error");
-        if is_error {
-            direct.push(event);
-        } else {
-            hub.fanout().publish(FanoutEvent::room(room, event));
-        }
+        fanout.publish(room_event(&room, actor.as_deref(), event));
     }
-    direct
+}
+
+/// Route one resolve outcome: `room:error` to the actor when there is one,
+/// every other event to the room.
+fn room_event(room: &str, actor: Option<&str>, event: Value) -> FanoutEvent {
+    let is_error = serde_json::from_value::<RoomErrorMessage>(event.clone())
+        .is_ok_and(|msg| msg.msg_type == "room:error");
+    match (is_error, actor) {
+        (true, Some(actor)) => FanoutEvent::room_target(room, actor, event),
+        _ => FanoutEvent::room(room, event),
+    }
 }
 
 /// Probe the duration and render the thumbnail in the background, fanning
@@ -73,14 +113,15 @@ pub async fn run_playlist_command(
 /// thumbnail's frame offset can use the probed duration; a failed probe
 /// falls back to the thumbnail job derived at resolve time.
 fn spawn_background_jobs(
-    hub: &RoomHub,
+    store: &Store,
+    fanout: &Fanout,
     serve: &WsConfig,
     room: &str,
     duration_job: Option<DurationJob>,
     thumbnail_job: Option<ThumbnailJob>,
 ) {
-    let store = hub.store().clone();
-    let fanout = hub.fanout().clone();
+    let store = store.clone();
+    let fanout = fanout.clone();
     let serve = serve.clone();
     let room = room.to_owned();
     tokio::spawn(async move {

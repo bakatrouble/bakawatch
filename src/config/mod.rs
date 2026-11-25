@@ -292,6 +292,12 @@ impl ServeArgs {
             Some(1_000),
         )?;
         bounds(
+            "REALTIME__RESOLVE_QUEUE_DELAY_MS",
+            self.realtime.resolve_queue_delay_ms,
+            0,
+            Some(60_000),
+        )?;
+        bounds(
             "AUTH__PASSWORD_MIN_LENGTH",
             u64::from(self.auth.password_min_length),
             8,

@@ -69,6 +69,8 @@ room_playlist_limit = 50
 room_action_log_limit = 500
 # Entries enumerated per playlist-import preview.
 playlist_import_max_items = 50
+# Minimum ms between the starts of two lazy playlist resolves, all rooms, 0..=60000 (0 turns pacing off).
+resolve_queue_delay_ms = 5000
 
 [auth]
 # Local password minimum length, at least 8.

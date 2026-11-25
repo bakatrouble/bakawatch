@@ -5,6 +5,7 @@ pub mod duration;
 pub mod first_play;
 pub mod live;
 pub mod mint;
+pub mod queue;
 pub mod reclaim;
 pub mod stale_refresh;
 pub mod thumbnail;
