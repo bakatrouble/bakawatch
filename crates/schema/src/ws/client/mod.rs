@@ -20,6 +20,9 @@ pub enum MessageKind {
     SeekPreview,
     /// `playback:seek`: 60 per 6 s (10 per second sustained).
     PlaybackSeek,
+    /// `playback:play` and `playback:pause` share one bucket: a double click
+    /// or key repeat alternates nothing, but both are one toggle gesture.
+    PlaybackToggle,
     /// `participant:update`: 30 per 15 s.
     ParticipantUpdate,
     /// `cursor:point`: 60 cells, one per 50 ms (sustained 20 per second).

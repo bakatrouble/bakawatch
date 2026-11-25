@@ -77,3 +77,53 @@ fn decode_state_message_malformed_falls_back() {
         None
     );
 }
+
+#[tokio::test]
+async fn no_op_mutation_skips_the_cas() {
+    // A mutation that leaves the record as loaded must not store anything:
+    // no CAS call, so the revision and any publish stay where they were.
+    let state = create_room_state("abc", "u1", OwnerKind::User, 1);
+    let cas_calls = std::cell::Cell::new(0_u32);
+    let loaded = state.clone();
+    let (saved, out) = room_state_update_with(
+        || {
+            let loaded = loaded.clone();
+            async move { Ok(Some(loaded)) }
+        },
+        |_, _next: RoomState| {
+            cas_calls.set(cas_calls.get() + 1);
+            async { Ok(CasOutcome::Missing) }
+        },
+        |_: &mut RoomState| Ok::<bool, ()>(false),
+    )
+    .await
+    .expect("no-op update succeeds");
+    assert_eq!(cas_calls.get(), 0);
+    assert!(!out);
+    assert_eq!(saved, state);
+}
+
+#[tokio::test]
+async fn real_mutation_still_stores_with_a_revision_bump() {
+    let state = create_room_state("abc", "u1", OwnerKind::User, 1);
+    let loaded = state.clone();
+    let expected_revision = state.revision;
+    let (saved, ()) = room_state_update_with(
+        || {
+            let loaded = loaded.clone();
+            async move { Ok(Some(loaded)) }
+        },
+        move |expected, next: RoomState| {
+            assert_eq!(expected, expected_revision);
+            async move { Ok(CasOutcome::Applied(next)) }
+        },
+        |s: &mut RoomState| {
+            s.generation += 1;
+            Ok::<(), ()>(())
+        },
+    )
+    .await
+    .expect("changed update succeeds");
+    assert_eq!(saved.revision, expected_revision + 1);
+    assert_eq!(saved.generation, state.generation + 1);
+}

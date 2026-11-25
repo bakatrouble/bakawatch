@@ -48,6 +48,13 @@ pub const SEEK_PREVIEW_PERIOD: Duration = Duration::from_millis(50);
 pub const PLAYBACK_SEEK_CELLS: u32 = 600;
 /// `playback:seek` replenishment period: 1 cell per 10 ms (sustained 100/s).
 pub const PLAYBACK_SEEK_PERIOD: Duration = Duration::from_millis(10);
+const PLAYBACK_TOGGLE_CELLS_NZ: NonZeroU32 = nonzero(PLAYBACK_TOGGLE_CELLS);
+/// `playback:play` / `playback:pause` share one bucket: 20 cells, one per
+/// 250 ms (sustained 4 per second). A double click or key repeat is a handful
+/// of commands; a burst beyond that is dropped before it reaches the room.
+pub const PLAYBACK_TOGGLE_CELLS: u32 = 20;
+/// `playback:play`/`playback:pause` replenishment period: 250 ms (4/s).
+pub const PLAYBACK_TOGGLE_PERIOD: Duration = Duration::from_millis(250);
 /// `participant:update`: 30 cells per 15 s.
 pub const PARTICIPANT_UPDATE_CELLS: u32 = 30;
 /// `participant:update` replenishment period: 15 s / 30.
@@ -132,6 +139,7 @@ impl Check {
 pub struct RoomLimits {
     seek_preview: RoomLimiter,
     playback_seek: RoomLimiter,
+    playback_toggle: RoomLimiter,
     participant_update: RoomLimiter,
     cursor_point: RoomLimiter,
     webrtc_signal: RoomLimiter,
@@ -147,6 +155,10 @@ impl RoomLimits {
             playback_seek: RoomLimiter::dashmap(quota(
                 PLAYBACK_SEEK_CELLS_NZ,
                 PLAYBACK_SEEK_PERIOD,
+            )),
+            playback_toggle: RoomLimiter::dashmap(quota(
+                PLAYBACK_TOGGLE_CELLS_NZ,
+                PLAYBACK_TOGGLE_PERIOD,
             )),
             participant_update: RoomLimiter::dashmap(quota(
                 PARTICIPANT_UPDATE_CELLS_NZ,
@@ -175,6 +187,7 @@ impl RoomLimits {
         let (limiter, cells) = match kind {
             MessageKind::SeekPreview => (&self.seek_preview, NonZeroU32::MIN),
             MessageKind::PlaybackSeek => (&self.playback_seek, NonZeroU32::MIN),
+            MessageKind::PlaybackToggle => (&self.playback_toggle, NonZeroU32::MIN),
             MessageKind::ParticipantUpdate => (&self.participant_update, NonZeroU32::MIN),
             MessageKind::CursorPoint => (&self.cursor_point, NonZeroU32::MIN),
             MessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
@@ -191,6 +204,7 @@ impl RoomLimits {
     pub fn retain_recent(&self) {
         self.seek_preview.retain_recent();
         self.playback_seek.retain_recent();
+        self.playback_toggle.retain_recent();
         self.participant_update.retain_recent();
         self.cursor_point.retain_recent();
         self.webrtc_signal.retain_recent();
@@ -202,6 +216,7 @@ impl RoomLimits {
     pub fn key_count(&self) -> usize {
         self.seek_preview.len()
             + self.playback_seek.len()
+            + self.playback_toggle.len()
             + self.participant_update.len()
             + self.cursor_point.len()
             + self.webrtc_signal.len()
@@ -281,6 +296,18 @@ mod tests {
             assert!(limits.check(MessageKind::ParticipantUpdate, &k).allowed);
         }
         assert!(!limits.check(MessageKind::ParticipantUpdate, &k).allowed);
+    }
+
+    #[test]
+    fn playback_toggle_allows_burst_then_denies() {
+        let limits = RoomLimits::new();
+        let k = key("room-a", "user-1");
+        for _ in 0..PLAYBACK_TOGGLE_CELLS {
+            assert!(limits.check(MessageKind::PlaybackToggle, &k).allowed);
+        }
+        let denied = limits.check(MessageKind::PlaybackToggle, &k);
+        assert!(!denied.allowed);
+        assert!(denied.retry_after <= PLAYBACK_TOGGLE_PERIOD);
     }
 
     #[test]

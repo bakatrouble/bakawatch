@@ -35,6 +35,12 @@ import {
     logSyncSkipped,
 } from '../telemetry/events';
 import {
+    advanceControlClock,
+    type ControlClock,
+    emptyControlClock,
+    isStaleControl,
+} from './control-clock';
+import {
     buildPresenceUsers,
     formatMs,
     type ParticipantInfo,
@@ -102,6 +108,9 @@ export const useRoomStore = defineStore('room', () => {
     const seekPreview = ref<ActiveSeekPreview | null>(null);
     // Room the last accepted-join log was emitted for; reset with the room.
     let joinLoggedFor: string | null = null;
+    // Highest generation and structural revision applied for this room; a
+    // room:control frame older than these is dropped (see control-clock).
+    let controlClock: ControlClock = emptyControlClock();
     let seekPreviewTimer: number | null = null;
     const seekerNames = ref(new Map<string, string>());
     // Synced from the room page: own user id (for isSelf) and the shell
@@ -211,6 +220,7 @@ export const useRoomStore = defineStore('room', () => {
     function resetRoom(): void {
         activeRoomId.value = null;
         joinLoggedFor = null;
+        controlClock = emptyControlClock();
         snapshotItems.value = null;
         actionLogEntries.value = [];
         playback.value = null;
@@ -274,6 +284,9 @@ export const useRoomStore = defineStore('room', () => {
     // room logs the accepted join plus counts; every snapshot logs counts.
     function onSnapshot(message: WireMessage): string | null {
         const frame = unwrapPayload(message);
+        // The snapshot is the full state at join: it resets the clock, so a
+        // room that was recreated under the same id starts from its own numbers.
+        controlClock = advanceControlClock(controlClock, frame, true);
         const items = parseSnapshotItems(frame);
         snapshotItems.value = items;
         actionLogEntries.value = parseActionLog(frame);
@@ -314,6 +327,15 @@ export const useRoomStore = defineStore('room', () => {
         if (!parsed) {
             return;
         }
+        if (isStaleControl(controlClock, message)) {
+            playerLog('control', 'stale-dropped', {
+                generation: message.generation,
+                structuralRevision: message.structuralRevision,
+                applied: controlClock,
+            });
+            return;
+        }
+        controlClock = advanceControlClock(controlClock, message, false);
         playerLog('control', 'received', { room: parsed });
         playback.value = parsed;
         // The skip state rides every playback frame; absent means none now.

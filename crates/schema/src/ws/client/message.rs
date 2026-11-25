@@ -256,6 +256,7 @@ impl ClientMessage {
             Self::SeekPreview(_) => Some(MessageKind::SeekPreview),
             Self::CursorPoint(_) => Some(MessageKind::CursorPoint),
             Self::PlaybackSeek(_) => Some(MessageKind::PlaybackSeek),
+            Self::PlaybackPlay(_) | Self::PlaybackPause(_) => Some(MessageKind::PlaybackToggle),
             Self::ParticipantUpdate(_) => Some(MessageKind::ParticipantUpdate),
             Self::LocalMediaSignal(_) => Some(MessageKind::WebrtcSignal),
             Self::PlaylistPreview(_) => Some(MessageKind::PlaylistPreview),
