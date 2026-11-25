@@ -73,7 +73,8 @@ fn err(status: StatusCode, code: &str, detail: Option<&str>) -> Response {
 /// Failure of one playlist mutation: the small error value handlers render
 /// as an RFC 9457 problem (a `Result<_, Response>` would trip
 /// `result_large_err`: `Response` is ≥128 bytes).
-fn error_response(error: PlaylistRestError) -> Response {
+#[must_use]
+pub fn error_response(error: PlaylistRestError) -> Response {
     match error {
         PlaylistRestError::InvalidPayload => err(StatusCode::BAD_REQUEST, "invalid_payload", None),
         PlaylistRestError::RoomNotFound => err(StatusCode::NOT_FOUND, "room_not_found", None),
@@ -103,7 +104,7 @@ fn error_response(error: PlaylistRestError) -> Response {
 
 /// Decode a JSON body through a DTO: shape violations are `invalid_payload`,
 /// exactly like the WS struct decode was.
-fn decode_body<T>(body: Option<Json<Value>>) -> Result<T, PlaylistRestError>
+pub fn decode_body<T>(body: Option<Json<Value>>) -> Result<T, PlaylistRestError>
 where
     T: serde::de::DeserializeOwned,
 {
@@ -126,9 +127,6 @@ fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
 mod add;
 mod edit;
 mod import;
-
-#[cfg(test)]
-mod tests;
 
 /// Routes for the playlist REST surface. Mounted under the session layer.
 pub fn router(state: PlaylistState) -> Router {

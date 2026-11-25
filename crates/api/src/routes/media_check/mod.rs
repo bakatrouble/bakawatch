@@ -188,6 +188,3 @@ pub fn production_router_with_metrics(
         metrics,
     ))
 }
-
-#[cfg(test)]
-mod tests;

@@ -5,7 +5,8 @@ use bakawatch_realtime::room::settings::SettingsPatch;
 use bakawatch_schema::http::RoomSettingsPatch;
 
 /// The realtime patch for a wire body.
-pub(crate) fn into_settings_patch(patch: &RoomSettingsPatch) -> SettingsPatch {
+#[must_use]
+pub fn into_settings_patch(patch: &RoomSettingsPatch) -> SettingsPatch {
     SettingsPatch {
         join_password: patch.join_password.clone(),
         default_role: patch.default_role,
@@ -15,6 +16,3 @@ pub(crate) fn into_settings_patch(patch: &RoomSettingsPatch) -> SettingsPatch {
         sponsor_block: patch.sponsor_block.clone(),
     }
 }
-
-#[cfg(test)]
-mod tests;

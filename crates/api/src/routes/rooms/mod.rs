@@ -32,7 +32,7 @@ use bakawatch_store::Store;
 pub mod kick;
 pub mod role;
 pub mod settings;
-pub(crate) mod settings_patch;
+pub mod settings_patch;
 
 /// Shared handler state: the connected store and the live socket handles.
 #[derive(Debug, Clone)]

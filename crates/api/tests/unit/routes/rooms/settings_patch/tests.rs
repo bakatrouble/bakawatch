@@ -1,4 +1,4 @@
-use super::*;
+use bakawatch_api::routes::rooms::settings_patch::*;
 use bakawatch_realtime::room::display_name::set_display_name;
 use bakawatch_realtime::room::security::{set_default_role, set_youtube_iframe};
 use bakawatch_realtime::room::settings::SettingsRefusal as SettingsError;
