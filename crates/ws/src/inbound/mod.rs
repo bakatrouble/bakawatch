@@ -15,6 +15,8 @@
 mod join;
 mod local_media;
 mod playback;
+#[cfg(test)]
+mod playback_tests;
 mod playlist;
 mod presence_media;
 #[cfg(test)]

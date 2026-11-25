@@ -16,6 +16,18 @@ use super::harness as h;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
+fn play_frame(room: &str) -> Message {
+    Message::Text(
+        serde_json::json!({
+            "type": "playback:play",
+            "roomId": room,
+            "currentTimeMs": 1000,
+        })
+        .to_string()
+        .into(),
+    )
+}
+
 fn pause_frame(room: &str) -> Message {
     Message::Text(
         serde_json::json!({
@@ -54,8 +66,23 @@ async fn owner_pause_fans_out_guest_pause_rejected() {
         .expect("guest snapshot");
     assert_eq!(joined["roomId"], slug.as_str());
 
-    // Baseline generation so the pause-triggered control is recognizable.
+    // Baseline generation so the control-triggered frames are recognizable.
     let before = h::drain_control_generation(&mut guest, Duration::from_millis(600)).await;
+
+    // A new room starts paused, and a pause on a paused room changes nothing:
+    // the owner starts playback first so the pause is a real transition.
+    owner.send(play_frame(&slug)).await.unwrap();
+    let playing = loop {
+        let event = h::next_of_type(&mut guest, "room:control", TIMEOUT)
+            .await
+            .expect("guest must see the play control");
+        let generation = event["payload"]["generation"].as_i64().unwrap_or(0);
+        if generation > before {
+            break event;
+        }
+    };
+    assert_eq!(playing["payload"]["position"]["playback"]["paused"], false);
+    let before = playing["payload"]["generation"].as_i64().unwrap_or(0);
 
     // Owner pauses: the guest sees a newer `room:control`.
     owner.send(pause_frame(&slug)).await.unwrap();

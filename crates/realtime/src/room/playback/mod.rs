@@ -91,6 +91,11 @@ fn reanchor(state: &mut RoomState, now_ms: i64) -> i64 {
 /// advance the clock, log. Client time is advisory only — trusting it caused
 /// cross-peer seek storms. A user play or pause first ends any buffering wait
 /// (see [`wait`]).
+///
+/// A command that asks for the state the room is already in changes nothing:
+/// no reanchor, no bump, no log, and the buffering wait is left alone. Two
+/// viewers pressing the same button (or a stale view toggling) therefore
+/// produce one transition. Returns whether the state moved.
 fn set_paused(
     state: &mut RoomState,
     paused: bool,
@@ -98,7 +103,10 @@ fn set_paused(
     actor: &str,
     now_ms: i64,
     limit: u32,
-) {
+) -> bool {
+    if state.playback.paused == paused {
+        return false;
+    }
     wait::end_for_user(state, !paused, actor, now_ms, limit);
     let at_ms = reanchor(state, now_ms);
     state.playback.paused = paused;
@@ -119,13 +127,15 @@ fn set_paused(
         detail,
         limit,
     );
+    true
 }
 
-// Unpause. Infallible once parsed.
+// Unpause. Infallible once parsed. Returns false when already playing.
 //
 /// @channel /api/ws
 /// Resume playback.
-/// Reanchors from the projected playhead; bumps generation.
+/// Reanchors from the projected playhead; bumps generation. A play while
+/// already playing changes nothing.
 /// @tag playback
 /// @send PlaybackPlay: $PlaybackPlayMessage
 /// @openapi message PlaybackPlay
@@ -136,15 +146,16 @@ pub fn apply_play(
     actor: &str,
     now_ms: i64,
     limit: u32,
-) {
-    set_paused(state, false, client_ms, actor, now_ms, limit);
+) -> bool {
+    set_paused(state, false, client_ms, actor, now_ms, limit)
 }
 
-// Pause. Infallible once parsed.
+// Pause. Infallible once parsed. Returns false when already paused.
 //
 /// @channel /api/ws
 /// Pause playback.
-/// Reanchors from the projected playhead; bumps generation.
+/// Reanchors from the projected playhead; bumps generation. A pause while
+/// already paused changes nothing.
 /// @tag playback
 /// @send PlaybackPause: $PlaybackPauseMessage
 /// @openapi message PlaybackPause
@@ -155,8 +166,8 @@ pub fn apply_pause(
     actor: &str,
     now_ms: i64,
     limit: u32,
-) {
-    set_paused(state, true, client_ms, actor, now_ms, limit);
+) -> bool {
+    set_paused(state, true, client_ms, actor, now_ms, limit)
 }
 
 // Seek: snap the anchor to `target_ms`, clamped to the item duration when
@@ -273,28 +284,43 @@ pub fn apply_loop_video(
 }
 
 /// Apply one decoded playback command. Infallible: [`decode_command`]
-/// validated the shape and the ranges, so this only mutates.
+/// validated the shape and the ranges, so this only mutates. Returns `false`
+/// when the command changed nothing (a play or pause the room already is in);
+/// the caller then skips the room-wide fan-out.
 pub fn apply_command(
     state: &mut RoomState,
     cmd: &PlaybackCommand,
     actor: &str,
     now_ms: i64,
     limit: u32,
-) {
+) -> bool {
     match cmd {
         PlaybackCommand::Play(msg) => apply_play(state, msg.current_time_ms, actor, now_ms, limit),
         PlaybackCommand::Pause(msg) => {
-            apply_pause(state, msg.current_time_ms, actor, now_ms, limit);
+            apply_pause(state, msg.current_time_ms, actor, now_ms, limit)
         }
         PlaybackCommand::Seek(msg) => {
             // `inProgress: true` marks a scrub report from the player (not logged).
             let log_entry = msg.in_progress != Some(true);
             apply_seek_logged(state, msg.target_ms, actor, now_ms, limit, log_entry);
+            true
         }
-        PlaybackCommand::Rate(msg) => apply_rate(state, msg.playback_rate, actor, now_ms, limit),
-        PlaybackCommand::LoopVideo(msg) => apply_loop_video(state, msg.mode, actor, now_ms, limit),
-        PlaybackCommand::SponsorCancel(_) => sponsor::cancel(state, actor, now_ms, limit),
-        PlaybackCommand::SponsorUndo(_) => sponsor::undo(state, actor, now_ms, limit),
+        PlaybackCommand::Rate(msg) => {
+            apply_rate(state, msg.playback_rate, actor, now_ms, limit);
+            true
+        }
+        PlaybackCommand::LoopVideo(msg) => {
+            apply_loop_video(state, msg.mode, actor, now_ms, limit);
+            true
+        }
+        PlaybackCommand::SponsorCancel(_) => {
+            sponsor::cancel(state, actor, now_ms, limit);
+            true
+        }
+        PlaybackCommand::SponsorUndo(_) => {
+            sponsor::undo(state, actor, now_ms, limit);
+            true
+        }
     }
 }
 
@@ -312,5 +338,7 @@ pub mod wait;
 
 #[cfg(test)]
 mod timeline_tests;
+#[cfg(test)]
+mod toggle_tests;
 #[cfg(test)]
 mod wait_tests;

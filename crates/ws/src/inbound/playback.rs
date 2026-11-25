@@ -21,7 +21,9 @@ use bakawatch_schema::ws::client::playback_command_from_message;
 /// validation (`invalid_payload`), unknown rooms (`room_not_found`), and
 /// store failures (`internal`) can still nack here. Success answers nothing
 /// directly — the sender learns the new state through the fanned-out
-/// `room:control`, like every other member.
+/// `room:control`, like every other member. A no-op command (already in the
+/// requested play/pause state) publishes nothing and answers only the sender
+/// with the current `room:control`.
 pub(crate) async fn handle_playback(
     state: &WsState,
     out_tx: &mpsc::Sender<axum::extract::ws::Message>,
@@ -51,12 +53,13 @@ pub(crate) async fn handle_playback(
         .update_room(&room, |room_state| {
             let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
             debug_assert_eq!(cmd.op(), op);
-            playback::apply_command(room_state, &cmd, &actor, now, limit);
-            Ok::<(), &'static str>(())
+            Ok::<bool, &'static str>(playback::apply_command(
+                room_state, &cmd, &actor, now, limit,
+            ))
         })
         .await;
-    let room_state = match updated {
-        Ok((saved, ())) => saved,
+    let (room_state, changed) = match updated {
+        Ok((saved, changed)) => (saved, changed),
         Err(RoomStateUpdateError::Mutate(_)) => {
             return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
         }
@@ -65,6 +68,12 @@ pub(crate) async fn handle_playback(
         }
         Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
     };
+    if !changed {
+        // Already in the requested state: nothing to announce to the room.
+        // The sender gets the current control so a stale view self-corrects.
+        tracing::debug!(op = ?op, "playback command was a no-op");
+        return send_values(out_tx, &[playback::control_event(&room_state, now)]).await;
+    }
     state.fanout().publish(FanoutEvent::room(
         &room,
         playback::control_event(&room_state, now),

@@ -209,11 +209,24 @@ fn play_releases_the_held_stall_until_it_restarts() {
 }
 
 #[test]
-fn pause_cancels_the_wait_and_the_room_stays_paused() {
+fn pause_while_the_wait_holds_changes_nothing() {
     let mut state = playing_room();
     stall(&mut state, "mod", NOW - 1_000);
     evaluate_wait(&mut state, NOW, LIMIT);
-    apply_pause(&mut state, None, "owner", NOW + 100, LIMIT);
+    let before = state.clone();
+    assert!(!apply_pause(&mut state, None, "owner", NOW + 100, LIMIT));
+    assert_eq!(state, before, "a pause on a room already held is a no-op");
+    assert!(state.playback.wait.is_some());
+}
+
+#[test]
+fn pause_on_a_playing_room_cancels_a_leftover_wait() {
+    let mut state = playing_room();
+    stall(&mut state, "mod", NOW - 1_000);
+    evaluate_wait(&mut state, NOW, LIMIT);
+    // A playlist advance clears the flag but not the wait; the wait is void.
+    state.playback.paused = false;
+    assert!(apply_pause(&mut state, None, "owner", NOW + 100, LIMIT));
     assert!(state.playback.wait.is_none());
     assert!(state.playback.paused);
     assert!(state.playback.waived.is_empty(), "a pause does not waive");
