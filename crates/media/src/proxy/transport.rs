@@ -1,12 +1,22 @@
 //! Upstream transport for the media proxy (T20).
 //!
 //! [`UpstreamTransport`] buffers one fetch without following redirects;
-//! the handler re-checks every hop through the SSRF gate.
+//! [`fetch_media`] runs the manual redirect loop and re-checks every hop
+//! through the SSRF gate.
 //! [`bakawatch_egress::dns::SystemDns`] resolves over the system resolver;
 //! [`ReqwestUpstream`] is the production transport on a redirect-disabled
 //! client built with an explicit egress proxy and no ambient proxy.
 
+use bakawatch_egress::guard::AllowList;
+use bakawatch_egress::guard::DnsLookup;
+use bakawatch_store::tokens::ProxyPayload;
 use thiserror::Error;
+use url::Url;
+
+use super::headers::DEFAULT_FETCH_UA;
+
+/// Maximum redirect hops per proxy request (1 hop).
+const MAX_REDIRECT_HOPS: u8 = 1;
 
 /// One upstream fetch: method, URL, and the forwarded headers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,48 +95,189 @@ impl ReqwestUpstream {
     }
 }
 
+/// Log a buffered fetch.
+fn log_fetched(status: u16, bytes: usize) {
+    tracing::debug!(status = status, bytes = bytes, "proxy fetch");
+}
+
+/// Add the forwarded headers to `builder`.
+fn apply_forwarded_headers(
+    mut builder: reqwest::RequestBuilder,
+    request: &UpstreamRequest,
+) -> reqwest::RequestBuilder {
+    builder = builder.header(reqwest::header::USER_AGENT, request.user_agent.as_str());
+    if let Some(referer) = &request.referer {
+        builder = builder.header(reqwest::header::REFERER, referer.as_str());
+    }
+    if let Some(range) = &request.range {
+        builder = builder.header(reqwest::header::RANGE, range.as_str());
+    }
+    builder
+}
+
+/// Buffer the response headers as `(name, value)` pairs.
+fn buffer_headers(headers: &reqwest::header::HeaderMap) -> Vec<(String, String)> {
+    headers
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.to_string(),
+                value.to_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
 impl UpstreamTransport for ReqwestUpstream {
     async fn fetch(&self, request: UpstreamRequest) -> Result<UpstreamResponse, UpstreamError> {
         // Host only: the URL carries token-bound media paths.
         let span = tracing::info_span!("proxy.fetch", upstream_host = %bakawatch_telemetry::redact::redact("url", &request.url), head = request.head);
         let _guard = span.enter();
-        let mut builder = if request.head {
+        let builder = if request.head {
             self.client.head(&request.url)
         } else {
             self.client.get(&request.url)
         };
-        builder = builder.header(reqwest::header::USER_AGENT, request.user_agent);
-        if let Some(referer) = &request.referer {
-            builder = builder.header(reqwest::header::REFERER, referer);
-        }
-        if let Some(range) = &request.range {
-            builder = builder.header(reqwest::header::RANGE, range);
-        }
+        let builder = apply_forwarded_headers(builder, &request);
         let response = builder
             .send()
             .await
             .map_err(|e| UpstreamError::Fetch(e.to_string()))?;
         let status = response.status().as_u16();
-        let headers = response
-            .headers()
-            .iter()
-            .map(|(name, value)| {
-                (
-                    name.to_string(),
-                    value.to_str().unwrap_or_default().to_owned(),
-                )
-            })
-            .collect();
+        let headers = buffer_headers(response.headers());
         let body = response
             .bytes()
             .await
             .map_err(|e| UpstreamError::Fetch(e.to_string()))?
             .to_vec();
-        tracing::debug!(status = status, bytes = body.len(), "proxy fetch");
+        log_fetched(status, body.len());
         Ok(UpstreamResponse {
             status,
             headers,
             body,
         })
     }
+}
+
+/// One buffered fetch plus the URL that answered (the redirect chain's last
+/// hop).
+#[derive(Debug)]
+pub(crate) struct FetchedMedia {
+    /// Buffered status, headers, and body.
+    pub response: UpstreamResponse,
+    /// URL the final response came from.
+    pub target: String,
+}
+
+/// Why fetching a proxy token's URL failed. The caller renders the HTTP
+/// answer and the stable error code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FetchFailure {
+    /// The request failed, or its redirect target could not be resolved.
+    Upstream,
+    /// The SSRF gate refused a redirect target.
+    BlockedRedirect,
+}
+
+/// First header value matching `name` (case-insensitive).
+pub(crate) fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|(header, _)| header.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+}
+
+/// Log a failed initial upstream fetch.
+fn log_upstream_fetch_failed(e: &UpstreamError) {
+    tracing::warn!(error = %e, "media proxy upstream fetch failed");
+}
+
+/// Log a failed redirect fetch.
+fn log_redirect_fetch_failed(e: &UpstreamError) {
+    tracing::warn!(error = %e, "media proxy redirect fetch failed");
+}
+
+/// The request for `target` carrying the token's forwarded headers.
+fn upstream_request(
+    payload: &ProxyPayload,
+    target: String,
+    head_only: bool,
+    range: Option<&str>,
+) -> UpstreamRequest {
+    UpstreamRequest {
+        url: target,
+        head: head_only,
+        user_agent: payload
+            .user_agent
+            .clone()
+            .unwrap_or_else(|| DEFAULT_FETCH_UA.to_owned()),
+        referer: payload.referer.clone(),
+        range: range.map(str::to_owned),
+    }
+}
+
+/// The next redirect target, when `response` is a redirect that may be
+/// followed: resolved against `target` and re-checked through the SSRF gate.
+fn next_hop<D: DnsLookup>(
+    dns: &D,
+    allow: &AllowList,
+    target: &str,
+    response: &UpstreamResponse,
+) -> Result<Option<String>, FetchFailure> {
+    if !(300..400).contains(&response.status) {
+        return Ok(None);
+    }
+    let Some(location) = header_value(&response.headers, "location") else {
+        return Ok(None);
+    };
+    let Ok(redirected) = Url::parse(target).and_then(|base| base.join(location)) else {
+        return Err(FetchFailure::Upstream);
+    };
+    let redirected = redirected.to_string();
+    if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
+        &redirected,
+        dns,
+        allow,
+    ) {
+        tracing::warn!(reason = %ssrf, "media proxy blocked redirect");
+        return Err(FetchFailure::BlockedRedirect);
+    }
+    Ok(Some(redirected))
+}
+
+/// Fetch the token's URL, following at most one manual redirect (each hop
+/// re-checked through the SSRF gate).
+pub(crate) async fn fetch_media<T: UpstreamTransport, D: DnsLookup>(
+    upstream: &T,
+    dns: &D,
+    allow: &AllowList,
+    payload: &ProxyPayload,
+    head_only: bool,
+    range: Option<&str>,
+) -> Result<FetchedMedia, FetchFailure> {
+    let mut target = payload.url.clone();
+    let request = upstream_request(payload, target.clone(), head_only, range);
+    let mut response = match upstream.fetch(request).await {
+        Ok(response) => response,
+        Err(e) => {
+            log_upstream_fetch_failed(&e);
+            return Err(FetchFailure::Upstream);
+        }
+    };
+    // Manual redirect: one hop max, re-checked through the SSRF gate.
+    for _ in 0..MAX_REDIRECT_HOPS {
+        let Some(location) = next_hop(dns, allow, &target, &response)? else {
+            break;
+        };
+        target = location;
+        let follow = upstream_request(payload, target.clone(), head_only, range);
+        response = match upstream.fetch(follow).await {
+            Ok(response) => response,
+            Err(e) => {
+                log_redirect_fetch_failed(&e);
+                return Err(FetchFailure::Upstream);
+            }
+        };
+    }
+    Ok(FetchedMedia { response, target })
 }

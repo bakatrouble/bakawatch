@@ -24,7 +24,7 @@ pub mod stream_plan;
 pub mod track_order;
 
 use self::cors_probe::{CorsProbe, ProbeTransport, Verdict};
-use self::ladder::{PLAYBACK_MAX_HEIGHT, build_selectable, ytdlp_selection_args};
+use self::ladder::{PLAYBACK_MAX_HEIGHT, Selectable, build_selectable, ytdlp_selection_args};
 use self::paired_hls::pick_paired_hls;
 use self::stream_plan::plan;
 use crate::config::JellyfinServer;
@@ -82,6 +82,20 @@ pub trait Extractor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtractFailure(pub String);
 
+/// Log a successful extract with its format count.
+fn log_extract_ok(info: &VideoInfo) {
+    tracing::debug!(
+        outcome = "ok",
+        formats = info.formats.len(),
+        "ytdlp extract"
+    );
+}
+
+/// Log a failed extract.
+fn log_extract_failed() {
+    tracing::debug!(outcome = "failed", "ytdlp extract");
+}
+
 impl Extractor for YtDlp {
     async fn extract(
         &self,
@@ -90,20 +104,15 @@ impl Extractor for YtDlp {
     ) -> Result<VideoInfo, ExtractFailure> {
         let span = tracing::info_span!("ytdlp.extract", media_host = %bakawatch_telemetry::redact::redact("mediaUrl", url));
         let _guard = span.enter();
-        match Box::pin(self.fetch_video_info(url, format_args)).await {
-            Ok(info) => {
-                tracing::debug!(
-                    outcome = "ok",
-                    formats = info.formats.len(),
-                    "ytdlp extract"
-                );
-                Ok(info)
-            }
-            Err(e) => {
-                tracing::debug!(outcome = "failed", "ytdlp extract");
-                Err(ExtractFailure(e.to_string()))
-            }
+        let outcome = Box::pin(self.fetch_video_info(url, format_args))
+            .await
+            .map_err(|e| ExtractFailure(e.to_string()));
+        if let Ok(info) = &outcome {
+            log_extract_ok(info);
+        } else {
+            log_extract_failed();
         }
+        outcome
     }
 }
 
@@ -159,6 +168,157 @@ fn native_media(input_url: &str, shaped: &str, title: String) -> ResolvedMedia {
     }
 }
 
+/// Extraction stage output: the metadata plus the streams picked from it.
+struct Extraction {
+    info: VideoInfo,
+    selected: Selectable,
+    paired: Option<PairedHls>,
+}
+
+/// The playable stream chosen for the response.
+struct Playback {
+    url: String,
+    streams: Vec<MediaStream>,
+    default_stream_id: Option<String>,
+    mode: PlaybackMode,
+}
+
+/// The native fast path, when the shaped URL plays directly.
+fn native_fast_path<E: Extractor, T: ProbeTransport>(
+    input: &ResolveInput<'_, E, T>,
+    shaped: &str,
+    title: String,
+) -> Option<ResolvedMedia> {
+    // Native providers (YouTube, Vimeo) always resolve through yt-dlp; the
+    // room's YouTube iframe option decides playback, not the resolver.
+    if !can_play_natively(shaped) || is_native_provider(shaped) {
+        return None;
+    }
+    tracing::debug!(branch = "native", media_host = %bakawatch_telemetry::redact::redact("url", input.url), "media resolve");
+    Some(native_media(input.url, shaped, title))
+}
+
+/// Extract metadata for `shaped` and pick its stream choices.
+async fn extract_streams<E: Extractor, T: ProbeTransport>(
+    input: &ResolveInput<'_, E, T>,
+    shaped: &str,
+) -> Result<Extraction, ResolveFailure> {
+    // The 1080 cap is enforced at extraction time: these selection args go
+    // to the extractor, and the ladder below filters within the same bound.
+    let format_args = ytdlp_selection_args(PLAYBACK_MAX_HEIGHT);
+    let info = input
+        .extractor
+        .extract(shaped, &format_args)
+        .await
+        .map_err(|e| ResolveFailure::MetadataFailed(e.0))?;
+
+    // The generic extractor resolves anything it cannot parse as a "direct
+    // video link". Verify that claim against what the server serves before the
+    // URL becomes a playable stream: a text page is not media.
+    if direct_link::is_generic_direct_link(&info, shaped) {
+        direct_link::verify_serves_media(input.cors, shaped).await?;
+    }
+
+    let selected = build_selectable(&info.formats, shaped, PLAYBACK_MAX_HEIGHT);
+    let paired = pick_paired_hls(&info.formats, PLAYBACK_MAX_HEIGHT, info.language.as_deref());
+    if selected.streams.is_empty() && paired.is_none() {
+        return Err(ResolveFailure::MetadataFailed(
+            "no playable streams were found for this URL".to_owned(),
+        ));
+    }
+    Ok(Extraction {
+        info,
+        selected,
+        paired,
+    })
+}
+
+/// Whether the browser may fetch the playable URL directly. Paired masters
+/// are relay-only (server fetches the child playlists), so the browser-side
+/// CORS probe does not apply.
+async fn browser_can_fetch<T: ProbeTransport>(
+    cors: &CorsProbe<T>,
+    paired: bool,
+    playable_url: &str,
+) -> Result<bool, ResolveFailure> {
+    if paired {
+        return Ok(false);
+    }
+    match cors.probe(playable_url).await {
+        Verdict::Allowed => Ok(true),
+        Verdict::Blocked => Ok(false),
+        Verdict::Unreachable => Err(ResolveFailure::SourceUnreachable(
+            "the media host refused or could not serve this URL".to_owned(),
+        )),
+    }
+}
+
+/// Pick the playable stream and its playback mode.
+async fn choose_playback<E: Extractor, T: ProbeTransport>(
+    input: &ResolveInput<'_, E, T>,
+    selected: Selectable,
+    paired: Option<&PairedHls>,
+) -> Result<Playback, ResolveFailure> {
+    // Split-AV (YouTube-style separate video/audio HLS): the paired master
+    // is the playable stream, not the ladder leftover.
+    let (url, streams, default_stream_id) = if let Some(paired) = paired {
+        paired_hls::apply_paired_master(selected, paired)
+    } else {
+        let Selectable {
+            playable_url,
+            streams,
+            default_id,
+        } = selected;
+        (playable_url, streams, default_id)
+    };
+    let cors_allowed = browser_can_fetch(input.cors, paired.is_some(), &url).await?;
+    let mode = match paired {
+        Some(_) => PlaybackMode::Relay,
+        None => plan(&url, input.url, false, cors_allowed),
+    };
+    Ok(Playback {
+        url,
+        streams,
+        default_stream_id,
+        mode,
+    })
+}
+
+/// Assemble the extracted response from its metadata and chosen playback.
+fn assembled_media(
+    info: &VideoInfo,
+    playback: Playback,
+    paired: Option<PairedHls>,
+    source_url: &str,
+    title_fallback: String,
+) -> ResolvedMedia {
+    let duration_secs = info.duration_secs.and_then(|d| u64::try_from(d).ok());
+    let title = if info.title.trim().is_empty() {
+        title_fallback
+    } else {
+        info.title.clone()
+    };
+    ResolvedMedia {
+        source_url: source_url.to_owned(),
+        playable_url: playback.url,
+        title,
+        duration_secs,
+        author: info.author.clone(),
+        playback_mode: playback.mode,
+        source_kind: SourceKind::Extracted,
+        streams: playback.streams,
+        default_stream_id: playback.default_stream_id,
+        text_tracks: captions::build_text_tracks(&info.subtitles, info.language.as_deref()),
+        audio_tracks: audio_tracks::build_audio_tracks(&info.formats, info.language.as_deref()),
+        is_live: info.is_live,
+        paired_hls: paired,
+        thumbnail_url: None,
+        unavailable_text_tracks: Vec::new(),
+        chapters: chapters::build_chapters(&info.chapters, duration_secs),
+        sponsor_segments: Vec::new(),
+    }
+}
+
 /// Run the pipeline (network only via injected dependencies).
 pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     input: ResolveInput<'_, E, T>,
@@ -181,93 +341,23 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     let shaped = shape_jellyfin_emby(&checked_url);
 
     let title_fallback = input.name.unwrap_or(input.url).to_owned();
-    let native = can_play_natively(&shaped);
-    // Native providers (YouTube, Vimeo) always resolve through yt-dlp; the
-    // room's YouTube iframe option decides playback, not the resolver.
-    let use_native_fast_path = native && !is_native_provider(&shaped);
-    if use_native_fast_path {
-        tracing::debug!(branch = "native", media_host = %bakawatch_telemetry::redact::redact("url", input.url), "media resolve");
-        return Ok(native_media(input.url, &shaped, title_fallback));
+    if let Some(media) = native_fast_path(&input, &shaped, title_fallback.clone()) {
+        return Ok(media);
     }
 
-    // The 1080 cap is enforced at extraction time: these selection args go
-    // to the extractor, and the ladder below filters within the same bound.
-    let format_args = ytdlp_selection_args(PLAYBACK_MAX_HEIGHT);
-    let info = input
-        .extractor
-        .extract(&shaped, &format_args)
-        .await
-        .map_err(|e| ResolveFailure::MetadataFailed(e.0))?;
-
-    // The generic extractor resolves anything it cannot parse as a "direct
-    // video link". Verify that claim against what the server serves before the
-    // URL becomes a playable stream: a text page is not media.
-    if direct_link::is_generic_direct_link(&info, &shaped) {
-        direct_link::verify_serves_media(input.cors, &shaped).await?;
-    }
-
-    let selected = build_selectable(&info.formats, &shaped, PLAYBACK_MAX_HEIGHT);
-    let paired = pick_paired_hls(&info.formats, PLAYBACK_MAX_HEIGHT, info.language.as_deref());
-    if selected.streams.is_empty() && paired.is_none() {
-        return Err(ResolveFailure::MetadataFailed(
-            "no playable streams were found for this URL".to_owned(),
-        ));
-    }
-
-    // Split-AV (YouTube-style separate video/audio HLS): the paired master
-    // is the playable stream, not the ladder leftover.
-    let (playable_url, streams, default_stream_id) = match &paired {
-        Some(paired) => paired_hls::apply_paired_master(selected, paired),
-        None => (
-            selected.playable_url.clone(),
-            selected.streams,
-            selected.default_id,
-        ),
-    };
-
-    // Paired masters are relay-only (server fetches the child playlists), so
-    // the browser-side CORS probe does not apply.
-    let cors_allowed = match &paired {
-        Some(_) => false,
-        None => match input.cors.probe(&playable_url).await {
-            Verdict::Allowed => true,
-            Verdict::Blocked => false,
-            Verdict::Unreachable => {
-                return Err(ResolveFailure::SourceUnreachable(
-                    "the media host refused or could not serve this URL".to_owned(),
-                ));
-            }
-        },
-    };
-    let playback_mode = match &paired {
-        Some(_) => PlaybackMode::Relay,
-        None => plan(&playable_url, input.url, false, cors_allowed),
-    };
-
-    let duration_secs = info.duration_secs.and_then(|d| u64::try_from(d).ok());
-    Ok(ResolvedMedia {
-        source_url: input.url.to_owned(),
-        playable_url,
-        title: if info.title.trim().is_empty() {
-            title_fallback
-        } else {
-            info.title.clone()
-        },
-        duration_secs,
-        author: info.author.clone(),
-        playback_mode,
-        source_kind: SourceKind::Extracted,
-        streams,
-        default_stream_id,
-        text_tracks: captions::build_text_tracks(&info.subtitles, info.language.as_deref()),
-        audio_tracks: audio_tracks::build_audio_tracks(&info.formats, info.language.as_deref()),
-        is_live: info.is_live,
-        paired_hls: paired,
-        thumbnail_url: None,
-        unavailable_text_tracks: Vec::new(),
-        chapters: chapters::build_chapters(&info.chapters, duration_secs),
-        sponsor_segments: Vec::new(),
-    })
+    let Extraction {
+        info,
+        selected,
+        paired,
+    } = extract_streams(&input, &shaped).await?;
+    let playback = choose_playback(&input, selected, paired.as_ref()).await?;
+    Ok(assembled_media(
+        &info,
+        playback,
+        paired,
+        input.url,
+        title_fallback,
+    ))
 }
 
 #[cfg(test)]

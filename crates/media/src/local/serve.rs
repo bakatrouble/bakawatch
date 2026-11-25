@@ -94,6 +94,61 @@ enum FetchError {
     Store(String),
 }
 
+/// Byte span a read resolves to: whole file or one clamped range.
+#[derive(Clone, Copy, Debug)]
+struct PlannedSpan {
+    kind: RangeKind,
+    start: u64,
+    end: u64,
+}
+
+/// Parse the requested range against `size` and clamp a partial span to one
+/// read's worth of bytes.
+fn planned_span(range: Option<&str>, size: u64) -> Result<PlannedSpan, RangeRefusal> {
+    let (kind, start, mut end) = match parse_range_header(range, size) {
+        Ok(ParsedRange::Full) => (RangeKind::Full, 0, size - 1),
+        Ok(ParsedRange::Ranged { start, end }) => (RangeKind::Partial, start, end),
+        Err(RangeError::Unsatisfiable) => {
+            return Err(RangeRefusal::RangeNotSatisfiable { size });
+        }
+    };
+    if kind == RangeKind::Partial && end - start + 1 > MAX_SINGLE_READ_BYTES {
+        end = start + MAX_SINGLE_READ_BYTES - 1;
+    }
+    Ok(PlannedSpan { kind, start, end })
+}
+
+/// Log a provider block-read failure.
+fn log_provider_failure(media: &str, detail: &str) {
+    tracing::warn!(media = %media, %detail, "local provider failed a block read");
+}
+
+/// Log a block-cache failure.
+fn log_cache_failure(media: &str, detail: &str) {
+    tracing::warn!(media = %media, %detail, "local block cache failed");
+}
+
+/// Read the span's bytes, mapping a fetch failure to its refusal and logging
+/// the provider/cache details.
+async fn fetch_span(
+    service: &RangeService,
+    meta: &LocalMediaMeta,
+    span: PlannedSpan,
+) -> Result<Vec<u8>, RangeRefusal> {
+    match fetch_bytes(service, meta, span.start, span.end).await {
+        Ok(bytes) => Ok(bytes),
+        Err(FetchError::Timeout) => Err(RangeRefusal::ProviderTimeout),
+        Err(FetchError::Provider(detail)) => {
+            log_provider_failure(&meta.id, &detail);
+            Err(RangeRefusal::ProviderError)
+        }
+        Err(FetchError::Store(detail)) => {
+            log_cache_failure(&meta.id, &detail);
+            Err(RangeRefusal::StoreUnavailable)
+        }
+    }
+}
+
 /// Serve `range` of the media `media_id` to the viewer identified by `uid`
 /// with capability `vt`, from `client_ip`. Missing values are refusals.
 ///
@@ -109,32 +164,12 @@ pub async fn serve(
 ) -> Result<ServedRange, RangeRefusal> {
     let meta = gate(service, media_id, vt, uid, client_ip).await?;
     let size = meta.size_bytes.unwrap_or(0);
-    let (kind, start, mut end) = match parse_range_header(range, size) {
-        Ok(ParsedRange::Full) => (RangeKind::Full, 0, size - 1),
-        Ok(ParsedRange::Ranged { start, end }) => (RangeKind::Partial, start, end),
-        Err(RangeError::Unsatisfiable) => {
-            return Err(RangeRefusal::RangeNotSatisfiable { size });
-        }
-    };
-    if kind == RangeKind::Partial && end - start + 1 > MAX_SINGLE_READ_BYTES {
-        end = start + MAX_SINGLE_READ_BYTES - 1;
-    }
-    let bytes = match fetch_bytes(service, &meta, start, end).await {
-        Ok(bytes) => bytes,
-        Err(FetchError::Timeout) => return Err(RangeRefusal::ProviderTimeout),
-        Err(FetchError::Provider(detail)) => {
-            tracing::warn!(media = %meta.id, %detail, "local provider failed a block read");
-            return Err(RangeRefusal::ProviderError);
-        }
-        Err(FetchError::Store(detail)) => {
-            tracing::warn!(media = %meta.id, %detail, "local block cache failed");
-            return Err(RangeRefusal::StoreUnavailable);
-        }
-    };
+    let span = planned_span(range, size)?;
+    let bytes = fetch_span(service, &meta, span).await?;
     Ok(ServedRange {
-        kind,
-        start,
-        end,
+        kind: span.kind,
+        start: span.start,
+        end: span.end,
         size,
         content_type: meta.content_type,
         bytes,

@@ -84,6 +84,16 @@ pub fn expected_origin(public_domain: Option<&str>) -> Option<String> {
     Some(format!("https://{}", authority.to_ascii_lowercase()))
 }
 
+/// Log that the guard is on, with the origin it enforces.
+fn log_guard_enabled(origin: &str) {
+    tracing::info!("origin guard enabled for {origin}");
+}
+
+/// Log that the guard is off (local development).
+fn log_guard_disabled() {
+    tracing::info!("origin guard disabled: PUBLIC_DOMAIN unset or empty (local development)");
+}
+
 /// Origin-guard state: the expected public origin, or `None` (guard off).
 #[derive(Debug, Clone)]
 pub struct OriginGuard {
@@ -97,11 +107,9 @@ impl OriginGuard {
     pub fn from_public_domain(public_domain: Option<&str>) -> Self {
         let expected = expected_origin(public_domain);
         if let Some(origin) = &expected {
-            tracing::info!("origin guard enabled for {origin}");
+            log_guard_enabled(origin);
         } else {
-            tracing::info!(
-                "origin guard disabled: PUBLIC_DOMAIN unset or empty (local development)"
-            );
+            log_guard_disabled();
         }
         Self { expected }
     }
@@ -121,6 +129,19 @@ fn forbidden() -> Response {
     )
 }
 
+/// Compare one header (`Origin` or `Referer`) against the expected origin.
+/// `None` when the header is absent, unreadable, or blank, so the caller
+/// falls through to the next header.
+fn header_matches(req: &Request, header: &str, expected: &str) -> Option<bool> {
+    let value = req
+        .headers()
+        .get(header)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())?;
+    Some(origin_of(value).is_some_and(|actual| actual == expected))
+}
+
 /// axum middleware: reject cross-origin state-changing requests with 403.
 /// Install with `middleware::from_fn_with_state(guard, guard_middleware)`.
 pub async fn guard_middleware(
@@ -134,31 +155,12 @@ pub async fn guard_middleware(
     if !is_checked(req.method()) || is_exempt(req.uri().path()) {
         return next.run(req).await;
     }
-    if let Some(origin) = req
-        .headers()
-        .get(axum::http::header::ORIGIN)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-    {
-        return match origin_of(origin) {
-            Some(actual) if actual == expected => next.run(req).await,
-            _ => forbidden(),
-        };
+    let matches = header_matches(&req, axum::http::header::ORIGIN.as_str(), expected)
+        .or_else(|| header_matches(&req, axum::http::header::REFERER.as_str(), expected));
+    match matches {
+        None | Some(true) => next.run(req).await,
+        Some(false) => forbidden(),
     }
-    if let Some(referer) = req
-        .headers()
-        .get(axum::http::header::REFERER)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-    {
-        return match origin_of(referer) {
-            Some(actual) if actual == expected => next.run(req).await,
-            _ => forbidden(),
-        };
-    }
-    next.run(req).await
 }
 
 #[cfg(test)]

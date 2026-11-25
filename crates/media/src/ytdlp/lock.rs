@@ -22,6 +22,50 @@ pub use bakawatch_store::leases::{
 };
 pub use bakawatch_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 
+/// Release the lock, best-effort: the TTL expiry reclaims a lock we fail to
+/// release.
+async fn release_lock(store: &Store, lock_key: &str, token: &str) {
+    if let Err(err) = store.leases.release(lock_key, token).await {
+        tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
+    }
+}
+
+/// Run `work` as the lock holder, re-checking the cache once after the
+/// acquire won, and releasing the lock once the holder is done.
+async fn run_as_holder<T, R, W, RFut, WFut, WE>(
+    store: &Store,
+    lock_key: &str,
+    token: &str,
+    ttl_secs: u64,
+    mut read_ready: R,
+    work: W,
+) -> Result<T, LockError<StoreError, WE>>
+where
+    R: FnMut() -> RFut,
+    RFut: Future<Output = Result<Option<T>, StoreError>> + Send,
+    W: FnOnce() -> WFut,
+    WFut: Future<Output = Result<T, WE>> + Send,
+    WE: Debug + Send,
+{
+    let guard = HeartbeatGuard::start(
+        store.clone(),
+        lock_key.to_owned(),
+        token.to_owned(),
+        ttl_secs,
+        heartbeat_interval(ttl_secs),
+    );
+    // A success may have landed while winning the lock.
+    if let Some(hit) = read_ready().await.map_err(LockError::Backend)? {
+        guard.stop();
+        release_lock(store, lock_key, token).await;
+        return Ok(hit);
+    }
+    let outcome = work().await;
+    guard.stop();
+    release_lock(store, lock_key, token).await;
+    outcome.map_err(LockError::Work)
+}
+
 /// Cluster-wide single-flight for a URL hash: only the lock holder runs
 /// `work`; waiters poll `read_ready` (the shared cache) and the lock until
 /// `wait_budget` elapses. The TTL and budget are already derived; this is
@@ -49,10 +93,7 @@ where
 {
     let lock_key = keys::ytdlp_lock(url_hash);
     let deadline = tokio::time::Instant::now() + wait_budget;
-    loop {
-        if tokio::time::Instant::now() >= deadline {
-            break;
-        }
+    while tokio::time::Instant::now() < deadline {
         if let Some(hit) = read_ready().await.map_err(LockError::Backend)? {
             return Ok(hit);
         }
@@ -63,28 +104,7 @@ where
             .await
             .map_err(LockError::Backend)?;
         if acquired {
-            let guard = HeartbeatGuard::start(
-                store.clone(),
-                lock_key.clone(),
-                token.clone(),
-                ttl_secs,
-                heartbeat_interval(ttl_secs),
-            );
-            // A success may have landed while winning the lock.
-            if let Some(hit) = read_ready().await.map_err(LockError::Backend)? {
-                guard.stop();
-                if let Err(err) = store.leases.release(&lock_key, &token).await {
-                    tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
-                }
-                return Ok(hit);
-            }
-            let outcome = work().await;
-            guard.stop();
-            // Best-effort: the TTL expiry reclaims a lock we fail to release.
-            if let Err(err) = store.leases.release(&lock_key, &token).await {
-                tracing::warn!(lock = %lock_key, err = ?err, "yt-dlp lock release failed");
-            }
-            return outcome.map_err(LockError::Work);
+            return run_as_holder(store, &lock_key, &token, ttl_secs, read_ready, work).await;
         }
         tokio::time::sleep(poll).await;
     }
