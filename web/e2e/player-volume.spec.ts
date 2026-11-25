@@ -1,10 +1,11 @@
 // Player volume and mute persist per device: a change is saved, a reload applies
 // it to the media element, and the next item keeps it.
 import { expect, test } from '@playwright/test';
-import { MEDIA, TIMEOUTS } from './support/config';
+import { JELLYFIN, MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
     createRandomRoom,
+    enterRandomRoom,
     expectMedia,
     expectPlaying,
     expectReady,
@@ -12,10 +13,25 @@ import {
     togglePlayback,
 } from './support/helpers';
 
-/** The room's <video> element state, read in the page. */
+/** The room's <video> element state, read in the page. Pierces the hlsjs-video shadow root. */
 function videoState(page: Parameters<typeof expectMedia>[0]) {
     return page.evaluate(() => {
-        const video = document.querySelector('video');
+        const findVideo = (root: Document | ShadowRoot | Element): HTMLVideoElement | null => {
+            const direct = root.querySelector('video');
+            if (direct) {
+                return direct;
+            }
+            for (const element of root.querySelectorAll('*')) {
+                if (element.shadowRoot) {
+                    const found = findVideo(element.shadowRoot);
+                    if (found) {
+                        return found;
+                    }
+                }
+            }
+            return null;
+        };
+        const video = findVideo(document);
         return video === null ? null : { volume: video.volume, muted: video.muted };
     });
 }
@@ -76,6 +92,46 @@ test('volume and mute are saved per device and applied after a reload and to the
         .toMatchObject({ muted: true });
     const next = await videoState(page);
     expect(next?.volume).toBeCloseTo(0.7, 1);
+});
+
+// The fake Jellyfin movie (see the fixture server's JF_MOVIE): its master.m3u8
+// goes through the HLS path (hlsjs-video), unlike the plain .webm fixtures
+// above, which play through a native <video> with no wrapper.
+const JF_MOVIE = '00000000000000000000000000005000';
+
+function jellyfinItemPage(id: string): string {
+    return `${JELLYFIN.base}/web/#/details?id=${id}`;
+}
+
+test('an HLS item that loads already muted by device preference still unmutes', async ({
+    page,
+}) => {
+    // A device preference saved before this session (e.g. from an earlier
+    // mute) is applied directly to the HLS path's inner <video>, bypassing
+    // the <hlsjs-video> wrapper the skin's own mute button acts on; the
+    // wrapper's "muted" attribute must still reflect reality, or toggling it
+    // back is a no-op (SYNC-284).
+    await page.goto('/');
+    await page.evaluate(() => {
+        window.localStorage.setItem('bakawatch.playerMuted', 'true');
+        window.localStorage.setItem('bakawatch.playerVolume', '1');
+    });
+    await enterRandomRoom(page);
+    await addMedia(page, jellyfinItemPage(JF_MOVIE));
+    await expectReady(page, 0);
+    await expectMedia(page);
+    await togglePlayback(page);
+    await expectPlaying(page);
+    await expect.poll(() => videoState(page), { timeout: TIMEOUTS.ui }).toMatchObject({
+        muted: true,
+    });
+
+    await revealControls(page);
+    await page.getByRole('button', { name: 'Unmute' }).click();
+    await expect(page.getByRole('button', { name: 'Mute' })).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect.poll(() => videoState(page), { timeout: TIMEOUTS.ui }).toMatchObject({
+        muted: false,
+    });
 });
 
 /** Moves the pointer over the stage so the skin shows its controls. */

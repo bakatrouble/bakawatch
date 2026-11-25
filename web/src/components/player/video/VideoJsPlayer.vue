@@ -31,6 +31,14 @@ player store. */
         currentTimeSec: () => number;
         playbackRateValue: () => number;
         getMediaElement: () => HTMLVideoElement | null;
+        // The element the player's own skin controls (quality, volume, mute)
+        // act on: a native <video>, or for HLS the <hlsjs-video> wrapper
+        // itself, not its unwrapped inner <video> (getMediaElement). The
+        // wrapper proxies volume/muted through its own attribute-backed
+        // setters, so writing to the unwrapped element instead desyncs them:
+        // a later skin toggle computes a no-op against the wrapper's own
+        // (stale) idea of its attribute and never reaches the real media.
+        getVolumeTarget: () => PlayableMedia | null;
     }
 
     const props = withDefaults(
@@ -256,6 +264,10 @@ player store. */
         () => emit('autoplay-blocked'),
     );
 
+    function getVolumeTarget(): PlayableMedia | null {
+        return mediaRef.value;
+    }
+
     onMounted(() => {
         const player = playerRef.value;
         if (player) {
@@ -317,6 +329,7 @@ player store. */
         currentTimeSec,
         playbackRateValue,
         getMediaElement,
+        getVolumeTarget,
     });
 </script>
 

@@ -12,6 +12,7 @@ export interface PlayableMedia extends HTMLElement {
     play(): Promise<void>;
     pause(): void;
     muted: boolean;
+    volume: number;
     paused: boolean;
     currentTime: number;
     playbackRate: number;

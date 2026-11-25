@@ -138,8 +138,11 @@ Playback corrections arrive imperatively // through applyActions.
     // The browser refused autoplay even muted: the element stays paused until
     // the viewer clicks the prompt (see resumeFromPrompt).
     const autoplayBlocked = ref(false);
-    // The device's saved volume and mute: applied on every load, saved on change.
-    const volume = usePlayerVolume(() => mediaElement());
+    // The device's saved volume and mute: applied on every load, saved on
+    // change. Targets the element the skin's own controls act on (the
+    // <hlsjs-video> wrapper for HLS, not its unwrapped inner <video>), so
+    // both stay in sync; see VideoJsPlayerApi.getVolumeTarget.
+    const volume = usePlayerVolume(() => player.value?.getVolumeTarget() ?? null);
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
     let lastLocalSeekAt = 0;
