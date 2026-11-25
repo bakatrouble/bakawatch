@@ -100,16 +100,27 @@ async fn apply_payload(room: &str, cache: &RoomCache, backend: &RoomBackend, pay
         tracing::warn!("ignoring malformed room state message");
         return;
     };
-    if let Some(state) = inline {
-        if state.revision != envelope_rev {
-            tracing::warn!("room state envelope revision mismatch");
-        }
-        cache.insert_newer(state).await;
+    match inline {
+        Some(state) => apply_inline(cache, state, envelope_rev).await,
+        None => resync_from_store(room, cache, backend).await,
+    }
+}
+
+/// Insert an inline state, warning when its revision disagrees with the
+/// envelope's.
+async fn apply_inline(cache: &RoomCache, state: RoomState, envelope_rev: u64) {
+    if state.revision != envelope_rev {
+        tracing::warn!("room state envelope revision mismatch");
+    }
+    cache.insert_newer(state).await;
+}
+
+/// Load the room from the store and insert it when newer.
+async fn resync_from_store(room: &str, cache: &RoomCache, backend: &RoomBackend) {
+    let Some(state) = backend.load(room).await else {
         return;
-    }
-    if let Some(state) = backend.load(room).await {
-        cache.insert_newer(state).await;
-    }
+    };
+    cache.insert_newer(state).await;
 }
 
 /// Live subscriber: one GET resync, then pub/sub until the connection drops,
@@ -122,9 +133,7 @@ async fn live_subscriber(
 ) {
     let store = backend.store().clone();
     loop {
-        if let Some(state) = backend.load(room).await {
-            cache.insert_newer(state).await;
-        }
+        resync_from_store(room, cache, backend).await;
         let mut pubsub = match store.live.subscribe_room_state(room).await {
             Ok(pubsub) => pubsub,
             Err(err) => {
@@ -135,22 +144,44 @@ async fn live_subscriber(
                 continue;
             }
         };
-        let mut stream = pubsub.on_message();
-        loop {
-            tokio::select! {
-                _ = shutdown.changed() => return,
-                msg = stream.next() => {
-                    let Some(msg) = msg else { break };
-                    let payload: String = match msg.get_payload() {
-                        Ok(payload) => payload,
-                        Err(_) => continue,
-                    };
-                    apply_payload(room, cache, backend, &payload).await;
-                }
-            }
-        }
-        if *shutdown.borrow() {
+        let messages = Box::pin(pubsub.on_message());
+        let stopped = drain_messages(
+            messages,
+            |msg| msg.get_payload::<String>().ok(),
+            room,
+            cache,
+            backend,
+            &mut shutdown,
+        )
+        .await;
+        if stopped || *shutdown.borrow() {
             return;
+        }
+    }
+}
+
+/// Drain one subscription's messages into the cache: `true` means shutdown
+/// fired, `false` that the stream ended (reconnect).
+async fn drain_messages<S, I, F>(
+    mut messages: S,
+    payload_of: F,
+    room: &str,
+    cache: &RoomCache,
+    backend: &RoomBackend,
+    shutdown: &mut watch::Receiver<bool>,
+) -> bool
+where
+    S: futures_util::Stream<Item = I> + Unpin,
+    F: Fn(I) -> Option<String>,
+{
+    loop {
+        tokio::select! {
+            _ = shutdown.changed() => return true,
+            msg = messages.next() => {
+                let Some(msg) = msg else { return false };
+                let Some(payload) = payload_of(msg) else { continue };
+                apply_payload(room, cache, backend, &payload).await;
+            }
         }
     }
 }

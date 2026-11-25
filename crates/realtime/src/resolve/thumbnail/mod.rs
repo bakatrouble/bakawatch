@@ -133,49 +133,14 @@ pub async fn run_thumbnail_job(
     // Single-flight per item: a concurrent request for the same item does
     // not start a second generation.
     let _guard = cache.try_acquire(&job.key)?;
-    if cache.cached_path(&job.key).is_none() {
-        let allow = AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default();
-        let source =
-            match generate_thumbnail(&job.fetch_url, job.duration_secs, &dest, &allow, &SystemDns)
-                .await
-            {
-                Ok(source) => source,
-                Err(e) => {
-                    tracing::debug!(
-                        room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
-                        item = %job.item_id,
-                        error = ?e,
-                        "thumbnail generation failed; leaving the item without a thumbnail"
-                    );
-                    return None;
-                }
-            };
-        tracing::debug!(
-            room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
-            item = %job.item_id,
-            source = ?source,
-            "thumbnail generated"
-        );
+    if cache.cached_path(&job.key).is_none() && !generate_into_cache(job, serve, &dest).await {
+        return None;
     }
     let expected_source = job.source_url.clone();
     let key = job.key.clone();
     let item_id = job.item_id.clone();
     match room_state_update(store, &job.room_id, |state: &mut RoomState| {
-        let fresh = state
-            .playlist
-            .iter()
-            .find(|i| i.id == item_id)
-            .filter(|i| i.source_url == expected_source);
-        match fresh {
-            Some(_) => {
-                if apply_thumbnail_result(state, &item_id, &key, true, now_ms()) {
-                    Ok(())
-                } else {
-                    Err(ThumbnailSkip::Skipped)
-                }
-            }
-            None => Err(ThumbnailSkip::Skipped),
-        }
+        stamp_thumbnail(state, &item_id, &expected_source, &key)
     })
     .await
     {
@@ -184,6 +149,64 @@ pub async fn run_thumbnail_job(
             tracing::debug!(error = %e, "thumbnail stamp write skipped");
             None
         }
+    }
+}
+
+/// Generate the JPEG for `job` into `dest`; `false` (with a log) on failure.
+async fn generate_into_cache(job: &ThumbnailJob, serve: &WsConfig, dest: &std::path::Path) -> bool {
+    let allow = AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default();
+    match generate_thumbnail(&job.fetch_url, job.duration_secs, dest, &allow, &SystemDns).await {
+        Ok(source) => {
+            log_generated(job, &source);
+            true
+        }
+        Err(e) => {
+            log_generation_failed(job, &e);
+            false
+        }
+    }
+}
+
+/// Log a finished generation with its source.
+fn log_generated(job: &ThumbnailJob, source: &impl std::fmt::Debug) {
+    tracing::debug!(
+        room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
+        item = %job.item_id,
+        source = ?source,
+        "thumbnail generated"
+    );
+}
+
+/// Log a failed generation.
+fn log_generation_failed(job: &ThumbnailJob, error: &impl std::fmt::Debug) {
+    tracing::debug!(
+        room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
+        item = %job.item_id,
+        error = ?error,
+        "thumbnail generation failed; leaving the item without a thumbnail"
+    );
+}
+
+/// Stamp the generated thumbnail onto the freshly loaded item, refusing when
+/// it is gone or its source URL changed.
+fn stamp_thumbnail(
+    state: &mut RoomState,
+    item_id: &str,
+    expected_source: &str,
+    key: &str,
+) -> Result<(), ThumbnailSkip> {
+    let fresh = state
+        .playlist
+        .iter()
+        .find(|i| i.id == item_id)
+        .filter(|i| i.source_url == expected_source);
+    if fresh.is_none() {
+        return Err(ThumbnailSkip::Skipped);
+    }
+    if apply_thumbnail_result(state, item_id, key, true, now_ms()) {
+        Ok(())
+    } else {
+        Err(ThumbnailSkip::Skipped)
     }
 }
 

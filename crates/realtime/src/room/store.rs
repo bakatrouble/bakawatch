@@ -114,7 +114,7 @@ where
 {
     let cas_span = tracing::info_span!("room.cas", attempts = tracing::field::Empty);
     let _cas_guard = cas_span.enter();
-    let mut conflicts = 0;
+    let mut conflicts = ConflictCount::new(cas_span.clone());
     loop {
         let current = load().await?.ok_or(RoomStateUpdateError::NotFound)?;
         let expected = current.revision;
@@ -129,17 +129,40 @@ where
         match cas(expected, next).await? {
             CasOutcome::Applied(saved) => return Ok((saved, out)),
             CasOutcome::Missing => return Err(RoomStateUpdateError::NotFound),
-            CasOutcome::Conflict(_) => {
-                conflicts += 1;
-                cas_span.record("attempts", conflicts);
-                tracing::debug!(attempt = conflicts, "room cas conflict, retrying");
-                if conflicts >= ROOM_STATE_CAS_MAX_ATTEMPTS {
-                    tracing::warn!(attempts = conflicts, "room cas retries exhausted");
-                    return Err(RoomStateUpdateError::Conflict);
-                }
-            }
+            CasOutcome::Conflict(_) => conflicts.record::<E>()?,
         }
     }
+}
+
+/// Counts lost CAS races for the retry loop's log and exhaustion check.
+struct ConflictCount {
+    span: tracing::Span,
+    conflicts: usize,
+}
+
+impl ConflictCount {
+    /// Counter for the span opened by [`room_state_update_with`].
+    fn new(span: tracing::Span) -> Self {
+        Self { span, conflicts: 0 }
+    }
+
+    /// Account for one lost race: `Err(Conflict)` once the attempt budget is
+    /// spent, `Ok(())` to retry.
+    fn record<E>(&mut self) -> Result<(), RoomStateUpdateError<E>> {
+        self.conflicts += 1;
+        self.span.record("attempts", self.conflicts);
+        tracing::debug!(attempt = self.conflicts, "room cas conflict, retrying");
+        if self.conflicts >= ROOM_STATE_CAS_MAX_ATTEMPTS {
+            return Err(retries_exhausted(self.conflicts));
+        }
+        Ok(())
+    }
+}
+
+/// Log the spent CAS budget and name the error it maps to.
+fn retries_exhausted<E>(attempts: usize) -> RoomStateUpdateError<E> {
+    tracing::warn!(attempts, "room cas retries exhausted");
+    RoomStateUpdateError::Conflict
 }
 
 /// Fenced room-state write against the live store: loads the room record,

@@ -122,19 +122,7 @@ pub async fn run_duration_job(
     serve: &WsConfig,
     job: &DurationJob,
 ) -> Option<RoomState> {
-    let allow = AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default();
-    let secs = match probe_duration(&job.fetch_url, &allow, &SystemDns).await {
-        Ok(secs) => secs,
-        Err(e) => {
-            tracing::debug!(
-                room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
-                item = %job.item_id,
-                error = %e,
-                "duration probe failed; leaving the item unchanged"
-            );
-            return None;
-        }
-    };
+    let secs = probe_secs(job, serve).await?;
     let expected_source = job.source_url.clone();
     let item_id = job.item_id.clone();
     let ctx = PlaylistCtx {
@@ -144,18 +132,7 @@ pub async fn run_duration_job(
         action_log_limit: serve.room_action_log_limit,
     };
     match room_state_update(store, &job.room_id, |state: &mut RoomState| {
-        let fresh = state
-            .playlist
-            .iter()
-            .find(|i| i.id == item_id)
-            .filter(|i| i.source_url == expected_source)
-            .filter(|i| known_duration_secs(i).is_none());
-        match fresh {
-            Some(_) => {
-                item_duration(state, &item_id, secs, &ctx).map_err(|_| DurationSkip::Skipped)
-            }
-            None => Err(DurationSkip::Skipped),
-        }
+        stamp_duration(state, &item_id, &expected_source, secs, &ctx)
     })
     .await
     {
@@ -165,6 +142,44 @@ pub async fn run_duration_job(
             None
         }
     }
+}
+
+/// Probe `job`'s playable URL; `None` (with a log) when the probe failed.
+async fn probe_secs(job: &DurationJob, serve: &WsConfig) -> Option<f64> {
+    let allow = AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default();
+    match probe_duration(&job.fetch_url, &allow, &SystemDns).await {
+        Ok(secs) => Some(secs),
+        Err(e) => {
+            tracing::debug!(
+                room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
+                item = %job.item_id,
+                error = %e,
+                "duration probe failed; leaving the item unchanged"
+            );
+            None
+        }
+    }
+}
+
+/// Write the probed duration onto the freshly loaded item, refusing when the
+/// item is gone, its source URL changed, or a duration landed meanwhile.
+fn stamp_duration(
+    state: &mut RoomState,
+    item_id: &str,
+    expected_source: &str,
+    secs: f64,
+    ctx: &PlaylistCtx<'_>,
+) -> Result<(), DurationSkip> {
+    let fresh = state
+        .playlist
+        .iter()
+        .find(|i| i.id == item_id)
+        .filter(|i| i.source_url == expected_source)
+        .filter(|i| known_duration_secs(i).is_none());
+    if fresh.is_none() {
+        return Err(DurationSkip::Skipped);
+    }
+    item_duration(state, item_id, secs, ctx).map_err(|_| DurationSkip::Skipped)
 }
 
 #[cfg(test)]
