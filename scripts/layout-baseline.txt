@@ -1,20 +1,2 @@
-# Folders whose only entry is a mod.rs. Remove a line when the folder is
-# folded into name.rs or gains submodules; the check fails on stale lines.
-crates/api/src/routes/http_problem
-crates/api/src/routes/media_check
-crates/api/src/routes/my_rooms
-crates/api/src/routes/rooms/settings_patch
-crates/media/src/ffprobe
-crates/media/src/resolve/jellyfin/tracks
-crates/media/src/sponsorblock
-crates/realtime/src/playlist/rest
-crates/realtime/src/resolve/duration
-crates/realtime/src/resolve/first_play
-crates/realtime/src/resolve/live
-crates/realtime/src/resolve/mint
-crates/realtime/src/resolve/stale_refresh
-crates/realtime/src/resolve/thumbnail
-crates/realtime/src/room/lifecycle/sweep
-crates/store/src/valkey/conn
-crates/ws/src/signal
-tests/common
+# Folders whose only entry is a mod.rs. Empty: every such folder was folded
+# into a name.rs file. The check fails if a new one appears.

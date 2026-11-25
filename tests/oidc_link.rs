@@ -13,6 +13,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
+#[path = "oidc_link/common.rs"]
 mod common;
 
 use axum::http::StatusCode;
