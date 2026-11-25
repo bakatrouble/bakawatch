@@ -3,6 +3,11 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!-- The app is dark by default, so native UI (scrollbars, inputs,
+             dialogs) renders dark too, and extensions that invert pages
+             (Dark Reader) see the standard signal as well as the lock. -->
+        <meta name="color-scheme" content="dark">
+        <meta name="darkreader-lock">
         <title>bakawatch</title>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">

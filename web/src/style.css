@@ -87,6 +87,9 @@
 }
 
 :root {
+    /* Native UI (scrollbars, form controls, dialogs) is dark, matching the
+       app; the same signal lives in index.html for tools that read meta. */
+    color-scheme: dark;
     --background: oklch(0.165 0.028 276);
     --foreground: oklch(0.93 0.012 270);
     --card: oklch(0.21 0.035 276);
@@ -196,6 +199,7 @@ hlsjs-video::cue {
    (the subtitle style modal and its popovers use it now). The utilities
    read these variables directly (@theme inline), so redefining them on the element is enough. */
 .light {
+    color-scheme: light;
     --background: oklch(0.98 0.005 80);
     --foreground: oklch(0.2 0.02 276);
     --card: oklch(1 0 0);
